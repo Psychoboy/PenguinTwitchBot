@@ -908,6 +908,46 @@ namespace PenguinTwitchBot.Test.ClientScripts
 
 
         [Fact]
+        public void DropGamesAudioJs_HonorsVolumeDbIncludingFractionalAndMute()
+        {
+            var engine = CreateMockBrowserEngine(out _);
+
+            Assert.Equal(1.0, engine.Evaluate("DropGamesAudio.dbToGain(0)").AsNumber(), 4);
+            Assert.Equal(0.5012, engine.Evaluate("DropGamesAudio.dbToGain(-6)").AsNumber(), 3);
+            Assert.Equal(0.0955, engine.Evaluate("DropGamesAudio.dbToGain(-20.4)").AsNumber(), 4);
+            Assert.Equal(0.0, engine.Evaluate("DropGamesAudio.dbToGain(-100)").AsNumber(), 4);
+
+            engine.Execute(@"
+                window.__audioPlayed = [];
+                var sm = DropGamesAudio.createSoundManager();
+                sm.updateBundle({ maxConcurrentSounds: 4 });
+                sm.play({ enabled: true, url: '/audio/db_muted.wav', volume: 80, volumeDb: -100 }, 'muted', false);
+                sm.play({ enabled: true, url: '/audio/db_frac.wav', volume: 80, volumeDb: -20.4 }, 'frac', false);
+                sm.play({ enabled: true, url: '/audio/db_full.wav', volume: 20, volumeDb: 0 }, 'full', false);
+            ");
+
+            Assert.Equal(0, (int)engine.Evaluate("window.__audioPlayed.filter(function(a) { return a.src === '/audio/db_muted.wav'; }).length").AsNumber());
+            Assert.Equal(0.0955, engine.Evaluate("window.__audioPlayed.filter(function(a) { return a.src === '/audio/db_frac.wav'; })[0].volume").AsNumber(), 4);
+            Assert.Equal(1.0, engine.Evaluate("window.__audioPlayed.filter(function(a) { return a.src === '/audio/db_full.wav'; })[0].volume").AsNumber(), 4);
+        }
+
+
+        [Fact]
+        public void AudioDecibels_RoundTripsFractionalAndHandlesLegacyPercent()
+        {
+            Assert.Equal(1.0, PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.DbToGain(0.0), 4);
+            Assert.Equal(0.0, PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.DbToGain(-100.0), 4);
+            Assert.Equal(-20.4, PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.GainToDb(
+                PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.DbToGain(-20.4)), 1);
+            Assert.Equal(-100.0, PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.LegacyPercentToDb(0), 1);
+            Assert.Equal(0.0, PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.LegacyPercentToDb(100), 1);
+            Assert.Equal("Muted", PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.FormatDb(-100.0));
+            Assert.Equal("-20.4 dB", PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.FormatDb(-20.4));
+            Assert.Equal("0 dB", PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.FormatDb(0.0));
+        }
+
+
+        [Fact]
         public void DropGamesCommonJs_LoadsAndExecutesWithoutRuntimeErrors()
         {
             var jsDir = FindWwwRootPath();

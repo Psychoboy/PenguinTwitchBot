@@ -114,6 +114,27 @@
         pulseUntil = Date.now() + PULSE_MS;
     }
 
+    function preloadSnapshotSounds(snap) {
+        if (!snap || previewMode || view !== 'event' || !window.DropGamesAudio) return;
+        const bundle = { maxConcurrentSounds: 1 };
+        let hasAny = false;
+        if (snap.boardingOpenSound?.enabled && snap.boardingOpenSound.url) {
+            bundle.boardingOpenSound = snap.boardingOpenSound;
+            hasAny = true;
+        }
+        if (snap.currentEvent?.openSound?.enabled && snap.currentEvent.openSound.url) {
+            bundle.eventOpenSound = snap.currentEvent.openSound;
+            hasAny = true;
+        }
+        if (snap.emergencyReturnSound?.enabled && snap.emergencyReturnSound.url) {
+            bundle.emergencyReturnSound = snap.emergencyReturnSound;
+            hasAny = true;
+        }
+        if (!hasAny) return;
+        if (!soundManager) soundManager = window.DropGamesAudio.createSoundManager();
+        soundManager.updateBundle(bundle);
+    }
+
     function playSound(sound, key) {
         if (!sound || sound.enabled !== true || !sound.url || !window.DropGamesAudio || previewMode) return;
         if (playedSoundKeys.has(key)) return;
@@ -264,6 +285,7 @@
         }
         snapshot = incoming;
         hasSnapshot = true;
+        preloadSnapshotSounds(snapshot);
         allowRealtimeSounds = !!isRealtime && !previewMode;
         for (const item of tracker.update(snapshot)) {
             for (const handler of feedHandlers) handler(item);

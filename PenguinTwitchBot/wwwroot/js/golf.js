@@ -84,9 +84,11 @@
 
         const vol = (typeof soundDto.volume === 'number') ? soundDto.volume : 65;
         const linear = Math.max(0, Math.min(1, vol / 100));
-        const volFrac = (typeof DropGamesAudio !== 'undefined' && typeof DropGamesAudio.percentToGain === 'function')
-            ? DropGamesAudio.percentToGain(vol, 65)
-            : (linear * linear);
+        const volFrac = (typeof DropGamesAudio !== 'undefined' && typeof DropGamesAudio.soundDtoToGain === 'function')
+            ? DropGamesAudio.soundDtoToGain(soundDto, 65)
+            : (typeof soundDto.volumeDb === 'number' && isFinite(soundDto.volumeDb)
+                ? (soundDto.volumeDb <= -100 ? 0 : Math.pow(10, Math.min(0, soundDto.volumeDb) / 20))
+                : (linear * linear));
         if (volFrac <= 0) return;
 
         if (typeof Audio !== 'undefined') {

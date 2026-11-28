@@ -544,19 +544,22 @@ public sealed class StarshipExpeditionService(
                 {
                     Enabled = settings.EmergencyReturnSound.Enabled,
                     AudioFile = settings.EmergencyReturnSound.AudioFile,
-                    Volume = settings.EmergencyReturnSound.Volume
+                    Volume = settings.EmergencyReturnSound.Volume,
+                    VolumeDb = settings.EmergencyReturnSound.VolumeDb
                 },
                 BoardingOpenSound = new DropGameSoundConfig
                 {
                     Enabled = settings.BoardingOpenSound.Enabled,
                     AudioFile = settings.BoardingOpenSound.AudioFile,
-                    Volume = settings.BoardingOpenSound.Volume
+                    Volume = settings.BoardingOpenSound.Volume,
+                    VolumeDb = settings.BoardingOpenSound.VolumeDb
                 },
                 EventTypeOpenSounds = settings.EventTypeOpenSounds.ToDictionary(pair => pair.Key, pair => new DropGameSoundConfig
                 {
                     Enabled = pair.Value.Enabled,
                     AudioFile = pair.Value.AudioFile,
-                    Volume = pair.Value.Volume
+                    Volume = pair.Value.Volume,
+                    VolumeDb = pair.Value.VolumeDb
                 }, StringComparer.OrdinalIgnoreCase),
                 Status = StarshipExpeditionStatus.Boarding,
                 StartedAtUtc = now,

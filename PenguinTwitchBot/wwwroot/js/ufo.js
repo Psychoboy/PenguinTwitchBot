@@ -452,8 +452,7 @@
     }
 
     function effectiveVolume(vol) {
-        const linear = Math.max(0, Math.min(1, Number(vol ?? state?.settings?.volume ?? 0)));
-        return linear * linear;
+        return Math.max(0, Math.min(1, Number(vol ?? state?.settings?.volume ?? 0)));
     }
 
     function canPlay() { return state && visible && audible && state.settings.soundEnabled && effectiveVolume() > 0; }
@@ -702,7 +701,17 @@
         if (changedGrab) { silence(); lastPhase = ''; audible = !!live && age < 2; }
         if (!live || !visible || (!wasVisible && !changedGrab)) { audible = false; silence(); }
         if (changedGrab && visible && audible) void enableAudio();
-        if (motorGain && audioContext) motorGain.gain.setTargetAtTime(snapshot.settings.soundEnabled ? effectiveVolume(snapshot.settings.volume) * 0.05 : 0, audioContext.currentTime, 0.02);
+        const liveVol = snapshot.settings.soundEnabled ? effectiveVolume(snapshot.settings.volume) : 0;
+        if (motorGain && audioContext) motorGain.gain.setTargetAtTime(liveVol * 0.05, audioContext.currentTime, 0.02);
+        if (motorAudio) {
+            if (liveVol <= 0) {
+                motorAudio.pause();
+                replacements.delete(motorAudio);
+                motorAudio = null;
+            } else {
+                motorAudio.volume = liveVol * 0.42;
+            }
+        }
     }
 
     global.UfoClawOverlay = { acceptSnapshot };

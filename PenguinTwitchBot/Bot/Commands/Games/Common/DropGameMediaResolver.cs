@@ -789,6 +789,9 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
             var enabled = isOverridden ? themeOverride!.Enabled : (baseConfig?.Enabled ?? false);
             var file = isOverridden ? themeOverride!.AudioFile : (baseConfig?.AudioFile ?? string.Empty);
             var volume = isOverridden ? themeOverride!.Volume : (baseConfig?.Volume ?? 50);
+            var volumeDb = isOverridden
+                ? themeOverride!.EffectiveVolumeDb
+                : (baseConfig?.EffectiveVolumeDb ?? AudioDecibels.LegacyPercentToDb(50));
 
             if (!enabled || string.IsNullOrWhiteSpace(file) || mediaService == null)
             {
@@ -796,7 +799,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
                 {
                     Enabled = false,
                     Url = null,
-                    Volume = volume
+                    Volume = volume,
+                    VolumeDb = volumeDb
                 };
             }
 
@@ -807,7 +811,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
                 {
                     Enabled = false,
                     Url = null,
-                    Volume = volume
+                    Volume = volume,
+                    VolumeDb = volumeDb
                 };
             }
 
@@ -815,7 +820,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
             {
                 Enabled = true,
                 Url = resolvedUrl,
-                Volume = volume
+                Volume = volume,
+                VolumeDb = volumeDb
             };
         }
 

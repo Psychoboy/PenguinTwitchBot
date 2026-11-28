@@ -1,6 +1,7 @@
 @using MudBlazor
 @using Microsoft.AspNetCore.Components.Forms
 @using PenguinTwitchBot.Bot.Commands.Games
+@using PenguinTwitchBot.Bot.Commands.Games.Common
 @using PenguinTwitchBot.Services
 @using PenguinTwitchBot.Shared
 @inject MediaUploadService MediaUploadService
@@ -139,21 +140,9 @@
                 </MudItem>
 
                 <MudItem xs="12">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
-                        <MudText Typo="Typo.caption" Style="min-width: 90px;">
-                            Volume: <b>@(CurrentVolume)%</b>
-                        </MudText>
-                        <div style="flex: 1 1 auto;">
-                            <MudSlider T="int"
-                                       Value="@CurrentVolume"
-                                       ValueChanged="OnVolumeChanged"
-                                       Min="0"
-                                       Max="100"
-                                       Step="5"
-                                       ValueLabel="true"
-                                       Color="Color.Primary" />
-                        </div>
-                    </MudStack>
+                    <DecibelVolumeSlider Label="Volume"
+                                         ValueDb="@CurrentVolumeDb"
+                                         ValueDbChanged="OnVolumeDbChanged" />
                 </MudItem>
             </MudGrid>
         }
@@ -219,18 +208,20 @@
         }
     }
 
-    private int CurrentVolume
+    private double CurrentVolumeDb
     {
-        get => IsThemeOverride ? (SoundOverride?.Volume ?? 80) : (SoundConfig?.Volume ?? 80);
+        get => IsThemeOverride
+            ? (SoundOverride?.EffectiveVolumeDb ?? AudioDecibels.LegacyPercentToDb(80))
+            : (SoundConfig?.EffectiveVolumeDb ?? AudioDecibels.LegacyPercentToDb(80));
         set
         {
             if (IsThemeOverride)
             {
-                if (SoundOverride != null) SoundOverride.Volume = Math.Clamp(value, 0, 100);
+                if (SoundOverride != null) SoundOverride.EffectiveVolumeDb = value;
             }
             else
             {
-                if (SoundConfig != null) SoundConfig.Volume = Math.Clamp(value, 0, 100);
+                if (SoundConfig != null) SoundConfig.EffectiveVolumeDb = value;
             }
         }
     }
@@ -269,9 +260,9 @@
         await OnChanged.InvokeAsync();
     }
 
-    private async Task OnVolumeChanged(int volume)
+    private async Task OnVolumeDbChanged(double volumeDb)
     {
-        CurrentVolume = volume;
+        CurrentVolumeDb = volumeDb;
         if (_isPlaying)
         {
             await ApplyPreviewVolumeAsync();
@@ -320,17 +311,13 @@
         }
     }
 
-    private double GetPerceptualPreviewVolume()
-    {
-        var linear = Math.Clamp(CurrentVolume / 100.0, 0.0, 1.0);
-        return linear * linear;
-    }
+    private double GetPreviewGain() => AudioDecibels.DbToGain(CurrentVolumeDb);
 
     private async Task StartPreviewPlaybackAsync()
     {
         try
         {
-            await JSRuntime.InvokeVoidAsync("playAudioPreview", _previewElementId, GetPerceptualPreviewVolume());
+            await JSRuntime.InvokeVoidAsync("playAudioPreview", _previewElementId, GetPreviewGain());
         }
         catch
         {
@@ -342,7 +329,7 @@
     {
         try
         {
-            await JSRuntime.InvokeVoidAsync("setMediaVolume", _previewElementId, GetPerceptualPreviewVolume());
+            await JSRuntime.InvokeVoidAsync("setMediaVolume", _previewElementId, GetPreviewGain());
         }
         catch
         {
