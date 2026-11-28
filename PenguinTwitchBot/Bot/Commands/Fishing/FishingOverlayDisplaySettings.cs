@@ -1,5 +1,7 @@
 using PenguinTwitchBot.Bot.Commands.Games;
+using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Notifications;
+using PenguinTwitchBot.Database.Bot.Models.Fishing;
 using System.Text.Json;
 
 namespace PenguinTwitchBot.Bot.Commands.Fishing
@@ -39,6 +41,53 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         /// </summary>
         public int AutoAlwaysThresholdMinutes { get; set; } = 15;
 
+        // Per-sound Fishing SFX configurations (enable/disable, audio file, dB volume)
+        public DropGameSoundConfig? CastSound { get; set; }
+        public DropGameSoundConfig? BiteSound { get; set; }
+        public DropGameSoundConfig? CatchCommonSound { get; set; }
+        public DropGameSoundConfig? CatchRareSound { get; set; }
+        public DropGameSoundConfig? CatchLegendarySound { get; set; }
+        public DropGameSoundConfig? AccidentSound { get; set; }
+        public DropGameSoundConfig? FrenzySound { get; set; }
+
+        /// <summary>
+        /// Optional per-fish custom sound volume overrides in dB (-100 to 0), keyed by fish base filename (case-insensitive).
+        /// </summary>
+        public Dictionary<string, double> CustomFishSoundVolumesDb { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public void EnsureSoundConfigsInitialized(FishingSettings? legacy)
+        {
+            var defaultDb = AudioDecibels.GainToDb(legacy?.SoundVolume ?? 0.8);
+            CastSound ??= CreateSoundConfig(legacy?.CastSoundPath, FishingAudioResolver.DefaultCastSoundUrl, defaultDb);
+            BiteSound ??= CreateSoundConfig(legacy?.BiteSoundPath, FishingAudioResolver.DefaultBiteSoundUrl, defaultDb);
+            CatchCommonSound ??= CreateSoundConfig(legacy?.CatchCommonSoundPath, FishingAudioResolver.DefaultCatchCommonSoundUrl, defaultDb);
+            CatchRareSound ??= CreateSoundConfig(legacy?.CatchRareSoundPath, FishingAudioResolver.DefaultCatchRareSoundUrl, defaultDb);
+            CatchLegendarySound ??= CreateSoundConfig(legacy?.CatchLegendarySoundPath, FishingAudioResolver.DefaultCatchLegendarySoundUrl, defaultDb);
+            AccidentSound ??= CreateSoundConfig(legacy?.AccidentSoundPath, FishingAudioResolver.DefaultAccidentSoundUrl, defaultDb);
+            FrenzySound ??= CreateSoundConfig(legacy?.FrenzySoundPath, FishingAudioResolver.DefaultFrenzySoundUrl, defaultDb);
+        }
+
+        private static DropGameSoundConfig CreateSoundConfig(string? configuredPath, string defaultPath, double defaultDb)
+        {
+            var config = new DropGameSoundConfig
+            {
+                Enabled = true,
+                AudioFile = string.IsNullOrWhiteSpace(configuredPath) ? defaultPath : configuredPath.Trim()
+            };
+            config.EffectiveVolumeDb = defaultDb;
+            return config;
+        }
+
+        private static DropGameSoundConfig? CloneSound(DropGameSoundConfig? src) => src == null
+            ? null
+            : new DropGameSoundConfig
+            {
+                Enabled = src.Enabled,
+                AudioFile = src.AudioFile,
+                Volume = src.Volume,
+                VolumeDb = src.VolumeDb
+            };
+
         public void Normalize()
         {
             FrenzyBannerMode = FrenzyBannerMode is ModeAuto or ModeAlways or ModeOnCast or ModePeriodic or ModeHidden
@@ -52,14 +101,42 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             TournamentReminderIntervalMinutes = Math.Clamp(TournamentReminderIntervalMinutes, 1, 60);
             TournamentReminderDurationSeconds = Math.Clamp(TournamentReminderDurationSeconds, 5, 60);
             AutoAlwaysThresholdMinutes = Math.Clamp(AutoAlwaysThresholdMinutes, 1, 120);
+
+            var normalizedCustom = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            if (CustomFishSoundVolumesDb != null)
+            {
+                foreach (var (key, db) in CustomFishSoundVolumesDb)
+                {
+                    if (!string.IsNullOrWhiteSpace(key))
+                    {
+                        normalizedCustom[key.Trim()] = AudioDecibels.ClampDb(db);
+                    }
+                }
+            }
+            CustomFishSoundVolumesDb = normalizedCustom;
         }
 
-        public FishingOverlayDisplaySettings Clone() => (FishingOverlayDisplaySettings)MemberwiseClone();
+        public FishingOverlayDisplaySettings Clone()
+        {
+            var copy = (FishingOverlayDisplaySettings)MemberwiseClone();
+            copy.CastSound = CloneSound(CastSound);
+            copy.BiteSound = CloneSound(BiteSound);
+            copy.CatchCommonSound = CloneSound(CatchCommonSound);
+            copy.CatchRareSound = CloneSound(CatchRareSound);
+            copy.CatchLegendarySound = CloneSound(CatchLegendarySound);
+            copy.AccidentSound = CloneSound(AccidentSound);
+            copy.FrenzySound = CloneSound(FrenzySound);
+            copy.CustomFishSoundVolumesDb = CustomFishSoundVolumesDb != null
+                ? new Dictionary<string, double>(CustomFishSoundVolumesDb, StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            return copy;
+        }
     }
 
     public interface IFishingOverlayDisplaySettingsService
     {
         Task<FishingOverlayDisplaySettings> GetAsync();
+        FishingOverlayDisplaySettings? GetCached();
         Task SaveAsync(FishingOverlayDisplaySettings settings);
     }
 
@@ -78,6 +155,14 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         private readonly Lock _lock = new();
         private FishingOverlayDisplaySettings? _cached;
         private long _generation;
+
+        public FishingOverlayDisplaySettings? GetCached()
+        {
+            lock (_lock)
+            {
+                return _cached?.Clone();
+            }
+        }
 
         public async Task<FishingOverlayDisplaySettings> GetAsync()
         {

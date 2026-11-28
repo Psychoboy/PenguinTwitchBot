@@ -113,7 +113,7 @@
                     <MudSwitch T="bool" @bind-Value="Settings.SoundEnabled" Color="Color.Success" Label="Enable Overlay Sound Effects" />
                 </MudItem>
                 <MudItem xs="12" sm="6">
-                    <DecibelVolumeSlider Label="Sound Volume"
+                    <DecibelVolumeSlider Label="Custom Fish Volume"
                                          ValueDb="@PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.GainToDb(Settings.SoundVolume)"
                                          ValueDbChanged="@(db => Settings.SoundVolume = PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.DbToGain(db))" />
                 </MudItem>
@@ -170,14 +170,47 @@
 
             <MudDivider />
 
+            <MudText Typo="Typo.subtitle1"><b>Overlay Sound Effects</b></MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                Enable, disable, customize, and set individual dB levels for each Fishing sound effect. Per-fish custom audio files in /fishes/ still override the rarity catch sound automatically.
+            </MudText>
+
             <MudGrid Spacing="2">
-                @RenderSoundField("Cast Sound", Settings.CastSoundPath, v => Settings.CastSoundPath = v, FishingAudioResolver.DefaultCastSoundUrl)
-                @RenderSoundField("Bite Alert Sound", Settings.BiteSoundPath, v => Settings.BiteSoundPath = v, FishingAudioResolver.DefaultBiteSoundUrl)
-                @RenderSoundField("Common / Uncommon Catch", Settings.CatchCommonSoundPath, v => Settings.CatchCommonSoundPath = v, FishingAudioResolver.DefaultCatchCommonSoundUrl)
-                @RenderSoundField("Rare / Epic Catch", Settings.CatchRareSoundPath, v => Settings.CatchRareSoundPath = v, FishingAudioResolver.DefaultCatchRareSoundUrl)
-                @RenderSoundField("Legendary / Mythical Catch", Settings.CatchLegendarySoundPath, v => Settings.CatchLegendarySoundPath = v, FishingAudioResolver.DefaultCatchLegendarySoundUrl)
-                @RenderSoundField("Accident / Snap Sound", Settings.AccidentSoundPath, v => Settings.AccidentSoundPath = v, FishingAudioResolver.DefaultAccidentSoundUrl)
-                @RenderSoundField("Frenzy / Podium Sound", Settings.FrenzySoundPath, v => Settings.FrenzySoundPath = v, FishingAudioResolver.DefaultFrenzySoundUrl)
+                <MudItem xs="12" md="6">
+                    <DropGameSoundEditor Title="Cast Sound"
+                                         HelperText="Played when a viewer casts their line."
+                                         SoundConfig="displaySettings.CastSound" />
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <DropGameSoundEditor Title="Bite Alert Sound"
+                                         HelperText="Played when a fish bites during the cast animation."
+                                         SoundConfig="displaySettings.BiteSound" />
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <DropGameSoundEditor Title="Common / Uncommon Catch"
+                                         HelperText="Default catch sound for Common and Uncommon fish."
+                                         SoundConfig="displaySettings.CatchCommonSound" />
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <DropGameSoundEditor Title="Rare / Epic Catch"
+                                         HelperText="Default catch sound for Rare and Epic fish."
+                                         SoundConfig="displaySettings.CatchRareSound" />
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <DropGameSoundEditor Title="Legendary / Mythical Catch"
+                                         HelperText="Default catch sound for Legendary and Mythical fish."
+                                         SoundConfig="displaySettings.CatchLegendarySound" />
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <DropGameSoundEditor Title="Accident / Snap Sound"
+                                         HelperText="Played when a line/rod snaps or another fishing accident occurs."
+                                         SoundConfig="displaySettings.AccidentSound" />
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <DropGameSoundEditor Title="Frenzy / Podium Sound"
+                                         HelperText="Played when a Fishing Frenzy starts or a tournament podium is revealed."
+                                         SoundConfig="displaySettings.FrenzySound" />
+                </MudItem>
             </MudGrid>
 
             <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.Save" OnClick="SaveSettingsAsync">
@@ -207,6 +240,7 @@
     {
         activeFrenzy = FrenzyService.GetActiveFrenzy();
         displaySettings = await OverlayDisplaySettingsService.GetAsync();
+        displaySettings.EnsureSoundConfigsInitialized(Settings);
         overlayKey = await OverlaySecurityService.GetOverlayKeyAsync();
         var allFish = await FishingService.GetAllFishTypes();
         availableCategories = allFish
@@ -219,40 +253,18 @@
             .ToList();
     }
 
-    private RenderFragment RenderSoundField(string label, string? value, Action<string?> setter, string defaultPath) => @<MudItem xs="12" sm="6">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-            <div style="flex: 1 1 auto; min-width: 0;">
-                <MediaUrlPicker Value="@value"
-                                ValueChanged="@(v => setter(string.IsNullOrWhiteSpace(v) ? null : v.Trim()))"
-                                Label="@label"
-                                Placeholder="@($"Default: {defaultPath}")"
-                                Accept=".mp3,.wav,.ogg,.webm"
-                                AllowBrowse="true"
-                                ShowPreview="false" />
-            </div>
-            <MudTooltip Text="Preview sound">
-                <MudIconButton Icon="@Icons.Material.Filled.PlayArrow"
-                               Color="Color.Primary"
-                               Size="Size.Small"
-                               OnClick="@(() => PreviewSoundAsync(string.IsNullOrWhiteSpace(value) ? defaultPath : value))" />
-            </MudTooltip>
-        </MudStack>
-    </MudItem>;
-
-    private async Task PreviewSoundAsync(string url)
-    {
-        try
-        {
-            var gain = Math.Clamp(Settings.SoundVolume, 0.0, 1.0);
-            await JSRuntime.InvokeVoidAsync("eval", $"(() => {{ const a = new Audio({JsonSerializer.Serialize(url)}); a.volume = {gain.ToString(System.Globalization.CultureInfo.InvariantCulture)}; a.play().catch(() => {{}}); }})()");
-        }
-        catch { }
-    }
-
     private async Task SaveSettingsAsync()
     {
         try
         {
+            Settings.CastSoundPath = string.IsNullOrWhiteSpace(displaySettings.CastSound?.AudioFile) ? null : displaySettings.CastSound.AudioFile.Trim();
+            Settings.BiteSoundPath = string.IsNullOrWhiteSpace(displaySettings.BiteSound?.AudioFile) ? null : displaySettings.BiteSound.AudioFile.Trim();
+            Settings.CatchCommonSoundPath = string.IsNullOrWhiteSpace(displaySettings.CatchCommonSound?.AudioFile) ? null : displaySettings.CatchCommonSound.AudioFile.Trim();
+            Settings.CatchRareSoundPath = string.IsNullOrWhiteSpace(displaySettings.CatchRareSound?.AudioFile) ? null : displaySettings.CatchRareSound.AudioFile.Trim();
+            Settings.CatchLegendarySoundPath = string.IsNullOrWhiteSpace(displaySettings.CatchLegendarySound?.AudioFile) ? null : displaySettings.CatchLegendarySound.AudioFile.Trim();
+            Settings.AccidentSoundPath = string.IsNullOrWhiteSpace(displaySettings.AccidentSound?.AudioFile) ? null : displaySettings.AccidentSound.AudioFile.Trim();
+            Settings.FrenzySoundPath = string.IsNullOrWhiteSpace(displaySettings.FrenzySound?.AudioFile) ? null : displaySettings.FrenzySound.AudioFile.Trim();
+
             await FishingService.UpdateSettings(Settings);
             await OverlayDisplaySettingsService.SaveAsync(displaySettings);
             Snackbar.Add("Saved overlay, banner & audio settings!", Severity.Success);
@@ -296,8 +308,11 @@
             soundEnabled = audio.SoundEnabled,
             soundVolume = audio.SoundVolume,
             castSoundUrl = audio.CastSoundUrl,
+            castSoundVolume = audio.CastSoundVolume ?? audio.SoundVolume,
             biteSoundUrl = audio.BiteSoundUrl,
+            biteSoundVolume = audio.BiteSoundVolume ?? audio.SoundVolume,
             catchSoundUrl = audio.CatchSoundUrl,
+            catchSoundVolume = audio.CatchSoundVolume ?? audio.SoundVolume,
             duration = Settings.DisplayDurationMs
         });
         Snackbar.Add("Sent Test Common Catch to overlay!", Severity.Info);
@@ -326,8 +341,11 @@
             soundEnabled = audio.SoundEnabled,
             soundVolume = audio.SoundVolume,
             castSoundUrl = audio.CastSoundUrl,
+            castSoundVolume = audio.CastSoundVolume ?? audio.SoundVolume,
             biteSoundUrl = audio.BiteSoundUrl,
+            biteSoundVolume = audio.BiteSoundVolume ?? audio.SoundVolume,
             catchSoundUrl = audio.CatchSoundUrl,
+            catchSoundVolume = audio.CatchSoundVolume ?? audio.SoundVolume,
             duration = Settings.DisplayDurationMs
         });
         Snackbar.Add("Sent Test Legendary Catch to overlay!", Severity.Success);
@@ -388,8 +406,11 @@
             soundEnabled = audio.SoundEnabled,
             soundVolume = audio.SoundVolume,
             castSoundUrl = audio.CastSoundUrl,
+            castSoundVolume = audio.CastSoundVolume ?? audio.SoundVolume,
             biteSoundUrl = audio.BiteSoundUrl,
+            biteSoundVolume = audio.BiteSoundVolume ?? audio.SoundVolume,
             accidentSoundUrl = audio.AccidentSoundUrl,
+            accidentSoundVolume = audio.AccidentSoundVolume ?? audio.SoundVolume,
             duration = Settings.DisplayDurationMs
         });
         Snackbar.Add("Sent Test Rod Snap Accident to overlay!", Severity.Warning);

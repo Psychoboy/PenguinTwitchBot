@@ -258,7 +258,7 @@
     }
 
     // --- LurkBait-style Animated Waterline / Bobber Canvas ---
-    function playCastAnimation(username, durationMs, batchIndex, batchTotal, soundEnabled, soundVolume, castSoundUrl, biteSoundUrl) {
+    function playCastAnimation(username, durationMs, batchIndex, batchTotal, soundEnabled, castSoundVolume, biteSoundVolume, castSoundUrl, biteSoundUrl) {
         return new Promise((resolve) => {
             if (!castCtx || !castStageEl) {
                 resolve();
@@ -278,7 +278,7 @@
             scheduleScaleContainer();
             castStageEl.classList.add('show');
 
-            playSound(castSoundUrl, soundEnabled, soundVolume);
+            playSound(castSoundUrl, soundEnabled, castSoundVolume);
 
             const W = castCanvas.width;
             const H = castCanvas.height;
@@ -359,7 +359,7 @@
                     if (!biteSoundPlayed) {
                         biteSoundPlayed = true;
                         castUsernameEl.textContent = `❗ ${username} got a BITE!`;
-                        playSound(biteSoundUrl, soundEnabled, soundVolume);
+                        playSound(biteSoundUrl, soundEnabled, biteSoundVolume);
                     }
                     const t = (p - biteStart) / (reelStart - biteStart);
                     by = waterY + 12 + Math.sin(t * Math.PI * 8) * 3;
@@ -550,11 +550,20 @@
             soundEnabled = true,
             soundVolume = 0.8,
             castSoundUrl = '/media/fishing_cast.mp3',
+            castSoundVolume = undefined,
             biteSoundUrl = '/media/fishing_bite.mp3',
+            biteSoundVolume = undefined,
             catchSoundUrl = '/media/fishing_catch_common.mp3',
+            catchSoundVolume = undefined,
             accidentSoundUrl = '/media/fishing_accident.mp3',
+            accidentSoundVolume = undefined,
             duration = 5000
         } = data ?? {};
+
+        const effectiveCastVol = castSoundVolume !== undefined ? castSoundVolume : soundVolume;
+        const effectiveBiteVol = biteSoundVolume !== undefined ? biteSoundVolume : soundVolume;
+        const effectiveCatchVol = catchSoundVolume !== undefined ? catchSoundVolume : soundVolume;
+        const effectiveAccidentVol = accidentSoundVolume !== undefined ? accidentSoundVolume : soundVolume;
 
         const isFailure = isAccident || lineSnapped || rodSnapped || reelJammed || tackleBoxLost || netBroken || String(rarity).toLowerCase() === 'accident';
         const normalized = normalizeRarity(rarity);
@@ -581,7 +590,7 @@
             const animMs = safeBatchTotal > 1 && safeBatchIndex > 1
                 ? Math.max(1000, Math.floor(baseAnimMs * 0.65))
                 : baseAnimMs;
-            await playCastAnimation(username, animMs, safeBatchIndex, safeBatchTotal, soundEnabled, soundVolume, castSoundUrl, biteSoundUrl);
+            await playCastAnimation(username, animMs, safeBatchIndex, safeBatchTotal, soundEnabled, effectiveCastVol, effectiveBiteVol, castSoundUrl, biteSoundUrl);
         }
 
         // Stage 2: Populate Splash Reveal Card
@@ -732,7 +741,10 @@
             launchParticleBurst(normalized.cssClass, isNewSpecies || isServerRecord);
         }
 
-        currentCatchAudio = playSound(isFailure ? accidentSoundUrl : catchSoundUrl, soundEnabled, soundVolume);
+        currentCatchAudio = playSound(
+            isFailure ? accidentSoundUrl : catchSoundUrl,
+            soundEnabled,
+            isFailure ? effectiveAccidentVol : effectiveCatchVol);
 
         // Compute readable reveal duration (respects DisplayDurationMs, snappy combo pace, and busy-chat backpressure)
         let displayMs = Math.max(2500, toFiniteNumber(duration, 5000));
