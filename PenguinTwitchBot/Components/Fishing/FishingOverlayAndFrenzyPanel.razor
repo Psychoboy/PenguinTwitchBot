@@ -113,8 +113,9 @@
                     <MudSwitch T="bool" @bind-Value="Settings.SoundEnabled" Color="Color.Success" Label="Enable Overlay Sound Effects" />
                 </MudItem>
                 <MudItem xs="12" sm="6">
-                    <MudText Typo="Typo.caption">Sound Volume: @((int)Math.Round(Settings.SoundVolume * 100))%</MudText>
-                    <MudSlider T="double" @bind-Value="Settings.SoundVolume" Min="0.0" Max="1.0" Step="0.05" Color="Color.Primary" />
+                    <DecibelVolumeSlider Label="Sound Volume"
+                                         ValueDb="@PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.GainToDb(Settings.SoundVolume)"
+                                         ValueDbChanged="@(db => Settings.SoundVolume = PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.DbToGain(db))" />
                 </MudItem>
                 <MudItem xs="12" sm="3">
                     <MudSwitch T="bool" @bind-Value="Settings.AnnounceTournamentLeadChanges" Color="Color.Info" Label="Announce Lead Changes" />
@@ -242,9 +243,8 @@
     {
         try
         {
-            var linear = Math.Clamp(Settings.SoundVolume, 0.0, 1.0);
-            var perceptual = linear * linear;
-            await JSRuntime.InvokeVoidAsync("eval", $"(() => {{ const a = new Audio({JsonSerializer.Serialize(url)}); a.volume = {perceptual.ToString(System.Globalization.CultureInfo.InvariantCulture)}; a.play().catch(() => {{}}); }})()");
+            var gain = Math.Clamp(Settings.SoundVolume, 0.0, 1.0);
+            await JSRuntime.InvokeVoidAsync("eval", $"(() => {{ const a = new Audio({JsonSerializer.Serialize(url)}); a.volume = {gain.ToString(System.Globalization.CultureInfo.InvariantCulture)}; a.play().catch(() => {{}}); }})()");
         }
         catch { }
     }

@@ -293,6 +293,25 @@ namespace PenguinTwitchBot.Bot.Commands.Games
             get => _volume;
             set => _volume = Math.Clamp(value, 0, 100);
         }
+
+        private double? _volumeDb;
+        public double? VolumeDb
+        {
+            get => _volumeDb;
+            set => _volumeDb = value.HasValue ? Common.AudioDecibels.ClampDb(value.Value) : null;
+        }
+
+        [JsonIgnore]
+        public double EffectiveVolumeDb
+        {
+            get => _volumeDb ?? Common.AudioDecibels.LegacyPercentToDb(_volume);
+            set
+            {
+                var clamped = Common.AudioDecibels.ClampDb(value);
+                _volumeDb = clamped;
+                _volume = Common.AudioDecibels.DbToLegacyPercent(clamped);
+            }
+        }
     }
 
     public class DropGameSoundOverride
@@ -313,6 +332,25 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         {
             get => _volume;
             set => _volume = Math.Clamp(value, 0, 100);
+        }
+
+        private double? _volumeDb;
+        public double? VolumeDb
+        {
+            get => _volumeDb;
+            set => _volumeDb = value.HasValue ? Common.AudioDecibels.ClampDb(value.Value) : null;
+        }
+
+        [JsonIgnore]
+        public double EffectiveVolumeDb
+        {
+            get => _volumeDb ?? Common.AudioDecibels.LegacyPercentToDb(_volume);
+            set
+            {
+                var clamped = Common.AudioDecibels.ClampDb(value);
+                _volumeDb = clamped;
+                _volume = Common.AudioDecibels.DbToLegacyPercent(clamped);
+            }
         }
 
         [JsonIgnore]
@@ -348,6 +386,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         public bool Enabled { get; set; }
         public string? Url { get; set; }
         public int Volume { get; set; }
+        public double? VolumeDb { get; set; }
     }
 
     public class DropGameSoundBundleDto

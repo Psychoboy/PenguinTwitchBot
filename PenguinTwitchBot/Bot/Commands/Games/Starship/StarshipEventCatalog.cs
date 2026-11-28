@@ -153,8 +153,8 @@ public static partial class StarshipEventCatalog
         if (sound == null || sound.OverrideMode == DropGameSoundOverrideMode.Inherit)
             return typeDefault ?? GetDefaultOpenSound(eventType);
         if (sound.OverrideMode == DropGameSoundOverrideMode.Mute)
-            return new() { Enabled = false, AudioFile = sound.AudioFile, Volume = sound.Volume };
-        return new() { Enabled = sound.Enabled, AudioFile = sound.AudioFile, Volume = sound.Volume };
+            return new() { Enabled = false, AudioFile = sound.AudioFile, Volume = sound.Volume, VolumeDb = sound.VolumeDb };
+        return new() { Enabled = sound.Enabled, AudioFile = sound.AudioFile, Volume = sound.Volume, VolumeDb = sound.VolumeDb };
     }
 
     public static void ValidateSoundConfig(DropGameSoundConfig? sound, string context)

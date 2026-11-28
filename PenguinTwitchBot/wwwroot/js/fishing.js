@@ -101,8 +101,7 @@
     function playSound(url, enabled, volume) {
         if (!enabled || !url) return null;
         try {
-            const linear = Math.max(0, Math.min(1, toFiniteNumber(volume, 0.8)));
-            const gain = linear * linear;
+            const gain = Math.max(0, Math.min(1, toFiniteNumber(volume, 0.8)));
             if (gain <= 0) return null;
             const audio = new Audio(url);
             audio.volume = gain;

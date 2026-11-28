@@ -156,8 +156,7 @@
 
         if (data.soundEnabled && data.soundUrl) {
             try {
-                const linear = Math.max(0, Math.min(1, Number(data.soundVolume ?? 0.8)));
-                const gain = linear * linear;
+                const gain = Math.max(0, Math.min(1, Number(data.soundVolume ?? 0.8)));
                 if (gain > 0) {
                     const audio = new Audio(data.soundUrl);
                     audio.volume = gain;

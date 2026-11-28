@@ -195,9 +195,11 @@
                     return;
                 } else if (typeof Audio !== 'undefined') {
                     const linear = Math.max(0, Math.min(1, (typeof soundDto.volume === 'number' ? soundDto.volume : 70) / 100));
-                    const volFraction = (typeof DropGamesAudio !== 'undefined' && typeof DropGamesAudio.percentToGain === 'function')
-                        ? DropGamesAudio.percentToGain(soundDto.volume, 70)
-                        : (linear * linear);
+                    const volFraction = (typeof DropGamesAudio !== 'undefined' && typeof DropGamesAudio.soundDtoToGain === 'function')
+                        ? DropGamesAudio.soundDtoToGain(soundDto, 70)
+                        : (typeof soundDto.volumeDb === 'number' && isFinite(soundDto.volumeDb)
+                            ? (soundDto.volumeDb <= -100 ? 0 : Math.pow(10, Math.min(0, soundDto.volumeDb) / 20))
+                            : (linear * linear));
                     if (volFraction <= 0) return;
                     const audio = new Audio(soundDto.url);
                     audio.volume = volFraction;

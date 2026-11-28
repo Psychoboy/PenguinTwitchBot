@@ -146,7 +146,9 @@
                         </MudItem>
                         <MudItem xs="12" md="6">
                             <MudSwitch T="bool" Label="Sound" @bind-Value="_settings.SoundEnabled" />
-                            <MudSlider T="double" Min="0" Max="1" Step="0.05" @bind-Value="_settings.Volume">Volume</MudSlider>
+                            <DecibelVolumeSlider Label="Volume"
+                                                 ValueDb="@PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.GainToDb(_settings.Volume)"
+                                                 ValueDbChanged="@(db => _settings.Volume = PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.DbToGain(db))" />
                             <MediaUrlPicker Label="UFO Artwork" @bind-Value="_settings.VesselImageUrl" />
                             <MediaUrlPicker Label="Grab Sound" Accept=".wav,.mp3,.ogg" ShowPreview="false" @bind-Value="_settings.GrabSoundUrl" />
                             <MediaUrlPicker Label="Reveal Sound" Accept=".wav,.mp3,.ogg" ShowPreview="false" @bind-Value="_settings.RevealSoundUrl" />

@@ -1,0 +1,156 @@
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Web
+@using MudBlazor
+@using PenguinTwitchBot.Bot.Commands.Games.Common
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+    <div style="position: relative; min-width: 118px;">
+        <MudTooltip Text="Double-click (or press Enter) to enter exact dB (0 to -100)">
+            <span @ondblclick="OpenPopup"
+                  @onkeydown="OnTriggerKeyDown"
+                  tabindex="@(Disabled ? -1 : 0)"
+                  role="button"
+                  aria-disabled="@(Disabled ? "true" : "false")"
+                  aria-label="@($"{Label}: {AudioDecibels.FormatDb(ValueDb)}. Activate to enter exact decibels.")"
+                  style="cursor: @(Disabled ? "default" : "pointer"); user-select: none; display: inline-flex; align-items: center; gap: 4px; border-bottom: @(Disabled ? "none" : "1px dashed var(--mud-palette-text-secondary)"); padding-bottom: 1px;">
+                <MudText Typo="Typo.caption" Color="@(AudioDecibels.IsMuted(ValueDb) ? Color.Error : Color.Default)">
+                    @Label: <b>@AudioDecibels.FormatDb(ValueDb)</b>
+                </MudText>
+            </span>
+        </MudTooltip>
+
+        <MudPopover Open="@_popupOpen"
+                    AnchorOrigin="Origin.BottomLeft"
+                    TransformOrigin="Origin.TopLeft"
+                    Paper="true"
+                    Elevation="8"
+                    Class="pa-3"
+                    Style="min-width: 240px; z-index: 1400;">
+            <MudStack Spacing="2">
+                <MudText Typo="Typo.subtitle2"><b>Exact Volume (dB)</b></MudText>
+                <MudNumericField T="double"
+                                 @bind-Value="_draftDb"
+                                 Min="@AudioDecibels.MinDb"
+                                 Max="@AudioDecibels.MaxDb"
+                                 Step="0.1"
+                                 Immediate="true"
+                                 Variant="Variant.Outlined"
+                                 Margin="Margin.Dense"
+                                 Adornment="Adornment.End"
+                                 AdornmentText="dB"
+                                 HelperText="0 dB (full) to -100 dB (muted)"
+                                 Error="@(!string.IsNullOrEmpty(_errorMessage))"
+                                 ErrorText="@_errorMessage"
+                                 @onkeydown="OnPopupKeyDown" />
+                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Spacing="1">
+                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="MuteAndCloseAsync">
+                        Mute
+                    </MudButton>
+                    <MudStack Row="true" Spacing="1">
+                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="ClosePopup">
+                            Cancel
+                        </MudButton>
+                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="ApplyPopupAsync">
+                            Apply
+                        </MudButton>
+                    </MudStack>
+                </MudStack>
+            </MudStack>
+        </MudPopover>
+    </div>
+
+    <div style="flex: 1 1 auto;">
+        <MudSlider T="double"
+                   Value="@SliderValue"
+                   ValueChanged="OnSliderChanged"
+                   Min="@AudioDecibels.SliderMinDb"
+                   Max="@AudioDecibels.MaxDb"
+                   Step="1"
+                   ValueLabel="true"
+                   Disabled="@Disabled"
+                   Color="Color.Primary" />
+    </div>
+</MudStack>
+
+@code {
+    [Parameter] public string Label { get; set; } = "Volume";
+    [Parameter] public double ValueDb { get; set; } = -6.0;
+    [Parameter] public EventCallback<double> ValueDbChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; } = false;
+
+    private bool _popupOpen;
+    private double _draftDb;
+    private string? _errorMessage;
+
+    private double SliderValue => AudioDecibels.IsMuted(ValueDb)
+        ? AudioDecibels.SliderMinDb
+        : Math.Clamp(ValueDb, AudioDecibels.SliderMinDb, AudioDecibels.MaxDb);
+
+    private async Task OnSliderChanged(double sliderVal)
+    {
+        if (Disabled) return;
+        var nextDb = sliderVal <= AudioDecibels.SliderMinDb
+            ? AudioDecibels.MinDb
+            : AudioDecibels.ClampDb(sliderVal);
+        ValueDb = nextDb;
+        await ValueDbChanged.InvokeAsync(nextDb);
+    }
+
+    private void OnTriggerKeyDown(KeyboardEventArgs e)
+    {
+        if (Disabled) return;
+        if (e.Key is "Enter" or " ")
+        {
+            OpenPopup();
+        }
+    }
+
+    private void OpenPopup()
+    {
+        if (Disabled) return;
+        _draftDb = AudioDecibels.ClampDb(ValueDb);
+        _errorMessage = null;
+        _popupOpen = true;
+    }
+
+    private void ClosePopup()
+    {
+        _popupOpen = false;
+        _errorMessage = null;
+    }
+
+    private async Task MuteAndCloseAsync()
+    {
+        _popupOpen = false;
+        _errorMessage = null;
+        ValueDb = AudioDecibels.MinDb;
+        await ValueDbChanged.InvokeAsync(AudioDecibels.MinDb);
+    }
+
+    private async Task ApplyPopupAsync()
+    {
+        if (!double.IsFinite(_draftDb) || _draftDb < AudioDecibels.MinDb || _draftDb > AudioDecibels.MaxDb)
+        {
+            _errorMessage = "Enter a value between -100 and 0 dB.";
+            return;
+        }
+
+        var clamped = AudioDecibels.ClampDb(_draftDb);
+        _popupOpen = false;
+        _errorMessage = null;
+        ValueDb = clamped;
+        await ValueDbChanged.InvokeAsync(clamped);
+    }
+
+    private async Task OnPopupKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await ApplyPopupAsync();
+        }
+        else if (e.Key == "Escape")
+        {
+            ClosePopup();
+        }
+    }
+}

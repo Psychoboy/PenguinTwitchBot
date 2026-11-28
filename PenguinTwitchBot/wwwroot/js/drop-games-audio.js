@@ -7,6 +7,12 @@
 (function (global) {
     'use strict';
 
+    function dbToGain(db) {
+        if (typeof db !== 'number' || !isFinite(db) || db <= -100) return 0;
+        if (db >= 0) return 1;
+        return Math.pow(10, db / 20);
+    }
+
     function toPerceptualGain(volumeFraction) {
         const clamped = Math.max(0, Math.min(1, Number(volumeFraction) || 0));
         return clamped * clamped;
@@ -17,6 +23,14 @@
             ? volumePercent
             : (typeof defaultPercent === 'number' && isFinite(defaultPercent) ? defaultPercent : 80);
         return toPerceptualGain(pct / 100);
+    }
+
+    function soundDtoToGain(soundDto, defaultPercent) {
+        if (!soundDto) return 0;
+        if (typeof soundDto.volumeDb === 'number' && isFinite(soundDto.volumeDb)) {
+            return dbToGain(soundDto.volumeDb);
+        }
+        return percentToGain(soundDto.volume, defaultPercent);
     }
 
     function createSoundManager() {
@@ -131,7 +145,7 @@
                 preload(soundDto.url);
             }
 
-            const volFraction = percentToGain(soundDto.volume, 80);
+            const volFraction = soundDtoToGain(soundDto, 80);
             if (volFraction <= 0) return;
 
             const maxVoices = (currentBundle && typeof currentBundle.maxConcurrentSounds === 'number' && currentBundle.maxConcurrentSounds >= 1)
@@ -258,8 +272,10 @@
 
     const DropGamesAudio = {
         createSoundManager: createSoundManager,
+        dbToGain: dbToGain,
         toPerceptualGain: toPerceptualGain,
-        percentToGain: percentToGain
+        percentToGain: percentToGain,
+        soundDtoToGain: soundDtoToGain
     };
 
     if (typeof module !== 'undefined' && module.exports) {
