@@ -9,7 +9,12 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         string BiteSoundUrl,
         string CatchSoundUrl,
         string AccidentSoundUrl,
-        string FrenzySoundUrl);
+        string FrenzySoundUrl,
+        double? CastSoundVolume = null,
+        double? BiteSoundVolume = null,
+        double? CatchSoundVolume = null,
+        double? AccidentSoundVolume = null,
+        double? FrenzySoundVolume = null);
 
     public interface IFishingAudioResolver
     {

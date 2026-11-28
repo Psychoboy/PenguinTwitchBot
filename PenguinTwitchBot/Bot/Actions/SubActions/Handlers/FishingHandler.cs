@@ -163,9 +163,13 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                                 soundEnabled = audio?.SoundEnabled ?? settings.SoundEnabled,
                                 soundVolume = audio?.SoundVolume ?? settings.SoundVolume,
                                 castSoundUrl = audio?.CastSoundUrl ?? FishingAudioResolver.DefaultCastSoundUrl,
+                                castSoundVolume = audio?.CastSoundVolume ?? audio?.SoundVolume ?? settings.SoundVolume,
                                 biteSoundUrl = audio?.BiteSoundUrl ?? FishingAudioResolver.DefaultBiteSoundUrl,
+                                biteSoundVolume = audio?.BiteSoundVolume ?? audio?.SoundVolume ?? settings.SoundVolume,
                                 catchSoundUrl = audio?.AccidentSoundUrl ?? FishingAudioResolver.DefaultAccidentSoundUrl,
+                                catchSoundVolume = audio?.AccidentSoundVolume ?? audio?.SoundVolume ?? settings.SoundVolume,
                                 accidentSoundUrl = audio?.AccidentSoundUrl ?? FishingAudioResolver.DefaultAccidentSoundUrl,
+                                accidentSoundVolume = audio?.AccidentSoundVolume ?? audio?.SoundVolume ?? settings.SoundVolume,
                                 duration = settings.DisplayDurationMs
                             }
                         };
@@ -272,9 +276,13 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                             soundEnabled = audioUrls?.SoundEnabled ?? settings.SoundEnabled,
                             soundVolume = audioUrls?.SoundVolume ?? settings.SoundVolume,
                             castSoundUrl = audioUrls?.CastSoundUrl ?? FishingAudioResolver.DefaultCastSoundUrl,
+                            castSoundVolume = audioUrls?.CastSoundVolume ?? audioUrls?.SoundVolume ?? settings.SoundVolume,
                             biteSoundUrl = audioUrls?.BiteSoundUrl ?? FishingAudioResolver.DefaultBiteSoundUrl,
+                            biteSoundVolume = audioUrls?.BiteSoundVolume ?? audioUrls?.SoundVolume ?? settings.SoundVolume,
                             catchSoundUrl = audioUrls?.CatchSoundUrl ?? FishingAudioResolver.DefaultCatchCommonSoundUrl,
+                            catchSoundVolume = audioUrls?.CatchSoundVolume ?? audioUrls?.SoundVolume ?? settings.SoundVolume,
                             accidentSoundUrl = audioUrls?.AccidentSoundUrl ?? FishingAudioResolver.DefaultAccidentSoundUrl,
+                            accidentSoundVolume = audioUrls?.AccidentSoundVolume ?? audioUrls?.SoundVolume ?? settings.SoundVolume,
                             duration = settings.DisplayDurationMs
                         }
                     };
