@@ -711,6 +711,8 @@
             } else {
                 motorAudio.volume = liveVol * 0.42;
             }
+        } else if (liveVol > 0 && visible && audible && state?.grab && !motor && lastPhase !== 'Revealing') {
+            void enableAudio();
         }
     }
 
