@@ -145,7 +145,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             var result = await giveawayFeature.Enter(Sender, "100", fromUi: true);
 
             // Assert
-            Assert.Contains("100", result);
+            Assert.True(result.IsSuccess);
+            Assert.Contains("100", result.Value);
             await pointsSystem.Received(1)
                 .RemovePointsFromUserByUserIdAndGame(Arg.Any<string>(), "GiveawayFeature", 100);
             dbContext.GiveawayEntries.Received(1)
@@ -165,7 +166,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             var result = await giveawayFeature.Enter(Sender, "max", fromUi: true);
 
             // Assert – all 250 points become 250 entries
-            Assert.Contains("250", result);
+            Assert.True(result.IsSuccess);
+            Assert.Contains("250", result.Value);
             dbContext.GiveawayEntries.Received(1)
                 .Update(Arg.Is<GiveawayEntry>(e => e.Tickets == 250));
         }
@@ -193,9 +195,9 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             if (expectedEntries == 0)
             {
                 // max/all resolves to 0 → "not enough" rejection
-                var ex = await Assert.ThrowsAsync<SkipCooldownException>(
-                    () => giveawayFeature.Enter(Sender, "max", fromUi: true));
-                Assert.Contains("not have enough", ex.Message, StringComparison.OrdinalIgnoreCase);
+                var exResult = await giveawayFeature.Enter(Sender, "max", fromUi: true);
+                Assert.True(exResult.IsFailure);
+                Assert.Contains("not have enough", exResult.Error!.Message, StringComparison.OrdinalIgnoreCase);
                 return;
             }
 
@@ -207,7 +209,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             var result = await giveawayFeature.Enter(Sender, "max", fromUi: true);
 
             // Assert
-            Assert.Contains(expectedEntries.ToString(), result);
+            Assert.True(result.IsSuccess);
+            Assert.Contains(expectedEntries.ToString(), result.Value);
             await pointsSystem.Received(1)
                 .RemovePointsFromUserByUserIdAndGame(Arg.Any<string>(), "GiveawayFeature", pointCost);
             dbContext.GiveawayEntries.Received(1)
@@ -225,7 +228,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
 
             var result = await giveawayFeature.Enter(Sender, "all", fromUi: true);
 
-            Assert.Contains("3", result);
+            Assert.True(result.IsSuccess);
+            Assert.Contains("3", result.Value);
             dbContext.GiveawayEntries.Received(1)
                 .Update(Arg.Is<GiveawayEntry>(e => e.Tickets == 3));
         }
@@ -245,7 +249,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
 
             var result = await giveawayFeature.Enter(Sender, keyword, fromUi: true);
 
-            Assert.Contains("5", result);
+            Assert.True(result.IsSuccess);
+            Assert.Contains("5", result.Value);
         }
 
         // ═══════════════════════════════════════════════════════════════════════════
@@ -263,7 +268,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
 
             var result = await giveawayFeature.Enter(Sender, "3", fromUi: true);
 
-            Assert.Contains("3", result);
+            Assert.True(result.IsSuccess);
+            Assert.Contains("3", result.Value);
             await pointsSystem.Received(1)
                 .RemovePointsFromUserByUserIdAndGame(Arg.Any<string>(), "GiveawayFeature", 150);
         }
@@ -276,10 +282,10 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             SetupPointsPerEntry(50);
             SetupBalance(75);
 
-            var ex = await Assert.ThrowsAsync<SkipCooldownException>(
-                () => giveawayFeature.Enter(Sender, "2", fromUi: true));
+            var exResult = await giveawayFeature.Enter(Sender, "2", fromUi: true);
+            Assert.True(exResult.IsFailure);
 
-            Assert.Contains("not have enough", ex.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("not have enough", exResult.Error!.Message, StringComparison.OrdinalIgnoreCase);
             await pointsSystem.DidNotReceive()
                 .RemovePointsFromUserByUserIdAndGame(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long>());
         }
@@ -295,7 +301,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
 
             var result = await giveawayFeature.Enter(Sender, "2", fromUi: true);
 
-            Assert.Contains("2", result);
+            Assert.True(result.IsSuccess);
+            Assert.Contains("2", result.Value);
             dbContext.GiveawayEntries.Received(1)
                 .Update(Arg.Is<GiveawayEntry>(e => e.Tickets == 2));
         }
@@ -308,10 +315,10 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             SetupPointsPerEntry(50);
             SetupBalance(100);
 
-            var ex = await Assert.ThrowsAsync<SkipCooldownException>(
-                () => giveawayFeature.Enter(Sender, "3", fromUi: true));
+            var exResult = await giveawayFeature.Enter(Sender, "3", fromUi: true);
+            Assert.True(exResult.IsFailure);
 
-            Assert.Contains("not have enough", ex.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("not have enough", exResult.Error!.Message, StringComparison.OrdinalIgnoreCase);
         }
 
         // ═══════════════════════════════════════════════════════════════════════════
@@ -324,10 +331,10 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             SetupPointsPerEntry(1);
             SetupBalance(0);
 
-            var ex = await Assert.ThrowsAsync<SkipCooldownException>(
-                () => giveawayFeature.Enter(Sender, "max", fromUi: true));
+            var exResult = await giveawayFeature.Enter(Sender, "max", fromUi: true);
+            Assert.True(exResult.IsFailure);
 
-            Assert.Contains("not have enough", ex.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("not have enough", exResult.Error!.Message, StringComparison.OrdinalIgnoreCase);
         }
 
         [Fact]
@@ -336,10 +343,10 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             SetupPointsPerEntry(1);
             SetupBalance(0);
 
-            var ex = await Assert.ThrowsAsync<SkipCooldownException>(
-                () => giveawayFeature.Enter(Sender, "1", fromUi: true));
+            var exResult = await giveawayFeature.Enter(Sender, "1", fromUi: true);
+            Assert.True(exResult.IsFailure);
 
-            Assert.Contains("not have enough", ex.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("not have enough", exResult.Error!.Message, StringComparison.OrdinalIgnoreCase);
         }
 
         [Fact]
@@ -348,10 +355,10 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             SetupPointsPerEntry(1000);
             SetupBalance(0);
 
-            var ex = await Assert.ThrowsAsync<SkipCooldownException>(
-                () => giveawayFeature.Enter(Sender, "max", fromUi: true));
+            var exResult = await giveawayFeature.Enter(Sender, "max", fromUi: true);
+            Assert.True(exResult.IsFailure);
 
-            Assert.Contains("not have enough", ex.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("not have enough", exResult.Error!.Message, StringComparison.OrdinalIgnoreCase);
         }
 
         // ═══════════════════════════════════════════════════════════════════════════
@@ -367,10 +374,10 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             SetupPointsPerEntry(50);
             SetupBalance(500);
 
-            var ex = await Assert.ThrowsAsync<SkipCooldownException>(
-                () => giveawayFeature.Enter(Sender, amount, fromUi: true));
+            var exResult = await giveawayFeature.Enter(Sender, amount, fromUi: true);
+            Assert.True(exResult.IsFailure);
 
-            Assert.Contains("dumb", ex.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("dumb", exResult.Error!.Message, StringComparison.OrdinalIgnoreCase);
             await pointsSystem.DidNotReceive()
                 .RemovePointsFromUserByUserIdAndGame(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long>());
         }
@@ -390,10 +397,10 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             SetupPointsPerEntry(50);
             SetupBalance(500);
 
-            var ex = await Assert.ThrowsAsync<SkipCooldownException>(
-                () => giveawayFeature.Enter(Sender, amount, fromUi: true));
+            var exResult = await giveawayFeature.Enter(Sender, amount, fromUi: true);
+            Assert.True(exResult.IsFailure);
 
-            Assert.Contains("number or max/all", ex.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("number or max/all", exResult.Error!.Message, StringComparison.OrdinalIgnoreCase);
         }
 
         // ═══════════════════════════════════════════════════════════════════════════
@@ -411,10 +418,10 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             SetupPointsPerEntry(50);
             SetupBalance(500);
 
-            var ex = await Assert.ThrowsAsync<SkipCooldownException>(
-                () => giveawayFeature.Enter(Sender, "5", fromUi: true));
+            var exResult = await giveawayFeature.Enter(Sender, "5", fromUi: true);
+            Assert.True(exResult.IsFailure);
 
-            Assert.Contains("closed", ex.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("closed", exResult.Error!.Message, StringComparison.OrdinalIgnoreCase);
             await pointsSystem.DidNotReceive()
                 .RemovePointsFromUserByUserIdAndGame(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long>());
         }
@@ -429,10 +436,10 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             SetupPointsPerEntry(1);
             SetupBalance(1000);
 
-            var ex = await Assert.ThrowsAsync<SkipCooldownException>(
-                () => giveawayFeature.Enter(Sender, "max", fromUi: true));
+            var exResult = await giveawayFeature.Enter(Sender, "max", fromUi: true);
+            Assert.True(exResult.IsFailure);
 
-            Assert.Contains("closed", ex.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("closed", exResult.Error!.Message, StringComparison.OrdinalIgnoreCase);
         }
 
         // ═══════════════════════════════════════════════════════════════════════════
@@ -448,10 +455,10 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             pointsSystem.RemovePointsFromUserByUserIdAndGame(Arg.Any<string>(), "GiveawayFeature", Arg.Any<long>())
                 .Returns(false);
 
-            var ex = await Assert.ThrowsAsync<SkipCooldownException>(
-                () => giveawayFeature.Enter(Sender, "3", fromUi: true));
+            var exResult = await giveawayFeature.Enter(Sender, "3", fromUi: true);
+            Assert.True(exResult.IsFailure);
 
-            Assert.Contains("failed", ex.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("failed", exResult.Error!.Message, StringComparison.OrdinalIgnoreCase);
             dbContext.GiveawayEntries.DidNotReceive().Update(Arg.Any<GiveawayEntry>());
         }
 
@@ -513,7 +520,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
 
             var result = await giveawayFeature.Enter(Sender, "max", fromUi: true);
 
-            Assert.Contains("1", result);
+            Assert.True(result.IsSuccess);
+            Assert.Contains("1", result.Value);
             dbContext.GiveawayEntries.Received(1)
                 .Update(Arg.Is<GiveawayEntry>(e => e.Tickets == 1));
         }
@@ -525,10 +533,10 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             SetupPointsPerEntry(10);
             SetupBalance(5);
 
-            var ex = await Assert.ThrowsAsync<SkipCooldownException>(
-                () => giveawayFeature.Enter(Sender, "max", fromUi: true));
+            var exResult = await giveawayFeature.Enter(Sender, "max", fromUi: true);
+            Assert.True(exResult.IsFailure);
 
-            Assert.Contains("not have enough", ex.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("not have enough", exResult.Error!.Message, StringComparison.OrdinalIgnoreCase);
         }
 
         [Fact]
@@ -538,10 +546,10 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             SetupPointsPerEntry(1000);
             SetupBalance(999);
 
-            var ex = await Assert.ThrowsAsync<SkipCooldownException>(
-                () => giveawayFeature.Enter(Sender, "1", fromUi: true));
+            var exResult = await giveawayFeature.Enter(Sender, "1", fromUi: true);
+            Assert.True(exResult.IsFailure);
 
-            Assert.Contains("not have enough", ex.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("not have enough", exResult.Error!.Message, StringComparison.OrdinalIgnoreCase);
         }
 
         // ═══════════════════════════════════════════════════════════════════════════
@@ -560,7 +568,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
 
             var result = await giveawayFeature.Enter(Sender, "3", fromUi: true);
 
-            Assert.Equal("you have bought 3 entries.", result);
+            Assert.True(result.IsSuccess);
+            Assert.Equal("you have bought 3 entries.", result.Value);
         }
 
         [Fact]
@@ -688,7 +697,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
 
             var result = await giveawayFeature.Enter(Sender, "max", fromUi: true);
 
-            Assert.Contains(expectedEntries.ToString(), result);
+            Assert.True(result.IsSuccess);
+            Assert.Contains(expectedEntries.ToString(), result.Value);
             dbContext.GiveawayEntries.Received(1)
                 .Update(Arg.Is<GiveawayEntry>(e => e.Tickets == expectedEntries));
         }

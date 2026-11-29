@@ -9,7 +9,7 @@ namespace PenguinTwitchBot.Bot.Commands.Alias
         Task DeleteAliasAsync(AliasModel alias);
         Task<AliasModel?> GetAliasAsync(Guid id);
         Task<List<AliasModel>> GetAliasesAsync();
-        Task<bool> OnCommand(object? sender, CommandEventArgs e);
+        Task<CommandResult> OnCommand(object? sender, CommandEventArgs e);
         Task Register();
         Task<bool> RunCommand(CommandEventArgs e);
     }

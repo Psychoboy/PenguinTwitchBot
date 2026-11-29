@@ -54,7 +54,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             _commandHandler.CheckPermission(Arg.Any<BaseCommandProperties>(), Arg.Any<CommandEventArgs>()).Returns(true);
             _commandHandler.IsCoolDownExpiredWithMessage(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<BaseCommandProperties>()).Returns(true);
             _commandHandler.IsCoolDownExpired(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
-            baseCommandService.OnCommand(Arg.Any<object>(), Arg.Any<CommandEventArgs>()).Returns(Task.CompletedTask);
+            baseCommandService.OnCommand(Arg.Any<object>(), Arg.Any<CommandEventArgs>()).Returns(Task.FromResult(CommandResult.Ok()));
 
             var variables = CreateVariables();
             var type = new RuntimeDefaultCommandType();
@@ -64,21 +64,23 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
         }
 
         [Fact]
-        public async Task WrongType_ThrowsException()
+        public async Task WrongType_ReturnsFailureResult()
         {
             var wrongType = new SendMessageType();
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAnyAsync<SubActionHandlerException>(() => _handler.ExecuteAsync(wrongType, variables, null, -1));
+            var result = await _handler.ExecuteAsync(wrongType, variables, null, -1);
+            Assert.Equal(SubActionOutcome.Failure, result.Outcome);
         }
 
         [Fact]
-        public async Task InvalidVariables_ThrowsException()
+        public async Task InvalidVariables_ReturnsFailureResult()
         {
             var type = new RuntimeDefaultCommandType();
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAnyAsync<SubActionHandlerException>(() => _handler.ExecuteAsync(type, variables, null, -1));
+            var result = await _handler.ExecuteAsync(type, variables, null, -1);
+            Assert.Equal(SubActionOutcome.Failure, result.Outcome);
         }
 
         [Fact]
@@ -152,7 +154,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             _commandHandler.GetCommand("!test").Returns(command);
             _commandHandler.CheckPermission(Arg.Any<BaseCommandProperties>(), Arg.Any<CommandEventArgs>()).Returns(true);
             _commandHandler.IsCoolDownExpiredWithMessage(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<BaseCommandProperties>()).Returns(true);
-            baseCommandService.OnCommand(Arg.Any<object>(), Arg.Any<CommandEventArgs>()).Returns(Task.CompletedTask);
+            baseCommandService.OnCommand(Arg.Any<object>(), Arg.Any<CommandEventArgs>()).Returns(Task.FromResult(CommandResult.Ok()));
 
             var variables = CreateVariables();
             var type = new RuntimeDefaultCommandType();
@@ -189,7 +191,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             _commandHandler.GetCommand("!test").Returns(command);
             _commandHandler.CheckPermission(Arg.Any<BaseCommandProperties>(), Arg.Any<CommandEventArgs>()).Returns(true);
             _commandHandler.IsCoolDownExpired(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
-            baseCommandService.OnCommand(Arg.Any<object>(), Arg.Any<CommandEventArgs>()).Returns(Task.CompletedTask);
+            baseCommandService.OnCommand(Arg.Any<object>(), Arg.Any<CommandEventArgs>()).Returns(Task.FromResult(CommandResult.Ok()));
 
             var variables = CreateVariables();
             var type = new RuntimeDefaultCommandType();
@@ -226,7 +228,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             _commandHandler.GetCommand("!test").Returns(command);
             _commandHandler.CheckPermission(Arg.Any<BaseCommandProperties>(), Arg.Any<CommandEventArgs>()).Returns(true);
             _commandHandler.IsCoolDownExpired(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
-            baseCommandService.OnCommand(Arg.Any<object>(), Arg.Any<CommandEventArgs>()).Returns(Task.CompletedTask);
+            baseCommandService.OnCommand(Arg.Any<object>(), Arg.Any<CommandEventArgs>()).Returns(Task.FromResult(CommandResult.Ok()));
 
             var variables = CreateVariables();
             var type = new RuntimeDefaultCommandType();
@@ -245,7 +247,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             _commandHandler.GetCommand("!test").Returns(command);
             _commandHandler.CheckPermission(Arg.Any<BaseCommandProperties>(), Arg.Any<CommandEventArgs>()).Returns(true);
             _commandHandler.IsCoolDownExpired(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
-            baseCommandService.OnCommand(Arg.Any<object>(), Arg.Any<CommandEventArgs>()).Returns(Task.CompletedTask);
+            baseCommandService.OnCommand(Arg.Any<object>(), Arg.Any<CommandEventArgs>()).Returns(Task.FromResult(CommandResult.Ok()));
 
             var variables = CreateVariables();
             var type = new RuntimeDefaultCommandType();
@@ -255,23 +257,47 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
         }
 
         [Fact]
-        public async Task SkipCooldownException_IgnoredAndContinues()
+        public async Task SkipCooldownResult_SkipsGlobalAndUserCooldown()
         {
             var baseCommandService = Substitute.For<IBaseCommandService>();
             var command = new Command(
-                new BaseCommandProperties { CommandName = "!test", Disabled = false, SayCooldown = false, GlobalCooldown = 5 },
+                new BaseCommandProperties { CommandName = "!test", Disabled = false, SayCooldown = false, GlobalCooldown = 5, UserCooldown = 10 },
                 baseCommandService);
             _commandHandler.GetCommand("!test").Returns(command);
             _commandHandler.CheckPermission(Arg.Any<BaseCommandProperties>(), Arg.Any<CommandEventArgs>()).Returns(true);
             _commandHandler.IsCoolDownExpired(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
             baseCommandService.OnCommand(Arg.Any<object>(), Arg.Any<CommandEventArgs>())
-                .Returns(Task.FromException(new SkipCooldownException("test")));
+                .Returns(Task.FromResult(CommandResult.SkipCooldown("test")));
 
             var variables = CreateVariables();
             var type = new RuntimeDefaultCommandType();
-            await _handler.ExecuteAsync(type, variables, null, -1);
+            var result = await _handler.ExecuteAsync(type, variables, null, -1);
 
+            Assert.True(result.IsCompleted);
             await _commandHandler.DidNotReceive().AddGlobalCooldown("!test", Arg.Any<int>());
+            await _commandHandler.DidNotReceive().AddCoolDown("testuser", "!test", Arg.Any<int>());
+        }
+
+        [Fact]
+        public async Task FailedCommandResult_SkipsCooldownByDefault()
+        {
+            var baseCommandService = Substitute.For<IBaseCommandService>();
+            var command = new Command(
+                new BaseCommandProperties { CommandName = "!test", Disabled = false, SayCooldown = false, GlobalCooldown = 5, UserCooldown = 10 },
+                baseCommandService);
+            _commandHandler.GetCommand("!test").Returns(command);
+            _commandHandler.CheckPermission(Arg.Any<BaseCommandProperties>(), Arg.Any<CommandEventArgs>()).Returns(true);
+            _commandHandler.IsCoolDownExpired(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+            baseCommandService.OnCommand(Arg.Any<object>(), Arg.Any<CommandEventArgs>())
+                .Returns(Task.FromResult(CommandResult.Fail("invalid args")));
+
+            var variables = CreateVariables();
+            var type = new RuntimeDefaultCommandType();
+            var result = await _handler.ExecuteAsync(type, variables, null, -1);
+
+            Assert.True(result.IsCompleted);
+            await _commandHandler.DidNotReceive().AddGlobalCooldown("!test", Arg.Any<int>());
+            await _commandHandler.DidNotReceive().AddCoolDown("testuser", "!test", Arg.Any<int>());
         }
 
         [Fact]
@@ -284,7 +310,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             _commandHandler.GetCommand("!test").Returns(command);
             _commandHandler.CheckPermission(Arg.Any<BaseCommandProperties>(), Arg.Any<CommandEventArgs>()).Returns(true);
             _commandHandler.IsCoolDownExpired(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
-            baseCommandService.OnCommand(Arg.Any<object>(), Arg.Any<CommandEventArgs>()).Returns(Task.CompletedTask);
+            baseCommandService.OnCommand(Arg.Any<object>(), Arg.Any<CommandEventArgs>()).Returns(Task.FromResult(CommandResult.Ok()));
 
             var variables = CreateVariables(skipLock: false);
             var type = new RuntimeDefaultCommandType();
@@ -303,7 +329,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             _commandHandler.GetCommand("!test-timeout").Returns(command);
             _commandHandler.CheckPermission(Arg.Any<BaseCommandProperties>(), Arg.Any<CommandEventArgs>()).Returns(true);
             _commandHandler.IsCoolDownExpired(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
-            baseCommandService.OnCommand(Arg.Any<object>(), Arg.Any<CommandEventArgs>()).Returns(Task.CompletedTask);
+            baseCommandService.OnCommand(Arg.Any<object>(), Arg.Any<CommandEventArgs>()).Returns(Task.FromResult(CommandResult.Ok()));
 
             var variables = CreateVariables("!test-timeout", skipLock: false);
             var type = new RuntimeDefaultCommandType();

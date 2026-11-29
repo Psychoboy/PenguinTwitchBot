@@ -7,40 +7,39 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class RuntimeDefaultCommandHandler(ICommandHandler commandHandler, ILogger<RuntimeDefaultCommandHandler> logger) : ISubActionHandler
+    public class RuntimeDefaultCommandHandler(ICommandHandler commandHandler, ILogger<RuntimeDefaultCommandHandler> logger) : SubActionHandlerBase<RuntimeDefaultCommandType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.RuntimeDefaultCommand;
+        public override SubActionTypes SupportedType => SubActionTypes.RuntimeDefaultCommand;
         static readonly ConcurrentDictionary<string, SemaphoreSlim> CommandLock = new();
         private string lastCommand = string.Empty;
         internal TimeSpan LockTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(RuntimeDefaultCommandType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not RuntimeDefaultCommandType)
+            var eventArgs = Utilities.CommandEventArgsConverter.FromDictionaryOrNull(variables);
+            if (eventArgs == null)
             {
-                throw new SubActionHandlerException(subAction, "Invalid SubActionType passed to RuntimeDefaultCommandHandler: {SubActionType}", subAction.GetType().Name);
+                return SubActionResult.Failure(subAction, "Failed to convert variables to CommandEventArgs for RuntimeDefaultCommandHandler.");
             }
-
-            var eventArgs = Utilities.CommandEventArgsConverter.FromDictionaryOrNull(variables) ?? throw new SubActionHandlerException(subAction, "Failed to convert variables to CommandEventArgs for RuntimeDefaultCommandHandler.");
             SemaphoreSlim? lockInstance = null;
             try
             {
                 lockInstance = await AcquireCommandLockAsync(eventArgs);
                 var commandService = commandHandler.GetCommand(eventArgs.Command);
-                if (commandService == null) return;
+                if (commandService == null) return SubActionResult.Completed();
 
-                if (!await TryRunCommandAsync(eventArgs, commandService)) return;
-                await ApplyCooldownsAsync(eventArgs, commandService);
-            }
-            catch (SkipCooldownException)
-            {
-                //ignore
+                var result = await TryRunCommandAsync(eventArgs, commandService);
+                if (result.ShouldApplyCooldown)
+                {
+                    await ApplyCooldownsAsync(eventArgs, commandService);
+                }
             }
             finally
             {
                 if (eventArgs?.SkipLock == false)
                     lockInstance?.Release();
             }
+            return SubActionResult.Completed();
         }
 
         private async Task<SemaphoreSlim?> AcquireCommandLockAsync(CommandEventArgs eventArgs)
@@ -57,7 +56,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             return lockInstance;
         }
 
-        private async Task<bool> TryRunCommandAsync(CommandEventArgs eventArgs, Command commandService)
+        private async Task<CommandResult> TryRunCommandAsync(CommandEventArgs eventArgs, Command commandService)
         {
             if (commandService.CommandProperties.Disabled == false && CommandHandler.CheckIfAllowedInSharedChat(eventArgs, commandService.CommandProperties))
             {
@@ -65,17 +64,16 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 {
                     if (commandService.CommandProperties.SayCooldown)
                     {
-                        if (await commandHandler.IsCoolDownExpiredWithMessage(eventArgs.Name, eventArgs.DisplayName, commandService.CommandProperties) == false) return false;
+                        if (await commandHandler.IsCoolDownExpiredWithMessage(eventArgs.Name, eventArgs.DisplayName, commandService.CommandProperties) == false) return CommandResult.NoOp();
                     }
                     else
                     {
-                        if (await commandHandler.IsCoolDownExpired(eventArgs.Name, commandService.CommandProperties.CommandName) == false) return false;
+                        if (await commandHandler.IsCoolDownExpired(eventArgs.Name, commandService.CommandProperties.CommandName) == false) return CommandResult.NoOp();
                     }
-                    await commandService.CommandService.OnCommand(this, eventArgs);
-                    return true;
+                    return await commandService.CommandService.OnCommand(this, eventArgs);
                 }
             }
-            return false;
+            return CommandResult.NoOp();
         }
 
         private async Task ApplyCooldownsAsync(CommandEventArgs eventArgs, Command commandService)

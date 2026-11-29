@@ -347,14 +347,17 @@
         try
         {
             var result = await GiveawayFeature.EnterByUserId(_userId, model.EnterAmount.ToString(), true);
-            AlertText = result;
-            AlertSeverity = Severity.Success;
-            await RefreshUserTicketsAsync();
-        }
-        catch (SkipCooldownException ex)
-        {
-            AlertText = ex.Message;
-            AlertSeverity = Severity.Error;
+            if (result.IsFailure)
+            {
+                AlertText = result.Error!.Message;
+                AlertSeverity = Severity.Error;
+            }
+            else
+            {
+                AlertText = result.Value;
+                AlertSeverity = Severity.Success;
+                await RefreshUserTicketsAsync();
+            }
         }
         catch (Exception ex)
         {

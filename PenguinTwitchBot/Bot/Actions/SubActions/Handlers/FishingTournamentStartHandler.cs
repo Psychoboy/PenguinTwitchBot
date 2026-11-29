@@ -5,16 +5,12 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class FishingTournamentStartHandler(IFishingService fishingService) : ISubActionHandler
+    public class FishingTournamentStartHandler(IFishingService fishingService) : SubActionHandlerBase<FishingTournamentStartType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.FishingTournamentStart;
+        public override SubActionTypes SupportedType => SubActionTypes.FishingTournamentStart;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(FishingTournamentStartType tournamentStart, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not FishingTournamentStartType tournamentStart)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for FishingTournamentStartHandler: {SubActionType}", subAction.GetType().Name);
-            }
 
             var tournament = tournamentStart.CloneFromTemplate
                 ? await fishingService.CloneAndStartFishingTournament(tournamentStart.TournamentId)
@@ -26,8 +22,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             if (tournament == null)
             {
-                throw new SubActionHandlerException(subAction, "No fishing tournament found with ID: {TournamentId}", tournamentStart.TournamentId);
+                return SubActionResult.Failure(tournamentStart, "No fishing tournament found with ID: {TournamentId}", tournamentStart.TournamentId);
             }
+            return SubActionResult.Completed();
         }
     }
 }

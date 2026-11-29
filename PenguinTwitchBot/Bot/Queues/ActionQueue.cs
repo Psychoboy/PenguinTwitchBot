@@ -483,7 +483,7 @@ namespace PenguinTwitchBot.Bot.Queues
                     }
                 }
 
-                await actionTask;
+                var actionResult = await actionTask;
 
                 stopwatch.Stop();
                 var intentionalDelay = executionContext.GetCompletedIntentionalDelay();
@@ -506,30 +506,33 @@ namespace PenguinTwitchBot.Bot.Queues
                         _currentlyExecuting);
                 }
 
-                Interlocked.Increment(ref _completedCount);
+                if (actionResult.IsUserFacingFailure)
+                {
+                    var failureMessage = BuildSubActionFailureMessage(actionResult);
+                    queuedAction.Variables[ActionExecutionVariableKeys.ActionErrorMessage] = actionResult.Message ?? "Sub-action failed.";
+                    _executionLogger.UpdateActionFailed(queuedAction.LogId, failureMessage, queuedAction.Variables);
+                    await RunCatchSubActionsAsync(queuedAction, executionContext);
 
-                _executionLogger.UpdateActionCompleted(queuedAction.LogId, queuedAction.Variables);
+                    _logger.LogError(actionResult.Exception, "User-facing sub-action failed while executing action {ActionName} in queue {QueueName}: {FailureMessage}",
+                        queuedAction.Action.Name, Name, failureMessage);
+                }
+                else if (actionResult.IsFailure)
+                {
+                    var failureMessage = BuildSubActionFailureMessage(actionResult);
+                    _executionLogger.UpdateActionFailed(queuedAction.LogId, failureMessage, queuedAction.Variables);
 
-                _logger.LogDebug("Completed action {ActionName} in queue {QueueName}", 
-                    queuedAction.Action.Name, Name);
-            }
-            catch (SubActionUserFacingException userFacingEx)
-            {
-                var failureMessage = BuildSubActionFailureMessage(userFacingEx);
-                queuedAction.Variables[ActionExecutionVariableKeys.ActionErrorMessage] = userFacingEx.Message;
-                _executionLogger.UpdateActionFailed(queuedAction.LogId, failureMessage, queuedAction.Variables);
-                await RunCatchSubActionsAsync(queuedAction, executionContext);
+                    _logger.LogError(actionResult.Exception, "Sub-action failed while executing action {ActionName} in queue {QueueName}: {FailureMessage}",
+                        queuedAction.Action.Name, Name, failureMessage);
+                }
+                else
+                {
+                    Interlocked.Increment(ref _completedCount);
 
-                _logger.LogError(userFacingEx, "User-facing sub-action failed while executing action {ActionName} in queue {QueueName}",
-                    queuedAction.Action.Name, Name);
-            }
-            catch (SubActionHandlerException subEx)
-            {
-                var failureMessage = BuildSubActionFailureMessage(subEx);
-                _executionLogger.UpdateActionFailed(queuedAction.LogId, failureMessage, queuedAction.Variables);
+                    _executionLogger.UpdateActionCompleted(queuedAction.LogId, queuedAction.Variables);
 
-                _logger.LogError(subEx, "Sub-action failed while executing action {ActionName} in queue {QueueName}",
-                    queuedAction.Action.Name, Name);
+                    _logger.LogDebug("Completed action {ActionName} in queue {QueueName}", 
+                        queuedAction.Action.Name, Name);
+                }
             }
             catch (Exception ex)
             {
@@ -568,17 +571,22 @@ namespace PenguinTwitchBot.Bot.Queues
                 SubActions = catchSubActions
             };
 
-            await actionService.RunAction(queuedAction.Variables, catchAction, executionContext);
+            var catchResult = await actionService.RunAction(queuedAction.Variables, catchAction, executionContext);
+            if (catchResult.IsFailure)
+            {
+                _logger.LogError(catchResult.Exception, "Catch sub-action failed while executing action {ActionName} in queue {QueueName}: {FailureMessage}",
+                    queuedAction.Action.Name, Name, BuildSubActionFailureMessage(catchResult));
+            }
         }
 
-        private static string BuildSubActionFailureMessage(SubActionHandlerException subEx)
+        private static string BuildSubActionFailureMessage(SubActionResult subResult)
         {
-            var subActionName = subEx.SubActionType?.SubActionTypes.ToString() ?? "Unknown";
-            var argsText = subEx.Args.Length == 0
+            var subActionName = subResult.SubAction?.SubActionTypes.ToString() ?? "Unknown";
+            var argsText = subResult.Args.Length == 0
                 ? "none"
-                : string.Join(", ", subEx.Args.Select(a => a?.ToString() ?? "null"));
+                : string.Join(", ", subResult.Args.Select(a => a?.ToString() ?? "null"));
 
-            return $"Sub-action {subActionName} failed: {subEx.Message} | Args: {argsText}";
+            return $"Sub-action {subActionName} failed: {subResult.Message} | Args: {argsText}";
         }
 
         private Task SendQueueStatsUpdateAsync()

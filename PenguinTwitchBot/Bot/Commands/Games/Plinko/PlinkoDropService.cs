@@ -620,10 +620,10 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Plinko
             }
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
 
             var cmdName = command.CommandProperties.CommandName;
             var settings = await settingsService.GetSettingsAsync();
@@ -643,22 +643,22 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Plinko
                     if (!plinkoSettings.GameEnabled)
                     {
                         logger.LogInformation("Ignored !plinko start from {User} because Plinko Bounce is disabled", e.DisplayName);
-                        return;
+                        return CommandResult.Ok();
                     }
                     await StartSessionAsync(customDuration, triggeredBy: e.DisplayName);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 if (e.MeetsRank(plinkoSettings.ControlCommandMinimumRank) && firstArg.Equals("stop", StringComparison.OrdinalIgnoreCase))
                 {
                     await StopSessionAsync(triggeredBy: e.DisplayName);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 if (!plinkoSettings.GameEnabled && !_sessionManager.HasActiveTimedSession())
                 {
                     logger.LogInformation("Ignored !plinko from {User} because Plinko Bounce is disabled", e.DisplayName);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 if (plinkoSettings.SessionModeEnabled)
@@ -671,24 +671,25 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Plinko
                             var started = await StartSessionAsync(plinkoSettings.DefaultSessionDurationSeconds, triggeredBy: e.DisplayName);
                             if (started.IsQueued)
                             {
-                                return;
+                                return CommandResult.Ok();
                             }
                         }
                         else
                         {
-                            return;
+                            return CommandResult.Ok();
                         }
                     }
 
                     var userKey = DropGameUserKey.Resolve(e.UserId, e.Name);
                     if (!_sessionManager.CanUserDrop(userKey, plinkoSettings.MaxDropsPerUserPerSession))
                     {
-                        return;
+                        return CommandResult.Ok();
                     }
                 }
 
                 await TriggerPlinkoDropAsync(e, e.Arg);
             }
+            return CommandResult.Ok();
         }
 
         public override async Task Register()

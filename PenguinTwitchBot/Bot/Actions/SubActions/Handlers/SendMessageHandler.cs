@@ -6,25 +6,23 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class SendMessageHandler(Application.Notifications.IPenguinDispatcher dispatcher, ITwitchService twitchService) : ISubActionHandler
+    public class SendMessageHandler(Application.Notifications.IPenguinDispatcher dispatcher, ITwitchService twitchService) : SubActionHandlerBase<SendMessageType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.SendMessage;
+        public override SubActionTypes SupportedType => SubActionTypes.SendMessage;
 
-        public Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(SendMessageType sendMessageType, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
         {
-            if (subAction is not SendMessageType sendMessageType)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type SendMessage is not of SendMessageType class");
-            }
-
             sendMessageType.Text = VariableReplacer.ReplaceVariables(sendMessageType.Text, variables);
             if (sendMessageType.UseBot)
             {
-                return dispatcher.Publish(new SendBotMessage(sendMessageType.Text, sendMessageType.StreamOnly));
-            } else
-            {
-                return twitchService.SendMesssageAsStreamer(sendMessageType.Text);
+                await dispatcher.Publish(new SendBotMessage(sendMessageType.Text, sendMessageType.StreamOnly));
             }
+            else
+            {
+                await twitchService.SendMesssageAsStreamer(sendMessageType.Text);
+            }
+
+            return SubActionResult.Completed();
         }
     }
 }

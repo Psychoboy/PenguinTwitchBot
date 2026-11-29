@@ -5,21 +5,17 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class RaffleStartHandler(IRaffleRuntimeService raffleRuntimeService) : ISubActionHandler
+    public class RaffleStartHandler(IRaffleRuntimeService raffleRuntimeService) : SubActionHandlerBase<RaffleStartType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.RaffleStart;
+        public override SubActionTypes SupportedType => SubActionTypes.RaffleStart;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(RaffleStartType raffleStart, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not RaffleStartType raffleStart)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for RaffleStartHandler: {SubActionType}", subAction.GetType().Name);
-            }
 
             var totalAwardText = VariableReplacer.ReplaceVariables(raffleStart.TotalAward, variables);
             if (!long.TryParse(totalAwardText, out var totalAward) || totalAward < 0)
             {
-                throw new SubActionHandlerException(subAction, "Invalid Total Award value for RaffleStart: {TotalAward}", totalAwardText);
+                return SubActionResult.Failure(raffleStart, "Invalid Total Award value for RaffleStart: {TotalAward}", totalAwardText);
             }
 
             var result = await raffleRuntimeService.StartAsync(new RaffleStartRequest
@@ -34,6 +30,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             });
 
             RaffleSubActionVariableWriter.Write(variables, result);
+            return SubActionResult.Completed();
         }
     }
 }

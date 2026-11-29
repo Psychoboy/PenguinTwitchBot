@@ -5,14 +5,12 @@ using System.Collections.Concurrent;
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
 
-    public class DelayHandler(ILogger<DelayHandler> logger) : ISubActionHandler
+    public class DelayHandler(ILogger<DelayHandler> logger) : SubActionHandlerBase<DelayType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.Delay;
+        public override SubActionTypes SupportedType => SubActionTypes.Delay;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(DelayType delaySubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if(subAction is not DelayType delaySubAction)
-                throw new SubActionHandlerException(subAction, $"Expected {nameof(DelayType)} but got {subAction.GetType().Name}");
 
             var durationStr = VariableReplacer.ReplaceVariables(delaySubAction.Duration, variables);
 
@@ -38,6 +36,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 context?.LogMessage(subActionIndex, $"Invalid duration value: {durationStr}");
                 logger.LogWarning("Invalid duration value for Delay sub-action: {DurationStr}", durationStr);
             }
+            return SubActionResult.Completed();
         }
     }
 }

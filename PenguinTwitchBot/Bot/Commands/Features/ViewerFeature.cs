@@ -596,7 +596,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             _logger.LogInformation("Registered {moduleName}", moduleName);
         }
 
-        public override Task OnCommand(object? sender, CommandEventArgs e)
+        public override Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommandDefaultName(e.Command);
             if (command.Equals("lurk"))
@@ -607,7 +607,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                     _lurkers[normalizedName] = DateTime.UtcNow;
                 }
             }
-            return Task.CompletedTask;
+            return Task.FromResult(CommandResult.NoOp());
         }
 
 

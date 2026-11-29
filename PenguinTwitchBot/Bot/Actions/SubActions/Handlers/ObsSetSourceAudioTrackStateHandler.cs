@@ -6,39 +6,25 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ObsSetSourceAudioTrackStateHandler : ISubActionHandler
+    public class ObsSetSourceAudioTrackStateHandler : ObsSubActionHandlerBase<ObsSetSourceAudioTrackStateType>
     {
-        private readonly IOBSConnectionManager _connectionManager;
         private readonly ILogger<ObsSetSourceAudioTrackStateHandler> _logger;
 
-        public SubActionTypes SupportedType => SubActionTypes.ObsSetSourceAudioTrackState;
+        public override SubActionTypes SupportedType => SubActionTypes.ObsSetSourceAudioTrackState;
+        protected override Guid? GetConnectionId(ObsSetSourceAudioTrackStateType subAction) => subAction.OBSConnectionId;
 
-        public ObsSetSourceAudioTrackStateHandler(IOBSConnectionManager connectionManager, ILogger<ObsSetSourceAudioTrackStateHandler> logger)
+        public ObsSetSourceAudioTrackStateHandler(IOBSConnectionManager connectionManager, ILogger<ObsSetSourceAudioTrackStateHandler> logger) : base(connectionManager)
         {
-            _connectionManager = connectionManager;
             _logger = logger;
         }
 
-        public Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override SubActionResult ExecuteWithConnection(ObsSetSourceAudioTrackStateType trackAction, ManagedOBSConnection connection, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ObsSetSourceAudioTrackStateType trackAction)
-                throw new SubActionHandlerException(subAction, "SubAction with type ObsSetSourceAudioTrackState is not of ObsSetSourceAudioTrackStateType class");
-
-            if (!trackAction.OBSConnectionId.HasValue)
-                throw new SubActionHandlerException(subAction, "ObsSetSourceAudioTrackState SubAction missing connection ID");
-
-            var connection = _connectionManager.GetManagedConnection(trackAction.OBSConnectionId.Value);
-            if (connection == null)
-                throw new SubActionHandlerException(subAction, "OBS connection with ID {Id} not found", trackAction.OBSConnectionId.Value);
-
-            if (!connection.IsConnected)
-                throw new SubActionHandlerException(subAction, "OBS connection '{Name}' is not connected", connection.Name);
-
             if (string.IsNullOrWhiteSpace(trackAction.InputName))
-                throw new SubActionHandlerException(subAction, "Input Name is required for ObsSetSourceAudioTrackState");
+                return SubActionResult.Failure(trackAction, "Input Name is required for ObsSetSourceAudioTrackState");
 
             if (trackAction.TrackNumber < 1 || trackAction.TrackNumber > 6)
-                throw new SubActionHandlerException(subAction, "Track Number must be between 1 and 6 for ObsSetSourceAudioTrackState");
+                return SubActionResult.Failure(trackAction, "Track Number must be between 1 and 6 for ObsSetSourceAudioTrackState");
 
             var inputName = VariableReplacer.ReplaceVariables(trackAction.InputName, variables);
 
@@ -57,12 +43,12 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             }
             catch (Exception ex)
             {
-                throw new SubActionHandlerException(subAction, ex,
+                return SubActionResult.Failure(trackAction, ex,
                     "Error setting audio track {Track} on '{Input}' in OBS connection '{Connection}'",
                     trackAction.TrackNumber, inputName, connection.Name);
             }
 
-            return Task.CompletedTask;
+            return SubActionResult.Completed();
         }
     }
 }

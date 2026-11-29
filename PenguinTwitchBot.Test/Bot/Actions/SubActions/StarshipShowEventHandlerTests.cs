@@ -55,8 +55,8 @@ public class StarshipShowEventHandlerTests
         var service = Substitute.For<IStarshipExpeditionService>();
         var handler = new StarshipShowEventHandler(service);
 
-        await Assert.ThrowsAsync<SubActionHandlerException>(() =>
-            handler.ExecuteAsync(new StarshipShowEventType { DurationSeconds = duration }, new ConcurrentDictionary<string, string>()));
+        var subResult = await handler.ExecuteAsync(new StarshipShowEventType { DurationSeconds = duration }, new ConcurrentDictionary<string, string>());
+        Assert.True(subResult.IsFailure);
 
         await service.DidNotReceive().ShowEventWidgetAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
     }

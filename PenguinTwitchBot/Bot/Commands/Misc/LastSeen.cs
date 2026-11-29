@@ -28,13 +28,13 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             _logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
-            if (!command.CommandProperties.CommandName.Equals("lastseen")) return;
+            if (command == null) return CommandResult.NoOp();
+            if (!command.CommandProperties.CommandName.Equals("lastseen")) return CommandResult.NoOp();
 
-            if (string.IsNullOrWhiteSpace(e.TargetUser)) throw new SkipCooldownException();
+            if (string.IsNullOrWhiteSpace(e.TargetUser)) return CommandResult.SkipCooldown("Missing target user");
 
             var viewer = await _viewerFeature.GetViewerByUserName(e.TargetUser);
             if (viewer != null && viewer.LastSeen != DateTime.MinValue)
@@ -46,6 +46,7 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             {
                 await RespondWithMessage(e, string.Format("Have never seen {0}", e.Arg));
             }
+            return CommandResult.Ok();
         }
 
         public Task StartAsync(CancellationToken cancellationToken)

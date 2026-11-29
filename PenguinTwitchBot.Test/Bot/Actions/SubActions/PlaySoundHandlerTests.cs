@@ -42,8 +42,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var variables = new ConcurrentDictionary<string, string>();
 
             // Act & Assert
-            var exception = await Assert.ThrowsAsync<SubActionHandlerException>(
-                () => handler.ExecuteAsync(wrongType, variables));
+            var exception = await handler.ExecuteAsync(wrongType, variables);
+            Assert.True(exception.IsFailure);
 
             Assert.Contains("is not of PlaySoundType class", exception.Message);
         }

@@ -72,10 +72,10 @@ namespace PenguinTwitchBot.Bot.Commands.Moderation
             logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
             switch (command.CommandProperties.CommandName)
             {
                 case "pausealerts":
@@ -85,7 +85,7 @@ namespace PenguinTwitchBot.Bot.Commands.Moderation
                     await ResumeAlerts();
                     break;
             }
-
+            return CommandResult.Ok();
         }
 
         public async Task ResumeAlerts()

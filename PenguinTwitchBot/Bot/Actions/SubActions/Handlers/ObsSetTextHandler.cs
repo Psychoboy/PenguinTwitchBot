@@ -6,47 +6,26 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ObsSetTextHandler : ISubActionHandler
+    public class ObsSetTextHandler : ObsSubActionHandlerBase<ObsSetTextType>
     {
-        private readonly IOBSConnectionManager _connectionManager;
         private readonly ILogger<ObsSetTextHandler> _logger;
 
-        public SubActionTypes SupportedType => SubActionTypes.ObsSetText;
+        public override SubActionTypes SupportedType => SubActionTypes.ObsSetText;
+        protected override Guid? GetConnectionId(ObsSetTextType subAction) => subAction.OBSConnectionId;
 
         public ObsSetTextHandler(
             IOBSConnectionManager connectionManager,
-            ILogger<ObsSetTextHandler> logger)
+            ILogger<ObsSetTextHandler> logger) : base(connectionManager)
         {
-            _connectionManager = connectionManager;
             _logger = logger;
         }
 
-        public Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override SubActionResult ExecuteWithConnection(ObsSetTextType textAction, ManagedOBSConnection connection, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ObsSetTextType textAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type ObsSetText is not of ObsSetTextType class");
-            }
-
-            if (!textAction.OBSConnectionId.HasValue)
-            {
-                throw new SubActionHandlerException(subAction, "ObsSetText SubAction missing connection ID");
-            }
-
-            var connection = _connectionManager.GetManagedConnection(textAction.OBSConnectionId.Value);
-            if (connection == null)
-            {
-                throw new SubActionHandlerException(subAction, "OBS connection with ID {Id} not found", textAction.OBSConnectionId.Value);
-            }
-
-            if (!connection.IsConnected)
-            {
-                throw new SubActionHandlerException(subAction, "OBS connection '{Name}' is not connected", connection.Name);
-            }
 
             if (string.IsNullOrWhiteSpace(textAction.InputName))
             {
-                throw new SubActionHandlerException(subAction, "Input Name is required for ObsSetText");
+                return SubActionResult.Failure(textAction, "Input Name is required for ObsSetText");
             }
 
             var inputName = VariableReplacer.ReplaceVariables(textAction.InputName, variables);
@@ -71,13 +50,13 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             }
             catch (Exception ex)
             {
-                throw new SubActionHandlerException(subAction, ex,
+                return SubActionResult.Failure(textAction, ex,
                     "Error setting text of input '{Input}' in OBS connection '{Connection}'",
                     inputName,
                     connection.Name);
             }
 
-            return Task.CompletedTask;
+            return SubActionResult.Completed();
         }
     }
 }

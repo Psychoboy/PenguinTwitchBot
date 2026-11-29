@@ -314,31 +314,31 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             _logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommandDefaultName(e.Command);
             switch (command)
             {
                 case "raid":
-                    await Raid(e.TargetUser);
-                    break;
+                    return await Raid(e.TargetUser);
             }
+            return CommandResult.NoOp();
         }
 
-        public async Task Raid(string targetUser)
+        public async Task<CommandResult> Raid(string targetUser)
         {
             var user = await _twitchService.GetUserByName(targetUser);
             if (user == null)
             {
                 await ServiceBackbone.SendChatMessage("Couldn't find that user to raid.");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Target user not found");
             }
 
             var isOnline = await _twitchService.IsStreamOnline(user.Id);
             if (isOnline == false)
             {
                 await ServiceBackbone.SendChatMessage("That stream is offline");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Target stream is offline");
             }
             try
             {
@@ -346,7 +346,7 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
                 {
                     // A failed start (e.g. 409 when a raid is already pending) must not announce.
                     _logger.LogWarning("Raid to {DisplayName} did not start; skipping announcement.", user.DisplayName);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 await _raidReward.AnnounceRaidInitiatedAsync(user.DisplayName);
@@ -373,6 +373,7 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             {
                 _logger.LogError(ex, "Error starting raid.");
             }
+            return CommandResult.Ok();
         }
 
         public Task StartAsync(CancellationToken cancellationToken)

@@ -7,20 +7,12 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class PlinkoDropHandler(IPlinkoDropService plinkoDropService) : ISubActionHandler
+    public class PlinkoDropHandler(IPlinkoDropService plinkoDropService) : SubActionHandlerBase<PlinkoDropType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.PlinkoDrop;
+        public override SubActionTypes SupportedType => SubActionTypes.PlinkoDrop;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(PlinkoDropType plinkoSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not PlinkoDropType plinkoSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type PlinkoDrop is not of PlinkoDropType class");
-            }
 
             var resolvedUser = VariableReplacer.ReplaceVariables(plinkoSubAction.Username ?? "%User%", variables).Trim();
             if (string.IsNullOrWhiteSpace(resolvedUser) || resolvedUser.Equals("%User%", StringComparison.OrdinalIgnoreCase))
@@ -56,6 +48,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             context?.LogMessage(subActionIndex, $"Triggering Plinko Bounce for {resolvedUser}");
             await plinkoDropService.TriggerPlinkoDropAsync(eventArgs, resolvedEmote, resolvedTheme, allowDirectUrlOrPath: true);
+            return SubActionResult.Completed();
         }
     }
 }

@@ -599,28 +599,27 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             _logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
             switch (command.CommandProperties.CommandName)
             {
                 case "lastsong":
                     await SayLastSong(e);
-                    break;
+                    return CommandResult.Ok();
                 case "song":
                 case "currentsong":
                     await SaySong(e);
-                    break;
+                    return CommandResult.Ok();
                 case "nextsong":
                     await SayNextSong(e);
-                    break;
+                    return CommandResult.Ok();
 
 
                 case "skip":
                 case "voteskip":
-                    await VoteSkipSong(e);
-                    break;
+                    return await VoteSkipSong(e);
                 case "veto":
                     try
                     {
@@ -645,31 +644,28 @@ namespace PenguinTwitchBot.Bot.Commands.Music
                     }
                     await PlayNextSong();
 
-                    break;
+                    return CommandResult.Ok();
                 case "pause":
                     await Pause();
-                    break;
+                    return CommandResult.Ok();
                 case "wrongsong":
                 case "wrong":
-                    await WrongSong(e);
-                    break;
+                    return await WrongSong(e);
                 case "sr":
-                    await SongRequest(e);
-                    break;
+                    return await SongRequest(e);
                 case "priority":
-                    await MovePriority(e);
-                    break;
+                    return await MovePriority(e);
                 case "importpl":
-                    await ImportPlaylist(e);
-                    break;
+                    return await ImportPlaylist(e);
                 case "loadpl":
                     await LoadPlaylist(e);
-                    break;
+                    return CommandResult.Ok();
 
                 case "stealsong":
                     await StealCurrentSong();
-                    break;
+                    return CommandResult.Ok();
             }
+            return CommandResult.NoOp();
         }
 
         public async Task RemoveSongFromPlaylist(Song requestedSong, Guid playlistId)
@@ -759,9 +755,9 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             return true;
         }
 
-        private async Task WrongSong(CommandEventArgs e)
+        private async Task<CommandResult> WrongSong(CommandEventArgs e)
         {
-            if (e.Command.Equals("wrong") && e.Arg.StartsWith("song") == false) return;
+            if (e.Command.Equals("wrong") && e.Arg.StartsWith("song") == false) return CommandResult.Ok();
             Song? song;
             try
             {
@@ -775,10 +771,10 @@ namespace PenguinTwitchBot.Bot.Commands.Music
                 await RemoveSongRequest(song);
                 await UpdateRequestedSongsState();
                 await ServiceBackbone.ResponseWithMessage(e, $"Song {song.Title} was removed");
-                return;
+                return CommandResult.Ok();
             }
             await ServiceBackbone.ResponseWithMessage(e, "No songs founds");
-            throw new SkipCooldownException();
+            return CommandResult.SkipCooldown("No song found to remove");
         }
 
         private async Task<int> GetSongRequestedCount(Song song)
@@ -811,11 +807,11 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             }
         }
 
-        private async Task VoteSkipSong(CommandEventArgs e)
+        private async Task<CommandResult> VoteSkipSong(CommandEventArgs e)
         {
             if (SkipVotes.Contains(e.Name))
             {
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Already voted to skip");
             }
             SkipVotes.Add(e.Name);
             if (SkipVotes.Count >= 3)
@@ -830,10 +826,11 @@ namespace PenguinTwitchBot.Bot.Commands.Music
                     }
                 }
                 await PlayNextSong();
-                return;
+                return CommandResult.Ok();
             }
 
             await ServiceBackbone.SendChatMessage($"{e.DisplayName} is trying to skip the current song. {3 - SkipVotes.Count} more votes needed.");
+            return CommandResult.Ok();
         }
 
         private async Task SayNextSong(CommandEventArgs e)
@@ -923,9 +920,9 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             await _hubContext.Clients.All.SendAsync("UpdateCurrentPlaylist", BackupPlaylist);
         }
 
-        private async Task ImportPlaylist(CommandEventArgs e)
+        private async Task<CommandResult> ImportPlaylist(CommandEventArgs e)
         {
-            if (e.Args.Count < 2) throw new SkipCooldownException();
+            if (e.Args.Count < 2) return CommandResult.SkipCooldown("Missing playlist arguments");
             try
             {
                 await ServiceBackbone.SendChatMessage("Importing Playlist");
@@ -934,20 +931,20 @@ namespace PenguinTwitchBot.Bot.Commands.Music
                 if (string.IsNullOrEmpty(playListFile) || string.IsNullOrWhiteSpace(playListName))
                 {
                     await ServiceBackbone.SendChatMessage("Invalid playlist name or file name");
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 if (File.Exists($"Playlists/{playListFile}") == false)
                 {
                     await ServiceBackbone.SendChatMessage("File doesn't exists");
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 var songLinks = await File.ReadAllLinesAsync($"Playlists/{playListFile}");
                 if (songLinks.Length <= 1)
                 {
                     await ServiceBackbone.SendChatMessage("No songs in playlist");
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 MusicPlaylist? playList;
@@ -994,7 +991,7 @@ namespace PenguinTwitchBot.Bot.Commands.Music
                 _logger.LogError(ex, "Failed to import");
                 await ServiceBackbone.SendChatMessage("Failed to import playlist");
             }
-
+            return CommandResult.Ok();
         }
 
         public async Task<int> ImportYouTubePlaylist(string playlistName, string youtubePlaylistUrl)
@@ -1156,7 +1153,7 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             return song;
         }
 
-        private async Task MovePriority(CommandEventArgs e)
+        private async Task<CommandResult> MovePriority(CommandEventArgs e)
         {
             List<Song> backwardsRequest;
             try
@@ -1179,15 +1176,16 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             if (foundSong != null)
             {
                 await ServiceBackbone.ResponseWithMessage(e, string.Format("{0} was moved to next song.", foundSong.Title));
+                return CommandResult.Ok();
             }
             else
             {
                 await ServiceBackbone.ResponseWithMessage(e, "couldn't find a song to prioritize for ya.");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("No song found to prioritize");
             }
         }
 
-        private async Task SongRequest(CommandEventArgs e)
+        private async Task<CommandResult> SongRequest(CommandEventArgs e)
         {
             var songsInQueue = 0;
             try
@@ -1199,13 +1197,13 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             if (songsInQueue >= 30)
             {
                 await ServiceBackbone.ResponseWithMessage(e, "You already have your quota(30) of songs in the queue.");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Song request quota reached");
             }
             var searchResult = await ResolveVideoIdAsync(e.Arg);
             if (string.IsNullOrWhiteSpace(searchResult))
             {
                 await ServiceBackbone.ResponseWithMessage(e, "Could not get or had an issue finding your song request");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Song not found");
             }
             var bannedTask = _bannedSongService.GetBannedSongAsync(searchResult);
             var settingsTask = _songCooldownService.GetSettingsAsync();
@@ -1214,7 +1212,7 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             if (bannedSong != null)
             {
                 await _bannedSongService.RaiseBannedSongRequestedAsync(bannedSong, e.DisplayName, e.Arg);
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Song is banned");
             }
 
             if (cooldownSettings.Enabled)
@@ -1232,7 +1230,7 @@ namespace PenguinTwitchBot.Bot.Commands.Music
                         var msg = string.Format(cooldownSettings.Message, songTitle, remaining.ToFriendlyString());
                         await ServiceBackbone.ResponseWithMessage(e, msg);
                     }
-                    throw new SkipCooldownException();
+                    return CommandResult.SkipCooldown("Song is on cooldown");
                 }
             }
             Song? songInQueue = null;
@@ -1251,17 +1249,17 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             if (songInQueue != null)
             {
                 await ServiceBackbone.ResponseWithMessage(e, $"That song is already in the queue.");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Song already in queue");
             }
             var song = await GetSong(searchResult, e.DisplayName);
             if (song == null)
             {
-                return;
+                return CommandResult.Ok();
             }
             if (song.Duration > new TimeSpan(0, 10, 0) || song.Duration == new TimeSpan(0, 0, 0))
             {
                 await ServiceBackbone.ResponseWithMessage(e, string.Format("Your song is to long or is live. Max is 10 minutes and yours is: {0:c}", song.Duration));
-                return;
+                return CommandResult.Ok();
             }
 
             List<Song> currentRequestedSongs;
@@ -1277,11 +1275,12 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             var timeToWait = new TimeSpan(currentRequestedSongs.Sum(r => r.Duration.Ticks));
             timeToWait += GetCurrentSongTimeLeft();
             var songRequestedCount = await AddSongToRequests(song);
-            if (songRequestedCount == null) return;
-            if (e.IsWhisper) return;
+            if (songRequestedCount == null) return CommandResult.Ok();
+            if (e.IsWhisper) return CommandResult.Ok();
 
             requestCount++;
             await ServiceBackbone.SendChatMessageWithTitle(e.Name, string.Format("{0} was added in position #{1}, you have a total of {2} requested. Will play in ~{3}. It has been requested {4} times.", song.Title, requestCount, songsInQueue + 1, timeToWait.ToFriendlyString(), songRequestedCount));
+            return CommandResult.Ok();
         }
 
         /// <summary>Returns the times the song has been requested, or null when it was rejected.</summary>

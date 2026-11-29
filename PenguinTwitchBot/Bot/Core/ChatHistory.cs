@@ -153,15 +153,16 @@ namespace PenguinTwitchBot.Bot.Core
             }
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
-            if (!IsFeatureEnabled()) return;
+            if (!IsFeatureEnabled()) return CommandResult.Ok();
 
             var command = CommandHandler.GetCommandDefaultName(e.Command);
             if(command.Equals("vanish", StringComparison.OrdinalIgnoreCase))
             {
                 await DeleteLastChatMessage(e);
             }
+            return CommandResult.Ok();
         }
 
         private async Task DeleteLastChatMessage(CommandEventArgs e)

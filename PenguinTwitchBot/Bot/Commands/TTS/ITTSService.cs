@@ -15,7 +15,7 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
 
         Task RegisterVoice(RegisteredVoice voice);
         Task<List<RegisteredVoice>> GetRegisteredVoices();
-        Task OnCommand(object? sender, CommandEventArgs e);
+        Task<CommandResult> OnCommand(object? sender, CommandEventArgs e);
         Task Register();
         Task DeleteRegisteredUserVoice(UserRegisteredVoice voice);
         Task DeleteRegisteredVoice(RegisteredVoice voice);

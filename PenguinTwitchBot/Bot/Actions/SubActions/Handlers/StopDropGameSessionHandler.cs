@@ -18,20 +18,12 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         IBalloonAscentService? balloonAscentService = null,
         ICurlingGameService? curlingGameService = null,
         IGolfGameService? golfGameService = null,
-        IRacingGameService? racingGameService = null) : ISubActionHandler
+        IRacingGameService? racingGameService = null) : SubActionHandlerBase<StopDropGameSessionType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.StopDropGameSession;
+        public override SubActionTypes SupportedType => SubActionTypes.StopDropGameSession;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(StopDropGameSessionType sessionSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not StopDropGameSessionType sessionSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type StopDropGameSession is not of StopDropGameSessionType class");
-            }
 
             var resolvedGame = VariableReplacer.ReplaceVariables(sessionSubAction.GameType ?? "All", variables).Trim();
             if (string.IsNullOrEmpty(resolvedGame))
@@ -106,6 +98,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     await parachuteDropService.StopSessionAsync(triggeredBy);
                 }
             }
+            return SubActionResult.Completed();
         }
     }
 }

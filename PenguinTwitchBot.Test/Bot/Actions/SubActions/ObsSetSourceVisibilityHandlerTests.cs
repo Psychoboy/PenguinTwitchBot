@@ -57,7 +57,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var type = new ObsSetSourceVisibilityType { OBSConnectionId = connectionId, SceneName = "", SourceName = "Webcam", Visible = true };
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAnyAsync<SubActionHandlerException>(() => handler.ExecuteAsync(type, variables));
+            var subResult = await handler.ExecuteAsync(type, variables);
+            Assert.True(subResult.IsFailure);
         }
     }
 }

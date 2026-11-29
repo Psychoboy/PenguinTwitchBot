@@ -28,10 +28,10 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             _logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
             switch (command.CommandProperties.CommandName)
             {
                 case "weather":
@@ -40,6 +40,7 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
                     await ServiceBackbone.ResponseWithMessage(e, response);
                     break;
             }
+            return CommandResult.Ok();
         }
 
         public async Task<string> GetWeather(string? arg)

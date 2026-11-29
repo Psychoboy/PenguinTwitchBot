@@ -7,7 +7,7 @@ namespace PenguinTwitchBot.Bot.Commands
     {
         Task SendChatMessage(string message, bool sourceOnly = true);
         Task SendChatMessage(string name, string message, bool sourceOnly = true);
-        Task OnCommand(object? sender, CommandEventArgs e);
+        Task<CommandResult> OnCommand(object? sender, CommandEventArgs e);
         Task Register();
         Task<DefaultCommand> RegisterDefaultCommand(DefaultCommand defaultCommand);
         Task RespondWithMessage(CommandEventArgs e, string message, bool sourceOnly = true);

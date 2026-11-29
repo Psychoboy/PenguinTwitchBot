@@ -1,4 +1,4 @@
-﻿using PenguinTwitchBot.Bot.Commands;
+using PenguinTwitchBot.Bot.Commands;
 
 namespace PenguinTwitchBot.Bot.Core.Points
 {
@@ -31,10 +31,6 @@ namespace PenguinTwitchBot.Bot.Core.Points
                 if(isCoolDownExpired == false) return;
 
                 await pointsSystem.RunCommand(eventArgs, pointCommand);
-            }
-            catch (SkipCooldownException)
-            {
-                //ignore
             }
             catch (Exception ex)
             {

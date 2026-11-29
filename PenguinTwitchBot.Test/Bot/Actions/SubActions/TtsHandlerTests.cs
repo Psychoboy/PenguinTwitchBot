@@ -36,7 +36,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var wrongType = new SendMessageType();
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAnyAsync<SubActionHandlerException>(() => handler.ExecuteAsync(wrongType, variables));
+            var subResult = await handler.ExecuteAsync(wrongType, variables);
+            Assert.True(subResult.IsFailure);
         }
 
         [Fact]
@@ -48,7 +49,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var type = new TtsType { Text = "" };
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAnyAsync<SubActionHandlerException>(() => handler.ExecuteAsync(type, variables));
+            var subResult = await handler.ExecuteAsync(type, variables);
+            Assert.True(subResult.IsFailure);
         }
 
         [Fact]
@@ -70,7 +72,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
         }
 
         [Fact]
-        public async Task ValidType_WhenRejectedByModeratorFilter_ThrowsSubActionUserFacingException()
+        public async Task ValidType_WhenRejectedByModeratorFilter_ReturnsUserFacingFailure()
         {
             var ttsService = Substitute.For<ITTSService>();
             var moderatorFilter = Substitute.For<PenguinTwitchBot.Bot.Commands.Moderation.IModeratorFilterService>();
@@ -81,7 +83,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var type = new TtsType { Text = "bad message" };
             var variables = new ConcurrentDictionary<string, string>();
 
-            var ex = await Assert.ThrowsAsync<SubActionUserFacingException>(() => handler.ExecuteAsync(type, variables));
+            var ex = await handler.ExecuteAsync(type, variables);
+            Assert.Equal(SubActionOutcome.UserFacingFailure, ex.Outcome);
             Assert.Contains("moderator filter", ex.Message, StringComparison.OrdinalIgnoreCase);
 
             await ttsService.DidNotReceive().SayMessage(Arg.Any<BaseVoice?>(), Arg.Any<string>());

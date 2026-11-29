@@ -57,7 +57,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var type = new ObsSetTextType { OBSConnectionId = connectionId, InputName = "", TextContent = "Hello World" };
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAnyAsync<SubActionHandlerException>(() => handler.ExecuteAsync(type, variables));
+            var subResult = await handler.ExecuteAsync(type, variables);
+            Assert.True(subResult.IsFailure);
         }
     }
 }

@@ -6,16 +6,12 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
     public class ExternalApiHandler(
         IHttpClientFactory httpClientFactory,
-        ILogger<ExternalApiHandler> logger) : ISubActionHandler
+        ILogger<ExternalApiHandler> logger) : SubActionHandlerBase<ExternalApiType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.ExternalApi;
+        public override SubActionTypes SupportedType => SubActionTypes.ExternalApi;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(ExternalApiType externalApiType, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ExternalApiType externalApiType)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for ExternalApiHandler: {SubActionType}", subAction.GetType().Name);
-            }
 
             var sanitizedUrl = Uri.TryCreate(externalApiType.Text, UriKind.Absolute, out var uri) ? uri.Host : "invalid-or-relative-url";
 
@@ -54,8 +50,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             {
                 context?.LogMessage(subActionIndex, $"Request failed: {ex.Message}");
                 logger.LogError(ex, "Error executing ExternalApiHandler for URL: {Url}", sanitizedUrl);
-                throw new SubActionHandlerException(subAction, ex, "Error executing ExternalApiHandler for URL: {Url}", sanitizedUrl);
+                return SubActionResult.Failure(externalApiType, ex, "Error executing ExternalApiHandler for URL: {Url}", sanitizedUrl);
             }
+            return SubActionResult.Completed();
         }
     }
 }

@@ -576,7 +576,7 @@ namespace PenguinTwitchBot.Bot.Core.Points
             return await db.PointCommands.GetAsync(includeProperties: "PointType");
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommandDefaultName(e.Command);
             switch (command)
@@ -587,6 +587,7 @@ namespace PenguinTwitchBot.Bot.Core.Points
                     }
                     break;
             }
+            return CommandResult.Ok();
         }
 
         private async Task SayLoyalty(CommandEventArgs e)

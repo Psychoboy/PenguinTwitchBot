@@ -7,17 +7,12 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
     public class LogicIfElseHandler(
         ILogger<LogicIfElseHandler> logger,
-        IServiceScopeFactory serviceScopeFactory) : ISubActionHandler
+        IServiceScopeFactory serviceScopeFactory) : SubActionHandlerBase<LogicIfElseType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.LogicIfElse;
+        public override SubActionTypes SupportedType => SubActionTypes.LogicIfElse;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(LogicIfElseType ifElseType, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
         {
-            if (subAction is not LogicIfElseType ifElseType)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type LogicIfElse is not of LogicIfElseType class");
-            }
-
             // Replace variables in left and right values
             var leftValue = VariableReplacer.ReplaceVariables(ifElseType.LeftValue, variables);
             var rightValue = VariableReplacer.ReplaceVariables(ifElseType.RightValue, variables);
@@ -31,27 +26,30 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             if (subActionsToExecute.Count == 0)
             {
-                return;
+                return SubActionResult.Completed();
             }
 
             foreach (var childSubAction in subActionsToExecute.Where(s => s.Enabled).OrderBy(s => s.Index))
             {
-                try
-                {
-                    await using var scope = serviceScopeFactory.CreateAsyncScope();
-                    var factory = scope.ServiceProvider.GetRequiredService<SubActionHandlerFactory>();
-                    // Pass explicit child subaction index to avoid race conditions
-                    await factory.ExecuteAsync(childSubAction, childSubAction.Index, variables, context);
-                }
-                catch (BreakException)
+                await using var scope = serviceScopeFactory.CreateAsyncScope();
+                var factory = scope.ServiceProvider.GetRequiredService<SubActionHandlerFactory>();
+                // Pass explicit child subaction index to avoid race conditions
+                var childResult = await factory.ExecuteAsync(childSubAction, childSubAction.Index, variables, context);
+                if (childResult.IsBreak)
                 {
                     if (context != null && subActionIndex >= 0)
                     {
                         context.LogMessage(subActionIndex, $"Break encountered in {result} branch, stopping execution");
                     }
-                    throw;
+                    return childResult;
+                }
+                if (childResult.ShouldStopAction)
+                {
+                    return childResult;
                 }
             }
+
+            return SubActionResult.Completed();
         }
 
         private bool EvaluateCondition(string left, string right, ComparisonOperator op)

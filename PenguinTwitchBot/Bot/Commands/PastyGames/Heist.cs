@@ -109,11 +109,11 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
             }
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
-            if (!command.CommandProperties.CommandName.Equals(CommandName)) return;
+            if (command == null) return CommandResult.NoOp();
+            if (!command.CommandProperties.CommandName.Equals(CommandName)) return CommandResult.NoOp();
 
             if (!_pendingRefunds.IsEmpty)
             {
@@ -132,20 +132,20 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
             {
                 var message = await gameSettingsService.GetStringSetting(GAMENAME, GAMEFINISHING, "you can not join the heist now.");
                 await ServiceBackbone.ResponseWithMessage(e, message); //GAMEFINISHING
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Heist already finishing");
             }
 
             if (isAlreadyJoined)
             {
                 var message = await gameSettingsService.GetStringSetting(GAMENAME, ALREADYJOINED, "you have already joined the heist.");
                 await ServiceBackbone.ResponseWithMessage(e, message); //ALREADYJOINED
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Already joined heist");
             }
 
             if (e.Args.Count == 0)
             {
                 await SendInvalidArgsMessage(e, e.Command);
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Missing bet argument");
             }
 
             var amountStr = e.Args.First();
@@ -161,7 +161,7 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                 if (!MaxBetCalculator.TryParseBetPercentage(amountStr, out var fraction))
                 {
                     await SendInvalidArgsMessage(e, e.Command);
-                    throw new SkipCooldownException();
+                    return CommandResult.SkipCooldown("Invalid percentage bet");
                 }
 
                 amount = (long)(await pointsSystem.GetMaxPointsByUserIdAndGame(e.UserId, ModuleName, maxBetLimit) * fraction);
@@ -169,7 +169,7 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
             else if (!Int64.TryParse(amountStr, out amount))
             {
                 await SendInvalidArgsMessage(e, e.Command);
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Invalid bet amount");
             }
             var pointType = await pointsSystem.GetPointTypeForGame(GAMENAME);
             var minBet = await gameSettingsService.GetIntSetting(GAMENAME, MINBET, 10);
@@ -181,7 +181,7 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                     .Replace("{MinBet}", minBet.ToString("N0"), StringComparison.OrdinalIgnoreCase)
                     .Replace("{PointType}", pointType.Name, StringComparison.OrdinalIgnoreCase);
                 await ServiceBackbone.ResponseWithMessage(e, message); //INVALIDBET
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Bet out of range");
             }
 
             if (!(await pointsSystem.RemovePointsFromUserByUserIdAndGame(e.UserId, ModuleName, amount)))
@@ -189,7 +189,7 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                 var message = await gameSettingsService.GetStringSetting(GAMENAME, NOTENOUGHPOINTS, "sorry you don't have that amount of {PointType} to enter the heist.");
                 message = message.Replace("{PointType}", pointType.Name, StringComparison.OrdinalIgnoreCase);
                 await ServiceBackbone.ResponseWithMessage(e, message); //NOTENOUGHPOINTS
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Insufficient points");
             }
 
             bool startedNewGame = false;
@@ -230,7 +230,7 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                     ? await gameSettingsService.GetStringSetting(GAMENAME, GAMEFINISHING, "you can not join the heist now.")
                     : await gameSettingsService.GetStringSetting(GAMENAME, ALREADYJOINED, "you have already joined the heist.");
                 await ServiceBackbone.ResponseWithMessage(e, msg);
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Heist entry rejected");
             }
 
             if (startedNewGame)
@@ -278,6 +278,7 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                         { "BetAmount", amount.ToString("N0") }
                     });
             }
+            return CommandResult.Ok();
         }
 
         private async Task SendInvalidArgsMessage(CommandEventArgs e, string command)

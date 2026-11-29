@@ -10,25 +10,23 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         IActionManagementService actionService,
         IAction action,
         IViewerFeature viewerFeature,
-        IServiceBackbone serviceBackbone) : ISubActionHandler
+        IServiceBackbone serviceBackbone) : SubActionHandlerBase<ForEachViewerType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.ForEachViewer;
+        public override SubActionTypes SupportedType => SubActionTypes.ForEachViewer;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(ForEachViewerType forEachViewer, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
         {
-            if (subAction is not ForEachViewerType forEachViewer)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for ForEachViewerHandler");
-            }
-
             if (!forEachViewer.ActionId.HasValue || forEachViewer.ActionId.Value == Guid.Empty)
             {
-                throw new SubActionHandlerException(subAction, "No action ID provided to ForEachViewerHandler");
+                return SubActionResult.Failure(forEachViewer, "No action ID provided to ForEachViewerHandler");
             }
 
             // Validate the action exists before iterating viewers
-            var actionName = (await actionService.GetActionByIdAsync(forEachViewer.ActionId.Value))?.Name
-                ?? throw new SubActionHandlerException(subAction, "No action found with ID: {ActionId}", forEachViewer.ActionId);
+            var actionName = (await actionService.GetActionByIdAsync(forEachViewer.ActionId.Value))?.Name;
+            if (actionName == null)
+            {
+                return SubActionResult.Failure(forEachViewer, "No action found with ID: {ActionId}", forEachViewer.ActionId);
+            }
 
             List<string> viewers = [];
             switch (forEachViewer.ViewerScope.ToLower())
@@ -60,7 +58,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     viewers = viewerFeature.GetCurrentViewers();
                     break;
                 default:
-                    throw new SubActionHandlerException(subAction, $"Unsupported viewer scope: {forEachViewer.ViewerScope}");
+                    return SubActionResult.Failure(forEachViewer, $"Unsupported viewer scope: {forEachViewer.ViewerScope}");
             }
 
             context?.LogMessage(subActionIndex, $"Running action '{actionName}' for {viewers.Count} viewers (scope: {forEachViewer.ViewerScope})");
@@ -82,6 +80,8 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
                 await action.EnqueueAction(viewerVars, actionItem, context?.ActionLogId, subActionIndex);
             }
+
+            return SubActionResult.Completed();
         }
     }
 }

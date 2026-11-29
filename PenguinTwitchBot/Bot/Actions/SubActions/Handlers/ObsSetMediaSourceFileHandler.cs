@@ -6,39 +6,25 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ObsSetMediaSourceFileHandler : ISubActionHandler
+    public class ObsSetMediaSourceFileHandler : ObsSubActionHandlerBase<ObsSetMediaSourceFileType>
     {
-        private readonly IOBSConnectionManager _connectionManager;
         private readonly ILogger<ObsSetMediaSourceFileHandler> _logger;
 
-        public SubActionTypes SupportedType => SubActionTypes.ObsSetMediaSourceFile;
+        public override SubActionTypes SupportedType => SubActionTypes.ObsSetMediaSourceFile;
+        protected override Guid? GetConnectionId(ObsSetMediaSourceFileType subAction) => subAction.OBSConnectionId;
 
-        public ObsSetMediaSourceFileHandler(IOBSConnectionManager connectionManager, ILogger<ObsSetMediaSourceFileHandler> logger)
+        public ObsSetMediaSourceFileHandler(IOBSConnectionManager connectionManager, ILogger<ObsSetMediaSourceFileHandler> logger) : base(connectionManager)
         {
-            _connectionManager = connectionManager;
             _logger = logger;
         }
 
-        public Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override SubActionResult ExecuteWithConnection(ObsSetMediaSourceFileType mediaFileAction, ManagedOBSConnection connection, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ObsSetMediaSourceFileType mediaFileAction)
-                throw new SubActionHandlerException(subAction, "SubAction with type ObsSetMediaSourceFile is not of ObsSetMediaSourceFileType class");
-
-            if (!mediaFileAction.OBSConnectionId.HasValue)
-                throw new SubActionHandlerException(subAction, "ObsSetMediaSourceFile SubAction missing connection ID");
-
-            var connection = _connectionManager.GetManagedConnection(mediaFileAction.OBSConnectionId.Value);
-            if (connection == null)
-                throw new SubActionHandlerException(subAction, "OBS connection with ID {Id} not found", mediaFileAction.OBSConnectionId.Value);
-
-            if (!connection.IsConnected)
-                throw new SubActionHandlerException(subAction, "OBS connection '{Name}' is not connected", connection.Name);
-
             if (string.IsNullOrWhiteSpace(mediaFileAction.InputName))
-                throw new SubActionHandlerException(subAction, "Input Name is required for ObsSetMediaSourceFile");
+                return SubActionResult.Failure(mediaFileAction, "Input Name is required for ObsSetMediaSourceFile");
 
             if (string.IsNullOrWhiteSpace(mediaFileAction.FilePath))
-                throw new SubActionHandlerException(subAction, "File Path is required for ObsSetMediaSourceFile");
+                return SubActionResult.Failure(mediaFileAction, "File Path is required for ObsSetMediaSourceFile");
 
             var inputName = VariableReplacer.ReplaceVariables(mediaFileAction.InputName, variables);
             var filePath = VariableReplacer.ReplaceVariables(mediaFileAction.FilePath, variables);
@@ -60,12 +46,12 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             }
             catch (Exception ex)
             {
-                throw new SubActionHandlerException(subAction, ex,
+                return SubActionResult.Failure(mediaFileAction, ex,
                     "Error setting file of media source '{Input}' in OBS connection '{Connection}'",
                     inputName, connection.Name);
             }
 
-            return Task.CompletedTask;
+            return SubActionResult.Completed();
         }
     }
 }

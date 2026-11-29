@@ -90,8 +90,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var variables = new ConcurrentDictionary<string, string>();
 
             // Act & Assert
-            var exception = await Assert.ThrowsAsync<SubActionHandlerException>(
-                () => handler.ExecuteAsync(writeFileType, variables));
+            var exception = await handler.ExecuteAsync(writeFileType, variables);
+            Assert.True(exception.IsFailure);
 
             Assert.Contains("File path is empty", exception.Message);
         }
@@ -106,8 +106,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var variables = new ConcurrentDictionary<string, string>();
 
             // Act & Assert
-            var exception = await Assert.ThrowsAsync<SubActionHandlerException>(
-                () => handler.ExecuteAsync(wrongType, variables));
+            var exception = await handler.ExecuteAsync(wrongType, variables);
+            Assert.True(exception.IsFailure);
 
             Assert.Contains("is not of WriteFileType class", exception.Message);
         }

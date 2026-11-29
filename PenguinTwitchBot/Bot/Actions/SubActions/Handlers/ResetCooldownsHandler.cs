@@ -7,16 +7,12 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ResetCooldownsHandler(ICommandHandler commandHandler) : ISubActionHandler
+    public class ResetCooldownsHandler(ICommandHandler commandHandler) : SubActionHandlerBase<ResetCooldownsType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.ResetCooldowns;
+        public override SubActionTypes SupportedType => SubActionTypes.ResetCooldowns;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(ResetCooldownsType resetCooldowns, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ResetCooldownsType resetCooldowns)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type provided to ResetCooldownsHandler");
-            }
 
             var commandName = VariableReplacer.ReplaceVariables(resetCooldowns.CommandName, variables);
             if (string.IsNullOrWhiteSpace(commandName) && variables.TryGetValue(ActionExecutionVariableKeys.CooldownCommandName, out var queuedCommandName))
@@ -26,7 +22,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             if (string.IsNullOrWhiteSpace(commandName))
             {
-                throw new SubActionHandlerException(subAction, "No command name provided for ResetCooldownsHandler");
+                return SubActionResult.Failure(resetCooldowns, "No command name provided for ResetCooldownsHandler");
             }
 
             var userName = VariableReplacer.ReplaceVariables(resetCooldowns.UserName, variables);
@@ -43,6 +39,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             context?.LogMessage(subActionIndex,
                 $"Reset cooldowns for {commandName} (user: {resetCooldowns.ResetUserCooldown}, global: {resetCooldowns.ResetGlobalCooldown})");
+            return SubActionResult.Completed();
         }
     }
 }

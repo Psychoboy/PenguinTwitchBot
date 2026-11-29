@@ -101,7 +101,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.PastyGames
         }
 
         [Fact]
-        public async Task HandleGamble_WithNoArgs_ShouldThrowSkipCooldownException()
+        public async Task HandleGamble_WithNoArgs_ShouldSkipCooldown()
         {
             // Arrange
             var eventArgs = new CommandEventArgs
@@ -115,8 +115,12 @@ namespace PenguinTwitchBot.Test.Bot.Commands.PastyGames
                 .Returns("To gamble, do !{Command} amount");
             _commandHandler.GetCommand("gamble").Returns(new Command(new BaseCommandProperties { CommandName = "gamble" }, _gamble));
 
-            // Act & Assert
-            await Assert.ThrowsAsync<SkipCooldownException>(() => _gamble.OnCommand(this, eventArgs));
+            // Act
+            var result = await _gamble.OnCommand(this, eventArgs);
+
+            // Assert
+            Assert.Equal(CommandOutcome.SkippedCooldown, result.Outcome);
+            Assert.False(result.ShouldApplyCooldown);
             await _serviceBackbone.Received(1).ResponseWithMessage(eventArgs, Arg.Any<string>());
         }
 

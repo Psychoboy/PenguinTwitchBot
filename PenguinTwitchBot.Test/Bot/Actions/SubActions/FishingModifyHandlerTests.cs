@@ -25,8 +25,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
         public async Task ExecuteAsync_Throws_WhenInvalidSubActionType()
         {
             var variables = new ConcurrentDictionary<string, string>();
-            await Assert.ThrowsAsync<SubActionHandlerException>(() =>
-                _handler.ExecuteAsync(new FishingType(), variables));
+            var subResult = await _handler.ExecuteAsync(new FishingType(), variables);
+            Assert.True(subResult.IsFailure);
         }
 
         [Fact]
@@ -39,8 +39,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             };
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAsync<SubActionUserFacingException>(() =>
-                _handler.ExecuteAsync(subAction, variables));
+            var subResult = await _handler.ExecuteAsync(subAction, variables);
+            Assert.Equal(SubActionOutcome.UserFacingFailure, subResult.Outcome);
         }
 
         [Fact]
@@ -57,8 +57,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             };
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAsync<SubActionUserFacingException>(() =>
-                _handler.ExecuteAsync(subAction, variables));
+            var subResult = await _handler.ExecuteAsync(subAction, variables);
+            Assert.Equal(SubActionOutcome.UserFacingFailure, subResult.Outcome);
         }
 
         [Fact]
@@ -261,8 +261,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             };
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAsync<SubActionUserFacingException>(() =>
-                _handler.ExecuteAsync(subAction, variables));
+            var subResult = await _handler.ExecuteAsync(subAction, variables);
+            Assert.Equal(SubActionOutcome.UserFacingFailure, subResult.Outcome);
         }
 
         [Fact]
@@ -279,8 +279,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             };
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAsync<SubActionUserFacingException>(() =>
-                _handler.ExecuteAsync(subAction, variables));
+            var subResult = await _handler.ExecuteAsync(subAction, variables);
+            Assert.Equal(SubActionOutcome.UserFacingFailure, subResult.Outcome);
         }
 
         [Fact]
@@ -588,8 +588,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
                 NewGold = "invalid_number"
             };
 
-            await Assert.ThrowsAsync<SubActionUserFacingException>(() =>
-                _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>()));
+            var subResult = await _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>());
+            Assert.Equal(SubActionOutcome.UserFacingFailure, subResult.Outcome);
         }
 
         [Fact]
@@ -606,8 +606,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
                 NewCost = "abc"
             };
 
-            await Assert.ThrowsAsync<SubActionUserFacingException>(() =>
-                _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>()));
+            var subResult = await _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>());
+            Assert.Equal(SubActionOutcome.UserFacingFailure, subResult.Outcome);
         }
 
         [Fact]
@@ -624,8 +624,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
                 NewBoostAmount = "invalid_boost"
             };
 
-            await Assert.ThrowsAsync<SubActionUserFacingException>(() =>
-                _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>()));
+            var subResult = await _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>());
+            Assert.Equal(SubActionOutcome.UserFacingFailure, subResult.Outcome);
         }
 
         [Fact]
@@ -642,8 +642,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
                 NewBoostAmount2 = "not_valid"
             };
 
-            await Assert.ThrowsAsync<SubActionUserFacingException>(() =>
-                _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>()));
+            var subResult = await _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>());
+            Assert.Equal(SubActionOutcome.UserFacingFailure, subResult.Outcome);
         }
 
         [Fact]
@@ -660,8 +660,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
                 NewBoostAmount3 = "not_valid"
             };
 
-            await Assert.ThrowsAsync<SubActionUserFacingException>(() =>
-                _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>()));
+            var subResult = await _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>());
+            Assert.Equal(SubActionOutcome.UserFacingFailure, subResult.Outcome);
         }
 
         [Fact]
@@ -679,8 +679,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
                 NewTargetFish = Guid.CreateVersion7().ToString()
             };
 
-            var ex = await Assert.ThrowsAsync<SubActionUserFacingException>(() =>
-                _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>()));
+            var ex = await _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>());
+            Assert.Equal(SubActionOutcome.UserFacingFailure, ex.Outcome);
             Assert.Contains("Target fish not found", ex.Message);
         }
 
@@ -699,8 +699,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
                 NewTargetFish = "NonExistentFish"
             };
 
-            var ex = await Assert.ThrowsAsync<SubActionUserFacingException>(() =>
-                _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>()));
+            var ex = await _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>());
+            Assert.Equal(SubActionOutcome.UserFacingFailure, ex.Outcome);
             Assert.Contains("Target fish not found", ex.Message);
         }
 
@@ -723,8 +723,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
                 TargetShopItem = shopItemId.ToString()
             };
 
-            var ex = await Assert.ThrowsAsync<SubActionUserFacingException>(() =>
-                _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>()));
+            var ex = await _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>());
+            Assert.Equal(SubActionOutcome.UserFacingFailure, ex.Outcome);
             Assert.Contains("Target fish is required", ex.Message);
         }
 
@@ -747,8 +747,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
                 TargetShopItem = shopItemId.ToString()
             };
 
-            var ex = await Assert.ThrowsAsync<SubActionUserFacingException>(() =>
-                _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>()));
+            var ex = await _handler.ExecuteAsync(subAction, new ConcurrentDictionary<string, string>());
+            Assert.Equal(SubActionOutcome.UserFacingFailure, ex.Outcome);
             Assert.Contains("Target category is required", ex.Message);
         }
     }

@@ -1,4 +1,4 @@
-﻿using PenguinTwitchBot.Bot;
+using PenguinTwitchBot.Bot;
 using PenguinTwitchBot.Bot.Commands;
 using PenguinTwitchBot.Bot.Commands.Features;
 using PenguinTwitchBot.Bot.Commands.Games;
@@ -72,7 +72,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.PastyGames
         }
 
         [Fact]
-        public async Task OnCommand_WhenGameFinishing_ShouldThrowSkipCooldownException()
+        public async Task OnCommand_WhenGameFinishing_ShouldSkipCooldown()
         {
             // Arrange
             _commandHandler.GetCommand("heist").Returns(new Command(new BaseCommandProperties { CommandName = "heist" }, _heist));
@@ -87,13 +87,14 @@ namespace PenguinTwitchBot.Test.Bot.Commands.PastyGames
             var eventArgs = new CommandEventArgs { Command = "heist", DisplayName = "TestUser" };
 
             // Act & Assert
-            await Assert.ThrowsAsync<SkipCooldownException>(() =>
-                _heist.OnCommand(this, eventArgs));
+            var result = await _heist.OnCommand(this, eventArgs);
+            Assert.Equal(CommandOutcome.SkippedCooldown, result.Outcome);
+            Assert.False(result.ShouldApplyCooldown);
             await _serviceBackbone.Received(1).ResponseWithMessage(eventArgs, "you can not join the heist now.");
         }
 
         [Fact]
-        public async Task OnCommand_WithNoArgs_ShouldThrowSkipCooldownException()
+        public async Task OnCommand_WithNoArgs_ShouldSkipCooldown()
         {
             // Arrange
             _commandHandler.GetCommand("heist").Returns(new Command(new BaseCommandProperties { CommandName = "heist" }, _heist));
@@ -108,8 +109,9 @@ namespace PenguinTwitchBot.Test.Bot.Commands.PastyGames
             };
 
             // Act & Assert
-            await Assert.ThrowsAsync<SkipCooldownException>(() =>
-                _heist.OnCommand(this, eventArgs));
+            var result = await _heist.OnCommand(this, eventArgs);
+            Assert.Equal(CommandOutcome.SkippedCooldown, result.Outcome);
+            Assert.False(result.ShouldApplyCooldown);
         }
 
         [Theory]
@@ -132,7 +134,9 @@ namespace PenguinTwitchBot.Test.Bot.Commands.PastyGames
                 Args = [amount]
             };
 
-            await Assert.ThrowsAsync<SkipCooldownException>(() => _heist.OnCommand(this, eventArgs));
+            var result = await _heist.OnCommand(this, eventArgs);
+            Assert.Equal(CommandOutcome.SkippedCooldown, result.Outcome);
+            Assert.False(result.ShouldApplyCooldown);
 
             await _serviceBackbone.Received(1).ResponseWithMessage(
                 eventArgs,
@@ -218,7 +222,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.PastyGames
         }
 
         [Fact]
-        public async Task OnCommand_WithInsufficientPoints_ShouldThrowSkipCooldownException()
+        public async Task OnCommand_WithInsufficientPoints_ShouldSkipCooldown()
         {
             // Arrange
             _commandHandler.GetCommand("heist").Returns(new Command(new BaseCommandProperties { CommandName = "heist" }, _heist));
@@ -238,8 +242,9 @@ namespace PenguinTwitchBot.Test.Bot.Commands.PastyGames
             };
 
             // Act & Assert
-            await Assert.ThrowsAsync<SkipCooldownException>(() =>
-                _heist.OnCommand(this, eventArgs));
+            var result = await _heist.OnCommand(this, eventArgs);
+            Assert.Equal(CommandOutcome.SkippedCooldown, result.Outcome);
+            Assert.False(result.ShouldApplyCooldown);
         }
 
         [Fact]

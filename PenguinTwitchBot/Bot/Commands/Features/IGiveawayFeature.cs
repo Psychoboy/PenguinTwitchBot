@@ -38,8 +38,8 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         Task<List<GiveawayWinner>> PastWinners();
         Task<List<GiveawayWinner>> GetPastWinnersOrThrowAsync();
         Task UpdateWinner(GiveawayWinner winner);
-        Task<string> Enter(string sender, string amount, bool fromUi);
-        Task<string> EnterByUserId(string userId, string amount, bool fromUi);
+        Task<Result<string>> Enter(string sender, string amount, bool fromUi);
+        Task<Result<string>> EnterByUserId(string userId, string amount, bool fromUi);
         Task<long> GetEntriesCount(string sender);
         Task<long> GetEntriesCountByUserId(string userId);
         Task<int> GetPointsPerEntry();

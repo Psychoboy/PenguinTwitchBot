@@ -4,19 +4,15 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class CurrentTimeHandler() : ISubActionHandler
+    public class CurrentTimeHandler() : SyncSubActionHandlerBase<CurrentTimeType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.CurrentTime;
+        public override SubActionTypes SupportedType => SubActionTypes.CurrentTime;
 
-        public Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override SubActionResult ExecuteTyped(CurrentTimeType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not CurrentTimeType)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type CurrentTime is not of CurrentTimeType class");
-            }
             var time = DateTime.Now.ToString("h:mm:ss tt");
             variables["current_time"] = time;
-            return Task.CompletedTask;
+            return SubActionResult.Completed();
         }
     }
 }

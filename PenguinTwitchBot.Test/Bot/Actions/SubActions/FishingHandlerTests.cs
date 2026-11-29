@@ -100,7 +100,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var wrongType = new SendMessageType();
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAnyAsync<SubActionHandlerException>(() => handler.ExecuteAsync(wrongType, variables));
+            var subResult = await handler.ExecuteAsync(wrongType, variables);
+            Assert.True(subResult.IsFailure);
         }
 
         [Fact]
@@ -117,7 +118,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var type = new FishingType();
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAnyAsync<SubActionHandlerException>(() => handler.ExecuteAsync(type, variables));
+            var subResult = await handler.ExecuteAsync(type, variables);
+            Assert.True(subResult.IsFailure);
         }
 
         [Fact]
@@ -134,7 +136,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var type = new FishingType();
             var variables = new ConcurrentDictionary<string, string> { ["user"] = "testuser" };
 
-            await Assert.ThrowsAnyAsync<SubActionHandlerException>(() => handler.ExecuteAsync(type, variables));
+            var subResult = await handler.ExecuteAsync(type, variables);
+            Assert.True(subResult.IsFailure);
         }
 
         [Fact]
@@ -224,7 +227,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
         }
 
         [Fact]
-        public async Task GameplayException_ThrowsSubActionHandlerException()
+        public async Task GameplayException_ReturnsFailureResult()
         {
             var logger = Substitute.For<ILogger<FishingHandler>>();
             var fishingService = Substitute.For<IFishingService>();
@@ -240,7 +243,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             gameplayService.When(x => x.PerformFishingAttempt("123", "testuser"))
                 .Do(_ => throw new InvalidOperationException("Database error"));
 
-            await Assert.ThrowsAnyAsync<SubActionHandlerException>(() => handler.ExecuteAsync(type, variables));
+            var subResult = await handler.ExecuteAsync(type, variables);
+            Assert.True(subResult.IsFailure);
         }
 
         [Fact]

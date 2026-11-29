@@ -5,16 +5,12 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class RaffleGetEntryCountHandler(IRaffleRuntimeService raffleRuntimeService) : ISubActionHandler
+    public class RaffleGetEntryCountHandler(IRaffleRuntimeService raffleRuntimeService) : SubActionHandlerBase<RaffleGetEntryCountType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.RaffleGetEntryCount;
+        public override SubActionTypes SupportedType => SubActionTypes.RaffleGetEntryCount;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(RaffleGetEntryCountType raffleGetEntryCount, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not RaffleGetEntryCountType raffleGetEntryCount)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for RaffleGetEntryCountHandler: {SubActionType}", subAction.GetType().Name);
-            }
 
             var raffleKey = VariableReplacer.ReplaceVariables(raffleGetEntryCount.RaffleKey, variables);
             var result = await raffleRuntimeService.GetEntryCountAsync(raffleKey);
@@ -23,10 +19,11 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 previousSuccess == "true")
             {
                 variables["raffle_is_active"] = "false";
-                return;
+                return SubActionResult.Completed();
             }
 
             RaffleSubActionVariableWriter.Write(variables, result);
+            return SubActionResult.Completed();
         }
     }
 }

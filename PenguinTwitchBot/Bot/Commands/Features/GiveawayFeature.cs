@@ -103,7 +103,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommandDefaultName(e.Command);
             switch (command)
@@ -113,42 +113,43 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                         if (e.Args.Count == 0)
                         {
                             await ServiceBackbone.ResponseWithMessage(e, await gameSettingsService.GetStringSetting(ModuleName, "help.enter", "To enter tickets, please use !enter AMOUNT/MAX/ALL"));
-                            throw new SkipCooldownException();
+                            return CommandResult.SkipCooldown("Missing enter amount");
                         }
-                        await Enter(e.Name, e.Args.First());
-                        break;
+                        var enterResult = await Enter(e.Name, e.Args.First());
+                        return CommandResult.FromResult(enterResult);
                     }
                 case "draw":
                     {
                         await Draw();
-                        break;
+                        return CommandResult.Ok();
                     }
                 case "open":
                     {
                         await Open();
-                        break;
+                        return CommandResult.Ok();
                     }
                 case "close":
                     {
                         await Close();
-                        break;
+                        return CommandResult.Ok();
                     }
                 case "resetdraw":
                     {
                         await Reset();
-                        break;
+                        return CommandResult.Ok();
                     }
                 case "setprize":
                     {
                         await SetPrize(e.Arg);
-                        break;
+                        return CommandResult.Ok();
                     }
                 case "entries":
                     {
                         await Entries(e.Name);
-                        break;
+                        return CommandResult.Ok();
                     }
             }
+            return CommandResult.NoOp();
         }
 
         private async Task Entries(string name)
@@ -833,45 +834,45 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             await db.SaveChangesAsync();
 
         }
-        private async Task Enter(string sender, string amount)
+        private Task<Result<string>> Enter(string sender, string amount)
         {
-            await Enter(sender, amount, false);
+            return Enter(sender, amount, false);
         }
 
 
-        public async Task<string> Enter(string sender, string amount, bool fromUi)
+        public async Task<Result<string>> Enter(string sender, string amount, bool fromUi)
         {
             var viewer = await viewerFeature.GetViewerByUserName(sender);
             if (viewer == null)
             {
                 var message = await gameSettingsService.GetStringSetting(ModuleName, "enter.failure", "failed to enter giveaway. Please try again.");
                 if (!fromUi) await ServiceBackbone.SendChatMessage(sender, message);
-                throw new SkipCooldownException(message);
+                return Result<string>.Fail(message, ErrorKind.NotFound, "viewer_not_found");
             }
 
             return await EnterCore(viewer.UserId, viewer.Username, amount, fromUi);
         }
 
-        public async Task<string> EnterByUserId(string userId, string amount, bool fromUi)
+        public async Task<Result<string>> EnterByUserId(string userId, string amount, bool fromUi)
         {
             var viewer = await viewerFeature.GetViewerByUserId(userId);
             if (viewer == null)
             {
                 var message = await gameSettingsService.GetStringSetting(ModuleName, "enter.failure", "failed to enter giveaway. Please try again.");
-                throw new SkipCooldownException(message);
+                return Result<string>.Fail(message, ErrorKind.NotFound, "viewer_not_found");
             }
 
             return await EnterCore(viewer.UserId, viewer.Username, amount, fromUi);
         }
 
-        private async Task<string> EnterCore(string userId, string sender, string amount, bool fromUi)
+        private async Task<Result<string>> EnterCore(string userId, string sender, string amount, bool fromUi)
         {
             using var userLock = await UserLocks.AcquireAsync(userId, CancellationToken.None);
             if (isClosed) 
             {
                 var message = await gameSettingsService.GetStringSetting(ModuleName, "enter.closed", "the giveaway is closed and not accepting entries."); 
                 if (!fromUi) await ServiceBackbone.SendChatMessage(sender, message);
-                throw new SkipCooldownException(message);
+                return Result<string>.Fail(message, ErrorKind.Conflict, "giveaway_closed");
             }
 
             var pointsPerEntry = await GetPointsPerEntry();
@@ -891,14 +892,14 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 var message = await gameSettingsService.GetStringSetting(ModuleName, "enter.notvalid", "please use a number or max/all when entering.");
                 if (!fromUi) await ServiceBackbone.SendChatMessage(displayName, message);
 
-                throw new SkipCooldownException(message);
+                return Result<string>.Fail(message, ErrorKind.Validation, "invalid_amount");
             }
 
             if (entries < 0)
             {
                 var message = await gameSettingsService.GetStringSetting(ModuleName, "enter.minus", "don't be dumb.");
                 await ServiceBackbone.SendChatMessage(displayName, message);
-                throw new SkipCooldownException(message);
+                return Result<string>.Fail(message, ErrorKind.Validation, "negative_amount");
             }
 
             // Calculate the actual points cost for the requested number of entries
@@ -909,7 +910,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 var message = await gameSettingsService.GetStringSetting(ModuleName, "enter.notenough", "you do not have enough or that many tickets to enter.");
                 if (!fromUi) await ServiceBackbone.SendChatMessage(displayName, message);
 
-                throw new SkipCooldownException(message);
+                return Result<string>.Fail(message, ErrorKind.Validation, "insufficient_points");
             }
 
             if (!(await pointsSystem.RemovePointsFromUserByUserIdAndGame(userId, ModuleName, pointCost)))
@@ -920,7 +921,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                     await ServiceBackbone.SendChatMessage(displayName, message);
                 }
 
-                throw new SkipCooldownException(message);
+                return Result<string>.Fail(message, ErrorKind.Conflict, "points_removal_failed");
             }
 
             using (var scope = scopeFactory.CreateAsyncScope())
@@ -964,7 +965,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 var message = await gameSettingsService.GetStringSetting(ModuleName, "enter.success", "you have bought (amount) entries.");
                 message = message.Replace("(amount)", entries.ToString("N0"), StringComparison.OrdinalIgnoreCase);
                 if (!fromUi) await ServiceBackbone.SendChatMessage(sender, message);
-                return message;
+                return Result<string>.Ok(message);
             }
         }
         public async Task<long> GetEntriesCountByUserId(string userId)

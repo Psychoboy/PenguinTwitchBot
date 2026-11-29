@@ -696,10 +696,10 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
 
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
 
             var cmdName = command.CommandProperties.CommandName;
             var settings = await settingsService.GetSettingsAsync();
@@ -721,22 +721,22 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
                     if (!bSettings.GameEnabled)
                     {
                         logger.LogInformation("Ignored !balloon start from {User} because Balloon Ascent is disabled", e.DisplayName);
-                        return;
+                        return CommandResult.Ok();
                     }
                     await StartSessionAsync(customDuration, triggeredBy: e.DisplayName);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 if (e.MeetsRank(bSettings.ControlCommandMinimumRank) && firstArg.Equals("stop", StringComparison.OrdinalIgnoreCase))
                 {
                     await StopSessionAsync(triggeredBy: e.DisplayName);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 if (!bSettings.GameEnabled && !_sessionManager.HasActiveTimedSession())
                 {
                     logger.LogInformation("Ignored !balloon from {User} because Balloon Ascent is disabled", e.DisplayName);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 if (bSettings.SessionModeEnabled)
@@ -749,19 +749,19 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
                             var started = await StartSessionAsync(bSettings.DefaultSessionDurationSeconds, triggeredBy: e.DisplayName);
                             if (started.IsQueued)
                             {
-                                return;
+                                return CommandResult.Ok();
                             }
                         }
                         else
                         {
-                            return;
+                            return CommandResult.Ok();
                         }
                     }
 
                     var userKey = DropGameUserKey.Resolve(e.UserId, e.Name);
                     if (!_sessionManager.CanUserDrop(userKey, bSettings.MaxDropsPerUserPerSession, out _, out _))
                     {
-                        return;
+                        return CommandResult.Ok();
                     }
                 }
 
@@ -779,6 +779,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
                 };
                 await SpawnHazardsAsync(req);
             }
+            return CommandResult.Ok();
         }
     }
 }

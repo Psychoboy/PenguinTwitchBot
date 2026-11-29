@@ -165,9 +165,9 @@ namespace PenguinTwitchBot.Bot.Commands.Moderation
             _blackList = compiled;
         }
 
-        public override Task OnCommand(object? sender, CommandEventArgs e)
+        public override Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
-            return Task.CompletedTask;
+            return Task.FromResult(CommandResult.NoOp());
         }
 
         public override async Task Register()

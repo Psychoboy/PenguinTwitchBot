@@ -5,22 +5,18 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class FishingTournamentEligibleCatchHandler(IFishingService fishingService) : ISubActionHandler
+    public class FishingTournamentEligibleCatchHandler(IFishingService fishingService) : SubActionHandlerBase<FishingTournamentEligibleCatchType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.FishingTournamentEligibleCatch;
+        public override SubActionTypes SupportedType => SubActionTypes.FishingTournamentEligibleCatch;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(FishingTournamentEligibleCatchType eligibleCatch, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not FishingTournamentEligibleCatchType eligibleCatch)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for FishingTournamentEligibleCatchHandler");
-            }
 
             var fishType = await ResolveFishTypeAsync(variables);
             if (fishType == null)
             {
                 SetNoMatchVariables(variables);
-                return;
+                return SubActionResult.Completed();
             }
 
             var fishTypeId = fishType.Id;
@@ -71,7 +67,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             if (matchingTournaments.Count == 0)
             {
                 SetNoMatchVariables(variables);
-                return;
+                return SubActionResult.Completed();
             }
 
             variables["fishing_tournament_eligible"] = "true";
@@ -90,6 +86,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             variables["fishing_tournament_qualifying_names"] = string.Join(", ", qualifyingResults.Select(result => result.TournamentName));
             variables["fishing_tournament_qualifying_rank"] = qualifyingResults.Count > 0 ? qualifyingResults[0].Rank.ToString() : string.Empty;
             variables["fishing_tournament_qualifying_max_place"] = qualifyingResults.Count > 0 ? qualifyingResults[0].MaxQualifyingPlacement.ToString() : string.Empty;
+            return SubActionResult.Completed();
         }
 
         private static string? GetCurrentUserId(ConcurrentDictionary<string, string> variables)

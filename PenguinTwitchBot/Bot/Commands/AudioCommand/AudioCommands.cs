@@ -148,33 +148,32 @@ namespace PenguinTwitchBot.Bot.Commands.AudioCommand
 
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             if (e.Command.Equals("addaudiocommand"))
             {
                 await AddAudioCommand(e);
-                return;
+                return CommandResult.Ok();
             }
 
             if (e.Command.Equals("refreshaudiocommands"))
             {
                 await RefreshAudio();
-                return;
+                return CommandResult.Ok();
             }
 
             if (e.Command.Equals("disableaudiocommand"))
             {
                 await ToggleAudioCommandDisable(e, true);
-                return;
+                return CommandResult.Ok();
             }
 
             if (e.Command.Equals("enableaudiocommand"))
             {
                 await ToggleAudioCommandDisable(e, false);
-                return;
+                return CommandResult.Ok();
             }
-
-
+            return CommandResult.Ok();
         }
 
         private async Task RunCommand(PenguinTwitchBot.Database.Bot.Models.Commands.AudioCommand audioCommand, CommandEventArgs e)

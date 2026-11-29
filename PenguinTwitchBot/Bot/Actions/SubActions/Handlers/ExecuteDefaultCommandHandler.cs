@@ -7,21 +7,17 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ExecuteDefaultCommandHandler(ICommandHandler commandHandler, IServiceBackbone serviceBackbone) : ISubActionHandler
+    public class ExecuteDefaultCommandHandler(ICommandHandler commandHandler, IServiceBackbone serviceBackbone) : SubActionHandlerBase<ExecuteDefaultCommandType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.ExecuteDefaultCommand;
+        public override SubActionTypes SupportedType => SubActionTypes.ExecuteDefaultCommand;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(ExecuteDefaultCommandType executeDefaultCommand, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if(subAction is not ExecuteDefaultCommandType executeDefaultCommand)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type provided to ExecuteDefaultCommandHandler: {SubActionType}", subAction.GetType().Name);
-            }
 
             var command = await commandHandler.GetDefaultCommandByDefaultCommandName(executeDefaultCommand.CommandName);
             if (command == null)
             {
-                throw new SubActionHandlerException(subAction, "No default command found with name: {CommandName}", executeDefaultCommand.CommandName);
+                return SubActionResult.Failure(executeDefaultCommand, "No default command found with name: {CommandName}", executeDefaultCommand.CommandName);
             }
 
             var eventArgs = CommandEventArgsConverter.FromDictionaryOrNull(variables);
@@ -30,7 +26,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
                 if (!Enum.TryParse(executeDefaultCommand.RankToExecuteAs, true, out Rank rankToExecuteAs))
                 {
-                    throw new SubActionHandlerException(subAction, "Invalid rank specified for elevated command execution: {Rank}", executeDefaultCommand.RankToExecuteAs ?? "");
+                    return SubActionResult.Failure(executeDefaultCommand, "Invalid rank specified for elevated command execution: {Rank}", executeDefaultCommand.RankToExecuteAs ?? "");
                 }
                 if (eventArgs == null)
                 {
@@ -77,6 +73,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             }
 
             await serviceBackbone.RunCommand(eventArgs);
+            return SubActionResult.Completed();
         }
     }
 }

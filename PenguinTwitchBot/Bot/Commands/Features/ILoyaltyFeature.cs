@@ -1,4 +1,4 @@
-﻿using PenguinTwitchBot.Bot.Events.Chat;
+using PenguinTwitchBot.Bot.Events.Chat;
 
 namespace PenguinTwitchBot.Bot.Commands.Features
 {
@@ -8,7 +8,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         Task<ViewerMessageCountWithRank> GetUserMessagesAndRank(string name);
         Task<ViewerTimeWithRank> GetUserTimeAndRank(string name);
         Task<string> GetViewerWatchTime(string name);
-        Task OnCommand(object? sender, CommandEventArgs e);
+        Task<CommandResult> OnCommand(object? sender, CommandEventArgs e);
         Task Register();
         Task OnChatMessage(ChatMessageEventArgs e);
     }

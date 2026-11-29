@@ -6,20 +6,17 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class PlaySoundHandler(Application.Notifications.IPenguinDispatcher dispatcher) : ISubActionHandler
+    public class PlaySoundHandler(Application.Notifications.IPenguinDispatcher dispatcher) : SubActionHandlerBase<PlaySoundType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.PlaySound;
+        public override SubActionTypes SupportedType => SubActionTypes.PlaySound;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(PlaySoundType playSoundType, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not PlaySoundType playSoundType)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type PlaySound is not of PlaySoundType class");
-            }
 
             playSoundType.File = VariableReplacer.ReplaceVariables(playSoundType.File, variables);
             var alertSound = new AlertSound { AudioHook = playSoundType.File };
             await dispatcher.Publish(new QueueAlert(alertSound.Generate()));
+            return SubActionResult.Completed();
         }
     }
 }

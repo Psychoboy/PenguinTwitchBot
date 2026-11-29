@@ -25,21 +25,21 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
             logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
-            if (!command.CommandProperties.CommandName.Equals("steal")) return;
+            if (command == null) return CommandResult.NoOp();
+            if (!command.CommandProperties.CommandName.Equals("steal")) return CommandResult.NoOp();
             if (string.IsNullOrWhiteSpace(e.TargetUser) || e.Name.Equals(e.TargetUser))
             {
                 await ServiceBackbone.ResponseWithMessage(e, "to steal from someone the command is !steal TARGETNAME");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Invalid target user");
             }
 
             if (!ServiceBackbone.IsOnline)
             {
                 await ServiceBackbone.ResponseWithMessage(e, "you can't steal from someone when the stream is offline");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Stream is offline");
             }
 
             var pointType = await pointsSystem.GetPointTypeForGame(ModuleName);
@@ -49,10 +49,11 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
             if (userPasties.Points < options.MaximumTransfer)
             {
                 await ServiceBackbone.ResponseWithMessage(e, string.Format("you don't have enough {0} to steal, you need a minimum of {1}", pointType.Name, options.MaximumTransfer));
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Insufficient points");
             }
 
             await StealFromUser(e, options, pointType.Name);
+            return CommandResult.Ok();
         }
 
         private async Task StealFromUser(CommandEventArgs e, StealGameOptions options, string pointTypeName)

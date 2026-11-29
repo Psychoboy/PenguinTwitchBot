@@ -148,9 +148,9 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             return Task.CompletedTask;
         }
 
-        public override Task OnCommand(object? sender, CommandEventArgs e)
+        public override Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
-            return Task.CompletedTask;
+            return Task.FromResult(CommandResult.NoOp());
         }
         public async Task<string> GetViewerWatchTime(string user)
         {

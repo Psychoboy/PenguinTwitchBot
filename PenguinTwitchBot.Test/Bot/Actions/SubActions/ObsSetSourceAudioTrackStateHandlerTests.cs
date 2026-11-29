@@ -57,7 +57,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var type = new ObsSetSourceAudioTrackStateType { OBSConnectionId = connectionId, InputName = "Mic", TrackNumber = 0, TrackEnabled = true };
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAnyAsync<SubActionHandlerException>(() => handler.ExecuteAsync(type, variables));
+            var subResult = await handler.ExecuteAsync(type, variables);
+            Assert.True(subResult.IsFailure);
         }
     }
 }

@@ -7,20 +7,12 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class BalloonAscentHandler(IBalloonAscentService balloonAscentService) : ISubActionHandler
+    public class BalloonAscentHandler(IBalloonAscentService balloonAscentService) : SubActionHandlerBase<BalloonAscentType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.BalloonAscent;
+        public override SubActionTypes SupportedType => SubActionTypes.BalloonAscent;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(BalloonAscentType balloonSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not BalloonAscentType balloonSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type BalloonAscent is not of BalloonAscentType class");
-            }
 
             var resolvedUser = VariableReplacer.ReplaceVariables(balloonSubAction.Username ?? "%User%", variables).Trim();
             if (string.IsNullOrWhiteSpace(resolvedUser) || resolvedUser.Equals("%User%", StringComparison.OrdinalIgnoreCase))
@@ -56,6 +48,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             context?.LogMessage(subActionIndex, $"Triggering Balloon Ascent for {resolvedUser}");
             await balloonAscentService.TriggerBalloonAscentAsync(eventArgs, resolvedEmote, resolvedTheme, allowDirectUrlOrPath: true);
+            return SubActionResult.Completed();
         }
     }
 }

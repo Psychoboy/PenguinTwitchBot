@@ -251,16 +251,16 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
             }
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
             switch (command.CommandProperties.CommandName)
             {
                 case "showwheel":
                     { 
                         var wheel = await GetWheelFromCommand(e);
-                        if (wheel == null) return;
+                        if (wheel == null) return CommandResult.Ok();
                         ShowWheel(wheel);
                     }
                     break;
@@ -299,6 +299,7 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
                     SpinNameWheel();
                     break;
             }
+            return CommandResult.Ok();
         }
 
         private async Task<Wheel?> GetWheelFromCommand(CommandEventArgs e)

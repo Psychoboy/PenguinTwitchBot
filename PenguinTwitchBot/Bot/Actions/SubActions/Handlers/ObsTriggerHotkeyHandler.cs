@@ -6,39 +6,22 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ObsTriggerHotkeyHandler : ISubActionHandler
+    public class ObsTriggerHotkeyHandler : ObsSubActionHandlerBase<ObsTriggerHotkeyType>
     {
-        private readonly IOBSConnectionManager _connectionManager;
         private readonly ILogger<ObsTriggerHotkeyHandler> _logger;
 
-        public SubActionTypes SupportedType => SubActionTypes.ObsTriggerHotkey;
+        public override SubActionTypes SupportedType => SubActionTypes.ObsTriggerHotkey;
+        protected override Guid? GetConnectionId(ObsTriggerHotkeyType subAction) => subAction.OBSConnectionId;
 
         public ObsTriggerHotkeyHandler(
             IOBSConnectionManager connectionManager,
-            ILogger<ObsTriggerHotkeyHandler> logger)
+            ILogger<ObsTriggerHotkeyHandler> logger) : base(connectionManager)
         {
-            _connectionManager = connectionManager;
             _logger = logger;
         }
 
-        public Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override SubActionResult ExecuteWithConnection(ObsTriggerHotkeyType hotkeyType, ManagedOBSConnection connection, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ObsTriggerHotkeyType hotkeyType)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type ObsTriggerHotkey is not of ObsTriggerHotkeyType class");
-            }
-
-            if (!hotkeyType.OBSConnectionId.HasValue)
-            {
-                throw new SubActionHandlerException(subAction, "OBSTriggerHotkey SubAction missing connection ID");
-            }
-
-            var connection = _connectionManager.GetManagedConnection(hotkeyType.OBSConnectionId.Value) ?? throw new SubActionHandlerException(subAction, "OBS connection with ID {Id} not found", hotkeyType.OBSConnectionId.Value);
-            if (!connection.IsConnected)
-            {
-                throw new SubActionHandlerException(subAction, "OBS connection '{Name}' is not connected", connection.Name);
-            }
-
             // Replace variables in hotkey name
             var hotkeyName = VariableReplacer.ReplaceVariables(hotkeyType.HotkeyName, variables);
 
@@ -56,7 +39,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     hotkeyName, connection.Name);
             }
 
-            return Task.CompletedTask;
+            return SubActionResult.Completed();
         }
     }
 }

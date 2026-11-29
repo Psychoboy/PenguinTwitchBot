@@ -11,30 +11,28 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         IFishingInventoryService fishingInventoryService,
         IFishingShopService fishingShopService,
         IViewerFeature viewerFeature,
-        ILogger<FishingGiveItemToPlayerHandler> logger) : ISubActionHandler
+        ILogger<FishingGiveItemToPlayerHandler> logger) : SubActionHandlerBase<FishingGiveItemToPlayerType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.FishingGiveItemToPlayer;
+        public override SubActionTypes SupportedType => SubActionTypes.FishingGiveItemToPlayer;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(FishingGiveItemToPlayerType giveItem, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
         {
-            if (subAction is not FishingGiveItemToPlayerType giveItem)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type provided to FishingGiveItemToPlayerHandler");
-            }
-
             var targetName = VariableReplacer.ReplaceVariables(giveItem.TargetName, variables).Trim();
             if (string.IsNullOrWhiteSpace(targetName))
             {
-                throw new SubActionUserFacingException(subAction, "Target Username is required.");
+                return SubActionResult.UserFacingFailure(giveItem, "Target Username is required.");
             }
 
             if (!giveItem.ShopItemId.HasValue || giveItem.ShopItemId.Value == Guid.Empty)
             {
-                throw new SubActionHandlerException(subAction, "A fishing item is required");
+                return SubActionResult.Failure(giveItem, "A fishing item is required");
             }
 
-            var targetViewer = await viewerFeature.GetViewerByUserName(targetName)
-                ?? throw new SubActionUserFacingException(subAction, "Target user not found: {0}", targetName);
+            var targetViewer = await viewerFeature.GetViewerByUserName(targetName);
+            if (targetViewer == null)
+            {
+                return SubActionResult.UserFacingFailure(giveItem, "Target user not found: {0}", targetName);
+            }
 
             var targetUserId = targetViewer.UserId;
             await fishingInventoryService.GiveItemToUser(targetUserId, giveItem.ShopItemId.Value);
@@ -56,6 +54,8 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             context?.LogMessage(
                 subActionIndex,
                 $"Gave fishing item '{shopItemName}' (ID: {giveItem.ShopItemId.Value}) to user '{targetViewer.Username}' ({targetUserId}).");
+
+            return SubActionResult.Completed();
         }
     }
 }

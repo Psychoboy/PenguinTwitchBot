@@ -6,26 +6,22 @@ using System.Collections.Concurrent;
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
     public class TimerGroupSetEnabledStateHandler(
-        IAutoTimers timerService) : ISubActionHandler
+        IAutoTimers timerService) : SubActionHandlerBase<TimerGroupSetEnabledStateType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.TimerGroupSetEnabledState;
+        public override SubActionTypes SupportedType => SubActionTypes.TimerGroupSetEnabledState;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(TimerGroupSetEnabledStateType timerGroupSetEnabled, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not TimerGroupSetEnabledStateType timerGroupSetEnabled)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type provided to TimerGroupSetEnabledStateHandler");
-            }
 
             if (!timerGroupSetEnabled.TimerGroupId.HasValue)
             {
-                throw new SubActionHandlerException(subAction, "No timer group id provided for TimerGroupSetEnabledStateHandler");
+                return SubActionResult.Failure(timerGroupSetEnabled, "No timer group id provided for TimerGroupSetEnabledStateHandler");
             }
 
             var timerGroup = await timerService.GetTimerGroupAsync(timerGroupSetEnabled.TimerGroupId.Value);
             if (timerGroup == null)
             {
-                throw new SubActionHandlerException(subAction, "No timer group found with id {TimerGroupId} for TimerGroupSetEnabledStateHandler", timerGroupSetEnabled.TimerGroupId.Value);
+                return SubActionResult.Failure(timerGroupSetEnabled, "No timer group found with id {TimerGroupId} for TimerGroupSetEnabledStateHandler", timerGroupSetEnabled.TimerGroupId.Value);
             }
             if (timerGroupSetEnabled.IsEnabled)
             {
@@ -35,6 +31,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             await timerService.UpdateTimerGroup(timerGroup);
             var state = timerGroupSetEnabled.IsEnabled ? "enabled" : "disabled";
             context?.LogMessage(subActionIndex, $"Timer group {timerGroup.Name} (ID: {timerGroup.Id}) set to {state}");
+            return SubActionResult.Completed();
         }
     }
 }

@@ -5,39 +5,25 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ObsSetMediaStateHandler : ISubActionHandler
+    public class ObsSetMediaStateHandler : ObsSubActionHandlerBase<ObsSetMediaStateType>
     {
-        private readonly IOBSConnectionManager _connectionManager;
         private readonly ILogger<ObsSetMediaStateHandler> _logger;
 
-        public SubActionTypes SupportedType => SubActionTypes.ObsSetMediaState;
+        public override SubActionTypes SupportedType => SubActionTypes.ObsSetMediaState;
+        protected override Guid? GetConnectionId(ObsSetMediaStateType subAction) => subAction.OBSConnectionId;
 
-        public ObsSetMediaStateHandler(IOBSConnectionManager connectionManager, ILogger<ObsSetMediaStateHandler> logger)
+        public ObsSetMediaStateHandler(IOBSConnectionManager connectionManager, ILogger<ObsSetMediaStateHandler> logger) : base(connectionManager)
         {
-            _connectionManager = connectionManager;
             _logger = logger;
         }
 
-        public Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override SubActionResult ExecuteWithConnection(ObsSetMediaStateType mediaStateAction, ManagedOBSConnection connection, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ObsSetMediaStateType mediaStateAction)
-                throw new SubActionHandlerException(subAction, "SubAction with type ObsSetMediaState is not of ObsSetMediaStateType class");
-
-            if (!mediaStateAction.OBSConnectionId.HasValue)
-                throw new SubActionHandlerException(subAction, "ObsSetMediaState SubAction missing connection ID");
-
-            var connection = _connectionManager.GetManagedConnection(mediaStateAction.OBSConnectionId.Value);
-            if (connection == null)
-                throw new SubActionHandlerException(subAction, "OBS connection with ID {Id} not found", mediaStateAction.OBSConnectionId.Value);
-
-            if (!connection.IsConnected)
-                throw new SubActionHandlerException(subAction, "OBS connection '{Name}' is not connected", connection.Name);
-
             if (string.IsNullOrWhiteSpace(mediaStateAction.InputName))
-                throw new SubActionHandlerException(subAction, "Input Name is required for ObsSetMediaState");
+                return SubActionResult.Failure(mediaStateAction, "Input Name is required for ObsSetMediaState");
 
             if (string.IsNullOrWhiteSpace(mediaStateAction.MediaAction))
-                throw new SubActionHandlerException(subAction, "Media Action is required for ObsSetMediaState");
+                return SubActionResult.Failure(mediaStateAction, "Media Action is required for ObsSetMediaState");
 
             var inputName = VariableReplacer.ReplaceVariables(mediaStateAction.InputName, variables);
             var mediaAction = mediaStateAction.MediaAction;
@@ -54,12 +40,12 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             }
             catch (Exception ex)
             {
-                throw new SubActionHandlerException(subAction, ex,
+                return SubActionResult.Failure(mediaStateAction, ex,
                     "Error triggering media action '{Action}' on '{Input}' in OBS connection '{Connection}'",
                     mediaAction, inputName, connection.Name);
             }
 
-            return Task.CompletedTask;
+            return SubActionResult.Completed();
         }
     }
 }

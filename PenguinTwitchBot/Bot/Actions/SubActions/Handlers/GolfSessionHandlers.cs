@@ -7,20 +7,12 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class GolfStartSessionHandler(IGolfGameService golfGameService) : ISubActionHandler
+    public class GolfStartSessionHandler(IGolfGameService golfGameService) : SubActionHandlerBase<GolfStartSessionType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.GolfStartSession;
+        public override SubActionTypes SupportedType => SubActionTypes.GolfStartSession;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(GolfStartSessionType sessionSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not GolfStartSessionType sessionSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type GolfStartSession is not of GolfStartSessionType class");
-            }
 
             int? durationSeconds = null;
             var resolvedDuration = VariableReplacer.ReplaceVariables(sessionSubAction.DurationSeconds ?? "", variables).Trim();
@@ -34,23 +26,16 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             context?.LogMessage(subActionIndex, $"Starting Golf session for {durationSeconds?.ToString() ?? "default"}s");
             await golfGameService.StartSessionAsync(durationSeconds, resolvedTheme, triggeredBy);
+            return SubActionResult.Completed();
         }
     }
 
-    public class GolfStopSessionHandler(IGolfGameService golfGameService) : ISubActionHandler
+    public class GolfStopSessionHandler(IGolfGameService golfGameService) : SubActionHandlerBase<GolfStopSessionType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.GolfStopSession;
+        public override SubActionTypes SupportedType => SubActionTypes.GolfStopSession;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(GolfStopSessionType sessionSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not GolfStopSessionType sessionSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type GolfStopSession is not of GolfStopSessionType class");
-            }
 
             var triggeredBy = variables.TryGetValue("User", out var u) && !string.IsNullOrWhiteSpace(u) ? u : "SubAction";
             context?.LogMessage(subActionIndex, "Stopping Golf session");
@@ -59,6 +44,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 await golfGameService.ClearSessionQueueAsync();
             }
             await golfGameService.StopSessionAsync(triggeredBy);
+            return SubActionResult.Completed();
         }
     }
 }

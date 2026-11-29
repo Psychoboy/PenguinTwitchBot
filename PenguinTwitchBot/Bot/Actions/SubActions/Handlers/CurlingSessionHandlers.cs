@@ -7,20 +7,12 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class CurlingStartSessionHandler(ICurlingGameService curlingGameService) : ISubActionHandler
+    public class CurlingStartSessionHandler(ICurlingGameService curlingGameService) : SubActionHandlerBase<CurlingStartSessionType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.CurlingStartSession;
+        public override SubActionTypes SupportedType => SubActionTypes.CurlingStartSession;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(CurlingStartSessionType sessionSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not CurlingStartSessionType sessionSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type CurlingStartSession is not of CurlingStartSessionType class");
-            }
 
             int? durationSeconds = null;
             var resolvedDuration = VariableReplacer.ReplaceVariables(sessionSubAction.DurationSeconds ?? "", variables).Trim();
@@ -34,23 +26,16 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             context?.LogMessage(subActionIndex, $"Starting Curling session for {durationSeconds?.ToString() ?? "default"}s");
             await curlingGameService.StartSessionAsync(durationSeconds, resolvedTheme, triggeredBy);
+            return SubActionResult.Completed();
         }
     }
 
-    public class CurlingStopSessionHandler(ICurlingGameService curlingGameService) : ISubActionHandler
+    public class CurlingStopSessionHandler(ICurlingGameService curlingGameService) : SubActionHandlerBase<CurlingStopSessionType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.CurlingStopSession;
+        public override SubActionTypes SupportedType => SubActionTypes.CurlingStopSession;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(CurlingStopSessionType sessionSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not CurlingStopSessionType sessionSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type CurlingStopSession is not of CurlingStopSessionType class");
-            }
 
             var triggeredBy = variables.TryGetValue("User", out var u) && !string.IsNullOrWhiteSpace(u) ? u : "SubAction";
             context?.LogMessage(subActionIndex, "Stopping Curling session");
@@ -59,6 +44,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 await curlingGameService.ClearSessionQueueAsync();
             }
             await curlingGameService.StopSessionAsync(triggeredBy);
+            return SubActionResult.Completed();
         }
     }
 }

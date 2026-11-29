@@ -7,18 +7,12 @@ using PenguinTwitchBot.Database.Bot.Models.Credits;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class CreditsPlayHandler(ICreditsService creditsService) : ISubActionHandler
+    public class CreditsPlayHandler(ICreditsService creditsService) : SubActionHandlerBase<CreditsPlayType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.CreditsPlay;
+        public override SubActionTypes SupportedType => SubActionTypes.CreditsPlay;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(CreditsPlayType play, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not CreditsPlayType play)
-                throw new SubActionHandlerException(subAction, $"Expected {nameof(CreditsPlayType)} but got {subAction.GetType().Name}");
 
             var profile = VariableReplacer.ReplaceVariables(play.ProfileName, variables);
             if (string.IsNullOrWhiteSpace(profile)) profile = "Default";
@@ -37,42 +31,32 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             await creditsService.PlayAsync(profile, windowOverride, lookbackMinutes, sampleMode);
             context?.LogMessage(subActionIndex, $"Rolled credits for profile '{profile}' (sample={sampleMode})");
+            return SubActionResult.Completed();
         }
     }
 
-    public class CreditsStopHandler(ICreditsService creditsService) : ISubActionHandler
+    public class CreditsStopHandler(ICreditsService creditsService) : SubActionHandlerBase<CreditsStopType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.CreditsStop;
+        public override SubActionTypes SupportedType => SubActionTypes.CreditsStop;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(CreditsStopType stop, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not CreditsStopType stop)
-                throw new SubActionHandlerException(subAction, $"Expected {nameof(CreditsStopType)} but got {subAction.GetType().Name}");
 
             var profile = VariableReplacer.ReplaceVariables(stop.ProfileName, variables);
             if (string.IsNullOrWhiteSpace(profile)) profile = "Default";
 
             await creditsService.StopAsync(profile);
             context?.LogMessage(subActionIndex, $"Stopped credits overlay for profile '{profile}'");
+            return SubActionResult.Completed();
         }
     }
 
-    public class CreditsPauseResumeHandler(ICreditsService creditsService) : ISubActionHandler
+    public class CreditsPauseResumeHandler(ICreditsService creditsService) : SubActionHandlerBase<CreditsPauseResumeType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.CreditsPauseResume;
+        public override SubActionTypes SupportedType => SubActionTypes.CreditsPauseResume;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(CreditsPauseResumeType cmd, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not CreditsPauseResumeType cmd)
-                throw new SubActionHandlerException(subAction, $"Expected {nameof(CreditsPauseResumeType)} but got {subAction.GetType().Name}");
 
             var profile = VariableReplacer.ReplaceVariables(cmd.ProfileName, variables);
             if (string.IsNullOrWhiteSpace(profile)) profile = "Default";
@@ -94,21 +78,16 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             }
 
             context?.LogMessage(subActionIndex, $"Credits ({profile}): executed '{cmd.ActionMode}'");
+            return SubActionResult.Completed();
         }
     }
 
-    public class CreditsMarkStartHandler(ICreditsService creditsService) : ISubActionHandler
+    public class CreditsMarkStartHandler(ICreditsService creditsService) : SubActionHandlerBase<CreditsMarkStartType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.CreditsMarkStart;
+        public override SubActionTypes SupportedType => SubActionTypes.CreditsMarkStart;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(CreditsMarkStartType mark, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not CreditsMarkStartType mark)
-                throw new SubActionHandlerException(subAction, $"Expected {nameof(CreditsMarkStartType)} but got {subAction.GetType().Name}");
 
             var profile = VariableReplacer.ReplaceVariables(mark.ProfileName, variables);
             var label = VariableReplacer.ReplaceVariables(mark.Label, variables);
@@ -119,27 +98,22 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             variables["creditsCheckpointUtc"] = checkpointUtc.ToString("O");
             context?.LogMessage(subActionIndex, $"Marked credits start checkpoint at {checkpointUtc:u}");
+            return SubActionResult.Completed();
         }
     }
 
-    public class CreditsAddEntryHandler(ICreditsService creditsService) : ISubActionHandler
+    public class CreditsAddEntryHandler(ICreditsService creditsService) : SubActionHandlerBase<CreditsAddEntryType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.CreditsAddEntry;
+        public override SubActionTypes SupportedType => SubActionTypes.CreditsAddEntry;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(CreditsAddEntryType add, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not CreditsAddEntryType add)
-                throw new SubActionHandlerException(subAction, $"Expected {nameof(CreditsAddEntryType)} but got {subAction.GetType().Name}");
 
             var username = VariableReplacer.ReplaceVariables(add.Username, variables);
             if (string.IsNullOrWhiteSpace(username))
             {
                 context?.LogMessage(subActionIndex, "Skipped adding credits entry: Username resolved to empty.");
-                return;
+                return SubActionResult.Completed();
             }
 
             var displayName = VariableReplacer.ReplaceVariables(add.DisplayName, variables);
@@ -166,6 +140,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 CreditEventTypes.Manual);
 
             context?.LogMessage(subActionIndex, $"Added manual credits entry for '{displayName}' ({combinedDetail})");
+            return SubActionResult.Completed();
         }
     }
 }

@@ -4,20 +4,16 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class WriteFileHandler() : ISubActionHandler
+    public class WriteFileHandler() : SubActionHandlerBase<WriteFileType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.WriteFile;
+        public override SubActionTypes SupportedType => SubActionTypes.WriteFile;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(WriteFileType writeFileType, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not WriteFileType writeFileType)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type WriteFile is not of WriteFileType class");
-            }
 
             if (string.IsNullOrEmpty(writeFileType.File))
             {
-                throw new SubActionHandlerException(subAction, "File path is empty in WriteFile sub action");
+                return SubActionResult.Failure(writeFileType, "File path is empty in WriteFile sub action");
             }
 
             writeFileType.Text = VariableReplacer.ReplaceVariables(writeFileType.Text, variables);
@@ -29,6 +25,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             {
                 await File.WriteAllTextAsync(writeFileType.File, Environment.NewLine + writeFileType.Text);
             }
+            return SubActionResult.Completed();
         }
     }
 }

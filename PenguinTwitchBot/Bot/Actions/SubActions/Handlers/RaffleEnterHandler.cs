@@ -6,16 +6,12 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class RaffleEnterHandler(IRaffleRuntimeService raffleRuntimeService) : ISubActionHandler
+    public class RaffleEnterHandler(IRaffleRuntimeService raffleRuntimeService) : SubActionHandlerBase<RaffleEnterType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.RaffleEnter;
+        public override SubActionTypes SupportedType => SubActionTypes.RaffleEnter;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(RaffleEnterType raffleEnter, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not RaffleEnterType raffleEnter)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for RaffleEnterHandler: {SubActionType}", subAction.GetType().Name);
-            }
 
             var raffleKey = VariableReplacer.ReplaceVariables(raffleEnter.RaffleKey, variables);
             var eventArgs = CommandEventArgsConverter.FromDictionaryOrNull(variables);
@@ -23,11 +19,12 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             if (string.IsNullOrWhiteSpace(username))
             {
-                throw new SubActionHandlerException(subAction, "Raffle Enter requires a command user context.");
+                return SubActionResult.Failure(raffleEnter, "Raffle Enter requires a command user context.");
             }
 
             var result = await raffleRuntimeService.EnterAsync(raffleKey, username);
             RaffleSubActionVariableWriter.Write(variables, result);
+            return SubActionResult.Completed();
         }
     }
 }

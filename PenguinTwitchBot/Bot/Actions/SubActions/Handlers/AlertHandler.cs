@@ -5,16 +5,12 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class AlertHandler(Application.Notifications.IPenguinDispatcher dispatcher) : ISubActionHandler
+    public class AlertHandler(Application.Notifications.IPenguinDispatcher dispatcher) : SubActionHandlerBase<AlertType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.Alert;
+        public override SubActionTypes SupportedType => SubActionTypes.Alert;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(AlertType alertType, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not AlertType alertType)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type Alert is not of AlertType class");
-            }
 
             try
             {
@@ -27,8 +23,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             }
             catch (Exception ex)
             {
-                throw new SubActionHandlerException(subAction, "Error while replacing variables in Alert sub action", ex);
+                return SubActionResult.Failure(alertType, "Error while replacing variables in Alert sub action", ex);
             }
+            return SubActionResult.Completed();
         }
     }
 }

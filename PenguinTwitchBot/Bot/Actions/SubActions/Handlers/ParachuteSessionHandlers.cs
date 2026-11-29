@@ -7,20 +7,12 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ParachuteStartSessionHandler(IParachuteDropService parachuteDropService) : ISubActionHandler
+    public class ParachuteStartSessionHandler(IParachuteDropService parachuteDropService) : SubActionHandlerBase<ParachuteStartSessionType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.ParachuteStartSession;
+        public override SubActionTypes SupportedType => SubActionTypes.ParachuteStartSession;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(ParachuteStartSessionType sessionSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ParachuteStartSessionType sessionSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type ParachuteStartSession is not of ParachuteStartSessionType class");
-            }
 
             int? durationSeconds = null;
             var resolvedDuration = VariableReplacer.ReplaceVariables(sessionSubAction.DurationSeconds ?? "", variables).Trim();
@@ -34,23 +26,16 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             context?.LogMessage(subActionIndex, $"Starting Parachute session for {durationSeconds?.ToString() ?? "default"}s");
             await parachuteDropService.StartSessionAsync(durationSeconds, resolvedTheme, triggeredBy);
+            return SubActionResult.Completed();
         }
     }
 
-    public class ParachuteStopSessionHandler(IParachuteDropService parachuteDropService) : ISubActionHandler
+    public class ParachuteStopSessionHandler(IParachuteDropService parachuteDropService) : SubActionHandlerBase<ParachuteStopSessionType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.ParachuteStopSession;
+        public override SubActionTypes SupportedType => SubActionTypes.ParachuteStopSession;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(ParachuteStopSessionType sessionSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ParachuteStopSessionType sessionSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type ParachuteStopSession is not of ParachuteStopSessionType class");
-            }
 
             var triggeredBy = variables.TryGetValue("User", out var u) && !string.IsNullOrWhiteSpace(u) ? u : "SubAction";
             context?.LogMessage(subActionIndex, "Stopping Parachute session");
@@ -59,6 +44,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 await parachuteDropService.ClearSessionQueueAsync();
             }
             await parachuteDropService.StopSessionAsync(triggeredBy);
+            return SubActionResult.Completed();
         }
     }
 }

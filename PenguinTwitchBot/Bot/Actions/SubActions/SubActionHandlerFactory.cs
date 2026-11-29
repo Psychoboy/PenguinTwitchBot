@@ -13,14 +13,14 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions
     {
         private readonly Dictionary<SubActionTypes, ISubActionHandler> _handlers = handlers.ToDictionary(h => h.SupportedType);
 
-        public async Task ExecuteAsync(SubActionType subAction, int subActionIndex, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null)
+        public async Task<SubActionResult> ExecuteAsync(SubActionType subAction, int subActionIndex, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null)
         {
             if (_handlers.TryGetValue(subAction.SubActionTypes, out var handler))
             {
                 if(!subAction.Enabled)
                 {
                     logger.LogInformation("Sub action {subAction.Text} was disabled so skipping", subAction.Text);
-                    return;
+                    return SubActionResult.Completed();
                 }
 
                 if (!SubActionFeatureGate.IsAvailable(subAction.SubActionTypes, featureRuntimeCoordinator))
@@ -28,7 +28,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions
                     logger.LogInformation(
                         "Sub action {SubActionType} is disabled by feature runtime state and was skipped",
                         subAction.SubActionTypes);
-                    return;
+                    return SubActionResult.Completed();
                 }
 
                 var subActionTypeName = subAction.SubActionTypes.ToString();
@@ -65,14 +65,22 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions
                     }
 
                     // Pass the context and the ACTUAL index returned from BeginSubAction
-                    await scopedHandler.ExecuteAsync(subAction, variables, context, actualIndex);
-                    context?.CompleteSubAction(actualIndex);
-                }
-                catch (BreakException)
-                {
-                    context?.LogMessage(actualIndex, "Break caught, stopping further execution of this action.");
-                    context?.CompleteSubAction(actualIndex);
-                    throw;
+                    var result = await scopedHandler.ExecuteAsync(subAction, variables, context, actualIndex);
+                    switch (result.Outcome)
+                    {
+                        case SubActionOutcome.Completed:
+                            context?.CompleteSubAction(actualIndex);
+                            break;
+                        case SubActionOutcome.Break:
+                            context?.LogMessage(actualIndex, "Break encountered, stopping further execution of this action.");
+                            context?.CompleteSubAction(actualIndex);
+                            break;
+                        case SubActionOutcome.UserFacingFailure:
+                        case SubActionOutcome.Failure:
+                            context?.FailSubAction(actualIndex, result.Message ?? "Sub-action failed.");
+                            break;
+                    }
+                    return result;
                 }
                 catch (Exception ex)
                 {
@@ -83,6 +91,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions
             else
             {
                 logger.LogWarning("No handler found for SubActionType: {SubActionType}", subAction.SubActionTypes);
+                return SubActionResult.Completed();
             }
         }
     }
