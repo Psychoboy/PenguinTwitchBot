@@ -15,15 +15,15 @@ function populateSupportedAudioTypes() {
     let audio = new Audio();
 
     let formats = {
-        wav: 'audio/wav',
         mp3: 'audio/mpeg',
-        mp4: 'audio/mp4',
+        wav: 'audio/wav',
+        webm: 'audio/webm; codecs="vorbis"',
+        ogg: 'audio/ogg; codecs="vorbis"',
         m4a: 'audio/mp4',
         aac: 'audio/aac',
         opus: 'audio/ogg; codecs="opus"',
-        ogg: 'audio/ogg; codecs="vorbis"',
         oga: 'audio/ogg; codecs="vorbis"',
-        webm: 'audio/webm; codecs="vorbis"'
+        mp4: 'audio/mp4'
     };
 
     for (let x in formats) {
@@ -171,7 +171,7 @@ async function handleClipAlert(json) {
         clipText = 'Checkout ' + clipStreamer.trim() + ' and follow!';
     }
 
-    htmlObj = $('<video/>', {
+    htmlObj = json._preloadedVideo || $('<video/>', {
         'src': defaultPath + clipFile,
         'preload': 'auto',
         'width': 854,
@@ -196,19 +196,27 @@ async function handleClipAlert(json) {
 
     if (isVideo) {
         let isReady = false;
-        htmlObj[0].oncanplay = (event) => {
-            isReady = true;
-        };
-        htmlObj[0].oncanplaythrough = (event) => {
-            isReady = true;
-        };
-        const videoIsReady = () => {
-            return isReady;
-        };
+        let loadFailed = false;
+        const onVideoReady = () => { isReady = true; };
+        const onVideoError = () => { loadFailed = true; isReady = true; };
+        htmlObj[0].oncanplay = onVideoReady;
+        htmlObj[0].oncanplaythrough = onVideoReady;
+        htmlObj[0].onerror = onVideoError;
+        htmlObj[0].onabort = onVideoError;
+        const videoIsReady = () => isReady || htmlObj[0].readyState >= 3;
         try {
-            htmlObj[0].load();
+            if (!json._preloadedVideo) {
+                htmlObj[0].load();
+            }
             await promisePoll(() => videoIsReady(), { pollIntervalMs: 250 });
-        } catch (err) { }
+        } catch (err) {
+            loadFailed = true;
+        }
+        if (loadFailed) {
+            printDebug('Failed to load clip video: ' + clipFile, true);
+            isPlaying = false;
+            return;
+        }
     }
 
     avatarObj = $('<img/>', {
@@ -276,10 +284,14 @@ async function handleClipAlert(json) {
 }
 
 function handleStopClip() {
-    $("#clipplayer").remove();
-    $("#gameImageObj").remove();
-    $("#textObj").remove();
-    $("#avatarObj").remove();
+    const player = document.getElementById('clipplayer');
+    if (player && typeof player.pause === 'function') {
+        try {
+            player.pause();
+            player.currentTime = 0;
+        } catch (_) {}
+    }
+    $('#alert, #alert-text, #avatar, #box-art').stop(true, false).hide().empty();
     isPlaying = false;
 }
 
@@ -370,14 +382,43 @@ promisePoll = (promiseFunction, { pollIntervalMs = 2000 } = {}) => {
     }
 };
 
+function preloadClipMessage(message) {
+    if (!message || typeof message.clip !== 'string') return;
+    try {
+        const parts = message.clip.indexOf(',') !== -1 ? message.clip.split(',') : [message.clip];
+        const clipFile = parts[0] || '';
+        if (clipFile) {
+            const videoObj = $('<video/>', {
+                'src': '/clips/' + clipFile,
+                'preload': 'auto',
+                'width': 854,
+                'height': 480,
+                'id': 'clipplayer'
+            });
+            videoObj[0].load();
+            message._preloadedVideo = videoObj;
+        }
+        if (parts[3]) {
+            const img = new Image();
+            img.src = parts[3];
+        }
+        if (parts[4]) {
+            const img = new Image();
+            img.src = parts[4];
+        }
+    } catch (_) { }
+}
+
 function handleBrowserInteraction() {
+    if (document.getElementById('activate-audio-hooks-btn')) return;
     const audio = new Audio();
 
     // Try to play to see if we can interact.
     audio.play().catch(function (err) {
         // User need to interact with the page.
-        if (err.toString().startsWith('NotAllowedError')) {
+        if (err.toString().startsWith('NotAllowedError') && !document.getElementById('activate-audio-hooks-btn')) {
             $('.main-alert').append($('<button/>', {
+                'id': 'activate-audio-hooks-btn',
                 'html': 'Click me to activate audio hooks.',
                 'style': 'top: 50%; position: absolute; font-size: 30px; font-weight: 30; cursor: pointer;'
             }).on('click', function () {
@@ -415,13 +456,14 @@ socket.onclose = function (event) {
 socket.onerror = updateState;
 socket.onmessage = function (event) {
     try {
-        handleBrowserInteraction();
         let rawMessage = event.data;
         if (rawMessage == "ping") {
             socket.send("pong");
             return;
         }
+        handleBrowserInteraction();
         let message = JSON.parse(rawMessage);
+        preloadClipMessage(message);
         queue.push(message);
     } catch (ex) {
         console.log('Failed to parse socket message [' + event.data + ']: ' + event.stack)
