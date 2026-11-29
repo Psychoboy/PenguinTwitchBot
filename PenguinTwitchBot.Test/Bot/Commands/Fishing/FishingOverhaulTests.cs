@@ -62,6 +62,57 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
         }
 
         [Fact]
+        public void FishingAudioResolver_CustomFishPlaysWhenRarityDisabled_AndClearedRarityStaysSilent()
+        {
+            var tempDir = Path.Combine(Path.GetTempPath(), $"ptb_fish_audio_custom_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                File.WriteAllBytes(Path.Combine(tempDir, "shot_fish.mp3"), [0x01, 0x02]);
+
+                var overlaySettings = new FishingOverlayDisplaySettings
+                {
+                    CatchRareSound = new PenguinTwitchBot.Bot.Commands.Games.DropGameSoundConfig
+                    {
+                        Enabled = false,
+                        AudioFile = FishingAudioResolver.DefaultCatchRareSoundUrl
+                    },
+                    CatchCommonSound = new PenguinTwitchBot.Bot.Commands.Games.DropGameSoundConfig
+                    {
+                        Enabled = true,
+                        AudioFile = "" // Cleared by user
+                    },
+                    CustomFishSoundVolumesDb = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["shot_fish"] = -12.0
+                    }
+                };
+                var overlayService = Substitute.For<IFishingOverlayDisplaySettingsService>();
+                overlayService.GetCached().Returns(overlaySettings);
+
+                var resolver = new FishingAudioResolver(tempDir, overlayService);
+                var settings = new FishingSettings { SoundEnabled = true, SoundVolume = 0.8 };
+
+                // 1. Rare fish WITH custom sound still plays at its own dB volume even though Rare category is disabled
+                var customRare = resolver.ResolveForCatch(settings, FishRarity.Rare, "shot_fish_medium.webp", "Shot Fish");
+                Assert.Equal("/fishes/shot_fish.mp3", customRare.CatchSoundUrl);
+                Assert.Equal(PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.DbToGain(-12.0), customRare.CatchSoundVolume!.Value, 4);
+
+                // 2. Rare fish WITHOUT custom sound is silenced when Rare category is disabled
+                var normalRare = resolver.ResolveForCatch(settings, FishRarity.Rare, "swordfish_medium.webp", "Swordfish");
+                Assert.Equal(string.Empty, normalRare.CatchSoundUrl);
+
+                // 3. Common fish with cleared AudioFile stays silent (does not fall back to default MP3)
+                var clearedCommon = resolver.ResolveForCatch(settings, FishRarity.Common, "cod_medium.webp", "Cod");
+                Assert.Equal(string.Empty, clearedCommon.CatchSoundUrl);
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+            }
+        }
+
+        [Fact]
         public void CatchRewardCalculator_EvaluatesFlatGoldAndBonuses()
         {
             var pastiesId = Guid.NewGuid();

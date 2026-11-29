@@ -88,10 +88,12 @@ async function handleQueue() {
     try {
         while (queue.length > 0) {
             let event = queue[0];
-            if (isPlaying === false || event.stopclip !== undefined) {
+            if (isPlaying === false || event.stopclip !== undefined || event.ignoreIsPlaying === true) {
                 await sleep(100);
-                isPlaying = true;
-                lastPlaying = Date.now();
+                if (event.ignoreIsPlaying !== true) {
+                    isPlaying = true;
+                    lastPlaying = Date.now();
+                }
 
                 if (event.alert !== undefined || event.alert_image !== undefined) {
                     handleGifAlert(event);
@@ -413,16 +415,36 @@ function handleAudioHook(json) {
     if (json.hasOwnProperty("audio_panel_volume") && json.audio_panel_volume >= 0.0) {
         audio.volume = json.audio_panel_volume;
     }
-    // Add an event handler.
-    $(audio).on('ended', function () {
+    let finished = false;
+    function finishAudioHook(sendComplete) {
+        if (finished) return;
+        finished = true;
         audio.currentTime = 0;
-        isPlaying = false;
-        socket.send("TTSComplete: " + json.audio_panel_hook)
+        const idx = playingAudioFiles.indexOf(audio);
+        if (idx !== -1) {
+            playingAudioFiles.splice(idx, 1);
+        }
+        if (json.ignoreIsPlaying !== true) {
+            isPlaying = false;
+        }
+        if (sendComplete && socket && socket.readyState === WebSocket.OPEN) {
+            socket.send("TTSComplete: " + json.audio_panel_hook);
+        }
+    }
+
+    // Add event handlers so ended, error, and rejected playback never stall the queue.
+    $(audio).on('ended', function () {
+        finishAudioHook(true);
+    });
+    $(audio).on('error', function () {
+        printDebug('Error loading/playing audio file: ' + audioFile, true);
+        finishAudioHook(false);
     });
     playingAudioFiles.push(audio);
     // Play the audio.
     audio.play().catch(function (err) {
         console.log(err);
+        finishAudioHook(false);
     });
 }
 

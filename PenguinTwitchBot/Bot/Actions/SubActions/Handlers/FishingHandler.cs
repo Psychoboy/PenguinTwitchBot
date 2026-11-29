@@ -21,6 +21,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         private readonly IServiceScopeFactory _serviceScopeFactory;
         private readonly IFishingAudioResolver? _audioResolver;
         private readonly IFishingOverlayAckService? _overlayAckService;
+        private readonly IFishingOverlayDisplaySettingsService? _overlayDisplaySettingsService;
         public const string FishingTournamentCatchTriggerName = "FishingTournament.EligibleCatch";
         public const string FishCatchTriggerName = "Fishing.FishCaught";
         public const string FishingItemBrokenTriggerName = "Fishing.ItemBroken";
@@ -35,7 +36,8 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             IWebSocketMessenger webSocketMessenger,
             IServiceScopeFactory serviceScopeFactory,
             IFishingAudioResolver? audioResolver = null,
-            IFishingOverlayAckService? overlayAckService = null)
+            IFishingOverlayAckService? overlayAckService = null,
+            IFishingOverlayDisplaySettingsService? overlayDisplaySettingsService = null)
         {
             _logger = logger;
             _fishingService = fishingService;
@@ -44,6 +46,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             _serviceScopeFactory = serviceScopeFactory;
             _audioResolver = audioResolver;
             _overlayAckService = overlayAckService;
+            _overlayDisplaySettingsService = overlayDisplaySettingsService;
         }
 
         public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
@@ -58,6 +61,11 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             {
                 _logger.LogWarning("Fishing is currently disabled");
                 return;
+            }
+
+            if (_overlayDisplaySettingsService != null && _overlayDisplaySettingsService.GetCached() == null)
+            {
+                await _overlayDisplaySettingsService.GetAsync();
             }
 
             if (!variables.TryGetValue("user", out var username) || string.IsNullOrEmpty(username))
@@ -226,7 +234,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     }
 
                     var rarity = fishCatch.FishType?.Rarity ?? FishRarity.Common;
-                    var audioUrls = _audioResolver?.ResolveForCatch(settings, rarity, fishCatch.FishType?.ImageFileName);
+                    var audioUrls = _audioResolver is FishingAudioResolver concreteAudioResolver
+                        ? concreteAudioResolver.ResolveForCatch(settings, rarity, fishCatch.FishType?.ImageFileName, fishCatch.FishType?.Name)
+                        : _audioResolver?.ResolveForCatch(settings, rarity, fishCatch.FishType?.ImageFileName);
 
                     var pointRewardsPayload = attemptResult.PointRewardsAwarded.Select(r => new
                     {

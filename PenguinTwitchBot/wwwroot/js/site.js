@@ -40,6 +40,49 @@ window.playAudioPreview = function(elementId, volume) {
     }
 };
 
+window._urlAudioPreviews = window._urlAudioPreviews || {};
+
+window.playPreviewUrl = function(key, url, volume) {
+    if (!key || !url) return;
+    window.stopPreviewUrl(key);
+    try {
+        const audio = new Audio(url);
+        audio.volume = Math.max(0, Math.min(1, Number(volume) || 0));
+        audio.addEventListener('ended', function() {
+            if (window._urlAudioPreviews[key] === audio) {
+                delete window._urlAudioPreviews[key];
+            }
+        });
+        window._urlAudioPreviews[key] = audio;
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') {
+            p.catch(function() {
+                if (window._urlAudioPreviews[key] === audio) {
+                    delete window._urlAudioPreviews[key];
+                }
+            });
+        }
+    } catch (_) {}
+};
+
+window.setPreviewUrlVolume = function(key, volume) {
+    const audio = window._urlAudioPreviews && window._urlAudioPreviews[key];
+    if (audio) {
+        audio.volume = Math.max(0, Math.min(1, Number(volume) || 0));
+    }
+};
+
+window.stopPreviewUrl = function(key) {
+    const audio = window._urlAudioPreviews && window._urlAudioPreviews[key];
+    if (audio) {
+        try {
+            audio.pause();
+            audio.currentTime = 0;
+        } catch (_) {}
+        delete window._urlAudioPreviews[key];
+    }
+};
+
 window.alertPreviewBridge = (function () {
     const readyFrames = new WeakSet();
     const pendingAlerts = new WeakMap();
