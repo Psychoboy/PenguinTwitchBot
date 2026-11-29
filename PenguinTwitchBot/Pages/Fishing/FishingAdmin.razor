@@ -7,6 +7,7 @@
 @using PenguinTwitchBot.Helpers
 @using Microsoft.AspNetCore.Components.Forms
 @attribute [Authorize(Roles = "Streamer, Editor")]
+@implements IAsyncDisposable
 
 <PageTitle>@(AppConfiguration["ApplicationTitle"] ?? "Penguin Twitch Bot") - Manage Fish & Shop</PageTitle>
 
@@ -1979,19 +1980,22 @@
     private Task TestEditingFishOnOverlayAsync()
     {
         if (editingFish == null) return Task.CompletedTask;
-        double? customVolDb = (!string.IsNullOrEmpty(existingFishSoundUrl) && !removeExistingFishSound)
+        var suppressCustom = removeExistingFishSound && pendingSoundFile == null;
+        double? customVolDb = (!suppressCustom && !string.IsNullOrEmpty(existingFishSoundUrl))
             ? editingFishSoundVolumeDb
             : null;
-        return TestFishCatchOnOverlayAsync(editingFish, customVolDb);
+        return TestFishCatchOnOverlayAsync(editingFish, customVolDb, suppressCustom);
     }
 
-    private async Task TestFishCatchOnOverlayAsync(FishType fish, double? overrideCustomVolumeDb = null)
+    private async Task TestFishCatchOnOverlayAsync(FishType fish, double? overrideCustomVolumeDb = null, bool suppressCustomSound = false)
     {
         try
         {
             var currentSettings = settings ?? await fishingService.GetSettings() ?? new FishingSettings();
             await overlayDisplaySettingsService.GetAsync();
-            var audio = audioResolver.ResolveForCatch(currentSettings, fish.Rarity, fish.ImageFileName, fish.Name);
+            var audio = suppressCustomSound
+                ? audioResolver.ResolveForCatch(currentSettings, fish.Rarity, null, null)
+                : audioResolver.ResolveForCatch(currentSettings, fish.Rarity, fish.ImageFileName, fish.Name);
 
             var catchVol = audio.CatchSoundVolume ?? audio.SoundVolume;
             if (overrideCustomVolumeDb.HasValue &&
@@ -2116,14 +2120,45 @@
             }
             else if (removeExistingFishSound)
             {
-                foreach (var candidateBase in new[] { soundKey, baseFileName }.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase))
+                var resolvedUrl = existingFishSoundUrl
+                    ?? audioResolver.FindCustomFishAudioUrl(editingFish.ImageFileName)
+                    ?? audioResolver.FindCustomFishAudioUrl(baseFileName);
+                var resolvedStem = string.Empty;
+
+                if (!string.IsNullOrWhiteSpace(resolvedUrl))
                 {
-                    foreach (var ext in audioExtensions)
+                    var resolvedFileName = Path.GetFileName(Uri.UnescapeDataString(resolvedUrl));
+                    if (!string.IsNullOrWhiteSpace(resolvedFileName))
                     {
-                        var existingSoundPath = Path.Combine(fishesPath, $"{candidateBase}{ext}");
-                        if (File.Exists(existingSoundPath))
+                        resolvedStem = Path.GetFileNameWithoutExtension(resolvedFileName);
+                        var resolvedFullPath = Path.Combine(fishesPath, resolvedFileName);
+                        if (File.Exists(resolvedFullPath))
                         {
-                            File.Delete(existingSoundPath);
+                            File.Delete(resolvedFullPath);
+                        }
+                    }
+                }
+
+                var removalStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var stem in new[] { soundKey, baseFileName, resolvedStem })
+                {
+                    if (!string.IsNullOrWhiteSpace(stem))
+                    {
+                        removalStems.Add(stem);
+                        removalStems.Add(stem.Replace(' ', '_'));
+                        removalStems.Add(stem.Replace('_', ' '));
+                    }
+                }
+
+                if (removalStems.Count > 0 && Directory.Exists(fishesPath))
+                {
+                    foreach (var filePath in Directory.EnumerateFiles(fishesPath))
+                    {
+                        var ext = Path.GetExtension(filePath);
+                        if (!audioExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase)) continue;
+                        if (removalStems.Contains(Path.GetFileNameWithoutExtension(filePath)))
+                        {
+                            File.Delete(filePath);
                         }
                     }
                 }
@@ -2137,6 +2172,11 @@
                 {
                     if (!string.IsNullOrWhiteSpace(soundKey)) overlayDisplay.CustomFishSoundVolumesDb.Remove(soundKey);
                     if (!string.IsNullOrWhiteSpace(baseFileName)) overlayDisplay.CustomFishSoundVolumesDb.Remove(baseFileName);
+                    if (!string.IsNullOrWhiteSpace(existingFishSoundUrl))
+                    {
+                        var resolvedStem = Path.GetFileNameWithoutExtension(Path.GetFileName(Uri.UnescapeDataString(existingFishSoundUrl)));
+                        if (!string.IsNullOrWhiteSpace(resolvedStem)) overlayDisplay.CustomFishSoundVolumesDb.Remove(resolvedStem);
+                    }
                 }
                 else if (!string.IsNullOrWhiteSpace(soundKey))
                 {
@@ -2164,6 +2204,7 @@
                 Snackbar.Add("Fish type updated successfully", Severity.Success);
             }
 
+            await StopFishSoundPreviewAsync();
             await LoadData();
             helpDataService.InvalidateCache(); // Invalidate help data on fish changes
             fishDialogVisible = false;
@@ -2181,10 +2222,16 @@
         return sanitized.ToLowerInvariant().Replace(" ", "_");
     }
 
-    private void CancelFishDialog()
+    private async Task CancelFishDialog()
     {
+        await StopFishSoundPreviewAsync();
         fishDialogVisible = false;
         editingFish = null;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopFishSoundPreviewAsync();
     }
 
     private async Task DeleteFish(FishType fish)

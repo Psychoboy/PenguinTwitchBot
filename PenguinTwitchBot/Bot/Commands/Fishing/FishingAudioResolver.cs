@@ -53,15 +53,16 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             var (accidentUrl, accidentVol) = ResolveConfiguredSound(overlay?.AccidentSound, settings?.AccidentSoundPath, DefaultAccidentSoundUrl, soundVolume);
             var (frenzyUrl, frenzyVol) = ResolveConfiguredSound(overlay?.FrenzySound, settings?.FrenzySoundPath, DefaultFrenzySoundUrl, soundVolume);
 
-            var customFishAudio = FindCustomFishAudioUrl(fishImageFileName) ?? FindCustomFishAudioUrl(fishName);
+            var sanitizedFishName = SanitizeFishName(fishName);
+            var customFishAudio = FindCustomFishAudioUrl(fishImageFileName) ?? FindCustomFishAudioUrl(sanitizedFishName);
             string catchUrl;
             double catchVol;
             if (!string.IsNullOrWhiteSpace(customFishAudio))
             {
                 catchUrl = customFishAudio;
-                var customVolumeKey = ExtractBaseFileName(customFishAudio);
+                var customVolumeKey = ExtractBaseFileName(Uri.UnescapeDataString(customFishAudio));
                 var imageBaseName = string.IsNullOrWhiteSpace(fishImageFileName) ? string.Empty : ExtractBaseFileName(fishImageFileName);
-                var nameBaseName = string.IsNullOrWhiteSpace(fishName) ? string.Empty : ExtractBaseFileName(fishName);
+                var nameBaseName = string.IsNullOrWhiteSpace(sanitizedFishName) ? string.Empty : ExtractBaseFileName(sanitizedFishName);
                 if (overlay?.CustomFishSoundVolumesDb != null &&
                     ((!string.IsNullOrWhiteSpace(customVolumeKey) && overlay.CustomFishSoundVolumesDb.TryGetValue(customVolumeKey, out var customDb)) ||
                      (!string.IsNullOrWhiteSpace(imageBaseName) && overlay.CustomFishSoundVolumesDb.TryGetValue(imageBaseName, out customDb)) ||
@@ -206,6 +207,18 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             }
 
             return null;
+        }
+
+        internal static string? SanitizeFishName(string? fishName)
+        {
+            if (string.IsNullOrWhiteSpace(fishName))
+            {
+                return null;
+            }
+
+            var invalid = Path.GetInvalidFileNameChars();
+            var sanitized = string.Join("_", fishName.Split(invalid, StringSplitOptions.RemoveEmptyEntries)).TrimEnd('.');
+            return sanitized.ToLowerInvariant().Replace(" ", "_");
         }
 
         internal static string ExtractBaseFileName(string imageFileName)
