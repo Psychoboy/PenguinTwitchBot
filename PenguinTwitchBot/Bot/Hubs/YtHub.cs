@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
 namespace PenguinTwitchBot.Bot.Commands.Music
@@ -28,6 +28,12 @@ namespace PenguinTwitchBot.Bot.Commands.Music
         public async Task UpdateState(int state)
         {
             await _ytPlayer.UpdateState(state);
+        }
+
+        [Authorize(Roles = "Streamer")]
+        public async Task SongEnded(string? videoId)
+        {
+            await _ytPlayer.SongEnded(videoId);
         }
 
         [Authorize(Roles = "Streamer")]

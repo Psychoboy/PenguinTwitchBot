@@ -547,5 +547,55 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Music
             // Duplicate -> false
             Assert.False(await ytPlayer.StealSong(candidate));
         }
+
+        [Fact]
+        public async Task SongEnded_AdvancesFromRequestedSong_AndIgnoresDuplicateOrStaleVideoId()
+        {
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["youtubeApi"] = "test-api-key" })
+                .Build();
+
+            var unitOfWork = Substitute.For<IUnitOfWork>();
+            var viewItemsRepo = Substitute.For<ISongRequestViewItemsRepository>();
+            viewItemsRepo.GetAll().Returns(new List<SongRequestViewItem>().AsQueryable());
+            unitOfWork.SongRequestViewItems.Returns(viewItemsRepo);
+
+            var services = new ServiceCollection();
+            services.AddScoped(_ => unitOfWork);
+            var sp = services.BuildServiceProvider();
+            var scopeFactory = sp.GetRequiredService<IServiceScopeFactory>();
+
+            var hubContext = Substitute.For<Microsoft.AspNetCore.SignalR.IHubContext<YtHub>>();
+            var hubClients = Substitute.For<Microsoft.AspNetCore.SignalR.IHubClients>();
+            var clientProxy = Substitute.For<Microsoft.AspNetCore.SignalR.IClientProxy>();
+            hubClients.All.Returns(clientProxy);
+            hubContext.Clients.Returns(hubClients);
+
+            var ytPlayer = new YtPlayer(
+                configuration,
+                Substitute.For<ILogger<YtPlayer>>(),
+                hubContext,
+                scopeFactory,
+                Substitute.For<IServiceBackbone>(),
+                Substitute.For<PenguinTwitchBot.Application.Notifications.IPenguinDispatcher>(),
+                Substitute.For<ICommandHandler>(),
+                Substitute.For<IBannedSongService>(),
+                Substitute.For<ISongCooldownService>());
+
+            var requests = GetRequests(ytPlayer);
+            requests.Add(new Song { SongId = "reqSong0001", Title = "Viewer Request 1", RequestedBy = "ViewerA", Duration = TimeSpan.FromSeconds(45) });
+            requests.Add(new Song { SongId = "reqSong0002", Title = "Viewer Request 2", RequestedBy = "ViewerB", Duration = TimeSpan.FromMinutes(3) });
+
+            await ytPlayer.PlayNextSong();
+            Assert.Equal("reqSong0001", ytPlayer.GetCurrentSong()?.SongId);
+
+            // End of current requested song advances to the next requested song.
+            await ytPlayer.SongEnded("reqSong0001");
+            Assert.Equal("reqSong0002", ytPlayer.GetCurrentSong()?.SongId);
+
+            // Duplicate/stale SongEnded for the already-finished song must NOT skip reqSong0002.
+            await ytPlayer.SongEnded("reqSong0001");
+            Assert.Equal("reqSong0002", ytPlayer.GetCurrentSong()?.SongId);
+        }
     }
 }
