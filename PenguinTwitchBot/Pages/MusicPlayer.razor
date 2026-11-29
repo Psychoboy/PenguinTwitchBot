@@ -104,6 +104,7 @@
     private IJSRuntime JsRuntime { get; set; } = default!;
 
     private Timer? _timer;
+    private int _timerTickRunning;
     private bool _disposed;
     private bool _youtubeInitialized;
     private bool playerReady;
@@ -151,6 +152,11 @@
                 return;
             }
 
+            if (Interlocked.Exchange(ref _timerTickRunning, 1) == 1)
+            {
+                return;
+            }
+
             try
             {
                 if (!_youtubeInitialized)
@@ -172,12 +178,13 @@
                 {
                     if (currentSong != null)
                     {
-                        await JsRuntime.InvokeAsync<string>("playVideo", currentSong.SongId);
+                        await JsRuntime.InvokeVoidAsync("playVideo", currentSong.SongId);
                     }
                     else
                     {
-                        await JsRuntime.InvokeAsync<string>("playVideo", await YtPlayer.GetNextSong());
+                        var nextSongId = await YtPlayer.GetNextSong();
                         currentSong = YtPlayer.GetCurrentSong();
+                        await JsRuntime.InvokeVoidAsync("playVideo", nextSongId);
                     }
 
                     currentSongLoaded = true;
@@ -197,6 +204,10 @@
                     _ = InvokeAsync(StateHasChanged);
                 }
                 _timer?.Dispose();
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _timerTickRunning, 0);
             }
         }, null, TimeSpan.Zero, TimeSpan.FromMilliseconds(500));
 
@@ -350,7 +361,7 @@
         Snackbar.Add($"Added '{song.Title}' to song cooldown ({settings.CooldownMinutes} min).", Severity.Success);
     }
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         _disposed = true;
         _timer?.Dispose();
@@ -359,6 +370,14 @@
             subscription.Dispose();
         }
         _hubSubscriptions.Clear();
-        return ValueTask.CompletedTask;
+
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("disposeYouTubePlayer");
+        }
+        catch (Exception)
+        {
+            // Circuit may already be disconnected during page teardown.
+        }
     }
 }

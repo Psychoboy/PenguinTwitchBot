@@ -27,6 +27,7 @@ namespace PenguinTwitchBot.Bot.Commands.Music
 
         private readonly List<Song> Requests = [];
         static readonly SemaphoreSlim _semaphoreSlim = new(1);
+        private readonly SemaphoreSlim _advanceLock = new(1, 1);
         private MusicPlaylist BackupPlaylist = new();
         private const string BackupSongBagKey = "yt_backup_songs";
         private PlayerState State = PlayerState.UnStarted;
@@ -287,12 +288,15 @@ namespace PenguinTwitchBot.Bot.Commands.Music
 
         public async Task UpdateState(int state)
         {
-            this.State = (PlayerState)state;
-            _logger.LogDebug("Player State {this.State}", state);
-            if (this.State == PlayerState.Ended)
+            var newState = (PlayerState)state;
+            _logger.LogDebug("Player State {State}", state);
+            if (newState == PlayerState.Ended)
             {
-                await PlayNextSong();
+                await SongEnded(null);
+                return;
             }
+
+            this.State = newState;
 
             if (State == PlayerState.Paused)
             {
@@ -313,7 +317,42 @@ namespace PenguinTwitchBot.Bot.Commands.Music
 
         }
 
+        public async Task SongEnded(string? videoId)
+        {
+            await _advanceLock.WaitAsync();
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(videoId) &&
+                    CurrentSong != null &&
+                    !string.Equals(CurrentSong.SongId, videoId, StringComparison.Ordinal))
+                {
+                    _logger.LogDebug("Ignoring stale SongEnded for {VideoId}; current song is {CurrentSongId}", videoId, CurrentSong.SongId);
+                    return;
+                }
+
+                this.State = PlayerState.Ended;
+                await PlayNextSongInternal();
+            }
+            finally
+            {
+                _advanceLock.Release();
+            }
+        }
+
         public async Task PlayNextSong()
+        {
+            await _advanceLock.WaitAsync();
+            try
+            {
+                await PlayNextSongInternal();
+            }
+            finally
+            {
+                _advanceLock.Release();
+            }
+        }
+
+        private async Task PlayNextSongInternal()
         {
             await _hubContext.Clients.All.SendAsync("PlayVideo", await GetNextSong());
             if (CurrentSong != null)
