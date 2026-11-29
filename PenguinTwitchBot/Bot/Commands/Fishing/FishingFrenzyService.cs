@@ -79,7 +79,9 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
             // Load settings & audio before mutating active state so failures leave any previous Frenzy untouched.
             var settings = await _fishingService.GetSettings();
-            var soundUrl = _audioResolver.ResolveFrenzySoundUrl(settings);
+            var frenzyAudio = _audioResolver is FishingAudioResolver concreteAudioResolver
+                ? concreteAudioResolver.ResolveFrenzyAudio(settings)
+                : (Enabled: settings?.SoundEnabled ?? true, Url: _audioResolver.ResolveFrenzySoundUrl(settings), Volume: Math.Clamp(settings?.SoundVolume ?? 0.8, 0.0, 1.0));
 
             await _transitionLock.WaitAsync();
             try
@@ -140,7 +142,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
                 _ = ScheduleAutoExpiryAsync(state, announceInChat, expiryToken);
 
-                await BroadcastFrenzyStateAsync(state, settings?.SoundEnabled ?? true, settings?.SoundVolume ?? 0.8, soundUrl);
+                await BroadcastFrenzyStateAsync(state, frenzyAudio.Enabled, frenzyAudio.Volume, frenzyAudio.Url);
 
                 if (announceInChat)
                 {

@@ -234,7 +234,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     }
 
                     var rarity = fishCatch.FishType?.Rarity ?? FishRarity.Common;
-                    var audioUrls = _audioResolver?.ResolveForCatch(settings, rarity, fishCatch.FishType?.ImageFileName, fishCatch.FishType?.Name);
+                    var audioUrls = _audioResolver is FishingAudioResolver concreteAudioResolver
+                        ? concreteAudioResolver.ResolveForCatch(settings, rarity, fishCatch.FishType?.ImageFileName, fishCatch.FishType?.Name)
+                        : _audioResolver?.ResolveForCatch(settings, rarity, fishCatch.FishType?.ImageFileName);
 
                     var pointRewardsPayload = attemptResult.PointRewardsAwarded.Select(r => new
                     {

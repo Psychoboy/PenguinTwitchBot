@@ -119,6 +119,30 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             return NormalizeSoundPath(settings?.FrenzySoundPath, DefaultFrenzySoundUrl);
         }
 
+        public (bool Enabled, string Url, double Volume) ResolveFrenzyAudio(FishingSettings? settings)
+        {
+            var masterEnabled = settings?.SoundEnabled ?? true;
+            var fallbackVolume = Math.Clamp(settings?.SoundVolume ?? 0.8, 0.0, 1.0);
+            if (!masterEnabled)
+            {
+                return (false, string.Empty, 0.0);
+            }
+
+            var overlay = _overlayDisplaySettingsService?.GetCached();
+            if (overlay?.FrenzySound != null)
+            {
+                if (!overlay.FrenzySound.Enabled || string.IsNullOrWhiteSpace(overlay.FrenzySound.AudioFile))
+                {
+                    return (false, string.Empty, 0.0);
+                }
+
+                var gain = AudioDecibels.DbToGain(overlay.FrenzySound.EffectiveVolumeDb);
+                return (gain > 0, NormalizeSoundPath(overlay.FrenzySound.AudioFile, string.Empty), gain);
+            }
+
+            return (true, NormalizeSoundPath(settings?.FrenzySoundPath, DefaultFrenzySoundUrl), fallbackVolume);
+        }
+
         private static (string Url, double Volume) ResolveConfiguredSound(
             DropGameSoundConfig? config,
             string? legacyPath,

@@ -1994,8 +1994,10 @@
             var currentSettings = settings ?? await fishingService.GetSettings() ?? new FishingSettings();
             await overlayDisplaySettingsService.GetAsync();
             var audio = suppressCustomSound
-                ? audioResolver.ResolveForCatch(currentSettings, fish.Rarity, null, null)
-                : audioResolver.ResolveForCatch(currentSettings, fish.Rarity, fish.ImageFileName, fish.Name);
+                ? audioResolver.ResolveForCatch(currentSettings, fish.Rarity, null)
+                : (audioResolver is FishingAudioResolver concreteResolver
+                    ? concreteResolver.ResolveForCatch(currentSettings, fish.Rarity, fish.ImageFileName, fish.Name)
+                    : audioResolver.ResolveForCatch(currentSettings, fish.Rarity, fish.ImageFileName));
 
             var catchVol = audio.CatchSoundVolume ?? audio.SoundVolume;
             if (overrideCustomVolumeDb.HasValue &&

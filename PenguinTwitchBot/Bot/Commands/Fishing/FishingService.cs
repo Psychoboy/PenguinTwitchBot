@@ -25,6 +25,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         private readonly ILogger<FishingService> _logger;
         private readonly IPointsSystem _pointsSystem;
         private readonly IWebSocketMessenger? _webSocketMessenger;
+        private readonly IFishingAudioResolver? _audioResolver;
+        private readonly IFishingOverlayDisplaySettingsService? _overlayDisplaySettingsService;
 
         private readonly Lock _cacheLock = new();
         private List<FishType>? _cachedFishTypes;
@@ -37,12 +39,16 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             IServiceScopeFactory scopeFactory,
             ILogger<FishingService> logger,
             IPointsSystem pointsSystem,
-            IWebSocketMessenger? webSocketMessenger = null)
+            IWebSocketMessenger? webSocketMessenger = null,
+            IFishingAudioResolver? audioResolver = null,
+            IFishingOverlayDisplaySettingsService? overlayDisplaySettingsService = null)
         {
             _scopeFactory = scopeFactory;
             _logger = logger;
             _pointsSystem = pointsSystem;
             _webSocketMessenger = webSocketMessenger;
+            _audioResolver = audioResolver;
+            _overlayDisplaySettingsService = overlayDisplaySettingsService;
         }
 
         public void InvalidateCache()
@@ -972,9 +978,21 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             try
             {
                 var settings = await GetSettings();
-                var soundUrl = string.IsNullOrWhiteSpace(settings?.FrenzySoundPath)
-                    ? FishingAudioResolver.DefaultFrenzySoundUrl
-                    : settings.FrenzySoundPath;
+                if (_overlayDisplaySettingsService != null && _overlayDisplaySettingsService.GetCached() == null)
+                {
+                    await _overlayDisplaySettingsService.GetAsync();
+                }
+
+                var (soundEnabled, soundUrl, soundVolume) = _audioResolver is FishingAudioResolver concreteAudioResolver
+                    ? concreteAudioResolver.ResolveFrenzyAudio(settings)
+                    : (
+                        settings?.SoundEnabled ?? true,
+                        _audioResolver != null
+                            ? _audioResolver.ResolveFrenzySoundUrl(settings)
+                            : (string.IsNullOrWhiteSpace(settings?.FrenzySoundPath)
+                                ? FishingAudioResolver.DefaultFrenzySoundUrl
+                                : settings.FrenzySoundPath),
+                        Math.Clamp(settings?.SoundVolume ?? 0.8, 0.0, 1.0));
 
                 var podium = standings.Select(s =>
                 {
@@ -1014,8 +1032,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                         name = tournament.Name,
                         scoreCategory = tournament.PrimaryScoreCategory.ToString(),
                         podium,
-                        soundEnabled = settings?.SoundEnabled ?? true,
-                        soundVolume = settings?.SoundVolume ?? 0.8,
+                        soundEnabled,
+                        soundVolume,
                         soundUrl
                     }
                 };

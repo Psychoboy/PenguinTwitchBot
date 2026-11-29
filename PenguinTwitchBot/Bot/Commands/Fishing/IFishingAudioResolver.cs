@@ -19,8 +19,6 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
     public interface IFishingAudioResolver
     {
         ResolvedFishingAudioUrls ResolveForCatch(FishingSettings? settings, FishRarity rarity, string? fishImageFileName);
-        ResolvedFishingAudioUrls ResolveForCatch(FishingSettings? settings, FishRarity rarity, string? fishImageFileName, string? fishName) =>
-            ResolveForCatch(settings, rarity, fishImageFileName);
         string ResolveFrenzySoundUrl(FishingSettings? settings);
         string? FindCustomFishAudioUrl(string? fishImageFileName);
         void InvalidateCache();
