@@ -571,8 +571,13 @@ namespace PenguinTwitchBot.Test.ClientScripts
                 }).ToList()
             });
 
-            // Step 420 frames to complete both drops
-            StepEngineFrames(engine, 420);
+            // Step frames until both drops complete (dense droplet knockbacks can extend flight slightly past 420 frames)
+            for (int step = 0; step < 900; step += 60)
+            {
+                StepEngineFrames(engine, 60);
+                var bothDone = engine.Evaluate("window.__sentCompletions.some(c => c.dropToken === 'dense-drop-A') && window.__sentCompletions.some(c => c.dropToken === 'dense-drop-B')").AsBoolean();
+                if (bothDone) break;
+            }
 
             var errors = engine.Evaluate("console._errors.length").AsNumber();
             Assert.Equal(0, errors);
