@@ -18,7 +18,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         Task<bool> IsModerator(string username);
         Task<bool> IsSubscriber(string username);
         Task OnChatMessage(ChatMessageEventArgs e);
-        Task OnCommand(object? sender, CommandEventArgs e);
+        Task<CommandResult> OnCommand(object? sender, CommandEventArgs e);
         Task Register();
         Task SaveViewer(Viewer viewer);
         Task<List<Viewer>> SearchForViewer(string name);

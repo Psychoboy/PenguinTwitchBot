@@ -5,19 +5,16 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class GiveawayPrizeHandler(IGiveawayFeature giveawayFeature) : ISubActionHandler
+    public class GiveawayPrizeHandler(IGiveawayFeature giveawayFeature) : SubActionHandlerBase<GiveawayPrizeType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.GiveawayPrize;
+        public override SubActionTypes SupportedType => SubActionTypes.GiveawayPrize;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(GiveawayPrizeType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not GiveawayPrizeType)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for GiveawayPrizeHandler: {SubActionType}", subAction.GetType().Name);
-            }
 
             var prize = await giveawayFeature.GetPrize();
             variables["Prize"] = prize ?? string.Empty;
+            return SubActionResult.Completed();
         }
     }
 }

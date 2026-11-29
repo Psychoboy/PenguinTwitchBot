@@ -5,22 +5,18 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class FishingFrenzyHandler(IFishingFrenzyService frenzyService) : ISubActionHandler
+    public class FishingFrenzyHandler(IFishingFrenzyService frenzyService) : SubActionHandlerBase<FishingFrenzyType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.FishingFrenzy;
+        public override SubActionTypes SupportedType => SubActionTypes.FishingFrenzy;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(FishingFrenzyType frenzyAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not FishingFrenzyType frenzyAction)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for FishingFrenzyHandler");
-            }
 
             if (string.Equals(frenzyAction.Mode, "Stop", StringComparison.OrdinalIgnoreCase))
             {
                 await frenzyService.StopFrenzyAsync(frenzyAction.AnnounceInChat);
                 variables["fishing_frenzy_active"] = "false";
-                return;
+                return SubActionResult.Completed();
             }
 
             var resolvedName = VariableReplacer.ReplaceVariables(frenzyAction.FrenzyName, variables);
@@ -37,6 +33,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             variables["fishing_frenzy_active"] = "true";
             variables["fishing_frenzy_name"] = state.Name;
             variables["fishing_frenzy_ends_utc"] = state.EndsAtUtc.ToString("O");
+            return SubActionResult.Completed();
         }
     }
 }

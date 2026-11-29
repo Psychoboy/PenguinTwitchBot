@@ -7,20 +7,12 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ParachuteRocketsHandler(IParachuteDropService parachuteDropService) : ISubActionHandler
+    public class ParachuteRocketsHandler(IParachuteDropService parachuteDropService) : SubActionHandlerBase<ParachuteRocketsType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.ParachuteRockets;
+        public override SubActionTypes SupportedType => SubActionTypes.ParachuteRockets;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(ParachuteRocketsType rocketsSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ParachuteRocketsType rocketsSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type ParachuteRockets is not of ParachuteRocketsType class");
-            }
 
             var resolvedTarget = VariableReplacer.ReplaceVariables(rocketsSubAction.TargetUser ?? "", variables).Trim();
             if (resolvedTarget.Equals("%Args%", StringComparison.OrdinalIgnoreCase) ||
@@ -51,6 +43,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 ScoreModeOverride = scoreMode,
                 TriggeredByUser = triggeredBy
             });
+            return SubActionResult.Completed();
         }
     }
 }

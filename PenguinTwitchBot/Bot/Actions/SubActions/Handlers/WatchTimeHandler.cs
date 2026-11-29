@@ -5,19 +5,16 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class WatchTimeHandler(ILoyaltyFeature loyaltyFeature) : ISubActionHandler
+    public class WatchTimeHandler(ILoyaltyFeature loyaltyFeature) : SubActionHandlerBase<WatchTimeType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.WatchTime;
+        public override SubActionTypes SupportedType => SubActionTypes.WatchTime;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(WatchTimeType watchTimeType, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if(subAction is not WatchTimeType watchTimeType)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for WatchTimeHandler: {SubActionType}", subAction.GetType().Name);
-            }
 
             watchTimeType.Text = VariableReplacer.ReplaceVariables(watchTimeType.Text, variables);
             variables["watch_time"] = await loyaltyFeature.GetViewerWatchTime(watchTimeType.Text);
+            return SubActionResult.Completed();
         }
     }
 }

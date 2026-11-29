@@ -196,21 +196,22 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             _logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
             switch (command.CommandProperties.CommandName)
             {
                 case "shoutout":
                 case "so":
                     if (e.Args.Count != 0 == false)
                     {
-                        throw new SkipCooldownException();
+                        return CommandResult.SkipCooldown("Missing shoutout target");
                     }
                     await Shoutout(e.TargetUser, true, true, command.CommandProperties.SourceOnly);
-                    break;
+                    return CommandResult.Ok();
             }
+            return CommandResult.NoOp();
         }
 
         public Task StartAsync(CancellationToken cancellationToken)

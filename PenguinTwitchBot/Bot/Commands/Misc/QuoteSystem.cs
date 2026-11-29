@@ -34,24 +34,23 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             _logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
             switch (command.CommandProperties.CommandName)
             {
                 case "quote":
                     await SayQuote(e.Arg);
-                    break;
+                    return CommandResult.Ok();
                 case "addquote":
-                    await AddQuote(e);
-                    break;
+                    return await AddQuote(e);
 
                 case "delquote":
-                    await DeleteQuote(e);
-                    break;
+                    return await DeleteQuote(e);
 
             }
+            return CommandResult.NoOp();
         }
 
         public async Task<IEnumerable<FilteredQuoteType>> GetQuotes()
@@ -136,12 +135,12 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
                 .Where(x => !bannedUsernames.Contains(x.CreatedBy.ToLower()));
         }
 
-        private async Task DeleteQuote(CommandEventArgs e)
+        private async Task<CommandResult> DeleteQuote(CommandEventArgs e)
         {
             if (e.Args.Count == 0)
             {
                 await ServiceBackbone.ResponseWithMessage(e, "you forgot to include the quote number you want to delete.");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Missing quote number");
             }
             if (int.TryParse(e.Args[0].TrimStart('#'), out var number))
             {
@@ -153,25 +152,26 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
                 if (quote == null)
                 {
                     await ServiceBackbone.ResponseWithMessage(e, "couldn't find that quote number.");
-                    throw new SkipCooldownException();
+                    return CommandResult.SkipCooldown("Quote not found");
                 }
                 db.Quotes.Remove(quote);
                 await db.SaveChangesAsync();
                 await ServiceBackbone.ResponseWithMessage(e, $"Quote #{number} removed.");
+                return CommandResult.Ok();
             }
             else
             {
                 await ServiceBackbone.ResponseWithMessage(e, "couldn't figure out which quote number you meant.");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Invalid quote number");
             }
         }
 
-        private async Task AddQuote(CommandEventArgs e)
+        private async Task<CommandResult> AddQuote(CommandEventArgs e)
         {
             if (string.IsNullOrWhiteSpace(e.Arg))
             {
                 await ServiceBackbone.ResponseWithMessage(e, "you forgot to include the quote.");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Missing quote text");
             }
             await using var scope = _scopeFactory.CreateAsyncScope();
             var twitchService = scope.ServiceProvider.GetRequiredService<ITwitchService>();
@@ -186,6 +186,7 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             await using var numberScope = _scopeFactory.CreateAsyncScope();
             var numbers = await GetNumbersAsync(numberScope.ServiceProvider.GetRequiredService<IUnitOfWork>());
             await ServiceBackbone.ResponseWithMessage(e, $"Quote #{numbers.GetValueOrDefault(quote.Id)} added.");
+            return CommandResult.Ok();
         }
 
         public async Task<QuoteType> AddQuote(QuoteType quote)

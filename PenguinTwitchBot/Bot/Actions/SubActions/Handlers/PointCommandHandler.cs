@@ -7,26 +7,25 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class PointCommandHandler(IPointsSystem pointsSystem, IServiceBackbone serviceBackbone) : ISubActionHandler
+    public class PointCommandHandler(IPointsSystem pointsSystem, IServiceBackbone serviceBackbone) : SubActionHandlerBase<PointCommandType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.ExecutePointCommand;
+        public override SubActionTypes SupportedType => SubActionTypes.ExecutePointCommand;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(PointCommandType pointCommandType, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
         {
-            if (subAction is not PointCommandType pointCommandType)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type passed to PointCommandHandler");
-            }
-
             var commandText = VariableReplacer.ReplaceVariables(pointCommandType.Text, variables);
-            var pointCommand = await pointsSystem.GetPointCommand(commandText) ?? throw new SubActionHandlerException(subAction, "Point command not found: {CommandText}", commandText);
+            var pointCommand = await pointsSystem.GetPointCommand(commandText);
+            if (pointCommand == null)
+            {
+                return SubActionResult.Failure(pointCommandType, "Point command not found: {CommandText}", commandText);
+            }
             var eventArgs = CommandEventArgsConverter.FromDictionaryOrNull(variables);
             if (pointCommandType.ElevatedCommand)
             {
 
                 if (!Enum.TryParse(pointCommandType.RankToExecuteAs, true, out Rank rankToExecuteAs))
                 {
-                    throw new SubActionHandlerException(subAction, "Invalid rank specified for elevated command execution: {Rank}", pointCommandType.RankToExecuteAs ?? "");
+                    return SubActionResult.Failure(pointCommandType, "Invalid rank specified for elevated command execution: {Rank}", pointCommandType.RankToExecuteAs ?? "");
                 }
                 if (eventArgs == null)
                 {
@@ -84,6 +83,8 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             {
                 await pointsSystem.RunFromActionNoResponse(eventArgs, pointCommand, variables);
             }
+
+            return SubActionResult.Completed();
         }
     }
 }

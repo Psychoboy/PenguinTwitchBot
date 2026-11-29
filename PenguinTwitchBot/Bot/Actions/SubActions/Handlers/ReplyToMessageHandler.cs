@@ -8,32 +8,29 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ReplyToMessageHandler(ITwitchChatBot chatBot, Application.Notifications.IPenguinDispatcher dispatcher, ITwitchService twitchService) : ISubActionHandler
+    public class ReplyToMessageHandler(ITwitchChatBot chatBot, Application.Notifications.IPenguinDispatcher dispatcher, ITwitchService twitchService) : SubActionHandlerBase<ReplyToMessageType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.ReplyToMessage;
+        public override SubActionTypes SupportedType => SubActionTypes.ReplyToMessage;
 
-        public Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(ReplyToMessageType replyToMessage, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
         {
-            if(subAction is not ReplyToMessageType replyToMessage)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for ReplyToMessageHandler: {SubActionType}", subAction.GetType().Name);
-            }
-
             replyToMessage.Text = VariableReplacer.ReplaceVariables(replyToMessage.Text, variables);
 
             if (variables.TryGetValue("OriginalEventArgs", out var originalEventArgs) && JsonUtils.DeserializeJson(originalEventArgs, out ChatMessageEventArgs? eventArgs) && eventArgs != null 
                 && !string.IsNullOrWhiteSpace(eventArgs.MessageId))
             {
-                return chatBot.ReplyToMessage(eventArgs.Name, eventArgs.MessageId, replyToMessage.Text, replyToMessage.StreamOnly);
+                await chatBot.ReplyToMessage(eventArgs.Name, eventArgs.MessageId, replyToMessage.Text, replyToMessage.StreamOnly);
             }
             else if (replyToMessage.UseBot)
             {
-                return dispatcher.Publish(new SendBotMessage(replyToMessage.Text, replyToMessage.StreamOnly));
+                await dispatcher.Publish(new SendBotMessage(replyToMessage.Text, replyToMessage.StreamOnly));
             }
             else
             {
-                return twitchService.SendMesssageAsStreamer(replyToMessage.Text);
+                await twitchService.SendMesssageAsStreamer(replyToMessage.Text);
             }
+
+            return SubActionResult.Completed();
         }
     }
 }

@@ -78,6 +78,7 @@
     <ProjectReference Include="..\PenguinTwitchBot.Database\PenguinTwitchBot.Database.csproj" />
     <ProjectReference Include="..\PenguinTwitchBot.Migrations.Sqlite\PenguinTwitchBot.Migrations.Sqlite.csproj" />
     <ProjectReference Include="..\PenguinTwitchBot.Migrations.Postgres\PenguinTwitchBot.Migrations.Postgres.csproj" />
+    <ProjectReference Include="..\PenguinTwitchBot.Analyzers\PenguinTwitchBot.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>

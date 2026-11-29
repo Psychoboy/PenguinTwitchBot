@@ -34,7 +34,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var wrongType = new SendMessageType();
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAnyAsync<SubActionHandlerException>(() => handler.ExecuteAsync(wrongType, variables));
+            var subResult = await handler.ExecuteAsync(wrongType, variables);
+            Assert.True(subResult.IsFailure);
         }
 
         [Fact]

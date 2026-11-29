@@ -6,25 +6,17 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers;
 
-public class MultiCounterHandler(ICounterService counterService) : ISubActionHandler
+public class MultiCounterHandler(ICounterService counterService) : SubActionHandlerBase<MultiCounterType>
 {
-    public SubActionTypes SupportedType => SubActionTypes.MultiCounter;
+    public override SubActionTypes SupportedType => SubActionTypes.MultiCounter;
 
-    public async Task ExecuteAsync(
-        SubActionType subAction,
-        ConcurrentDictionary<string, string> variables,
-        ActionExecutionContext? context = null,
-        int subActionIndex = -1)
+    protected override async Task<SubActionResult> ExecuteTypedAsync(MultiCounterType multiCounterSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
     {
-        if (subAction is not MultiCounterType multiCounterSubAction)
-        {
-            throw new SubActionHandlerException(subAction, "Invalid sub action type. Expected MultiCounterType.");
-        }
 
         var counterName = multiCounterSubAction.Name;
         if (string.IsNullOrWhiteSpace(counterName))
         {
-            return;
+            return SubActionResult.Completed();
         }
 
         var eventArgs = variables.ContainsKey("OriginalEventArgs") ? CommandEventArgsConverter.FromDictionary(variables) : null;
@@ -50,5 +42,6 @@ public class MultiCounterHandler(ICounterService counterService) : ISubActionHan
         }
 
         counterService.PopulateVariables(variables, result, multiCounterSubAction.DestinationVariable);
+        return SubActionResult.Completed();
     }
 }

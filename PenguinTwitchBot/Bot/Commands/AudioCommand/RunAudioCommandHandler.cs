@@ -1,4 +1,4 @@
-﻿namespace PenguinTwitchBot.Bot.Commands.AudioCommand
+namespace PenguinTwitchBot.Bot.Commands.AudioCommand
 {
     public class RunAudioCommandHandler(AudioCommands audioCommands, ILogger<RunAudioCommandHandler> logger) : Application.Notifications.INotificationHandler<RunCommandNotification>
     {
@@ -17,10 +17,6 @@
                     }
                 }
                 await audioCommands.RunCommand(eventArgs);
-            }
-            catch (SkipCooldownException)
-            {
-                //ignore
             }
             catch (Exception ex)
             {

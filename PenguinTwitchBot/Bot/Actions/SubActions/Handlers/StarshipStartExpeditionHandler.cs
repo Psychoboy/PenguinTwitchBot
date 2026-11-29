@@ -7,18 +7,12 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers;
 
-public sealed class StarshipStartExpeditionHandler(IStarshipExpeditionService starshipService) : ISubActionHandler
+public sealed class StarshipStartExpeditionHandler(IStarshipExpeditionService starshipService) : SubActionHandlerBase<StarshipStartExpeditionType>
 {
-    public SubActionTypes SupportedType => SubActionTypes.StarshipStartExpedition;
+    public override SubActionTypes SupportedType => SubActionTypes.StarshipStartExpedition;
 
-    public async Task ExecuteAsync(
-        SubActionType subAction,
-        ConcurrentDictionary<string, string> variables,
-        ActionExecutionContext? context = null,
-        int subActionIndex = -1)
+    protected override async Task<SubActionResult> ExecuteTypedAsync(StarshipStartExpeditionType startSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
     {
-        if (subAction is not StarshipStartExpeditionType startSubAction)
-            throw new SubActionHandlerException(subAction, "SubAction with type StarshipStartExpedition is not of StarshipStartExpeditionType class");
 
         var startedBy = variables.TryGetValue("User", out var user) && !string.IsNullOrWhiteSpace(user) ? user : "SubAction";
         var startedByUserId = variables.TryGetValue("UserId", out var userId) ? userId : null;
@@ -37,6 +31,7 @@ public sealed class StarshipStartExpeditionHandler(IStarshipExpeditionService st
             startedByUserId: startedByUserId);
 
         context?.LogMessage(subActionIndex, $"Started Starship Expedition for {startedBy}");
+        return SubActionResult.Completed();
     }
 
     private static int? ParseOptionalPositiveInt(string? rawValue, ConcurrentDictionary<string, string> variables)

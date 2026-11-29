@@ -7,20 +7,12 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ParachuteDropHandler(IParachuteDropService parachuteDropService) : ISubActionHandler
+    public class ParachuteDropHandler(IParachuteDropService parachuteDropService) : SubActionHandlerBase<ParachuteDropType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.ParachuteDrop;
+        public override SubActionTypes SupportedType => SubActionTypes.ParachuteDrop;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(ParachuteDropType dropSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ParachuteDropType dropSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type ParachuteDrop is not of ParachuteDropType class");
-            }
 
             var resolvedUser = VariableReplacer.ReplaceVariables(dropSubAction.Username ?? "%User%", variables).Trim();
             if (string.IsNullOrWhiteSpace(resolvedUser) || resolvedUser.Equals("%User%", StringComparison.OrdinalIgnoreCase))
@@ -56,6 +48,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             context?.LogMessage(subActionIndex, $"Triggering Parachute Drop for {resolvedUser}");
             await parachuteDropService.TriggerParachuteDropAsync(eventArgs, resolvedEmote, resolvedTheme, allowDirectUrlOrPath: true);
+            return SubActionResult.Completed();
         }
     }
 }

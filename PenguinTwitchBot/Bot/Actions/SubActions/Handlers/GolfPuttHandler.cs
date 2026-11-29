@@ -8,20 +8,12 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class GolfPuttHandler(IGolfGameService golfGameService) : ISubActionHandler
+    public class GolfPuttHandler(IGolfGameService golfGameService) : SubActionHandlerBase<GolfPuttType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.GolfPutt;
+        public override SubActionTypes SupportedType => SubActionTypes.GolfPutt;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(GolfPuttType golfSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not GolfPuttType golfSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type GolfPutt is not of GolfPuttType class");
-            }
 
             var resolvedUser = VariableReplacer.ReplaceVariables(golfSubAction.Username ?? "%User%", variables).Trim();
             if (string.IsNullOrWhiteSpace(resolvedUser) || resolvedUser.Equals("%User%", StringComparison.OrdinalIgnoreCase))
@@ -69,6 +61,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 emoteOrImage: resolvedEmote,
                 themeOverrideId: resolvedTheme,
                 allowDirectUrlOrPath: true);
+            return SubActionResult.Completed();
         }
     }
 }

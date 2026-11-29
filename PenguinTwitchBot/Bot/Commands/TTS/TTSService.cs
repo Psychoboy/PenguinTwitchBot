@@ -61,12 +61,12 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
             }
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
-            if (!command.CommandProperties.CommandName.Equals("say")) return;
-            if (string.IsNullOrWhiteSpace(e.Arg)) return;
+            if (command == null) return CommandResult.NoOp();
+            if (!command.CommandProperties.CommandName.Equals("say")) return CommandResult.Ok();
+            if (string.IsNullOrWhiteSpace(e.Arg)) return CommandResult.Ok();
 
             var userVoices = await GetUserRegisteredVoices(e.Name);
             BaseVoice? voice = userVoices.Cast<BaseVoice>().ToList().RandomElementOrDefault();
@@ -77,6 +77,7 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
             }
 
             await SayMessage(voice, e.Name + " says " + e.Arg);
+            return CommandResult.Ok();
         }
 
         public async Task SayMessage(BaseVoice? voice, string message)

@@ -29,24 +29,24 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
             switch (command.CommandProperties.CommandName)
             {
                 case "duel":
-                    await Duel(e);
-                    break;
+                    return await Duel(e);
 
                 case "accept":
                     await AcceptDuel(e);
-                    break;
+                    return CommandResult.Ok();
 
                 case "deny":
                     await DenyDuel(e);
-                    break;
+                    return CommandResult.Ok();
             }
+            return CommandResult.NoOp();
         }
 
         private async Task DenyDuel(CommandEventArgs e)
@@ -150,23 +150,23 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             }
         }
 
-        private async Task Duel(CommandEventArgs e)
+        private async Task<CommandResult> Duel(CommandEventArgs e)
         {
             if (string.IsNullOrWhiteSpace(e.TargetUser))
             {
                 await ServiceBackbone.ResponseWithMessage(e, "You need to specify a target.");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Missing duel target");
             }
             if (e.Args.Count < 2)
             {
                 await ServiceBackbone.ResponseWithMessage(e, "To use duel, !duel target amount");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Missing duel amount");
             }
 
             if (long.TryParse(e.Args[1], out long amount) == false)
             {
                 await ServiceBackbone.ResponseWithMessage(e, "Please enter a proper amount. !duel target amount");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Invalid duel amount");
             }
 
             var pointType = await pointsSystem.GetPointTypeForGame(ModuleName);
@@ -174,13 +174,13 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             if (amount < options.MinimumWager || amount > options.MaximumWager)
             {
                 await ServiceBackbone.ResponseWithMessage(e, $"To duel you must choose an amount between {options.MinimumWager:N0} and {options.MaximumWager:N0}");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Wager out of range");
             }
             var attackerTickets = await pointsSystem.GetUserPointsByUsernameAndGame(e.Name, ModuleName);
             if (attackerTickets.Points < amount)
             {
                 await ServiceBackbone.ResponseWithMessage(e, "You don't have that much.");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Attacker insufficient points");
             }
             var existingDuel = await GetExistingDuel(e.Name);
             if (existingDuel != null)
@@ -193,26 +193,26 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                 {
                     await ServiceBackbone.ResponseWithMessage(e, $"You already have a pending duel with {existingDuel.Attacker}, !accept or !deny it.");
                 }
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Pending duel already exists");
             }
             var defender = await viewerFeature.GetViewerByUserName(e.TargetUser);
             if (defender == null)
             {
                 await ServiceBackbone.ResponseWithMessage(e, "Could not find that viewer");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Defender not found");
             }
             existingDuel = await GetExistingDuel(defender.Username);
             if (existingDuel != null)
             {
                 await ServiceBackbone.ResponseWithMessage(e, $"{defender.DisplayName} has a pending duel already. Please wait for that duel to end or time out.");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Defender already in duel");
             }
 
             var defenderTickets = await pointsSystem.GetUserPointsByUsernameAndGame(defender.Username, ModuleName);
             if (defenderTickets.Points < amount)
             {
                 await ServiceBackbone.ResponseWithMessage(e, $"They don't have that many {pointType.Name}.");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Defender insufficient points");
             }
 
             PendingDuel pendingDuel = new()
@@ -235,6 +235,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             }
             var minuteLabel = options.ChallengeTimeoutMinutes == 1 ? "minute" : "minutes";
             await ServiceBackbone.SendChatMessage(defender.DisplayName, $"{e.DisplayName} has challenged you to a duel for {amount} {pointType.Name}. You have {options.ChallengeTimeoutMinutes} {minuteLabel} to !accept or !deny the duel.");
+            return CommandResult.Ok();
         }
 
         private async Task<bool> CheckIfAlreadyInDuel(string name)

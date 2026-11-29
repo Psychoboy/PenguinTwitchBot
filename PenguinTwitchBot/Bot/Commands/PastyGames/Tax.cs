@@ -141,9 +141,9 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                 _processing.Release();
             }
         }
-        public override Task OnCommand(object? sender, CommandEventArgs e)
+        public override Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
-            return Task.CompletedTask;
+            return Task.FromResult(CommandResult.NoOp());
         }
 
         public override Task Register()

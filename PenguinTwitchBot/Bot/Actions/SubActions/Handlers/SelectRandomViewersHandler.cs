@@ -8,18 +8,14 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
     public class SelectRandomViewersHandler(
         IViewerFeature viewerFeature,
-        IServiceBackbone serviceBackbone) : ISubActionHandler
+        IServiceBackbone serviceBackbone) : SyncSubActionHandlerBase<SelectRandomViewersType>
     {
         private const string VariablePrefix = "selected_viewer_";
 
-        public SubActionTypes SupportedType => SubActionTypes.SelectRandomViewers;
+        public override SubActionTypes SupportedType => SubActionTypes.SelectRandomViewers;
 
-        public Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override SubActionResult ExecuteTyped(SelectRandomViewersType selectRandomViewers, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not SelectRandomViewersType selectRandomViewers)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for SelectRandomViewersHandler");
-            }
 
             var excludedViewers = VariableReplacer.ReplaceVariables(selectRandomViewers.ExcludedViewers, variables)
                 .Split([',', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -58,7 +54,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             variables["selected_viewer_count"] = selectedViewers.Count.ToString();
             context?.LogMessage(subActionIndex, $"Selected {selectedViewers.Count} of {eligibleViewers.Count} eligible{(selectRandomViewers.ActiveOnly ? " active" : "")} viewers");
 
-            return Task.CompletedTask;
+            return SubActionResult.Completed();
         }
     }
 }

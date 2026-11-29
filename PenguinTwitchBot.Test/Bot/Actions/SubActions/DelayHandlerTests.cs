@@ -90,9 +90,11 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var wrongType = new SendMessageType();
             var variables = new ConcurrentDictionary<string, string>();
 
-            // Act & Assert
-            await Assert.ThrowsAnyAsync<Exception>(
-                () => handler.ExecuteAsync(wrongType, variables));
+            // Act
+            var result = await handler.ExecuteAsync(wrongType, variables);
+
+            // Assert
+            Assert.True(result.IsFailure);
         }
     }
 }

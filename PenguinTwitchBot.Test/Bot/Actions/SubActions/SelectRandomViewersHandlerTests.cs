@@ -79,8 +79,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
                 Substitute.For<IViewerFeature>(),
                 Substitute.For<IServiceBackbone>());
 
-            await Assert.ThrowsAnyAsync<SubActionHandlerException>(() =>
-                handler.ExecuteAsync(new SendMessageType(), new ConcurrentDictionary<string, string>()));
+            var subResult = await handler.ExecuteAsync(new SendMessageType(), new ConcurrentDictionary<string, string>());
+            Assert.True(subResult.IsFailure);
         }
 
         [Fact]

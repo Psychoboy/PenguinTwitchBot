@@ -37,10 +37,10 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             logger.LogInformation("Registered Fishing convenience chat commands");
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
 
             switch (command.CommandProperties.CommandName)
             {
@@ -64,6 +64,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                     await HandleFishTourneyAsync(e);
                     break;
             }
+            return CommandResult.Ok();
         }
 
         private Task<FishingMessageSettings> GetMessagesAsync() =>

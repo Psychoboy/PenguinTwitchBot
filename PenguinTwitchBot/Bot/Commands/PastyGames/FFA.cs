@@ -223,12 +223,12 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
             _logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
 
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
-            if (!command.CommandProperties.CommandName.Equals(CommandName)) return;
+            if (command == null) return CommandResult.NoOp();
+            if (!command.CommandProperties.CommandName.Equals(CommandName)) return CommandResult.NoOp();
 
             if (!_pendingRefunds.IsEmpty)
             {
@@ -247,14 +247,14 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
             {
                 var late = await _gameSettingsService.GetStringSetting(ModuleName, LATE, "The FFA has already started, you are to late to join this one.");
                 await ServiceBackbone.ResponseWithMessage(e, late);
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("FFA already finishing");
             }
 
             if (isAlreadyJoined)
             {
                 var alreadyJoined = await _gameSettingsService.GetStringSetting(ModuleName, ALREADY_JOINED, "You have already joined the FFA!");
                 await ServiceBackbone.ResponseWithMessage(e, alreadyJoined);
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Already joined FFA");
             }
 
             var cost = await _gameSettingsService.GetIntSetting(ModuleName, COST, 100);
@@ -266,7 +266,7 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                     .Replace("{Cost}", cost.ToString("N0"), StringComparison.OrdinalIgnoreCase)
                     .Replace("{PointType}", (await _pointsSystem.GetPointTypeForGame(ModuleName)).Name, StringComparison.OrdinalIgnoreCase);
                 await ServiceBackbone.ResponseWithMessage(e, notEnoughPoints);
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Insufficient points");
             }
 
             bool startedNewGame = false;
@@ -302,7 +302,7 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                     ? await _gameSettingsService.GetStringSetting(ModuleName, LATE, "The FFA has already started, you are to late to join this one.")
                     : await _gameSettingsService.GetStringSetting(ModuleName, ALREADY_JOINED, "You have already joined the FFA!");
                 await ServiceBackbone.ResponseWithMessage(e, msg);
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("FFA entry rejected");
             }
 
             if (startedNewGame)
@@ -342,6 +342,7 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                     .Replace("{Name}", e.DisplayName, StringComparison.OrdinalIgnoreCase);
                 await ServiceBackbone.SendChatMessage(joined);
             }
+            return CommandResult.Ok();
         }
 
         public Task StartAsync(CancellationToken cancellationToken)

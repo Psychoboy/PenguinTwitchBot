@@ -50,15 +50,14 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
             logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
             switch (command.CommandProperties.CommandName)
             {
                 case "gamble":
-                    await HandleGamble(e);
-                    break;
+                    return await HandleGamble(e);
                 case "jackpot":
                     var jackpot = await GetJackpot();
                     var pointType = await pointsSystem.GetPointTypeForGame(ModuleName);
@@ -68,18 +67,19 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                         .Replace("{PointType}", pointType.Name, StringComparison.OrdinalIgnoreCase);
 
                     await ServiceBackbone.ResponseWithMessage(e, jackpotMessage);
-                    break;
+                    return CommandResult.Ok();
             }
+            return CommandResult.NoOp();
         }
 
-        private async Task HandleGamble(CommandEventArgs e)
+        private async Task<CommandResult> HandleGamble(CommandEventArgs e)
         {
             if (e.Args.Count == 0)
             {
                 var errorMessage = await gameSettingsService.GetStringSetting(ModuleName, INCORRECT_ARGS, "To gamble, do !{Command} amount to specify amount or do !{Command} max or all to do the max bet. You can also do it by percentage like !{Command} 50%");
                 errorMessage = errorMessage.Replace("{Command}", e.Command, StringComparison.OrdinalIgnoreCase);
                 await ServiceBackbone.ResponseWithMessage(e, errorMessage);
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Missing bet argument");
             }
             var minBet = await gameSettingsService.GetIntSetting(ModuleName, MINIMUM_BET, 5);
             var maxBet = await maxBetCalculator.CheckAndRemovePoints(e.UserId, "gamble", e.Args.First(), minBet);
@@ -95,7 +95,7 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                         var errorMessage = await gameSettingsService.GetStringSetting(ModuleName, INCORRECT_ARGS, "To gamble, do !{Command} amount to specify amount or do !{Command} max or all to do the max bet. You can also do it by percentage like !{Command} 50%");
                         errorMessage = errorMessage.Replace("{Command}", e.Command, StringComparison.OrdinalIgnoreCase);
                         await ServiceBackbone.ResponseWithMessage(e, errorMessage);
-                        throw new SkipCooldownException();
+                        return CommandResult.SkipCooldown("Invalid bet argument");
                     }
 
                 case MaxBet.ParseResult.ToMuch:
@@ -108,14 +108,14 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                             .Replace("{MinBet}", minBet.ToString("N0"), StringComparison.OrdinalIgnoreCase)
                             .Replace("{PointType}", pointType.Name, StringComparison.OrdinalIgnoreCase);
                         await ServiceBackbone.ResponseWithMessage(e, errorMessage);
-                        throw new SkipCooldownException();
+                        return CommandResult.SkipCooldown("Bet out of range");
                     }
 
                 case MaxBet.ParseResult.NotEnough:
                     {
                         var errorMessage = await gameSettingsService.GetStringSetting(ModuleName, NOT_ENOUGH, "You don't have enough to gamble with.");
                         await ServiceBackbone.ResponseWithMessage(e, errorMessage);
-                        throw new SkipCooldownException();
+                        return CommandResult.SkipCooldown("Insufficient points");
                     }
             }
 
@@ -214,6 +214,7 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                         { "RolledValue", value.ToString() }
                     });
             }
+            return CommandResult.Ok();
         }
 
         private static long SaturatingAdd(long left, long right) =>

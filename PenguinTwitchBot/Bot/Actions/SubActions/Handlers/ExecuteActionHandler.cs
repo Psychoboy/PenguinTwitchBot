@@ -10,28 +10,24 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
     public class ExecuteActionHandler(
         IActionManagementService actionService, 
         IAction action,
-        IServiceBackbone? serviceBackbone = null) : ISubActionHandler
+        IServiceBackbone? serviceBackbone = null) : SubActionHandlerBase<ExecuteActionType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.ExecuteAction;
+        public override SubActionTypes SupportedType => SubActionTypes.ExecuteAction;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(ExecuteActionType executeAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ExecuteActionType executeAction)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type provided to ExecuteActionHandler: {SubActionType}", subAction.GetType().Name);
-            }
 
             var actionId = executeAction.ActionId;
             if(!actionId.HasValue || actionId.Value == Guid.Empty)
             {
-                throw new SubActionHandlerException(subAction, "Invalid action ID provided to ExecuteActionHandler: {ActionId}", actionId.HasValue ? actionId : "" );
+                return SubActionResult.Failure(executeAction, "Invalid action ID provided to ExecuteActionHandler: {ActionId}", actionId.HasValue ? actionId : "" );
             }
 
             // Execute the action using the parsed actionId
             var actionItem = await actionService.GetActionByIdAsync(actionId.Value);
             if(actionItem == null)
             {
-                throw new SubActionHandlerException(subAction, "No action found with ID: {ActionId}", actionId);
+                return SubActionResult.Failure(executeAction, "No action found with ID: {ActionId}", actionId);
             }
 
             var childVariables = new ConcurrentDictionary<string, string>(variables, StringComparer.OrdinalIgnoreCase);
@@ -47,7 +43,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 {
                     if (!Enum.TryParse(executeAction.RankToExecuteAs, true, out Rank rankToExecuteAs))
                     {
-                        throw new SubActionHandlerException(subAction, "Invalid rank specified for elevated action execution: {Rank}", executeAction.RankToExecuteAs ?? "");
+                        return SubActionResult.Failure(executeAction, "Invalid rank specified for elevated action execution: {Rank}", executeAction.RankToExecuteAs ?? "");
                     }
 
                     var broadcasterName = serviceBackbone?.BroadcasterName ?? string.Empty;
@@ -130,6 +126,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 // No context available, just enqueue normally
                 await action.EnqueueAction(childVariables, actionItem);
             }
+            return SubActionResult.Completed();
         }
     }
 }

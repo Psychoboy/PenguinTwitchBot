@@ -9,7 +9,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
     public class BreakHandlerTests
     {
         [Fact]
-        public async Task ValidBreakType_ThrowsBreakException()
+        public async Task ValidBreakType_ReturnsBreakResult()
         {
             // Arrange
             var handler = new BreakHandler();
@@ -17,13 +17,17 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var breakType = new BreakType();
             var variables = new ConcurrentDictionary<string, string>();
 
-            // Act & Assert
-            await Assert.ThrowsAsync<BreakException>(
-                () => handler.ExecuteAsync(breakType, variables));
+            // Act
+            var result = await handler.ExecuteAsync(breakType, variables);
+
+            // Assert
+            Assert.Equal(SubActionOutcome.Break, result.Outcome);
+            Assert.True(result.IsBreak);
+            Assert.True(result.ShouldStopAction);
         }
 
         [Fact]
-        public async Task WrongType_ThrowsSubActionHandlerException()
+        public async Task WrongType_ReturnsFailureResult()
         {
             // Arrange
             var handler = new BreakHandler();
@@ -31,9 +35,12 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var wrongType = new SendMessageType();
             var variables = new ConcurrentDictionary<string, string>();
 
-            // Act & Assert
-            await Assert.ThrowsAnyAsync<Exception>(
-                () => handler.ExecuteAsync(wrongType, variables));
+            // Act
+            var result = await handler.ExecuteAsync(wrongType, variables);
+
+            // Assert
+            Assert.Equal(SubActionOutcome.Failure, result.Outcome);
+            Assert.True(result.IsFailure);
         }
     }
 }

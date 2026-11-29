@@ -61,10 +61,10 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             _logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
             switch (command.CommandProperties.CommandName)
             {
                 case "roulette":
@@ -89,7 +89,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                             : Math.Clamp(configuredMaxPerBet, 1, MaxAmount);
                         if (await _gameSettings.GetBoolSetting(GAMENAME, ONLINE_ONLY, true))
                         {
-                            if (ServiceBackbone.IsOnline == false) return;
+                            if (ServiceBackbone.IsOnline == false) return CommandResult.Ok();
                         }
 
                         if (e.Args.Count == 0)
@@ -99,7 +99,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                             Roulette.NO_ARGS,
                             "To roulette please do !roulette Amount/All/Max replacing amount with how many you would like to risk.");
                             await RespondWithMessage(e, noArgs);
-                            throw new SkipCooldownException();
+                            return CommandResult.SkipCooldown("Missing bet argument");
                         }
                         var amount = e.Args[0];
                         if (amount.Equals("all", StringComparison.OrdinalIgnoreCase) ||
@@ -117,7 +117,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                                 "The amount must be a number, max, or all"
                             );
                             await RespondWithMessage(e, badArgs);
-                            throw new SkipCooldownException();
+                            return CommandResult.SkipCooldown("Invalid bet argument");
                         }
 
                         if (amountToBet <= 0)
@@ -127,7 +127,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                             Roulette.LESS_THAN_ZERO,
                             "The amount needs to be greater then 0");
                             await RespondWithMessage(e, lessThanZero);
-                            throw new SkipCooldownException();
+                            return CommandResult.SkipCooldown("Bet must be positive");
                         }
 
                         if (amountToBet > (await _pointsSystem.GetUserPointsByUsernameAndGame(e.Name, ModuleName)).Points)
@@ -138,7 +138,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                                 "You don't have that many."
                             );
                             await RespondWithMessage(e, notEnough);
-                            throw new SkipCooldownException();
+                            return CommandResult.SkipCooldown("Insufficient points");
                         }
 
                         if (amountToBet > MaxPerBet) amountToBet = MaxPerBet;
@@ -157,7 +157,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                                     .Replace("{MaxAmount}", MaxAmount.ToString("N0"), StringComparison.OrdinalIgnoreCase)
                                     .Replace("{PointsName}", pointType.Name, StringComparison.OrdinalIgnoreCase);
                                 await RespondWithMessage(e, reachedLimit);
-                                throw new SkipCooldownException();
+                                return CommandResult.SkipCooldown("Reached max roulette limit");
                             }
                             if (userTotalGambled + amountToBet > MaxAmount)
                             {
@@ -232,8 +232,9 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                                 });
                         }
                     }
-                    break;
+                    return CommandResult.Ok();
             }
+            return CommandResult.NoOp();
         }
 
         public async Task StartAsync(CancellationToken cancellationToken)

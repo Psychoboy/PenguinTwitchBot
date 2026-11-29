@@ -5,52 +5,31 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ObsSetSourceVisibilityHandler : ISubActionHandler
+    public class ObsSetSourceVisibilityHandler : ObsSubActionHandlerBase<ObsSetSourceVisibilityType>
     {
-        private readonly IOBSConnectionManager _connectionManager;
         private readonly ILogger<ObsSetSourceVisibilityHandler> _logger;
 
-        public SubActionTypes SupportedType => SubActionTypes.ObsSetSourceVisibility;
+        public override SubActionTypes SupportedType => SubActionTypes.ObsSetSourceVisibility;
+        protected override Guid? GetConnectionId(ObsSetSourceVisibilityType subAction) => subAction.OBSConnectionId;
 
         public ObsSetSourceVisibilityHandler(
             IOBSConnectionManager connectionManager,
-            ILogger<ObsSetSourceVisibilityHandler> logger)
+            ILogger<ObsSetSourceVisibilityHandler> logger) : base(connectionManager)
         {
-            _connectionManager = connectionManager;
             _logger = logger;
         }
 
-        public Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override SubActionResult ExecuteWithConnection(ObsSetSourceVisibilityType visibilityAction, ManagedOBSConnection connection, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ObsSetSourceVisibilityType visibilityAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type ObsSetSourceVisibility is not of ObsSetSourceVisibilityType class");
-            }
-
-            if (!visibilityAction.OBSConnectionId.HasValue)
-            {
-                throw new SubActionHandlerException(subAction, "ObsSetSourceVisibility SubAction missing connection ID");
-            }
-
-            var connection = _connectionManager.GetManagedConnection(visibilityAction.OBSConnectionId.Value);
-            if (connection == null)
-            {
-                throw new SubActionHandlerException(subAction, "OBS connection with ID {Id} not found", visibilityAction.OBSConnectionId.Value);
-            }
-
-            if (!connection.IsConnected)
-            {
-                throw new SubActionHandlerException(subAction, "OBS connection '{Name}' is not connected", connection.Name);
-            }
 
             if (string.IsNullOrWhiteSpace(visibilityAction.SceneName))
             {
-                throw new SubActionHandlerException(subAction, "Scene Name is required for ObsSetSourceVisibility");
+                return SubActionResult.Failure(visibilityAction, "Scene Name is required for ObsSetSourceVisibility");
             }
 
             if (string.IsNullOrWhiteSpace(visibilityAction.SourceName))
             {
-                throw new SubActionHandlerException(subAction, "Source Name is required for ObsSetSourceVisibility");
+                return SubActionResult.Failure(visibilityAction, "Source Name is required for ObsSetSourceVisibility");
             }
 
             var sceneName = VariableReplacer.ReplaceVariables(visibilityAction.SceneName, variables);
@@ -74,14 +53,14 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             }
             catch (Exception ex)
             {
-                throw new SubActionHandlerException(subAction, ex,
+                return SubActionResult.Failure(visibilityAction, ex,
                     "Error setting visibility of source '{Source}' in scene '{Scene}' in OBS connection '{Connection}'",
                     sourceName,
                     sceneName,
                     connection.Name);
             }
 
-            return Task.CompletedTask;
+            return SubActionResult.Completed();
         }
     }
 }

@@ -7,12 +7,11 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers;
 
-public sealed class UfoClawControlHandler(IUfoClawService service) : ISubActionHandler
+public sealed class UfoClawControlHandler(IUfoClawService service) : SubActionHandlerBase<UfoClawControlType>
 {
-    public SubActionTypes SupportedType => SubActionTypes.UfoClawControl;
-    public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+    public override SubActionTypes SupportedType => SubActionTypes.UfoClawControl;
+    protected override async Task<SubActionResult> ExecuteTypedAsync(UfoClawControlType control, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
     {
-        if (subAction is not UfoClawControlType control) throw new SubActionHandlerException(subAction, "Invalid UFO claw control type.");
         await service.ControlAsync(control.Operation, control.Mode, VariableReplacer.ReplaceVariables(control.PrizeSetId, variables), new CommandEventArgs
         {
             UserId = variables.GetValueOrDefault("UserId") ?? "",
@@ -20,5 +19,6 @@ public sealed class UfoClawControlHandler(IUfoClawService service) : ISubActionH
             DisplayName = variables.GetValueOrDefault("DisplayName") ?? "System"
         });
         context?.LogMessage(subActionIndex, $"UFO Claw: {control.Operation}");
+        return SubActionResult.Completed();
     }
 }

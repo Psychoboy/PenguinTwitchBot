@@ -68,10 +68,11 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Misc
 
             var raidTracker = new RaidTracker(Substitute.For<ILogger<RaidTracker>>(), scopeFactory, twitchService, Substitute.For<IServiceBackbone>(), dispatcherSubstitute, Substitute.For<ICommandHandler>(), Substitute.For<PenguinTwitchBot.Services.IRaidRewardService>());
             //Act
-
+            var result = await raidTracker.Raid("");
 
             //Assert
-            await Assert.ThrowsAsync<SkipCooldownException>(async () => await raidTracker.Raid(""));
+            Assert.Equal(CommandOutcome.SkippedCooldown, result.Outcome);
+            Assert.False(result.ShouldApplyCooldown);
         }
 
         [Fact]
@@ -99,10 +100,11 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Misc
 
             var raidTracker = new RaidTracker(Substitute.For<ILogger<RaidTracker>>(), scopeFactory, twitchService, Substitute.For<IServiceBackbone>(), dispatcherSubstitute, Substitute.For<ICommandHandler>(), Substitute.For<PenguinTwitchBot.Services.IRaidRewardService>());
             //Act
-
+            var result = await raidTracker.Raid("");
 
             //Assert
-            await Assert.ThrowsAsync<SkipCooldownException>(async () => await raidTracker.Raid(""));
+            Assert.Equal(CommandOutcome.SkippedCooldown, result.Outcome);
+            Assert.False(result.ShouldApplyCooldown);
         }
 
         [Fact]

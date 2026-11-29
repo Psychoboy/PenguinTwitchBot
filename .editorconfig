@@ -1,4 +1,4 @@
-﻿root = true
+root = true
 
 # 1. Main Project Scanning Rules (Aggressive but Silent)
 [*.{cs,razor}]
@@ -9,6 +9,7 @@ roslynator_analyzers.enabled_by_default = true
 dotnet_analyzer_diagnostic.category-roslynator.severity = hint
 dotnet_analyzer_diagnostic.severity = hint
 dotnet_diagnostic.RCS1075.severity = none
+dotnet_diagnostic.PTB0001.severity = error
 
 
 # 2. EXCLUSIONS: Turn off ALL analyzer diagnostics for the Migrations project

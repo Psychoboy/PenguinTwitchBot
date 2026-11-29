@@ -11,32 +11,25 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
     public class FishingModifyHandler(
         IFishingService fishingService,
         IFishingShopService fishingShopService,
-        ILogger<FishingModifyHandler> logger) : ISubActionHandler
+        ILogger<FishingModifyHandler> logger) : SubActionHandlerBase<FishingModifyType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.FishingModify;
+        public override SubActionTypes SupportedType => SubActionTypes.FishingModify;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
+        protected override Task<SubActionResult> ExecuteTypedAsync(
+            FishingModifyType modify,
             ConcurrentDictionary<string, string> variables,
             ActionExecutionContext? context = null,
             int subActionIndex = -1)
         {
-            if (subAction is not FishingModifyType modify)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type provided to FishingModifyHandler");
-            }
-
             if (modify.TargetType == FishingModifyTargetType.Fish)
             {
-                await ModifyFishAsync(modify, variables, context, subActionIndex);
+                return ModifyFishAsync(modify, variables, context, subActionIndex);
             }
-            else
-            {
-                await ModifyShopItemAsync(modify, variables, context, subActionIndex);
-            }
+
+            return ModifyShopItemAsync(modify, variables, context, subActionIndex);
         }
 
-        private async Task ModifyFishAsync(
+        private async Task<SubActionResult> ModifyFishAsync(
             FishingModifyType modify,
             ConcurrentDictionary<string, string> variables,
             ActionExecutionContext? context,
@@ -45,7 +38,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             var target = VariableReplacer.ReplaceVariables(modify.TargetFish, variables).Trim();
             if (string.IsNullOrWhiteSpace(target))
             {
-                throw new SubActionUserFacingException(modify, "Target fish is required.");
+                return SubActionResult.UserFacingFailure(modify, "Target fish is required.");
             }
 
             FishType? fish = null;
@@ -63,7 +56,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             if (fish == null)
             {
-                throw new SubActionUserFacingException(modify, "Fish not found: {0}", target);
+                return SubActionResult.UserFacingFailure(modify, "Fish not found: {0}", target);
             }
 
             if (!string.IsNullOrWhiteSpace(modify.NewName))
@@ -80,7 +73,12 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 var replaced = VariableReplacer.ReplaceVariables(modify.NewGold, variables).Trim();
                 if (!string.IsNullOrWhiteSpace(replaced))
                 {
-                    fish.BaseGold = ParseNonNegativeInt(modify.NewGold, variables, modify, "gold");
+                    var goldResult = ParseNonNegativeInt(modify.NewGold, variables, "gold");
+                    if (goldResult.IsFailure)
+                    {
+                        return SubActionResult.UserFacingFailure(modify, goldResult.Error!.Message);
+                    }
+                    fish.BaseGold = goldResult.Value;
                 }
             }
 
@@ -123,9 +121,11 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             context?.LogMessage(
                 subActionIndex,
                 $"Modified fish '{fish.Name}' (ID: {fish.Id}): BaseGold={fish.BaseGold}, Rarity={fish.Rarity}, Enabled={fish.Enabled}.");
+
+            return SubActionResult.Completed();
         }
 
-        private async Task ModifyShopItemAsync(
+        private async Task<SubActionResult> ModifyShopItemAsync(
             FishingModifyType modify,
             ConcurrentDictionary<string, string> variables,
             ActionExecutionContext? context,
@@ -134,7 +134,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             var target = VariableReplacer.ReplaceVariables(modify.TargetShopItem, variables).Trim();
             if (string.IsNullOrWhiteSpace(target))
             {
-                throw new SubActionUserFacingException(modify, "Target shop item is required.");
+                return SubActionResult.UserFacingFailure(modify, "Target shop item is required.");
             }
 
             FishingShopItem? item = null;
@@ -152,7 +152,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             if (item == null)
             {
-                throw new SubActionUserFacingException(modify, "Shop item not found: {0}", target);
+                return SubActionResult.UserFacingFailure(modify, "Shop item not found: {0}", target);
             }
 
             if (!string.IsNullOrWhiteSpace(modify.NewName))
@@ -169,7 +169,12 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 var replaced = VariableReplacer.ReplaceVariables(modify.NewCost, variables).Trim();
                 if (!string.IsNullOrWhiteSpace(replaced))
                 {
-                    item.Cost = ParseNonNegativeInt(modify.NewCost, variables, modify, "cost");
+                    var costResult = ParseNonNegativeInt(modify.NewCost, variables, "cost");
+                    if (costResult.IsFailure)
+                    {
+                        return SubActionResult.UserFacingFailure(modify, costResult.Error!.Message);
+                    }
+                    item.Cost = costResult.Value;
                 }
             }
 
@@ -188,27 +193,40 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 var replaced = VariableReplacer.ReplaceVariables(modify.NewBoostAmount, variables).Trim();
                 if (!string.IsNullOrWhiteSpace(replaced))
                 {
-                    item.BoostAmount = ParseBoostAmount(modify.NewBoostAmount, variables, modify, "");
+                    var boostResult = ParseBoostAmount(modify.NewBoostAmount, variables, "");
+                    if (boostResult.IsFailure)
+                    {
+                        return SubActionResult.UserFacingFailure(modify, boostResult.Error!.Message);
+                    }
+                    item.BoostAmount = boostResult.Value;
                 }
             }
 
-            (item.BoostType2, item.BoostAmount2) = ApplyOptionalBoost(
+            var boost2Result = ApplyOptionalBoost(
                 modify.NewBoostType2,
                 modify.NewBoostAmount2,
                 item.BoostType2,
                 item.BoostAmount2,
                 variables,
-                modify,
                 "secondary ");
+            if (boost2Result.IsFailure)
+            {
+                return SubActionResult.UserFacingFailure(modify, boost2Result.Error!.Message);
+            }
+            (item.BoostType2, item.BoostAmount2) = boost2Result.Value;
 
-            (item.BoostType3, item.BoostAmount3) = ApplyOptionalBoost(
+            var boost3Result = ApplyOptionalBoost(
                 modify.NewBoostType3,
                 modify.NewBoostAmount3,
                 item.BoostType3,
                 item.BoostAmount3,
                 variables,
-                modify,
                 "tertiary ");
+            if (boost3Result.IsFailure)
+            {
+                return SubActionResult.UserFacingFailure(modify, boost3Result.Error!.Message);
+            }
+            (item.BoostType3, item.BoostAmount3) = boost3Result.Value;
 
             if (!string.IsNullOrWhiteSpace(modify.NewTargetFish))
             {
@@ -227,7 +245,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
                     if (matchedFish == null)
                     {
-                        throw new SubActionUserFacingException(modify, "Target fish not found: {0}", targetFish);
+                        return SubActionResult.UserFacingFailure(modify, "Target fish not found: {0}", targetFish);
                     }
 
                     item.TargetFishTypeId = matchedFish.Id;
@@ -297,7 +315,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             if (!FishingValueRules.ValidateShopItemTargets(item, out var targetError))
             {
-                throw new SubActionUserFacingException(modify, targetError);
+                return SubActionResult.UserFacingFailure(modify, targetError);
             }
 
             FishingValueRules.NormalizeShopItem(item);
@@ -326,44 +344,43 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             context?.LogMessage(
                 subActionIndex,
                 $"Modified fishing shop item '{item.Name}' (ID: {item.Id}): Cost={item.Cost}, Enabled={item.Enabled}.");
+
+            return SubActionResult.Completed();
         }
 
-        private static int ParseNonNegativeInt(
+        private static Result<int> ParseNonNegativeInt(
             string rawValue,
             ConcurrentDictionary<string, string> variables,
-            FishingModifyType modify,
             string fieldName)
         {
             var valueStr = VariableReplacer.ReplaceVariables(rawValue, variables).Trim();
             if (!int.TryParse(valueStr, out var parsed) || parsed < 0)
             {
-                throw new SubActionUserFacingException(modify, $"Invalid {fieldName} value: {{0}}", valueStr);
+                return Result<int>.Fail($"Invalid {fieldName} value: {valueStr}");
             }
-            return parsed;
+            return Result<int>.Ok(parsed);
         }
 
-        private static double ParseBoostAmount(
+        private static Result<double> ParseBoostAmount(
             string rawAmount,
             ConcurrentDictionary<string, string> variables,
-            FishingModifyType modify,
             string label)
         {
             var boostStr = VariableReplacer.ReplaceVariables(rawAmount, variables).Trim();
             if (!double.TryParse(boostStr, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var boost) &&
                 !double.TryParse(boostStr, out boost))
             {
-                throw new SubActionUserFacingException(modify, $"Invalid {label}boost amount: {{0}}", boostStr);
+                return Result<double>.Fail($"Invalid {label}boost amount: {boostStr}");
             }
-            return FishingValueRules.ClampBoostAmount(boost);
+            return Result<double>.Ok(FishingValueRules.ClampBoostAmount(boost));
         }
 
-        private static (FishingBoostType? Type, double? Amount) ApplyOptionalBoost(
+        private static Result<(FishingBoostType? Type, double? Amount)> ApplyOptionalBoost(
             string rawType,
             string rawAmount,
             FishingBoostType? currentType,
             double? currentAmount,
             ConcurrentDictionary<string, string> variables,
-            FishingModifyType modify,
             string label)
         {
             double? parsedAmount = null;
@@ -372,15 +389,20 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 var replaced = VariableReplacer.ReplaceVariables(rawAmount, variables).Trim();
                 if (!string.IsNullOrWhiteSpace(replaced))
                 {
-                    parsedAmount = ParseBoostAmount(rawAmount, variables, modify, label);
+                    var parsedResult = ParseBoostAmount(rawAmount, variables, label);
+                    if (parsedResult.IsFailure)
+                    {
+                        return Result<(FishingBoostType? Type, double? Amount)>.Fail(parsedResult.Error!);
+                    }
+                    parsedAmount = parsedResult.Value;
                 }
             }
 
-            return FishingValueRules.ResolveOptionalBoost(
+            return Result<(FishingBoostType? Type, double? Amount)>.Ok(FishingValueRules.ResolveOptionalBoost(
                 rawType,
                 parsedAmount,
                 currentType,
-                currentAmount);
+                currentAmount));
         }
     }
 }

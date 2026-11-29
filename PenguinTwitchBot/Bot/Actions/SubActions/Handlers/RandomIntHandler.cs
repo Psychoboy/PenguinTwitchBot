@@ -5,21 +5,17 @@ using System.Security.Cryptography;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class RandomIntHandler() : ISubActionHandler
+    public class RandomIntHandler() : SyncSubActionHandlerBase<RandomIntType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.RandomInt;
+        public override SubActionTypes SupportedType => SubActionTypes.RandomInt;
 
-        public Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override SubActionResult ExecuteTyped(RandomIntType randomInt, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if(subAction is not RandomIntType randomInt)
-            {
-                throw new SubActionHandlerException(subAction, "RandomIntHandler received unsupported SubActionType: {SubActionType}", subAction.GetType().Name);
-            }
 
             var value = RandomNumberGenerator.GetInt32(randomInt.Min, randomInt.Max + 1);
             variables["random_int"] = value.ToString();
 
-            return Task.CompletedTask;
+            return SubActionResult.Completed();
         }
     }
 }

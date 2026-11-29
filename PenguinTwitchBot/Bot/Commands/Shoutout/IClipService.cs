@@ -1,10 +1,10 @@
-﻿using PenguinTwitchBot.Bot.Events.Chat;
+using PenguinTwitchBot.Bot.Events.Chat;
 
 namespace PenguinTwitchBot.Bot.Commands.Shoutout
 {
     public interface IClipService
     {
-        Task OnCommand(object? sender, CommandEventArgs e);
+        Task<CommandResult> OnCommand(object? sender, CommandEventArgs e);
         Task PlayRandomClipForStreamer(string streamer);
         Task Register();
         Task StartAsync(CancellationToken cancellationToken);

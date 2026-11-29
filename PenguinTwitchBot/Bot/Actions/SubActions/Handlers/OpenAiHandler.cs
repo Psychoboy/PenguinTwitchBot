@@ -17,9 +17,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         ILogger<OpenAiHandler> logger,
         IOpenAiResponseService? openAiResponseService = null,
         IModeratorFilterService? moderatorFilterService = null,
-        IOpenAiViewerContextService? viewerContextService = null) : ISubActionHandler
+        IOpenAiViewerContextService? viewerContextService = null) : SubActionHandlerBase<OpenAiType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.OpenAi;
+        public override SubActionTypes SupportedType => SubActionTypes.OpenAi;
         private static readonly KeyedSemaphore SessionLocks = new();
 
         [GeneratedRegex(@"\(\s*\[[^\]]+\]\([^)]+\)\s*\)",
@@ -29,22 +29,17 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         [GeneratedRegex(@"[ ]{2,}", RegexOptions.Compiled)]
         private static partial Regex ConsecutiveSpacesRegex();
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
+        protected override async Task<SubActionResult> ExecuteTypedAsync(
+            OpenAiType openAi,
             ConcurrentDictionary<string, string> variables,
             ActionExecutionContext? context = null,
             int subActionIndex = -1)
         {
-            if (subAction is not OpenAiType openAi)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid subaction type for OpenAiHandler: {SubActionType}", subAction.GetType().Name);
-            }
-
             if (openAiResponseService == null || !openAiResponseService.IsConfigured)
             {
                 context?.LogMessage(subActionIndex, "OpenAI is not configured. Skipping subaction.");
                 logger.LogWarning("OpenAiHandler invoked but OpenAI service is not configured.");
-                return;
+                return SubActionResult.Completed();
             }
 
             var prompt = VariableReplacer.ReplaceVariables(openAi.Text, variables);
@@ -61,14 +56,14 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             if (string.IsNullOrWhiteSpace(prompt))
             {
                 context?.LogMessage(subActionIndex, "Prompt is empty after variable replacement. Skipping OpenAI call.");
-                return;
+                return SubActionResult.Completed();
             }
 
             if (moderatorFilterService != null && !await moderatorFilterService.IsPermittedAsync(prompt))
             {
                 context?.LogMessage(subActionIndex, "OpenAI prompt rejected by moderator filter. Skipping OpenAI call.");
                 logger.LogWarning("OpenAI prompt rejected by moderator filter: {Prompt}", prompt);
-                throw new SubActionHandlerException(subAction, "OpenAI prompt rejected by moderator filter: {Prompt}", prompt);
+                return SubActionResult.Failure(openAi, "OpenAI prompt rejected by moderator filter: {Prompt}", prompt);
             }
 
             string? storageKey = null;
@@ -124,7 +119,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 {
                     context?.LogMessage(subActionIndex, $"OpenAI request failed: {result.ErrorMessage}");
                     logger.LogWarning("OpenAI request failed: {ErrorMessage}", result.ErrorMessage);
-                    throw new SubActionHandlerException(subAction, "OpenAI request failed: {ErrorMessage}", result?.ErrorMessage ?? "Unknown error");
+                    return SubActionResult.Failure(openAi, "OpenAI request failed: {ErrorMessage}", result?.ErrorMessage ?? "Unknown error");
                 }
 
                 var outputText = result.Text;
@@ -139,7 +134,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 {
                     context?.LogMessage(subActionIndex, "OpenAI response rejected by moderator filter.");
                     logger.LogWarning("OpenAI response rejected by moderator filter.");
-                    throw new SubActionHandlerException(subAction, "OpenAI response rejected by moderator filter.");
+                    return SubActionResult.Failure(openAi, "OpenAI response rejected by moderator filter.");
                 }
 
                 if (openAi.SavePreviousResponse && !string.IsNullOrWhiteSpace(storageKey) && !string.IsNullOrWhiteSpace(result.ResponseId))
@@ -186,6 +181,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             {
                 sessionLock?.Dispose();
             }
+            return SubActionResult.Completed();
         }
     }
 }

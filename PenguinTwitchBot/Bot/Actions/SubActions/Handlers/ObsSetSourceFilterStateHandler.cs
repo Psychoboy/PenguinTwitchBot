@@ -5,39 +5,25 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ObsSetSourceFilterStateHandler : ISubActionHandler
+    public class ObsSetSourceFilterStateHandler : ObsSubActionHandlerBase<ObsSetSourceFilterStateType>
     {
-        private readonly IOBSConnectionManager _connectionManager;
         private readonly ILogger<ObsSetSourceFilterStateHandler> _logger;
 
-        public SubActionTypes SupportedType => SubActionTypes.ObsSetSourceFilterState;
+        public override SubActionTypes SupportedType => SubActionTypes.ObsSetSourceFilterState;
+        protected override Guid? GetConnectionId(ObsSetSourceFilterStateType subAction) => subAction.OBSConnectionId;
 
-        public ObsSetSourceFilterStateHandler(IOBSConnectionManager connectionManager, ILogger<ObsSetSourceFilterStateHandler> logger)
+        public ObsSetSourceFilterStateHandler(IOBSConnectionManager connectionManager, ILogger<ObsSetSourceFilterStateHandler> logger) : base(connectionManager)
         {
-            _connectionManager = connectionManager;
             _logger = logger;
         }
 
-        public Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override SubActionResult ExecuteWithConnection(ObsSetSourceFilterStateType filterAction, ManagedOBSConnection connection, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ObsSetSourceFilterStateType filterAction)
-                throw new SubActionHandlerException(subAction, "SubAction with type ObsSetSourceFilterState is not of ObsSetSourceFilterStateType class");
-
-            if (!filterAction.OBSConnectionId.HasValue)
-                throw new SubActionHandlerException(subAction, "ObsSetSourceFilterState SubAction missing connection ID");
-
-            var connection = _connectionManager.GetManagedConnection(filterAction.OBSConnectionId.Value);
-            if (connection == null)
-                throw new SubActionHandlerException(subAction, "OBS connection with ID {Id} not found", filterAction.OBSConnectionId.Value);
-
-            if (!connection.IsConnected)
-                throw new SubActionHandlerException(subAction, "OBS connection '{Name}' is not connected", connection.Name);
-
             if (string.IsNullOrWhiteSpace(filterAction.SourceName))
-                throw new SubActionHandlerException(subAction, "Source Name is required for ObsSetSourceFilterState");
+                return SubActionResult.Failure(filterAction, "Source Name is required for ObsSetSourceFilterState");
 
             if (string.IsNullOrWhiteSpace(filterAction.FilterName))
-                throw new SubActionHandlerException(subAction, "Filter Name is required for ObsSetSourceFilterState");
+                return SubActionResult.Failure(filterAction, "Filter Name is required for ObsSetSourceFilterState");
 
             var sourceName = VariableReplacer.ReplaceVariables(filterAction.SourceName, variables);
             var filterName = VariableReplacer.ReplaceVariables(filterAction.FilterName, variables);
@@ -55,12 +41,12 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             }
             catch (Exception ex)
             {
-                throw new SubActionHandlerException(subAction, ex,
+                return SubActionResult.Failure(filterAction, ex,
                     "Error setting filter '{Filter}' state on source '{Source}' in OBS connection '{Connection}'",
                     filterName, sourceName, connection.Name);
             }
 
-            return Task.CompletedTask;
+            return SubActionResult.Completed();
         }
     }
 }

@@ -566,7 +566,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             // Act
 
             // Assert
-            await Assert.ThrowsAsync<SkipCooldownException>(async () => await giveawayFeature.OnCommand(new object(), commandEvent));
+            var result = await giveawayFeature.OnCommand(new object(), commandEvent);
+            Assert.False(result.ShouldApplyCooldown);
             await serviceBackbone.Received().SendChatMessage("user", "please use a number or max/all when entering.");
         }
 
@@ -593,7 +594,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             // Act
 
             // Assert
-            await Assert.ThrowsAsync<SkipCooldownException>(async () => await giveawayFeature.OnCommand(new object(), commandEvent));
+            var result = await giveawayFeature.OnCommand(new object(), commandEvent);
+            Assert.False(result.ShouldApplyCooldown);
             await serviceBackbone.Received().SendChatMessage("user", "don't be dumb.");
         }
 
@@ -620,7 +622,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             // Act
 
             // Assert
-            await Assert.ThrowsAsync<SkipCooldownException>(async () => await giveawayFeature.OnCommand(new object(), commandEvent));
+            var result = await giveawayFeature.OnCommand(new object(), commandEvent);
+            Assert.False(result.ShouldApplyCooldown);
             await serviceBackbone.Received().SendChatMessage("user", "you do not have enough or that many tickets to enter.");
         }
 
@@ -646,7 +649,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             // Act
 
             // Assert
-            await Assert.ThrowsAsync<SkipCooldownException>(async () => await giveawayFeature.OnCommand(new object(), commandEvent));
+            var result = await giveawayFeature.OnCommand(new object(), commandEvent);
+            Assert.False(result.ShouldApplyCooldown);
             await serviceBackbone.Received(1).ResponseWithMessage(commandEvent, "To enter tickets, please use !enter AMOUNT/MAX/ALL");
         }
 
@@ -671,7 +675,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             // Act
 
             // Assert
-            await Assert.ThrowsAsync<SkipCooldownException>(async () => await giveawayFeature.OnCommand(new object(), commandEvent));
+            var result = await giveawayFeature.OnCommand(new object(), commandEvent);
+            Assert.False(result.ShouldApplyCooldown);
             await serviceBackbone.Received(1).SendChatMessage("user", "failed to enter giveaway. Please try again.");
         }
 
@@ -697,7 +702,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             // Act
 
             // Assert
-            await Assert.ThrowsAsync<SkipCooldownException>(async () => await giveawayFeature.OnCommand(new object(), commandEvent));
+            var result = await giveawayFeature.OnCommand(new object(), commandEvent);
+            Assert.False(result.ShouldApplyCooldown);
         }
 
         [Fact]

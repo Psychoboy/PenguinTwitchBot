@@ -10,16 +10,12 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         IFishingService fishingService,
         IFishingFrenzyService frenzyService,
         IServiceBackbone serviceBackbone,
-        IFishingMessageSettingsService? messageSettingsService = null) : ISubActionHandler
+        IFishingMessageSettingsService? messageSettingsService = null) : SubActionHandlerBase<FishingQuickTournamentType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.FishingQuickTournament;
+        public override SubActionTypes SupportedType => SubActionTypes.FishingQuickTournament;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(FishingQuickTournamentType quickAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not FishingQuickTournamentType quickAction)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for FishingQuickTournamentHandler");
-            }
 
             var resolvedTheme = VariableReplacer.ReplaceVariables(quickAction.Theme, variables);
             var resolvedScore = VariableReplacer.ReplaceVariables(quickAction.ScoreCategory, variables)?.Trim();
@@ -73,6 +69,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     await serviceBackbone.SendChatMessage(msg);
                 }
             }
+            return SubActionResult.Completed();
         }
     }
 }

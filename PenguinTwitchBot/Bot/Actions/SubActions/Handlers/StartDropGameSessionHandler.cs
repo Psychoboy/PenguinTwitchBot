@@ -19,20 +19,12 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         IBalloonAscentService? balloonAscentService = null,
         ICurlingGameService? curlingGameService = null,
         IGolfGameService? golfGameService = null,
-        IRacingGameService? racingGameService = null) : ISubActionHandler
+        IRacingGameService? racingGameService = null) : SubActionHandlerBase<StartDropGameSessionType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.StartDropGameSession;
+        public override SubActionTypes SupportedType => SubActionTypes.StartDropGameSession;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(StartDropGameSessionType sessionSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not StartDropGameSessionType sessionSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type StartDropGameSession is not of StartDropGameSessionType class");
-            }
 
             var resolvedGame = VariableReplacer.ReplaceVariables(sessionSubAction.GameType ?? "Parachute", variables).Trim();
             RacingGameMode? racingModeOverride = null;
@@ -108,6 +100,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             {
                 await parachuteDropService.StartSessionAsync(durationSeconds, resolvedTheme, triggeredBy);
             }
+            return SubActionResult.Completed();
         }
     }
 }

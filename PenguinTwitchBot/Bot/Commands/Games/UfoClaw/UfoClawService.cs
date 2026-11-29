@@ -214,10 +214,10 @@ public sealed class UfoClawService(
         if (operation == "hide") await TickAsync();
     }
 
-    public override async Task OnCommand(object? sender, CommandEventArgs eventArgs)
+    public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs eventArgs)
     {
-        if (!string.Equals(CommandHandler.GetCommandDefaultName(eventArgs.Command), CommandName, StringComparison.OrdinalIgnoreCase)) return;
-        if (!_active || ServiceBackbone.IsKnownBot(eventArgs.Name) || string.IsNullOrWhiteSpace(eventArgs.UserId)) return;
+        if (!string.Equals(CommandHandler.GetCommandDefaultName(eventArgs.Command), CommandName, StringComparison.OrdinalIgnoreCase)) return CommandResult.Ok();
+        if (!_active || ServiceBackbone.IsKnownBot(eventArgs.Name) || string.IsNullOrWhiteSpace(eventArgs.UserId)) return CommandResult.Ok();
         try
         {
             await JoinAsync(eventArgs);
@@ -226,6 +226,7 @@ public sealed class UfoClawService(
         {
             await RespondWithMessage(eventArgs, exception.Message);
         }
+        return CommandResult.Ok();
     }
 
     public Task JoinAsync(CommandEventArgs viewer) => MutateAsync(document =>

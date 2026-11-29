@@ -7,20 +7,12 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ParachuteDropletsHandler(IParachuteDropService parachuteDropService) : ISubActionHandler
+    public class ParachuteDropletsHandler(IParachuteDropService parachuteDropService) : SubActionHandlerBase<ParachuteDropletsType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.ParachuteDroplets;
+        public override SubActionTypes SupportedType => SubActionTypes.ParachuteDroplets;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(ParachuteDropletsType dropletsSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ParachuteDropletsType dropletsSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type ParachuteDroplets is not of ParachuteDropletsType class");
-            }
 
             var resolvedEmote = VariableReplacer.ReplaceVariables(dropletsSubAction.EmoteOrImage ?? "", variables).Trim();
             if (resolvedEmote.Equals("%Args%", StringComparison.OrdinalIgnoreCase))
@@ -48,6 +40,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 AllowDirectUrlOrPath = true,
                 TriggeredByUser = triggeredBy
             });
+            return SubActionResult.Completed();
         }
     }
 }

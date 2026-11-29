@@ -35,7 +35,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommandDefaultName(e.Command);
             switch (command)
@@ -49,6 +49,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                         break;
                     }
             }
+            return CommandResult.Ok();
         }
 
         public async Task AddActivePoints(long amount)

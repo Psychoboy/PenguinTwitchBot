@@ -111,7 +111,7 @@ public sealed class StarshipExpeditionService(
             description: "Shortcut for !starship join.");
     }
 
-    public override async Task OnCommand(object? sender, CommandEventArgs eventArgs)
+    public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs eventArgs)
     {
         var args = eventArgs.Args.Count > 0
             ? eventArgs.Args.ToList()
@@ -141,13 +141,13 @@ public sealed class StarshipExpeditionService(
                     if (!eventArgs.MeetsRank(expeditionSettings.ControlCommandMinimumRank))
                     {
                         await RespondFormattedAsync(eventArgs, messages.StartNotAuthorized, StarshipMessageSettings.DefaultStartNotAuthorized, authReplacements);
-                        return;
+                        return CommandResult.Ok();
                     }
 
                     if (!expeditionSettings.GameEnabled)
                     {
                         logger.LogInformation("Ignored !starship start from {User} because Starship Expedition is disabled", eventArgs.DisplayName);
-                        return;
+                        return CommandResult.Ok();
                     }
 
                     var legCount = ParseOptionalInteger(args, 1);
@@ -159,13 +159,13 @@ public sealed class StarshipExpeditionService(
                     {
                         ["duration"] = started.BoardingDurationSeconds.ToString(CultureInfo.InvariantCulture)
                     });
-                    return;
+                    return CommandResult.Ok();
 
                 case "stop":
                     if (!eventArgs.MeetsRank(expeditionSettings.ControlCommandMinimumRank))
                     {
                         await RespondFormattedAsync(eventArgs, messages.StopNotAuthorized, StarshipMessageSettings.DefaultStopNotAuthorized, authReplacements);
-                        return;
+                        return CommandResult.Ok();
                     }
 
                     var stopped = await StopExpeditionAsync(eventArgs.DisplayName);
@@ -177,18 +177,18 @@ public sealed class StarshipExpeditionService(
                     {
                         await RespondFormattedAsync(eventArgs, messages.StopAborted, StarshipMessageSettings.DefaultStopAborted);
                     }
-                    return;
+                    return CommandResult.Ok();
 
                 case "advance":
                     if (!eventArgs.MeetsRank(expeditionSettings.ControlCommandMinimumRank))
                     {
                         await RespondFormattedAsync(eventArgs, messages.AdvanceNotAuthorized, StarshipMessageSettings.DefaultAdvanceNotAuthorized, authReplacements);
-                        return;
+                        return CommandResult.Ok();
                     }
 
                     var advanced = await AdvanceEventAsync();
                     await RespondWithMessage(eventArgs, FormatStatus(advanced));
-                    return;
+                    return CommandResult.Ok();
 
                 case "join":
                     var (joined, added) = await JoinCrewCoreAsync(eventArgs, CancellationToken.None);
@@ -223,7 +223,7 @@ public sealed class StarshipExpeditionService(
                                 });
                             }
                         }
-                        return;
+                        return CommandResult.Ok();
                     }
 
                     if (!added)
@@ -233,7 +233,7 @@ public sealed class StarshipExpeditionService(
                             ["crewCount"] = joined.Crew.Count.ToString(CultureInfo.InvariantCulture),
                             ["count"] = joined.Crew.Count.ToString(CultureInfo.InvariantCulture)
                         });
-                        return;
+                        return CommandResult.Ok();
                     }
 
                     await RespondFormattedAsync(eventArgs, messages.JoinSuccess, StarshipMessageSettings.DefaultJoinSuccess, new()
@@ -242,13 +242,13 @@ public sealed class StarshipExpeditionService(
                         ["count"] = joined.Crew.Count.ToString(CultureInfo.InvariantCulture),
                         ["shareNote"] = DescribePendingShare(joined, eventArgs.UserId)
                     });
-                    return;
+                    return CommandResult.Ok();
 
                 case "vote":
                     if (args.Count < 2)
                     {
                         await RespondFormattedAsync(eventArgs, messages.VotePrompt, StarshipMessageSettings.DefaultVotePrompt);
-                        return;
+                        return CommandResult.Ok();
                     }
 
                     var (voted, enrolledByVote) = await VoteCoreAsync(eventArgs, args[1], CancellationToken.None);
@@ -268,21 +268,22 @@ public sealed class StarshipExpeditionService(
                         ["plural"] = tally == 1 ? string.Empty : "s",
                         ["enrollNote"] = enrollNote
                     });
-                    return;
+                    return CommandResult.Ok();
 
                 case "status":
                     await RespondWithMessage(eventArgs, FormatStatus(await GetSnapshotAsync()));
-                    return;
+                    return CommandResult.Ok();
 
                 default:
                     await RespondFormattedAsync(eventArgs, messages.Help, StarshipMessageSettings.DefaultHelp);
-                    return;
+                    return CommandResult.Ok();
             }
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             await RespondWithMessage(eventArgs, ex.Message);
         }
+        return CommandResult.Ok();
     }
 
     private async Task<StarshipMessageSettings> GetMessageSettingsAsync(CancellationToken cancellationToken = default)

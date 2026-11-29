@@ -45,18 +45,18 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
             logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
-            if (!command.CommandProperties.CommandName.Equals("defuse")) return;
+            if (command == null) return CommandResult.NoOp();
+            if (!command.CommandProperties.CommandName.Equals("defuse")) return CommandResult.NoOp();
             var wires = await GetWires();
             if (string.IsNullOrEmpty(e.Arg) || !wires.Contains(e.Arg.Trim()))
             {
                 var noArgMessage = await gameSettingsService.GetStringSetting(GAMENAME, NO_ARGS, "you need to choose one of these wires to cut: {Wires}");
                 noArgMessage = await ReplaceVariables(noArgMessage, e.Name, "", 0, wires);
                 await ServiceBackbone.ResponseWithMessage(e, noArgMessage);
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Invalid wire argument");
             }
 
             var cost = await GetCost();
@@ -66,9 +66,10 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                 var notEnough = await gameSettingsService.GetStringSetting(GAMENAME, NOT_ENOUGH, "Sorry it costs {Cost} {PointType} to defuse the bomb which you do not have.");
                 notEnough = await ReplaceVariables(notEnough, e.Name, "", cost, wires);
                 await ServiceBackbone.ResponseWithMessage(e, notEnough);
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Insufficient points");
             }
             await RunGame(e, wires, cost);
+            return CommandResult.Ok();
         }
 
         internal async Task RunGame(CommandEventArgs e, List<string> wires, int cost)

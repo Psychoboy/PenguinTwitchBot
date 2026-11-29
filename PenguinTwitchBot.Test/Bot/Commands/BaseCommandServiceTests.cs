@@ -115,9 +115,9 @@ namespace PenguinTwitchBot.Tests.Bot.Commands
         {
         }
 
-        public override Task OnCommand(object? sender, CommandEventArgs e)
+        public override Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
-            return Task.FromResult(true);
+            return Task.FromResult(CommandResult.Ok());
         }
 
         public override Task Register()

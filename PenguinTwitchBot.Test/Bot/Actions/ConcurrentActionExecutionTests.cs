@@ -1,4 +1,4 @@
-﻿using PenguinTwitchBot.Database.Bot.Actions;
+using PenguinTwitchBot.Database.Bot.Actions;
 using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Actions.SubActions;
 using PenguinTwitchBot.Bot.Actions.SubActions.Handlers;
@@ -182,7 +182,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions
 
             public SubActionTypes SupportedType => SubActionTypes.Alert;
 
-            public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+            public async Task<SubActionResult> ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
             {
                 var testAction = subAction as TestSubActionType;
 
@@ -197,6 +197,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions
                 }
 
                 _logger.LogInformation("Executed test action {ActionText} with index {Index}", subAction.Text, testAction?.Id);
+                return SubActionResult.Completed();
             }
         }
     }

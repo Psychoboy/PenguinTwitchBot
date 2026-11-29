@@ -74,9 +74,11 @@ namespace PenguinTwitchBot.Tests.Bot.Commands.PastyGames
             _gameSettingsService.GetStringListSetting(Defuse.GAMENAME, Defuse.WIRES, Arg.Any<List<string>>()).Returns(Task.FromResult(new List<string> { "red", "blue", "yellow" }));
 
             // Act
-            await Assert.ThrowsAsync<SkipCooldownException>(() => _defuse.OnCommand(null, commandEventArgs));
+            var result = await _defuse.OnCommand(null, commandEventArgs);
 
             // Assert
+            Assert.Equal(CommandOutcome.SkippedCooldown, result.Outcome);
+            Assert.False(result.ShouldApplyCooldown);
             await _serviceBackbone.Received(1).ResponseWithMessage(commandEventArgs, "you need to choose one of these wires to cut: red, blue, yellow");
         }
 
@@ -99,9 +101,11 @@ namespace PenguinTwitchBot.Tests.Bot.Commands.PastyGames
             _gameSettingsService.GetStringListSetting(Defuse.GAMENAME, Defuse.WIRES, Arg.Any<List<string>>()).Returns(Task.FromResult(new List<string> { "red", "blue", "yellow" }));
 
             // Act
-            await Assert.ThrowsAsync<SkipCooldownException>(() => _defuse.OnCommand(null, commandEventArgs));
+            var result = await _defuse.OnCommand(null, commandEventArgs);
 
             // Assert
+            Assert.Equal(CommandOutcome.SkippedCooldown, result.Outcome);
+            Assert.False(result.ShouldApplyCooldown);
             await _serviceBackbone.Received(1).ResponseWithMessage(commandEventArgs, "Sorry it costs 500 Points to defuse the bomb which you do not have.");
         }
 

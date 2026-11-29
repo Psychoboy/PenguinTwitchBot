@@ -87,7 +87,8 @@ public class ManagePointsHandlerTests
         };
         _pointsSystem.AddPointsByUserId("user-1", _pointTypeId, 5).Returns(0);
 
-        var exception = await Assert.ThrowsAsync<SubActionUserFacingException>(() => _handler.ExecuteAsync(subAction, variables));
+        var exception = await _handler.ExecuteAsync(subAction, variables);
+        Assert.Equal(SubActionOutcome.UserFacingFailure, exception.Outcome);
 
         Assert.Contains("Could not add 5 points to viewer.", exception.Message);
     }
@@ -108,7 +109,8 @@ public class ManagePointsHandlerTests
         };
         _pointsSystem.RemovePointsFromUserByUserId("user-1", _pointTypeId, 15).Returns(false);
 
-        await Assert.ThrowsAsync<SubActionUserFacingException>(() => _handler.ExecuteAsync(subAction, variables));
+        var subResult = await _handler.ExecuteAsync(subAction, variables);
+        Assert.Equal(SubActionOutcome.UserFacingFailure, subResult.Outcome);
     }
 
     [Fact]
@@ -163,7 +165,8 @@ public class ManagePointsHandlerTests
             ["UserId"] = "user-1"
         };
 
-        await Assert.ThrowsAsync<SubActionUserFacingException>(() => _handler.ExecuteAsync(subAction, variables));
+        var subResult = await _handler.ExecuteAsync(subAction, variables);
+        Assert.Equal(SubActionOutcome.UserFacingFailure, subResult.Outcome);
         await _pointsSystem.DidNotReceive().AddPointsByUserId(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>());
     }
 
@@ -185,7 +188,8 @@ public class ManagePointsHandlerTests
             ["UserId"] = "user-1"
         };
 
-        await Assert.ThrowsAsync<SubActionUserFacingException>(() => _handler.ExecuteAsync(subAction, variables));
+        var subResult = await _handler.ExecuteAsync(subAction, variables);
+        Assert.Equal(SubActionOutcome.UserFacingFailure, subResult.Outcome);
 
         await _pointsSystem.DidNotReceive().AddPointsByUserId(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>());
         await _pointsSystem.DidNotReceive().RemovePointsFromUserByUserId(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>());

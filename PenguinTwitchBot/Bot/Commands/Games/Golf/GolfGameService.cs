@@ -855,10 +855,10 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
 
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
 
             var cmdName = command.CommandProperties.CommandName;
             var settings = await settingsService.GetSettingsAsync();
@@ -867,7 +867,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
             if (cmdName.Equals("ball", StringComparison.OrdinalIgnoreCase))
             {
                 await HandleBallStatusCommand(e, gSettings);
-                return;
+                return CommandResult.Ok();
             }
 
             if (cmdName.Equals("golf", StringComparison.OrdinalIgnoreCase) ||
@@ -884,7 +884,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                     firstArg.Equals("club", StringComparison.OrdinalIgnoreCase))
                 {
                     await HandleBallStatusCommand(e, gSettings);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 if (e.MeetsRank(gSettings.ControlCommandMinimumRank) && firstArg.Equals("start", StringComparison.OrdinalIgnoreCase))
@@ -897,22 +897,22 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                     if (!gSettings.GameEnabled)
                     {
                         logger.LogInformation("Ignored !golf start from {User} because Golf is disabled", e.DisplayName);
-                        return;
+                        return CommandResult.Ok();
                     }
                     await StartSessionAsync(customDuration, triggeredBy: e.DisplayName);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 if (e.MeetsRank(gSettings.ControlCommandMinimumRank) && firstArg.Equals("stop", StringComparison.OrdinalIgnoreCase))
                 {
                     await StopSessionAsync(triggeredBy: e.DisplayName);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 if (!gSettings.GameEnabled && !_sessionManager.HasActiveTimedSession())
                 {
                     logger.LogInformation("Ignored !golf from {User} because Golf is disabled", e.DisplayName);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 var userKey = DropGameUserKey.Resolve(e.UserId, e.Name);
@@ -930,7 +930,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                 if (isCurrentlyMoving)
                 {
                     await ServiceBackbone.SendChatMessage($"@{e.DisplayName}: Your ball is still rolling! Please wait for it to come to rest.");
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 if (gSettings.SessionModeEnabled)
@@ -943,12 +943,12 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                             var started = await StartSessionAsync(gSettings.DefaultSessionDurationSeconds, triggeredBy: e.DisplayName);
                             if (started.IsQueued)
                             {
-                                return;
+                                return CommandResult.Ok();
                             }
                         }
                         else
                         {
-                            return;
+                            return CommandResult.Ok();
                         }
                     }
 
@@ -967,12 +967,13 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
 
                     if (!isFollowUpStrokeAllowed && !_sessionManager.CanUserDrop(userKey, gSettings.MaxDropsPerUserPerSession, out _, out _))
                     {
-                        return;
+                        return CommandResult.Ok();
                     }
                 }
 
                 await TriggerGolfShotAsync(e, allowDirectUrlOrPath: false);
             }
+            return CommandResult.Ok();
         }
 
         private async Task HandleBallStatusCommand(CommandEventArgs e, GolfGameSettings gSettings)

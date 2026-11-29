@@ -179,12 +179,12 @@ public partial class TwitchExtensionController
         try
         {
             var result = await _giveawayFeature.Enter(viewer.Username, request.Amount.ToString(), true);
+            if (result.IsFailure)
+            {
+                return BadRequest(new { success = false, message = result.Error!.Message });
+            }
             var newEntries = await _giveawayFeature.GetEntriesCount(viewer.Username);
-            return Ok(new { success = true, message = result, entries = newEntries });
-        }
-        catch (SkipCooldownException ex)
-        {
-            return BadRequest(new { success = false, message = ex.Message });
+            return Ok(new { success = true, message = result.Value, entries = newEntries });
         }
         catch (Exception ex)
         {

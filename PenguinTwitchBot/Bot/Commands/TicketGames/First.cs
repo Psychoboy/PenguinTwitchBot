@@ -39,23 +39,18 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             _logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommandDefaultName(e.Command);
             switch (command)
             {
                 case "first":
-                    {
-                        await GiveFirst(e.Name);
-
-                    }
-                    break;
+                    return await GiveFirst(e.Name);
                 case "resetfirst":
-                    {
-                        ResetFirst();
-                    }
-                    break;
+                    ResetFirst();
+                    return CommandResult.Ok();
             }
+            return CommandResult.NoOp();
         }
 
         private void ResetFirst()
@@ -67,13 +62,13 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             }
         }
 
-        private async Task GiveFirst(string sender)
+        private async Task<CommandResult> GiveFirst(string sender)
         {
             var options = await FirstGameOptions.LoadAsync(_gameSettingsService);
             if (!ServiceBackbone.IsOnline)
             {
                 await SendChatMessage(sender, options.OfflineMessage);
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Stream is offline");
             }
 
             long awardPoints;
@@ -112,11 +107,11 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                 }
             }
 
-            if (alreadyClaimed) throw new SkipCooldownException();
+            if (alreadyClaimed) return CommandResult.SkipCooldown("Already claimed first");
             if (tooSlow)
             {
                 await SendChatMessage(sender, options.TooSlowMessage);
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Too slow");
             }
 
             _logger.LogInformation("Current Claims: {CurrentClaims}", position);
@@ -127,6 +122,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                 .Replace("{Amount}", awardPoints.ToString("N0"), StringComparison.OrdinalIgnoreCase)
                 .Replace("{PointType}", pointType.Name, StringComparison.OrdinalIgnoreCase);
             await SendChatMessage(sender, message);
+            return CommandResult.Ok();
         }
 
         public Task StartAsync(CancellationToken cancellationToken)

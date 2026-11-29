@@ -22,12 +22,12 @@ namespace PenguinTwitchBot.Bot.Commands.Shoutout
     {
         private bool IsFeatureEnabled() => featureRuntimeCoordinator.IsEnabled(FeatureKeys.ClipService);
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
-            if (!IsFeatureEnabled()) return;
+            if (!IsFeatureEnabled()) return CommandResult.Ok();
 
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
             switch(command.CommandProperties.CommandName)
             {
                 case "watch":
@@ -37,6 +37,7 @@ namespace PenguinTwitchBot.Bot.Commands.Shoutout
                     await dispatcher.Publish(new QueueAlert(new StopClip().Generate(), PenguinTwitchBot.Bot.Notifications.WsTopics.Clips));
                     break;
             }
+            return CommandResult.Ok();
         }
 
         public async Task PlayRandomClipForStreamer(string streamer)

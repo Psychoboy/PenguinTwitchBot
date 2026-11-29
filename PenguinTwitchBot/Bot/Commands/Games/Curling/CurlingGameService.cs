@@ -610,10 +610,10 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Curling
 
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
 
             var cmdName = command.CommandProperties.CommandName;
             var settings = await settingsService.GetSettingsAsync();
@@ -636,22 +636,22 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Curling
                     if (!cSettings.GameEnabled)
                     {
                         logger.LogInformation("Ignored !curling start from {User} because Curling is disabled", e.DisplayName);
-                        return;
+                        return CommandResult.Ok();
                     }
                     await StartSessionAsync(customDuration, triggeredBy: e.DisplayName);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 if (e.MeetsRank(cSettings.ControlCommandMinimumRank) && firstArg.Equals("stop", StringComparison.OrdinalIgnoreCase))
                 {
                     await StopSessionAsync(triggeredBy: e.DisplayName);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 if (!cSettings.GameEnabled && !_sessionManager.HasActiveTimedSession())
                 {
                     logger.LogInformation("Ignored !curling from {User} because Curling is disabled", e.DisplayName);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 if (cSettings.SessionModeEnabled)
@@ -664,24 +664,25 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Curling
                             var started = await StartSessionAsync(cSettings.DefaultSessionDurationSeconds, triggeredBy: e.DisplayName);
                             if (started.IsQueued)
                             {
-                                return;
+                                return CommandResult.Ok();
                             }
                         }
                         else
                         {
-                            return;
+                            return CommandResult.Ok();
                         }
                     }
 
                     var userKey = DropGameUserKey.Resolve(e.UserId, e.Name);
                     if (!_sessionManager.CanUserDrop(userKey, cSettings.MaxDropsPerUserPerSession, out _, out _))
                     {
-                        return;
+                        return CommandResult.Ok();
                     }
                 }
 
                 await TriggerCurlingSlideAsync(e, allowDirectUrlOrPath: false);
             }
+            return CommandResult.Ok();
         }
     }
 }

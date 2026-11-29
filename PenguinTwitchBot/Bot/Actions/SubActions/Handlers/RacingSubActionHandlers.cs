@@ -9,20 +9,12 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class RacingStartSessionHandler(IRacingGameService racingGameService) : ISubActionHandler
+    public class RacingStartSessionHandler(IRacingGameService racingGameService) : SubActionHandlerBase<RacingStartSessionType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.RacingStartSession;
+        public override SubActionTypes SupportedType => SubActionTypes.RacingStartSession;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(RacingStartSessionType sessionSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not RacingStartSessionType sessionSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type RacingStartSession is not of RacingStartSessionType class");
-            }
 
             var resolvedMode = VariableReplacer.ReplaceVariables(sessionSubAction.GameMode ?? "", variables).Trim();
             RacingGameMode? gameModeOverride = resolvedMode switch
@@ -63,23 +55,16 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             context?.LogMessage(subActionIndex, $"Starting Racing lobby (Mode: {gameModeOverride?.ToString() ?? "default"}, Track: {trackTypeOverride?.ToString() ?? "default"}, Laps: {lapsOverride?.ToString() ?? "default"}, Duration: {durationSeconds?.ToString() ?? "default"}s)");
             await racingGameService.StartRaceLobbyAsync(durationSeconds, resolvedTheme, triggeredBy, gameModeOverride, trackTypeOverride, lapsOverride);
+            return SubActionResult.Completed();
         }
     }
 
-    public class RacingStopSessionHandler(IRacingGameService racingGameService) : ISubActionHandler
+    public class RacingStopSessionHandler(IRacingGameService racingGameService) : SubActionHandlerBase<RacingStopSessionType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.RacingStopSession;
+        public override SubActionTypes SupportedType => SubActionTypes.RacingStopSession;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(RacingStopSessionType sessionSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not RacingStopSessionType sessionSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type RacingStopSession is not of RacingStopSessionType class");
-            }
 
             var triggeredBy = variables.TryGetValue("User", out var u) && !string.IsNullOrWhiteSpace(u) ? u : "SubAction";
             context?.LogMessage(subActionIndex, "Stopping Racing session");
@@ -88,23 +73,16 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 await racingGameService.ClearSessionQueueAsync();
             }
             await racingGameService.StopSessionAsync(triggeredBy);
+            return SubActionResult.Completed();
         }
     }
 
-    public class RacingJoinHandler(IRacingGameService racingGameService) : ISubActionHandler
+    public class RacingJoinHandler(IRacingGameService racingGameService) : SubActionHandlerBase<RacingJoinType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.RacingJoin;
+        public override SubActionTypes SupportedType => SubActionTypes.RacingJoin;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(RacingJoinType joinSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not RacingJoinType joinSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type RacingJoin is not of RacingJoinType class");
-            }
 
             var resolvedUser = VariableReplacer.ReplaceVariables(joinSubAction.Username ?? "%User%", variables).Trim();
             if (string.IsNullOrWhiteSpace(resolvedUser) || resolvedUser.Equals("%User%", StringComparison.OrdinalIgnoreCase))
@@ -163,6 +141,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     await racingGameService.TriggerSoloTimeTrialAsync(eventArgs, resolvedEmote, resolvedTheme, allowDirectUrlOrPath: true);
                 }
             }
+            return SubActionResult.Completed();
         }
     }
 }

@@ -6,55 +6,60 @@ using PenguinTwitchBot.Bot.Core.Points;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class GiftPointsHandler(ILogger<GiftPointsHandler> logger, IPointsSystem pointsSystem, IViewerFeature viewerFeature) : ISubActionHandler
+    public class GiftPointsHandler(ILogger<GiftPointsHandler> logger, IPointsSystem pointsSystem, IViewerFeature viewerFeature) : SubActionHandlerBase<GiftPointsType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.GiftPoints;
+        public override SubActionTypes SupportedType => SubActionTypes.GiftPoints;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(GiftPointsType giftPoints, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if(subAction is not GiftPointsType giftPoints)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for GiftPointsHandler");
-            }
 
             var pointTypeName = VariableReplacer.ReplaceVariables(giftPoints.Text, variables);
-            var pointType = await pointsSystem.GetPointTypeByName(pointTypeName) ??
-                throw new SubActionHandlerException(subAction, "Invalid point type: {0}", pointTypeName);
+            var pointType = await pointsSystem.GetPointTypeByName(pointTypeName);
+            if (pointType == null)
+            {
+                return SubActionResult.Failure(giftPoints, "Invalid point type: {0}", pointTypeName);
+            }
             var amountString = VariableReplacer.ReplaceVariables(giftPoints.Amount, variables);
             if(string.IsNullOrEmpty(amountString) || !int.TryParse(amountString, out var amount))
             {
-                throw new SubActionUserFacingException(subAction,  "Invalid amount: {0}", amountString);
+                return SubActionResult.UserFacingFailure(giftPoints,  "Invalid amount: {0}", amountString);
             }
             
             var fromName = VariableReplacer.ReplaceVariables(giftPoints.FromUsername, variables);
             if(string.IsNullOrWhiteSpace(fromName))
             {
-                throw new SubActionUserFacingException(subAction, "From Username is required.");
+                return SubActionResult.UserFacingFailure(giftPoints, "From Username is required.");
             }
             
             var targetName = VariableReplacer.ReplaceVariables(giftPoints.TargetName, variables);
             if(string.IsNullOrWhiteSpace(targetName))
             {
-                throw new SubActionUserFacingException(subAction, "Target Username is required.");
+                return SubActionResult.UserFacingFailure(giftPoints, "Target Username is required.");
             }
 
             if(fromName.Equals(targetName, StringComparison.OrdinalIgnoreCase))
             {
-                throw new SubActionUserFacingException(subAction, "Cannot gift points to self.");
+                return SubActionResult.UserFacingFailure(giftPoints, "Cannot gift points to self.");
             }
 
             if(amount <= 0)
             {
-                throw new SubActionUserFacingException(subAction, "Amount must be greater than zero.");
+                return SubActionResult.UserFacingFailure(giftPoints, "Amount must be greater than zero.");
             }
 
-            var target = await viewerFeature.GetViewerByUserName(targetName) ??
-                throw new SubActionUserFacingException(subAction, "Target user not found: {0}", targetName);
-            var from = await viewerFeature.GetViewerByUserName(fromName) ??
-                throw new SubActionUserFacingException(subAction, "From user not found: {0}", fromName);
+            var target = await viewerFeature.GetViewerByUserName(targetName);
+            if (target == null)
+            {
+                return SubActionResult.UserFacingFailure(giftPoints, "Target user not found: {0}", targetName);
+            }
+            var from = await viewerFeature.GetViewerByUserName(fromName);
+            if (from == null)
+            {
+                return SubActionResult.UserFacingFailure(giftPoints, "From user not found: {0}", fromName);
+            }
             if(pointType.Id == Guid.Empty)
             {
-                throw new SubActionUserFacingException(subAction, "Point type ID is null for point type: {0}", pointType.Name);
+                return SubActionResult.UserFacingFailure(giftPoints, "Point type ID is null for point type: {0}", pointType.Name);
             }
             if (await pointsSystem.RemovePointsFromUserByUserId(from.UserId, pointType.Id, amount))
             {
@@ -63,8 +68,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             }
             else
             {
-                throw new SubActionUserFacingException(subAction, "Not enough points for user: {0}", from.Username);
+                return SubActionResult.UserFacingFailure(giftPoints, "Not enough points for user: {0}", from.Username);
             }
+            return SubActionResult.Completed();
         }
     }
 }

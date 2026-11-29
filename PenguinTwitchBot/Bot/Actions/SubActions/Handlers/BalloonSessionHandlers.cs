@@ -7,20 +7,12 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class BalloonStartSessionHandler(IBalloonAscentService balloonAscentService) : ISubActionHandler
+    public class BalloonStartSessionHandler(IBalloonAscentService balloonAscentService) : SubActionHandlerBase<BalloonStartSessionType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.BalloonStartSession;
+        public override SubActionTypes SupportedType => SubActionTypes.BalloonStartSession;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(BalloonStartSessionType sessionSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not BalloonStartSessionType sessionSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type BalloonStartSession is not of BalloonStartSessionType class");
-            }
 
             int? durationSeconds = null;
             var resolvedDuration = VariableReplacer.ReplaceVariables(sessionSubAction.DurationSeconds ?? "", variables).Trim();
@@ -34,23 +26,16 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             context?.LogMessage(subActionIndex, $"Starting Balloon session for {durationSeconds?.ToString() ?? "default"}s");
             await balloonAscentService.StartSessionAsync(durationSeconds, resolvedTheme, triggeredBy);
+            return SubActionResult.Completed();
         }
     }
 
-    public class BalloonStopSessionHandler(IBalloonAscentService balloonAscentService) : ISubActionHandler
+    public class BalloonStopSessionHandler(IBalloonAscentService balloonAscentService) : SubActionHandlerBase<BalloonStopSessionType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.BalloonStopSession;
+        public override SubActionTypes SupportedType => SubActionTypes.BalloonStopSession;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(BalloonStopSessionType sessionSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not BalloonStopSessionType sessionSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type BalloonStopSession is not of BalloonStopSessionType class");
-            }
 
             var triggeredBy = variables.TryGetValue("User", out var u) && !string.IsNullOrWhiteSpace(u) ? u : "SubAction";
             context?.LogMessage(subActionIndex, "Stopping Balloon session");
@@ -59,6 +44,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 await balloonAscentService.ClearSessionQueueAsync();
             }
             await balloonAscentService.StopSessionAsync(triggeredBy);
+            return SubActionResult.Completed();
         }
     }
 }

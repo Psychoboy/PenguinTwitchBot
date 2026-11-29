@@ -12,7 +12,7 @@ using System.Text.Json;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class FishingHandler : ISubActionHandler
+    public class FishingHandler : SubActionHandlerBase<FishingType>
     {
         private readonly ILogger<FishingHandler> _logger;
         private readonly IFishingService _fishingService;
@@ -27,7 +27,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         public const string FishingItemBrokenTriggerName = "Fishing.ItemBroken";
         public const string FishingAccidentTriggerName = "Fishing.Accident";
 
-        public SubActionTypes SupportedType => SubActionTypes.Fishing;
+        public override SubActionTypes SupportedType => SubActionTypes.Fishing;
 
         public FishingHandler(
             ILogger<FishingHandler> logger,
@@ -49,18 +49,14 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             _overlayDisplaySettingsService = overlayDisplaySettingsService;
         }
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(FishingType fishingAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not FishingType fishingAction)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for FishingHandler");
-            }
 
             var settings = await _fishingService.GetSettings();
             if (settings?.Enabled != true)
             {
                 _logger.LogWarning("Fishing is currently disabled");
-                return;
+                return SubActionResult.Completed();
             }
 
             if (_overlayDisplaySettingsService != null && _overlayDisplaySettingsService.GetCached() == null)
@@ -70,12 +66,12 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             if (!variables.TryGetValue("user", out var username) || string.IsNullOrEmpty(username))
             {
-                throw new SubActionHandlerException(subAction, "User variable is required for fishing");
+                return SubActionResult.Failure(fishingAction, "User variable is required for fishing");
             }
 
             if (!variables.TryGetValue("userid", out var userId) || string.IsNullOrEmpty(userId))
             {
-                throw new SubActionHandlerException(subAction, "UserId variable is required for fishing");
+                return SubActionResult.Failure(fishingAction, "UserId variable is required for fishing");
             }
 
             var attemptsText = VariableReplacer.ReplaceVariables(fishingAction.Text, variables)?.Trim();
@@ -370,7 +366,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     }
 
                     _logger.LogError(ex, "Error performing fishing attempt for user {Username}", username);
-                    throw new SubActionHandlerException(subAction, $"Failed to perform fishing attempt: {ex.Message}");
+                    return SubActionResult.Failure(fishingAction, $"Failed to perform fishing attempt: {ex.Message}");
                 }
                 finally
                 {
@@ -410,6 +406,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     context?.EndIntentionalDelay();
                 }
             }
+            return SubActionResult.Completed();
         }
 
         private async Task<bool> WaitForAttemptRevealAsync(Guid revealId, ActionExecutionContext? context)

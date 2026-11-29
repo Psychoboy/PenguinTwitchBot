@@ -5,16 +5,12 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class UptimeHandler(ITwitchService twitchService) : ISubActionHandler
+    public class UptimeHandler(ITwitchService twitchService) : SubActionHandlerBase<UptimeType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.Uptime;
+        public override SubActionTypes SupportedType => SubActionTypes.Uptime;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(UptimeType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not UptimeType)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for UptimeHandler: {SubActionType}", subAction.GetType().Name);
-            }
 
             var streamTime = await twitchService.StreamStartedAt();
             if (streamTime == DateTime.MinValue)
@@ -28,6 +24,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 var totalTime = currentTime - streamTime;
                 variables["Uptime"] = totalTime.ToString(@"hh\:mm\:ss");
             }
+            return SubActionResult.Completed();
         }
     }
 }

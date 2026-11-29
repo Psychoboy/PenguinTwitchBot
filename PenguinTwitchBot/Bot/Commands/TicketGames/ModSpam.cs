@@ -36,17 +36,17 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             logger.LogInformation("Registered commands for {moduleName}", GAMENAME);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
             switch (command.CommandProperties.CommandName)
             {
                 case "modspam":
                     await StartModSpam();
                     break;
             }
-
+            return CommandResult.Ok();
         }
 
         private async void TimerCallBack(object? state)

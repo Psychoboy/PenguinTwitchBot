@@ -5,39 +5,22 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ObsSetSceneHandler : ISubActionHandler
+    public class ObsSetSceneHandler : ObsSubActionHandlerBase<ObsSetSceneType>
     {
-        private readonly IOBSConnectionManager _connectionManager;
         private readonly ILogger<ObsSetSceneHandler> _logger;
 
-        public SubActionTypes SupportedType => SubActionTypes.ObsSetScene;
+        public override SubActionTypes SupportedType => SubActionTypes.ObsSetScene;
+        protected override Guid? GetConnectionId(ObsSetSceneType subAction) => subAction.OBSConnectionId;
 
         public ObsSetSceneHandler(
             IOBSConnectionManager connectionManager,
-            ILogger<ObsSetSceneHandler> logger)
+            ILogger<ObsSetSceneHandler> logger) : base(connectionManager)
         {
-            _connectionManager = connectionManager;
             _logger = logger;
         }
 
-        public Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override SubActionResult ExecuteWithConnection(ObsSetSceneType setSceneType, ManagedOBSConnection connection, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ObsSetSceneType setSceneType)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type ObsSetScene is not of ObsSetSceneType class");
-            }
-
-            if (!setSceneType.OBSConnectionId.HasValue)
-            {
-                throw new SubActionHandlerException(subAction, "ObsSetScene SubAction missing connection ID");
-            }
-
-            var connection = _connectionManager.GetManagedConnection(setSceneType.OBSConnectionId.Value) ?? throw new SubActionHandlerException(subAction, "OBS connection with ID {Id} not found", setSceneType.OBSConnectionId.Value);
-            if (!connection.IsConnected)
-            {
-                throw new SubActionHandlerException(subAction, "OBS connection '{Name}' is not connected", connection.Name);
-            }
-
             // Replace variables in scene name
             var sceneName = VariableReplacer.ReplaceVariables(setSceneType.SceneName, variables);
 
@@ -45,7 +28,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             _logger.LogInformation("Set OBS scene to '{Scene}' on connection '{Connection}'", 
                 sceneName, connection.Name);
 
-            return Task.CompletedTask;
+            return SubActionResult.Completed();
         }
     }
 }

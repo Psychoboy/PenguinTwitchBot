@@ -30,17 +30,17 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
-            if (!command.CommandProperties.CommandName.Equals("death")) return;
+            if (command == null) return CommandResult.NoOp();
+            if (!command.CommandProperties.CommandName.Equals("death")) return CommandResult.NoOp();
 
             var game = await twitchService.GetCurrentGame();
             if (string.IsNullOrWhiteSpace(game))
             {
                 logger.LogWarning("Game is not set for counter");
-                throw new SkipCooldownException();
+                return CommandResult.SkipCooldown("Game is not set");
             }
             var modifiers = e.Args;
             if (modifiers.Count > 0)
@@ -114,7 +114,7 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
                     case "set":
                         if (e.IsBroadcaster || e.IsMod)
                         {
-                            if (modifiers.Count <= 1) throw new SkipCooldownException();
+                            if (modifiers.Count <= 1) return CommandResult.SkipCooldown("Missing death count value");
                             if (Int32.TryParse(modifiers[1], out var amount))
                             {
                                 var counter = await GetCounter(game);
@@ -139,6 +139,7 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
                 }
             }
             await SendCounter(game, command.CommandProperties.SourceOnly);
+            return CommandResult.Ok();
         }
 
         private async Task SendCounter(string counterName, bool sourceOnly)

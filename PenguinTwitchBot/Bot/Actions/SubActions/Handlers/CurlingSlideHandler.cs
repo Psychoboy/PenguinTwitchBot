@@ -8,20 +8,12 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class CurlingSlideHandler(ICurlingGameService curlingGameService) : ISubActionHandler
+    public class CurlingSlideHandler(ICurlingGameService curlingGameService) : SubActionHandlerBase<CurlingSlideType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.CurlingSlide;
+        public override SubActionTypes SupportedType => SubActionTypes.CurlingSlide;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(CurlingSlideType curlingSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not CurlingSlideType curlingSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type CurlingSlide is not of CurlingSlideType class");
-            }
 
             var resolvedUser = VariableReplacer.ReplaceVariables(curlingSubAction.Username ?? "%User%", variables).Trim();
             if (string.IsNullOrWhiteSpace(resolvedUser) || resolvedUser.Equals("%User%", StringComparison.OrdinalIgnoreCase))
@@ -69,6 +61,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 emoteOrImage: resolvedEmote,
                 themeOverrideId: resolvedTheme,
                 allowDirectUrlOrPath: true);
+            return SubActionResult.Completed();
         }
     }
 }

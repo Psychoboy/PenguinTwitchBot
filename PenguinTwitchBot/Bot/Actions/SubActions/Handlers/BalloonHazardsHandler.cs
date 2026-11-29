@@ -6,20 +6,12 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class BalloonHazardsHandler(IBalloonAscentService balloonAscentService) : ISubActionHandler
+    public class BalloonHazardsHandler(IBalloonAscentService balloonAscentService) : SubActionHandlerBase<BalloonHazardsType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.BalloonHazards;
+        public override SubActionTypes SupportedType => SubActionTypes.BalloonHazards;
 
-        public async Task ExecuteAsync(
-            SubActionType subAction,
-            ConcurrentDictionary<string, string> variables,
-            ActionExecutionContext? context = null,
-            int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(BalloonHazardsType hazardSubAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not BalloonHazardsType hazardSubAction)
-            {
-                throw new SubActionHandlerException(subAction, "SubAction with type BalloonHazards is not of BalloonHazardsType class");
-            }
 
             var resolvedEmote = VariableReplacer.ReplaceVariables(hazardSubAction.EmoteOrImage ?? "", variables).Trim();
             if (resolvedEmote.Equals("%Args%", StringComparison.OrdinalIgnoreCase))
@@ -47,6 +39,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             context?.LogMessage(subActionIndex, $"Spawning {request.Count} Balloon hazards ({request.HazardType})");
             await balloonAscentService.SpawnHazardsAsync(request);
+            return SubActionResult.Completed();
         }
     }
 }

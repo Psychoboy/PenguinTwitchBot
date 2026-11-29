@@ -8,16 +8,12 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
     public class ChannelPointSetEnabledStateHandler(
         ILogger<ChannelPointSetEnabledStateHandler> logger,
-        ITwitchService twitchService) : ISubActionHandler
+        ITwitchService twitchService) : SubActionHandlerBase<ChannelPointSetEnabledStateType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.ChannelPointSetEnabledState;
+        public override SubActionTypes SupportedType => SubActionTypes.ChannelPointSetEnabledState;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(ChannelPointSetEnabledStateType channelPointSetEnabled, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ChannelPointSetEnabledStateType channelPointSetEnabled)
-            {
-                throw new SubActionHandlerException(subAction, $"Unexpected sub action type: {subAction.GetType().Name}");
-            }
 
             logger.LogInformation("Trying to {state} {title} channel point reward.",
                 channelPointSetEnabled.EnablePoint ? "Enabled" : "Disable",
@@ -47,6 +43,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     break;
                 }
             }
+            return SubActionResult.Completed();
         }
     }
 }

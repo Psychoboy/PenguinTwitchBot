@@ -7,20 +7,16 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ExecuteCommandHandler(IServiceBackbone serviceBackbone) : ISubActionHandler
+    public class ExecuteCommandHandler(IServiceBackbone serviceBackbone) : SubActionHandlerBase<ExecuteCommandType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.ExecuteCommand;
+        public override SubActionTypes SupportedType => SubActionTypes.ExecuteCommand;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(ExecuteCommandType executeCommand, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not ExecuteCommandType executeCommand)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type provided to ExecuteCommandHandler: {SubActionType}", subAction.GetType().Name);
-            }
 
             if (string.IsNullOrWhiteSpace(executeCommand.CommandName))
             {
-                throw new SubActionHandlerException(subAction, "Command name is required for ExecuteCommandHandler.");
+                return SubActionResult.Failure(executeCommand, "Command name is required for ExecuteCommandHandler.");
             }
 
             var cleanCommandName = executeCommand.CommandName.Trim().TrimStart('!');
@@ -30,7 +26,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             {
                 if (!Enum.TryParse(executeCommand.RankToExecuteAs, true, out Rank rankToExecuteAs))
                 {
-                    throw new SubActionHandlerException(subAction, "Invalid rank specified for elevated command execution: {Rank}", executeCommand.RankToExecuteAs ?? "");
+                    return SubActionResult.Failure(executeCommand, "Invalid rank specified for elevated command execution: {Rank}", executeCommand.RankToExecuteAs ?? "");
                 }
 
                 if (eventArgs == null)
@@ -86,6 +82,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             }
 
             await serviceBackbone.RunCommand(eventArgs);
+            return SubActionResult.Completed();
         }
     }
 }

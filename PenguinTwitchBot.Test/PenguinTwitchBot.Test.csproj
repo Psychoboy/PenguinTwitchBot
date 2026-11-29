@@ -47,10 +47,12 @@
     <PackageReference Include="YoutubeDLSharp" Version="1.2.0" />
     <PackageReference Include="bunit" Version="2.15.2" />
     <PackageReference Include="Microsoft.AspNetCore.Components" Version="11.0.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
   </ItemGroup>
     <ItemGroup>
     <ProjectReference Include="..\PenguinTwitchBot\PenguinTwitchBot.csproj" />
     <ProjectReference Include="..\PenguinTwitchBot.Database\PenguinTwitchBot.Database.csproj" />
     <ProjectReference Include="..\PenguinTwitchBot.TwitchApi\PenguinTwitchBot.TwitchApi.csproj" />
+    <ProjectReference Include="..\PenguinTwitchBot.Analyzers\PenguinTwitchBot.Analyzers.csproj" />
   </ItemGroup>
 </Project>

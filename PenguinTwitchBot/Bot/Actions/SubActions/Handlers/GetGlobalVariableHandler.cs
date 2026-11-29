@@ -4,28 +4,24 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class GetGlobalVariableHandler(ILogger<GetGlobalVariableHandler> logger, IUnitOfWork unitOfWork) : ISubActionHandler
+    public class GetGlobalVariableHandler(ILogger<GetGlobalVariableHandler> logger, IUnitOfWork unitOfWork) : SubActionHandlerBase<GetGlobalVariableType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.GetGlobalVariable;
+        public override SubActionTypes SupportedType => SubActionTypes.GetGlobalVariable;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(GetGlobalVariableType getGlobalVariableType, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not GetGlobalVariableType getGlobalVariableType)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for GetGlobalVariableHandler: {Type}", subAction.GetType().Name);
-            }
 
             var variableName = getGlobalVariableType.Text?.Trim();
             var targetVariableName = getGlobalVariableType.TargetVariableName?.Trim();
 
             if (string.IsNullOrWhiteSpace(variableName))
             {
-                throw new SubActionUserFacingException(subAction, "Global variable name is required.");
+                return SubActionResult.UserFacingFailure(getGlobalVariableType, "Global variable name is required.");
             }
 
             if (string.IsNullOrWhiteSpace(targetVariableName))
             {
-                throw new SubActionUserFacingException(subAction, "Local variable name is required.");
+                return SubActionResult.UserFacingFailure(getGlobalVariableType, "Local variable name is required.");
             }
 
             var globalVariable = await unitOfWork.GlobalVariables.GetByNameAsync(variableName);
@@ -43,6 +39,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 logger.LogInformation("Loaded global variable {VariableName} into local variable {TargetVariableName}", variableName, targetVariableName);
                 context?.LogMessage(subActionIndex, $"Loaded global variable '{variableName}' into '{targetVariableName}'.");
             }
+            return SubActionResult.Completed();
         }
     }
 }

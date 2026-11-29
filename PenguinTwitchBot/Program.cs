@@ -1,3 +1,4 @@
+global using PenguinTwitchBot.Bot.Common.Results;
 global using PenguinTwitchBot.Bot.Core.Database;
 global using PenguinTwitchBot.Database.Bot.Core.Database;
 global using PenguinTwitchBot.Database.Bot.Models;

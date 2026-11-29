@@ -7,16 +7,12 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class FireworksHandler(IWebSocketMessenger webSocketMessenger) : ISubActionHandler
+    public class FireworksHandler(IWebSocketMessenger webSocketMessenger) : SubActionHandlerBase<FireworksType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.Fireworks;
+        public override SubActionTypes SupportedType => SubActionTypes.Fireworks;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(FireworksType fireworksType, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not FireworksType fireworksType)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for Fireworks handler");
-            }
 
             var count = ResolveInteger(fireworksType.Count, variables, 1, 100, "Burst count");
             var startDelayMilliseconds = ResolveInteger(fireworksType.StartDelayMilliseconds, variables, 0, 60000, "Delay before first burst");
@@ -45,6 +41,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     ["size"] = size
                 }
             });
+            return SubActionResult.Completed();
         }
 
         private static int ResolveInteger(string template, ConcurrentDictionary<string, string> variables, int min, int max, string label)

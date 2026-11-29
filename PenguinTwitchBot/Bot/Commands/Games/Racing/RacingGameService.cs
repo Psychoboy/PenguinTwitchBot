@@ -1804,10 +1804,10 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
             }
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
 
             var cmdName = command.CommandProperties.CommandName;
             var settings = await settingsService.GetSettingsAsync();
@@ -1818,7 +1818,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
             {
                 var emoteInput = e.Args.Count > 0 ? e.Args[0] : (e.Arg ?? "").Trim();
                 await TriggerSoloTimeTrialAsync(e, emoteInput, allowDirectUrlOrPath: true);
-                return;
+                return CommandResult.Ok();
             }
 
             if (cmdName.Equals("race", StringComparison.OrdinalIgnoreCase) ||
@@ -1853,32 +1853,33 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                     if (!rSettings.GameEnabled)
                     {
                         logger.LogInformation("Ignored !race start from {User} because Racing is disabled", e.DisplayName);
-                        return;
+                        return CommandResult.Ok();
                     }
                     await StartRaceLobbyAsync(
                         lobbyDurationSeconds: customDuration,
                         gameModeOverride: modeOverride,
                         trackTypeOverride: trackOverride,
                         triggeredBy: e.DisplayName);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 if (e.MeetsRank(rSettings.ControlCommandMinimumRank) && (firstArg.Equals("launch", StringComparison.OrdinalIgnoreCase) || firstArg.Equals("go", StringComparison.OrdinalIgnoreCase)))
                 {
                     await LaunchRaceNowAsync(triggeredBy: e.DisplayName);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 if (e.MeetsRank(rSettings.ControlCommandMinimumRank) && (firstArg.Equals("stop", StringComparison.OrdinalIgnoreCase) || firstArg.Equals("cancel", StringComparison.OrdinalIgnoreCase)))
                 {
                     await ClearSessionQueueAsync();
                     await StopSessionAsync(triggeredBy: e.DisplayName);
-                    return;
+                    return CommandResult.Ok();
                 }
 
                 // Normal viewer command: join active or auto-started race lobby
                 await TriggerJoinRaceAsync(e, firstArg, allowDirectUrlOrPath: true);
             }
+            return CommandResult.Ok();
         }
 
         public void Dispose()

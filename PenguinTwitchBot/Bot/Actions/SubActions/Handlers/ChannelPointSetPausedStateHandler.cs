@@ -8,16 +8,12 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
     public class ChannelPointSetPausedStateHandler(
         ILogger<ChannelPointSetPausedStateHandler> logger,
-        ITwitchService twitchService) : ISubActionHandler
+        ITwitchService twitchService) : SubActionHandlerBase<ChannelPointSetPausedStateType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.ChannelPointSetPausedState;
+        public override SubActionTypes SupportedType => SubActionTypes.ChannelPointSetPausedState;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(ChannelPointSetPausedStateType setPausedStateType, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if(subAction is not ChannelPointSetPausedStateType setPausedStateType)
-            {
-                throw new SubActionHandlerException(subAction, $"Invalid sub action type: {subAction.GetType().Name}");
-            }
 
             logger.LogInformation("Setting channel points paused state to {IsPaused}", setPausedStateType.IsPaused);
 
@@ -42,6 +38,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     break;
                 }
             }
+            return SubActionResult.Completed();
         }
     }
 }

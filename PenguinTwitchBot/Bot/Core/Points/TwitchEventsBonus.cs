@@ -31,9 +31,9 @@ namespace PenguinTwitchBot.Bot.Core.Points
         static readonly SemaphoreSlim _subscriptionLock = new(1, 1);
 
         private bool IsFeatureEnabled() => featureRuntimeCoordinator.IsEnabled(FeatureKeys.TwitchEventsBonus);
-        public override Task OnCommand(object? sender, CommandEventArgs e)
+        public override Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
-            return Task.CompletedTask;
+            return Task.FromResult(CommandResult.NoOp());
         }
 
         public override Task Register()

@@ -56,8 +56,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var service = Substitute.For<IStarshipExpeditionService>();
             var handler = new StarshipShowStatusHandler(service);
 
-            await Assert.ThrowsAsync<SubActionHandlerException>(() =>
-                handler.ExecuteAsync(new StarshipShowStatusType { DurationSeconds = duration }, new ConcurrentDictionary<string, string>()));
+            var subResult = await handler.ExecuteAsync(new StarshipShowStatusType { DurationSeconds = duration }, new ConcurrentDictionary<string, string>());
+            Assert.True(subResult.IsFailure);
 
             await service.DidNotReceive().ShowStatusWidgetAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
         }

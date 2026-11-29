@@ -329,7 +329,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             };
 
             var variables = new ConcurrentDictionary<string, string>();
-            await Assert.ThrowsAsync<SubActionHandlerException>(() => handler.ExecuteAsync(subAction, variables));
+            var subResult = await handler.ExecuteAsync(subAction, variables);
+            Assert.True(subResult.IsFailure);
 
             await _openAiResponseService.DidNotReceive().GenerateResponseAsync(
                 Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
@@ -359,7 +360,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             };
 
             var variables = new ConcurrentDictionary<string, string>();
-            await Assert.ThrowsAsync<SubActionHandlerException>(() => handler.ExecuteAsync(subAction, variables));
+            var subResult = await handler.ExecuteAsync(subAction, variables);
+            Assert.True(subResult.IsFailure);
 
             Assert.False(variables.ContainsKey("AiResponse"));
         }

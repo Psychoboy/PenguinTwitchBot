@@ -4,21 +4,17 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class SetGlobalVariableHandler(ILogger<SetGlobalVariableHandler> logger, IUnitOfWork unitOfWork) : ISubActionHandler
+    public class SetGlobalVariableHandler(ILogger<SetGlobalVariableHandler> logger, IUnitOfWork unitOfWork) : SubActionHandlerBase<SetGlobalVariableType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.SetGlobalVariable;
+        public override SubActionTypes SupportedType => SubActionTypes.SetGlobalVariable;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(SetGlobalVariableType setGlobalVariableType, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not SetGlobalVariableType setGlobalVariableType)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for SetGlobalVariableHandler: {Type}", subAction.GetType().Name);
-            }
 
             var variableName = setGlobalVariableType.Text?.Trim();
             if (string.IsNullOrWhiteSpace(variableName))
             {
-                throw new SubActionUserFacingException(subAction, "Global variable name is required.");
+                return SubActionResult.UserFacingFailure(setGlobalVariableType, "Global variable name is required.");
             }
 
             var value = VariableReplacer.ReplaceVariables(setGlobalVariableType.Value, variables);
@@ -26,6 +22,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             logger.LogInformation("Stored global variable {VariableName}", variableName);
             context?.LogMessage(subActionIndex, $"Stored global variable '{variableName}'.");
+            return SubActionResult.Completed();
         }
     }
 }

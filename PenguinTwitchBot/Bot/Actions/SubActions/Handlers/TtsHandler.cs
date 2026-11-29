@@ -9,20 +9,16 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
     public class TtsHandler(
         ITTSService ttsService,
         IModeratorFilterService? moderatorFilterService = null,
-        ILogger<TtsHandler>? logger = null) : ISubActionHandler
+        ILogger<TtsHandler>? logger = null) : SubActionHandlerBase<TtsType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.Tts;
+        public override SubActionTypes SupportedType => SubActionTypes.Tts;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(TtsType ttsType, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if (subAction is not TtsType ttsType)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for TTS handler");
-            }
 
             if (string.IsNullOrEmpty(ttsType.Text))
             {
-                throw new SubActionHandlerException(subAction, "TTS message is null or empty");
+                return SubActionResult.Failure(ttsType, "TTS message is null or empty");
             }
 
             var message = VariableReplacer.ReplaceVariables(ttsType.Text, variables);
@@ -31,7 +27,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             {
                 context?.LogMessage(subActionIndex, "TTS message rejected by moderator filter.");
                 logger?.LogWarning("TTS message rejected by moderator filter: {Message}", message);
-                throw new SubActionUserFacingException(subAction, "TTS message was rejected by the moderator filter.");
+                return SubActionResult.UserFacingFailure(ttsType, "TTS message was rejected by the moderator filter.");
             }
 
             BaseVoice? voice;
@@ -46,6 +42,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             }
 
             await ttsService.SayMessage(voice, message);
+            return SubActionResult.Completed();
         }
     }
 }

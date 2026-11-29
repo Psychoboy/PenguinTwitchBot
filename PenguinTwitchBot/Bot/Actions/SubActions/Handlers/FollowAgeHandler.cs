@@ -5,16 +5,12 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class FollowAgeHandler(IViewerFeature viewerFeature) : ISubActionHandler
+    public class FollowAgeHandler(IViewerFeature viewerFeature) : SubActionHandlerBase<FollowAgeType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.Followage;
+        public override SubActionTypes SupportedType => SubActionTypes.Followage;
 
-        public async Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override async Task<SubActionResult> ExecuteTypedAsync(FollowAgeType followAgeType, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if(subAction is not FollowAgeType followAgeType)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for FollowAgeHandler: {SubActionType}", subAction.GetType().Name);
-            }
 
             followAgeType.Text = VariableReplacer.ReplaceVariables(followAgeType.Text, variables); //TODO: Make sure to populate args with target user or self if no args
             var follower = await viewerFeature.GetFollowerAsync(followAgeType.Text);
@@ -30,6 +26,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     Convert.ToInt32((DateTime.UtcNow - follower.FollowDate).TotalDays));
                 variables["followage_date"] = follower.FollowDate.ToLongDateString();
             }
+            return SubActionResult.Completed();
         }
     }
 }

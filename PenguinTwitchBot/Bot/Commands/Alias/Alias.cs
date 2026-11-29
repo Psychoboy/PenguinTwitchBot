@@ -53,9 +53,9 @@ namespace PenguinTwitchBot.Bot.Commands.Alias
             return false;
         }
 
-        public override Task<bool> OnCommand(object? sender, CommandEventArgs e)
+        public override Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
-            return Task.FromResult(true);
+            return Task.FromResult(CommandResult.Ok());
         }
 
         public async Task<bool> CommandExists(string alias)

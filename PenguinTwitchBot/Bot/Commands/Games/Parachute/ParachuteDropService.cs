@@ -876,10 +876,10 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Parachute
             }
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
 
             var cmdName = command.CommandProperties.CommandName;
             var settings = await settingsService.GetSettingsAsync();
@@ -901,22 +901,22 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Parachute
                             if (!pSettings.GameEnabled)
                             {
                                 logger.LogInformation("Ignored !drop start from {User} because Parachute Drop is disabled", e.DisplayName);
-                                return;
+                                return CommandResult.Ok();
                             }
                             await StartSessionAsync(customDuration, triggeredBy: e.DisplayName);
-                            return;
+                            return CommandResult.Ok();
                         }
 
                         if (e.MeetsRank(pSettings.ControlCommandMinimumRank) && firstArg.Equals("stop", StringComparison.OrdinalIgnoreCase))
                         {
                             await StopSessionAsync(triggeredBy: e.DisplayName);
-                            return;
+                            return CommandResult.Ok();
                         }
 
                         if (!pSettings.GameEnabled && !_sessionManager.HasActiveTimedSession())
                         {
                             logger.LogInformation("Ignored !drop from {User} because Parachute Drop is disabled", e.DisplayName);
-                            return;
+                            return CommandResult.Ok();
                         }
 
                         if (pSettings.SessionModeEnabled)
@@ -929,19 +929,19 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Parachute
                                     var started = await StartSessionAsync(pSettings.DefaultSessionDurationSeconds, triggeredBy: e.DisplayName);
                                     if (started.IsQueued)
                                     {
-                                        return;
+                                        return CommandResult.Ok();
                                     }
                                 }
                                 else
                                 {
-                                    return;
+                                    return CommandResult.Ok();
                                 }
                             }
 
                             var userKey = DropGameUserKey.Resolve(e.UserId, e.Name);
                             if (!_sessionManager.CanUserDrop(userKey, pSettings.MaxDropsPerUserPerSession))
                             {
-                                return;
+                                return CommandResult.Ok();
                             }
                         }
 
@@ -968,6 +968,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Parachute
                     }
                     break;
             }
+            return CommandResult.Ok();
         }
 
         public override async Task Register()

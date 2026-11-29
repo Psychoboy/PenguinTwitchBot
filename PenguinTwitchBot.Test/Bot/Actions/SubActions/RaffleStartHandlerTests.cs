@@ -42,7 +42,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var wrongType = new SendMessageType();
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAnyAsync<SubActionHandlerException>(() => handler.ExecuteAsync(wrongType, variables));
+            var subResult = await handler.ExecuteAsync(wrongType, variables);
+            Assert.True(subResult.IsFailure);
         }
 
         [Fact]
@@ -54,7 +55,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var type = new RaffleStartType { RaffleKey = "test", RaffleName = "My Raffle", WinnerCount = 1, TotalAward = "abc" };
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAnyAsync<SubActionHandlerException>(() => handler.ExecuteAsync(type, variables));
+            var subResult = await handler.ExecuteAsync(type, variables);
+            Assert.True(subResult.IsFailure);
         }
 
         [Fact]
@@ -66,7 +68,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             var type = new RaffleStartType { RaffleKey = "test", RaffleName = "My Raffle", WinnerCount = 1, TotalAward = "-1" };
             var variables = new ConcurrentDictionary<string, string>();
 
-            await Assert.ThrowsAnyAsync<SubActionHandlerException>(() => handler.ExecuteAsync(type, variables));
+            var subResult = await handler.ExecuteAsync(type, variables);
+            Assert.True(subResult.IsFailure);
         }
     }
 }

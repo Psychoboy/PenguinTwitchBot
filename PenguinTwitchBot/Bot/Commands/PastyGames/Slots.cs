@@ -39,22 +39,27 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
             logger.LogInformation("Registered commands for {moduleName}", moduleName);
         }
 
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
+            if (command == null) return CommandResult.NoOp();
             switch (command.CommandProperties.CommandName)
             {
                 case "slot":
                 case "slots":
-                    await CalculateResult(e);
-                    break;
+                    return await CalculateResult(e);
             }
+            return CommandResult.NoOp();
         }
 
-        private async Task CalculateResult(CommandEventArgs e)
+        private async Task<CommandResult> CalculateResult(CommandEventArgs e)
         {
-            var amount = await CheckBetAmount(e);
+            var betResult = await CheckBetAmount(e);
+            if (betResult.IsFailure)
+            {
+                return CommandResult.SkipCooldown(betResult.Error?.Message);
+            }
+            var amount = betResult.Value;
 
             var e1 = GetEmoteKey();
             var e2 = GetEmoteKey();
@@ -91,7 +96,7 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                         { "WinAmount", prizeWinnings.ToString("N0") },
                         { "MatchType", "3 of a kind" }
                     });
-                return;
+                return CommandResult.Ok();
             }
             else if (e1 == e2 || e2 == e3 || e3 == e1) // 2 of a kind
             {
@@ -127,7 +132,7 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                         { "WinAmount", prizeWinnings.ToString("N0") },
                         { "MatchType", "2 of a kind" }
                     });
-                return;
+                return CommandResult.Ok();
             }
             var randomLoseMessage = LoseMessages[StaticTools.Next(0, WinMessages.Count)];
             //{NAME_HERE}
@@ -145,35 +150,36 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                     { "Emote2", Emotes[e2] },
                     { "Emote3", Emotes[e3] }
                 });
+            return CommandResult.Ok();
         }
 
-        private async Task<long> CheckBetAmount(CommandEventArgs e)
+        private async Task<Result<long>> CheckBetAmount(CommandEventArgs e)
         {
             if (e.Args.Count == 0)
             {
-                return 0;
+                return Result<long>.Ok(0);
             }
 
             var maxBet = await maxBetCalculator.CheckAndRemovePoints(e.UserId, "slots", e.Args.First(), 25);
             switch (maxBet.Result)
             {
                 case MaxBet.ParseResult.Success:
-                    return maxBet.Amount;
+                    return Result<long>.Ok(maxBet.Amount);
                 case MaxBet.ParseResult.InvalidValue:
                     await ServiceBackbone.ResponseWithMessage(e,
                         "To use !slots, either just run !slots or do !slots max or all or amount or % (ie. 50%)");
-                    throw new SkipCooldownException();
+                    return Result<long>.Fail("Invalid bet value");
                 case MaxBet.ParseResult.ToMuch:
                 case MaxBet.ParseResult.ToLow:
                     await ServiceBackbone.ResponseWithMessage(e,
                         string.Format("The max bet is {0} and must be greater then 25", maxBet.MaximumAllowedBet.ToString("N0")));
-                    throw new SkipCooldownException();
+                    return Result<long>.Fail("Bet out of range");
                 case MaxBet.ParseResult.NotEnough:
                     await ServiceBackbone.ResponseWithMessage(e,
                         "you don't have that much to play slots with.");
-                    throw new SkipCooldownException();
+                    return Result<long>.Fail("Insufficient points");
             }
-            return 0;
+            return Result<long>.Ok(0);
         }
 
         private static List<long> LoadPrizes()

@@ -4,21 +4,17 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class SetVariableHandler() : ISubActionHandler
+    public class SetVariableHandler() : SyncSubActionHandlerBase<SetVariableType>
     {
-        public SubActionTypes SupportedType => SubActionTypes.SetVariable;
+        public override SubActionTypes SupportedType => SubActionTypes.SetVariable;
 
-        public Task ExecuteAsync(SubActionType subAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context = null, int subActionIndex = -1)
+        protected override SubActionResult ExecuteTyped(SetVariableType setVariableType, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
         {
-            if(subAction is not SetVariableType setVariableType)
-            {
-                throw new SubActionHandlerException(subAction, "Invalid sub action type for SetVariableHandler: {Type}", subAction.GetType().Name);
-            }
 
             setVariableType.Value = VariableReplacer.ReplaceVariables(setVariableType.Value, variables);
             variables[$"{setVariableType.Text}"] = setVariableType.Value;
 
-            return Task.CompletedTask;
+            return SubActionResult.Completed();
         }
     }
 }

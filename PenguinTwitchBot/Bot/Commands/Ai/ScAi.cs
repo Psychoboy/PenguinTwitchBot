@@ -12,13 +12,14 @@ namespace PenguinTwitchBot.Bot.Commands.Ai
         Application.Notifications.IPenguinDispatcher dispatcher
         ) : BaseCommandService(serviceBackbone, commandHandler, "ScAi", dispatcher), IHostedService
     {
-        public override async Task OnCommand(object? sender, CommandEventArgs e)
+        public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
         {
             var command = CommandHandler.GetCommand(e.Command);
-            if (command == null) return;
-            if (!command.CommandProperties.CommandName.Equals("scai")) return;
+            if (command == null) return CommandResult.NoOp();
+            if (!command.CommandProperties.CommandName.Equals("scai")) return CommandResult.Ok();
 
             await Respond(e);
+            return CommandResult.Ok();
         }
 
         private async Task Respond(CommandEventArgs e)
