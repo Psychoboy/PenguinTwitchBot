@@ -39,7 +39,10 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             _overlayDisplaySettingsService = overlayDisplaySettingsService;
         }
 
-        public ResolvedFishingAudioUrls ResolveForCatch(FishingSettings? settings, FishRarity rarity, string? fishImageFileName)
+        public ResolvedFishingAudioUrls ResolveForCatch(FishingSettings? settings, FishRarity rarity, string? fishImageFileName) =>
+            ResolveForCatch(settings, rarity, fishImageFileName, null);
+
+        public ResolvedFishingAudioUrls ResolveForCatch(FishingSettings? settings, FishRarity rarity, string? fishImageFileName, string? fishName)
         {
             var soundEnabled = settings?.SoundEnabled ?? true;
             var soundVolume = Math.Clamp(settings?.SoundVolume ?? 0.8, 0.0, 1.0);
@@ -50,16 +53,19 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             var (accidentUrl, accidentVol) = ResolveConfiguredSound(overlay?.AccidentSound, settings?.AccidentSoundPath, DefaultAccidentSoundUrl, soundVolume);
             var (frenzyUrl, frenzyVol) = ResolveConfiguredSound(overlay?.FrenzySound, settings?.FrenzySoundPath, DefaultFrenzySoundUrl, soundVolume);
 
-            var customFishAudio = FindCustomFishAudioUrl(fishImageFileName);
+            var customFishAudio = FindCustomFishAudioUrl(fishImageFileName) ?? FindCustomFishAudioUrl(fishName);
             string catchUrl;
             double catchVol;
             if (!string.IsNullOrWhiteSpace(customFishAudio))
             {
                 catchUrl = customFishAudio;
-                var baseName = ExtractBaseFileName(fishImageFileName!);
-                if (!string.IsNullOrWhiteSpace(baseName) &&
-                    overlay?.CustomFishSoundVolumesDb != null &&
-                    overlay.CustomFishSoundVolumesDb.TryGetValue(baseName, out var customDb))
+                var customVolumeKey = ExtractBaseFileName(customFishAudio);
+                var imageBaseName = string.IsNullOrWhiteSpace(fishImageFileName) ? string.Empty : ExtractBaseFileName(fishImageFileName);
+                var nameBaseName = string.IsNullOrWhiteSpace(fishName) ? string.Empty : ExtractBaseFileName(fishName);
+                if (overlay?.CustomFishSoundVolumesDb != null &&
+                    ((!string.IsNullOrWhiteSpace(customVolumeKey) && overlay.CustomFishSoundVolumesDb.TryGetValue(customVolumeKey, out var customDb)) ||
+                     (!string.IsNullOrWhiteSpace(imageBaseName) && overlay.CustomFishSoundVolumesDb.TryGetValue(imageBaseName, out customDb)) ||
+                     (!string.IsNullOrWhiteSpace(nameBaseName) && overlay.CustomFishSoundVolumesDb.TryGetValue(nameBaseName, out customDb))))
                 {
                     catchVol = AudioDecibels.DbToGain(customDb);
                 }
@@ -101,9 +107,12 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             var overlay = _overlayDisplaySettingsService?.GetCached();
             if (overlay?.FrenzySound != null)
             {
-                return overlay.FrenzySound.Enabled
-                    ? NormalizeSoundPath(overlay.FrenzySound.AudioFile, DefaultFrenzySoundUrl)
-                    : string.Empty;
+                if (!overlay.FrenzySound.Enabled || string.IsNullOrWhiteSpace(overlay.FrenzySound.AudioFile))
+                {
+                    return string.Empty;
+                }
+
+                return NormalizeSoundPath(overlay.FrenzySound.AudioFile, string.Empty);
             }
 
             return NormalizeSoundPath(settings?.FrenzySoundPath, DefaultFrenzySoundUrl);
@@ -117,13 +126,13 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         {
             if (config != null)
             {
-                if (!config.Enabled)
+                if (!config.Enabled || string.IsNullOrWhiteSpace(config.AudioFile))
                 {
                     return (string.Empty, 0.0);
                 }
 
                 return (
-                    NormalizeSoundPath(config.AudioFile, defaultUrl),
+                    NormalizeSoundPath(config.AudioFile, string.Empty),
                     AudioDecibels.DbToGain(config.EffectiveVolumeDb));
             }
 
@@ -155,12 +164,44 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 return null;
             }
 
-            foreach (var ext in SupportedAudioExtensions)
+            var candidateNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { baseName };
+            var underscored = baseName.Replace(' ', '_');
+            if (!string.Equals(underscored, baseName, StringComparison.OrdinalIgnoreCase))
             {
-                var candidate = Path.Combine(_fishesDirectory, baseName + ext);
-                if (File.Exists(candidate))
+                candidateNames.Add(underscored);
+            }
+            var spaced = baseName.Replace('_', ' ');
+            if (!string.Equals(spaced, baseName, StringComparison.OrdinalIgnoreCase))
+            {
+                candidateNames.Add(spaced);
+            }
+
+            // Fast path: exact filename match
+            foreach (var name in candidateNames)
+            {
+                foreach (var ext in SupportedAudioExtensions)
                 {
-                    return "/fishes/" + baseName + ext;
+                    var candidate = Path.Combine(_fishesDirectory, name + ext);
+                    if (File.Exists(candidate))
+                    {
+                        return "/fishes/" + Uri.EscapeDataString(name + ext);
+                    }
+                }
+            }
+
+            // Case-insensitive fallback for Linux filesystems
+            foreach (var filePath in Directory.EnumerateFiles(_fishesDirectory))
+            {
+                var ext = Path.GetExtension(filePath);
+                if (!SupportedAudioExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var fileStem = Path.GetFileNameWithoutExtension(filePath);
+                if (candidateNames.Contains(fileStem))
+                {
+                    return "/fishes/" + Uri.EscapeDataString(Path.GetFileName(filePath));
                 }
             }
 

@@ -265,6 +265,11 @@
             Settings.AccidentSoundPath = string.IsNullOrWhiteSpace(displaySettings.AccidentSound?.AudioFile) ? null : displaySettings.AccidentSound.AudioFile.Trim();
             Settings.FrenzySoundPath = string.IsNullOrWhiteSpace(displaySettings.FrenzySound?.AudioFile) ? null : displaySettings.FrenzySound.AudioFile.Trim();
 
+            var latestOverlay = await OverlayDisplaySettingsService.GetAsync();
+            displaySettings.CustomFishSoundVolumesDb = new Dictionary<string, double>(
+                latestOverlay.CustomFishSoundVolumesDb,
+                StringComparer.OrdinalIgnoreCase);
+
             await FishingService.UpdateSettings(Settings);
             await OverlayDisplaySettingsService.SaveAsync(displaySettings);
             Snackbar.Add("Saved overlay, banner & audio settings!", Severity.Success);
