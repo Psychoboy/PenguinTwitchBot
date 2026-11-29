@@ -26,6 +26,21 @@ public class AlertAudioPathTests
         Assert.Equal("/audio/", engine.Evaluate("lookups[0].path").AsString());
     }
 
+    [Fact]
+    public void GetAudioFile_PrioritizesMp3WavWebmOrder_AndSkipsProbeWhenExtensionPresent()
+    {
+        var engine = CreateEngine();
+        engine.Execute("audioFormats = { probably: ['ogg', 'webm', 'mp3'], maybe: ['aac', 'wav'] };");
+
+        engine.Execute("var legacy = getAudioFile('horn');");
+        Assert.Equal("mp3,wav,webm,ogg,aac", engine.Evaluate("lookups[0].extensions.join(',')").AsString());
+        Assert.Equal("/audio/horn.mp3", engine.Evaluate("legacy").AsString());
+
+        engine.Execute("lookups = []; var withExt = getAudioFile('horn.wav');");
+        Assert.Equal("/audio/horn.wav", engine.Evaluate("withExt").AsString());
+        Assert.Equal(0, engine.Evaluate("lookups.length").AsNumber());
+    }
+
     private static Engine CreateEngine()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

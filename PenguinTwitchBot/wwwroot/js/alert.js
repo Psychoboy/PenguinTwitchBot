@@ -15,15 +15,15 @@ function populateSupportedAudioTypes() {
     let audio = new Audio();
 
     let formats = {
-        wav: 'audio/wav',
         mp3: 'audio/mpeg',
-        mp4: 'audio/mp4',
+        wav: 'audio/wav',
+        webm: 'audio/webm; codecs="vorbis"',
+        ogg: 'audio/ogg; codecs="vorbis"',
         m4a: 'audio/mp4',
         aac: 'audio/aac',
         opus: 'audio/ogg; codecs="opus"',
-        ogg: 'audio/ogg; codecs="vorbis"',
         oga: 'audio/ogg; codecs="vorbis"',
-        webm: 'audio/webm; codecs="vorbis"'
+        mp4: 'audio/mp4'
     };
 
     for (let x in formats) {
@@ -202,14 +202,18 @@ async function handleGifAlert(json) {
     }
 
     const explicitAudioFile = alertData && typeof alertData.audioFile === 'string' ? alertData.audioFile : '';
-    let audioPath = explicitAudioFile;
+    let audioPath = json._preloadedAudioUrl || explicitAudioFile;
     if (explicitAudioFile) {
         hasAudio = true;
+    } else if (audioPath) {
+        hasAudio = gifFile ? gifFile.substring(gifFile.lastIndexOf('.') + 1) !== audioPath.substring(audioPath.lastIndexOf('.') + 1) : true;
     } else if (gifFile && !isMediaLibraryFile) {
         audioPath = getAudioFile(gifFile.slice(0, gifFile.indexOf('.')), defaultPath);
         hasAudio = audioPath.length > 0 && gifFile.substring(gifFile.lastIndexOf('.') + 1) !== audioPath.substring(audioPath.lastIndexOf('.') + 1);
     }
-    if (hasAudio) audio = new Audio(audioPath);
+    if (hasAudio) {
+        audio = json._preloadedAudio || new Audio(audioPath);
+    }
 
     // p object to hold custom gif alert text and style
     textObj = $('<p/>', {
@@ -220,42 +224,34 @@ async function handleGifAlert(json) {
 
     if (isVideo) {
         let isReady = false;
-        htmlObj[0].oncanplay = (event) => {
-            isReady = true;
-        };
-        htmlObj[0].oncanplaythrough = (event) => {
-            isReady = true;
-        };
-        const videoIsReady = () => {
-            return isReady;
-        };
+        const onVideoReady = () => { isReady = true; };
+        htmlObj[0].oncanplay = onVideoReady;
+        htmlObj[0].oncanplaythrough = onVideoReady;
+        htmlObj[0].onerror = onVideoReady;
+        htmlObj[0].onabort = onVideoReady;
+        const videoIsReady = () => isReady || htmlObj[0].readyState >= 3;
         try {
             htmlObj[0].load();
-            await promisePoll(() => videoIsReady(), { pollIntervalMs: 250 });
+            await promisePoll(() => videoIsReady(), { pollIntervalMs: 250, timeoutMs: 10000 });
         } catch (err) { }
     }
     if (hasAudio) {
         let isReady = false;
-        audio.oncanplay = (event) => {
+        const onAudioReady = () => { isReady = true; };
+        const onAudioLoadFailure = () => {
+            hasAudio = false;
             isReady = true;
         };
-        audio.oncanplaythrough = (event) => {
-            isReady = true;
-        };
-        if (explicitAudioFile) {
-            const onAudioLoadFailure = () => {
-                hasAudio = false;
-                isReady = true;
-            };
-            audio.onerror = onAudioLoadFailure;
-            audio.onabort = onAudioLoadFailure;
-        }
-        const audioIsReady = () => {
-            return isReady;
-        };
+        audio.oncanplay = onAudioReady;
+        audio.oncanplaythrough = onAudioReady;
+        audio.onerror = onAudioLoadFailure;
+        audio.onabort = onAudioLoadFailure;
+        const audioIsReady = () => isReady || audio.readyState >= 3;
 
-        audio.load();
-        await promisePoll(() => audioIsReady(), { pollIntervalMs: 250 });
+        if (hasAudio && !json._preloadedAudio) {
+            audio.load();
+        }
+        await promisePoll(() => audioIsReady(), { pollIntervalMs: 250, timeoutMs: 10000 });
         if (hasAudio) audio.volume = gifVolume;
     }
 
@@ -371,7 +367,11 @@ function getAudioFile(name, path) {
     let defaultPath = '/audio/',
         fileName = '';
 
-    if (typeof name === 'string' && name.startsWith('/media/')) {
+    if (typeof name !== 'string' || name.length === 0) {
+        return '';
+    }
+
+    if (name.startsWith('/media/') || name.startsWith('/audio/') || name.startsWith('http://') || name.startsWith('https://')) {
         return name;
     }
 
@@ -379,11 +379,33 @@ function getAudioFile(name, path) {
         defaultPath = path;
     }
 
-    fileName = findFirstFile(defaultPath, name, audioFormats.probably);
-
-    if (fileName.length === 0) {
-        fileName = findFirstFile(defaultPath, name, audioFormats.maybe);
+    if (!defaultPath.endsWith('/')) {
+        defaultPath = defaultPath + '/';
     }
+
+    // If the filename already includes an audio extension, use it directly without HEAD probing.
+    if (/\.(mp3|wav|webm|ogg|m4a|aac|opus|oga|mp4)$/i.test(name)) {
+        return name.startsWith('/') ? name : defaultPath + name;
+    }
+
+    // Prioritize high-priority formats (mp3, wav, webm) first, then any other browser-supported formats.
+    const priorityOrder = ['mp3', 'wav', 'webm'];
+    const supported = []
+        .concat(Array.isArray(audioFormats?.probably) ? audioFormats.probably : [])
+        .concat(Array.isArray(audioFormats?.maybe) ? audioFormats.maybe : []);
+    const orderedExtensions = [];
+    for (let i = 0; i < priorityOrder.length; i++) {
+        if (supported.includes(priorityOrder[i]) && !orderedExtensions.includes(priorityOrder[i])) {
+            orderedExtensions.push(priorityOrder[i]);
+        }
+    }
+    for (let i = 0; i < supported.length; i++) {
+        if (!orderedExtensions.includes(supported[i])) {
+            orderedExtensions.push(supported[i]);
+        }
+    }
+
+    fileName = findFirstFile(defaultPath, name, orderedExtensions);
 
     if (fileName.length === 0) {
         printDebug(`Could not find a supported audio file for ${name}.`, true);
@@ -398,17 +420,19 @@ function getAudioFile(name, path) {
 
 function handleAudioHook(json) {
     // Make sure we can allow audio hooks.
-    let audioFile = getAudioFile(json.audio_panel_hook, json.path),
+    let audioFile = json._preloadedAudioUrl || getAudioFile(json.audio_panel_hook, json.path),
         audio;
 
     if (audioFile.length === 0) {
         printDebug('Failed to find audio file.', true);
-        isPlaying = false;
+        if (json.ignoreIsPlaying !== true) {
+            isPlaying = false;
+        }
         return;
     }
 
-    // Create a new audio file.
-    audio = new Audio(audioFile);
+    // Reuse preloaded audio element if already buffered while queued.
+    audio = json._preloadedAudio || new Audio(audioFile);
     // Set the volume.
     audio.volume = getOptionSetting('audioHookVolume', getOptionSetting('audio-hook-volume', '1'));
 
@@ -457,41 +481,47 @@ function getOptionSetting(option, def) {
 }
 
 function findFirstFile(filePath, fileName, extensions) {
-    let ret = '';
+    if (!extensions || extensions.length === 0) {
+        return '';
+    }
 
     if (!filePath.endsWith('/')) {
         filePath = filePath + '/';
     }
 
-    for (let x in extensions) {
-        if (ret.length > 0) {
-            return ret;
-        }
+    for (let i = 0; i < extensions.length; i++) {
+        const candidate = filePath + fileName + '.' + extensions[i];
+        let found = false;
 
         $.ajax({
             async: false,
             method: 'HEAD',
-            url: filePath + fileName + '.' + extensions[x],
+            url: candidate,
             success: function () {
-                ret = filePath + fileName + '.' + extensions[x];
+                found = true;
             }
         });
+
+        if (found) {
+            return candidate;
+        }
     }
 
-    return ret;
+    return '';
 }
 
 function sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-promisePoll = (promiseFunction, { pollIntervalMs = 2000 } = {}) => {
+promisePoll = (promiseFunction, { pollIntervalMs = 2000, timeoutMs = 0 } = {}) => {
     try {
+        const pollStartedAt = Date.now();
         const startPoll = async resolve => {
             const startTime = new Date();
             const result = await promiseFunction();
 
-            if (result) {
+            if (result || (timeoutMs > 0 && (Date.now() - pollStartedAt) >= timeoutMs)) {
                 return resolve();
             }
 
@@ -504,14 +534,64 @@ promisePoll = (promiseFunction, { pollIntervalMs = 2000 } = {}) => {
     }
 };
 
+function preloadAlertMessage(message) {
+    if (!message || typeof message !== 'object') return;
+    try {
+        if (message.audio_panel_hook !== undefined) {
+            const url = getAudioFile(message.audio_panel_hook, message.path);
+            if (url && url.length > 0) {
+                message._preloadedAudioUrl = url;
+                const a = new Audio(url);
+                a.preload = 'auto';
+                a.load();
+                message._preloadedAudio = a;
+            }
+            return;
+        }
+
+        if (message.alert !== undefined || message.alert_image !== undefined) {
+            const alertData = message.alert;
+            const gifData = message.alert_image;
+            let gifFile = '';
+            if (alertData && typeof alertData === 'object') {
+                gifFile = alertData.file || '';
+            } else if (typeof gifData === 'string') {
+                gifFile = gifData.indexOf(',') !== -1 ? gifData.split(',')[0] : gifData;
+            }
+
+            const isMediaLibraryFile = gifFile.startsWith('/media/');
+            const mediaUrl = isMediaLibraryFile ? gifFile : (gifFile ? '/gifs/' + gifFile : '');
+            if (mediaUrl && !/\.(webm|mp4|ogg|ogv)$/i.test(gifFile)) {
+                const img = new Image();
+                img.src = mediaUrl;
+                message._preloadedImage = img;
+            }
+
+            const explicitAudio = alertData && typeof alertData.audioFile === 'string' ? alertData.audioFile : '';
+            const audioUrl = explicitAudio || (gifFile && !isMediaLibraryFile && gifFile.indexOf('.') !== -1
+                ? getAudioFile(gifFile.slice(0, gifFile.indexOf('.')), '/gifs/')
+                : '');
+            if (audioUrl && audioUrl.length > 0) {
+                message._preloadedAudioUrl = audioUrl;
+                const a = new Audio(audioUrl);
+                a.preload = 'auto';
+                a.load();
+                message._preloadedAudio = a;
+            }
+        }
+    } catch (_) { }
+}
+
 function handleBrowserInteraction() {
+    if (document.getElementById('activate-audio-hooks-btn')) return;
     const audio = new Audio();
 
     // Try to play to see if we can interact.
     audio.play().catch(function (err) {
         // User need to interact with the page.
-        if (err.toString().startsWith('NotAllowedError')) {
+        if (err.toString().startsWith('NotAllowedError') && !document.getElementById('activate-audio-hooks-btn')) {
             $('.main-alert').append($('<button/>', {
+                'id': 'activate-audio-hooks-btn',
                 'html': 'Click me to activate audio hooks.',
                 'style': 'top: 50%; position: absolute; font-size: 30px; font-weight: 30; cursor: pointer;'
             }).on('click', function () {
@@ -572,12 +652,12 @@ if (alertPreviewMode) {
     socket.onerror = updateState;
     socket.onmessage = function (event) {
         try {
-            handleBrowserInteraction();
             let rawMessage = event.data;
             if (rawMessage == "ping") {
                 socket.send("pong");
                 return;
             }
+            handleBrowserInteraction();
             let message = JSON.parse(rawMessage);
 
             if (message.alert !== undefined || message.alert_image !== undefined) {
@@ -587,18 +667,21 @@ if (alertPreviewMode) {
 
                 if (msgHasChannel) {
                     if (myChannel === msgChannel) {
+                        preloadAlertMessage(message);
                         queue.push(message);
                     } else {
                         printDebug('Discarded alert for channel "' + msgChannel + '" (listening on "' + (myChannel || 'default') + '")');
                     }
                 } else {
                     if (myChannel === null || myChannel === '') {
+                        preloadAlertMessage(message);
                         queue.push(message);
                     } else {
                         printDebug('Discarded default alert (listening on channel "' + myChannel + '")');
                     }
                 }
             } else {
+                preloadAlertMessage(message);
                 queue.push(message);
             }
         } catch (ex) {
