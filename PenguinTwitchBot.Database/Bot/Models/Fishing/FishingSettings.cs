@@ -54,6 +54,11 @@ namespace PenguinTwitchBot.Database.Bot.Models.Fishing
         public bool AnnounceTournamentLeadChanges { get; set; } = true;
         public bool AnnounceTournamentCountdown { get; set; } = true;
 
+        // Shared chat/web/extension fishing cooldown split (0 = use command cooldown)
+        public int NormalCooldownSeconds { get; set; } = 0;
+        public int TournamentCooldownSeconds { get; set; } = 0;
+        public bool AnnounceCooldownInChat { get; set; } = false;
+
         /// <summary>Returns a detached shallow copy so callers (e.g. admin editors) cannot mutate cached settings before saving.</summary>
         public FishingSettings Clone() => (FishingSettings)MemberwiseClone();
     }

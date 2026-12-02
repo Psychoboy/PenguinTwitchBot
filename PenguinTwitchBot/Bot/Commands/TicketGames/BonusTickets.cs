@@ -19,6 +19,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
         public static readonly string GAMENAME = "Bonus";
         public static readonly string MINAMOUNT = "MinAmount";
         public static readonly string MAXAMOUNT = "MaxAmount";
+        public static readonly string ANNOUNCEINCHAT = "AnnounceInChat";
         public static readonly string WINMESSAGE = "WinMessage";
         public static readonly string ERRORMESSAGE = "ErrorMessage";
 
@@ -77,13 +78,20 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                     return;
                 }
                 logger.LogInformation("Gave {username} {points} {pointType} via website.", username, ticketsWon, pointsName);
-                var winMessage = (await gameSettingsService.GetStringSetting(GAMENAME, WINMESSAGE, "{Name} just got {Amount} bonus {PointsName} from the bot interface and now has {Total} {PointsName}.")) ?? string.Empty;
-                winMessage = winMessage
-                    .Replace("{Name}", username, StringComparison.OrdinalIgnoreCase)
-                    .Replace("{Amount}", ticketsWon.ToString("N0"), StringComparison.OrdinalIgnoreCase)
-                    .Replace(GameSettingsService.POINTS_NAME, pointsName, StringComparison.OrdinalIgnoreCase)
-                    .Replace("{Total}", amount.ToString("N0"), StringComparison.OrdinalIgnoreCase);
-                await dispatcher.Publish(new SendBotMessage(winMessage, true));
+                var announceInChat = await gameSettingsService.GetBoolSetting(GAMENAME, ANNOUNCEINCHAT, true);
+                if (announceInChat)
+                {
+                    var winMessage = (await gameSettingsService.GetStringSetting(GAMENAME, WINMESSAGE, "{Name} just got {Amount} bonus {PointsName} from the bot interface and now has {Total} {PointsName}.")) ?? string.Empty;
+                    if (!string.IsNullOrWhiteSpace(winMessage))
+                    {
+                        winMessage = winMessage
+                            .Replace("{Name}", username, StringComparison.OrdinalIgnoreCase)
+                            .Replace("{Amount}", ticketsWon.ToString("N0"), StringComparison.OrdinalIgnoreCase)
+                            .Replace(GameSettingsService.POINTS_NAME, pointsName, StringComparison.OrdinalIgnoreCase)
+                            .Replace("{Total}", amount.ToString("N0"), StringComparison.OrdinalIgnoreCase);
+                        await dispatcher.Publish(new SendBotMessage(winMessage, true));
+                    }
+                }
             }
             finally
             {

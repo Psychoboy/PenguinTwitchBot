@@ -123,6 +123,32 @@
                 <MudItem xs="12" sm="3">
                     <MudSwitch T="bool" @bind-Value="Settings.AnnounceTournamentCountdown" Color="Color.Info" Label="Announce Final Countdowns" />
                 </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudNumericField T="int"
+                                     @bind-Value="Settings.NormalCooldownSeconds"
+                                     Label="Normal Fishing Cooldown (sec)"
+                                     HelperText="Outside tournaments (0 = use !fish command cooldown). Shared across chat & web."
+                                     Min="0"
+                                     Max="3600"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudNumericField T="int"
+                                     @bind-Value="Settings.TournamentCooldownSeconds"
+                                     Label="Tournament Fishing Cooldown (sec)"
+                                     HelperText="During active tournaments (0 = use !fish command cooldown). Fish 5x always bypasses."
+                                     Min="0"
+                                     Max="3600"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudSwitch T="bool"
+                               @bind-Value="Settings.AnnounceCooldownInChat"
+                               Color="Color.Info"
+                               Label="Announce Fishing Cooldown in Chat" />
+                </MudItem>
             </MudGrid>
 
             <MudDivider />

@@ -27,7 +27,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
         IDropRegistry dropRegistry,
         ILogger<BalloonAscentService> logger,
         IChatColorService? chatColorService = null,
-        MediaUploadService? mediaUploadService = null)
+        MediaUploadService? mediaUploadService = null,
+        IGamePacingService? gamePacingService = null)
         : BaseCommandService(serviceBackbone, commandHandler, "BalloonAscent", dispatcher), IHostedService, IBalloonAscentService
     {
         private readonly IChatColorService _chatColorService = chatColorService ?? new ChatColorService();
@@ -282,6 +283,9 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
 
                 await DropGameBroadcastCoordinator.BroadcastOtherGameStatusAsync(webSocketMessenger, logger, WsTopics.Balloon, "balloon", isOtherGameActive: false, activeGames: activeGames);
 
+                var winnersSummary = session.FormatWinnersSummary();
+                var winnerCount = session.WinnerCount;
+
                 if (!string.Equals(triggeredBy, "restart", StringComparison.OrdinalIgnoreCase))
                 {
                     if (bSettings.AnnounceSessionStatusInChat)
@@ -291,10 +295,17 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
                         {
                             var msg = template
                                 .Replace("{count}", dto.TotalDrops.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
-                                .Replace("{duration}", dto.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase);
+                                .Replace("{duration}", dto.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
+                                .Replace("{winners_summary}", winnersSummary, StringComparison.OrdinalIgnoreCase)
+                                .Replace("{winner_count}", winnerCount.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase);
                             await ServiceBackbone.SendChatMessage(msg);
                         }
                     }
+                }
+
+                if (!string.Equals(triggeredBy, "restart", StringComparison.OrdinalIgnoreCase))
+                {
+                    gamePacingService?.NotifyGameEnded("Balloon Ascent");
                 }
 
                 var endVariables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -305,7 +316,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
                     ["total_drops"] = dto.TotalDrops.ToString(CultureInfo.InvariantCulture),
                     ["Duration"] = dto.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture),
                     ["TriggeredBy"] = triggeredBy ?? "System",
-                    ["Game"] = "BalloonAscent"
+                    ["Game"] = "BalloonAscent",
+                    ["WinnersSummary"] = winnersSummary,
+                    ["winners_summary"] = winnersSummary,
+                    ["WinnerCount"] = winnerCount.ToString(CultureInfo.InvariantCulture),
+                    ["winner_count"] = winnerCount.ToString(CultureInfo.InvariantCulture)
                 };
 
                 var endEventArgs = new CommandEventArgs
@@ -654,6 +669,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
 
         public async Task ProcessCompletionAsync(PendingDropRecord record)
         {
+            if (record.IsWin || record.IsBullseye)
+            {
+                _sessionManager.ActiveSession?.RecordWin(record.DisplayName, record.Score);
+            }
+
             var actionVars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["User"] = record.Username,

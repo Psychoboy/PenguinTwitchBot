@@ -47,6 +47,11 @@ else if (Widget.Type == HomepageWidgetCatalog.TopSubscribers)
                         Limit="10"
                         ShowViewAllLink="true" />
 }
+else if (Widget.Type == HomepageWidgetCatalog.LiveGames)
+{
+    <LiveGamesPanel Compact="true"
+                    Title="@(string.IsNullOrWhiteSpace(Widget.Title) ? "Live Stream Games" : Widget.Title)" />
+}
 else
 {
     <MudPaper Class="pa-4" Elevation="3">

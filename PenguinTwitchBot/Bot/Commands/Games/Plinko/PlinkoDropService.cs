@@ -26,7 +26,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Plinko
         IDropRegistry dropRegistry,
         ILogger<PlinkoDropService> logger,
         IChatColorService? chatColorService = null,
-        MediaUploadService? mediaUploadService = null)
+        MediaUploadService? mediaUploadService = null,
+        IGamePacingService? gamePacingService = null)
         : BaseCommandService(serviceBackbone, commandHandler, "PlinkoDrop", dispatcher), IHostedService, IPlinkoDropService
     {
         private readonly IChatColorService _chatColorService = chatColorService ?? new ChatColorService();
@@ -311,6 +312,9 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Plinko
 
                 await DropGameBroadcastCoordinator.BroadcastOtherGameStatusAsync(webSocketMessenger, logger, WsTopics.Plinko, "plinko", isOtherGameActive: false, activeGames: activeGames);
 
+                var winnersSummary = state.FormatWinnersSummary();
+                var winnerCount = state.WinnerCount;
+
                 if (!string.Equals(triggeredBy, "restart", StringComparison.OrdinalIgnoreCase))
                 {
                     if (settings.Plinko.AnnounceSessionStatusInChat)
@@ -320,13 +324,19 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Plinko
                         {
                             var msg = template
                                 .Replace("{count}", totalDrops.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
-                                .Replace("{duration}", state.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase);
+                                .Replace("{duration}", state.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
+                                .Replace("{winners_summary}", winnersSummary, StringComparison.OrdinalIgnoreCase)
+                                .Replace("{winner_count}", winnerCount.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase);
                             await ServiceBackbone.SendChatMessage(msg);
                         }
                     }
                 }
 
                 logger.LogInformation("Stopped Plinko session with {Drops} total drops (Triggered by {User})", totalDrops, triggeredBy ?? "System");
+                if (!string.Equals(triggeredBy, "restart", StringComparison.OrdinalIgnoreCase))
+                {
+                    gamePacingService?.NotifyGameEnded("Plinko");
+                }
 
                 if (!string.Equals(triggeredBy, "restart", StringComparison.OrdinalIgnoreCase))
                 {
@@ -340,7 +350,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Plinko
                         ["Duration"] = state.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture),
                         ["Theme"] = theme.Name,
                         ["TriggeredBy"] = triggeredBy ?? "System",
-                        ["Game"] = "PlinkoBounce"
+                        ["Game"] = "PlinkoBounce",
+                        ["WinnersSummary"] = winnersSummary,
+                        ["winners_summary"] = winnersSummary,
+                        ["WinnerCount"] = winnerCount.ToString(CultureInfo.InvariantCulture),
+                        ["winner_count"] = winnerCount.ToString(CultureInfo.InvariantCulture)
                     };
 
                     var endEventArgs = new CommandEventArgs
@@ -579,6 +593,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Plinko
 
         public async Task ProcessCompletionAsync(PendingDropRecord record)
         {
+            if (record.IsWin)
+            {
+                _sessionManager.ActiveSession?.RecordWin(record.DisplayName, record.Score);
+            }
+
             var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["User"] = record.DisplayName,

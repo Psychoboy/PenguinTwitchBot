@@ -1,8 +1,14 @@
 @page "/games"
+@using PenguinTwitchBot.Bot.Commands.Games.Common
 @using PenguinTwitchBot.Bot.Features
 @using PenguinTwitchBot.Pages.Games
+@using PenguinTwitchBot.Services
 @inject IFeatureRuntimeCoordinator FeatureRuntimeCoordinator
+@inject IChatNoiseSettingsService ChatNoiseSettings
+@inject IGamePacingService GamePacingService
+@inject ISnackbar Snackbar
 @attribute [Authorize(Roles = "Streamer, Editor")]
+@implements IDisposable
 
 <PageTitle>@(AppConfiguration["ApplicationTitle"] ?? "Penguin Twitch Bot") - Games</PageTitle>
 
@@ -12,9 +18,93 @@
             <MudIcon Icon="@Icons.Material.Filled.SportsEsports" Color="Color.Primary" Size="Size.Large" />
             <div>
                 <MudText Typo="Typo.h4">Games</MudText>
-                <MudText Typo="Typo.body2" Color="Color.Secondary">Manage overlay games and chat games.</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">Manage overlay games, chat games, and stream chat pacing.</MudText>
             </div>
         </MudStack>
+
+        <MudPaper Outlined="true" Class="pa-4">
+            <MudStack Spacing="3">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Spacing="2">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                        <MudIcon Icon="@Icons.Material.Filled.Tune" Color="Color.Primary" />
+                        <div>
+                            <MudText Typo="Typo.h6">Chat Noise &amp; Game Pacing</MudText>
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                                Control how often automated games run and reduce bot chat replies. Mod commands: <code>!chatmode</code>, <code>!quietmode</code>, <code>!blitzmode</code>
+                            </MudText>
+                        </div>
+                    </MudStack>
+                    <MudButtonGroup Variant="Variant.Outlined" Size="Size.Small">
+                        <MudButton Color="@(_pacingMode == StreamChatPacingMode.Quiet ? Color.Warning : Color.Default)"
+                                   Variant="@(_pacingMode == StreamChatPacingMode.Quiet ? Variant.Filled : Variant.Outlined)"
+                                   StartIcon="@Icons.Material.Filled.VolumeOff"
+                                   OnClick="@(() => SetModeAsync(StreamChatPacingMode.Quiet))">
+                            Quiet
+                        </MudButton>
+                        <MudButton Color="@(_pacingMode == StreamChatPacingMode.Normal ? Color.Primary : Color.Default)"
+                                   Variant="@(_pacingMode == StreamChatPacingMode.Normal ? Variant.Filled : Variant.Outlined)"
+                                   StartIcon="@Icons.Material.Filled.Balance"
+                                   OnClick="@(() => SetModeAsync(StreamChatPacingMode.Normal))">
+                            Normal
+                        </MudButton>
+                        <MudButton Color="@(_pacingMode == StreamChatPacingMode.Blitz ? Color.Success : Color.Default)"
+                                   Variant="@(_pacingMode == StreamChatPacingMode.Blitz ? Variant.Filled : Variant.Outlined)"
+                                   StartIcon="@Icons.Material.Filled.FlashOn"
+                                   OnClick="@(() => SetModeAsync(StreamChatPacingMode.Blitz))">
+                            Blitz (BRB)
+                        </MudButton>
+                    </MudButtonGroup>
+                </MudStack>
+
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="4" md="3">
+                        <MudNumericField T="int"
+                                         Label="Global Quiet Gap (seconds)"
+                                         HelperText="Minimum gap between timed games in Normal mode (0 = off)"
+                                         Variant="Variant.Outlined"
+                                         Margin="Margin.Dense"
+                                         Min="0"
+                                         Max="7200"
+                                         Value="_globalGapSeconds"
+                                         ValueChanged="SetGlobalGapAsync" />
+                    </MudItem>
+                    <MudItem xs="12" sm="4" md="3">
+                        <MudSwitch T="bool"
+                                   Color="Color.Primary"
+                                   Label="Suppress Cooldown Chat Replies"
+                                   Value="_suppressCooldownReplies"
+                                   ValueChanged="SetSuppressCooldownAsync" />
+                    </MudItem>
+                    <MudItem xs="12" sm="4" md="3">
+                        <MudSwitch T="bool"
+                                   Color="Color.Primary"
+                                   Label="Suppress Automated Point-Add Replies"
+                                   Value="_suppressAutoPointAddReplies"
+                                   ValueChanged="SetSuppressAutoPointAddAsync" />
+                    </MudItem>
+                    <MudItem xs="12" sm="12" md="3">
+                        @if (_pacingStatus != null)
+                        {
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Wrap="Wrap.Wrap">
+                                @if (_pacingStatus.RemainingGapSeconds > 0)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">
+                                        Next auto game in @(_pacingStatus.RemainingGapSeconds)s
+                                    </MudChip>
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="ResetGapNow">Reset Gap</MudButton>
+                                }
+                                else
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined">
+                                        Ready (@_pacingMode)
+                                    </MudChip>
+                                }
+                            </MudStack>
+                        }
+                    </MudItem>
+                </MudGrid>
+            </MudStack>
+        </MudPaper>
 
         @foreach (var kind in new[] { GameKind.Overlay, GameKind.Chat })
         {
@@ -87,6 +177,85 @@
 </MudContainer>
 
 @code {
+    private StreamChatPacingMode _pacingMode = StreamChatPacingMode.Normal;
+    private int _globalGapSeconds = 480;
+    private bool _suppressCooldownReplies;
+    private bool _suppressAutoPointAddReplies;
+    private GamePacingStatus? _pacingStatus;
+
+    protected override async Task OnInitializedAsync()
+    {
+        ChatNoiseSettings.SettingsChanged += OnPacingChanged;
+        GamePacingService.StateChanged += OnPacingChanged;
+        await LoadPacingStateAsync();
+    }
+
+    private async Task LoadPacingStateAsync()
+    {
+        var snapshot = await ChatNoiseSettings.GetSnapshotAsync();
+        _pacingMode = snapshot.PacingMode;
+        _globalGapSeconds = snapshot.GlobalMinigameGapSeconds;
+        _suppressCooldownReplies = snapshot.SuppressCooldownChatMessages;
+        _suppressAutoPointAddReplies = snapshot.SuppressAutomatedPointAddChatMessages;
+        _pacingStatus = await GamePacingService.GetStatusAsync();
+    }
+
+    private async void OnPacingChanged()
+    {
+        try
+        {
+            await LoadPacingStateAsync();
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+            // Ignore UI refresh errors after circuit disposal
+        }
+    }
+
+    private async Task SetModeAsync(StreamChatPacingMode mode)
+    {
+        _pacingMode = mode;
+        await ChatNoiseSettings.SetPacingModeAsync(mode);
+        if (mode == StreamChatPacingMode.Blitz)
+        {
+            GamePacingService.ResetCooldown();
+        }
+        _pacingStatus = await GamePacingService.GetStatusAsync();
+        Snackbar.Add($"Stream Chat Mode set to {mode}.", Severity.Success);
+    }
+
+    private async Task SetGlobalGapAsync(int seconds)
+    {
+        _globalGapSeconds = Math.Clamp(seconds, 0, 7200);
+        await ChatNoiseSettings.SetGlobalMinigameGapSecondsAsync(_globalGapSeconds);
+        _pacingStatus = await GamePacingService.GetStatusAsync();
+    }
+
+    private async Task SetSuppressCooldownAsync(bool value)
+    {
+        _suppressCooldownReplies = value;
+        await ChatNoiseSettings.SetSuppressCooldownChatMessagesAsync(value);
+    }
+
+    private async Task SetSuppressAutoPointAddAsync(bool value)
+    {
+        _suppressAutoPointAddReplies = value;
+        await ChatNoiseSettings.SetSuppressAutomatedPointAddChatMessagesAsync(value);
+    }
+
+    private async Task ResetGapNow()
+    {
+        GamePacingService.ResetCooldown();
+        _pacingStatus = await GamePacingService.GetStatusAsync();
+    }
+
+    public void Dispose()
+    {
+        ChatNoiseSettings.SettingsChanged -= OnPacingChanged;
+        GamePacingService.StateChanged -= OnPacingChanged;
+    }
+
     private IEnumerable<GameDescriptor> GetGames(GameKind kind) => GameDescriptorRegistry.All
         .Where(game => game.Kind == kind);
 }

@@ -26,7 +26,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Parachute
         IDropRegistry dropRegistry,
         ILogger<ParachuteDropService> logger,
         IChatColorService? chatColorService = null,
-        MediaUploadService? mediaUploadService = null)
+        MediaUploadService? mediaUploadService = null,
+        IGamePacingService? gamePacingService = null)
         : BaseCommandService(serviceBackbone, commandHandler, "ParachuteDrop", dispatcher), IHostedService, IParachuteDropService
     {
         private readonly IChatColorService _chatColorService = chatColorService ?? new ChatColorService();
@@ -316,6 +317,9 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Parachute
 
                 await DropGameBroadcastCoordinator.BroadcastOtherGameStatusAsync(webSocketMessenger, logger, WsTopics.Parachute, "parachute", isOtherGameActive: false, activeGames: activeGames);
 
+                var winnersSummary = state.FormatWinnersSummary();
+                var winnerCount = state.WinnerCount;
+
                 if (!string.Equals(triggeredBy, "restart", StringComparison.OrdinalIgnoreCase))
                 {
                     if (settings.Parachute.AnnounceSessionStatusInChat)
@@ -325,13 +329,19 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Parachute
                         {
                             var msg = template
                                 .Replace("{count}", totalDrops.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
-                                .Replace("{duration}", state.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase);
+                                .Replace("{duration}", state.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
+                                .Replace("{winners_summary}", winnersSummary, StringComparison.OrdinalIgnoreCase)
+                                .Replace("{winner_count}", winnerCount.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase);
                             await ServiceBackbone.SendChatMessage(msg);
                         }
                     }
                 }
 
                 logger.LogInformation("Stopped Parachute session with {Drops} total drops (Triggered by {User})", totalDrops, triggeredBy ?? "System");
+                if (!string.Equals(triggeredBy, "restart", StringComparison.OrdinalIgnoreCase))
+                {
+                    gamePacingService?.NotifyGameEnded("Parachute Drop");
+                }
 
                 if (!string.Equals(triggeredBy, "restart", StringComparison.OrdinalIgnoreCase))
                 {
@@ -344,7 +354,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Parachute
                         ["Duration"] = state.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture),
                         ["Theme"] = theme.Name,
                         ["TriggeredBy"] = triggeredBy ?? "System",
-                        ["Game"] = "ParachuteDrop"
+                        ["Game"] = "ParachuteDrop",
+                        ["WinnersSummary"] = winnersSummary,
+                        ["winners_summary"] = winnersSummary,
+                        ["WinnerCount"] = winnerCount.ToString(CultureInfo.InvariantCulture),
+                        ["winner_count"] = winnerCount.ToString(CultureInfo.InvariantCulture)
                     };
 
                     var endEventArgs = new CommandEventArgs
@@ -786,6 +800,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Parachute
 
         public async Task ProcessCompletionAsync(PendingDropRecord record)
         {
+            if (record.IsWin || record.IsBullseye)
+            {
+                _sessionManager.ActiveSession?.RecordWin(record.DisplayName, record.Score);
+            }
+
             var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["User"] = record.DisplayName,

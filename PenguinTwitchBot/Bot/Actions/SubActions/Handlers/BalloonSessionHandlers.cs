@@ -1,13 +1,16 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using PenguinTwitchBot.Bot.Actions.Utilities;
+using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Commands.Games.Balloon;
 using PenguinTwitchBot.Bot.Queues;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class BalloonStartSessionHandler(IBalloonAscentService balloonAscentService) : SubActionHandlerBase<BalloonStartSessionType>
+    public class BalloonStartSessionHandler(
+        IBalloonAscentService balloonAscentService,
+        IGamePacingService? gamePacingService = null) : SubActionHandlerBase<BalloonStartSessionType>
     {
         public override SubActionTypes SupportedType => SubActionTypes.BalloonStartSession;
 
@@ -23,6 +26,16 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             var resolvedTheme = VariableReplacer.ReplaceVariables(sessionSubAction.ThemeOverrideId ?? "", variables).Trim();
             var triggeredBy = variables.TryGetValue("User", out var u) && !string.IsNullOrWhiteSpace(u) ? u : "SubAction";
+
+            if (gamePacingService != null)
+            {
+                var (allowed, reason) = await gamePacingService.CanStartTimedGameAsync("Balloon", triggeredBy);
+                if (!allowed)
+                {
+                    context?.LogMessage(subActionIndex, $"Skipped Balloon session: {reason}");
+                    return SubActionResult.Completed();
+                }
+            }
 
             context?.LogMessage(subActionIndex, $"Starting Balloon session for {durationSeconds?.ToString() ?? "default"}s");
             await balloonAscentService.StartSessionAsync(durationSeconds, resolvedTheme, triggeredBy);

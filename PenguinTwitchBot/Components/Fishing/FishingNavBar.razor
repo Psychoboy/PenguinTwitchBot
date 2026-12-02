@@ -1,10 +1,16 @@
 @using PenguinTwitchBot.Bot.Commands.Fishing
+@using PenguinTwitchBot.Bot.Features
 @using PenguinTwitchBot.Database.Bot.Models.Fishing
+@using PenguinTwitchBot.Services
 @using System.Security.Claims
 @inject IFishingService FishingService
 @inject IFishingInventoryService InventoryService
 @inject IFishingFrenzyService FrenzyService
+@inject IFishingCooldownService FishingCooldownService
+@inject IViewerGameActionService ViewerGameActionService
+@inject IFeatureRuntimeCoordinator FeatureRuntimeCoordinator
 @inject ISnackbar Snackbar
+@implements IDisposable
 
 <MudPaper Elevation="2" Class="pa-2 mb-2">
     <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Spacing="2">
@@ -63,6 +69,30 @@
 
             @if (isAuthenticated)
             {
+                @if (FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.Fishing) && fishingEnabled)
+                {
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Success"
+                               Size="Size.Small"
+                               StartIcon="@Icons.Material.Filled.Phishing"
+                               Disabled="@(isCasting || castCooldownRemaining > 0)"
+                               OnClick="CastLineAsync">
+                        @if (isCasting)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-1" />
+                            <span>Casting...</span>
+                        }
+                        else if (castCooldownRemaining > 0)
+                        {
+                            <span>Cast (@(castCooldownRemaining)s)</span>
+                        }
+                        else
+                        {
+                            <span>Cast Line</span>
+                        }
+                    </MudButton>
+                }
+
                 <MudChip T="string" Color="Color.Warning" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.AttachMoney">
                     @userGold.ToString("N0") g
                 </MudChip>
@@ -91,18 +121,30 @@
     [Parameter] public EventCallback OnDataChanged { get; set; }
 
     private bool isAuthenticated;
+    private bool fishingEnabled = true;
     private string? userId;
     private string? username;
     private int userGold;
     private int repairCost;
     private bool hasBrokenGear;
     private bool isRepairing;
+    private bool isCasting;
+    private int castCooldownRemaining;
+    private System.Threading.Timer? cooldownTimer;
     private int activeTournamentCount;
     private FishingFrenzyState? activeFrenzy;
 
     protected override async Task OnInitializedAsync()
     {
         await RefreshStatusAsync();
+        cooldownTimer = new System.Threading.Timer(_ => TickCooldown(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    private void TickCooldown()
+    {
+        if (castCooldownRemaining <= 0) return;
+        castCooldownRemaining = Math.Max(0, castCooldownRemaining - 1);
+        _ = InvokeAsync(StateHasChanged);
     }
 
     public async Task RefreshStatusAsync()
@@ -122,8 +164,11 @@
             var goldTask = FishingService.GetUserGold(userId);
             var settingsTask = FishingService.GetSettings();
             var equippedTask = InventoryService.GetUserEquippedItems(userId);
-            await Task.WhenAll(goldTask, settingsTask, equippedTask);
+            var cooldownTask = FishingCooldownService.GetStatusAsync(userId);
+            await Task.WhenAll(goldTask, settingsTask, equippedTask, cooldownTask);
 
+            fishingEnabled = settingsTask.Result?.Enabled == true;
+            castCooldownRemaining = cooldownTask.Result.RemainingSeconds;
             userGold = goldTask.Result?.TotalGold ?? 0;
             var multiplier = settingsTask.Result?.RepairCostMultiplier ?? 0.0;
             var equipped = equippedTask.Result;
@@ -135,6 +180,43 @@
                     .Sum(e => InventoryService.CalculateRepairCost(e.ShopItem!, e.CurrentDurability ?? e.ShopItem!.MaxDurability!.Value, multiplier))
                 : 0;
         }
+    }
+
+    private async Task CastLineAsync()
+    {
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(username) || isCasting) return;
+        isCasting = true;
+        try
+        {
+            var result = await ViewerGameActionService.CastFishingLineAsync(userId, username, username);
+            if (result.Success)
+            {
+                castCooldownRemaining = result.NextCooldownSeconds;
+                Snackbar.Add(result.Message, result.IsAccident ? Severity.Warning : Severity.Success);
+                await RefreshStatusAsync();
+                if (OnDataChanged.HasDelegate)
+                {
+                    await OnDataChanged.InvokeAsync();
+                }
+            }
+            else
+            {
+                if (result.OnCooldown && result.RemainingCooldownSeconds > 0)
+                {
+                    castCooldownRemaining = result.RemainingCooldownSeconds;
+                }
+                Snackbar.Add(result.Message, Severity.Info);
+            }
+        }
+        finally
+        {
+            isCasting = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        cooldownTimer?.Dispose();
     }
 
     private async Task QuickRepairAllAsync()

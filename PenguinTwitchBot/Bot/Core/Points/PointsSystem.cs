@@ -11,6 +11,7 @@ using PenguinTwitchBot.Database.Repository;
 using LinqToDB.Internal.SqlQuery;
 using System.Collections.Concurrent;
 using PenguinTwitchBot.Helpers;
+using PenguinTwitchBot.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace PenguinTwitchBot.Bot.Core.Points
@@ -22,7 +23,8 @@ namespace PenguinTwitchBot.Bot.Core.Points
         IGameSettingsService gameSettingsService,
         IServiceBackbone serviceBackbone,
         Application.Notifications.IPenguinDispatcher dispatcher,
-        ICommandHandler commandHandler
+        ICommandHandler commandHandler,
+        IChatNoiseSettingsService? chatNoiseSettings = null
 
         ) : BaseCommandService(serviceBackbone, commandHandler, "PointsSystem", dispatcher), IPointsSystem, IHostedService
     {
@@ -754,8 +756,14 @@ namespace PenguinTwitchBot.Bot.Core.Points
                             var userId = await viewerFeature.GetViewerId(e.TargetUser);
                             if (userId == null) return;
                             await AddPointsByUsername(e.TargetUser, pointCommand.PointType.GetId(), amount);
-                            var userPoints = await GetUserPointsByUsername(e.TargetUser, pointCommand.PointType.GetId());    
-                            await SendChatMessage(e.TargetUser, $"Gave you {amount:N0} {pointCommand.PointType.Name}, you now have {userPoints.Points:N0} {pointCommand.PointType.Name}");
+                            var userPoints = await GetUserPointsByUsername(e.TargetUser, pointCommand.PointType.GetId());
+                            var suppressAutomated = e.IsFromAction &&
+                                chatNoiseSettings != null &&
+                                await chatNoiseSettings.GetSuppressAutomatedPointAddChatMessagesAsync();
+                            if (!suppressAutomated)
+                            {
+                                await SendChatMessage(e.TargetUser, $"Gave you {amount:N0} {pointCommand.PointType.Name}, you now have {userPoints.Points:N0} {pointCommand.PointType.Name}");
+                            }
                             
                             logger.LogDebug("Added {amount} {pointType} to {username}", amount, pointCommand.PointType.Name, e.TargetUser);
 

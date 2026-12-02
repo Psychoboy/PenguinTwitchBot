@@ -17,8 +17,18 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
         public object? CustomData { get; init; }
     }
 
+    public sealed class RoundWinnerEntry
+    {
+        public string DisplayName { get; init; } = string.Empty;
+        public double TotalScore { get; set; }
+        public int WinCount { get; set; }
+    }
+
     public sealed class DropGameSessionState
     {
+        private readonly object _winnerLock = new();
+        private readonly Dictionary<string, RoundWinnerEntry> _winners = new(StringComparer.OrdinalIgnoreCase);
+
         public DateTime StartedAtUtc { get; init; }
         public DateTime EndsAtUtc { get; set; }
         public int TotalDurationSeconds { get; set; }
@@ -31,6 +41,76 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
         public double? BullseyeHalfWidth { get; set; }
         public CancellationTokenSource Cts { get; } = new();
         public Timer? ExpiryTimer { get; set; }
+
+        public int WinnerCount
+        {
+            get
+            {
+                lock (_winnerLock)
+                {
+                    return _winners.Count;
+                }
+            }
+        }
+
+        public void RecordWin(string displayName, double score)
+        {
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                return;
+            }
+
+            var trimmed = displayName.Trim();
+            lock (_winnerLock)
+            {
+                if (_winners.TryGetValue(trimmed, out var existing))
+                {
+                    existing.TotalScore += score;
+                    existing.WinCount++;
+                }
+                else
+                {
+                    _winners[trimmed] = new RoundWinnerEntry
+                    {
+                        DisplayName = trimmed,
+                        TotalScore = score,
+                        WinCount = 1
+                    };
+                }
+            }
+        }
+
+        public string FormatWinnersSummary(int maxListed = 5)
+        {
+            List<RoundWinnerEntry> ordered;
+            lock (_winnerLock)
+            {
+                if (_winners.Count == 0)
+                {
+                    return "No winners this round";
+                }
+
+                ordered = _winners.Values
+                    .OrderByDescending(x => x.TotalScore)
+                    .ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+
+            var take = Math.Max(1, maxListed);
+            var shown = ordered.Take(take).Select(w =>
+                w.TotalScore > 0
+                    ? $"{w.DisplayName} ({Math.Round(w.TotalScore):N0})"
+                    : w.DisplayName);
+
+            var summary = string.Join(", ", shown);
+            var remaining = ordered.Count - take;
+            if (remaining > 0)
+            {
+                summary += $" +{remaining} more";
+            }
+
+            return summary;
+        }
     }
 
     public sealed class DropGameSessionManager : IDisposable

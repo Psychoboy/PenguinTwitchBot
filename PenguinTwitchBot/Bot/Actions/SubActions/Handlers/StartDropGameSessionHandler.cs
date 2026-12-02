@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using PenguinTwitchBot.Bot.Actions.Utilities;
 using PenguinTwitchBot.Bot.Commands.Games;
+using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Commands.Games.Balloon;
 using PenguinTwitchBot.Bot.Commands.Games.Curling;
 using PenguinTwitchBot.Bot.Commands.Games.Golf;
@@ -19,7 +20,8 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         IBalloonAscentService? balloonAscentService = null,
         ICurlingGameService? curlingGameService = null,
         IGolfGameService? golfGameService = null,
-        IRacingGameService? racingGameService = null) : SubActionHandlerBase<StartDropGameSessionType>
+        IRacingGameService? racingGameService = null,
+        IGamePacingService? gamePacingService = null) : SubActionHandlerBase<StartDropGameSessionType>
     {
         public override SubActionTypes SupportedType => SubActionTypes.StartDropGameSession;
 
@@ -67,6 +69,16 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             var resolvedTheme = VariableReplacer.ReplaceVariables(sessionSubAction.ThemeOverrideId ?? "", variables).Trim();
             var triggeredBy = variables.TryGetValue("User", out var u) && !string.IsNullOrWhiteSpace(u) ? u : "SubAction";
+
+            if (gamePacingService != null)
+            {
+                var (allowed, reason) = await gamePacingService.CanStartTimedGameAsync(gameType.ToString(), triggeredBy);
+                if (!allowed)
+                {
+                    context?.LogMessage(subActionIndex, $"Skipped {gameType} session: {reason}");
+                    return SubActionResult.Completed();
+                }
+            }
 
             context?.LogMessage(subActionIndex, $"Starting {gameType} session for {durationSeconds?.ToString() ?? "default"}s");
             if (gameType == DropGameType.Plinko)

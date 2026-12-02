@@ -3,13 +3,15 @@ using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Models.Commands;
 using PenguinTwitchBot.Database.Bot.Models.Commands;
 using PenguinTwitchBot.Extensions;
+using PenguinTwitchBot.Services;
 using System.Collections.Concurrent;
 namespace PenguinTwitchBot.Bot.Commands
 {
     public class CommandHandler(
         ILogger<CommandHandler> logger,
         IServiceScopeFactory scopeFactory,
-        IKnownBots knownBots) : ICommandHandler
+        IKnownBots knownBots,
+        IChatNoiseSettingsService? chatNoiseSettings = null) : ICommandHandler
     {
         readonly ConcurrentDictionary<string, Command> Commands = new();
 
@@ -222,6 +224,11 @@ namespace PenguinTwitchBot.Bot.Commands
         {
             if (!await IsCoolDownExpired(user, command))
             {
+                if (chatNoiseSettings != null && await chatNoiseSettings.GetSuppressCooldownChatMessagesAsync())
+                {
+                    return false;
+                }
+
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var serviceBackbone = scope.ServiceProvider.GetRequiredService<Core.IServiceBackbone>();
                 await serviceBackbone.SendChatMessage(displayName, string.Format("!{0} is still on cooldown {1}", command, await CooldownLeft(user, command)));
@@ -235,6 +242,11 @@ namespace PenguinTwitchBot.Bot.Commands
         {
             if (!await IsCoolDownExpired(user, command.CommandName))
             {
+                if (chatNoiseSettings != null && await chatNoiseSettings.GetSuppressCooldownChatMessagesAsync())
+                {
+                    return false;
+                }
+
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var serviceBackbone = scope.ServiceProvider.GetRequiredService<Core.IServiceBackbone>();
                 if (command is DefaultCommand commandProperties)
@@ -255,6 +267,11 @@ namespace PenguinTwitchBot.Bot.Commands
         {
             if (!await IsCoolDownExpired(user, command))
             {
+                if (chatNoiseSettings != null && await chatNoiseSettings.GetSuppressCooldownChatMessagesAsync())
+                {
+                    return false;
+                }
+
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var serviceBackbone = scope.ServiceProvider.GetRequiredService<Core.IServiceBackbone>();
 

@@ -514,6 +514,8 @@ namespace PenguinTwitchBot.CustomMiddleware
             services.AddSingleton<IFishingOverlayDisplaySettingsService, FishingOverlayDisplaySettingsService>();
             services.AddSingleton<FishingChatCommands>();
             services.AddHostedService(sp => sp.GetRequiredService<FishingChatCommands>());
+            services.AddSingleton<PenguinTwitchBot.Bot.Commands.Moderation.ChatPacingCommands>();
+            services.AddHostedService(sp => sp.GetRequiredService<PenguinTwitchBot.Bot.Commands.Moderation.ChatPacingCommands>());
 
             services.AddRuntimeFeatureRegistration<IFishingService>(
                 FeatureKeys.Fishing,

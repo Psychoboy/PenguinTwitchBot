@@ -1,0 +1,408 @@
+@using System.Security.Claims
+@using PenguinTwitchBot.Services
+@inject IViewerGameActionService ViewerGameActionService
+@inject ISnackbar Snackbar
+@implements IDisposable
+
+<MudPaper Elevation="@(Compact ? 3 : 2)" Class="@(Compact ? "pa-4" : "pa-4")">
+    <MudStack Spacing="3">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                <MudIcon Icon="@Icons.Material.Filled.SportsEsports" Color="Color.Primary" />
+                <div>
+                    <MudText Typo="@(Compact ? Typo.h6 : Typo.h5)">@(string.IsNullOrWhiteSpace(Title) ? "Live Stream Games" : Title)</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                        Play without flooding Twitch chat. Shares the same cooldowns &amp; entry limits as chat commands.
+                    </MudText>
+                </div>
+            </MudStack>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                @if (Compact)
+                {
+                    <MudButton Href="/play" Variant="Variant.Text" Size="Size.Small" EndIcon="@Icons.Material.Filled.OpenInNew">
+                        Open Full Page
+                    </MudButton>
+                }
+                <MudIconButton Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" OnClick="RefreshAsync" aria-label="Refresh" />
+            </MudStack>
+        </MudStack>
+
+        @if (!isAuthenticated)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true">
+                Log in with Twitch to cast your fishing line, join active minigames, enter raffles, or vote in Starship Expedition.
+            </MudAlert>
+        }
+
+        @if (snapshot == null)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        }
+        else if (!snapshot.AnyInteractiveFeatureEnabled)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true">No interactive stream games are currently enabled.</MudAlert>
+        }
+        else
+        {
+            <MudGrid Spacing="2">
+                @* ---- Fishing Cast Card ---- *@
+                @if (snapshot.FishingEnabled)
+                {
+                    <MudItem xs="12" md="@(Compact ? 12 : 6)">
+                        <MudPaper Outlined="true" Class="pa-3" Style="height: 100%;">
+                            <MudStack Spacing="2">
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                        <MudIcon Icon="@Icons.Material.Filled.Phishing" Color="Color.Info" />
+                                        <MudText Typo="Typo.subtitle1"><b>Fishing</b></MudText>
+                                    </MudStack>
+                                    @if (snapshot.FishingCooldown?.IsTournamentActive == true)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined">Tournament Active</MudChip>
+                                    }
+                                </MudStack>
+
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+                                    <MudButton Variant="Variant.Filled"
+                                               Color="Color.Success"
+                                               StartIcon="@Icons.Material.Filled.Phishing"
+                                               Disabled="@(!isAuthenticated || isCasting || fishingCooldownRemaining > 0)"
+                                               OnClick="CastLineAsync">
+                                        @if (isCasting)
+                                        {
+                                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                                            <span>Casting...</span>
+                                        }
+                                        else if (fishingCooldownRemaining > 0)
+                                        {
+                                            <span>Cooldown (@(fishingCooldownRemaining)s)</span>
+                                        }
+                                        else
+                                        {
+                                            <span>Cast Line</span>
+                                        }
+                                    </MudButton>
+                                    <MudButton Href="/fishing/tournaments" Variant="Variant.Text" Size="Size.Small">Tournaments</MudButton>
+                                    <MudButton Href="/fishing/inventory" Variant="Variant.Text" Size="Size.Small">Inventory</MudButton>
+                                </MudStack>
+
+                                @if (!string.IsNullOrWhiteSpace(lastFishMessage))
+                                {
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@lastFishMessage</MudText>
+                                }
+                            </MudStack>
+                        </MudPaper>
+                    </MudItem>
+                }
+
+                @* ---- Active Starship Expedition Card ---- *@
+                @if (snapshot.DropGamesEnabled && snapshot.Starship is { IsActive: true } ship)
+                {
+                    <MudItem xs="12" md="@(Compact ? 12 : 6)">
+                        <MudPaper Outlined="true" Class="pa-3" Style="height: 100%;">
+                            <MudStack Spacing="2">
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                        <MudIcon Icon="@Icons.Material.Filled.RocketLaunch" Color="Color.Secondary" />
+                                        <MudText Typo="Typo.subtitle1"><b>Starship Expedition</b></MudText>
+                                    </MudStack>
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Outlined">
+                                        Leg @ship.CurrentLeg/@ship.LegCount • @ship.CrewCount Crew
+                                    </MudChip>
+                                </MudStack>
+
+                                @if (ship.CanBoard && !ship.HasJoined)
+                                {
+                                    <MudButton Variant="Variant.Filled"
+                                               Color="Color.Secondary"
+                                               StartIcon="@Icons.Material.Filled.PersonAdd"
+                                               Disabled="@(!isAuthenticated || isBusy)"
+                                               OnClick="JoinStarshipAsync">
+                                        Join Crew @(ship.BoardingRemainingSeconds > 0 ? $"({ship.BoardingRemainingSeconds}s)" : "")
+                                    </MudButton>
+                                }
+                                else if (ship.HasJoined)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Text">Aboard Crew ✓</MudChip>
+                                }
+
+                                @if (ship.HasActiveVote)
+                                {
+                                    <MudAlert Severity="Severity.Info" Dense="true">
+                                        <b>@ship.EventTitle</b> (@(ship.VoteRemainingSeconds)s left)
+                                        @if (!string.IsNullOrWhiteSpace(ship.EventDescription))
+                                        {
+                                            <div>@ship.EventDescription</div>
+                                        }
+                                    </MudAlert>
+
+                                    @if (ship.HasPendingRisk && !string.IsNullOrWhiteSpace(ship.PendingRiskChoiceId))
+                                    {
+                                        <MudButton Variant="Variant.Filled"
+                                                   Color="Color.Warning"
+                                                   Disabled="@(!isAuthenticated || isBusy)"
+                                                   OnClick="@(() => VoteStarshipAsync(ship.PendingRiskChoiceId!, confirmRisk: true))">
+                                            Confirm Risky Choice @ship.PendingRiskChoiceId (up to @(ship.MaximumRiskLoss?.ToString("N0")) @ship.RiskPointTypeName)
+                                        </MudButton>
+                                    }
+
+                                    <MudStack Spacing="1">
+                                        @foreach (var choice in ship.Choices)
+                                        {
+                                            var isSelected = string.Equals(ship.VotedChoiceId, choice.ChoiceId, StringComparison.OrdinalIgnoreCase);
+                                            <MudButton Variant="@(isSelected ? Variant.Filled : Variant.Outlined)"
+                                                       Color="@(choice.IsRisky ? Color.Warning : Color.Primary)"
+                                                       Size="Size.Small"
+                                                       FullWidth="true"
+                                                       Style="justify-content: space-between;"
+                                                       Disabled="@(!isAuthenticated || isBusy)"
+                                                       OnClick="@(() => VoteStarshipAsync(choice.ChoiceId, confirmRisk: false))">
+                                                <span>
+                                                    <b>[@choice.ChoiceId]</b> @choice.Label @(choice.IsRisky ? "⚠️" : "")
+                                                </span>
+                                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@choice.VoteCount</MudChip>
+                                            </MudButton>
+                                        }
+                                    </MudStack>
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                        Status: @ship.Status. Voting buttons will appear here automatically when an event opens.
+                                    </MudText>
+                                }
+                            </MudStack>
+                        </MudPaper>
+                    </MudItem>
+                }
+
+                @* ---- Active Timed Overlay Minigames ---- *@
+                @if (snapshot.DropGamesEnabled)
+                {
+                    @foreach (var game in snapshot.ActiveDropGames)
+                    {
+                        <MudItem xs="12" md="@(Compact ? 12 : 6)">
+                            <MudPaper Outlined="true" Class="pa-3" Style="border-color: var(--mud-palette-success);">
+                                <MudStack Spacing="2">
+                                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                        <MudText Typo="Typo.subtitle1"><b>@game.DisplayName</b></MudText>
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled">
+                                            OPEN • @(game.RemainingSeconds)s
+                                        </MudChip>
+                                    </MudStack>
+                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                        @if (game.SupportsEmoteInput || game.SupportsPowerInput)
+                                        {
+                                            <MudTextField T="string"
+                                                          Margin="Margin.Dense"
+                                                          Variant="Variant.Outlined"
+                                                          Placeholder="@(game.SupportsPowerInput ? "Power 1-100 (optional)" : "Emote (optional)")"
+                                                          Value="@GetGameInput(game.GameType)"
+                                                          ValueChanged="@(v => gameInputs[game.GameType] = v)" />
+                                        }
+                                        <MudButton Variant="Variant.Filled"
+                                                   Color="Color.Primary"
+                                                   Disabled="@(!isAuthenticated || isBusy)"
+                                                   OnClick="@(() => JoinDropGameAsync(game.GameType))">
+                                            Join (@game.CommandHint)
+                                        </MudButton>
+                                    </MudStack>
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@game.TotalEntries entries so far</MudText>
+                                </MudStack>
+                            </MudPaper>
+                        </MudItem>
+                    }
+                }
+
+                @* ---- Active Chat Raffles (Waffle / Pancake / etc.) ---- *@
+                @foreach (var raffle in snapshot.ActiveRaffles)
+                {
+                    <MudItem xs="12" md="@(Compact ? 12 : 6)">
+                        <MudPaper Outlined="true" Class="pa-3" Style="border-color: var(--mud-palette-warning);">
+                            <MudStack Spacing="2">
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                    <MudText Typo="Typo.subtitle1"><b>@raffle.RaffleName</b></MudText>
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">
+                                        @raffle.TotalAward.ToString("N0") @raffle.PointTypeName • @raffle.WinnerCount winner(s)
+                                    </MudChip>
+                                </MudStack>
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@raffle.EntryCount entered</MudText>
+                                    @if (raffle.HasUserEntered)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled">Entered ✓</MudChip>
+                                    }
+                                    else
+                                    {
+                                        <MudButton Variant="Variant.Filled"
+                                                   Color="Color.Warning"
+                                                   Disabled="@(!isAuthenticated || isBusy)"
+                                                   OnClick="@(() => EnterRaffleAsync(raffle.RaffleKey))">
+                                            Enter Raffle
+                                        </MudButton>
+                                    }
+                                </MudStack>
+                            </MudStack>
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+
+            @if (snapshot.ActiveDropGames.Count == 0 && snapshot.ActiveRaffles.Count == 0 && snapshot.Starship == null)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    No timed minigames, raffles, or Starship events are open right now. This panel updates automatically when one starts.
+                </MudText>
+            }
+        }
+    </MudStack>
+</MudPaper>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public string? Title { get; set; }
+
+    private LiveGamesSnapshot? snapshot;
+    private bool isAuthenticated;
+    private string? userId;
+    private string? username;
+    private bool isCasting;
+    private bool isBusy;
+    private int fishingCooldownRemaining;
+    private string? lastFishMessage;
+    private readonly Dictionary<string, string> gameInputs = new(StringComparer.OrdinalIgnoreCase);
+    private System.Threading.Timer? pollTimer;
+    private int isPolling;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ResolveUserAsync();
+        await RefreshAsync();
+        pollTimer = new System.Threading.Timer(_ => _ = PollAsync(), null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+    }
+
+    private async Task ResolveUserAsync()
+    {
+        var user = AuthenticationStateTask is not null ? (await AuthenticationStateTask).User : new ClaimsPrincipal();
+        isAuthenticated = user.Identity?.IsAuthenticated == true;
+        userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        username = user.Identity?.Name;
+    }
+
+    private async Task PollAsync()
+    {
+        if (Interlocked.Exchange(ref isPolling, 1) == 1) return;
+        try
+        {
+            await RefreshAsync();
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+            // Ignore errors after circuit disposal
+        }
+        finally
+        {
+            Interlocked.Exchange(ref isPolling, 0);
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        snapshot = await ViewerGameActionService.GetLiveGamesSnapshotAsync(userId, username);
+        fishingCooldownRemaining = snapshot.FishingCooldown?.RemainingSeconds ?? 0;
+    }
+
+    private string GetGameInput(string gameType) =>
+        gameInputs.TryGetValue(gameType, out var value) ? value : string.Empty;
+
+    private async Task CastLineAsync()
+    {
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(username) || isCasting) return;
+        isCasting = true;
+        try
+        {
+            var result = await ViewerGameActionService.CastFishingLineAsync(userId, username, username);
+            lastFishMessage = result.Message;
+            fishingCooldownRemaining = result.Success ? result.NextCooldownSeconds : result.RemainingCooldownSeconds;
+            Snackbar.Add(result.Message, result.Success ? (result.IsAccident ? Severity.Warning : Severity.Success) : Severity.Info);
+            await RefreshAsync();
+        }
+        finally
+        {
+            isCasting = false;
+        }
+    }
+
+    private async Task JoinDropGameAsync(string gameType)
+    {
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(username) || isBusy) return;
+        isBusy = true;
+        try
+        {
+            var result = await ViewerGameActionService.JoinDropGameAsync(gameType, userId, username, username, GetGameInput(gameType));
+            Snackbar.Add(result.Message, result.Success ? Severity.Success : Severity.Info);
+            await RefreshAsync();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task EnterRaffleAsync(string raffleKey)
+    {
+        if (string.IsNullOrWhiteSpace(username) || isBusy) return;
+        isBusy = true;
+        try
+        {
+            var result = await ViewerGameActionService.EnterRaffleAsync(raffleKey, username);
+            Snackbar.Add(result.Message, result.Success ? Severity.Success : Severity.Info);
+            await RefreshAsync();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task JoinStarshipAsync()
+    {
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(username) || isBusy) return;
+        isBusy = true;
+        try
+        {
+            var result = await ViewerGameActionService.JoinStarshipAsync(userId, username, username);
+            Snackbar.Add(result.Message, result.Success ? Severity.Success : Severity.Info);
+            await RefreshAsync();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task VoteStarshipAsync(string choiceId, bool confirmRisk)
+    {
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(username) || isBusy) return;
+        isBusy = true;
+        try
+        {
+            var result = await ViewerGameActionService.VoteStarshipAsync(userId, username, username, choiceId, confirmRisk);
+            Snackbar.Add(result.Message, result.Success ? (result.RequiresRiskConfirmation ? Severity.Warning : Severity.Success) : Severity.Info);
+            await RefreshAsync();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        pollTimer?.Dispose();
+    }
+}

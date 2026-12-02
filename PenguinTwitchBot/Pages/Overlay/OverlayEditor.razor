@@ -676,10 +676,17 @@
                              ValueChanged="@(v => { _chatSettings.HideCommands = v; SaveChatSettings(); })" />
 
                 <MudTextField Label="Ignored users"
-                              Margin="Margin.Dense" Variant="Variant.Outlined" Class="mb-2"
+                              Margin="Margin.Dense" Variant="Variant.Outlined" Class="mb-1"
                               HelperText="Comma-separated login names to hide"
                               Value="_chatSettings.IgnoredUsers"
                               ValueChanged="@((string v) => { _chatSettings.IgnoredUsers = v; SaveChatSettings(); })" />
+                <MudButton Size="Size.Small"
+                           Variant="Variant.Text"
+                           StartIcon="@Icons.Material.Filled.SmartToy"
+                           Class="mb-2"
+                           OnClick="AddCommonBotsToIgnoredUsers">
+                    Add common bots (TangiaBot, Nightbot, etc.)
+                </MudButton>
 
             }
 
@@ -2059,6 +2066,22 @@ if (dict != null && dict.TryGetValue("alertChannel", out var channel) && !string
     {
         if (_selected != null && _chatSettings != null)
             _selected.CustomSettings = JsonSerializer.Serialize(_chatSettings, _chatJsonOptions);
+    }
+
+    private void AddCommonBotsToIgnoredUsers()
+    {
+        if (_chatSettings == null) return;
+        var existing = (_chatSettings.IgnoredUsers ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var bot in new[] { "tangiabot", "super_waffle_bot", "streamelements", "nightbot", "moobot", "fossabot", "sery_bot", "soundalerts" })
+        {
+            existing.Add(bot);
+        }
+
+        _chatSettings.IgnoredUsers = string.Join(", ", existing.OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+        SaveChatSettings();
     }
 
     private void LoadAlertChannel()

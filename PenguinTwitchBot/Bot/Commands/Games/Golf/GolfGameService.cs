@@ -28,7 +28,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
         IDropRegistry dropRegistry,
         ILogger<GolfGameService> logger,
         IChatColorService? chatColorService = null,
-        MediaUploadService? mediaUploadService = null)
+        MediaUploadService? mediaUploadService = null,
+        IGamePacingService? gamePacingService = null)
         : BaseCommandService(serviceBackbone, commandHandler, "Golf", dispatcher), IHostedService, IGolfGameService
     {
         private readonly IChatColorService _chatColorService = chatColorService ?? new ChatColorService();
@@ -381,6 +382,9 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                     isOtherGameActive: false,
                     activeGames: activeGames);
 
+                var winnersSummary = session.FormatWinnersSummary();
+                var winnerCount = session.WinnerCount;
+
                 if (!string.Equals(triggeredBy, "restart", StringComparison.OrdinalIgnoreCase))
                 {
                     if (gSettings.AnnounceSessionStatusInChat)
@@ -390,11 +394,18 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                         {
                             var msg = template
                                 .Replace("{count}", dto.TotalDrops.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
-                                .Replace("{duration}", dto.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase);
+                                .Replace("{duration}", dto.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
+                                .Replace("{winners_summary}", winnersSummary, StringComparison.OrdinalIgnoreCase)
+                                .Replace("{winner_count}", winnerCount.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase);
 
                             await ServiceBackbone.SendChatMessage(msg);
                         }
                     }
+                }
+
+                if (!string.Equals(triggeredBy, "restart", StringComparison.OrdinalIgnoreCase))
+                {
+                    gamePacingService?.NotifyGameEnded("Golf");
                 }
 
                 var endVariables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -403,7 +414,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                     ["TotalDrops"] = dto.TotalDrops.ToString(CultureInfo.InvariantCulture),
                     ["total_drops"] = dto.TotalDrops.ToString(CultureInfo.InvariantCulture),
                     ["Duration"] = dto.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture),
-                    ["Game"] = "Golf"
+                    ["Game"] = "Golf",
+                    ["WinnersSummary"] = winnersSummary,
+                    ["winners_summary"] = winnersSummary,
+                    ["WinnerCount"] = winnerCount.ToString(CultureInfo.InvariantCulture),
+                    ["winner_count"] = winnerCount.ToString(CultureInfo.InvariantCulture)
                 };
 
                 var endEventArgs = new CommandEventArgs
@@ -841,6 +856,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
 
                 if (record.IsWin)
                 {
+                    _sessionManager.ActiveSession?.RecordWin(record.DisplayName, record.Score);
                     await defaultCommandTriggerService.TriggerDefaultCommandEventAsync("golf", DefaultCommandEventTypes.GolfWin, record.EventArgs, actionVars);
                 }
                 else
