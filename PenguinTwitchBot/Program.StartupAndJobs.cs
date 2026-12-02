@@ -118,7 +118,8 @@ internal partial class Program
             [IScheduledJobSettingsService.PostScheduleJobName] = "0 0 9 ? * MON",
             [IScheduledJobSettingsService.UpdatePostedScheduleJobName] = "0 0 10 * * ?",
             [IScheduledJobSettingsService.ValidationSanityCheckJobName] = "0 0 5 * * ?",
-            [IScheduledJobSettingsService.RefreshEmoteCacheJobName] = "0 0 3 * * ?"
+            [IScheduledJobSettingsService.RefreshEmoteCacheJobName] = "0 0 3 * * ?",
+            [IScheduledJobSettingsService.SyncSubscribersJobName] = "0 0 4 * * ?"
         };
 
         foreach (var kvp in defaultCronByJob)
@@ -145,6 +146,21 @@ internal partial class Program
             await scheduler.ScheduleJob(TriggerBuilder.Create()
                 .WithIdentity(startupTriggerKey)
                 .ForJob(emoteJobKey)
+                .StartAt(DateTimeOffset.UtcNow.AddSeconds(15))
+                .Build());
+        }
+
+        // Sync subscribers shortly after startup so local state matches Twitch even if changes occurred while offline.
+        var syncSubscribersJobKey = new JobKey(IScheduledJobSettingsService.SyncSubscribersJobName);
+        var syncSubscribersStartupTriggerKey = new TriggerKey($"{IScheduledJobSettingsService.SyncSubscribersJobName}-Startup");
+        await scheduler.UnscheduleJob(syncSubscribersStartupTriggerKey);
+        if (await settings.GetJobEnabledAsync(IScheduledJobSettingsService.SyncSubscribersJobName, true) &&
+            await settings.GetRunOnStartupAsync(IScheduledJobSettingsService.SyncSubscribersJobName, true))
+        {
+            await scheduler.ScheduleJob(TriggerBuilder.Create()
+                .WithIdentity(syncSubscribersStartupTriggerKey)
+                .ForJob(syncSubscribersJobKey)
+                .UsingJobData(PenguinTwitchBot.Bot.ScheduledJobs.SyncSubscribersJob.ForceSyncDataKey, true)
                 .StartAt(DateTimeOffset.UtcNow.AddSeconds(15))
                 .Build());
         }

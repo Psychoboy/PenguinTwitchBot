@@ -360,6 +360,15 @@
                                         <td><MudTextField @bind-Value="_refreshEmoteCacheCron" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" /></td>
                                         <td><MudText Color="Color.Secondary">-</MudText></td>
                                     </tr>
+                                    <tr>
+                                        <td>
+                                            <b>Sync Subscribers</b>
+                                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">Scheduled runs only sync if a disconnect occurred since the last sync.</MudText>
+                                        </td>
+                                        <td><MudSwitch @bind-Value="_syncSubscribersEnabled" Color="Color.Primary" /></td>
+                                        <td><MudTextField @bind-Value="_syncSubscribersCron" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" /></td>
+                                        <td><MudSwitch @bind-Value="_syncSubscribersRunOnStartup" Color="Color.Primary" /></td>
+                                    </tr>
                                 </tbody>
                             </MudSimpleTable>
 
@@ -390,6 +399,7 @@
                                                 <MudSelectItem Value="@IScheduledJobSettingsService.UpdatePostedScheduleJobName">Update Posted Schedule</MudSelectItem>
                                                 <MudSelectItem Value="@IScheduledJobSettingsService.ValidationSanityCheckJobName">Validation Sanity Check</MudSelectItem>
                                                 <MudSelectItem Value="@IScheduledJobSettingsService.RefreshEmoteCacheJobName">Refresh Emote Cache</MudSelectItem>
+                                                <MudSelectItem Value="@IScheduledJobSettingsService.SyncSubscribersJobName">Sync Subscribers</MudSelectItem>
                                             </MudSelect>
                                         </MudItem>
                                         <MudItem xs="12" md="6">
@@ -535,6 +545,9 @@
     private string _validationSanityCheckCron = DefaultValidationSanityCheckCron;
     private bool _refreshEmoteCacheEnabled = true;
     private string _refreshEmoteCacheCron = DefaultRefreshEmoteCacheCron;
+    private bool _syncSubscribersEnabled = true;
+    private string _syncSubscribersCron = DefaultSyncSubscribersCron;
+    private bool _syncSubscribersRunOnStartup = true;
     private bool _emoteRefreshInProgress;
 
     private int _ttsCleanupMaxAgeHours = 1;
@@ -553,6 +566,7 @@
     private const string DefaultUpdatePostedScheduleCron = "0 0 10 * * ?";
     private const string DefaultValidationSanityCheckCron = "0 0 5 * * ?";
     private const string DefaultRefreshEmoteCacheCron = "0 0 3 * * ?";
+    private const string DefaultSyncSubscribersCron = "0 0 4 * * ?";
 
     private const string CronBuilderPatternEveryNMinutes = "every-n-minutes";
     private const string CronBuilderPatternHourly = "hourly";
@@ -662,6 +676,10 @@
         _refreshEmoteCacheEnabled = await ScheduledJobSettings.GetJobEnabledAsync(IScheduledJobSettingsService.RefreshEmoteCacheJobName, true);
         _refreshEmoteCacheCron = await ScheduledJobSettings.GetJobCronAsync(IScheduledJobSettingsService.RefreshEmoteCacheJobName, DefaultRefreshEmoteCacheCron);
 
+        _syncSubscribersEnabled = await ScheduledJobSettings.GetJobEnabledAsync(IScheduledJobSettingsService.SyncSubscribersJobName, true);
+        _syncSubscribersCron = await ScheduledJobSettings.GetJobCronAsync(IScheduledJobSettingsService.SyncSubscribersJobName, DefaultSyncSubscribersCron);
+        _syncSubscribersRunOnStartup = await ScheduledJobSettings.GetRunOnStartupAsync(IScheduledJobSettingsService.SyncSubscribersJobName, true);
+
         _ttsCleanupMaxAgeHours = await ScheduledJobSettings.GetTtsCleanupMaxAgeHoursAsync(1);
         _clipsCleanupMaxAgeDays = await ScheduledJobSettings.GetClipsCleanupMaxAgeDaysAsync(30);
         _ipLogMonthsToKeep = await IpLogRetentionSettings.GetIpLogMonthsToKeepAsync(6);
@@ -685,6 +703,7 @@
             _updatePostedScheduleCron = _updatePostedScheduleCron.Trim();
             _validationSanityCheckCron = _validationSanityCheckCron.Trim();
             _refreshEmoteCacheCron = _refreshEmoteCacheCron.Trim();
+            _syncSubscribersCron = _syncSubscribersCron.Trim();
 
             if (!ValidateCronSetting("Trigger Backup", _backupCron) ||
                 !ValidateCronSetting("Cleanup Clips", _cleanupClipsCron) ||
@@ -696,7 +715,8 @@
                 !ValidateCronSetting("Post Schedule", _postScheduleCron) ||
                 !ValidateCronSetting("Update Posted Schedule", _updatePostedScheduleCron) ||
                 !ValidateCronSetting("Validation Sanity Check", _validationSanityCheckCron) ||
-                !ValidateCronSetting("Refresh Emote Cache", _refreshEmoteCacheCron))
+                !ValidateCronSetting("Refresh Emote Cache", _refreshEmoteCacheCron) ||
+                !ValidateCronSetting("Sync Subscribers", _syncSubscribersCron))
             {
                 return;
             }
@@ -738,6 +758,10 @@
 
             await ScheduledJobSettings.SetJobEnabledAsync(IScheduledJobSettingsService.RefreshEmoteCacheJobName, _refreshEmoteCacheEnabled);
             await ScheduledJobSettings.SetJobCronAsync(IScheduledJobSettingsService.RefreshEmoteCacheJobName, _refreshEmoteCacheCron);
+
+            await ScheduledJobSettings.SetJobEnabledAsync(IScheduledJobSettingsService.SyncSubscribersJobName, _syncSubscribersEnabled);
+            await ScheduledJobSettings.SetJobCronAsync(IScheduledJobSettingsService.SyncSubscribersJobName, _syncSubscribersCron);
+            await ScheduledJobSettings.SetRunOnStartupAsync(IScheduledJobSettingsService.SyncSubscribersJobName, _syncSubscribersRunOnStartup);
 
             Snackbar.Add("Scheduled job settings saved successfully. Restart the bot to apply changes.", Severity.Success);
         }
@@ -875,6 +899,7 @@
             IScheduledJobSettingsService.UpdatePostedScheduleJobName => _updatePostedScheduleCron,
             IScheduledJobSettingsService.ValidationSanityCheckJobName => _validationSanityCheckCron,
             IScheduledJobSettingsService.RefreshEmoteCacheJobName => _refreshEmoteCacheCron,
+            IScheduledJobSettingsService.SyncSubscribersJobName => _syncSubscribersCron,
             _ => DefaultCleanupChatLogsCron
         };
     }
@@ -1028,6 +1053,9 @@
                 break;
             case IScheduledJobSettingsService.RefreshEmoteCacheJobName:
                 _refreshEmoteCacheCron = generatedCron;
+                break;
+            case IScheduledJobSettingsService.SyncSubscribersJobName:
+                _syncSubscribersCron = generatedCron;
                 break;
             default:
                 Snackbar.Add("Please choose a target job.", Severity.Warning);

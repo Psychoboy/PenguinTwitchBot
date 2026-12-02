@@ -58,7 +58,11 @@ namespace PenguinTwitchBot.Bot.Core
     {
         bool IsSyncInProgress { get; }
         SubscriberSyncResult? LastSyncResult { get; }
+        DateTime? LastDisconnectUtc { get; }
         event Action? SyncStateChanged;
+
+        void RecordDisconnect(DateTime? disconnectedAtUtc = null);
+        bool NeedsSyncAfterDisconnect();
 
         Task<bool> ExistingSub(string name);
         Task<DateTime?> LastSub(string name);
@@ -93,6 +97,7 @@ namespace PenguinTwitchBot.Bot.Core
             CancellationToken cancellationToken = default);
 
         Task<SubscriberSyncResult> SyncSubscribersFromTwitchAsync(CancellationToken cancellationToken = default);
+        Task<SubscriberSyncResult?> SyncSubscribersIfDisconnectedAsync(CancellationToken cancellationToken = default);
 
         Task<SubscriberListPage> GetSubscribersPageAsync(
             int page,

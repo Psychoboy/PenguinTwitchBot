@@ -645,6 +645,93 @@ public class SubscriptionTrackerTests
         Assert.Equal(2, newOwner.TotalMonths);
     }
 
+    [Fact]
+    public void NeedsSyncAfterDisconnect_BeforeAnySync_ReturnsTrue()
+    {
+        Assert.True(_tracker.NeedsSyncAfterDisconnect());
+    }
+
+    [Fact]
+    public async Task SyncSubscribersIfDisconnectedAsync_WhenNoDisconnectSinceLastSync_SkipsSync()
+    {
+        var twitchService = Substitute.For<ITwitchService>();
+        twitchService.GetBroadcasterSubscriptionsSnapshotAsync(Arg.Any<CancellationToken>())
+            .Returns(new BroadcasterSubscriptionsSnapshot(Subscriptions: [], Total: 0, Points: 0));
+
+        CreateScopedDb([], []);
+        using var tracker = new SubscriptionTracker(_logger, _scopeFactory, twitchService);
+
+        await tracker.SyncSubscribersFromTwitchAsync();
+        Assert.False(tracker.NeedsSyncAfterDisconnect());
+
+        var skippedResult = await tracker.SyncSubscribersIfDisconnectedAsync();
+
+        Assert.Null(skippedResult);
+        await twitchService.Received(1).GetBroadcasterSubscriptionsSnapshotAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncSubscribersIfDisconnectedAsync_WhenDisconnectedAfterLastSync_RunsSyncAndResetsNeed()
+    {
+        var twitchService = Substitute.For<ITwitchService>();
+        twitchService.GetBroadcasterSubscriptionsSnapshotAsync(Arg.Any<CancellationToken>())
+            .Returns(new BroadcasterSubscriptionsSnapshot(Subscriptions: [], Total: 0, Points: 0));
+
+        CreateScopedDb([], []);
+        using var tracker = new SubscriptionTracker(_logger, _scopeFactory, twitchService);
+
+        await tracker.SyncSubscribersFromTwitchAsync();
+        tracker.RecordDisconnect(DateTime.UtcNow.AddSeconds(1));
+
+        Assert.True(tracker.NeedsSyncAfterDisconnect());
+
+        var syncResult = await tracker.SyncSubscribersIfDisconnectedAsync();
+
+        Assert.NotNull(syncResult);
+        await twitchService.Received(2).GetBroadcasterSubscriptionsSnapshotAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncSubscribersIfDisconnectedAsync_WhenManualSyncRunsAfterDisconnect_SkipsSubsequentScheduledSync()
+    {
+        var twitchService = Substitute.For<ITwitchService>();
+        twitchService.GetBroadcasterSubscriptionsSnapshotAsync(Arg.Any<CancellationToken>())
+            .Returns(new BroadcasterSubscriptionsSnapshot(Subscriptions: [], Total: 0, Points: 0));
+
+        CreateScopedDb([], []);
+        using var tracker = new SubscriptionTracker(_logger, _scopeFactory, twitchService);
+
+        tracker.RecordDisconnect(DateTime.UtcNow.AddMinutes(-5));
+
+        // Manual sync happens after the disconnect
+        await tracker.SyncSubscribersFromTwitchAsync();
+
+        Assert.False(tracker.NeedsSyncAfterDisconnect());
+        var skipped = await tracker.SyncSubscribersIfDisconnectedAsync();
+        Assert.Null(skipped);
+        await twitchService.Received(1).GetBroadcasterSubscriptionsSnapshotAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task TwitchServiceStatusChanged_NonConnected_RecordsDisconnect()
+    {
+        var twitchService = Substitute.For<ITwitchService>();
+        twitchService.GetBroadcasterSubscriptionsSnapshotAsync(Arg.Any<CancellationToken>())
+            .Returns(new BroadcasterSubscriptionsSnapshot(Subscriptions: [], Total: 0, Points: 0));
+
+        CreateScopedDb([], []);
+        using var tracker = new SubscriptionTracker(_logger, _scopeFactory, twitchService);
+
+        await tracker.SyncSubscribersFromTwitchAsync();
+        Assert.False(tracker.NeedsSyncAfterDisconnect());
+
+        twitchService.ServiceStatusChanged += Raise.Event<EventHandler<TwitchServiceStatus>>(twitchService, TwitchServiceStatus.Connected);
+        Assert.False(tracker.NeedsSyncAfterDisconnect());
+
+        twitchService.ServiceStatusChanged += Raise.Event<EventHandler<TwitchServiceStatus>>(twitchService, TwitchServiceStatus.Unavailable);
+        Assert.True(tracker.NeedsSyncAfterDisconnect());
+    }
+
     private (IUnitOfWork Db, ISubscriptionHistoriesRepository SubRepo, IViewersRepository ViewerRepo) CreateScopedDb(
         List<SubscriptionHistory> histories,
         List<Viewer> viewers)
