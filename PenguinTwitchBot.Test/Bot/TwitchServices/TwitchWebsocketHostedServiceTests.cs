@@ -392,6 +392,8 @@ public class TwitchWebsocketHostedServiceTests
         await _service.Reconnect();
         await _twitchService.Received(1).ValidateAndRefreshToken();
         await _eventSubWebsocketClient.Received(1).ReconnectAsync(Arg.Any<CancellationToken>());
+        _subscriptionHistory.Received().RecordDisconnect(Arg.Any<DateTime?>());
+        await _subscriptionHistory.DidNotReceive().SyncSubscribersFromTwitchAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -1120,6 +1122,8 @@ public class TwitchWebsocketHostedServiceTests
 
         await _twitchService.Received(1).SubscribeToAllTheStuffs("session-123");
         _logger.Received(1).LogInformation("Subscribed to events");
+        _subscriptionHistory.DidNotReceive().RecordDisconnect(Arg.Any<DateTime?>());
+        await _subscriptionHistory.DidNotReceive().SyncSubscribersFromTwitchAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

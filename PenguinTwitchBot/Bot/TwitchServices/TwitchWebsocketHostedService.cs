@@ -1018,6 +1018,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             }
             
             Reconnecting = true;
+            subscriptionHistory.RecordDisconnect(timeProvider.GetUtcNow().UtcDateTime);
             try
             {
                 logger.LogWarning("Twitch Websocket Disconnected");
@@ -1031,6 +1032,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
                         logger.LogWarning("Attempting to reconnect to Twitch Websocket");
                         if (await eventSubWebsocketClient.ReconnectAsync(cancellationToken))
                         {
+                            subscriptionHistory.RecordDisconnect(timeProvider.GetUtcNow().UtcDateTime);
                             logger.LogInformation("Twitch Websocket Reconnected");
                             return;
                         }

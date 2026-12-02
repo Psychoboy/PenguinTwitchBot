@@ -22,7 +22,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly IFollowTracker? _followTracker;
         private readonly ISubscriptionTracker? _subscriptionTracker;
-        private readonly Timer _subscriberUpdateTimer = new(TimeSpan.FromHours(1).TotalMilliseconds);
+        private readonly Timer _editorUpdateTimer = new(TimeSpan.FromHours(1).TotalMilliseconds);
         private readonly Timer _chatterUpdateTimer = new(TimeSpan.FromMinutes(2).TotalMilliseconds);
         private static readonly Prometheus.Gauge ActiveViewers = Prometheus.Metrics.CreateGauge("active_viewers", "Current active viewers in chat");
         private static readonly Prometheus.Gauge CurrentViewers = Prometheus.Metrics.CreateGauge("current_viewers", "Current viewers in chat");
@@ -55,8 +55,8 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 _subscriptionTracker.SyncStateChanged += OnSubscriptionSyncStateChanged;
             }
 
-            _subscriberUpdateTimer.Elapsed += OnSubscriberTimerElapsed;
-            _subscriberUpdateTimer.Start();
+            _editorUpdateTimer.Elapsed += OnEditorTimerElapsed;
+            _editorUpdateTimer.Start();
             _chatterUpdateTimer.Elapsed += OnChatterUpdaterTimerElapsed;
             _chatterUpdateTimer.Start();
             Prometheus.Metrics.DefaultRegistry.AddBeforeCollectCallback(() =>
@@ -68,7 +68,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         
 
         private int _chatterUpdateRunning;
-        private int _subscriberUpdateRunning;
+        private int _editorUpdateRunning;
 
         private async void OnChatterUpdaterTimerElapsed(object? sender, ElapsedEventArgs e)
         {
@@ -141,21 +141,20 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 x.Username.Contains(normalizedName)).ToListAsync();
         }
 
-        private async void OnSubscriberTimerElapsed(object? sender, ElapsedEventArgs e)
+        private async void OnEditorTimerElapsed(object? sender, ElapsedEventArgs e)
         {
-            if (Interlocked.CompareExchange(ref _subscriberUpdateRunning, 1, 0) != 0) return;
+            if (Interlocked.CompareExchange(ref _editorUpdateRunning, 1, 0) != 0) return;
             try
             {
-                await UpdateSubscribers();
                 await UpdateEditors();
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error in OnSubscriberTimerElapsed");
+                _logger.LogError(ex, "Error in OnEditorTimerElapsed");
             }
             finally
             {
-                Volatile.Write(ref _subscriberUpdateRunning, 0);
+                Volatile.Write(ref _editorUpdateRunning, 0);
             }
         }
 
@@ -521,21 +520,6 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             await UpdateViewer(viewer);
         }
 
-        private async Task UpdateSubscribers()
-        {
-            try
-            {
-                await using var scope = _scopeFactory.CreateAsyncScope();
-                var subTracker = scope.ServiceProvider.GetRequiredService<ISubscriptionTracker>();
-                await subTracker.SyncSubscribersFromTwitchAsync();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error updating subscribers");
-            }
-            _viewerCache.Clear();
-        }
-
         public async Task UpdateEditors()
         {
             try
@@ -633,8 +617,6 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         public async Task StartAsync(CancellationToken cancellationToken)
         {
             _logger.LogInformation("Starting {moduledname}", ModuleName);
-            // Large on a clean database, so don't block startup; errors are handled inside.
-            _ = Task.Run(UpdateSubscribers, CancellationToken.None);
             await UpdateChatters();
             await Register();
         }

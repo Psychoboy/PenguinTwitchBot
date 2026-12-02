@@ -6,21 +6,111 @@ using PenguinTwitchBot.Database.Repository;
 
 namespace PenguinTwitchBot.Bot.Core
 {
-    public class SubscriptionTracker(
-        ILogger<SubscriptionTracker> logger,
-        IServiceScopeFactory scopeFactory,
-        ITwitchService? twitchService = null,
-        IServiceBackbone? serviceBackbone = null) : ISubscriptionTracker
+    public class SubscriptionTracker : ISubscriptionTracker, IDisposable
     {
+        private readonly ILogger<SubscriptionTracker> logger;
+        private readonly IServiceScopeFactory scopeFactory;
+        private readonly ITwitchService? twitchService;
+        private readonly IServiceBackbone? serviceBackbone;
+
         private readonly SemaphoreSlim _recordLock = new(1, 1);
         private readonly SemaphoreSlim _syncLock = new(1, 1);
         private readonly ConcurrentDictionary<string, int> _observedChatBadgeMonths = new(StringComparer.Ordinal);
         private volatile bool _isSyncInProgress;
         private SubscriberSyncResult? _lastSyncResult;
+        private long _lastSyncSnapshotUtcTicks;
+        private long _lastDisconnectUtcTicks;
+
+        public SubscriptionTracker(
+            ILogger<SubscriptionTracker> logger,
+            IServiceScopeFactory scopeFactory,
+            ITwitchService? twitchService = null,
+            IServiceBackbone? serviceBackbone = null)
+        {
+            this.logger = logger;
+            this.scopeFactory = scopeFactory;
+            this.twitchService = twitchService;
+            this.serviceBackbone = serviceBackbone;
+
+            if (this.twitchService != null)
+            {
+                this.twitchService.ServiceStatusChanged += OnTwitchServiceStatusChanged;
+            }
+        }
 
         public bool IsSyncInProgress => _isSyncInProgress;
         public SubscriberSyncResult? LastSyncResult => _lastSyncResult;
+        public DateTime? LastDisconnectUtc
+        {
+            get
+            {
+                var ticks = Interlocked.Read(ref _lastDisconnectUtcTicks);
+                return ticks == 0 ? null : new DateTime(ticks, DateTimeKind.Utc);
+            }
+        }
         public event Action? SyncStateChanged;
+
+        public void RecordDisconnect(DateTime? disconnectedAtUtc = null)
+        {
+            var utc = disconnectedAtUtc.HasValue
+                ? DateTime.SpecifyKind(disconnectedAtUtc.Value.ToUniversalTime(), DateTimeKind.Utc)
+                : DateTime.UtcNow;
+            var ticks = utc.Ticks;
+
+            long current;
+            while (ticks > (current = Interlocked.Read(ref _lastDisconnectUtcTicks)))
+            {
+                if (Interlocked.CompareExchange(ref _lastDisconnectUtcTicks, ticks, current) == current)
+                {
+                    break;
+                }
+            }
+        }
+
+        public bool NeedsSyncAfterDisconnect()
+        {
+            var lastSyncTicks = Interlocked.Read(ref _lastSyncSnapshotUtcTicks);
+            if (lastSyncTicks == 0)
+            {
+                return true;
+            }
+
+            var lastDisconnectTicks = Interlocked.Read(ref _lastDisconnectUtcTicks);
+            return lastDisconnectTicks >= lastSyncTicks;
+        }
+
+        public async Task<SubscriberSyncResult?> SyncSubscribersIfDisconnectedAsync(CancellationToken cancellationToken = default)
+        {
+            if (!NeedsSyncAfterDisconnect())
+            {
+                logger.LogInformation("Skipping scheduled subscriber sync: no disconnect occurred since the last sync.");
+                return null;
+            }
+
+            if (_isSyncInProgress)
+            {
+                logger.LogInformation("Skipping scheduled subscriber sync: a subscriber sync is already in progress.");
+                return null;
+            }
+
+            return await SyncSubscribersFromTwitchAsync(cancellationToken);
+        }
+
+        private void OnTwitchServiceStatusChanged(object? sender, TwitchServiceStatus status)
+        {
+            if (status != TwitchServiceStatus.Connected)
+            {
+                RecordDisconnect();
+            }
+        }
+
+        public void Dispose()
+        {
+            if (twitchService != null)
+            {
+                twitchService.ServiceStatusChanged -= OnTwitchServiceStatusChanged;
+            }
+        }
 
         public async Task<bool> ExistingSub(string name)
         {
@@ -745,6 +835,7 @@ namespace PenguinTwitchBot.Bot.Core
                             CompletedAtUtc: DateTime.UtcNow);
 
                         _lastSyncResult = result;
+                        Interlocked.Exchange(ref _lastSyncSnapshotUtcTicks, snapshotCapturedAtUtc.Ticks);
                         logger.LogInformation(
                             "Subscriber sync completed: {TotalTwitch} from Twitch ({Points} pts), {Added} added, {Updated} updated, {MarkedPast} marked past ({Active} active, {Past} past).",
                             result.TotalTwitchSubscribers,

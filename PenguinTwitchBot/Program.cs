@@ -238,6 +238,7 @@ internal partial class Program
             var updatePostedSchedulekey = new JobKey(IScheduledJobSettingsService.UpdatePostedScheduleJobName);
             var validationSanityCheckKey = new JobKey(IScheduledJobSettingsService.ValidationSanityCheckJobName);
             var refreshEmoteCacheKey = new JobKey(IScheduledJobSettingsService.RefreshEmoteCacheJobName);
+            var syncSubscribersKey = new JobKey(IScheduledJobSettingsService.SyncSubscribersJobName);
 
             q.AddJob<PenguinTwitchBot.Bot.ScheduledJobs.TriggerBackupJob>(opts => opts.WithIdentity(backupDbJobKey).StoreDurably());
             q.AddJob<PenguinTwitchBot.Bot.ScheduledJobs.CleanupClipsJob>(opts => opts.WithIdentity(cleanupClipsJobKey).StoreDurably());
@@ -250,6 +251,7 @@ internal partial class Program
             q.AddJob<PenguinTwitchBot.Bot.ScheduledJobs.UpdatePostedSchedule>(opts => opts.WithIdentity(updatePostedSchedulekey).StoreDurably());
             q.AddJob<PenguinTwitchBot.Bot.ScheduledJobs.ValidationSanityCheckJob>(opts => opts.WithIdentity(validationSanityCheckKey).StoreDurably());
             q.AddJob<PenguinTwitchBot.Bot.ScheduledJobs.RefreshEmoteCacheJob>(opts => opts.WithIdentity(refreshEmoteCacheKey).StoreDurably());
+            q.AddJob<PenguinTwitchBot.Bot.ScheduledJobs.SyncSubscribersJob>(opts => opts.WithIdentity(syncSubscribersKey).StoreDurably());
         });
         builder.Services.AddQuartzHostedService(
             q => q.WaitForJobsToComplete = true
