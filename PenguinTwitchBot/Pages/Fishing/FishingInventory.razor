@@ -226,7 +226,7 @@
                                             }
                                         </MudStack>
                                     </MudCardContent>
-                                    <MudCardActions Class="pa-2 pt-0 justify-space-between" Style="border-top: 1px solid var(--mud-palette-lines-default);">
+                                    <MudCardActions Class="pa-2" Style="border-top: 1px solid var(--mud-palette-lines-default);">
                                         @{
                                             var spareSlotItems = allItems
                                                 .Where(i => i.ShopItem?.EquipmentSlot == slot && !i.IsEquipped && !(i.ShopItem!.MaxUses.HasValue && i.RemainingUses == 0))
@@ -234,11 +234,12 @@
                                         }
                                         @if (equippedItem != null)
                                         {
-                                            <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Class="w-100" Justify="Justify.SpaceBetween">
-                                                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                                            <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Class="w-100" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+                                                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
                                                     <MudButton Variant="Variant.Text" 
                                                               Color="Color.Error" 
                                                               Size="Size.Small"
+                                                              Style="white-space: nowrap;"
                                                               StartIcon="@Icons.Material.Filled.Remove"
                                                               OnClick="@(() => UnequipItem(equippedItem.Id))">
                                                         Unequip
@@ -261,6 +262,7 @@
                                                     <MudButton Variant="Variant.Filled"
                                                                Color="Color.Warning"
                                                                Size="Size.Small"
+                                                               Style="white-space: nowrap;"
                                                                StartIcon="@Icons.Material.Filled.Build"
                                                                Disabled="@(userGold?.TotalGold < repairCost)"
                                                                OnClick="@(() => RepairItem(equippedItem.Id))">
