@@ -14,6 +14,7 @@ namespace PenguinTwitchBot.Database.Bot.Models.Fishing
         [Key]
         public Guid Id { get; set; }
         public bool Enabled { get; set; } = true;
+        public bool OnlineOnly { get; set; } = false;
         public int DisplayDurationMs { get; set; } = 5000;
         public bool BoostMode { get; set; } = false;
         public double BoostModeRarityMultiplier { get; set; } = 2.0;

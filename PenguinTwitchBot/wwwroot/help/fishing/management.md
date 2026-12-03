@@ -47,7 +47,7 @@ Under the **Rewards & Automation** tab:
 ## Settings
 
 Under the **Settings** tab, configure core gameplay, cooldowns, chat announcements, and economy rules:
-- **General & Boost Mode**: Toggle Fishing on/off and configure Boost Mode with a custom rarity multiplier.
+- **General & Boost Mode**: Toggle Fishing on/off, require the stream to be live (**Online Only**), and configure Boost Mode with a custom rarity multiplier.
 - **Cooldowns & Chat**:
   - **Built-in `!fish` Default Command**: Single chat casts are built in as a Default Command (renameable under **Commands -> Default Commands**). If you previously set up a custom `!fish` Action Command, disable or remove it so chat casts do not fire twice. Multi-casts and Channel Point rewards continue to use the `Fishing` sub-action.
   - **Normal Cooldown (sec)** and **Tournament Cooldown (sec)**: Per-user cooldowns shared across the `!fish` Default Command and the web **Cast Line** button. When set above `0`, they automatically override the `!fish` Default Command's own cooldown (multi-casts and Channel Point redemptions bypass). When a tournament starts with a shorter cooldown, any active normal cooldown is shortened to match.
