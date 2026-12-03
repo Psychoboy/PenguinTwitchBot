@@ -179,6 +179,7 @@ internal partial class Program
         builder.Services.AddSingleton<PenguinTwitchBot.Circuit.SessionRevocationService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Circuit.ISessionRevocationService>(sp => sp.GetRequiredService<PenguinTwitchBot.Circuit.SessionRevocationService>());
         builder.Services.AddHostedService(sp => sp.GetRequiredService<PenguinTwitchBot.Circuit.SessionRevocationService>());
+        builder.Services.AddSingleton<PenguinTwitchBot.Services.IViewerClaimSyncService, PenguinTwitchBot.Services.ViewerClaimSyncService>();
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -191,6 +192,21 @@ internal partial class Program
             {
                 context.RejectPrincipal();
                 await Microsoft.AspNetCore.Authentication.AuthenticationHttpContextExtensions.SignOutAsync(context.HttpContext, CookieAuthenticationDefaults.AuthenticationScheme);
+                return;
+            }
+
+            if (context.Principal != null)
+            {
+                var claimSync = context.HttpContext.RequestServices.GetService<PenguinTwitchBot.Services.IViewerClaimSyncService>();
+                if (claimSync != null)
+                {
+                    var updatedPrincipal = await claimSync.TryBuildUpdatedPrincipalAsync(context.Principal, context.HttpContext.RequestAborted);
+                    if (updatedPrincipal != null)
+                    {
+                        context.ReplacePrincipal(updatedPrincipal);
+                        context.ShouldRenew = true;
+                    }
+                }
             }
         };
     });
