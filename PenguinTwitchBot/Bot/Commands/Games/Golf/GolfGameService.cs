@@ -104,9 +104,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
         public async Task<(int UsedEntries, int MaxEntries, bool CanEnter)> GetUserSessionEntryStatusAsync(string userId, string username)
         {
             var settings = await settingsService.GetSettingsAsync();
-            var max = settings.Golf.MaxDropsPerUserPerSession;
-            var maxStrokes = Math.Clamp(settings.Golf.MaxStrokesPerPlayer, 1, 5);
+            var gSettings = settings.Golf;
+            var max = gSettings.MaxDropsPerUserPerSession;
+            var maxStrokes = Math.Clamp(gSettings.MaxStrokesPerPlayer, 1, 5);
             var userKey = DropGameUserKey.Resolve(userId, username);
+            var withinCutoff = _sessionManager.IsWithinLastCallCutoff(gSettings.LastCallCutoffSeconds, out _);
 
             if (maxStrokes > 1)
             {
@@ -115,15 +117,16 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                     lock (roundState)
                     {
                         var strokesUsed = roundState.StrokesUsed;
-                        var canStroke = !roundState.IsSunk && !roundState.IsInMotion && strokesUsed < maxStrokes;
+                        var canStroke = !withinCutoff && _sessionManager.HasActiveTimedSession() && !roundState.IsSunk && !roundState.IsInMotion && strokesUsed < maxStrokes;
                         return (strokesUsed, maxStrokes, canStroke);
                     }
                 }
 
-                return (0, maxStrokes, _sessionManager.HasActiveTimedSession());
+                return (0, maxStrokes, !withinCutoff && _sessionManager.HasActiveTimedSession());
             }
 
-            return _sessionManager.GetUserEntryStatus(userKey, max);
+            var (used, maxEntries, canEnter) = _sessionManager.GetUserEntryStatus(userKey, max);
+            return (used, maxEntries, canEnter && !withinCutoff);
         }
 
         public async Task<string?> GetViewerLiveContextAsync(string userId, string username)
@@ -675,6 +678,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
             {
                 DropToken = dropToken,
                 GameType = DropGameType.Golf,
+                OriginatingSession = _sessionManager.ActiveSession,
                 Username = eventArgs.Name ?? "viewer",
                 DisplayName = eventArgs.DisplayName ?? eventArgs.Name ?? "Viewer",
                 UserId = eventArgs.UserId ?? "",
@@ -935,6 +939,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                 ["Game"] = "Golf"
             };
 
+            if (record.IsWin)
+            {
+                (targetSession ?? record.OriginatingSession)?.RecordWin(record.DisplayName, record.Score);
+            }
+
             // Trigger DefaultCommand events
             try
             {
@@ -945,7 +954,6 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
 
                 if (record.IsWin)
                 {
-                    (targetSession ?? _sessionManager.ActiveSession)?.RecordWin(record.DisplayName, record.Score);
                     await defaultCommandTriggerService.TriggerDefaultCommandEventAsync("golf", DefaultCommandEventTypes.GolfWin, record.EventArgs, actionVars);
                 }
                 else

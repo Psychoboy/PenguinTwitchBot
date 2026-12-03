@@ -341,8 +341,8 @@ public sealed class ViewerGameActionService(
             return (false, "Fishing is currently disabled.");
         }
 
-        var fishDefaultCommand = commandHandler.GetCommand("fish");
-        if (fishDefaultCommand?.CommandProperties.Disabled == true)
+        var fishDefaultCommand = await ResolveDefaultCommandAsync("fish");
+        if (fishDefaultCommand?.Disabled == true)
         {
             return (false, "Fishing is currently disabled.");
         }
@@ -368,6 +368,7 @@ public sealed class ViewerGameActionService(
         var appliedDefaultUserCooldown = false;
         var appliedDefaultGlobalCooldown = false;
         var acquiredSplitCooldown = false;
+        Guid? acquiredSplitCooldownId = null;
 
         // Serialize per-user cooldown check + stamp so concurrent clicks cannot both slip through
         using (await FishingCastLocks.AcquireAsync(userId, ct))
@@ -404,6 +405,7 @@ public sealed class ViewerGameActionService(
             else
             {
                 acquiredSplitCooldown = true;
+                acquiredSplitCooldownId = cdStatus.AcquisitionId;
             }
         }
 
@@ -449,19 +451,24 @@ public sealed class ViewerGameActionService(
         }
         catch (Exception ex)
         {
-            if (acquiredSplitCooldown)
+            var catchPersisted = ex.Data.Contains(FishingGameplayService.CatchPersistedErrorKey) &&
+                ex.Data[FishingGameplayService.CatchPersistedErrorKey] is true;
+            if (!catchPersisted)
             {
-                fishingCooldownService.ClearUserCooldown(userId);
-            }
-            if (appliedDefaultUserCooldown || appliedDefaultGlobalCooldown)
-            {
-                try
+                if (acquiredSplitCooldown)
                 {
-                    await commandHandler.ResetCooldownsForCommand(fishingCommandName, username, appliedDefaultUserCooldown, appliedDefaultGlobalCooldown);
+                    fishingCooldownService.ClearUserCooldown(userId, acquiredSplitCooldownId);
                 }
-                catch (Exception rollbackEx)
+                if (appliedDefaultUserCooldown || appliedDefaultGlobalCooldown)
                 {
-                    logger.LogDebug(rollbackEx, "Failed to roll back fishing cooldown for {User}", username);
+                    try
+                    {
+                        await commandHandler.ResetCooldownsForCommand(fishingCommandName, username, appliedDefaultUserCooldown, appliedDefaultGlobalCooldown);
+                    }
+                    catch (Exception rollbackEx)
+                    {
+                        logger.LogDebug(rollbackEx, "Failed to roll back fishing cooldown for {User}", username);
+                    }
                 }
             }
             logger.LogError(ex, "Error performing web fishing cast for {User}", username);
@@ -751,12 +758,22 @@ public sealed class ViewerGameActionService(
         }
     }
 
+    private async Task<Database.Bot.Models.Commands.BaseCommandProperties?> ResolveDefaultCommandAsync(string defaultCommandName)
+    {
+        var dbDefault = await commandHandler.GetDefaultCommandByDefaultCommandName(defaultCommandName);
+        if (dbDefault != null)
+        {
+            return dbDefault;
+        }
+
+        return commandHandler.GetCommand(defaultCommandName)?.CommandProperties;
+    }
+
     private async Task<(int AppliedMaxSeconds, bool AppliedUser, bool AppliedGlobal)> ApplyDefaultCommandCooldownAsync(string username, string commandName)
     {
         try
         {
-            var defaultCmd = commandHandler.GetCommand(commandName);
-            var props = defaultCmd?.CommandProperties;
+            var props = await ResolveDefaultCommandAsync(commandName);
             if (props == null)
             {
                 return (0, false, false);

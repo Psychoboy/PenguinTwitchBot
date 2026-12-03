@@ -188,6 +188,7 @@
     private System.Threading.Timer? _countdownTimer;
     private volatile bool _disposed;
     private int _isTicking;
+    private long _refreshGeneration;
 
     protected override async Task OnInitializedAsync()
     {
@@ -206,11 +207,12 @@
         if (Interlocked.Exchange(ref _isTicking, 1) == 1) return;
         try
         {
+            var generation = Interlocked.Increment(ref _refreshGeneration);
             var status = await GamePacingService.GetStatusAsync();
             if (_disposed) return;
             await InvokeAsync(() =>
             {
-                if (_disposed) return;
+                if (_disposed || generation != Interlocked.Read(ref _refreshGeneration)) return;
                 _pacingStatus = status;
                 StateHasChanged();
             });
@@ -229,9 +231,10 @@
 
     private async Task LoadPacingStateAsync()
     {
+        var generation = Interlocked.Increment(ref _refreshGeneration);
         var snapshot = await ChatNoiseSettings.GetSnapshotAsync();
         var status = await GamePacingService.GetStatusAsync();
-        if (_disposed) return;
+        if (_disposed || generation != Interlocked.Read(ref _refreshGeneration)) return;
         _pacingMode = snapshot.PacingMode;
         _globalGapSeconds = snapshot.GlobalMinigameGapSeconds;
         _suppressCooldownReplies = snapshot.SuppressCooldownChatMessages;
@@ -244,12 +247,13 @@
         if (_disposed) return;
         try
         {
+            var generation = Interlocked.Increment(ref _refreshGeneration);
             var snapshot = await ChatNoiseSettings.GetSnapshotAsync();
             var status = await GamePacingService.GetStatusAsync();
             if (_disposed) return;
             await InvokeAsync(() =>
             {
-                if (_disposed) return;
+                if (_disposed || generation != Interlocked.Read(ref _refreshGeneration)) return;
                 _pacingMode = snapshot.PacingMode;
                 _globalGapSeconds = snapshot.GlobalMinigameGapSeconds;
                 _suppressCooldownReplies = snapshot.SuppressCooldownChatMessages;

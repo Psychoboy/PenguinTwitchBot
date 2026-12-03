@@ -285,20 +285,21 @@ namespace PenguinTwitchBot.Controllers
                 if (emoteService != null && !string.IsNullOrWhiteSpace(resp.AccessToken))
                 {
                     var capturedUserId = user.Id;
-                    var capturedAccess = resp.AccessToken;
-                    var capturedRefresh = resp.RefreshToken;
-                    var capturedExpires = resp.ExpiresIn;
-                    _ = Task.Run(async () =>
+                    var sessionGeneration = emoteService.InitializeViewerSession(capturedUserId, resp.AccessToken, resp.RefreshToken, resp.ExpiresIn);
+                    if (sessionGeneration > 0)
                     {
-                        try
+                        _ = Task.Run(async () =>
                         {
-                            await emoteService.RefreshViewerEmotesAsync(capturedUserId, capturedAccess, capturedRefresh, capturedExpires);
-                        }
-                        catch (Exception ex)
-                        {
-                            logger.LogWarning(ex, "Background viewer emote sync failed after login for {UserId}", capturedUserId);
-                        }
-                    });
+                            try
+                            {
+                                await emoteService.RefreshViewerEmotesForGenerationAsync(capturedUserId, sessionGeneration, bypassRateLimit: true);
+                            }
+                            catch (Exception ex)
+                            {
+                                logger.LogWarning(ex, "Background viewer emote sync failed after login for {UserId}", capturedUserId);
+                            }
+                        });
+                    }
                 }
 
                 logger.LogInformation("{login} logged in to web interface", user.Login);

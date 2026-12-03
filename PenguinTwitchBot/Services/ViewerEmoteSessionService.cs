@@ -17,7 +17,9 @@ public interface IViewerEmoteSessionService
     void MarkLegacyCookieUser(string? userId);
     void ClearViewerSession(string? userId);
     void SeedViewerSessionFromCookie(string userId, string accessToken, string? refreshToken, DateTime? expiresAtUtc);
+    long InitializeViewerSession(string userId, string userAccessToken, string? refreshToken = null, int expiresInSeconds = 14400);
     Task RefreshViewerEmotesAsync(string userId, string userAccessToken, string? refreshToken = null, int expiresInSeconds = 14400);
+    Task<ViewerEmoteRefreshResult> RefreshViewerEmotesForGenerationAsync(string userId, long expectedGeneration, bool bypassRateLimit = true);
     Task<ViewerEmoteRefreshResult> RefreshViewerEmotesFromStoredTokenAsync(string userId, bool bypassRateLimit = false);
     bool TryGetCachedViewerEmotes(string userId, out Dictionary<string, string>? emotes, out bool shouldTriggerBackgroundRefresh);
 }
@@ -38,9 +40,11 @@ public sealed class ViewerEmoteSessionService(
     private readonly ConcurrentDictionary<string, ViewerOAuthSession> _viewerSessions = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, byte> _legacyCookieUsers = new(StringComparer.OrdinalIgnoreCase);
     private readonly KeyedSemaphore _viewerRefreshLocks = new(StringComparer.OrdinalIgnoreCase);
+    private long _nextGeneration;
 
     private sealed class ViewerOAuthSession
     {
+        public long Generation { get; init; }
         public string AccessToken { get; set; } = string.Empty;
         public string? RefreshToken { get; set; }
         public DateTime TokenExpiresAtUtc { get; set; }
@@ -99,8 +103,10 @@ public sealed class ViewerEmoteSessionService(
 
         var key = userId.Trim();
         _legacyCookieUsers.TryRemove(key, out _);
+        var generation = Interlocked.Increment(ref _nextGeneration);
         var added = _viewerSessions.TryAdd(key, new ViewerOAuthSession
         {
+            Generation = generation,
             AccessToken = accessToken,
             RefreshToken = string.IsNullOrWhiteSpace(refreshToken) ? null : refreshToken,
             TokenExpiresAtUtc = expiresAtUtc ?? DateTime.UtcNow.AddMinutes(-1),
@@ -110,34 +116,51 @@ public sealed class ViewerEmoteSessionService(
 
         if (added && !HasViewerEmotesCached(key))
         {
-            _ = Task.Run(() => RefreshViewerEmotesFromStoredTokenAsync(key, bypassRateLimit: true));
+            _ = Task.Run(() => RefreshViewerEmotesForGenerationAsync(key, generation, bypassRateLimit: true));
         }
     }
 
-    public async Task RefreshViewerEmotesAsync(string userId, string userAccessToken, string? refreshToken = null, int expiresInSeconds = 14400)
+    public long InitializeViewerSession(string userId, string userAccessToken, string? refreshToken = null, int expiresInSeconds = 14400)
     {
         if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(userAccessToken))
         {
-            return;
+            return 0;
         }
 
         var key = userId.Trim();
         _legacyCookieUsers.TryRemove(key, out _);
-        using (await _viewerRefreshLocks.AcquireAsync(key, CancellationToken.None))
+        var generation = Interlocked.Increment(ref _nextGeneration);
+        var existingRefresh = _viewerSessions.TryGetValue(key, out var prev) ? prev.RefreshToken : null;
+        _viewerSessions[key] = new ViewerOAuthSession
         {
-            var session = _viewerSessions.GetOrAdd(key, _ => new ViewerOAuthSession());
-            session.AccessToken = userAccessToken;
-            if (!string.IsNullOrWhiteSpace(refreshToken))
-            {
-                session.RefreshToken = refreshToken;
-            }
-            session.TokenExpiresAtUtc = DateTime.UtcNow.AddSeconds(Math.Max(60, expiresInSeconds - 60));
-        }
-
-        await RefreshViewerEmotesFromStoredTokenAsync(key, bypassRateLimit: true);
+            Generation = generation,
+            AccessToken = userAccessToken,
+            RefreshToken = !string.IsNullOrWhiteSpace(refreshToken) ? refreshToken : existingRefresh,
+            TokenExpiresAtUtc = DateTime.UtcNow.AddSeconds(Math.Max(60, expiresInSeconds - 60)),
+            LastEmoteRefreshTicks = DateTime.MinValue.Ticks,
+            LastBackgroundScheduleTicks = DateTime.MinValue.Ticks
+        };
+        return generation;
     }
 
-    public async Task<ViewerEmoteRefreshResult> RefreshViewerEmotesFromStoredTokenAsync(string userId, bool bypassRateLimit = false)
+    public async Task RefreshViewerEmotesAsync(string userId, string userAccessToken, string? refreshToken = null, int expiresInSeconds = 14400)
+    {
+        var generation = InitializeViewerSession(userId, userAccessToken, refreshToken, expiresInSeconds);
+        if (generation == 0)
+        {
+            return;
+        }
+
+        await RefreshViewerEmotesForGenerationAsync(userId.Trim(), generation, bypassRateLimit: true);
+    }
+
+    public Task<ViewerEmoteRefreshResult> RefreshViewerEmotesForGenerationAsync(string userId, long expectedGeneration, bool bypassRateLimit = true) =>
+        RefreshViewerEmotesCoreAsync(userId, expectedGeneration, bypassRateLimit);
+
+    public Task<ViewerEmoteRefreshResult> RefreshViewerEmotesFromStoredTokenAsync(string userId, bool bypassRateLimit = false) =>
+        RefreshViewerEmotesCoreAsync(userId, expectedGeneration: null, bypassRateLimit);
+
+    private async Task<ViewerEmoteRefreshResult> RefreshViewerEmotesCoreAsync(string userId, long? expectedGeneration, bool bypassRateLimit)
     {
         if (string.IsNullOrWhiteSpace(userId))
         {
@@ -145,7 +168,9 @@ public sealed class ViewerEmoteSessionService(
         }
 
         var key = userId.Trim();
-        if (!_viewerSessions.TryGetValue(key, out var session) || string.IsNullOrWhiteSpace(session.AccessToken))
+        if (!_viewerSessions.TryGetValue(key, out var initialSession) ||
+            string.IsNullOrWhiteSpace(initialSession.AccessToken) ||
+            (expectedGeneration.HasValue && initialSession.Generation != expectedGeneration.Value))
         {
             return new ViewerEmoteRefreshResult(false, true, false, 0, "Log out and back in once to sync your personal Twitch emotes.");
         }
@@ -157,6 +182,13 @@ public sealed class ViewerEmoteSessionService(
         {
             try
             {
+                if (!_viewerSessions.TryGetValue(key, out var session) ||
+                    string.IsNullOrWhiteSpace(session.AccessToken) ||
+                    (expectedGeneration.HasValue && session.Generation != expectedGeneration.Value))
+                {
+                    return new ViewerEmoteRefreshResult(false, false, false, 0, "Viewer session changed before refresh completed.");
+                }
+
                 var lastRefreshUtc = new DateTime(Interlocked.Read(ref session.LastEmoteRefreshTicks), DateTimeKind.Utc);
                 if (!bypassRateLimit && (DateTime.UtcNow - lastRefreshUtc) < ManualViewerEmoteRefreshCooldown)
                 {
@@ -168,10 +200,15 @@ public sealed class ViewerEmoteSessionService(
                 if (DateTime.UtcNow >= session.TokenExpiresAtUtc)
                 {
                     var (refreshedOk, permanentFailure) = await TryRefreshAccessTokenAsync(key, session);
-                    if (permanentFailure || !refreshedOk)
+                    if (permanentFailure)
                     {
-                        _viewerSessions.TryRemove(key, out _);
+                        _viewerSessions.TryRemove(new KeyValuePair<string, ViewerOAuthSession>(key, session));
                         return new ViewerEmoteRefreshResult(false, true, false, 0, "Your Twitch emote session expired. Please log out and back in to re-sync your personal emotes.");
+                    }
+
+                    if (!refreshedOk)
+                    {
+                        return new ViewerEmoteRefreshResult(false, false, false, 0, "Could not refresh Twitch emotes right now. Showing global and follower emotes.");
                     }
                 }
 
@@ -185,11 +222,16 @@ public sealed class ViewerEmoteSessionService(
                 catch (HttpRequestException authEx) when (authEx.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                 {
                     // Token was revoked, missing scope, or expired early: attempt one refresh-and-retry
-                    var (refreshedOk, _) = await TryRefreshAccessTokenAsync(key, session);
+                    var (refreshedOk, permanentFailure) = await TryRefreshAccessTokenAsync(key, session);
+                    if (permanentFailure)
+                    {
+                        _viewerSessions.TryRemove(new KeyValuePair<string, ViewerOAuthSession>(key, session));
+                        return new ViewerEmoteRefreshResult(false, true, false, 0, "Your Twitch emote session expired or lacks permission. Please log out and back in to re-sync your personal emotes.");
+                    }
+
                     if (!refreshedOk)
                     {
-                        _viewerSessions.TryRemove(key, out _);
-                        return new ViewerEmoteRefreshResult(false, true, false, 0, "Your Twitch emote session expired or lacks permission. Please log out and back in to re-sync your personal emotes.");
+                        return new ViewerEmoteRefreshResult(false, false, false, 0, "Could not refresh Twitch emotes right now. Showing global and follower emotes.");
                     }
 
                     try
@@ -199,9 +241,15 @@ public sealed class ViewerEmoteSessionService(
                     catch (HttpRequestException retryAuthEx) when (retryAuthEx.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                     {
                         logger.LogWarning(retryAuthEx, "Viewer OAuth token still unauthorized after refresh for {UserId}; re-login required", key);
-                        _viewerSessions.TryRemove(key, out _);
+                        _viewerSessions.TryRemove(new KeyValuePair<string, ViewerOAuthSession>(key, session));
                         return new ViewerEmoteRefreshResult(false, true, false, 0, "Your Twitch emote session expired or lacks permission. Please log out and back in to re-sync your personal emotes.");
                     }
+                }
+
+                // Re-check session generation before caching in case user signed out mid-fetch
+                if (!_viewerSessions.TryGetValue(key, out var currentSession) || currentSession.Generation != session.Generation)
+                {
+                    return new ViewerEmoteRefreshResult(false, false, false, 0, "Viewer session changed before refresh completed.");
                 }
 
                 var cacheKey = $"{ViewerEmoteCachePrefix}{key}";

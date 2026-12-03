@@ -59,9 +59,20 @@ public interface IEmoteService
     }
 
     /// <summary>
+    /// Initializes a viewer's OAuth session synchronously and returns its session generation token.
+    /// </summary>
+    long InitializeViewerSession(string userId, string userAccessToken, string? refreshToken = null, int expiresInSeconds = 14400) => 0;
+
+    /// <summary>
     /// Fetches and caches a viewer's authorized Twitch emotes using their OAuth access token.
     /// </summary>
     Task RefreshViewerEmotesAsync(string userId, string userAccessToken, string? refreshToken = null, int expiresInSeconds = 14400) => Task.CompletedTask;
+
+    /// <summary>
+    /// Refreshes a viewer's authorized Twitch emotes only if their active session still matches expectedGeneration.
+    /// </summary>
+    Task<ViewerEmoteRefreshResult> RefreshViewerEmotesForGenerationAsync(string userId, long expectedGeneration, bool bypassRateLimit = true) =>
+        Task.FromResult(new ViewerEmoteRefreshResult(false, false, false, 0, string.Empty));
 
     /// <summary>
     /// Refreshes a viewer's authorized Twitch emotes using their stored OAuth token (refreshing the token if expired).
@@ -159,8 +170,14 @@ public class EmoteService(
     public void SeedViewerSessionFromCookie(string userId, string accessToken, string? refreshToken, DateTime? expiresAtUtc) =>
         _viewerSessions.SeedViewerSessionFromCookie(userId, accessToken, refreshToken, expiresAtUtc);
 
+    public long InitializeViewerSession(string userId, string userAccessToken, string? refreshToken = null, int expiresInSeconds = 14400) =>
+        _viewerSessions.InitializeViewerSession(userId, userAccessToken, refreshToken, expiresInSeconds);
+
     public Task RefreshViewerEmotesAsync(string userId, string userAccessToken, string? refreshToken = null, int expiresInSeconds = 14400) =>
         _viewerSessions.RefreshViewerEmotesAsync(userId, userAccessToken, refreshToken, expiresInSeconds);
+
+    public Task<ViewerEmoteRefreshResult> RefreshViewerEmotesForGenerationAsync(string userId, long expectedGeneration, bool bypassRateLimit = true) =>
+        _viewerSessions.RefreshViewerEmotesForGenerationAsync(userId, expectedGeneration, bypassRateLimit);
 
     public Task<ViewerEmoteRefreshResult> RefreshViewerEmotesFromStoredTokenAsync(string userId, bool bypassRateLimit = false) =>
         _viewerSessions.RefreshViewerEmotesFromStoredTokenAsync(userId, bypassRateLimit);

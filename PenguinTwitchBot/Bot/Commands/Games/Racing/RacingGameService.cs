@@ -165,8 +165,9 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                 if (!alreadyJoined)
                 {
                     alreadyJoined = _lobbyRacers.Any(r =>
-                        (!string.IsNullOrWhiteSpace(userId) && string.Equals(r.UserId, userId, StringComparison.OrdinalIgnoreCase)) ||
-                        (!string.IsNullOrWhiteSpace(username) && string.Equals(r.Username, username, StringComparison.OrdinalIgnoreCase)));
+                        !string.IsNullOrWhiteSpace(userId) && !string.IsNullOrWhiteSpace(r.UserId)
+                            ? string.Equals(r.UserId, userId, StringComparison.OrdinalIgnoreCase)
+                            : !string.IsNullOrWhiteSpace(username) && string.Equals(r.Username, username, StringComparison.OrdinalIgnoreCase));
                 }
             }
 

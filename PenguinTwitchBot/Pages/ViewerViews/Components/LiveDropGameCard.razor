@@ -61,7 +61,14 @@
                        OnClick="@(() => OnJoin.InvokeAsync(Game))">
                 @if (!Game.CanEnter)
                 {
-                    @(Game.MaxEntriesPerUser == 1 ? "Joined" : $"Done ({Game.UserEntries}/{Game.MaxEntriesPerUser})")
+                    if (Game.MaxEntriesPerUser > 0 && Game.UserEntries >= Game.MaxEntriesPerUser)
+                    {
+                        @(Game.MaxEntriesPerUser == 1 ? "Joined" : $"Done ({Game.UserEntries}/{Game.MaxEntriesPerUser})")
+                    }
+                    else
+                    {
+                        @("Closing...")
+                    }
                 }
                 else if (Game.MaxEntriesPerUser > 1)
                 {

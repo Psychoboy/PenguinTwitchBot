@@ -7,19 +7,20 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         int RemainingSeconds,
         int ActiveCooldownSeconds,
         bool IsTournamentActive,
-        DateTime? ExpiresAtUtc);
+        DateTime? ExpiresAtUtc,
+        Guid? AcquisitionId = null);
 
     public interface IFishingCooldownService
     {
         Task<FishingCooldownStatus> GetStatusAsync(string userId);
         Task<FishingCooldownStatus> TryAcquireCastAsync(string userId);
-        void ClearUserCooldown(string userId);
+        void ClearUserCooldown(string userId, Guid? expectedAcquisitionId = null);
     }
 
     public sealed class FishingCooldownService(IFishingService fishingService) : IFishingCooldownService
     {
         private const int PruneThreshold = 64;
-        private readonly Dictionary<string, DateTime> _userCooldowns = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, (DateTime ExpiresAtUtc, Guid AcquisitionId)> _userCooldowns = new(StringComparer.OrdinalIgnoreCase);
         private readonly object _lock = new();
 
         public async Task<FishingCooldownStatus> GetStatusAsync(string userId)
@@ -34,9 +35,9 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             var now = DateTime.UtcNow;
             lock (_lock)
             {
-                if (TryGetActiveExpiryLocked(key, now, cooldownSeconds, out var expiresAt, out var remaining))
+                if (TryGetActiveExpiryLocked(key, now, cooldownSeconds, out var expiresAt, out var acquisitionId, out var remaining))
                 {
-                    return new FishingCooldownStatus(true, remaining, cooldownSeconds, isTournamentActive, expiresAt);
+                    return new FishingCooldownStatus(true, remaining, cooldownSeconds, isTournamentActive, expiresAt, acquisitionId);
                 }
             }
 
@@ -56,9 +57,9 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
             lock (_lock)
             {
-                if (TryGetActiveExpiryLocked(key, now, cooldownSeconds, out var existingExpiry, out var remaining))
+                if (TryGetActiveExpiryLocked(key, now, cooldownSeconds, out var existingExpiry, out var existingId, out var remaining))
                 {
-                    return new FishingCooldownStatus(true, remaining, cooldownSeconds, isTournamentActive, existingExpiry);
+                    return new FishingCooldownStatus(true, remaining, cooldownSeconds, isTournamentActive, existingExpiry, existingId);
                 }
 
                 if (_userCooldowns.Count >= PruneThreshold)
@@ -67,35 +68,49 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 }
 
                 var newExpiry = now.AddSeconds(cooldownSeconds);
-                _userCooldowns[key] = newExpiry;
-                return new FishingCooldownStatus(false, 0, cooldownSeconds, isTournamentActive, newExpiry);
+                var newAcquisitionId = Guid.NewGuid();
+                _userCooldowns[key] = (newExpiry, newAcquisitionId);
+                return new FishingCooldownStatus(false, 0, cooldownSeconds, isTournamentActive, newExpiry, newAcquisitionId);
             }
         }
 
-        public void ClearUserCooldown(string userId)
+        public void ClearUserCooldown(string userId, Guid? expectedAcquisitionId = null)
         {
             if (string.IsNullOrWhiteSpace(userId))
             {
                 return;
             }
 
+            var key = userId.Trim();
             lock (_lock)
             {
-                _userCooldowns.Remove(userId.Trim());
+                if (expectedAcquisitionId.HasValue)
+                {
+                    if (_userCooldowns.TryGetValue(key, out var entry) && entry.AcquisitionId == expectedAcquisitionId.Value)
+                    {
+                        _userCooldowns.Remove(key);
+                    }
+                }
+                else
+                {
+                    _userCooldowns.Remove(key);
+                }
             }
         }
 
-        private bool TryGetActiveExpiryLocked(string key, DateTime now, int cooldownSeconds, out DateTime expiresAt, out int remainingSeconds)
+        private bool TryGetActiveExpiryLocked(string key, DateTime now, int cooldownSeconds, out DateTime expiresAt, out Guid acquisitionId, out int remainingSeconds)
         {
-            if (_userCooldowns.TryGetValue(key, out expiresAt))
+            if (_userCooldowns.TryGetValue(key, out var entry))
             {
+                expiresAt = entry.ExpiresAtUtc;
+                acquisitionId = entry.AcquisitionId;
                 if (expiresAt > now)
                 {
-                    // If a tournament just started with a shorter cooldown than the remaining normal cooldown, persist the shortened expiry atomically
+                    // If a tournament just started with a shorter cooldown than the remaining normal cooldown, persist the shortened expiry atomically while preserving AcquisitionId
                     if ((expiresAt - now).TotalSeconds > cooldownSeconds)
                     {
                         expiresAt = now.AddSeconds(cooldownSeconds);
-                        _userCooldowns[key] = expiresAt;
+                        _userCooldowns[key] = (expiresAt, acquisitionId);
                     }
 
                     remainingSeconds = Math.Max(1, (int)Math.Ceiling((expiresAt - now).TotalSeconds));
@@ -106,6 +121,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             }
 
             expiresAt = default;
+            acquisitionId = Guid.Empty;
             remainingSeconds = 0;
             return false;
         }
@@ -115,7 +131,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             List<string>? expiredKeys = null;
             foreach (var kvp in _userCooldowns)
             {
-                if (kvp.Value <= now)
+                if (kvp.Value.ExpiresAtUtc <= now)
                 {
                     expiredKeys ??= [];
                     expiredKeys.Add(kvp.Key);

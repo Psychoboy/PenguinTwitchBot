@@ -324,10 +324,11 @@ public class ChatNoiseAndPacingTests
             twitchService.Object,
             Mock.Of<ILogger<ViewerEmoteSessionService>>());
 
-        svc.SeedViewerSessionFromCookie("u-99", "bad-token", refreshToken: null, DateTime.UtcNow.AddHours(1));
+        var generation = svc.InitializeViewerSession("u-99", "bad-token", refreshToken: null, expiresInSeconds: 3600);
+        Assert.True(generation > 0);
         Assert.True(svc.HasViewerSession("u-99"));
 
-        var result = await svc.RefreshViewerEmotesFromStoredTokenAsync("u-99", bypassRateLimit: true);
+        var result = await svc.RefreshViewerEmotesForGenerationAsync("u-99", generation, bypassRateLimit: true);
         Assert.False(result.Success);
         Assert.True(result.NeedsRelogin);
         Assert.False(svc.HasViewerSession("u-99"));

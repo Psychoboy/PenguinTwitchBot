@@ -483,6 +483,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Failed to fetch authorized Twitch emotes for user {UserId}", userId);
+                throw;
             }
 
             return result;

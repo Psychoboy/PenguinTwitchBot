@@ -1798,10 +1798,18 @@
 
     private async Task LoadData()
     {
-        var fishCmd = commandHandler.GetCommand("fish");
-        _activeFishCommandName = fishCmd?.CommandProperties is PenguinTwitchBot.Database.Bot.Models.Commands.DefaultCommand dc && !string.IsNullOrWhiteSpace(dc.CustomCommandName)
-            ? dc.CustomCommandName.TrimStart('!')
-            : "fish";
+        var dbFishCmd = await commandHandler.GetDefaultCommandByDefaultCommandName("fish");
+        if (dbFishCmd != null && !string.IsNullOrWhiteSpace(dbFishCmd.CustomCommandName))
+        {
+            _activeFishCommandName = dbFishCmd.CustomCommandName.TrimStart('!');
+        }
+        else
+        {
+            var fishCmd = commandHandler.GetCommand("fish");
+            _activeFishCommandName = fishCmd?.CommandProperties is PenguinTwitchBot.Database.Bot.Models.Commands.DefaultCommand dc && !string.IsNullOrWhiteSpace(dc.CustomCommandName)
+                ? dc.CustomCommandName.TrimStart('!')
+                : "fish";
+        }
         var conflictingActionCmd = await actionCommandService.GetByCommandNameAsync(_activeFishCommandName);
         _hasConflictingFishActionCommand = conflictingActionCmd is { Disabled: false };
         fishTypes = await fishingService.GetAllFishTypes();
