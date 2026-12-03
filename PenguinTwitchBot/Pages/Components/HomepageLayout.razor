@@ -379,6 +379,12 @@ else
                 || FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.GiveawayFeature);
         }
 
+        if (string.Equals(widget.Type, HomepageWidgetCatalog.LiveGames, StringComparison.OrdinalIgnoreCase))
+        {
+            return FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.Fishing)
+                || FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.DropGames);
+        }
+
         return true;
     }
 

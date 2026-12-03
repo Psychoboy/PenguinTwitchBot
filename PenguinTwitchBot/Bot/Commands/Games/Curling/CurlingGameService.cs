@@ -28,7 +28,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Curling
         IDropRegistry dropRegistry,
         ILogger<CurlingGameService> logger,
         IChatColorService? chatColorService = null,
-        MediaUploadService? mediaUploadService = null)
+        MediaUploadService? mediaUploadService = null,
+        IGamePacingService? gamePacingService = null)
         : BaseCommandService(serviceBackbone, commandHandler, "Curling", dispatcher), IHostedService, ICurlingGameService
     {
         private readonly IChatColorService _chatColorService = chatColorService ?? new ChatColorService();
@@ -93,6 +94,19 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Curling
         }
 
         public DropGameSessionDto? GetCurrentSession() => _sessionManager.GetCurrentSessionDto("curling");
+
+        public async Task<(int UsedEntries, int MaxEntries, bool CanEnter)> GetUserSessionEntryStatusAsync(string userId, string username)
+        {
+            var settings = await settingsService.GetSettingsAsync();
+            var cSettings = settings.Curling;
+            var userKey = DropGameUserKey.Resolve(userId, username);
+            var (used, max, canEnter) = _sessionManager.GetUserEntryStatus(userKey, cSettings.MaxDropsPerUserPerSession);
+            if (canEnter && _sessionManager.IsWithinLastCallCutoff(cSettings.LastCallCutoffSeconds, out _))
+            {
+                canEnter = false;
+            }
+            return (used, max, canEnter);
+        }
 
         public int GetQueuedSessionCount() => _sessionManager.QueuedCount;
 
@@ -328,6 +342,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Curling
 
                 if (!string.Equals(triggeredBy, "restart", StringComparison.OrdinalIgnoreCase))
                 {
+                    gamePacingService?.NotifyGameEnded("Curling");
                     if (cSettings.AnnounceSessionStatusInChat)
                     {
                         var template = cSettings.SessionEndChatMessageTemplate;
@@ -421,7 +436,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Curling
             if (_sessionManager.IsWithinLastCallCutoff(cSettings.LastCallCutoffSeconds, out var remainingSec))
             {
                 logger.LogInformation("Curling throw for {User} rejected due to Last Call cutoff ({Remaining:F1}s remaining)", eventArgs.DisplayName, remainingSec);
-                return dropToken;
+                return string.Empty;
             }
 
             var condition = conditionOverride ?? (_sessionManager.ActiveSession != null ? _currentSessionCondition : cSettings.IceCondition);

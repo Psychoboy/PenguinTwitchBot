@@ -1,4 +1,4 @@
-﻿using PenguinTwitchBot.Bot.Commands.Games;
+using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.TicketGames;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
@@ -18,10 +18,11 @@ public class BonusTicketsSettingsProvider : IGameSettingsFormProvider
         var svc = serviceProvider.GetRequiredService<IGameSettingsService>();
         return new Dictionary<string, object?>
         {
-            [BonusTickets.MINAMOUNT]   = await svc.GetIntSetting(BonusTickets.GAMENAME, BonusTickets.MINAMOUNT, 25),
-            [BonusTickets.MAXAMOUNT]   = await svc.GetIntSetting(BonusTickets.GAMENAME, BonusTickets.MAXAMOUNT, 50),
-            [BonusTickets.WINMESSAGE]  = await svc.GetStringSetting(BonusTickets.GAMENAME, BonusTickets.WINMESSAGE, "{Name} just got {Amount} bonus {PointsName} from the bot interface and now has {Total} {PointsName}."),
-            [BonusTickets.ERRORMESSAGE] = await svc.GetStringSetting(BonusTickets.GAMENAME, BonusTickets.ERRORMESSAGE, "{Name}, something went wrong when trying to give you bonus {PointsName}. Please contact a moderator."),
+            [BonusTickets.MINAMOUNT]      = await svc.GetIntSetting(BonusTickets.GAMENAME, BonusTickets.MINAMOUNT, 25),
+            [BonusTickets.MAXAMOUNT]      = await svc.GetIntSetting(BonusTickets.GAMENAME, BonusTickets.MAXAMOUNT, 50),
+            [BonusTickets.ANNOUNCEINCHAT] = await svc.GetBoolSetting(BonusTickets.GAMENAME, BonusTickets.ANNOUNCEINCHAT, true),
+            [BonusTickets.WINMESSAGE]     = await svc.GetStringSetting(BonusTickets.GAMENAME, BonusTickets.WINMESSAGE, "{Name} just got {Amount} bonus {PointsName} from the bot interface and now has {Total} {PointsName}."),
+            [BonusTickets.ERRORMESSAGE]   = await svc.GetStringSetting(BonusTickets.GAMENAME, BonusTickets.ERRORMESSAGE, "{Name}, something went wrong when trying to give you bonus {PointsName}. Please contact a moderator."),
         };
     }
 
@@ -31,6 +32,7 @@ public class BonusTicketsSettingsProvider : IGameSettingsFormProvider
         await Task.WhenAll(
             svc.SaveSetting(BonusTickets.GAMENAME, BonusTickets.MINAMOUNT, Get<int>(values, BonusTickets.MINAMOUNT)),
             svc.SaveSetting(BonusTickets.GAMENAME, BonusTickets.MAXAMOUNT, Get<int>(values, BonusTickets.MAXAMOUNT)),
+            svc.SaveSetting(BonusTickets.GAMENAME, BonusTickets.ANNOUNCEINCHAT, Get<bool>(values, BonusTickets.ANNOUNCEINCHAT)),
             svc.SaveSetting(BonusTickets.GAMENAME, BonusTickets.WINMESSAGE, Get<string>(values, BonusTickets.WINMESSAGE)),
             svc.SaveSetting(BonusTickets.GAMENAME, BonusTickets.ERRORMESSAGE, Get<string>(values, BonusTickets.ERRORMESSAGE))
         );
@@ -68,7 +70,8 @@ public class BonusTicketsSettingsProvider : IGameSettingsFormProvider
             Icon = Icons.Material.Filled.Chat,
             Fields =
             [
-                new() { Key = BonusTickets.WINMESSAGE,   Label = "Win Message",   FieldType = GameSettingFieldType.String, Required = true, HelperText = "Sent to chat when a viewer successfully claims their bonus" },
+                new() { Key = BonusTickets.ANNOUNCEINCHAT, Label = "Announce Claims in Chat", FieldType = GameSettingFieldType.Bool, HelperText = "When disabled, viewers still receive their bonus points silently without posting in Twitch chat" },
+                new() { Key = BonusTickets.WINMESSAGE,   Label = "Win Message",   FieldType = GameSettingFieldType.String, Required = false, HelperText = "Sent to chat when a viewer successfully claims their bonus (leave blank or disable Announce Claims in Chat to keep silent)" },
                 new() { Key = BonusTickets.ERRORMESSAGE, Label = "Error Message", FieldType = GameSettingFieldType.String, Required = true, HelperText = "Sent to chat when the claim fails. Use {Name} for username." },
             ]
         },

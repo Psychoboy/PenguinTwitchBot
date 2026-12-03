@@ -1,0 +1,88 @@
+@using PenguinTwitchBot.Services
+
+<MudPaper Outlined="true" Class="pa-3" Style="height: 100%;">
+    <MudStack Spacing="2">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                <MudIcon Icon="@Icons.Material.Filled.RocketLaunch" Color="Color.Secondary" />
+                <MudText Typo="Typo.subtitle1"><b>Starship Expedition</b></MudText>
+            </MudStack>
+            <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Outlined">
+                Leg @Ship.CurrentLeg/@Ship.LegCount • @Ship.CrewCount Crew
+            </MudChip>
+        </MudStack>
+
+        @if (Ship.CanBoard && !Ship.HasJoined)
+        {
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Secondary"
+                       StartIcon="@Icons.Material.Filled.PersonAdd"
+                       Disabled="@(!IsAuthenticated || IsBusy)"
+                       OnClick="OnJoinCrew">
+                Join Crew @(Ship.BoardingRemainingSeconds > 0 ? $"({Ship.BoardingRemainingSeconds}s)" : "")
+            </MudButton>
+        }
+        else if (Ship.HasJoined)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Text">Aboard Crew ✓</MudChip>
+        }
+
+        @if (Ship.HasActiveVote)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true">
+                <b>@Ship.EventTitle</b> (@(Ship.VoteRemainingSeconds)s left)
+                @if (!string.IsNullOrWhiteSpace(Ship.EventDescription))
+                {
+                    <div>@Ship.EventDescription</div>
+                }
+            </MudAlert>
+
+            @if (Ship.HasPendingRisk && !string.IsNullOrWhiteSpace(Ship.PendingRiskChoiceId))
+            {
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Warning"
+                           Disabled="@(!IsAuthenticated || IsBusy)"
+                           OnClick="@(() => OnVote.InvokeAsync((Ship.PendingRiskChoiceId!, true)))">
+                    Confirm Risky Choice @Ship.PendingRiskChoiceId (up to @(Ship.MaximumRiskLoss?.ToString("N0")) @Ship.RiskPointTypeName)
+                </MudButton>
+            }
+
+            <MudStack Spacing="1">
+                @foreach (var choice in Ship.Choices)
+                {
+                    var isSelected = string.Equals(Ship.VotedChoiceId, choice.ChoiceId, StringComparison.OrdinalIgnoreCase);
+                    <MudButton Variant="@(isSelected ? Variant.Filled : Variant.Outlined)"
+                               Color="@(choice.IsRisky ? Color.Warning : Color.Primary)"
+                               Size="Size.Small"
+                               FullWidth="true"
+                               Style="justify-content: space-between;"
+                               Disabled="@(!IsAuthenticated || IsBusy)"
+                               OnClick="@(() => OnVote.InvokeAsync((choice.ChoiceId, false)))">
+                        <span style="text-align: left;">
+                            <b>[@choice.ChoiceId]</b> @choice.Label @(choice.IsRisky ? "⚠️" : "")
+                            @if (!string.IsNullOrWhiteSpace(choice.Hint))
+                            {
+                                <span class="mud-text-secondary" style="display:block; font-size:0.75rem; font-weight:normal;">@choice.Hint</span>
+                            }
+                        </span>
+                        <span style="padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; background: rgba(255,255,255,0.12); margin-left: 8px;">@choice.VoteCount</span>
+                    </MudButton>
+                }
+            </MudStack>
+        }
+        else
+        {
+            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                Status: @Ship.Status. Voting buttons will appear here automatically when an event opens.
+            </MudText>
+        }
+    </MudStack>
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public LiveStarshipSnapshot Ship { get; set; } = null!;
+    [Parameter] public bool IsAuthenticated { get; set; }
+    [Parameter] public bool IsBusy { get; set; }
+    [Parameter] public EventCallback OnJoinCrew { get; set; }
+    [Parameter] public EventCallback<(string ChoiceId, bool ConfirmRisk)> OnVote { get; set; }
+}

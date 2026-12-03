@@ -1,10 +1,21 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Database.Bot.Models.Points;
 
 namespace PenguinTwitchBot.Bot.Commands.TicketGames
 {
+    public sealed record ActiveRaffleSummary(
+        string RaffleKey,
+        string RaffleName,
+        string JoinCommand,
+        string PointTypeName,
+        int WinnerCount,
+        long TotalAward,
+        int EntryCount,
+        bool HasUserEntered);
+
     public interface IRaffleRuntimeService
     {
         Task<RaffleOperationResult> StartAsync(RaffleStartRequest request);
@@ -13,9 +24,12 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
         Task<RaffleOperationResult> SetWinnerCountAsync(string raffleKey, int winnerCount);
         Task<RaffleOperationResult> SetTotalAwardAsync(string raffleKey, long totalAward);
         Task<RaffleOperationResult> GetEntryCountAsync(string raffleKey);
+        IReadOnlyList<ActiveRaffleSummary> GetActiveRaffles(string? username = null);
     }
 
-    public sealed class RaffleRuntimeService(IPointsSystem pointsSystem) : IRaffleRuntimeService
+    public sealed class RaffleRuntimeService(
+        IPointsSystem pointsSystem,
+        IGamePacingService? gamePacingService = null) : IRaffleRuntimeService
     {
         private readonly ConcurrentDictionary<string, ActiveRaffle> _raffles = new(StringComparer.OrdinalIgnoreCase);
         private readonly SemaphoreSlim _lock = new(1, 1);
@@ -128,6 +142,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             ActiveRaffle raffle;
             List<string> winners;
             long eachAward;
+            string? noEntriesEndedName = null;
             var trimmedKey = raffleKey.Trim();
 
             await _lock.WaitAsync();
@@ -148,6 +163,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                 if (raffle.Entries.Count == 0)
                 {
                     _raffles.TryRemove(trimmedKey, out _);
+                    noEntriesEndedName = raffle.RaffleName;
                     return CreateResult(raffle, "no_entries", success: false, isActive: false);
                 }
 
@@ -170,6 +186,10 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             finally
             {
                 _lock.Release();
+                if (!string.IsNullOrWhiteSpace(noEntriesEndedName))
+                {
+                    gamePacingService?.NotifyGameEnded(noEntriesEndedName);
+                }
             }
 
             try
@@ -239,6 +259,8 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                 _lock.Release();
             }
 
+            gamePacingService?.NotifyGameEnded(raffle.RaffleName);
+
             return CreateResult(
                 raffle,
                 "ended",
@@ -247,6 +269,35 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                 eachAward: eachAward,
                 awardedTotal: eachAward * raffle.AwardedWinners.Count,
                 resolvedWinnerCount: raffle.PendingWinners.Count);
+        }
+
+        public IReadOnlyList<ActiveRaffleSummary> GetActiveRaffles(string? username = null)
+        {
+            var normalizedUser = string.IsNullOrWhiteSpace(username) ? null : username.Trim();
+            var results = new List<ActiveRaffleSummary>();
+            _lock.Wait();
+            try
+            {
+                foreach (var raffle in _raffles.Values)
+                {
+                    if (raffle.IsEnding) continue;
+                    var entered = normalizedUser != null && raffle.Entries.Contains(normalizedUser);
+                    results.Add(new ActiveRaffleSummary(
+                        raffle.RaffleKey,
+                        raffle.RaffleName,
+                        raffle.JoinCommand,
+                        raffle.PointTypeName,
+                        raffle.WinnerCount,
+                        raffle.TotalAward,
+                        raffle.Entries.Count,
+                        entered));
+                }
+            }
+            finally
+            {
+                _lock.Release();
+            }
+            return results;
         }
 
         public async Task<RaffleOperationResult> SetWinnerCountAsync(string raffleKey, int winnerCount)

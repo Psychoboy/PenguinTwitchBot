@@ -29,6 +29,10 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
             bool allowDirectUrlOrPath = true);
 
         DropGameSessionDto? GetCurrentSession();
+        Task<(int UsedEntries, int MaxEntries, bool CanEnter)> GetUserSessionEntryStatusAsync(string userId, string username)
+            => Task.FromResult((0, 0, true));
+        Task<string?> GetViewerLiveContextAsync(string userId, string username)
+            => Task.FromResult<string?>(null);
         int GetQueuedSessionCount();
         Task ClearSessionQueueAsync();
         Task ProcessCompletionAsync(PendingDropRecord record);

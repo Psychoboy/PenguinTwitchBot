@@ -322,6 +322,10 @@ internal partial class Program
         builder.Services.AddSingleton<IChatHistoryRetentionSettingsService, ChatHistoryRetentionSettingsService>();
         builder.Services.AddSingleton<IIpLogRetentionSettingsService, IpLogRetentionSettingsService>();
         builder.Services.AddSingleton<IScheduledJobSettingsService, ScheduledJobSettingsService>();
+        builder.Services.AddSingleton<IChatNoiseSettingsService, ChatNoiseSettingsService>();
+        builder.Services.AddSingleton<PenguinTwitchBot.Bot.Commands.Games.Common.IGamePacingService, PenguinTwitchBot.Bot.Commands.Games.Common.GamePacingService>();
+        builder.Services.AddSingleton<PenguinTwitchBot.Bot.Commands.Fishing.IFishingCooldownService, PenguinTwitchBot.Bot.Commands.Fishing.FishingCooldownService>();
+        builder.Services.AddSingleton<IViewerGameActionService, ViewerGameActionService>();
         builder.Services.AddSingleton<ITTSSettingsService, TTSSettingsService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Bot.Commands.TTS.IPiperService, PenguinTwitchBot.Bot.Commands.TTS.PiperService>();
         builder.Services.AddSingleton<ICooldownCleanupService, CooldownCleanupService>();
@@ -346,6 +350,7 @@ internal partial class Program
         // IMemoryCache is also added transitively by AddServerSideBlazor, but EmoteService
         // depends on it directly so register it explicitly rather than relying on that.
         builder.Services.AddMemoryCache();
+        builder.Services.AddSingleton<PenguinTwitchBot.Services.IViewerEmoteSessionService, PenguinTwitchBot.Services.ViewerEmoteSessionService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.IEmoteService, PenguinTwitchBot.Services.EmoteService>();
 
         builder.Services.AddSingleton<PenguinTwitchBot.Bot.Services.Chat.IChatColorService,
@@ -449,6 +454,35 @@ internal partial class Program
         app.UseRouting();
         app.UseCors("TwitchExtensionCors");
         app.UseAuthentication();
+        app.Use(async (context, next) =>
+        {
+            if (context.User.Identity?.IsAuthenticated == true)
+            {
+                var userId = context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (!string.IsNullOrWhiteSpace(userId))
+                {
+                    var viewerSessions = context.RequestServices.GetService<IViewerEmoteSessionService>();
+                    if (viewerSessions != null && !viewerSessions.HasViewerSession(userId) && !viewerSessions.IsLegacyCookieUser(userId))
+                    {
+                        var accessToken = await Microsoft.AspNetCore.Authentication.AuthenticationHttpContextExtensions.GetTokenAsync(context, "twitch_access_token");
+                        if (!string.IsNullOrWhiteSpace(accessToken))
+                        {
+                            var refreshToken = await Microsoft.AspNetCore.Authentication.AuthenticationHttpContextExtensions.GetTokenAsync(context, "twitch_refresh_token");
+                            var expiresRaw = await Microsoft.AspNetCore.Authentication.AuthenticationHttpContextExtensions.GetTokenAsync(context, "twitch_expires_at");
+                            DateTime? expiresAt = DateTime.TryParse(expiresRaw, null, System.Globalization.DateTimeStyles.RoundtripKind, out var parsed)
+                                ? parsed.ToUniversalTime()
+                                : null;
+                            viewerSessions.SeedViewerSessionFromCookie(userId, accessToken, refreshToken, expiresAt);
+                        }
+                        else
+                        {
+                            viewerSessions.MarkLegacyCookieUser(userId);
+                        }
+                    }
+                }
+            }
+            await next();
+        });
         app.UseAuthorization();
         app.Use(async (context, next) =>
         {

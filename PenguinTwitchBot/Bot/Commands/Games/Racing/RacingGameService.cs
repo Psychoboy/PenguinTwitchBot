@@ -28,7 +28,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
         ILogger<RacingGameService> logger,
         IChatColorService? chatColorService = null,
         MediaUploadService? mediaUploadService = null,
-        IPointsSystem? pointsSystem = null)
+        IPointsSystem? pointsSystem = null,
+        IGamePacingService? gamePacingService = null)
         : BaseCommandService(serviceBackbone, commandHandler, "Racing", dispatcher), IHostedService, IRacingGameService, IDisposable
     {
         private readonly IChatColorService _chatColorService = chatColorService ?? new ChatColorService();
@@ -154,6 +155,33 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
         }
 
         public DropGameSessionDto? GetCurrentSession() => _sessionManager.GetCurrentSessionDto("racing");
+
+        public Task<(int UsedEntries, int MaxEntries, bool CanEnter)> GetUserSessionEntryStatusAsync(string userId, string username)
+        {
+            var userKey = DropGameUserKey.Resolve(userId, username);
+            var alreadyJoined = _sessionManager.GetUserDropCount(userKey) > 0;
+            lock (_racerLock)
+            {
+                if (!alreadyJoined)
+                {
+                    alreadyJoined = _lobbyRacers.Any(r =>
+                        !string.IsNullOrWhiteSpace(userId) && !string.IsNullOrWhiteSpace(r.UserId)
+                            ? string.Equals(r.UserId, userId, StringComparison.OrdinalIgnoreCase)
+                            : !string.IsNullOrWhiteSpace(username) && string.Equals(r.Username, username, StringComparison.OrdinalIgnoreCase));
+                }
+            }
+
+            return Task.FromResult((alreadyJoined ? 1 : 0, 1, !alreadyJoined));
+        }
+
+        public Task<string?> GetViewerLiveContextAsync(string userId, string username)
+        {
+            var lapsText = _currentSessionGameMode == RacingGameMode.Elimination
+                ? "Dynamic (by racers)"
+                : _currentSessionLaps.ToString(CultureInfo.InvariantCulture);
+            var summary = $"Mode: {_currentSessionGameMode} | Track: {_currentSessionTrackType} | Laps: {lapsText}";
+            return Task.FromResult<string?>(summary);
+        }
 
         public int GetQueuedSessionCount() => _sessionManager.QueuedCount;
 
@@ -929,8 +957,10 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                 await DropGameBroadcastCoordinator.BroadcastOtherGameStatusAsync(webSocketMessenger, logger, WsTopics.Racing, "racing", isOtherGameActive: false, activeGames: activeGames);
 
                 if (!string.Equals(triggeredBy, "NoRacers", StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(triggeredBy, "HeatTimeout", StringComparison.OrdinalIgnoreCase))
+                    !string.Equals(triggeredBy, "HeatTimeout", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(triggeredBy, "restart", StringComparison.OrdinalIgnoreCase))
                 {
+                    gamePacingService?.NotifyGameEnded("Racing");
                     if (rSettings.AnnounceSessionStatusInChat)
                     {
                         var endMsg = RacingMessageSettings.Format(
@@ -1502,6 +1532,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
 
                 if (raceFinished)
                 {
+                    gamePacingService?.NotifyGameEnded("Racing");
                     await AnnounceRaceResultsAsync(resultsSnapshot, isTournamentFinal: false, rSettings);
                     _ = Task.Run(ProcessNextQueuedSessionAsync);
                 }
@@ -1692,6 +1723,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
 
                 if (finalFinished)
                 {
+                    gamePacingService?.NotifyGameEnded("Racing");
                     await AnnounceRaceResultsAsync(resultsSnapshot, isTournamentFinal: true, rSettings);
                     _ = Task.Run(ProcessNextQueuedSessionAsync);
                 }

@@ -4,9 +4,11 @@ using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
 using PenguinTwitchBot.Bot.Commands.Fishing;
 using PenguinTwitchBot.Database.Bot.Models.Fishing;
 using PenguinTwitchBot.Bot.Actions;
+using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Notifications;
 using PenguinTwitchBot.Bot.Queues;
 using PenguinTwitchBot.Helpers;
+using PenguinTwitchBot.Services;
 using System.Collections.Concurrent;
 using System.Text.Json;
 
@@ -22,6 +24,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         private readonly IFishingAudioResolver? _audioResolver;
         private readonly IFishingOverlayAckService? _overlayAckService;
         private readonly IFishingOverlayDisplaySettingsService? _overlayDisplaySettingsService;
+        private readonly IFishingCooldownService? _fishingCooldownService;
+        private readonly IChatNoiseSettingsService? _chatNoiseSettingsService;
+        private readonly IServiceBackbone? _serviceBackbone;
         public const string FishingTournamentCatchTriggerName = "FishingTournament.EligibleCatch";
         public const string FishCatchTriggerName = "Fishing.FishCaught";
         public const string FishingItemBrokenTriggerName = "Fishing.ItemBroken";
@@ -37,7 +42,10 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             IServiceScopeFactory serviceScopeFactory,
             IFishingAudioResolver? audioResolver = null,
             IFishingOverlayAckService? overlayAckService = null,
-            IFishingOverlayDisplaySettingsService? overlayDisplaySettingsService = null)
+            IFishingOverlayDisplaySettingsService? overlayDisplaySettingsService = null,
+            IFishingCooldownService? fishingCooldownService = null,
+            IChatNoiseSettingsService? chatNoiseSettingsService = null,
+            IServiceBackbone? serviceBackbone = null)
         {
             _logger = logger;
             _fishingService = fishingService;
@@ -47,6 +55,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             _audioResolver = audioResolver;
             _overlayAckService = overlayAckService;
             _overlayDisplaySettingsService = overlayDisplaySettingsService;
+            _fishingCooldownService = fishingCooldownService;
+            _chatNoiseSettingsService = chatNoiseSettingsService;
+            _serviceBackbone = serviceBackbone;
         }
 
         protected override async Task<SubActionResult> ExecuteTypedAsync(FishingType fishingAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
@@ -81,6 +92,34 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 int.TryParse(attemptsText, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var parsedAttempts))
             {
                 attempts = Math.Clamp(parsedAttempts, 1, 15);
+            }
+
+            // Enforce shared normal/tournament fishing cooldown on single-attempt chat casts
+            // (Channel Point redemptions and multi-attempt casts always bypass chat cooldown).
+            var isChannelPointRedemption =
+                variables.ContainsKey("RewardTitle") ||
+                variables.ContainsKey("reward_title") ||
+                variables.ContainsKey("RedemptionId") ||
+                variables.ContainsKey("redemption_id");
+
+            if (_fishingCooldownService != null && attempts == 1 && !isChannelPointRedemption)
+            {
+                var cooldownStatus = await _fishingCooldownService.TryAcquireCastAsync(userId);
+                if (cooldownStatus.IsOnCooldown)
+                {
+                    if (settings.AnnounceCooldownInChat &&
+                        _serviceBackbone != null &&
+                        (_chatNoiseSettingsService == null || !await _chatNoiseSettingsService.GetSuppressCooldownChatMessagesAsync()))
+                    {
+                        var displayName = variables.TryGetValue("displayname", out var dn) && !string.IsNullOrWhiteSpace(dn) ? dn : username;
+                        var cmdName = variables.TryGetValue(ActionExecutionVariableKeys.CooldownCommandName, out var cn) && !string.IsNullOrWhiteSpace(cn)
+                            ? cn.TrimStart('!')
+                            : "fish";
+                        await _serviceBackbone.SendChatMessage(displayName, $"!{cmdName} is still on cooldown ({cooldownStatus.RemainingSeconds}s remaining).");
+                    }
+
+                    return SubActionResult.Break($"Fishing is on cooldown ({cooldownStatus.RemainingSeconds}s remaining).");
+                }
             }
 
             var totalGold = 0;

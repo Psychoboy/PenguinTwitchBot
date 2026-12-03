@@ -1,13 +1,17 @@
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 using PenguinTwitchBot.Bot.Queues;
 using PenguinTwitchBot.Bot.Commands;
+using PenguinTwitchBot.Bot.Commands.Fishing;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Models.Commands;
 using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class RuntimeDefaultCommandHandler(ICommandHandler commandHandler, ILogger<RuntimeDefaultCommandHandler> logger) : SubActionHandlerBase<RuntimeDefaultCommandType>
+    public class RuntimeDefaultCommandHandler(
+        ICommandHandler commandHandler,
+        ILogger<RuntimeDefaultCommandHandler> logger,
+        IFishingCooldownService? fishingCooldownService = null) : SubActionHandlerBase<RuntimeDefaultCommandType>
     {
         public override SubActionTypes SupportedType => SubActionTypes.RuntimeDefaultCommand;
         static readonly ConcurrentDictionary<string, SemaphoreSlim> CommandLock = new();
@@ -28,8 +32,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 var commandService = commandHandler.GetCommand(eventArgs.Command);
                 if (commandService == null) return SubActionResult.Completed();
 
-                var result = await TryRunCommandAsync(eventArgs, commandService);
-                if (result.ShouldApplyCooldown)
+                var deferToDirectFishingCooldown = await IsDirectFishingCooldownActiveAsync(commandService.CommandProperties.CommandName);
+                var result = await TryRunCommandAsync(eventArgs, commandService, deferToDirectFishingCooldown);
+                if (result.ShouldApplyCooldown && !deferToDirectFishingCooldown)
                 {
                     await ApplyCooldownsAsync(eventArgs, commandService);
                 }
@@ -40,6 +45,17 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     lockInstance?.Release();
             }
             return SubActionResult.Completed();
+        }
+
+        private async Task<bool> IsDirectFishingCooldownActiveAsync(string? commandName)
+        {
+            if (fishingCooldownService == null || !string.Equals(commandName, "fish", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            var status = await fishingCooldownService.GetStatusAsync(string.Empty);
+            return status.ActiveCooldownSeconds > 0;
         }
 
         private async Task<SemaphoreSlim?> AcquireCommandLockAsync(CommandEventArgs eventArgs)
@@ -56,19 +72,22 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             return lockInstance;
         }
 
-        private async Task<CommandResult> TryRunCommandAsync(CommandEventArgs eventArgs, Command commandService)
+        private async Task<CommandResult> TryRunCommandAsync(CommandEventArgs eventArgs, Command commandService, bool skipCommandCooldownCheck)
         {
             if (commandService.CommandProperties.Disabled == false && CommandHandler.CheckIfAllowedInSharedChat(eventArgs, commandService.CommandProperties))
             {
                 if (await commandHandler.CheckPermission(commandService.CommandProperties, eventArgs))
                 {
-                    if (commandService.CommandProperties.SayCooldown)
+                    if (!skipCommandCooldownCheck)
                     {
-                        if (await commandHandler.IsCoolDownExpiredWithMessage(eventArgs.Name, eventArgs.DisplayName, commandService.CommandProperties) == false) return CommandResult.NoOp();
-                    }
-                    else
-                    {
-                        if (await commandHandler.IsCoolDownExpired(eventArgs.Name, commandService.CommandProperties.CommandName) == false) return CommandResult.NoOp();
+                        if (commandService.CommandProperties.SayCooldown)
+                        {
+                            if (await commandHandler.IsCoolDownExpiredWithMessage(eventArgs.Name, eventArgs.DisplayName, commandService.CommandProperties) == false) return CommandResult.NoOp();
+                        }
+                        else
+                        {
+                            if (await commandHandler.IsCoolDownExpired(eventArgs.Name, commandService.CommandProperties.CommandName) == false) return CommandResult.NoOp();
+                        }
                     }
                     return await commandService.CommandService.OnCommand(this, eventArgs);
                 }

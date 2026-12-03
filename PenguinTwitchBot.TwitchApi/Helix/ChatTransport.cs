@@ -120,6 +120,68 @@ public sealed class ChatTransport : IChatTransport
         return MapToEmoteItems(payload.Data);
     }
 
+    public async Task<IReadOnlyList<ChatEmoteSetItem>> GetUserEmotesAsync(string clientId, string userAccessToken, string userId, string? broadcasterId = null)
+    {
+        using var http = HelixHttp.CreateClient(_httpClientFactory, clientId, userAccessToken);
+        var results = new List<ChatEmoteSetItem>();
+        string? cursor = null;
+
+        for (var page = 0; page < 100; page++)
+        {
+            var queryParams = new List<(string Key, string? Value)>
+            {
+                ("user_id", userId)
+            };
+            if (!string.IsNullOrWhiteSpace(broadcasterId))
+            {
+                queryParams.Add(("broadcaster_id", broadcasterId));
+            }
+            if (!string.IsNullOrWhiteSpace(cursor))
+            {
+                queryParams.Add(("after", cursor));
+            }
+
+            HttpResponseMessage? response = null;
+            for (var attempt = 1; attempt <= 3; attempt++)
+            {
+                response = await http.GetAsync(HelixQuery.Build("chat/emotes/user", queryParams));
+                if ((int)response.StatusCode is 429 or >= 500 && attempt < 3)
+                {
+                    response.Dispose();
+                    await Task.Delay(attempt * 250);
+                    continue;
+                }
+                break;
+            }
+
+            using var finalResponse = response!;
+            finalResponse.EnsureSuccessStatusCode();
+
+            var payload = await HelixJson.DeserializeAsync<HelixPagedDataResponse<UserEmoteApiItem>>(finalResponse);
+            if (payload?.Data is { Count: > 0 })
+            {
+                foreach (var item in payload.Data)
+                {
+                    if (string.IsNullOrWhiteSpace(item.Id) || string.IsNullOrWhiteSpace(item.Name))
+                    {
+                        continue;
+                    }
+
+                    var url = $"https://static-cdn.jtvnw.net/emoticons/v2/{item.Id}/default/dark/1.0";
+                    results.Add(new ChatEmoteSetItem(item.Id, item.Name, url, item.EmoteType));
+                }
+            }
+
+            cursor = payload?.Pagination?.Cursor;
+            if (string.IsNullOrWhiteSpace(cursor))
+            {
+                break;
+            }
+        }
+
+        return results;
+    }
+
     private static SendChatMessageResponse MapToResponse(HelixDataResponse<SendChatMessageApiResult> source)
     {
         var data = source.Data
@@ -177,7 +239,7 @@ public sealed class ChatTransport : IChatTransport
 
         return source
             .Where(item => !string.IsNullOrEmpty(item.Images.Url1x))
-            .Select(item => new ChatEmoteSetItem(item.Id, item.Name, item.Images.Url1x))
+            .Select(item => new ChatEmoteSetItem(item.Id, item.Name, item.Images.Url1x, item.EmoteType))
             .ToList();
     }
 
@@ -215,7 +277,20 @@ public sealed class ChatTransport : IChatTransport
     private sealed record ChatEmoteApiItem(
         [property: JsonPropertyName("id")] string Id,
         [property: JsonPropertyName("name")] string Name,
-        [property: JsonPropertyName("images")] ChatEmoteImagesApiItem Images);
+        [property: JsonPropertyName("images")] ChatEmoteImagesApiItem Images,
+        [property: JsonPropertyName("emote_type")] string? EmoteType = null);
+
+    private sealed record UserEmoteApiItem(
+        [property: JsonPropertyName("id")] string Id,
+        [property: JsonPropertyName("name")] string Name,
+        [property: JsonPropertyName("emote_type")] string? EmoteType = null);
+
+    private sealed record HelixPagedDataResponse<T>(
+        [property: JsonPropertyName("data")] IReadOnlyList<T> Data,
+        [property: JsonPropertyName("pagination")] HelixPaginationCursor? Pagination = null);
+
+    private sealed record HelixPaginationCursor(
+        [property: JsonPropertyName("cursor")] string? Cursor);
 
     private sealed record ChatEmoteImagesApiItem(
         [property: JsonPropertyName("url_1x")] string Url1x);

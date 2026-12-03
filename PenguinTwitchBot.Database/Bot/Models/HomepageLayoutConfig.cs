@@ -78,6 +78,7 @@ public static class HomepageWidgetCatalog
     public const string TopRequestedSongs = "top-requested-songs";
     public const string Counters = "counters";
     public const string TopSubscribers = "top-subscribers";
+    public const string LiveGames = "live-games";
 
     public static readonly IReadOnlyList<HomepageWidgetDefinition> Definitions =
     [
@@ -116,6 +117,12 @@ public static class HomepageWidgetCatalog
             TopSubscribers,
             "Top Subscribers",
             "Shows the top 10 current subscribers by total or consecutive months.",
+            supportsTitle: true,
+            streamerOnly: false),
+        new HomepageWidgetDefinition(
+            LiveGames,
+            "Live Games",
+            "Shows ongoing minigames, raffles, Starship Expedition voting, and Fishing cast.",
             supportsTitle: true,
             streamerOnly: false),
     ];
@@ -162,6 +169,11 @@ public static class HomepageWidgetCatalog
                 Type = TopSubscribers,
                 Title = "Top Subscribers",
                 SubscriberMetricMode = "toggle"
+            },
+            LiveGames => new HomepageWidgetConfig
+            {
+                Type = LiveGames,
+                Title = "Live Stream Games"
             },
             _ => new HomepageWidgetConfig { Type = type }
         };

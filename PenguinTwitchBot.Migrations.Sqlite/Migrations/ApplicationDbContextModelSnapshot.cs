@@ -15,7 +15,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261127215858_ExpandSubscriptionHistoryTracking";
+    public override string LastMigrationId => "20261202230941_AddFishingCooldownSplit";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1272,6 +1272,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("AccidentSoundPath")
                     .HasColumnType("TEXT");
 
+                b.Property<bool>("AnnounceCooldownInChat")
+                    .HasColumnType("INTEGER");
+
                 b.Property<bool>("AnnounceTournamentCountdown")
                     .HasColumnType("INTEGER");
 
@@ -1323,6 +1326,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<double>("NetBreakChance")
                     .HasColumnType("REAL");
 
+                b.Property<int>("NormalCooldownSeconds")
+                    .HasColumnType("INTEGER");
+
                 b.Property<string>("QuickTournamentRewardsJson")
                     .HasColumnType("TEXT");
 
@@ -1358,6 +1364,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<double>("TackleBoxLostChance")
                     .HasColumnType("REAL");
+
+                b.Property<int>("TournamentCooldownSeconds")
+                    .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
 

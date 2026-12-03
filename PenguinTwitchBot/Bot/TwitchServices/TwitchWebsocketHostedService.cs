@@ -671,6 +671,10 @@ namespace PenguinTwitchBot.Bot.TwitchServices
 
                 await eventService.OnSubscription(subscriptionEventArgs);
                 await twitchEventActionHandler.HandleSubscribeAsync(subscriptionEventArgs);
+                if (emoteService != null && !string.IsNullOrWhiteSpace(payload.Event.UserId))
+                {
+                    _ = Task.Run(() => emoteService.RefreshViewerEmotesFromStoredTokenAsync(payload.Event.UserId, bypassRateLimit: true));
+                }
             }
             catch (Exception ex)
             {
@@ -715,6 +719,10 @@ namespace PenguinTwitchBot.Bot.TwitchServices
 
                 await eventService.OnSubscription(subscriptionEventArgs);
                 await twitchEventActionHandler.HandleSubscribeAsync(subscriptionEventArgs);
+                if (emoteService != null && !string.IsNullOrWhiteSpace(payload.Event.UserId))
+                {
+                    _ = Task.Run(() => emoteService.RefreshViewerEmotesFromStoredTokenAsync(payload.Event.UserId, bypassRateLimit: true));
+                }
             }
             catch (Exception ex)
             {
@@ -763,6 +771,10 @@ namespace PenguinTwitchBot.Bot.TwitchServices
 
                 await eventService.OnSubscriptionEnd(payload.Event.UserLogin, payload.Event.UserId);
                 await twitchEventActionHandler.HandleSubscriptionEndAsync(subscriptionEndEventArgs);
+                if (!string.IsNullOrWhiteSpace(payload.Event.UserId))
+                {
+                    _ = Task.Run(() => emoteService?.RefreshViewerEmotesFromStoredTokenAsync(payload.Event.UserId, bypassRateLimit: true) ?? Task.CompletedTask);
+                }
             }
             catch (Exception ex)
             {

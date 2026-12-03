@@ -201,6 +201,10 @@
 
         </NotAuthorized>
     </AuthorizeView>
+    @if (FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.Fishing) || FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.DropGames))
+    {
+        <MudNavLink Href="/play" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.SportsEsports">Live Games</MudNavLink>
+    }
     <MudNavLink Href="/commands" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.ChatBubble">Commands</MudNavLink>
     <MudNavLink Href="/acommands" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AudioFile">Audio Commands</MudNavLink>
     @if (FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.GiveawayFeature))
@@ -456,6 +460,11 @@
         foreach (var game in GetVisibleGames(GameKind.Overlay).Concat(GetVisibleGames(GameKind.Chat)))
         {
             links.Add(CreateQuickLink(game.Title, game.SettingsHref, game.Icon, "Games", game.Description, game.CommandLabel));
+        }
+
+        if (FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.Fishing) || FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.DropGames))
+        {
+            links.Add(CreateQuickLink("Live Games", "/play", Icons.Material.Filled.SportsEsports, "Games", "play", "minigames", "fishing", "starship", "raffle"));
         }
 
         if (FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.DropGames))

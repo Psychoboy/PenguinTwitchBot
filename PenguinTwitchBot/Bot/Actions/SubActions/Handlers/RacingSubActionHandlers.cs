@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using PenguinTwitchBot.Bot.Actions.Utilities;
 using PenguinTwitchBot.Bot.Commands.Games;
+using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Commands.Games.Racing;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Queues;
@@ -9,7 +10,9 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class RacingStartSessionHandler(IRacingGameService racingGameService) : SubActionHandlerBase<RacingStartSessionType>
+    public class RacingStartSessionHandler(
+        IRacingGameService racingGameService,
+        IGamePacingService? gamePacingService = null) : SubActionHandlerBase<RacingStartSessionType>
     {
         public override SubActionTypes SupportedType => SubActionTypes.RacingStartSession;
 
@@ -52,6 +55,11 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             var resolvedTheme = VariableReplacer.ReplaceVariables(sessionSubAction.ThemeOverrideId ?? "", variables).Trim();
             var triggeredBy = variables.TryGetValue("User", out var u) && !string.IsNullOrWhiteSpace(u) ? u : "SubAction";
+
+            if (await GamePacingGate.TryGateSubActionAsync(gamePacingService, "Racing", triggeredBy, context, subActionIndex) is { } blocked)
+            {
+                return blocked;
+            }
 
             context?.LogMessage(subActionIndex, $"Starting Racing lobby (Mode: {gameModeOverride?.ToString() ?? "default"}, Track: {trackTypeOverride?.ToString() ?? "default"}, Laps: {lapsOverride?.ToString() ?? "default"}, Duration: {durationSeconds?.ToString() ?? "default"}s)");
             await racingGameService.StartRaceLobbyAsync(durationSeconds, resolvedTheme, triggeredBy, gameModeOverride, trackTypeOverride, lapsOverride);

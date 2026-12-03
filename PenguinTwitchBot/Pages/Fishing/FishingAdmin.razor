@@ -384,13 +384,6 @@
                            Label="Enable Fishing" 
                            Color="Color.Success"
                            ThumbIcon="@(settings.Enabled ? Icons.Material.Filled.Check : Icons.Material.Filled.Close)" />
-                <MudNumericField @bind-Value="settings.DisplayDurationMs" 
-                                 Label="Display Duration (ms)" 
-                                 HelperText="How long the fishing result appears on overlay"
-                                 Min="1000" 
-                                 Max="30000"
-                                 Adornment="Adornment.End"
-                                 AdornmentIcon="@Icons.Material.Filled.Timer" />
                 <MudDivider />
                 <MudStack Spacing="1">
                     <MudSwitch @bind-Value="settings.BoostMode" 
@@ -407,6 +400,60 @@
                                  Step="0.1"
                                  Adornment="Adornment.End"
                                  AdornmentText="x" />
+
+                <MudDivider />
+                <MudStack Spacing="1">
+                    <MudText Typo="Typo.subtitle2">Cooldowns &amp; Chat</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                        Per-user cooldowns shared across the built-in !@_activeFishCommandName Default Command and the web Cast Line button. When set above 0, these override the Default Command's User Cooldown.
+                    </MudText>
+                </MudStack>
+                @if (_hasConflictingFishActionCommand)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true">
+                        An enabled Action Command named <b>!@_activeFishCommandName</b> still exists. Fishing now has a built-in Default Command, so disable or remove the old Action Command under <b>Commands -&gt; Action Commands</b> to avoid double casts.
+                    </MudAlert>
+                }
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="6">
+                        <MudNumericField T="int"
+                                         @bind-Value="settings.NormalCooldownSeconds"
+                                         Label="Normal Cooldown (sec)"
+                                         HelperText="@($"Per-user cooldown outside tournaments (0 = use !{_activeFishCommandName} Default Command cooldown).")"
+                                         Min="0"
+                                         Max="3600"
+                                         Variant="Variant.Outlined"
+                                         Margin="Margin.Dense" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudNumericField T="int"
+                                         @bind-Value="settings.TournamentCooldownSeconds"
+                                         Label="Tournament Cooldown (sec)"
+                                         HelperText="Per-user cooldown during active tournaments (0 = use Default Command cooldown). Multi-casts and channel points bypass."
+                                         Min="0"
+                                         Max="3600"
+                                         Variant="Variant.Outlined"
+                                         Margin="Margin.Dense" />
+                    </MudItem>
+                    <MudItem xs="12" sm="4">
+                        <MudSwitch T="bool"
+                                   @bind-Value="settings.AnnounceCooldownInChat"
+                                   Color="Color.Info"
+                                   Label="Announce Cooldown in Chat" />
+                    </MudItem>
+                    <MudItem xs="12" sm="4">
+                        <MudSwitch T="bool"
+                                   @bind-Value="settings.AnnounceTournamentLeadChanges"
+                                   Color="Color.Info"
+                                   Label="Announce Tournament Lead Changes" />
+                    </MudItem>
+                    <MudItem xs="12" sm="4">
+                        <MudSwitch T="bool"
+                                   @bind-Value="settings.AnnounceTournamentCountdown"
+                                   Color="Color.Info"
+                                   Label="Announce Tournament Final Countdowns" />
+                    </MudItem>
+                </MudGrid>
 
                 <MudDivider />
                 <MudStack Spacing="1">
@@ -1618,6 +1665,8 @@
     [Inject] private ISnackbar Snackbar { get; set; } = null!;
     [Inject] private IWebHostEnvironment WebHostEnvironment { get; set; } = null!;
     [Inject] private PenguinTwitchBot.Services.ImageProcessingService ImageProcessor { get; set; } = null!;
+    [Inject] private PenguinTwitchBot.Bot.Commands.ICommandHandler commandHandler { get; set; } = null!;
+    [Inject] private PenguinTwitchBot.Bot.Commands.IActionCommandService actionCommandService { get; set; } = null!;
 
     private List<FishType> fishTypes = new();
     private List<FishingShopItem> shopItems = new();
@@ -1739,6 +1788,8 @@
     private bool goldConfirmVisible = false;
     private string goldConfirmAction = "";
     private string goldConfirmMessage = "";
+    private string _activeFishCommandName = "fish";
+    private bool _hasConflictingFishActionCommand;
 
     protected override async Task OnInitializedAsync()
     {
@@ -1747,6 +1798,20 @@
 
     private async Task LoadData()
     {
+        var dbFishCmd = await commandHandler.GetDefaultCommandByDefaultCommandName("fish");
+        if (dbFishCmd != null && !string.IsNullOrWhiteSpace(dbFishCmd.CustomCommandName))
+        {
+            _activeFishCommandName = dbFishCmd.CustomCommandName.TrimStart('!');
+        }
+        else
+        {
+            var fishCmd = commandHandler.GetCommand("fish");
+            _activeFishCommandName = fishCmd?.CommandProperties is PenguinTwitchBot.Database.Bot.Models.Commands.DefaultCommand dc && !string.IsNullOrWhiteSpace(dc.CustomCommandName)
+                ? dc.CustomCommandName.TrimStart('!')
+                : "fish";
+        }
+        var conflictingActionCmd = await actionCommandService.GetByCommandNameAsync(_activeFishCommandName);
+        _hasConflictingFishActionCommand = conflictingActionCmd is { Disabled: false };
         fishTypes = await fishingService.GetAllFishTypes();
         shopItems = await shopService.GetAllShopItems();
         allPlayers = await fishingService.GetAllPlayersWithGold();

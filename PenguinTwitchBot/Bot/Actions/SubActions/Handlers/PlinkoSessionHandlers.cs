@@ -1,13 +1,16 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using PenguinTwitchBot.Bot.Actions.Utilities;
+using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Commands.Games.Plinko;
 using PenguinTwitchBot.Bot.Queues;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class PlinkoStartSessionHandler(IPlinkoDropService plinkoDropService) : SubActionHandlerBase<PlinkoStartSessionType>
+    public class PlinkoStartSessionHandler(
+        IPlinkoDropService plinkoDropService,
+        IGamePacingService? gamePacingService = null) : SubActionHandlerBase<PlinkoStartSessionType>
     {
         public override SubActionTypes SupportedType => SubActionTypes.PlinkoStartSession;
 
@@ -23,6 +26,11 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             var resolvedTheme = VariableReplacer.ReplaceVariables(sessionSubAction.ThemeOverrideId ?? "", variables).Trim();
             var triggeredBy = variables.TryGetValue("User", out var u) && !string.IsNullOrWhiteSpace(u) ? u : "SubAction";
+
+            if (await GamePacingGate.TryGateSubActionAsync(gamePacingService, "Plinko", triggeredBy, context, subActionIndex) is { } blocked)
+            {
+                return blocked;
+            }
 
             context?.LogMessage(subActionIndex, $"Starting Plinko session for {durationSeconds?.ToString() ?? "default"}s");
             await plinkoDropService.StartSessionAsync(durationSeconds, resolvedTheme, triggeredBy);

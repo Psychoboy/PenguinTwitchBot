@@ -1,13 +1,16 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using PenguinTwitchBot.Bot.Actions.Utilities;
+using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Commands.Games.Parachute;
 using PenguinTwitchBot.Bot.Queues;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ParachuteStartSessionHandler(IParachuteDropService parachuteDropService) : SubActionHandlerBase<ParachuteStartSessionType>
+    public class ParachuteStartSessionHandler(
+        IParachuteDropService parachuteDropService,
+        IGamePacingService? gamePacingService = null) : SubActionHandlerBase<ParachuteStartSessionType>
     {
         public override SubActionTypes SupportedType => SubActionTypes.ParachuteStartSession;
 
@@ -23,6 +26,11 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             var resolvedTheme = VariableReplacer.ReplaceVariables(sessionSubAction.ThemeOverrideId ?? "", variables).Trim();
             var triggeredBy = variables.TryGetValue("User", out var u) && !string.IsNullOrWhiteSpace(u) ? u : "SubAction";
+
+            if (await GamePacingGate.TryGateSubActionAsync(gamePacingService, "Parachute", triggeredBy, context, subActionIndex) is { } blocked)
+            {
+                return blocked;
+            }
 
             context?.LogMessage(subActionIndex, $"Starting Parachute session for {durationSeconds?.ToString() ?? "default"}s");
             await parachuteDropService.StartSessionAsync(durationSeconds, resolvedTheme, triggeredBy);

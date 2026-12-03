@@ -28,7 +28,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
         IDropRegistry dropRegistry,
         ILogger<GolfGameService> logger,
         IChatColorService? chatColorService = null,
-        MediaUploadService? mediaUploadService = null)
+        MediaUploadService? mediaUploadService = null,
+        IGamePacingService? gamePacingService = null)
         : BaseCommandService(serviceBackbone, commandHandler, "Golf", dispatcher), IHostedService, IGolfGameService
     {
         private readonly IChatColorService _chatColorService = chatColorService ?? new ChatColorService();
@@ -99,6 +100,98 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
         }
 
         public DropGameSessionDto? GetCurrentSession() => _sessionManager.GetCurrentSessionDto("golf");
+
+        public async Task<(int UsedEntries, int MaxEntries, bool CanEnter)> GetUserSessionEntryStatusAsync(string userId, string username)
+        {
+            var settings = await settingsService.GetSettingsAsync();
+            var gSettings = settings.Golf;
+            var max = gSettings.MaxDropsPerUserPerSession;
+            var maxStrokes = Math.Clamp(gSettings.MaxStrokesPerPlayer, 1, 5);
+            var userKey = DropGameUserKey.Resolve(userId, username);
+            var withinCutoff = _sessionManager.IsWithinLastCallCutoff(gSettings.LastCallCutoffSeconds, out _);
+
+            if (maxStrokes > 1)
+            {
+                if (_playerRoundStates.TryGetValue(userKey, out var roundState))
+                {
+                    lock (roundState)
+                    {
+                        var strokesUsed = roundState.StrokesUsed;
+                        var canStroke = !withinCutoff && _sessionManager.HasActiveTimedSession() && !roundState.IsSunk && !roundState.IsInMotion && strokesUsed < maxStrokes;
+                        return (strokesUsed, maxStrokes, canStroke);
+                    }
+                }
+
+                return (0, maxStrokes, !withinCutoff && _sessionManager.HasActiveTimedSession());
+            }
+
+            var (used, maxEntries, canEnter) = _sessionManager.GetUserEntryStatus(userKey, max);
+            return (used, maxEntries, canEnter && !withinCutoff);
+        }
+
+        public async Task<string?> GetViewerLiveContextAsync(string userId, string username)
+        {
+            var settings = await settingsService.GetSettingsAsync();
+            var gSettings = settings.Golf;
+            var targetDistance = gSettings.SlideDirection == CurlingSlideDirection.CenterTarget
+                ? 50.0
+                : (_sessionManager.ActiveSession != null ? _currentSessionTargetDistance : gSettings.TargetDistancePercent);
+            var condition = _sessionManager.ActiveSession != null ? _currentSessionCondition : gSettings.GreenCondition;
+            var conditionLabel = FormatConditionLabel(condition);
+            var maxStrokes = Math.Clamp(gSettings.MaxStrokesPerPlayer, 1, 5);
+
+            var userKey = DropGameUserKey.Resolve(userId, username);
+            if (string.IsNullOrWhiteSpace(userKey) || !_playerRoundStates.TryGetValue(userKey, out var pState))
+            {
+                return $"Pin: {targetDistance:F1}yd | Green: {conditionLabel}";
+            }
+
+            int strokesUsed;
+            bool isInMotion;
+            bool isSunk;
+            bool isOnGreen;
+            int currentScore;
+            double currentAxisPos;
+            double? reportedGreenRadius;
+            lock (pState)
+            {
+                strokesUsed = pState.StrokesUsed;
+                isInMotion = pState.IsInMotion;
+                isSunk = pState.IsSunk;
+                isOnGreen = pState.IsOnGreen;
+                currentScore = pState.CurrentScore;
+                currentAxisPos = pState.CurrentAxisPos;
+                reportedGreenRadius = pState.ReportedGreenRadiusRatio;
+            }
+
+            if (strokesUsed == 0)
+            {
+                return $"Pin: {targetDistance:F1}yd | Green: {conditionLabel}";
+            }
+
+            if (isInMotion)
+            {
+                return $"Ball is currently in motion... | Pin: {targetDistance:F1}yd | Green: {conditionLabel}";
+            }
+
+            if (isSunk)
+            {
+                return $"Sunk in the cup! Score: {currentScore} pts in {strokesUsed} stroke(s)";
+            }
+
+            var distFromPin = Math.Round(Math.Abs(currentAxisPos * 100.0 - targetDistance), 1);
+            if (strokesUsed >= maxStrokes)
+            {
+                return $"Round complete! Final Score: {currentScore} pts ({strokesUsed}/{maxStrokes} strokes) | Resting: {distFromPin:F1}yd from cup";
+            }
+
+            var distToPinNorm = Math.Abs(currentAxisPos - (targetDistance / 100.0));
+            var nextStroke = strokesUsed + 1;
+            var effectiveGreenRadius = reportedGreenRadius ?? _lastReportedGreenRadiusRatio;
+            var club = GolfSimulationEngine.ResolveClub(nextStroke, distToPinNorm, isOnGreen, effectiveGreenRadius);
+            var lie = club == "Putter" ? "Putting Green" : "Fairway";
+            return $"Lie: {lie} (Club: {club}) | Pin: {distFromPin:F1}yd | Stroke {nextStroke}/{maxStrokes} | Green: {conditionLabel} | Score: {currentScore} pts";
+        }
 
         public int GetQueuedSessionCount() => _sessionManager.QueuedCount;
 
@@ -334,7 +427,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
 
                 foreach (var deferred in deferredRecords)
                 {
-                    await FireOutcomeAsync(deferred);
+                    await FireOutcomeAsync(deferred, session);
                 }
 
                 dropRegistry.SetSessionActive(DropGameType.Golf, false);
@@ -381,6 +474,9 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                     isOtherGameActive: false,
                     activeGames: activeGames);
 
+                var winnersSummary = session.FormatWinnersSummary();
+                var winnerCount = session.WinnerCount;
+
                 if (!string.Equals(triggeredBy, "restart", StringComparison.OrdinalIgnoreCase))
                 {
                     if (gSettings.AnnounceSessionStatusInChat)
@@ -390,11 +486,18 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                         {
                             var msg = template
                                 .Replace("{count}", dto.TotalDrops.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
-                                .Replace("{duration}", dto.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase);
+                                .Replace("{duration}", dto.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
+                                .Replace("{winners_summary}", winnersSummary, StringComparison.OrdinalIgnoreCase)
+                                .Replace("{winner_count}", winnerCount.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase);
 
                             await ServiceBackbone.SendChatMessage(msg);
                         }
                     }
+                }
+
+                if (!string.Equals(triggeredBy, "restart", StringComparison.OrdinalIgnoreCase))
+                {
+                    gamePacingService?.NotifyGameEnded("Golf");
                 }
 
                 var endVariables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -403,7 +506,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                     ["TotalDrops"] = dto.TotalDrops.ToString(CultureInfo.InvariantCulture),
                     ["total_drops"] = dto.TotalDrops.ToString(CultureInfo.InvariantCulture),
                     ["Duration"] = dto.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture),
-                    ["Game"] = "Golf"
+                    ["Game"] = "Golf",
+                    ["WinnersSummary"] = winnersSummary,
+                    ["winners_summary"] = winnersSummary,
+                    ["WinnerCount"] = winnerCount.ToString(CultureInfo.InvariantCulture),
+                    ["winner_count"] = winnerCount.ToString(CultureInfo.InvariantCulture)
                 };
 
                 var endEventArgs = new CommandEventArgs
@@ -571,6 +678,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
             {
                 DropToken = dropToken,
                 GameType = DropGameType.Golf,
+                OriginatingSession = _sessionManager.ActiveSession,
                 Username = eventArgs.Name ?? "viewer",
                 DisplayName = eventArgs.DisplayName ?? eventArgs.Name ?? "Viewer",
                 UserId = eventArgs.UserId ?? "",
@@ -803,7 +911,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
             }
         }
 
-        private async Task FireOutcomeAsync(PendingDropRecord record)
+        private async Task FireOutcomeAsync(PendingDropRecord record, DropGameSessionState? targetSession = null)
         {
             var actionVars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
@@ -830,6 +938,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                 ["Theme"] = record.Theme.Name,
                 ["Game"] = "Golf"
             };
+
+            if (record.IsWin)
+            {
+                (targetSession ?? record.OriginatingSession)?.RecordWin(record.DisplayName, record.Score);
+            }
 
             // Trigger DefaultCommand events
             try

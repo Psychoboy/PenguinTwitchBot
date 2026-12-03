@@ -1,13 +1,16 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using PenguinTwitchBot.Bot.Actions.Utilities;
+using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Commands.Games.Curling;
 using PenguinTwitchBot.Bot.Queues;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class CurlingStartSessionHandler(ICurlingGameService curlingGameService) : SubActionHandlerBase<CurlingStartSessionType>
+    public class CurlingStartSessionHandler(
+        ICurlingGameService curlingGameService,
+        IGamePacingService? gamePacingService = null) : SubActionHandlerBase<CurlingStartSessionType>
     {
         public override SubActionTypes SupportedType => SubActionTypes.CurlingStartSession;
 
@@ -23,6 +26,11 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             var resolvedTheme = VariableReplacer.ReplaceVariables(sessionSubAction.ThemeOverrideId ?? "", variables).Trim();
             var triggeredBy = variables.TryGetValue("User", out var u) && !string.IsNullOrWhiteSpace(u) ? u : "SubAction";
+
+            if (await GamePacingGate.TryGateSubActionAsync(gamePacingService, "Curling", triggeredBy, context, subActionIndex) is { } blocked)
+            {
+                return blocked;
+            }
 
             context?.LogMessage(subActionIndex, $"Starting Curling session for {durationSeconds?.ToString() ?? "default"}s");
             await curlingGameService.StartSessionAsync(durationSeconds, resolvedTheme, triggeredBy);

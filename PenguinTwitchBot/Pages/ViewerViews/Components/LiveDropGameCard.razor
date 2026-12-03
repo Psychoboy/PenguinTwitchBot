@@ -1,0 +1,104 @@
+@using Microsoft.AspNetCore.Components.Web
+@using PenguinTwitchBot.Services
+
+<MudPaper Outlined="true" Class="pa-3" Style="border-color: var(--mud-palette-success);">
+    <MudStack Spacing="2">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+            <MudText Typo="Typo.subtitle1"><b>@Game.DisplayName</b></MudText>
+            <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled">
+                OPEN • @(Game.RemainingSeconds)s
+            </MudChip>
+        </MudStack>
+        @if (!string.IsNullOrWhiteSpace(Game.ContextSummary))
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" NoIcon="true" Class="py-1 px-2">
+                <MudText Typo="Typo.caption">@Game.ContextSummary</MudText>
+            </MudAlert>
+        }
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+            @if (Game.SupportsEmoteInput)
+            {
+                <MudAutocomplete T="string"
+                                 Margin="Margin.Dense"
+                                 Variant="Variant.Outlined"
+                                 Placeholder="Search emote (optional)"
+                                 Clearable="true"
+                                 CoerceText="true"
+                                 CoerceValue="true"
+                                 ResetValueOnEmptyText="true"
+                                 DebounceInterval="100"
+                                 MaxItems="100"
+                                 MaxHeight="320"
+                                 Value="@InputValue"
+                                 ValueChanged="@(v => InputValueChanged.InvokeAsync(v ?? string.Empty))"
+                                 SearchFunc="SearchEmotesFunc">
+                    <ItemTemplate Context="emoteName">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                            @if (AvailableEmotes.TryGetValue(emoteName, out var emoteImg) && !string.IsNullOrWhiteSpace(emoteImg))
+                            {
+                                <img src="@emoteImg" alt="@emoteName" style="width:20px;height:20px;object-fit:contain;" />
+                            }
+                            <MudText Typo="Typo.body2">@emoteName</MudText>
+                        </MudStack>
+                    </ItemTemplate>
+                </MudAutocomplete>
+            }
+            else if (Game.SupportsPowerInput)
+            {
+                <MudTextField T="string"
+                              Margin="Margin.Dense"
+                              Variant="Variant.Outlined"
+                              Immediate="true"
+                              Clearable="true"
+                              Placeholder="Power 1-100 (optional)"
+                              Value="@InputValue"
+                              ValueChanged="@(v => InputValueChanged.InvokeAsync(v ?? string.Empty))"
+                              OnKeyDown="HandlePowerKeyDownAsync" />
+            }
+            <MudButton Variant="Variant.Filled"
+                       Color="@(Game.CanEnter ? Color.Primary : Color.Success)"
+                       Disabled="@(!IsAuthenticated || IsBusy || !Game.CanEnter)"
+                       OnClick="@(() => OnJoin.InvokeAsync(Game))">
+                @if (!Game.CanEnter)
+                {
+                    if (Game.MaxEntriesPerUser > 0 && Game.UserEntries >= Game.MaxEntriesPerUser)
+                    {
+                        @(Game.MaxEntriesPerUser == 1 ? "Joined" : $"Done ({Game.UserEntries}/{Game.MaxEntriesPerUser})")
+                    }
+                    else
+                    {
+                        @("Closing...")
+                    }
+                }
+                else if (Game.MaxEntriesPerUser > 1)
+                {
+                    @($"Join ({Game.UserEntries}/{Game.MaxEntriesPerUser})")
+                }
+                else
+                {
+                    @($"Join ({Game.CommandHint})")
+                }
+            </MudButton>
+        </MudStack>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">@Game.TotalEntries entries so far</MudText>
+    </MudStack>
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public LiveDropGameItem Game { get; set; } = null!;
+    [Parameter] public bool IsAuthenticated { get; set; }
+    [Parameter] public bool IsBusy { get; set; }
+    [Parameter] public string InputValue { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> InputValueChanged { get; set; }
+    [Parameter] public IReadOnlyDictionary<string, string> AvailableEmotes { get; set; } = new Dictionary<string, string>();
+    [Parameter] public Func<string, CancellationToken, Task<IEnumerable<string>>>? SearchEmotesFunc { get; set; }
+    [Parameter] public EventCallback<LiveDropGameItem> OnJoin { get; set; }
+
+    private async Task HandlePowerKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && IsAuthenticated && !IsBusy && Game.CanEnter)
+        {
+            await OnJoin.InvokeAsync(Game);
+        }
+    }
+}

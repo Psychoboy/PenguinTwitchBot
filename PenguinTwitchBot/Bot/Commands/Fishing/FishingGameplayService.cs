@@ -52,6 +52,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             _messageSettingsService = messageSettingsService;
         }
 
+        public const string CatchPersistedErrorKey = "FishingCatchPersisted";
+
         public Task<FishingAttemptResult> PerformFishingAttempt(string userId, string username)
             => PerformFishingAttempt(userId, username, deferRewards: false);
 
@@ -334,6 +336,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             db.FishCatches.Add(fishCatch);
             await db.SaveChangesAsync();
 
+            try
+            {
             fishCatch.FishType = fishType;
 
             var activeTournaments = await db.FishingTournaments.Query()
@@ -492,6 +496,12 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 MatchedTournaments = matchedTournaments,
                 PointRewardsAwarded = pointRewardsAwarded
             };
+            }
+            catch (Exception postPersistEx)
+            {
+                postPersistEx.Data[CatchPersistedErrorKey] = true;
+                throw;
+            }
         }
 
         public async Task<List<FishingPointRewardAwarded>> AwardDeferredCatchRewardsAsync(

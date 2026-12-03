@@ -91,18 +91,29 @@
         </MudStack>
     </MudPaper>
 
-    <!-- 2. Overlay Animation & Global Audio Overrides -->
+    <!-- 2. Overlay Display, Animation & Global Audio Overrides -->
     <MudPaper Elevation="3" Class="pa-4">
         <MudStack Spacing="3">
             <MudText Typo="Typo.h6">
                 <MudIcon Icon="@Icons.Material.Filled.VolumeUp" Color="Color.Primary" Class="mr-1" />
-                Overlay Animation, Tournament Hype &amp; Global Audio Overrides
+                Overlay Display, Animation &amp; Global Audio Overrides
             </MudText>
             <MudText Typo="Typo.caption" Color="Color.Secondary">
-                Cleared/blank sound fields are silent — select an audio file to play. Per-fish audio files in /fishes/ still override global catch sounds automatically.
+                Cleared/blank sound fields are silent - select an audio file to play. Per-fish audio files in /fishes/ still override global catch sounds automatically.
             </MudText>
 
             <MudGrid Spacing="2">
+                <MudItem xs="12" sm="4">
+                    <MudNumericField T="int"
+                                     @bind-Value="Settings.DisplayDurationMs"
+                                     Label="Display Duration (ms)"
+                                     HelperText="How long the fishing result appears on the overlay."
+                                     Min="1000"
+                                     Max="30000"
+                                     Step="500"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense" />
+                </MudItem>
                 <MudItem xs="12" sm="4">
                     <MudSwitch T="bool" @bind-Value="Settings.EnableCastAnimation" Color="Color.Primary" Label="Enable LurkBait Cast Animation" />
                 </MudItem>
@@ -112,16 +123,10 @@
                 <MudItem xs="12" sm="4">
                     <MudSwitch T="bool" @bind-Value="Settings.SoundEnabled" Color="Color.Success" Label="Enable Overlay Sound Effects" />
                 </MudItem>
-                <MudItem xs="12" sm="6">
+                <MudItem xs="12" sm="8">
                     <DecibelVolumeSlider Label="Custom Fish Volume"
                                          ValueDb="@PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.GainToDb(Settings.SoundVolume)"
                                          ValueDbChanged="@(db => Settings.SoundVolume = PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.DbToGain(db))" />
-                </MudItem>
-                <MudItem xs="12" sm="3">
-                    <MudSwitch T="bool" @bind-Value="Settings.AnnounceTournamentLeadChanges" Color="Color.Info" Label="Announce Lead Changes" />
-                </MudItem>
-                <MudItem xs="12" sm="3">
-                    <MudSwitch T="bool" @bind-Value="Settings.AnnounceTournamentCountdown" Color="Color.Info" Label="Announce Final Countdowns" />
                 </MudItem>
             </MudGrid>
 
@@ -129,7 +134,7 @@
 
             <MudText Typo="Typo.subtitle1"><b>Overlay Banner &amp; Reminder Visibility</b></MudText>
             <MudText Typo="Typo.caption" Color="Color.Secondary">
-                Control whether the Frenzy pill (/fishing.html) and Tournament Standings (/fishing-tournaments.html) stay pinned or only appear on casts / periodic reminders during longer 1–2 hour events. Updates apply live to OBS overlays without refreshing.
+                Control whether the Frenzy pill (/fishing.html) and Tournament Standings (/fishing-tournaments.html) stay pinned or only appear on casts / periodic reminders during longer 1-2 hour events. Updates apply live to OBS overlays without refreshing.
             </MudText>
 
             <MudGrid Spacing="2">
