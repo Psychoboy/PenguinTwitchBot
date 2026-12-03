@@ -51,7 +51,7 @@ namespace PenguinTwitchBot.Bot.Commands
             if (commandService != null && commandService.CommandProperties.Disabled == false && CommandHandler.CheckIfAllowedInSharedChat(eventArgs, commandService.CommandProperties))
             {
                 if (commandService.CommandProperties is DefaultCommand dc &&
-                    dc.ModuleName is "ParachuteDrop" or "PlinkoDrop" or "BalloonAscent" or "Curling" or "Golf" or "Racing")
+                    dc.ModuleName is "ParachuteDrop" or "PlinkoDrop" or "BalloonAscent" or "Curling" or "Golf" or "Racing" or "Fishing")
                 {
                     eventArgs.SkipLock = true;
                 }

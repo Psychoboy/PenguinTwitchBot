@@ -91,6 +91,11 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 return CommandResult.NoOp();
             }
 
+            if (settings.OnlineOnly && !ServiceBackbone.IsOnline)
+            {
+                return CommandResult.NoOp();
+            }
+
             var variables = CommandEventArgsConverter.ToDictionary(e);
             var activeCommandName = commandProperties is DefaultCommand dc && !string.IsNullOrWhiteSpace(dc.CustomCommandName)
                 ? dc.CustomCommandName
@@ -104,7 +109,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             var fishingSubAction = new FishingType
             {
                 Attempts = 1,
-                WaitForReveal = false,
+                WaitForReveal = true,
                 Enabled = true
             };
 

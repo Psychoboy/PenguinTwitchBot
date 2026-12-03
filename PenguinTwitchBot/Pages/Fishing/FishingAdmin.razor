@@ -384,6 +384,15 @@
                            Label="Enable Fishing" 
                            Color="Color.Success"
                            ThumbIcon="@(settings.Enabled ? Icons.Material.Filled.Check : Icons.Material.Filled.Close)" />
+                <MudStack Spacing="0">
+                    <MudSwitch @bind-Value="settings.OnlineOnly"
+                               Label="Online Only (Require Stream Live)"
+                               Color="Color.Info"
+                               ThumbIcon="@(settings.OnlineOnly ? Icons.Material.Filled.LiveTv : Icons.Material.Filled.TvOff)" />
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                        When enabled, viewers cannot cast via !@_activeFishCommandName or the web Cast Line button while the stream is offline.
+                    </MudText>
+                </MudStack>
                 <MudDivider />
                 <MudStack Spacing="1">
                     <MudSwitch @bind-Value="settings.BoostMode" 

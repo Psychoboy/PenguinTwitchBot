@@ -31,6 +31,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         public const string FishCatchTriggerName = "Fishing.FishCaught";
         public const string FishingItemBrokenTriggerName = "Fishing.ItemBroken";
         public const string FishingAccidentTriggerName = "Fishing.Accident";
+        public const string CooldownAlreadyAcquiredKey = "__FishingCooldownAlreadyAcquired";
 
         public override SubActionTypes SupportedType => SubActionTypes.Fishing;
 
@@ -102,7 +103,16 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 variables.ContainsKey("RedemptionId") ||
                 variables.ContainsKey("redemption_id");
 
-            if (_fishingCooldownService != null && attempts == 1 && !isChannelPointRedemption)
+            if (settings.OnlineOnly && !isChannelPointRedemption && _serviceBackbone?.IsOnline == false)
+            {
+                return SubActionResult.Break("Fishing is only available while the stream is live.");
+            }
+
+            var cooldownAlreadyAcquired =
+                variables.TryGetValue(CooldownAlreadyAcquiredKey, out var acquiredFlag) &&
+                string.Equals(acquiredFlag, "true", StringComparison.OrdinalIgnoreCase);
+
+            if (!cooldownAlreadyAcquired && _fishingCooldownService != null && attempts == 1 && !isChannelPointRedemption)
             {
                 var cooldownStatus = await _fishingCooldownService.TryAcquireCastAsync(userId);
                 if (cooldownStatus.IsOnCooldown)

@@ -40,6 +40,7 @@ public sealed class ViewerEmoteSessionService(
     private readonly ConcurrentDictionary<string, ViewerOAuthSession> _viewerSessions = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, byte> _legacyCookieUsers = new(StringComparer.OrdinalIgnoreCase);
     private readonly KeyedSemaphore _viewerRefreshLocks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SemaphoreSlim _globalRefreshConcurrency = new(6, 6);
     private long _nextGeneration;
 
     private sealed class ViewerOAuthSession
@@ -180,6 +181,7 @@ public sealed class ViewerEmoteSessionService(
 
         using (await _viewerRefreshLocks.AcquireAsync(key, CancellationToken.None))
         {
+            var acquiredGlobalSlot = false;
             try
             {
                 if (!_viewerSessions.TryGetValue(key, out var session) ||
@@ -194,6 +196,17 @@ public sealed class ViewerEmoteSessionService(
                 {
                     var waitSec = Math.Max(1, (int)Math.Ceiling((ManualViewerEmoteRefreshCooldown - (DateTime.UtcNow - lastRefreshUtc)).TotalSeconds));
                     return new ViewerEmoteRefreshResult(false, false, true, 0, $"Emotes were just refreshed. Try again in {waitSec}s.");
+                }
+
+                await _globalRefreshConcurrency.WaitAsync();
+                acquiredGlobalSlot = true;
+
+                // Re-verify session after waiting for a global concurrency slot
+                if (!_viewerSessions.TryGetValue(key, out session) ||
+                    string.IsNullOrWhiteSpace(session.AccessToken) ||
+                    (expectedGeneration.HasValue && session.Generation != expectedGeneration.Value))
+                {
+                    return new ViewerEmoteRefreshResult(false, false, false, 0, "Viewer session changed before refresh completed.");
                 }
 
                 // Refresh OAuth access token proactively if expired
@@ -274,6 +287,13 @@ public sealed class ViewerEmoteSessionService(
             {
                 logger.LogWarning(ex, "Could not refresh authorized Twitch emotes for viewer {UserId}; falling back to public/follower emotes", key);
                 result = new ViewerEmoteRefreshResult(false, false, false, 0, "Could not refresh Twitch emotes right now. Showing global and follower emotes.");
+            }
+            finally
+            {
+                if (acquiredGlobalSlot)
+                {
+                    _globalRefreshConcurrency.Release();
+                }
             }
         }
 

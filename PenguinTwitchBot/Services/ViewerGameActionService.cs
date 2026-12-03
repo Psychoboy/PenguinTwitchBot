@@ -112,7 +112,9 @@ public sealed class ViewerGameActionService(
     ICurlingGameService? curlingGameService = null,
     IRacingGameService? racingGameService = null,
     IStarshipExpeditionService? starshipExpeditionService = null,
-    IEmoteService? emoteService = null) : IViewerGameActionService
+    IEmoteService? emoteService = null,
+    IServiceScopeFactory? scopeFactory = null,
+    IServiceBackbone? serviceBackbone = null) : IViewerGameActionService
 {
     private static readonly KeyedSemaphore FishingCastLocks = new(StringComparer.OrdinalIgnoreCase);
     private static readonly KeyedSemaphore DropJoinLocks = new(StringComparer.OrdinalIgnoreCase);
@@ -341,6 +343,11 @@ public sealed class ViewerGameActionService(
             return (false, "Fishing is currently disabled.");
         }
 
+        if (settings.OnlineOnly && serviceBackbone != null && !serviceBackbone.IsOnline)
+        {
+            return (false, "Fishing is only available while the stream is live.");
+        }
+
         var fishDefaultCommand = await ResolveDefaultCommandAsync("fish");
         if (fishDefaultCommand?.Disabled == true)
         {
@@ -411,6 +418,66 @@ public sealed class ViewerGameActionService(
 
         try
         {
+            if (scopeFactory != null)
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var handlerFactory = scope.ServiceProvider.GetService<Bot.Actions.SubActions.SubActionHandlerFactory>();
+                if (handlerFactory != null)
+                {
+                    var variables = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["user"] = username,
+                        ["userid"] = userId,
+                        ["displayname"] = string.IsNullOrWhiteSpace(displayName) ? username : displayName,
+                        [Bot.Actions.SubActions.Handlers.FishingHandler.CooldownAlreadyAcquiredKey] = "true"
+                    };
+
+                    var subAction = new Database.Bot.Actions.SubActions.Types.FishingType
+                    {
+                        Attempts = 1,
+                        WaitForReveal = true,
+                        Enabled = true
+                    };
+
+                    var subResult = await handlerFactory.ExecuteAsync(subAction, 0, variables);
+                    if (subResult.Outcome == Bot.Common.Results.SubActionOutcome.Failure)
+                    {
+                        throw new InvalidOperationException(subResult.Message ?? "Fishing attempt failed.");
+                    }
+
+                    var catchCount = variables.TryGetValue("fish_catch_count", out var cc) && int.TryParse(cc, out var parsedCc) ? parsedCc : 0;
+                    if (catchCount > 0)
+                    {
+                        var fishName = variables.TryGetValue("fish_best_name", out var fn) && !string.IsNullOrWhiteSpace(fn) ? fn : "Fish";
+                        var stars = variables.TryGetValue("fish_best_stars", out var st) && int.TryParse(st, out var parsedSt) ? parsedSt : 0;
+                        var weight = variables.TryGetValue("fish_total_weight", out var wt) && double.TryParse(wt, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsedWt) ? parsedWt : 0;
+                        var gold = variables.TryGetValue("fish_total_gold", out var gd) && int.TryParse(gd, out var parsedGd) ? parsedGd : 0;
+                        var msg = $"Caught a {stars}★ {fishName} ({weight:0.##}kg) for {gold:N0} gold!";
+                        return new ViewerFishingCastResult(
+                            Success: true,
+                            OnCooldown: false,
+                            RemainingCooldownSeconds: nextCooldownSeconds,
+                            NextCooldownSeconds: nextCooldownSeconds,
+                            Message: msg,
+                            FishName: fishName,
+                            WeightKg: weight,
+                            Stars: stars,
+                            GoldEarned: gold);
+                    }
+
+                    var summary = variables.TryGetValue("fish_summary", out var sm) && !string.IsNullOrWhiteSpace(sm)
+                        ? sm
+                        : "Nothing bit this time!";
+                    return new ViewerFishingCastResult(
+                        Success: true,
+                        OnCooldown: false,
+                        RemainingCooldownSeconds: nextCooldownSeconds,
+                        NextCooldownSeconds: nextCooldownSeconds,
+                        Message: summary,
+                        IsAccident: true);
+                }
+            }
+
             var result = await fishingGameplayService.PerformFishingAttempt(userId, username);
             if (result.IsSuccessfulCatch && result.FishCatch != null)
             {

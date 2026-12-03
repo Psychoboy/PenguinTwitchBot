@@ -9,6 +9,7 @@ internal static class Program
     private const string OperationApply = "apply";
     private const string OperationRestore = "restore";
     private const int DefaultMaxRecoveryBundlesToKeep = 2;
+    private static string? _logFilePath;
 
     private static async Task<int> Main(string[] args)
     {
@@ -22,6 +23,8 @@ internal static class Program
             }
 
             var appRoot = Path.GetFullPath(options.AppRoot);
+            InitializeLogFile(appRoot);
+            Log($"Updater started (operation={options.Operation}, target={options.TargetVersion ?? "unknown"}, parentPid={options.ParentPid}).");
 
             if (!Directory.Exists(appRoot))
             {
@@ -85,32 +88,32 @@ internal static class Program
             }
             catch (Exception applyEx)
             {
-                Console.Error.WriteLine($"Update failed, rolling back: {applyEx.Message}");
+                Log($"Update failed, rolling back: {applyEx.Message}", isError: true);
                 RestoreFromRecoveryBundle(appRoot, recoveryFile);
-                Console.Error.WriteLine("Rollback completed.");
+                Log("Rollback completed.", isError: true);
                 if (!string.IsNullOrWhiteSpace(options.RestartCommand))
                 {
-                    StartProcess(options.RestartCommand!, appRoot);
+                    await StartProcessWithRetryAsync(options.RestartCommand!, appRoot);
                 }
 
                 return 7;
             }
 
-            Console.WriteLine("Update applied successfully.");
+            Log("Update applied successfully.");
 
             CleanupAppliedPackage(packagePath);
             PruneOldRecoveryBundles(recoveryRoot, recoveryFile, DefaultMaxRecoveryBundlesToKeep);
 
             if (!string.IsNullOrWhiteSpace(options.RestartCommand))
             {
-                StartProcess(options.RestartCommand!, appRoot);
+                await StartProcessWithRetryAsync(options.RestartCommand!, appRoot);
             }
 
             return 0;
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Updater failed: {ex.Message}");
+            Log($"Updater failed: {ex}", isError: true);
             return 1;
         }
     }
@@ -428,6 +431,80 @@ internal static class Program
         return fullPath;
     }
 
+    private static void InitializeLogFile(string appRoot)
+    {
+        try
+        {
+            var updaterDir = Path.Combine(appRoot, "Updater");
+            if (Directory.Exists(updaterDir))
+            {
+                _logFilePath = Path.Combine(updaterDir, "updater.log");
+            }
+            else if (Directory.Exists(appRoot))
+            {
+                _logFilePath = Path.Combine(appRoot, "updater.log");
+            }
+        }
+        catch
+        {
+            _logFilePath = null;
+        }
+    }
+
+    private static void Log(string message, bool isError = false)
+    {
+        var line = $"[{DateTime.UtcNow:O}] {(isError ? "ERR" : "INF")} {message}";
+        if (isError)
+        {
+            Console.Error.WriteLine(message);
+        }
+        else
+        {
+            Console.WriteLine(message);
+        }
+
+        if (!string.IsNullOrWhiteSpace(_logFilePath))
+        {
+            try
+            {
+                File.AppendAllText(_logFilePath, line + Environment.NewLine);
+            }
+            catch
+            {
+                // Ignore logging IO errors
+            }
+        }
+    }
+
+    private static async Task StartProcessWithRetryAsync(string commandLine, string workingDirectory)
+    {
+        const int maxAttempts = 6;
+        Exception? lastException = null;
+
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            try
+            {
+                StartProcess(commandLine, workingDirectory);
+                Log($"Restart command launched successfully on attempt {attempt}: {commandLine}");
+                return;
+            }
+            catch (Exception ex) when (attempt < maxAttempts)
+            {
+                lastException = ex;
+                var delaySeconds = attempt;
+                Log($"Restart attempt {attempt}/{maxAttempts} failed ({ex.Message}); retrying in {delaySeconds}s...", isError: true);
+                await Task.Delay(TimeSpan.FromSeconds(delaySeconds));
+            }
+            catch (Exception ex)
+            {
+                lastException = ex;
+            }
+        }
+
+        throw new InvalidOperationException($"Failed to launch restart command after {maxAttempts} attempts: {lastException?.Message}", lastException);
+    }
+
     private static void StartProcess(string commandLine, string workingDirectory)
     {
         var tokens = SplitCommandLine(commandLine);
@@ -440,19 +517,25 @@ internal static class Program
             ? workingDirectory
             : Directory.GetCurrentDirectory();
 
+        var isWindows = OperatingSystem.IsWindows();
+
         if (tokens.Count == 1)
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(tokens[0])
+            var proc = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(tokens[0])
             {
-                UseShellExecute = true,
+                UseShellExecute = isWindows,
                 WorkingDirectory = launchWorkingDirectory
             });
+            if (proc is null)
+            {
+                throw new InvalidOperationException($"Process.Start returned null for '{tokens[0]}'.");
+            }
             return;
         }
 
         var startInfo = new System.Diagnostics.ProcessStartInfo(tokens[0])
         {
-            UseShellExecute = true,
+            UseShellExecute = false,
             WorkingDirectory = launchWorkingDirectory
         };
 
@@ -461,7 +544,11 @@ internal static class Program
             startInfo.ArgumentList.Add(tokens[i]);
         }
 
-        System.Diagnostics.Process.Start(startInfo);
+        var started = System.Diagnostics.Process.Start(startInfo);
+        if (started is null)
+        {
+            throw new InvalidOperationException($"Process.Start returned null for '{tokens[0]}'.");
+        }
     }
 
     private static List<string> SplitCommandLine(string commandLine)
