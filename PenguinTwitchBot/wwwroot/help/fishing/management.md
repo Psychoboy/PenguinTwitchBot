@@ -28,8 +28,38 @@ Under the **Shop Items** tab, define gear that viewers can purchase with their e
 
 ---
 
-## Player & Economy Management
+## Overlay & Frenzy
 
-- **Settings Tab**: Adjust global catch probabilities, boost mode multipliers, and stamina/energy settings.
-- **Player Management Tab**: View individual player profiles, gold balances, equipped loadouts, and catch histories. Admins can grant or deduct gold and items directly.
+Under the **Overlay & Frenzy** tab, manage OBS visuals, audio, and live frenzy events:
+- **Overlay Live Preview & Frenzy Control**: Open the Fishing or Tournament overlays, fire simulated test catches/accidents without touching player data, and start or stop a timed **Fishing Frenzy / Hotspot** event.
+- **Overlay Display, Animation & Audio**: Configure **Display Duration (ms)**, LurkBait cast animation timing, overlay sound effects, custom fish volume, and global audio overrides (per-fish audio files in `/fishes/` still override global sounds).
+- **Overlay Banner & Reminder Visibility**: Choose whether the Frenzy pill and Tournament Standings stay always visible, show only on casts, or pop up on periodic reminders during long events.
+
+---
+
+## Rewards & Automation
+
+Under the **Rewards & Automation** tab:
+- Configure built-in multi-point catch reward rules (Gold-Scaled, Flat, or Weight-Scaled) with optional rarity and category filters, plus quick-add presets.
+
+---
+
+## Settings
+
+Under the **Settings** tab, configure core gameplay, cooldowns, chat announcements, and economy rules:
+- **General & Boost Mode**: Toggle Fishing on/off and configure Boost Mode with a custom rarity multiplier.
+- **Cooldowns & Chat**:
+  - **Normal Cooldown (sec)** and **Tournament Cooldown (sec)**: Per-user cooldowns shared across Twitch chat and the web **Cast Line** button. When set above `0`, they automatically override the linked Action Command's cooldown (multi-casts and Channel Point redemptions bypass). When a tournament starts with a shorter cooldown, any active normal cooldown is shortened to match.
+  - **Linked Fishing Command**: The Action Command name shared with the web **Cast Line** button.
+  - **Chat Announcements**: Toggle **Announce Cooldown in Chat**, **Announce Tournament Lead Changes**, and **Announce Tournament Final Countdowns**.
+- **Equipment Failure & Accident Chances**: Configure per-attempt probabilities for Line Snap, Rod Snap, Reel Jam, Tackle Box Lost, and Net Break.
+- **Item Repair System**: Set the global **Repair Cost Multiplier** (`0` disables repairs).
+- **Rarity Thresholds**: Define the `BaseGold` cutoffs for Uncommon through Mythical and sync all fish rarities.
+- **Danger Zone**: Permanently reset all player catches, gold, and purchased items while keeping fish types and shop items intact.
+
+---
+
+## Player Management
+
+Under the **Player Management** tab, view individual player profiles, gold balances, equipped loadouts, and catch histories. Admins can grant or deduct gold and items directly.
 

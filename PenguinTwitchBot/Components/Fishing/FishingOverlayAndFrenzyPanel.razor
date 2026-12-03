@@ -10,7 +10,6 @@
 @inject IOverlaySecurityService OverlaySecurityService
 @inject IWebSocketMessenger WebSocketMessenger
 @inject IJSRuntime JSRuntime
-@inject PenguinTwitchBot.Services.IChatNoiseSettingsService ChatNoiseSettings
 @inject ISnackbar Snackbar
 
 <MudStack Spacing="4" Class="pa-2">
@@ -92,18 +91,29 @@
         </MudStack>
     </MudPaper>
 
-    <!-- 2. Overlay Animation & Global Audio Overrides -->
+    <!-- 2. Overlay Display, Animation & Global Audio Overrides -->
     <MudPaper Elevation="3" Class="pa-4">
         <MudStack Spacing="3">
             <MudText Typo="Typo.h6">
                 <MudIcon Icon="@Icons.Material.Filled.VolumeUp" Color="Color.Primary" Class="mr-1" />
-                Overlay Animation, Tournament Hype &amp; Global Audio Overrides
+                Overlay Display, Animation &amp; Global Audio Overrides
             </MudText>
             <MudText Typo="Typo.caption" Color="Color.Secondary">
-                Cleared/blank sound fields are silent — select an audio file to play. Per-fish audio files in /fishes/ still override global catch sounds automatically.
+                Cleared/blank sound fields are silent - select an audio file to play. Per-fish audio files in /fishes/ still override global catch sounds automatically.
             </MudText>
 
             <MudGrid Spacing="2">
+                <MudItem xs="12" sm="4">
+                    <MudNumericField T="int"
+                                     @bind-Value="Settings.DisplayDurationMs"
+                                     Label="Display Duration (ms)"
+                                     HelperText="How long the fishing result appears on the overlay."
+                                     Min="1000"
+                                     Max="30000"
+                                     Step="500"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense" />
+                </MudItem>
                 <MudItem xs="12" sm="4">
                     <MudSwitch T="bool" @bind-Value="Settings.EnableCastAnimation" Color="Color.Primary" Label="Enable LurkBait Cast Animation" />
                 </MudItem>
@@ -113,53 +123,10 @@
                 <MudItem xs="12" sm="4">
                     <MudSwitch T="bool" @bind-Value="Settings.SoundEnabled" Color="Color.Success" Label="Enable Overlay Sound Effects" />
                 </MudItem>
-                <MudItem xs="12" sm="6">
+                <MudItem xs="12" sm="8">
                     <DecibelVolumeSlider Label="Custom Fish Volume"
                                          ValueDb="@PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.GainToDb(Settings.SoundVolume)"
                                          ValueDbChanged="@(db => Settings.SoundVolume = PenguinTwitchBot.Bot.Commands.Games.Common.AudioDecibels.DbToGain(db))" />
-                </MudItem>
-                <MudItem xs="12" sm="3">
-                    <MudSwitch T="bool" @bind-Value="Settings.AnnounceTournamentLeadChanges" Color="Color.Info" Label="Announce Lead Changes" />
-                </MudItem>
-                <MudItem xs="12" sm="3">
-                    <MudSwitch T="bool" @bind-Value="Settings.AnnounceTournamentCountdown" Color="Color.Info" Label="Announce Final Countdowns" />
-                </MudItem>
-                <MudItem xs="12" sm="4">
-                    <MudNumericField T="int"
-                                     @bind-Value="Settings.NormalCooldownSeconds"
-                                     Label="Normal Cooldown (sec)"
-                                     HelperText="Outside tournaments (0 = use linked command cooldown)."
-                                     Min="0"
-                                     Max="3600"
-                                     Variant="Variant.Outlined"
-                                     Margin="Margin.Dense" />
-                </MudItem>
-                <MudItem xs="12" sm="4">
-                    <MudNumericField T="int"
-                                     @bind-Value="Settings.TournamentCooldownSeconds"
-                                     Label="Tournament Cooldown (sec)"
-                                     HelperText="During active tournaments (0 = use linked command cooldown). Multi-casts and channel points bypass."
-                                     Min="0"
-                                     Max="3600"
-                                     Variant="Variant.Outlined"
-                                     Margin="Margin.Dense" />
-                </MudItem>
-                <MudItem xs="12" sm="4">
-                    <MudSwitch T="bool"
-                               @bind-Value="Settings.AnnounceCooldownInChat"
-                               Color="Color.Info"
-                               Label="Announce Cooldown in Chat" />
-                </MudItem>
-                <MudItem xs="12" sm="4">
-                    <MudTextField T="string"
-                                  Value="@_fishingChatCommandName"
-                                  ValueChanged="OnFishingChatCommandNameChanged"
-                                  Label="Linked Fishing Command"
-                                  HelperText="Action command name shared with the web Cast Line button."
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense"
-                                  Adornment="Adornment.Start"
-                                  AdornmentText="!" />
                 </MudItem>
             </MudGrid>
 
@@ -273,11 +240,9 @@
     private double frenzyMultiplier = 2.0;
     private string? frenzyCategory;
     private List<string> availableCategories = new();
-    private string _fishingChatCommandName = "fish";
 
     protected override async Task OnInitializedAsync()
     {
-        _fishingChatCommandName = await ChatNoiseSettings.GetFishingChatCommandNameAsync();
         activeFrenzy = FrenzyService.GetActiveFrenzy();
         displaySettings = await OverlayDisplaySettingsService.GetAsync();
         displaySettings.EnsureSoundConfigsInitialized(Settings);
@@ -459,13 +424,6 @@
             duration = Settings.DisplayDurationMs
         });
         Snackbar.Add("Sent Test Rod Snap Accident to overlay!", Severity.Warning);
-    }
-
-    private async Task OnFishingChatCommandNameChanged(string value)
-    {
-        var cleaned = (value ?? string.Empty).Trim().TrimStart('!');
-        _fishingChatCommandName = string.IsNullOrWhiteSpace(cleaned) ? "fish" : cleaned;
-        await ChatNoiseSettings.SetFishingChatCommandNameAsync(_fishingChatCommandName);
     }
 
     private async Task SendTestPayloadAsync(object fishingPayload)
