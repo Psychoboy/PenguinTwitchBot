@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Database.Bot.Models.Points;
+using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Bot.Commands.TicketGames
 {
@@ -29,7 +30,8 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
 
     public sealed class RaffleRuntimeService(
         IPointsSystem pointsSystem,
-        IGamePacingService? gamePacingService = null) : IRaffleRuntimeService
+        IGamePacingService? gamePacingService = null,
+        ILiveGamesNotifier? liveGamesNotifier = null) : IRaffleRuntimeService
     {
         private readonly ConcurrentDictionary<string, ActiveRaffle> _raffles = new(StringComparer.OrdinalIgnoreCase);
         private readonly SemaphoreSlim _lock = new(1, 1);
@@ -85,17 +87,23 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                 totalAward);
 
             await _lock.WaitAsync();
+            var startedNew = false;
             try
             {
                 if (_raffles.TryGetValue(raffleKey, out var existingRaffle))
                     return CreateResult(existingRaffle, "already_running", success: false);
 
                 _raffles[raffleKey] = raffle;
+                startedNew = true;
                 return CreateResult(raffle, "started");
             }
             finally
             {
                 _lock.Release();
+                if (startedNew)
+                {
+                    liveGamesNotifier?.NotifyStateChanged();
+                }
             }
         }
 
@@ -189,6 +197,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                 if (!string.IsNullOrWhiteSpace(noEntriesEndedName))
                 {
                     gamePacingService?.NotifyGameEnded(noEntriesEndedName);
+                    liveGamesNotifier?.NotifyStateChanged();
                 }
             }
 
@@ -260,6 +269,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             }
 
             gamePacingService?.NotifyGameEnded(raffle.RaffleName);
+            liveGamesNotifier?.NotifyStateChanged();
 
             return CreateResult(
                 raffle,

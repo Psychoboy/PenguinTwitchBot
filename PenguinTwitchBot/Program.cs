@@ -368,6 +368,7 @@ internal partial class Program
         builder.Services.AddMemoryCache();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.IViewerEmoteSessionService, PenguinTwitchBot.Services.ViewerEmoteSessionService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.IEmoteService, PenguinTwitchBot.Services.EmoteService>();
+        builder.Services.AddSingleton<PenguinTwitchBot.Services.ILiveGamesNotifier, PenguinTwitchBot.Services.LiveGamesNotifier>();
 
         builder.Services.AddSingleton<PenguinTwitchBot.Bot.Services.Chat.IChatColorService,
             PenguinTwitchBot.Bot.Services.Chat.ChatColorService>();

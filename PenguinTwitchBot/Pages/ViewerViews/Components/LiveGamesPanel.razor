@@ -2,6 +2,7 @@
 @using PenguinTwitchBot.Services
 @inject IViewerGameActionService ViewerGameActionService
 @inject IEmoteService EmoteService
+@inject ILiveGamesNotifier LiveGamesNotifier
 @inject ISnackbar Snackbar
 @implements IDisposable
 
@@ -139,6 +140,7 @@
     private readonly Dictionary<string, string> gameInputs = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string> availableEmotes = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, int> channelEmotePriorities = new(StringComparer.OrdinalIgnoreCase);
+    private List<string> defaultTopEmotes = [];
     private System.Threading.Timer? pollTimer;
     private volatile bool _disposed;
     private int isPolling;
@@ -149,13 +151,22 @@
         if (_disposed) return;
 
         EmoteService.ViewerEmotesUpdated += HandleViewerEmotesUpdated;
-        await LoadEmotesAsync();
+        LiveGamesNotifier.StateChanged += HandleLiveGamesStateChanged;
+
+        // Render live games immediately without blocking on external emote API calls
         await RefreshAsync();
 
         if (!_disposed)
         {
-            pollTimer = new System.Threading.Timer(_ => _ = PollAsync(), null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+            _ = HandleViewerEmotesUpdatedAsync();
+            pollTimer = new System.Threading.Timer(_ => _ = PollAsync(), null, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3));
         }
+    }
+
+    private void HandleLiveGamesStateChanged()
+    {
+        if (_disposed) return;
+        _ = PollAsync();
     }
 
     private void HandleViewerEmotesUpdated(string updatedUserId)
@@ -240,6 +251,11 @@
         if (emotes == null) return;
 
         availableEmotes = new Dictionary<string, string>(emotes, StringComparer.OrdinalIgnoreCase);
+        defaultTopEmotes = availableEmotes.Keys
+            .OrderByDescending(k => channelEmotePriorities.GetValueOrDefault(k, 0))
+            .ThenBy(k => k, StringComparer.OrdinalIgnoreCase)
+            .Take(100)
+            .ToList();
 
         // Clear any remembered emote if the viewer no longer has access to it
         var activeEmoteGameTypes = snapshot?.ActiveDropGames
@@ -268,10 +284,7 @@
 
         if (string.IsNullOrWhiteSpace(value))
         {
-            return Task.FromResult<IEnumerable<string>>(availableEmotes.Keys
-                .OrderByDescending(k => channelEmotePriorities.GetValueOrDefault(k, 0))
-                .ThenBy(k => k, StringComparer.OrdinalIgnoreCase)
-                .Take(100));
+            return Task.FromResult<IEnumerable<string>>(defaultTopEmotes);
         }
 
         var term = value.Trim();
@@ -452,6 +465,7 @@
     {
         _disposed = true;
         EmoteService.ViewerEmotesUpdated -= HandleViewerEmotesUpdated;
+        LiveGamesNotifier.StateChanged -= HandleLiveGamesStateChanged;
         pollTimer?.Dispose();
         pollTimer = null;
     }
