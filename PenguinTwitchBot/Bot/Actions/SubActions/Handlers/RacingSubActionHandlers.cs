@@ -85,7 +85,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         }
     }
 
-    public class RacingJoinHandler(IRacingGameService racingGameService) : SubActionHandlerBase<RacingJoinType>
+    public class RacingJoinHandler(IRacingGameService racingGameService, Bot.Commands.Features.IViewerFeature? viewerFeature = null) : SubActionHandlerBase<RacingJoinType>
     {
         public override SubActionTypes SupportedType => SubActionTypes.RacingJoin;
 
@@ -124,6 +124,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             {
                 eventArgs.UserId = string.Empty;
             }
+            await DropGameUserKey.ResolveViewerIdentityAsync(viewerFeature, eventArgs);
 
             if (resolvedMode.Equals("Solo", StringComparison.OrdinalIgnoreCase))
             {

@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using PenguinTwitchBot.Bot.Actions.Utilities;
+using PenguinTwitchBot.Bot.Commands.Features;
+using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Commands.Games.Golf;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Queues;
@@ -8,7 +10,7 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class GolfPuttHandler(IGolfGameService golfGameService) : SubActionHandlerBase<GolfPuttType>
+    public class GolfPuttHandler(IGolfGameService golfGameService, IViewerFeature? viewerFeature = null) : SubActionHandlerBase<GolfPuttType>
     {
         public override SubActionTypes SupportedType => SubActionTypes.GolfPutt;
 
@@ -53,8 +55,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             {
                 eventArgs.UserId = string.Empty;
             }
+            await DropGameUserKey.ResolveViewerIdentityAsync(viewerFeature, eventArgs);
 
-            context?.LogMessage(subActionIndex, $"Triggering Golf Shot for {resolvedUser}");
+            context?.LogMessage(subActionIndex, $"Triggering Golf Shot for {eventArgs.DisplayName}");
             await golfGameService.TriggerGolfShotAsync(
                 eventArgs,
                 power: parsedPower,

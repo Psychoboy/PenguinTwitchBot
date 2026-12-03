@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using PenguinTwitchBot.Bot.Actions.Utilities;
+using PenguinTwitchBot.Bot.Commands.Features;
+using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Commands.Games.Curling;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Queues;
@@ -8,7 +10,7 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class CurlingSlideHandler(ICurlingGameService curlingGameService) : SubActionHandlerBase<CurlingSlideType>
+    public class CurlingSlideHandler(ICurlingGameService curlingGameService, IViewerFeature? viewerFeature = null) : SubActionHandlerBase<CurlingSlideType>
     {
         public override SubActionTypes SupportedType => SubActionTypes.CurlingSlide;
 
@@ -53,8 +55,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             {
                 eventArgs.UserId = string.Empty;
             }
+            await DropGameUserKey.ResolveViewerIdentityAsync(viewerFeature, eventArgs);
 
-            context?.LogMessage(subActionIndex, $"Triggering Curling Slide for {resolvedUser}");
+            context?.LogMessage(subActionIndex, $"Triggering Curling Slide for {eventArgs.DisplayName}");
             await curlingGameService.TriggerCurlingSlideAsync(
                 eventArgs,
                 power: parsedPower,

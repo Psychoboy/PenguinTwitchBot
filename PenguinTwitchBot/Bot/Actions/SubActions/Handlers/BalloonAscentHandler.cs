@@ -1,13 +1,15 @@
 using System.Collections.Concurrent;
 using PenguinTwitchBot.Bot.Actions.Utilities;
+using PenguinTwitchBot.Bot.Commands.Features;
 using PenguinTwitchBot.Bot.Commands.Games.Balloon;
+using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Queues;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class BalloonAscentHandler(IBalloonAscentService balloonAscentService) : SubActionHandlerBase<BalloonAscentType>
+    public class BalloonAscentHandler(IBalloonAscentService balloonAscentService, IViewerFeature? viewerFeature = null) : SubActionHandlerBase<BalloonAscentType>
     {
         public override SubActionTypes SupportedType => SubActionTypes.BalloonAscent;
 
@@ -45,8 +47,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             {
                 eventArgs.UserId = string.Empty;
             }
+            await DropGameUserKey.ResolveViewerIdentityAsync(viewerFeature, eventArgs);
 
-            context?.LogMessage(subActionIndex, $"Triggering Balloon Ascent for {resolvedUser}");
+            context?.LogMessage(subActionIndex, $"Triggering Balloon Ascent for {eventArgs.DisplayName}");
             await balloonAscentService.TriggerBalloonAscentAsync(eventArgs, resolvedEmote, resolvedTheme, allowDirectUrlOrPath: true);
             return SubActionResult.Completed();
         }
