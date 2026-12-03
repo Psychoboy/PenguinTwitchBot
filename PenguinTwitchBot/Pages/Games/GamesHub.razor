@@ -183,12 +183,28 @@
     private bool _suppressCooldownReplies;
     private bool _suppressAutoPointAddReplies;
     private GamePacingStatus? _pacingStatus;
+    private System.Threading.Timer? _countdownTimer;
 
     protected override async Task OnInitializedAsync()
     {
         ChatNoiseSettings.SettingsChanged += OnPacingChanged;
         GamePacingService.StateChanged += OnPacingChanged;
         await LoadPacingStateAsync();
+        _countdownTimer = new System.Threading.Timer(_ => _ = TickCountdownAsync(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    private async Task TickCountdownAsync()
+    {
+        if (_pacingStatus == null || _pacingStatus.RemainingGapSeconds <= 0) return;
+        try
+        {
+            _pacingStatus = await GamePacingService.GetStatusAsync();
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+            // Ignore after disposal
+        }
     }
 
     private async Task LoadPacingStateAsync()
@@ -253,6 +269,7 @@
 
     public void Dispose()
     {
+        _countdownTimer?.Dispose();
         ChatNoiseSettings.SettingsChanged -= OnPacingChanged;
         GamePacingService.StateChanged -= OnPacingChanged;
     }

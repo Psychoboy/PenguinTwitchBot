@@ -14,6 +14,7 @@ using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Database.Bot.Models.Fishing;
+using PenguinTwitchBot.Helpers;
 
 namespace PenguinTwitchBot.Services;
 
@@ -116,6 +117,8 @@ public sealed class ViewerGameActionService(
     IChatNoiseSettingsService? chatNoiseSettings = null,
     IServiceBackbone? serviceBackbone = null) : IViewerGameActionService
 {
+    private static readonly KeyedSemaphore FishingCastLocks = new(StringComparer.OrdinalIgnoreCase);
+
     public bool HasAnyInteractiveGameFeatureEnabled() =>
         featureRuntimeCoordinator.IsEnabled(FeatureKeys.Fishing) ||
         featureRuntimeCoordinator.IsEnabled(FeatureKeys.DropGames);
@@ -309,41 +312,49 @@ public sealed class ViewerGameActionService(
         }
 
         var fishingCommandName = await GetFishingCommandNameAsync();
+        var nextCooldownSeconds = 0;
+        var appliedActionUserCooldown = false;
+        var appliedActionGlobalCooldown = false;
+        var acquiredSplitCooldown = false;
 
-        // Enforce shared fishing cooldown split (keyed by Twitch userId)
-        var cdStatus = await fishingCooldownService.TryAcquireCastAsync(userId);
-        if (cdStatus.IsOnCooldown)
+        // Serialize per-user cooldown check + stamp so concurrent clicks cannot both slip through
+        using (await FishingCastLocks.AcquireAsync(userId, ct))
         {
-            return new ViewerFishingCastResult(
-                Success: false,
-                OnCooldown: true,
-                RemainingCooldownSeconds: cdStatus.RemainingSeconds,
-                NextCooldownSeconds: cdStatus.ActiveCooldownSeconds,
-                Message: $"Fishing is on cooldown ({cdStatus.RemainingSeconds}s remaining).");
-        }
-
-        var nextCooldownSeconds = cdStatus.ActiveCooldownSeconds;
-
-        // If split cooldowns are both 0, enforce AND stamp the configured ActionCommand cooldown (default "!fish")
-        if (cdStatus.ActiveCooldownSeconds == 0)
-        {
-            if (!await commandHandler.IsCoolDownExpired(username, fishingCommandName))
+            var cdStatus = await fishingCooldownService.TryAcquireCastAsync(userId);
+            if (cdStatus.IsOnCooldown)
             {
-                var remaining = await GetCommandCooldownRemainingSecondsAsync(username, fishingCommandName);
                 return new ViewerFishingCastResult(
                     Success: false,
                     OnCooldown: true,
-                    RemainingCooldownSeconds: remaining,
-                    NextCooldownSeconds: remaining,
-                    Message: $"Fishing is on cooldown ({remaining}s remaining).");
+                    RemainingCooldownSeconds: cdStatus.RemainingSeconds,
+                    NextCooldownSeconds: cdStatus.ActiveCooldownSeconds,
+                    Message: $"Fishing is on cooldown ({cdStatus.RemainingSeconds}s remaining).");
             }
 
-            nextCooldownSeconds = await ApplyActionCommandCooldownAsync(username, fishingCommandName);
-        }
-        else
-        {
-            // Keep chat command cooldown in sync when split cooldown is active
-            await commandHandler.AddCoolDown(username, fishingCommandName, cdStatus.ActiveCooldownSeconds);
+            nextCooldownSeconds = cdStatus.ActiveCooldownSeconds;
+
+            if (cdStatus.ActiveCooldownSeconds == 0)
+            {
+                if (!await commandHandler.IsCoolDownExpired(username, fishingCommandName))
+                {
+                    var remaining = await GetCommandCooldownRemainingSecondsAsync(username, fishingCommandName);
+                    return new ViewerFishingCastResult(
+                        Success: false,
+                        OnCooldown: true,
+                        RemainingCooldownSeconds: remaining,
+                        NextCooldownSeconds: remaining,
+                        Message: $"Fishing is on cooldown ({remaining}s remaining).");
+                }
+
+                (nextCooldownSeconds, appliedActionUserCooldown, appliedActionGlobalCooldown) =
+                    await ApplyActionCommandCooldownAsync(username, fishingCommandName);
+            }
+            else
+            {
+                acquiredSplitCooldown = true;
+                await commandHandler.AddCoolDown(username, fishingCommandName, cdStatus.ActiveCooldownSeconds);
+                appliedActionUserCooldown = true;
+            }
         }
 
         try
@@ -388,7 +399,21 @@ public sealed class ViewerGameActionService(
         }
         catch (Exception ex)
         {
-            fishingCooldownService.ClearUserCooldown(userId);
+            if (acquiredSplitCooldown)
+            {
+                fishingCooldownService.ClearUserCooldown(userId);
+            }
+            if (appliedActionUserCooldown || appliedActionGlobalCooldown)
+            {
+                try
+                {
+                    await commandHandler.ResetCooldownsForCommand(fishingCommandName, username, appliedActionUserCooldown, appliedActionGlobalCooldown);
+                }
+                catch
+                {
+                    // Ignore cooldown rollback failure
+                }
+            }
             logger.LogError(ex, "Error performing web fishing cast for {User}", username);
             return new ViewerFishingCastResult(false, false, 0, 0, "Could not cast line right now. Please try again.");
         }
@@ -681,11 +706,11 @@ public sealed class ViewerGameActionService(
         }
     }
 
-    private async Task<int> ApplyActionCommandCooldownAsync(string username, string commandName)
+    private async Task<(int AppliedMaxSeconds, bool AppliedUser, bool AppliedGlobal)> ApplyActionCommandCooldownAsync(string username, string commandName)
     {
         if (scopeFactory == null)
         {
-            return 0;
+            return (0, false, false);
         }
 
         try
@@ -694,21 +719,24 @@ public sealed class ViewerGameActionService(
             var actionCommandService = scope.ServiceProvider.GetService<IActionCommandService>();
             if (actionCommandService == null)
             {
-                return 0;
+                return (0, false, false);
             }
 
             var actionCommand = await actionCommandService.GetByCommandNameAsync(commandName);
             if (actionCommand == null)
             {
-                return 0;
+                return (0, false, false);
             }
 
             var appliedMax = 0;
+            var appliedUser = false;
+            var appliedGlobal = false;
             if (actionCommand.GlobalCooldown > 0)
             {
                 var globalCd = CooldownHelper.CalculateCooldown(actionCommand.GlobalCooldown, actionCommand.GlobalCooldownMax);
                 await commandHandler.AddGlobalCooldown(actionCommand.CommandName, globalCd);
                 appliedMax = Math.Max(appliedMax, globalCd);
+                appliedGlobal = true;
             }
 
             if (actionCommand.UserCooldown > 0)
@@ -716,14 +744,15 @@ public sealed class ViewerGameActionService(
                 var userCd = CooldownHelper.CalculateCooldown(actionCommand.UserCooldown, actionCommand.UserCooldownMax);
                 await commandHandler.AddCoolDown(username, actionCommand.CommandName, userCd);
                 appliedMax = Math.Max(appliedMax, userCd);
+                appliedUser = true;
             }
 
-            return appliedMax;
+            return (appliedMax, appliedUser, appliedGlobal);
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Could not apply ActionCommand cooldown for '{CommandName}'", commandName);
-            return 0;
+            return (0, false, false);
         }
     }
 

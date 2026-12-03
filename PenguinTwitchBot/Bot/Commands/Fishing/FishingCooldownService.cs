@@ -25,22 +25,27 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         public async Task<FishingCooldownStatus> GetStatusAsync(string userId)
         {
             var (cooldownSeconds, isTournamentActive) = await ResolveActiveCooldownSecondsAsync();
-            if (string.IsNullOrWhiteSpace(userId))
+            if (string.IsNullOrWhiteSpace(userId) || cooldownSeconds <= 0)
             {
                 return new FishingCooldownStatus(false, 0, cooldownSeconds, isTournamentActive, null);
             }
 
+            var key = userId.Trim();
             var now = DateTime.UtcNow;
-            if (_userCooldowns.TryGetValue(userId.Trim(), out var expiresAt) && expiresAt > now)
+            lock (_lock)
             {
-                // If a tournament just started with a shorter cooldown than the remaining normal cooldown, cap it!
-                if (cooldownSeconds > 0 && (expiresAt - now).TotalSeconds > cooldownSeconds)
+                if (_userCooldowns.TryGetValue(key, out var expiresAt) && expiresAt > now)
                 {
-                    expiresAt = now.AddSeconds(cooldownSeconds);
-                }
+                    // If a tournament just started with a shorter cooldown than the remaining normal cooldown, persist the shortened expiry atomically
+                    if ((expiresAt - now).TotalSeconds > cooldownSeconds)
+                    {
+                        expiresAt = now.AddSeconds(cooldownSeconds);
+                        _userCooldowns[key] = expiresAt;
+                    }
 
-                var remaining = Math.Max(1, (int)Math.Ceiling((expiresAt - now).TotalSeconds));
-                return new FishingCooldownStatus(true, remaining, cooldownSeconds, isTournamentActive, expiresAt);
+                    var remaining = Math.Max(1, (int)Math.Ceiling((expiresAt - now).TotalSeconds));
+                    return new FishingCooldownStatus(true, remaining, cooldownSeconds, isTournamentActive, expiresAt);
+                }
             }
 
             return new FishingCooldownStatus(false, 0, cooldownSeconds, isTournamentActive, null);

@@ -190,13 +190,22 @@ public class EmoteService(
         }
 
         var key = userId.Trim();
-        var session = _viewerSessions.GetOrAdd(key, _ => new ViewerOAuthSession());
-        session.AccessToken = userAccessToken;
-        if (!string.IsNullOrWhiteSpace(refreshToken))
+        var userLock = _viewerRefreshLocks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+        await userLock.WaitAsync();
+        try
         {
-            session.RefreshToken = refreshToken;
+            var session = _viewerSessions.GetOrAdd(key, _ => new ViewerOAuthSession());
+            session.AccessToken = userAccessToken;
+            if (!string.IsNullOrWhiteSpace(refreshToken))
+            {
+                session.RefreshToken = refreshToken;
+            }
+            session.TokenExpiresAtUtc = DateTime.UtcNow.AddSeconds(Math.Max(60, expiresInSeconds - 60));
         }
-        session.TokenExpiresAtUtc = DateTime.UtcNow.AddSeconds(Math.Max(60, expiresInSeconds - 60));
+        finally
+        {
+            userLock.Release();
+        }
 
         await RefreshViewerEmotesFromStoredTokenAsync(key, bypassRateLimit: true);
     }
@@ -244,6 +253,12 @@ public class EmoteService(
                             session.TokenExpiresAtUtc = DateTime.UtcNow.AddSeconds(Math.Max(60, refreshed.ExpiresIn - 60));
                         }
                     }
+                }
+                catch (HttpRequestException httpEx) when (httpEx.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Unauthorized)
+                {
+                    logger.LogWarning(httpEx, "Viewer OAuth refresh token rejected for {UserId}; re-login required", key);
+                    _viewerSessions.TryRemove(key, out _);
+                    return new ViewerEmoteRefreshResult(false, true, false, 0, "Your Twitch emote session expired. Please log out and back in to re-sync your personal emotes.");
                 }
                 catch (Exception ex)
                 {

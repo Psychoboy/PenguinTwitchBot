@@ -28,7 +28,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
         ILogger<RacingGameService> logger,
         IChatColorService? chatColorService = null,
         MediaUploadService? mediaUploadService = null,
-        IPointsSystem? pointsSystem = null)
+        IPointsSystem? pointsSystem = null,
+        IGamePacingService? gamePacingService = null)
         : BaseCommandService(serviceBackbone, commandHandler, "Racing", dispatcher), IHostedService, IRacingGameService, IDisposable
     {
         private readonly IChatColorService _chatColorService = chatColorService ?? new ChatColorService();
@@ -174,7 +175,10 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
 
         public Task<string?> GetViewerLiveContextAsync(string userId, string username)
         {
-            var summary = $"Mode: {_currentSessionGameMode} | Track: {_currentSessionTrackType} | Laps: {_currentSessionLaps}";
+            var lapsText = _currentSessionGameMode == RacingGameMode.Elimination
+                ? "Dynamic (by racers)"
+                : _currentSessionLaps.ToString(CultureInfo.InvariantCulture);
+            var summary = $"Mode: {_currentSessionGameMode} | Track: {_currentSessionTrackType} | Laps: {lapsText}";
             return Task.FromResult<string?>(summary);
         }
 
@@ -954,6 +958,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                 if (!string.Equals(triggeredBy, "NoRacers", StringComparison.OrdinalIgnoreCase) &&
                     !string.Equals(triggeredBy, "HeatTimeout", StringComparison.OrdinalIgnoreCase))
                 {
+                    gamePacingService?.NotifyGameEnded("Racing");
                     if (rSettings.AnnounceSessionStatusInChat)
                     {
                         var endMsg = RacingMessageSettings.Format(

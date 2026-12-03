@@ -162,6 +162,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                 if (raffle.Entries.Count == 0)
                 {
                     _raffles.TryRemove(trimmedKey, out _);
+                    gamePacingService?.NotifyGameEnded(raffle.RaffleName);
                     return CreateResult(raffle, "no_entries", success: false, isActive: false);
                 }
 
@@ -269,19 +270,27 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
         {
             var normalizedUser = string.IsNullOrWhiteSpace(username) ? null : username.Trim();
             var results = new List<ActiveRaffleSummary>();
-            foreach (var raffle in _raffles.Values)
+            _lock.Wait();
+            try
             {
-                if (raffle.IsEnding) continue;
-                var entered = normalizedUser != null && raffle.Entries.Contains(normalizedUser);
-                results.Add(new ActiveRaffleSummary(
-                    raffle.RaffleKey,
-                    raffle.RaffleName,
-                    raffle.JoinCommand,
-                    raffle.PointTypeName,
-                    raffle.WinnerCount,
-                    raffle.TotalAward,
-                    raffle.Entries.Count,
-                    entered));
+                foreach (var raffle in _raffles.Values)
+                {
+                    if (raffle.IsEnding) continue;
+                    var entered = normalizedUser != null && raffle.Entries.Contains(normalizedUser);
+                    results.Add(new ActiveRaffleSummary(
+                        raffle.RaffleKey,
+                        raffle.RaffleName,
+                        raffle.JoinCommand,
+                        raffle.PointTypeName,
+                        raffle.WinnerCount,
+                        raffle.TotalAward,
+                        raffle.Entries.Count,
+                        entered));
+                }
+            }
+            finally
+            {
+                _lock.Release();
             }
             return results;
         }

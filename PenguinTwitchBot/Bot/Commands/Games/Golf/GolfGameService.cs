@@ -395,7 +395,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
 
                 foreach (var deferred in deferredRecords)
                 {
-                    await FireOutcomeAsync(deferred);
+                    await FireOutcomeAsync(deferred, session);
                 }
 
                 dropRegistry.SetSessionActive(DropGameType.Golf, false);
@@ -878,7 +878,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
             }
         }
 
-        private async Task FireOutcomeAsync(PendingDropRecord record)
+        private async Task FireOutcomeAsync(PendingDropRecord record, DropGameSessionState? targetSession = null)
         {
             var actionVars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
@@ -916,7 +916,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
 
                 if (record.IsWin)
                 {
-                    _sessionManager.ActiveSession?.RecordWin(record.DisplayName, record.Score);
+                    (targetSession ?? _sessionManager.ActiveSession)?.RecordWin(record.DisplayName, record.Score);
                     await defaultCommandTriggerService.TriggerDefaultCommandEventAsync("golf", DefaultCommandEventTypes.GolfWin, record.EventArgs, actionVars);
                 }
                 else

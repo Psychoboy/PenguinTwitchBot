@@ -65,7 +65,8 @@ namespace PenguinTwitchBot.Bot.Commands.Moderation
                 return;
             }
 
-            if (Enum.TryParse<StreamChatPacingMode>(arg, ignoreCase: true, out var parsed))
+            if (Enum.TryParse<StreamChatPacingMode>(arg, ignoreCase: true, out var parsed) &&
+                Enum.IsDefined(typeof(StreamChatPacingMode), parsed))
             {
                 await SetModeAndReplyAsync(e, parsed);
                 return;

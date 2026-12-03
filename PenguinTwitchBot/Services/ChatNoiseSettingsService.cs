@@ -137,8 +137,9 @@ public class ChatNoiseSettingsService(IServiceScopeFactory scopeFactory) : IChat
 
     public async Task SetSuppressCooldownChatMessagesAsync(bool value)
     {
+        await GetSnapshotAsync();
         await SetIntSettingAsync(KeySuppressCooldown, value ? 1 : 0);
-        UpdateCache(s => s with { SuppressCooldownChatMessages = value });
+        await UpdateCacheAsync(s => s with { SuppressCooldownChatMessages = value });
     }
 
     public async Task<bool> GetSuppressAutomatedPointAddChatMessagesAsync() =>
@@ -146,8 +147,9 @@ public class ChatNoiseSettingsService(IServiceScopeFactory scopeFactory) : IChat
 
     public async Task SetSuppressAutomatedPointAddChatMessagesAsync(bool value)
     {
+        await GetSnapshotAsync();
         await SetIntSettingAsync(KeySuppressAutoPointAdd, value ? 1 : 0);
-        UpdateCache(s => s with { SuppressAutomatedPointAddChatMessages = value });
+        await UpdateCacheAsync(s => s with { SuppressAutomatedPointAddChatMessages = value });
     }
 
     public async Task<StreamChatPacingMode> GetPacingModeAsync() =>
@@ -155,8 +157,9 @@ public class ChatNoiseSettingsService(IServiceScopeFactory scopeFactory) : IChat
 
     public async Task SetPacingModeAsync(StreamChatPacingMode mode)
     {
+        await GetSnapshotAsync();
         await SetStringSettingAsync(KeyPacingMode, mode.ToString());
-        UpdateCache(s => s with { PacingMode = mode });
+        await UpdateCacheAsync(s => s with { PacingMode = mode });
     }
 
     public async Task<int> GetGlobalMinigameGapSecondsAsync() =>
@@ -165,8 +168,9 @@ public class ChatNoiseSettingsService(IServiceScopeFactory scopeFactory) : IChat
     public async Task SetGlobalMinigameGapSecondsAsync(int seconds)
     {
         var clamped = Math.Clamp(seconds, 0, 7200);
+        await GetSnapshotAsync();
         await SetIntSettingAsync(KeyGlobalMinigameGapSeconds, clamped);
-        UpdateCache(s => s with { GlobalMinigameGapSeconds = clamped });
+        await UpdateCacheAsync(s => s with { GlobalMinigameGapSeconds = clamped });
     }
 
     public async Task<bool> GetQuietModeBlocksAutoGamesAsync() =>
@@ -174,8 +178,9 @@ public class ChatNoiseSettingsService(IServiceScopeFactory scopeFactory) : IChat
 
     public async Task SetQuietModeBlocksAutoGamesAsync(bool value)
     {
+        await GetSnapshotAsync();
         await SetIntSettingAsync(KeyQuietBlocksAutoGames, value ? 1 : 0);
-        UpdateCache(s => s with { QuietModeBlocksAutoGames = value });
+        await UpdateCacheAsync(s => s with { QuietModeBlocksAutoGames = value });
     }
 
     public async Task<string> GetFishingChatCommandNameAsync()
@@ -208,10 +213,19 @@ public class ChatNoiseSettingsService(IServiceScopeFactory scopeFactory) : IChat
         return string.IsNullOrWhiteSpace(cleaned) ? "fish" : cleaned;
     }
 
-    private void UpdateCache(Func<ChatNoiseSettingsSnapshot, ChatNoiseSettingsSnapshot> updater)
+    private async Task UpdateCacheAsync(Func<ChatNoiseSettingsSnapshot, ChatNoiseSettingsSnapshot> updater)
     {
-        var current = _cached ?? GetCachedSnapshot();
-        _cached = updater(current);
+        await _loadLock.WaitAsync();
+        try
+        {
+            var current = _cached ?? GetCachedSnapshot();
+            _cached = updater(current);
+        }
+        finally
+        {
+            _loadLock.Release();
+        }
+
         SettingsChanged?.Invoke();
     }
 

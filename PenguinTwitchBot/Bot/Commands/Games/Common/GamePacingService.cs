@@ -20,6 +20,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
         void ResetCooldown();
     }
 
+    /// <summary>
+    /// Coordinates global pacing between timed overlay minigames and raffles.
+    /// Pacing gates new automated/action-triggered start requests; sessions already explicitly queued
+    /// (for example via dashboard or Blitz mode) drain sequentially without re-blocking.
+    /// </summary>
     public sealed class GamePacingService(
         IChatNoiseSettingsService settingsService,
         ILogger<GamePacingService> logger) : IGamePacingService
