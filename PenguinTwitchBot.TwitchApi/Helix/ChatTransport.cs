@@ -141,10 +141,23 @@ public sealed class ChatTransport : IChatTransport
                 queryParams.Add(("after", cursor));
             }
 
-            using var response = await http.GetAsync(HelixQuery.Build("chat/emotes/user", queryParams));
-            response.EnsureSuccessStatusCode();
+            HttpResponseMessage? response = null;
+            for (var attempt = 1; attempt <= 3; attempt++)
+            {
+                response = await http.GetAsync(HelixQuery.Build("chat/emotes/user", queryParams));
+                if ((int)response.StatusCode is 429 or >= 500 && attempt < 3)
+                {
+                    response.Dispose();
+                    await Task.Delay(attempt * 250);
+                    continue;
+                }
+                break;
+            }
 
-            var payload = await HelixJson.DeserializeAsync<HelixPagedDataResponse<UserEmoteApiItem>>(response);
+            using var finalResponse = response!;
+            finalResponse.EnsureSuccessStatusCode();
+
+            var payload = await HelixJson.DeserializeAsync<HelixPagedDataResponse<UserEmoteApiItem>>(finalResponse);
             if (payload?.Data is { Count: > 0 })
             {
                 foreach (var item in payload.Data)
@@ -154,7 +167,7 @@ public sealed class ChatTransport : IChatTransport
                         continue;
                     }
 
-                    var url = $"https://static-cdn.jtvnw.net/emoticons/v2/{item.Id}/default/dark/2.0";
+                    var url = $"https://static-cdn.jtvnw.net/emoticons/v2/{item.Id}/default/dark/1.0";
                     results.Add(new ChatEmoteSetItem(item.Id, item.Name, url, item.EmoteType));
                 }
             }

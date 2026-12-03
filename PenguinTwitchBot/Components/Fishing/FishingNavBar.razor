@@ -6,7 +6,6 @@
 @inject IFishingService FishingService
 @inject IFishingInventoryService InventoryService
 @inject IFishingFrenzyService FrenzyService
-@inject IFishingCooldownService FishingCooldownService
 @inject IViewerGameActionService ViewerGameActionService
 @inject IFeatureRuntimeCoordinator FeatureRuntimeCoordinator
 @inject ISnackbar Snackbar
@@ -136,20 +135,33 @@
     private bool isCasting;
     private int castCooldownRemaining;
     private System.Threading.Timer? cooldownTimer;
+    private volatile bool _disposed;
     private int activeTournamentCount;
     private FishingFrenzyState? activeFrenzy;
 
     protected override async Task OnInitializedAsync()
     {
         await RefreshStatusAsync();
-        cooldownTimer = new System.Threading.Timer(_ => TickCooldown(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        if (!_disposed)
+        {
+            cooldownTimer = new System.Threading.Timer(_ => _ = TickCooldownAsync(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        }
     }
 
-    private void TickCooldown()
+    private async Task TickCooldownAsync()
     {
-        if (castCooldownRemaining <= 0) return;
-        castCooldownRemaining = Math.Max(0, castCooldownRemaining - 1);
-        _ = InvokeAsync(StateHasChanged);
+        if (_disposed || castCooldownRemaining <= 0) return;
+        try
+        {
+            await InvokeAsync(() =>
+            {
+                if (_disposed || castCooldownRemaining <= 0) return;
+                castCooldownRemaining = Math.Max(0, castCooldownRemaining - 1);
+                StateHasChanged();
+            });
+        }
+        catch (ObjectDisposedException) { }
+        catch (TaskCanceledException) { }
     }
 
     public async Task RefreshStatusAsync()
@@ -159,7 +171,7 @@
         var tournaments = await FishingService.GetCurrentFishingTournaments();
         activeTournamentCount = tournaments.Count(t => t.Status == FishingTournamentStatus.Active);
 
-        var user = AuthenticationStateTask is not null ? (await AuthenticationStateTask).User : new System.Security.Claims.ClaimsPrincipal();
+        var user = AuthenticationStateTask is not null ? (await AuthenticationStateTask).User : new ClaimsPrincipal();
         isAuthenticated = user.Identity?.IsAuthenticated == true;
         userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         username = user.Identity?.Name;
@@ -215,6 +227,10 @@
                 Snackbar.Add(result.Message, Severity.Info);
             }
         }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to cast line: {ex.Message}", Severity.Error);
+        }
         finally
         {
             isCasting = false;
@@ -223,7 +239,9 @@
 
     public void Dispose()
     {
+        _disposed = true;
         cooldownTimer?.Dispose();
+        cooldownTimer = null;
     }
 
     private async Task QuickRepairAllAsync()

@@ -1,6 +1,12 @@
+using PenguinTwitchBot.Bot.Actions;
+using PenguinTwitchBot.Bot.Actions.SubActions;
+using PenguinTwitchBot.Bot.Actions.Utilities;
+using PenguinTwitchBot.Bot.Common.Results;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Features;
+using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
+using PenguinTwitchBot.Database.Bot.Models.Commands;
 using PenguinTwitchBot.Database.Bot.Models.Fishing;
 using PenguinTwitchBot.Helpers;
 
@@ -14,7 +20,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         IFishingService fishingService,
         IFishingInventoryService inventoryService,
         IFishingFrenzyService frenzyService,
-        IFishingMessageSettingsService? messageSettingsService = null)
+        IFishingMessageSettingsService? messageSettingsService = null,
+        IServiceScopeFactory? serviceScopeFactory = null)
         : BaseCommandService(serviceBackbone, commandHandler, "FishingChatCommands", dispatcher), IHostedService
     {
         public async Task StartAsync(CancellationToken cancellationToken)
@@ -27,6 +34,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         public override async Task Register()
         {
             const string moduleName = "Fishing";
+            await RegisterDefaultCommand("fish", this, moduleName);
             await RegisterDefaultCommand("fishstats", this, moduleName);
             await RegisterDefaultCommand("fishgear", this, moduleName);
             await RegisterDefaultCommand("fishrepair", this, moduleName);
@@ -34,7 +42,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             await RegisterDefaultCommand("fishfrenzy", this, moduleName);
             await RegisterDefaultCommand("fishtourney", this, moduleName);
             await RegisterDefaultCommand("blitz", this, moduleName);
-            logger.LogInformation("Registered Fishing convenience chat commands");
+            logger.LogInformation("Registered Fishing default chat commands");
         }
 
         public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
@@ -44,6 +52,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
             switch (command.CommandProperties.CommandName)
             {
+                case "fish":
+                    return await HandleFishCastAsync(e, command.CommandProperties);
                 case "fishstats":
                     await HandleFishStatsAsync(e);
                     break;
@@ -65,6 +75,41 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                     break;
             }
             return CommandResult.Ok();
+        }
+
+        private async Task<CommandResult> HandleFishCastAsync(CommandEventArgs e, BaseCommandProperties commandProperties)
+        {
+            if (serviceScopeFactory == null)
+            {
+                logger.LogWarning("Cannot run default !fish command because IServiceScopeFactory is unavailable.");
+                return CommandResult.NoOp();
+            }
+
+            var settings = await fishingService.GetSettings();
+            if (settings?.Enabled != true)
+            {
+                return CommandResult.NoOp();
+            }
+
+            var variables = CommandEventArgsConverter.ToDictionary(e);
+            var activeCommandName = commandProperties is DefaultCommand dc && !string.IsNullOrWhiteSpace(dc.CustomCommandName)
+                ? dc.CustomCommandName
+                : commandProperties.CommandName;
+            variables[ActionExecutionVariableKeys.CooldownCommandName] = activeCommandName;
+            variables[ActionExecutionVariableKeys.CooldownUserName] = e.Name;
+            variables[ActionExecutionVariableKeys.TriggerDisplayName] = e.DisplayName;
+
+            await using var scope = serviceScopeFactory.CreateAsyncScope();
+            var handlerFactory = scope.ServiceProvider.GetRequiredService<SubActionHandlerFactory>();
+            var fishingSubAction = new FishingType
+            {
+                Attempts = 1,
+                WaitForReveal = false,
+                Enabled = true
+            };
+
+            var result = await handlerFactory.ExecuteAsync(fishingSubAction, 0, variables);
+            return result.Outcome == SubActionOutcome.Break ? CommandResult.NoOp() : CommandResult.Ok();
         }
 
         private Task<FishingMessageSettings> GetMessagesAsync() =>

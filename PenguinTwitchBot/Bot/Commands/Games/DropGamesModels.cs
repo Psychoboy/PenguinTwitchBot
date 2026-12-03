@@ -1529,6 +1529,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games
     {
         public required string DropToken { get; init; }
         public required DropGameType GameType { get; init; }
+        public Common.DropGameSessionState? OriginatingSession { get; init; }
         public required string Username { get; init; }
         public required string DisplayName { get; init; }
         public required string UserId { get; init; }

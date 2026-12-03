@@ -92,11 +92,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
         public async Task<(int UsedEntries, int MaxEntries, bool CanEnter)> GetUserSessionEntryStatusAsync(string userId, string username)
         {
             var settings = await settingsService.GetSettingsAsync();
-            var max = settings.Balloon.MaxDropsPerUserPerSession;
             var userKey = DropGameUserKey.Resolve(userId, username);
-            var used = _sessionManager.GetUserDropCount(userKey);
-            var canEnter = max <= 0 || used < max;
-            return (used, max, canEnter);
+            return _sessionManager.GetUserEntryStatus(userKey, settings.Balloon.MaxDropsPerUserPerSession);
         }
 
         public int GetQueuedSessionCount() => _sessionManager.QueuedCount;
@@ -458,6 +455,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
             {
                 DropToken = dropToken,
                 GameType = DropGameType.Balloon,
+                OriginatingSession = _sessionManager.ActiveSession,
                 Username = eventArgs.Name,
                 DisplayName = eventArgs.DisplayName,
                 UserId = eventArgs.UserId,
@@ -681,7 +679,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
         {
             if (record.IsWin || record.IsBullseye)
             {
-                _sessionManager.ActiveSession?.RecordWin(record.DisplayName, record.Score);
+                record.OriginatingSession?.RecordWin(record.DisplayName, record.Score);
             }
 
             var actionVars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

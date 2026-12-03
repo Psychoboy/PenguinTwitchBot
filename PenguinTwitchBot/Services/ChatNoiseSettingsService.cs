@@ -40,9 +40,6 @@ public interface IChatNoiseSettingsService
 
     Task<bool> GetQuietModeBlocksAutoGamesAsync();
     Task SetQuietModeBlocksAutoGamesAsync(bool value);
-
-    Task<string> GetFishingChatCommandNameAsync() => Task.FromResult("fish");
-    Task SetFishingChatCommandNameAsync(string commandName) => Task.CompletedTask;
 }
 
 public class ChatNoiseSettingsService(IServiceScopeFactory scopeFactory) : IChatNoiseSettingsService
@@ -52,14 +49,12 @@ public class ChatNoiseSettingsService(IServiceScopeFactory scopeFactory) : IChat
     private const string KeyPacingMode = "ChatNoise.GamePacingMode";
     private const string KeyGlobalMinigameGapSeconds = "ChatNoise.GlobalMinigameGapSeconds";
     private const string KeyQuietBlocksAutoGames = "ChatNoise.QuietModeBlocksAutoGames";
-    private const string KeyFishingChatCommandName = "ChatNoise.FishingChatCommandName";
 
     private const int DefaultGlobalGapSeconds = 480;
     private const int MaxSaveRetries = 5;
 
     private readonly SemaphoreSlim _loadLock = new(1, 1);
     private volatile ChatNoiseSettingsSnapshot? _cached;
-    private volatile string? _cachedFishingCommandName;
 
     public event Action? SettingsChanged;
 
@@ -135,89 +130,73 @@ public class ChatNoiseSettingsService(IServiceScopeFactory scopeFactory) : IChat
     public async Task<bool> GetSuppressCooldownChatMessagesAsync() =>
         (await GetSnapshotAsync()).SuppressCooldownChatMessages;
 
-    public async Task SetSuppressCooldownChatMessagesAsync(bool value)
-    {
-        await GetSnapshotAsync();
-        await SetIntSettingAsync(KeySuppressCooldown, value ? 1 : 0);
-        await UpdateCacheAsync(s => s with { SuppressCooldownChatMessages = value });
-    }
+    public Task SetSuppressCooldownChatMessagesAsync(bool value) =>
+        PersistAndUpdateSnapshotAsync(
+            KeySuppressCooldown,
+            Setting.DataTypeEnum.Int,
+            intValue: value ? 1 : 0,
+            stringValue: null,
+            s => s with { SuppressCooldownChatMessages = value });
 
     public async Task<bool> GetSuppressAutomatedPointAddChatMessagesAsync() =>
         (await GetSnapshotAsync()).SuppressAutomatedPointAddChatMessages;
 
-    public async Task SetSuppressAutomatedPointAddChatMessagesAsync(bool value)
-    {
-        await GetSnapshotAsync();
-        await SetIntSettingAsync(KeySuppressAutoPointAdd, value ? 1 : 0);
-        await UpdateCacheAsync(s => s with { SuppressAutomatedPointAddChatMessages = value });
-    }
+    public Task SetSuppressAutomatedPointAddChatMessagesAsync(bool value) =>
+        PersistAndUpdateSnapshotAsync(
+            KeySuppressAutoPointAdd,
+            Setting.DataTypeEnum.Int,
+            intValue: value ? 1 : 0,
+            stringValue: null,
+            s => s with { SuppressAutomatedPointAddChatMessages = value });
 
     public async Task<StreamChatPacingMode> GetPacingModeAsync() =>
         (await GetSnapshotAsync()).PacingMode;
 
-    public async Task SetPacingModeAsync(StreamChatPacingMode mode)
-    {
-        await GetSnapshotAsync();
-        await SetStringSettingAsync(KeyPacingMode, mode.ToString());
-        await UpdateCacheAsync(s => s with { PacingMode = mode });
-    }
+    public Task SetPacingModeAsync(StreamChatPacingMode mode) =>
+        PersistAndUpdateSnapshotAsync(
+            KeyPacingMode,
+            Setting.DataTypeEnum.String,
+            intValue: 0,
+            stringValue: mode.ToString(),
+            s => s with { PacingMode = mode });
 
     public async Task<int> GetGlobalMinigameGapSecondsAsync() =>
         (await GetSnapshotAsync()).GlobalMinigameGapSeconds;
 
-    public async Task SetGlobalMinigameGapSecondsAsync(int seconds)
+    public Task SetGlobalMinigameGapSecondsAsync(int seconds)
     {
         var clamped = Math.Clamp(seconds, 0, 7200);
-        await GetSnapshotAsync();
-        await SetIntSettingAsync(KeyGlobalMinigameGapSeconds, clamped);
-        await UpdateCacheAsync(s => s with { GlobalMinigameGapSeconds = clamped });
+        return PersistAndUpdateSnapshotAsync(
+            KeyGlobalMinigameGapSeconds,
+            Setting.DataTypeEnum.Int,
+            intValue: clamped,
+            stringValue: null,
+            s => s with { GlobalMinigameGapSeconds = clamped });
     }
 
     public async Task<bool> GetQuietModeBlocksAutoGamesAsync() =>
         (await GetSnapshotAsync()).QuietModeBlocksAutoGames;
 
-    public async Task SetQuietModeBlocksAutoGamesAsync(bool value)
+    public Task SetQuietModeBlocksAutoGamesAsync(bool value) =>
+        PersistAndUpdateSnapshotAsync(
+            KeyQuietBlocksAutoGames,
+            Setting.DataTypeEnum.Int,
+            intValue: value ? 1 : 0,
+            stringValue: null,
+            s => s with { QuietModeBlocksAutoGames = value });
+
+    private async Task PersistAndUpdateSnapshotAsync(
+        string name,
+        Setting.DataTypeEnum dataType,
+        int intValue,
+        string? stringValue,
+        Func<ChatNoiseSettingsSnapshot, ChatNoiseSettingsSnapshot> updater)
     {
         await GetSnapshotAsync();
-        await SetIntSettingAsync(KeyQuietBlocksAutoGames, value ? 1 : 0);
-        await UpdateCacheAsync(s => s with { QuietModeBlocksAutoGames = value });
-    }
-
-    public async Task<string> GetFishingChatCommandNameAsync()
-    {
-        var cached = _cachedFishingCommandName;
-        if (!string.IsNullOrWhiteSpace(cached))
-        {
-            return cached;
-        }
-
-        using var scope = scopeFactory.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-        var setting = (await db.Settings.GetAsync(x => x.Name == KeyFishingChatCommandName)).FirstOrDefault();
-        var normalized = NormalizeCommandName(setting?.StringSetting);
-        _cachedFishingCommandName = normalized;
-        return normalized;
-    }
-
-    public async Task SetFishingChatCommandNameAsync(string commandName)
-    {
-        var normalized = NormalizeCommandName(commandName);
-        await SetStringSettingAsync(KeyFishingChatCommandName, normalized);
-        _cachedFishingCommandName = normalized;
-        SettingsChanged?.Invoke();
-    }
-
-    private static string NormalizeCommandName(string? raw)
-    {
-        var cleaned = (raw ?? string.Empty).Trim().TrimStart('!');
-        return string.IsNullOrWhiteSpace(cleaned) ? "fish" : cleaned;
-    }
-
-    private async Task UpdateCacheAsync(Func<ChatNoiseSettingsSnapshot, ChatNoiseSettingsSnapshot> updater)
-    {
         await _loadLock.WaitAsync();
         try
         {
+            await SetSettingAsync(name, dataType, intValue, stringValue);
             var current = _cached ?? GetCachedSnapshot();
             _cached = updater(current);
         }
@@ -229,7 +208,7 @@ public class ChatNoiseSettingsService(IServiceScopeFactory scopeFactory) : IChat
         SettingsChanged?.Invoke();
     }
 
-    private async Task SetStringSettingAsync(string name, string value)
+    private async Task SetSettingAsync(string name, Setting.DataTypeEnum dataType, int intValue, string? stringValue)
     {
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
@@ -239,40 +218,23 @@ public class ChatNoiseSettingsService(IServiceScopeFactory scopeFactory) : IChat
             setting = new Setting
             {
                 Name = name,
-                DataType = Setting.DataTypeEnum.String,
-                StringSetting = value
+                DataType = dataType,
+                IntSetting = intValue,
+                StringSetting = stringValue ?? string.Empty
             };
             await db.Settings.AddAsync(setting);
         }
         else
         {
-            setting.DataType = Setting.DataTypeEnum.String;
-            setting.StringSetting = value;
-            db.Settings.Update(setting);
-        }
-
-        await SaveChangesWithRetryAsync(db);
-    }
-
-    private async Task SetIntSettingAsync(string name, int value)
-    {
-        using var scope = scopeFactory.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-        var setting = (await db.Settings.GetAsync(x => x.Name == name)).FirstOrDefault();
-        if (setting == null)
-        {
-            setting = new Setting
+            setting.DataType = dataType;
+            if (dataType == Setting.DataTypeEnum.Int)
             {
-                Name = name,
-                DataType = Setting.DataTypeEnum.Int,
-                IntSetting = value
-            };
-            await db.Settings.AddAsync(setting);
-        }
-        else
-        {
-            setting.DataType = Setting.DataTypeEnum.Int;
-            setting.IntSetting = value;
+                setting.IntSetting = intValue;
+            }
+            else
+            {
+                setting.StringSetting = stringValue ?? string.Empty;
+            }
             db.Settings.Update(setting);
         }
 
@@ -293,8 +255,6 @@ public class ChatNoiseSettingsService(IServiceScopeFactory scopeFactory) : IChat
                 await Task.Delay(attempt * 50);
             }
         }
-
-        await db.SaveChangesAsync();
     }
 
     private static bool IsTransientSqliteLock(Exception ex)

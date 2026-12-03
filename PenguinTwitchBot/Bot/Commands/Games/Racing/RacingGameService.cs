@@ -956,7 +956,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                 await DropGameBroadcastCoordinator.BroadcastOtherGameStatusAsync(webSocketMessenger, logger, WsTopics.Racing, "racing", isOtherGameActive: false, activeGames: activeGames);
 
                 if (!string.Equals(triggeredBy, "NoRacers", StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(triggeredBy, "HeatTimeout", StringComparison.OrdinalIgnoreCase))
+                    !string.Equals(triggeredBy, "HeatTimeout", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(triggeredBy, "restart", StringComparison.OrdinalIgnoreCase))
                 {
                     gamePacingService?.NotifyGameEnded("Racing");
                     if (rSettings.AnnounceSessionStatusInChat)
@@ -1530,6 +1531,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
 
                 if (raceFinished)
                 {
+                    gamePacingService?.NotifyGameEnded("Racing");
                     await AnnounceRaceResultsAsync(resultsSnapshot, isTournamentFinal: false, rSettings);
                     _ = Task.Run(ProcessNextQueuedSessionAsync);
                 }
@@ -1720,6 +1722,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
 
                 if (finalFinished)
                 {
+                    gamePacingService?.NotifyGameEnded("Racing");
                     await AnnounceRaceResultsAsync(resultsSnapshot, isTournamentFinal: true, rSettings);
                     _ = Task.Run(ProcessNextQueuedSessionAsync);
                 }

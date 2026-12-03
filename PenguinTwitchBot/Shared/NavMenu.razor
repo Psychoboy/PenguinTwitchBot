@@ -395,7 +395,6 @@
             CreateQuickLink("Overlay Editor", "/overlay/editor", Icons.Material.Filled.Layers, "Stream Tools", "overlay"),
             CreateQuickLink("Stream Timer", "/overlay/timer", Icons.Material.Filled.Timer, "Stream Tools", "overlay", "timer", "countdown"),
             CreateQuickLink("Stream Credits", "/overlay/credits", Icons.Material.Filled.MovieFilter, "Stream Tools", "overlay", "credits", "end screen", "outro", "roll"),
-            CreateQuickLink("Live Games", "/play", Icons.Material.Filled.SportsEsports, "Games", "play", "minigames", "fishing", "starship", "raffle"),
             CreateQuickLink("Default Commands", "/commands/default", Icons.Material.Filled.Code, "Commands", "chat commands"),
             CreateQuickLink("Command Cooldowns", "/commands/cooldowns", Icons.Material.Filled.Schedule, "Commands", "cooldown"),
             CreateQuickLink("External Commands", "/commands/external", Icons.Material.Filled.Extension, "Commands", "chat commands"),
@@ -461,6 +460,11 @@
         foreach (var game in GetVisibleGames(GameKind.Overlay).Concat(GetVisibleGames(GameKind.Chat)))
         {
             links.Add(CreateQuickLink(game.Title, game.SettingsHref, game.Icon, "Games", game.Description, game.CommandLabel));
+        }
+
+        if (FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.Fishing) || FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.DropGames))
+        {
+            links.Add(CreateQuickLink("Live Games", "/play", Icons.Material.Filled.SportsEsports, "Games", "play", "minigames", "fishing", "starship", "raffle"));
         }
 
         if (FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.DropGames))

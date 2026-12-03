@@ -58,11 +58,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Parachute
         public async Task<(int UsedEntries, int MaxEntries, bool CanEnter)> GetUserSessionEntryStatusAsync(string userId, string username)
         {
             var settings = await settingsService.GetSettingsAsync();
-            var max = settings.Parachute.MaxDropsPerUserPerSession;
             var userKey = DropGameUserKey.Resolve(userId, username);
-            var used = _sessionManager.GetUserDropCount(userKey);
-            var canEnter = max <= 0 || used < max;
-            return (used, max, canEnter);
+            return _sessionManager.GetUserEntryStatus(userKey, settings.Parachute.MaxDropsPerUserPerSession);
         }
 
         public int GetQueuedSessionCount() => _sessionManager.QueuedCount;
@@ -507,6 +504,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Parachute
             {
                 DropToken = dropToken,
                 GameType = DropGameType.Parachute,
+                OriginatingSession = _sessionManager.ActiveSession,
                 Username = string.IsNullOrWhiteSpace(eventArgs.Name) ? "viewer" : eventArgs.Name,
                 DisplayName = string.IsNullOrWhiteSpace(eventArgs.DisplayName) ? (string.IsNullOrWhiteSpace(eventArgs.Name) ? "Viewer" : eventArgs.Name) : eventArgs.DisplayName,
                 UserId = eventArgs.UserId ?? "",
@@ -812,7 +810,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Parachute
         {
             if (record.IsWin || record.IsBullseye)
             {
-                _sessionManager.ActiveSession?.RecordWin(record.DisplayName, record.Score);
+                record.OriginatingSession?.RecordWin(record.DisplayName, record.Score);
             }
 
             var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

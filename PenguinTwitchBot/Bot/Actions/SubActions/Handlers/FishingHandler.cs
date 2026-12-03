@@ -114,11 +114,11 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                         var displayName = variables.TryGetValue("displayname", out var dn) && !string.IsNullOrWhiteSpace(dn) ? dn : username;
                         var cmdName = variables.TryGetValue(ActionExecutionVariableKeys.CooldownCommandName, out var cn) && !string.IsNullOrWhiteSpace(cn)
                             ? cn.TrimStart('!')
-                            : (_chatNoiseSettingsService != null ? await _chatNoiseSettingsService.GetFishingChatCommandNameAsync() : "fish");
+                            : "fish";
                         await _serviceBackbone.SendChatMessage(displayName, $"!{cmdName} is still on cooldown ({cooldownStatus.RemainingSeconds}s remaining).");
                     }
 
-                    return SubActionResult.Completed();
+                    return SubActionResult.Break($"Fishing is on cooldown ({cooldownStatus.RemainingSeconds}s remaining).");
                 }
             }
 

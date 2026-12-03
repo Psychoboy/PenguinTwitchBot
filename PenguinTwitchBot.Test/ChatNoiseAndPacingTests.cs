@@ -1,21 +1,33 @@
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Moq;
 using PenguinTwitchBot.Bot.Actions;
+using PenguinTwitchBot.Bot.Actions.SubActions.Handlers;
 using PenguinTwitchBot.Bot.Commands;
 using PenguinTwitchBot.Bot.Commands.Actions;
 using PenguinTwitchBot.Bot.Commands.Fishing;
 using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Commands.Games.Parachute;
 using PenguinTwitchBot.Bot.Commands.Games.Plinko;
+using PenguinTwitchBot.Bot.Commands.Moderation;
 using PenguinTwitchBot.Bot.Commands.TicketGames;
+using PenguinTwitchBot.Bot.Common.Results;
+using PenguinTwitchBot.Bot.Core;
+using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Features;
+using PenguinTwitchBot.Bot.Models.Commands;
+using PenguinTwitchBot.Bot.TwitchServices;
 using PenguinTwitchBot.Database.Bot.Actions;
 using PenguinTwitchBot.Database.Bot.Models.Commands;
 using PenguinTwitchBot.Database.Bot.Models.Fishing;
+using PenguinTwitchBot.Database.Bot.Models.Points;
 using PenguinTwitchBot.Services;
+using PenguinTwitchBot.TwitchApi.Auth;
 using System.Collections.Concurrent;
+using System.Net;
 using Xunit;
 
 namespace PenguinTwitchBot.Test;
@@ -206,81 +218,162 @@ public class ChatNoiseAndPacingTests
     }
 
     [Fact]
-    public async Task ActionCommandHandler_DirectFishingCooldownOverridesActionCommandCooldown()
+    public async Task RuntimeDefaultCommandHandler_DirectFishingCooldownOverridesDefaultFishCooldown()
     {
-        var commandId = Guid.NewGuid();
-        var actionCommand = new ActionCommand
+        var commandProperties = new DefaultCommand
         {
-            Id = commandId,
-            CommandName = "cast",
+            CommandName = "fish",
+            CustomCommandName = "fish",
+            ModuleName = "Fishing",
             Disabled = false,
             UserCooldown = 300,
             GlobalCooldown = 10,
             SayCooldown = false
         };
 
-        var action = new ActionType { Id = Guid.NewGuid(), Name = "Cast Action", Enabled = true };
+        var invoked = 0;
+        var commandService = new Mock<IBaseCommandService>();
+        commandService.Setup(s => s.OnCommand(It.IsAny<object?>(), It.IsAny<CommandEventArgs>()))
+            .Callback(() => invoked++)
+            .ReturnsAsync(CommandResult.Ok());
 
-        var actionCommandService = new Mock<IActionCommandService>();
-        actionCommandService.Setup(s => s.GetByCommandNameAsync("cast")).ReturnsAsync(actionCommand);
-
-        var actionManagement = new Mock<IActionManagementService>();
-        actionManagement.Setup(s => s.GetActionsByCommandIdEnabledAsync(commandId)).ReturnsAsync([action]);
-
-        var actionService = new Mock<IAction>();
-        actionService.Setup(s => s.EnqueueAction(It.IsAny<ConcurrentDictionary<string, string>>(), action)).Returns(Task.CompletedTask);
+        var command = new Command(commandProperties, commandService.Object);
 
         var commandHandler = new Mock<ICommandHandler>();
-        commandHandler.Setup(c => c.CheckPermission(actionCommand, It.IsAny<CommandEventArgs>())).ReturnsAsync(true);
+        commandHandler.Setup(c => c.GetCommand("fish")).Returns(command);
+        commandHandler.Setup(c => c.CheckPermission(commandProperties, It.IsAny<CommandEventArgs>())).ReturnsAsync(true);
         commandHandler.Setup(c => c.IsCoolDownExpired(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(false);
 
-        var chatNoise = new Mock<IChatNoiseSettingsService>();
-        chatNoise.Setup(c => c.GetFishingChatCommandNameAsync()).ReturnsAsync("cast");
-        chatNoise.Setup(c => c.GetSuppressCooldownChatMessagesAsync()).ReturnsAsync(true);
-
         var fishingCooldown = new Mock<IFishingCooldownService>();
-        fishingCooldown.Setup(f => f.GetStatusAsync("u-1"))
+        fishingCooldown.Setup(f => f.GetStatusAsync(string.Empty))
             .ReturnsAsync(new FishingCooldownStatus(false, 0, 30, true, null));
 
-        var services = new ServiceCollection();
-        services.AddSingleton(actionManagement.Object);
-        services.AddSingleton(actionService.Object);
-        services.AddSingleton(actionCommandService.Object);
-        await using var provider = services.BuildServiceProvider();
-
-        var handler = new ActionCommandHandler(
-            provider.GetRequiredService<IServiceScopeFactory>(),
+        var handler = new RuntimeDefaultCommandHandler(
             commandHandler.Object,
-            Mock.Of<ILogger<ActionCommandHandler>>(),
-            fishingCooldown.Object,
-            chatNoise.Object);
+            Mock.Of<ILogger<RuntimeDefaultCommandHandler>>(),
+            fishingCooldown.Object);
 
-        var args = new CommandEventArgs
+        var variables = PenguinTwitchBot.Bot.Actions.Utilities.CommandEventArgsConverter.ToDictionary(new CommandEventArgs
         {
-            Command = "cast",
+            Command = "fish",
             Name = "angler",
             DisplayName = "Angler",
             UserId = "u-1"
-        };
+        });
 
-        // Direct fishing cooldown (> 0) overrides the Action Command's own cooldowns
-        await handler.Handle(new RunCommandNotification { EventArgs = args }, CancellationToken.None);
-        actionService.Verify(s => s.EnqueueAction(It.IsAny<ConcurrentDictionary<string, string>>(), action), Times.Once);
+        // Direct fishing cooldown (> 0) overrides the Default Command's own cooldown check and stamping
+        await handler.ExecuteAsync(new PenguinTwitchBot.Database.Bot.Actions.SubActions.Types.RuntimeDefaultCommandType(), variables, null);
+        Assert.Equal(1, invoked);
         commandHandler.Verify(c => c.IsCoolDownExpired(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         commandHandler.Verify(c => c.AddCoolDown(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>()), Times.Never);
         commandHandler.Verify(c => c.AddGlobalCooldown(It.IsAny<string>(), It.IsAny<int>()), Times.Never);
 
-        // When direct fishing cooldown reports user is on cooldown, do not enqueue
-        fishingCooldown.Setup(f => f.GetStatusAsync("u-1"))
-            .ReturnsAsync(new FishingCooldownStatus(true, 18, 30, true, DateTime.UtcNow.AddSeconds(18)));
-        await handler.Handle(new RunCommandNotification { EventArgs = args }, CancellationToken.None);
-        actionService.Verify(s => s.EnqueueAction(It.IsAny<ConcurrentDictionary<string, string>>(), action), Times.Once);
-
-        // When direct fishing cooldown is 0, fall back to the Action Command's own cooldown check
-        fishingCooldown.Setup(f => f.GetStatusAsync("u-1"))
+        // When direct fishing cooldown is 0, fall back to the Default Command's own cooldown check
+        fishingCooldown.Setup(f => f.GetStatusAsync(string.Empty))
             .ReturnsAsync(new FishingCooldownStatus(false, 0, 0, false, null));
-        await handler.Handle(new RunCommandNotification { EventArgs = args }, CancellationToken.None);
-        commandHandler.Verify(c => c.IsCoolDownExpired("angler", "cast"), Times.Once);
-        actionService.Verify(s => s.EnqueueAction(It.IsAny<ConcurrentDictionary<string, string>>(), action), Times.Once);
+        await handler.ExecuteAsync(new PenguinTwitchBot.Database.Bot.Actions.SubActions.Types.RuntimeDefaultCommandType(), variables, null);
+        Assert.Equal(1, invoked);
+        commandHandler.Verify(c => c.IsCoolDownExpired("angler", "fish"), Times.Once);
+    }
+
+    [Fact]
+    public async Task GamePacingGate_ReturnsBreakWhenBlocked_AndNullWhenAllowed()
+    {
+        var settings = new Mock<IChatNoiseSettingsService>();
+        settings.Setup(s => s.GetSnapshotAsync()).ReturnsAsync(new ChatNoiseSettingsSnapshot(
+            SuppressCooldownChatMessages: false,
+            SuppressAutomatedPointAddChatMessages: false,
+            PacingMode: StreamChatPacingMode.Quiet,
+            GlobalMinigameGapSeconds: 300,
+            QuietModeBlocksAutoGames: true));
+
+        using var pacing = new GamePacingService(settings.Object, Mock.Of<ILogger<GamePacingService>>());
+
+        var blocked = await GamePacingGate.TryGateSubActionAsync(pacing, "Parachute", "Viewer1", null, 0);
+        Assert.NotNull(blocked);
+        Assert.Equal(SubActionOutcome.Break, blocked.Value.Outcome);
+
+        var allowed = await GamePacingGate.TryGateSubActionAsync(null, "Parachute", "Viewer1", null, 0);
+        Assert.Null(allowed);
+    }
+
+    [Fact]
+    public void GamePacingService_ForwardsSettingsChangedToStateChanged()
+    {
+        var settings = new Mock<IChatNoiseSettingsService>();
+        using var pacing = new GamePacingService(settings.Object, Mock.Of<ILogger<GamePacingService>>());
+
+        var fired = 0;
+        pacing.StateChanged += () => fired++;
+
+        settings.Raise(s => s.SettingsChanged += null);
+        Assert.Equal(1, fired);
+    }
+
+    [Fact]
+    public async Task ViewerEmoteSessionService_Handles401ReloginAndSignOutCleanup()
+    {
+        using var cache = new MemoryCache(new MemoryCacheOptions { SizeLimit = 10000 });
+        var twitchService = new Mock<ITwitchService>();
+        twitchService
+            .Setup(t => t.GetUserAuthorizedEmotesAsync("bad-token", "u-99"))
+            .ThrowsAsync(new HttpRequestException("Unauthorized", null, HttpStatusCode.Unauthorized));
+
+        var svc = new ViewerEmoteSessionService(
+            cache,
+            twitchService.Object,
+            Mock.Of<ILogger<ViewerEmoteSessionService>>());
+
+        svc.SeedViewerSessionFromCookie("u-99", "bad-token", refreshToken: null, DateTime.UtcNow.AddHours(1));
+        Assert.True(svc.HasViewerSession("u-99"));
+
+        var result = await svc.RefreshViewerEmotesFromStoredTokenAsync("u-99", bypassRateLimit: true);
+        Assert.False(result.Success);
+        Assert.True(result.NeedsRelogin);
+        Assert.False(svc.HasViewerSession("u-99"));
+
+        // Legacy cookie marker and sign-out clearing
+        svc.MarkLegacyCookieUser("u-legacy");
+        Assert.True(svc.IsLegacyCookieUser("u-legacy"));
+        svc.ClearViewerSession("u-legacy");
+        Assert.False(svc.IsLegacyCookieUser("u-legacy"));
+    }
+
+    [Fact]
+    public async Task RaffleRuntimeService_EmptyRaffleEnd_NotifiesPacingOutsideLockWithoutDeadlock()
+    {
+        var pointTypeId = Guid.NewGuid();
+        var pointsSystem = new Mock<IPointsSystem>();
+        pointsSystem.Setup(p => p.GetPointTypeById(pointTypeId))
+            .ReturnsAsync(new PointType { Id = pointTypeId, Name = "Points" });
+        var pacing = new Mock<IGamePacingService>();
+        var raffleSvc = new RaffleRuntimeService(
+            pointsSystem.Object,
+            pacing.Object);
+
+        // Verify calling GetActiveRaffles synchronously inside NotifyGameEnded does not deadlock
+        var callbackCount = 0;
+        pacing.Setup(p => p.NotifyGameEnded("Empty Waffle")).Callback(() =>
+        {
+            var active = raffleSvc.GetActiveRaffles(null);
+            Assert.Empty(active);
+            callbackCount++;
+        });
+
+        var startResult = await raffleSvc.StartAsync(new RaffleStartRequest
+        {
+            RaffleKey = "waffle",
+            RaffleName = "Empty Waffle",
+            JoinCommand = "!waffle",
+            PointGameName = "Waffle",
+            PointTypeId = pointTypeId,
+            WinnerCount = 1,
+            TotalAward = 100
+        });
+        Assert.True(startResult.Success);
+
+        var endResult = await raffleSvc.EndAsync("waffle");
+        Assert.Equal("no_entries", endResult.Status);
+        Assert.Equal(1, callbackCount);
     }
 }

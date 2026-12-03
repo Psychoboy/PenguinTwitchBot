@@ -350,6 +350,7 @@ internal partial class Program
         // IMemoryCache is also added transitively by AddServerSideBlazor, but EmoteService
         // depends on it directly so register it explicitly rather than relying on that.
         builder.Services.AddMemoryCache();
+        builder.Services.AddSingleton<PenguinTwitchBot.Services.IViewerEmoteSessionService, PenguinTwitchBot.Services.ViewerEmoteSessionService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.IEmoteService, PenguinTwitchBot.Services.EmoteService>();
 
         builder.Services.AddSingleton<PenguinTwitchBot.Bot.Services.Chat.IChatColorService,
@@ -460,8 +461,8 @@ internal partial class Program
                 var userId = context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
                 if (!string.IsNullOrWhiteSpace(userId))
                 {
-                    var emoteSvc = context.RequestServices.GetService<IEmoteService>();
-                    if (emoteSvc != null && !emoteSvc.HasViewerSession(userId))
+                    var viewerSessions = context.RequestServices.GetService<IViewerEmoteSessionService>();
+                    if (viewerSessions != null && !viewerSessions.HasViewerSession(userId) && !viewerSessions.IsLegacyCookieUser(userId))
                     {
                         var accessToken = await Microsoft.AspNetCore.Authentication.AuthenticationHttpContextExtensions.GetTokenAsync(context, "twitch_access_token");
                         if (!string.IsNullOrWhiteSpace(accessToken))
@@ -471,7 +472,11 @@ internal partial class Program
                             DateTime? expiresAt = DateTime.TryParse(expiresRaw, null, System.Globalization.DateTimeStyles.RoundtripKind, out var parsed)
                                 ? parsed.ToUniversalTime()
                                 : null;
-                            emoteSvc.SeedViewerSessionFromCookie(userId, accessToken, refreshToken, expiresAt);
+                            viewerSessions.SeedViewerSessionFromCookie(userId, accessToken, refreshToken, expiresAt);
+                        }
+                        else
+                        {
+                            viewerSessions.MarkLegacyCookieUser(userId);
                         }
                     }
                 }

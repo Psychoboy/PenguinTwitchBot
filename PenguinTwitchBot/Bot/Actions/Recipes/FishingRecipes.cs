@@ -9,16 +9,16 @@ public sealed class FishingCommandRecipe : IActionRecipe
 {
     private static readonly IReadOnlyList<ActionRecipeParameter> RecipeParameters =
     [
-        new("Attempts", "Fishing attempts", "Number of casts (1-15). Supports %variables% and $math(...)$.", DefaultValue: "1", ReplaceDefaultWhenInsertingVariable: true),
-        new("CommandName", "Chat command (optional)", "Enter a command without ! (e.g. fish or fish5), or leave blank to attach a channel point / cheer trigger.", DefaultValue: "fish", Required: false),
+        new("Attempts", "Fishing attempts", "Number of casts (1-15). Supports %variables% and $math(...)$.", DefaultValue: "5", ReplaceDefaultWhenInsertingVariable: true),
+        new("CommandName", "Chat command (optional)", "Leave blank for a Channel Point / Cheer / Sub trigger, or enter a custom multi-cast command without ! (single chat casts are already built into the !fish Default Command).", DefaultValue: "", Required: false),
         new("ChatMessage", "Chat summary message (optional)", "Message posted after reveal. Supports %fish_type%, %fish_stars%, %fish_gold%, %fish_points_awarded%, %fish_total_gold%, %fish_summary%.", DefaultValue: "%user% caught %fish_summary%! Total: %fish_total_gold%g %fish_total_points_awarded%", Required: false)
     ];
 
     public string Id => "fishing-cast";
-    public string Title => "Fishing Cast (Single or Multi)";
+    public string Title => "Fishing Multi-Cast / Event Cast";
     public string Category => "Fishing";
     public string Icon => "mdi-fish";
-    public string Description => "Create a single or multi-cast fishing action with synced reveal timing and optional chat summary (no recursive loop needed).";
+    public string Description => "Create a multi-cast or Channel Point / Cheer fishing action with synced reveal timing and optional chat summary (single chat casts are built into the !fish Default Command).";
     public IReadOnlyList<ActionRecipeParameter> Parameters => RecipeParameters;
     public bool RequiresCommand => false;
     public bool AllowsAdditionalTriggers => true;

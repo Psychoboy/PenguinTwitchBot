@@ -99,11 +99,12 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Curling
         {
             var settings = await settingsService.GetSettingsAsync();
             var cSettings = settings.Curling;
-            var max = cSettings.MaxDropsPerUserPerSession;
             var userKey = DropGameUserKey.Resolve(userId, username);
-            var used = _sessionManager.GetUserDropCount(userKey);
-            var withinCutoff = _sessionManager.IsWithinLastCallCutoff(cSettings.LastCallCutoffSeconds, out _);
-            var canEnter = !withinCutoff && (max <= 0 || used < max);
+            var (used, max, canEnter) = _sessionManager.GetUserEntryStatus(userKey, cSettings.MaxDropsPerUserPerSession);
+            if (canEnter && _sessionManager.IsWithinLastCallCutoff(cSettings.LastCallCutoffSeconds, out _))
+            {
+                canEnter = false;
+            }
             return (used, max, canEnter);
         }
 

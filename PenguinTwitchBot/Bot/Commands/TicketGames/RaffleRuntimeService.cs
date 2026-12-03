@@ -142,6 +142,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             ActiveRaffle raffle;
             List<string> winners;
             long eachAward;
+            string? noEntriesEndedName = null;
             var trimmedKey = raffleKey.Trim();
 
             await _lock.WaitAsync();
@@ -162,7 +163,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                 if (raffle.Entries.Count == 0)
                 {
                     _raffles.TryRemove(trimmedKey, out _);
-                    gamePacingService?.NotifyGameEnded(raffle.RaffleName);
+                    noEntriesEndedName = raffle.RaffleName;
                     return CreateResult(raffle, "no_entries", success: false, isActive: false);
                 }
 
@@ -185,6 +186,10 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             finally
             {
                 _lock.Release();
+                if (!string.IsNullOrWhiteSpace(noEntriesEndedName))
+                {
+                    gamePacingService?.NotifyGameEnded(noEntriesEndedName);
+                }
             }
 
             try

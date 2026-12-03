@@ -18,16 +18,10 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             var raffleName = VariableReplacer.ReplaceVariables(raffleStart.RaffleName, variables);
             var triggeredBy = variables.TryGetValue("User", out var u) && !string.IsNullOrWhiteSpace(u) ? u : "SubAction";
 
-            if (gamePacingService != null)
+            var pacingLabel = string.IsNullOrWhiteSpace(raffleName) ? $"Raffle ({raffleKey})" : raffleName;
+            if (await GamePacingGate.TryGateSubActionAsync(gamePacingService, pacingLabel, triggeredBy, context, subActionIndex) is { } blocked)
             {
-                var (allowed, reason) = await gamePacingService.CanStartTimedGameAsync(
-                    string.IsNullOrWhiteSpace(raffleName) ? $"Raffle ({raffleKey})" : raffleName,
-                    triggeredBy);
-                if (!allowed)
-                {
-                    context?.LogMessage(subActionIndex, $"Skipped raffle '{raffleName}': {reason}");
-                    return SubActionResult.Completed();
-                }
+                return blocked;
             }
 
             var totalAwardText = VariableReplacer.ReplaceVariables(raffleStart.TotalAward, variables);

@@ -108,16 +108,22 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
             var maxStrokes = Math.Clamp(settings.Golf.MaxStrokesPerPlayer, 1, 5);
             var userKey = DropGameUserKey.Resolve(userId, username);
 
-            if (maxStrokes > 1 && _playerRoundStates.TryGetValue(userKey, out var roundState))
+            if (maxStrokes > 1)
             {
-                var strokesUsed = roundState.StrokesUsed;
-                var canStroke = !roundState.IsSunk && !roundState.IsInMotion && strokesUsed < maxStrokes;
-                return (strokesUsed, maxStrokes, canStroke);
+                if (_playerRoundStates.TryGetValue(userKey, out var roundState))
+                {
+                    lock (roundState)
+                    {
+                        var strokesUsed = roundState.StrokesUsed;
+                        var canStroke = !roundState.IsSunk && !roundState.IsInMotion && strokesUsed < maxStrokes;
+                        return (strokesUsed, maxStrokes, canStroke);
+                    }
+                }
+
+                return (0, maxStrokes, _sessionManager.HasActiveTimedSession());
             }
 
-            var used = _sessionManager.GetUserDropCount(userKey);
-            var canEnter = max <= 0 || used < max;
-            return (used, max, canEnter);
+            return _sessionManager.GetUserEntryStatus(userKey, max);
         }
 
         public async Task<string?> GetViewerLiveContextAsync(string userId, string username)
@@ -132,33 +138,56 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
             var maxStrokes = Math.Clamp(gSettings.MaxStrokesPerPlayer, 1, 5);
 
             var userKey = DropGameUserKey.Resolve(userId, username);
-            if (string.IsNullOrWhiteSpace(userKey) || !_playerRoundStates.TryGetValue(userKey, out var pState) || pState.StrokesUsed == 0)
+            if (string.IsNullOrWhiteSpace(userKey) || !_playerRoundStates.TryGetValue(userKey, out var pState))
             {
                 return $"Pin: {targetDistance:F1}yd | Green: {conditionLabel}";
             }
 
-            if (pState.IsInMotion)
+            int strokesUsed;
+            bool isInMotion;
+            bool isSunk;
+            bool isOnGreen;
+            int currentScore;
+            double currentAxisPos;
+            double? reportedGreenRadius;
+            lock (pState)
+            {
+                strokesUsed = pState.StrokesUsed;
+                isInMotion = pState.IsInMotion;
+                isSunk = pState.IsSunk;
+                isOnGreen = pState.IsOnGreen;
+                currentScore = pState.CurrentScore;
+                currentAxisPos = pState.CurrentAxisPos;
+                reportedGreenRadius = pState.ReportedGreenRadiusRatio;
+            }
+
+            if (strokesUsed == 0)
+            {
+                return $"Pin: {targetDistance:F1}yd | Green: {conditionLabel}";
+            }
+
+            if (isInMotion)
             {
                 return $"Ball is currently in motion... | Pin: {targetDistance:F1}yd | Green: {conditionLabel}";
             }
 
-            if (pState.IsSunk)
+            if (isSunk)
             {
-                return $"Sunk in the cup! Score: {pState.CurrentScore} pts in {pState.StrokesUsed} stroke(s)";
+                return $"Sunk in the cup! Score: {currentScore} pts in {strokesUsed} stroke(s)";
             }
 
-            var distFromPin = Math.Round(Math.Abs(pState.CurrentAxisPos * 100.0 - targetDistance), 1);
-            if (pState.StrokesUsed >= maxStrokes)
+            var distFromPin = Math.Round(Math.Abs(currentAxisPos * 100.0 - targetDistance), 1);
+            if (strokesUsed >= maxStrokes)
             {
-                return $"Round complete! Final Score: {pState.CurrentScore} pts ({pState.StrokesUsed}/{maxStrokes} strokes) | Resting: {distFromPin:F1}yd from cup";
+                return $"Round complete! Final Score: {currentScore} pts ({strokesUsed}/{maxStrokes} strokes) | Resting: {distFromPin:F1}yd from cup";
             }
 
-            var distToPinNorm = Math.Abs(pState.CurrentAxisPos - (targetDistance / 100.0));
-            var nextStroke = pState.StrokesUsed + 1;
-            var effectiveGreenRadius = pState.ReportedGreenRadiusRatio ?? _lastReportedGreenRadiusRatio;
-            var club = GolfSimulationEngine.ResolveClub(nextStroke, distToPinNorm, pState.IsOnGreen, effectiveGreenRadius);
+            var distToPinNorm = Math.Abs(currentAxisPos - (targetDistance / 100.0));
+            var nextStroke = strokesUsed + 1;
+            var effectiveGreenRadius = reportedGreenRadius ?? _lastReportedGreenRadiusRatio;
+            var club = GolfSimulationEngine.ResolveClub(nextStroke, distToPinNorm, isOnGreen, effectiveGreenRadius);
             var lie = club == "Putter" ? "Putting Green" : "Fairway";
-            return $"Lie: {lie} (Club: {club}) | Pin: {distFromPin:F1}yd | Stroke {nextStroke}/{maxStrokes} | Green: {conditionLabel} | Score: {pState.CurrentScore} pts";
+            return $"Lie: {lie} (Club: {club}) | Pin: {distFromPin:F1}yd | Stroke {nextStroke}/{maxStrokes} | Green: {conditionLabel} | Score: {currentScore} pts";
         }
 
         public int GetQueuedSessionCount() => _sessionManager.QueuedCount;

@@ -324,6 +324,11 @@ namespace PenguinTwitchBot.Controllers
         public async Task<IActionResult> Signout()
         {
             logger.LogInformation("{ipAddress} accessed /signout.", HttpContext.Connection?.RemoteIpAddress);
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (!string.IsNullOrWhiteSpace(userId))
+            {
+                emoteService?.ClearViewerSession(userId);
+            }
             // Clear the existing external cookie
             await HttpContext.SignOutAsync(
                 CookieAuthenticationDefaults.AuthenticationScheme);

@@ -390,6 +390,28 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             return result;
         }
 
+        private static void AddTwitchEmotes(
+            Dictionary<string, string> target,
+            IEnumerable<TwitchApi.Models.Chat.ChatEmoteSetItem> emotes,
+            Func<TwitchApi.Models.Chat.ChatEmoteSetItem, bool>? predicate = null)
+        {
+            foreach (var emote in emotes)
+            {
+                if (predicate != null && !predicate(emote))
+                {
+                    continue;
+                }
+
+                var url = !string.IsNullOrEmpty(emote.Id)
+                    ? $"https://static-cdn.jtvnw.net/emoticons/v2/{emote.Id}/default/dark/2.0"
+                    : (!string.IsNullOrEmpty(emote.ImageUrl1x) ? emote.ImageUrl1x : string.Empty);
+                if (!string.IsNullOrEmpty(url))
+                {
+                    target[emote.Name] = url;
+                }
+            }
+        }
+
         public async Task<Dictionary<string, string>> GetPublicChatEmotesAsync()
         {
             var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -402,16 +424,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
                     var globalEmotes = await _chatClient.GetGlobalEmotesAsync(
                         _configuration["twitchClientId"]!,
                         _accessToken);
-                    foreach (var emote in globalEmotes)
-                    {
-                        var url = !string.IsNullOrEmpty(emote.Id)
-                            ? $"https://static-cdn.jtvnw.net/emoticons/v2/{emote.Id}/default/dark/2.0"
-                            : (!string.IsNullOrEmpty(emote.ImageUrl1x) ? emote.ImageUrl1x : string.Empty);
-                        if (!string.IsNullOrEmpty(url))
-                        {
-                            result[emote.Name] = url;
-                        }
-                    }
+                    AddTwitchEmotes(result, globalEmotes);
                 }
                 catch (Exception gEx)
                 {
@@ -427,22 +440,8 @@ namespace PenguinTwitchBot.Bot.TwitchServices
                             _configuration["twitchClientId"]!,
                             _accessToken,
                             broadcasterId);
-                        foreach (var emote in channelEmotes)
-                        {
-                            // Include only follower emotes in the public/fallback set (exclude paid sub/bits emotes)
-                            if (!string.Equals(emote.EmoteType, "follower", StringComparison.OrdinalIgnoreCase))
-                            {
-                                continue;
-                            }
-
-                            var url = !string.IsNullOrEmpty(emote.Id)
-                                ? $"https://static-cdn.jtvnw.net/emoticons/v2/{emote.Id}/default/dark/2.0"
-                                : (!string.IsNullOrEmpty(emote.ImageUrl1x) ? emote.ImageUrl1x : string.Empty);
-                            if (!string.IsNullOrEmpty(url))
-                            {
-                                result[emote.Name] = url;
-                            }
-                        }
+                        // Include only follower emotes in the public/fallback set (exclude paid sub/bits emotes)
+                        AddTwitchEmotes(result, channelEmotes, e => string.Equals(e.EmoteType, "follower", StringComparison.OrdinalIgnoreCase));
                     }
                     catch (Exception cEx)
                     {
@@ -474,16 +473,12 @@ namespace PenguinTwitchBot.Bot.TwitchServices
                     userId,
                     broadcasterId);
 
-                foreach (var emote in userEmotes)
-                {
-                    var url = !string.IsNullOrEmpty(emote.Id)
-                        ? $"https://static-cdn.jtvnw.net/emoticons/v2/{emote.Id}/default/dark/2.0"
-                        : (!string.IsNullOrEmpty(emote.ImageUrl1x) ? emote.ImageUrl1x : string.Empty);
-                    if (!string.IsNullOrEmpty(url))
-                    {
-                        result[emote.Name] = url;
-                    }
-                }
+                AddTwitchEmotes(result, userEmotes);
+            }
+            catch (HttpRequestException authEx) when (authEx.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+            {
+                _logger.LogWarning(authEx, "Viewer OAuth token unauthorized/forbidden when fetching emotes for user {UserId}", userId);
+                throw;
             }
             catch (Exception ex)
             {

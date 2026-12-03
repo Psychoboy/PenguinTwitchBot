@@ -47,6 +47,7 @@ public sealed class ChatClient(ILogger<ChatClient> logger, IChatTransport transp
 
     public Task<IReadOnlyList<ChatEmoteSetItem>> GetUserEmotesAsync(string clientId, string userAccessToken, string userId, string? broadcasterId = null)
     {
-        return ExecuteWithRetryAsync(() => transport.GetUserEmotesAsync(clientId, userAccessToken, userId, broadcasterId), "fetch user emotes");
+        // Per-page retry is handled inside transport.GetUserEmotesAsync so transient errors do not restart pagination from page 1.
+        return transport.GetUserEmotesAsync(clientId, userAccessToken, userId, broadcasterId);
     }
 }

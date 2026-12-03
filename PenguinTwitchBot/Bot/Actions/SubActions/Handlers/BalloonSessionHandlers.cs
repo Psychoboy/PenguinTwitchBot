@@ -27,14 +27,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             var resolvedTheme = VariableReplacer.ReplaceVariables(sessionSubAction.ThemeOverrideId ?? "", variables).Trim();
             var triggeredBy = variables.TryGetValue("User", out var u) && !string.IsNullOrWhiteSpace(u) ? u : "SubAction";
 
-            if (gamePacingService != null)
+            if (await GamePacingGate.TryGateSubActionAsync(gamePacingService, "Balloon", triggeredBy, context, subActionIndex) is { } blocked)
             {
-                var (allowed, reason) = await gamePacingService.CanStartTimedGameAsync("Balloon", triggeredBy);
-                if (!allowed)
-                {
-                    context?.LogMessage(subActionIndex, $"Skipped Balloon session: {reason}");
-                    return SubActionResult.Completed();
-                }
+                return blocked;
             }
 
             context?.LogMessage(subActionIndex, $"Starting Balloon session for {durationSeconds?.ToString() ?? "default"}s");

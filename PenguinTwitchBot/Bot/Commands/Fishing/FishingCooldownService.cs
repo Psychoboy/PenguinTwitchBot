@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using PenguinTwitchBot.Database.Bot.Models.Fishing;
 
 namespace PenguinTwitchBot.Bot.Commands.Fishing
@@ -19,7 +18,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
     public sealed class FishingCooldownService(IFishingService fishingService) : IFishingCooldownService
     {
-        private readonly ConcurrentDictionary<string, DateTime> _userCooldowns = new(StringComparer.OrdinalIgnoreCase);
+        private const int PruneThreshold = 64;
+        private readonly Dictionary<string, DateTime> _userCooldowns = new(StringComparer.OrdinalIgnoreCase);
         private readonly object _lock = new();
 
         public async Task<FishingCooldownStatus> GetStatusAsync(string userId)
@@ -34,16 +34,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             var now = DateTime.UtcNow;
             lock (_lock)
             {
-                if (_userCooldowns.TryGetValue(key, out var expiresAt) && expiresAt > now)
+                if (TryGetActiveExpiryLocked(key, now, cooldownSeconds, out var expiresAt, out var remaining))
                 {
-                    // If a tournament just started with a shorter cooldown than the remaining normal cooldown, persist the shortened expiry atomically
-                    if ((expiresAt - now).TotalSeconds > cooldownSeconds)
-                    {
-                        expiresAt = now.AddSeconds(cooldownSeconds);
-                        _userCooldowns[key] = expiresAt;
-                    }
-
-                    var remaining = Math.Max(1, (int)Math.Ceiling((expiresAt - now).TotalSeconds));
                     return new FishingCooldownStatus(true, remaining, cooldownSeconds, isTournamentActive, expiresAt);
                 }
             }
@@ -64,16 +56,14 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
             lock (_lock)
             {
-                if (_userCooldowns.TryGetValue(key, out var existingExpiry) && existingExpiry > now)
+                if (TryGetActiveExpiryLocked(key, now, cooldownSeconds, out var existingExpiry, out var remaining))
                 {
-                    if ((existingExpiry - now).TotalSeconds > cooldownSeconds)
-                    {
-                        existingExpiry = now.AddSeconds(cooldownSeconds);
-                        _userCooldowns[key] = existingExpiry;
-                    }
-
-                    var remaining = Math.Max(1, (int)Math.Ceiling((existingExpiry - now).TotalSeconds));
                     return new FishingCooldownStatus(true, remaining, cooldownSeconds, isTournamentActive, existingExpiry);
+                }
+
+                if (_userCooldowns.Count >= PruneThreshold)
+                {
+                    PruneExpiredLocked(now);
                 }
 
                 var newExpiry = now.AddSeconds(cooldownSeconds);
@@ -84,9 +74,60 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
         public void ClearUserCooldown(string userId)
         {
-            if (!string.IsNullOrWhiteSpace(userId))
+            if (string.IsNullOrWhiteSpace(userId))
             {
-                _userCooldowns.TryRemove(userId.Trim(), out _);
+                return;
+            }
+
+            lock (_lock)
+            {
+                _userCooldowns.Remove(userId.Trim());
+            }
+        }
+
+        private bool TryGetActiveExpiryLocked(string key, DateTime now, int cooldownSeconds, out DateTime expiresAt, out int remainingSeconds)
+        {
+            if (_userCooldowns.TryGetValue(key, out expiresAt))
+            {
+                if (expiresAt > now)
+                {
+                    // If a tournament just started with a shorter cooldown than the remaining normal cooldown, persist the shortened expiry atomically
+                    if ((expiresAt - now).TotalSeconds > cooldownSeconds)
+                    {
+                        expiresAt = now.AddSeconds(cooldownSeconds);
+                        _userCooldowns[key] = expiresAt;
+                    }
+
+                    remainingSeconds = Math.Max(1, (int)Math.Ceiling((expiresAt - now).TotalSeconds));
+                    return true;
+                }
+
+                _userCooldowns.Remove(key);
+            }
+
+            expiresAt = default;
+            remainingSeconds = 0;
+            return false;
+        }
+
+        private void PruneExpiredLocked(DateTime now)
+        {
+            List<string>? expiredKeys = null;
+            foreach (var kvp in _userCooldowns)
+            {
+                if (kvp.Value <= now)
+                {
+                    expiredKeys ??= [];
+                    expiredKeys.Add(kvp.Key);
+                }
+            }
+
+            if (expiredKeys != null)
+            {
+                foreach (var key in expiredKeys)
+                {
+                    _userCooldowns.Remove(key);
+                }
             }
         }
 

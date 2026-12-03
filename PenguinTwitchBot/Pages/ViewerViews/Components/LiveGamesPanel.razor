@@ -1,12 +1,11 @@
 @using System.Security.Claims
-@using Microsoft.AspNetCore.Components.Web
 @using PenguinTwitchBot.Services
 @inject IViewerGameActionService ViewerGameActionService
 @inject IEmoteService EmoteService
 @inject ISnackbar Snackbar
 @implements IDisposable
 
-<MudPaper Elevation="@(Compact ? 3 : 2)" Class="@(Compact ? "pa-4" : "pa-4")">
+<MudPaper Elevation="@(Compact ? 3 : 2)" Class="pa-4">
     <MudStack Spacing="3">
         <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Spacing="2">
             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
@@ -57,265 +56,55 @@
         else
         {
             <MudGrid Spacing="2">
-                @* ---- Fishing Cast Card ---- *@
                 @if (snapshot.FishingEnabled)
                 {
                     <MudItem xs="12" md="@(Compact ? 12 : 6)">
-                        <MudPaper Outlined="true" Class="pa-3" Style="height: 100%;">
-                            <MudStack Spacing="2">
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                        <MudIcon Icon="@Icons.Material.Filled.Phishing" Color="Color.Info" />
-                                        <MudText Typo="Typo.subtitle1"><b>Fishing</b></MudText>
-                                    </MudStack>
-                                    @if (snapshot.FishingCooldown?.IsTournamentActive == true)
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined">Tournament Active</MudChip>
-                                    }
-                                </MudStack>
-
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                                    <MudButton Variant="Variant.Filled"
-                                               Color="Color.Success"
-                                               StartIcon="@Icons.Material.Filled.Phishing"
-                                               Disabled="@(!isAuthenticated || !snapshot.FishingCanCast || isCasting || fishingCooldownRemaining > 0)"
-                                               OnClick="CastLineAsync">
-                                        @if (isCasting)
-                                        {
-                                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
-                                            <span>Casting...</span>
-                                        }
-                                        else if (!snapshot.FishingCanCast)
-                                        {
-                                            <span>Offline / Disabled</span>
-                                        }
-                                        else if (fishingCooldownRemaining > 0)
-                                        {
-                                            <span>Cooldown (@(fishingCooldownRemaining)s)</span>
-                                        }
-                                        else
-                                        {
-                                            <span>Cast Line</span>
-                                        }
-                                    </MudButton>
-                                    <MudButton Href="/fishing/tournaments" Variant="Variant.Text" Size="Size.Small">Tournaments</MudButton>
-                                    <MudButton Href="/fishing/inventory" Variant="Variant.Text" Size="Size.Small">Inventory</MudButton>
-                                </MudStack>
-
-                                @if (!snapshot.FishingCanCast && !string.IsNullOrWhiteSpace(snapshot.FishingUnavailableReason))
-                                {
-                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@snapshot.FishingUnavailableReason</MudText>
-                                }
-                                else if (!string.IsNullOrWhiteSpace(lastFishMessage))
-                                {
-                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@lastFishMessage</MudText>
-                                }
-                            </MudStack>
-                        </MudPaper>
+                        <LiveFishingCard IsAuthenticated="@isAuthenticated"
+                                         CanCast="@snapshot.FishingCanCast"
+                                         IsCasting="@isCasting"
+                                         IsTournamentActive="@(snapshot.FishingCooldown?.IsTournamentActive == true)"
+                                         CooldownRemaining="@fishingCooldownRemaining"
+                                         UnavailableReason="@snapshot.FishingUnavailableReason"
+                                         LastMessage="@lastFishMessage"
+                                         OnCast="CastLineAsync" />
                     </MudItem>
                 }
 
-                @* ---- Active Starship Expedition Card ---- *@
                 @if (snapshot.DropGamesEnabled && snapshot.Starship is { IsActive: true } ship)
                 {
                     <MudItem xs="12" md="@(Compact ? 12 : 6)">
-                        <MudPaper Outlined="true" Class="pa-3" Style="height: 100%;">
-                            <MudStack Spacing="2">
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                        <MudIcon Icon="@Icons.Material.Filled.RocketLaunch" Color="Color.Secondary" />
-                                        <MudText Typo="Typo.subtitle1"><b>Starship Expedition</b></MudText>
-                                    </MudStack>
-                                    <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Outlined">
-                                        Leg @ship.CurrentLeg/@ship.LegCount • @ship.CrewCount Crew
-                                    </MudChip>
-                                </MudStack>
-
-                                @if (ship.CanBoard && !ship.HasJoined)
-                                {
-                                    <MudButton Variant="Variant.Filled"
-                                               Color="Color.Secondary"
-                                               StartIcon="@Icons.Material.Filled.PersonAdd"
-                                               Disabled="@(!isAuthenticated || isBusy)"
-                                               OnClick="JoinStarshipAsync">
-                                        Join Crew @(ship.BoardingRemainingSeconds > 0 ? $"({ship.BoardingRemainingSeconds}s)" : "")
-                                    </MudButton>
-                                }
-                                else if (ship.HasJoined)
-                                {
-                                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Text">Aboard Crew ✓</MudChip>
-                                }
-
-                                @if (ship.HasActiveVote)
-                                {
-                                    <MudAlert Severity="Severity.Info" Dense="true">
-                                        <b>@ship.EventTitle</b> (@(ship.VoteRemainingSeconds)s left)
-                                        @if (!string.IsNullOrWhiteSpace(ship.EventDescription))
-                                        {
-                                            <div>@ship.EventDescription</div>
-                                        }
-                                    </MudAlert>
-
-                                    @if (ship.HasPendingRisk && !string.IsNullOrWhiteSpace(ship.PendingRiskChoiceId))
-                                    {
-                                        <MudButton Variant="Variant.Filled"
-                                                   Color="Color.Warning"
-                                                   Disabled="@(!isAuthenticated || isBusy)"
-                                                   OnClick="@(() => VoteStarshipAsync(ship.PendingRiskChoiceId!, confirmRisk: true))">
-                                            Confirm Risky Choice @ship.PendingRiskChoiceId (up to @(ship.MaximumRiskLoss?.ToString("N0")) @ship.RiskPointTypeName)
-                                        </MudButton>
-                                    }
-
-                                    <MudStack Spacing="1">
-                                        @foreach (var choice in ship.Choices)
-                                        {
-                                            var isSelected = string.Equals(ship.VotedChoiceId, choice.ChoiceId, StringComparison.OrdinalIgnoreCase);
-                                            <MudButton Variant="@(isSelected ? Variant.Filled : Variant.Outlined)"
-                                                       Color="@(choice.IsRisky ? Color.Warning : Color.Primary)"
-                                                       Size="Size.Small"
-                                                       FullWidth="true"
-                                                       Style="justify-content: space-between;"
-                                                       Disabled="@(!isAuthenticated || isBusy)"
-                                                       OnClick="@(() => VoteStarshipAsync(choice.ChoiceId, confirmRisk: false))">
-                                                <span style="text-align: left;">
-                                                    <b>[@choice.ChoiceId]</b> @choice.Label @(choice.IsRisky ? "⚠️" : "")
-                                                    @if (!string.IsNullOrWhiteSpace(choice.Hint))
-                                                    {
-                                                        <span class="mud-text-secondary" style="display:block; font-size:0.75rem; font-weight:normal;">@choice.Hint</span>
-                                                    }
-                                                </span>
-                                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@choice.VoteCount</MudChip>
-                                            </MudButton>
-                                        }
-                                    </MudStack>
-                                }
-                                else
-                                {
-                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                        Status: @ship.Status. Voting buttons will appear here automatically when an event opens.
-                                    </MudText>
-                                }
-                            </MudStack>
-                        </MudPaper>
+                        <LiveStarshipCard Ship="@ship"
+                                          IsAuthenticated="@isAuthenticated"
+                                          IsBusy="@isBusy"
+                                          OnJoinCrew="JoinStarshipAsync"
+                                          OnVote="HandleStarshipVoteAsync" />
                     </MudItem>
                 }
 
-                @* ---- Active Timed Overlay Minigames ---- *@
                 @if (snapshot.DropGamesEnabled)
                 {
                     @foreach (var game in snapshot.ActiveDropGames)
                     {
                         <MudItem xs="12" md="@(Compact ? 12 : 6)">
-                            <MudPaper Outlined="true" Class="pa-3" Style="border-color: var(--mud-palette-success);">
-                                <MudStack Spacing="2">
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-                                        <MudText Typo="Typo.subtitle1"><b>@game.DisplayName</b></MudText>
-                                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled">
-                                            OPEN • @(game.RemainingSeconds)s
-                                        </MudChip>
-                                    </MudStack>
-                                    @if (!string.IsNullOrWhiteSpace(game.ContextSummary))
-                                    {
-                                        <MudAlert Severity="Severity.Info" Dense="true" NoIcon="true" Class="py-1 px-2">
-                                            <MudText Typo="Typo.caption">@game.ContextSummary</MudText>
-                                        </MudAlert>
-                                    }
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                        @if (game.SupportsEmoteInput)
-                                        {
-                                            <MudAutocomplete T="string"
-                                                             Margin="Margin.Dense"
-                                                             Variant="Variant.Outlined"
-                                                             Placeholder="Search emote (optional)"
-                                                             Clearable="true"
-                                                             CoerceText="true"
-                                                             CoerceValue="true"
-                                                             ResetValueOnEmptyText="true"
-                                                             DebounceInterval="100"
-                                                             MaxItems="100"
-                                                             MaxHeight="320"
-                                                             Value="@GetGameInput(game.GameType)"
-                                                             ValueChanged="@(v => gameInputs[game.GameType] = v ?? string.Empty)"
-                                                             SearchFunc="SearchEmotesAsync"
-                                                             OnKeyDown="@(e => HandleGameInputKeyDownAsync(e, game.GameType))">
-                                                <ItemTemplate Context="emoteName">
-                                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                                        @if (availableEmotes.TryGetValue(emoteName, out var emoteImg) && !string.IsNullOrWhiteSpace(emoteImg))
-                                                        {
-                                                            <img src="@emoteImg" alt="@emoteName" style="width:20px;height:20px;object-fit:contain;" />
-                                                        }
-                                                        <MudText Typo="Typo.body2">@emoteName</MudText>
-                                                    </MudStack>
-                                                </ItemTemplate>
-                                            </MudAutocomplete>
-                                        }
-                                        else if (game.SupportsPowerInput)
-                                        {
-                                            <MudTextField T="string"
-                                                          Margin="Margin.Dense"
-                                                          Variant="Variant.Outlined"
-                                                          Immediate="true"
-                                                          Clearable="true"
-                                                          Placeholder="Power 1-100 (optional)"
-                                                          Value="@GetGameInput(game.GameType)"
-                                                          ValueChanged="@(v => gameInputs[game.GameType] = v ?? string.Empty)"
-                                                          OnKeyDown="@(e => HandleGameInputKeyDownAsync(e, game.GameType))" />
-                                        }
-                                        <MudButton Variant="Variant.Filled"
-                                                   Color="@(game.CanEnter ? Color.Primary : Color.Success)"
-                                                   Disabled="@(!isAuthenticated || isBusy || !game.CanEnter)"
-                                                   OnClick="@(() => JoinDropGameAsync(game.GameType))">
-                                            @if (!game.CanEnter)
-                                            {
-                                                @(game.MaxEntriesPerUser == 1 ? "Joined" : $"Done ({game.UserEntries}/{game.MaxEntriesPerUser})")
-                                            }
-                                            else if (game.MaxEntriesPerUser > 1)
-                                            {
-                                                @($"Join ({game.UserEntries}/{game.MaxEntriesPerUser})")
-                                            }
-                                            else
-                                            {
-                                                @($"Join ({game.CommandHint})")
-                                            }
-                                        </MudButton>
-                                    </MudStack>
-                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@game.TotalEntries entries so far</MudText>
-                                </MudStack>
-                            </MudPaper>
+                            <LiveDropGameCard Game="@game"
+                                              IsAuthenticated="@isAuthenticated"
+                                              IsBusy="@isBusy"
+                                              InputValue="@GetGameInput(game.GameType)"
+                                              InputValueChanged="@(v => gameInputs[game.GameType] = v ?? string.Empty)"
+                                              AvailableEmotes="@availableEmotes"
+                                              SearchEmotesFunc="SearchEmotesAsync"
+                                              OnJoin="JoinDropGameAsync" />
                         </MudItem>
                     }
                 }
 
-                @* ---- Active Chat Raffles (Waffle / Pancake / etc.) ---- *@
                 @foreach (var raffle in snapshot.ActiveRaffles)
                 {
                     <MudItem xs="12" md="@(Compact ? 12 : 6)">
-                        <MudPaper Outlined="true" Class="pa-3" Style="border-color: var(--mud-palette-warning);">
-                            <MudStack Spacing="2">
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-                                    <MudText Typo="Typo.subtitle1"><b>@raffle.RaffleName</b></MudText>
-                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">
-                                        @raffle.TotalAward.ToString("N0") @raffle.PointTypeName • @raffle.WinnerCount winner(s)
-                                    </MudChip>
-                                </MudStack>
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@raffle.EntryCount entered</MudText>
-                                    @if (raffle.HasUserEntered)
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled">Entered ✓</MudChip>
-                                    }
-                                    else
-                                    {
-                                        <MudButton Variant="Variant.Filled"
-                                                   Color="Color.Warning"
-                                                   Disabled="@(!isAuthenticated || isBusy)"
-                                                   OnClick="@(() => EnterRaffleAsync(raffle.RaffleKey))">
-                                            Enter Raffle
-                                        </MudButton>
-                                    }
-                                </MudStack>
-                            </MudStack>
-                        </MudPaper>
+                        <LiveRaffleCard Raffle="@raffle"
+                                        IsAuthenticated="@isAuthenticated"
+                                        IsBusy="@isBusy"
+                                        OnEnter="EnterRaffleAsync" />
                     </MudItem>
                 }
             </MudGrid>
@@ -350,26 +139,53 @@
     private Dictionary<string, string> availableEmotes = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, int> channelEmotePriorities = new(StringComparer.OrdinalIgnoreCase);
     private System.Threading.Timer? pollTimer;
+    private volatile bool _disposed;
     private int isPolling;
 
     protected override async Task OnInitializedAsync()
     {
         await ResolveUserAsync();
+        if (_disposed) return;
+
         EmoteService.ViewerEmotesUpdated += HandleViewerEmotesUpdated;
         await LoadEmotesAsync();
         await RefreshAsync();
-        pollTimer = new System.Threading.Timer(_ => _ = PollAsync(), null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+
+        if (!_disposed)
+        {
+            pollTimer = new System.Threading.Timer(_ => _ = PollAsync(), null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+        }
     }
 
     private void HandleViewerEmotesUpdated(string updatedUserId)
     {
-        if (!string.IsNullOrWhiteSpace(userId) && string.Equals(userId, updatedUserId, StringComparison.OrdinalIgnoreCase))
+        if (_disposed || string.IsNullOrWhiteSpace(userId) || !string.Equals(userId, updatedUserId, StringComparison.OrdinalIgnoreCase))
         {
-            _ = InvokeAsync(async () =>
+            return;
+        }
+
+        _ = HandleViewerEmotesUpdatedAsync();
+    }
+
+    private async Task HandleViewerEmotesUpdatedAsync()
+    {
+        try
+        {
+            var (emotes, priorities) = await FetchEmotesAsync();
+            if (_disposed) return;
+
+            await InvokeAsync(() =>
             {
-                await LoadEmotesAsync();
+                if (_disposed) return;
+                ApplyEmotes(emotes, priorities);
                 StateHasChanged();
             });
+        }
+        catch (ObjectDisposedException) { }
+        catch (TaskCanceledException) { }
+        catch
+        {
+            // Ignore transient refresh errors after disposal
         }
     }
 
@@ -383,6 +199,10 @@
             await LoadEmotesAsync();
             Snackbar.Add(result.Message, result.Success ? Severity.Success : Severity.Info);
         }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Could not sync emotes right now: {ex.Message}", Severity.Error);
+        }
         finally
         {
             isRefreshingEmotes = false;
@@ -393,31 +213,48 @@
     {
         try
         {
-            var emotesTask = EmoteService.GetEmotesForViewerAsync(userId);
-            var prioritiesTask = EmoteService.GetChannelEmotePrioritiesAsync();
-            await Task.WhenAll(emotesTask, prioritiesTask);
-
-            var emotes = emotesTask.Result;
-            channelEmotePriorities = prioritiesTask.Result ?? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            if (emotes != null)
+            var (emotes, priorities) = await FetchEmotesAsync();
+            if (!_disposed)
             {
-                availableEmotes = new Dictionary<string, string>(emotes, StringComparer.OrdinalIgnoreCase);
-
-                // Clear any remembered emote if the viewer no longer has access to it
-                foreach (var key in gameInputs.Keys.ToList())
-                {
-                    if (IsEmoteGame(key) &&
-                        !string.IsNullOrWhiteSpace(gameInputs[key]) &&
-                        !availableEmotes.ContainsKey(gameInputs[key].Trim()))
-                    {
-                        gameInputs[key] = string.Empty;
-                    }
-                }
+                ApplyEmotes(emotes, priorities);
             }
         }
         catch
         {
-            // Keep empty emote map if cache is unavailable
+            // Keep existing emote map if cache is unavailable
+        }
+    }
+
+    private async Task<(Dictionary<string, string>? Emotes, Dictionary<string, int> Priorities)> FetchEmotesAsync()
+    {
+        var emotesTask = EmoteService.GetEmotesForViewerAsync(userId);
+        var prioritiesTask = EmoteService.GetChannelEmotePrioritiesAsync();
+        await Task.WhenAll(emotesTask, prioritiesTask);
+        return (emotesTask.Result, prioritiesTask.Result ?? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase));
+    }
+
+    private void ApplyEmotes(Dictionary<string, string>? emotes, Dictionary<string, int> priorities)
+    {
+        channelEmotePriorities = priorities;
+        if (emotes == null) return;
+
+        availableEmotes = new Dictionary<string, string>(emotes, StringComparer.OrdinalIgnoreCase);
+
+        // Clear any remembered emote if the viewer no longer has access to it
+        var activeEmoteGameTypes = snapshot?.ActiveDropGames
+            .Where(g => g.SupportsEmoteInput)
+            .Select(g => g.GameType)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var key in gameInputs.Keys.ToList())
+        {
+            if (activeEmoteGameTypes != null &&
+                activeEmoteGameTypes.Contains(key) &&
+                !string.IsNullOrWhiteSpace(gameInputs[key]) &&
+                !availableEmotes.ContainsKey(gameInputs[key].Trim()))
+            {
+                gameInputs[key] = string.Empty;
+            }
         }
     }
 
@@ -447,18 +284,6 @@
         return Task.FromResult<IEnumerable<string>>(matches);
     }
 
-    private async Task HandleGameInputKeyDownAsync(KeyboardEventArgs e, string gameType)
-    {
-        if (e.Key == "Enter")
-        {
-            var game = snapshot?.ActiveDropGames.FirstOrDefault(g => string.Equals(g.GameType, gameType, StringComparison.OrdinalIgnoreCase));
-            if (game is { CanEnter: true })
-            {
-                await JoinDropGameAsync(gameType);
-            }
-        }
-    }
-
     private async Task ResolveUserAsync()
     {
         var user = AuthenticationStateTask is not null ? (await AuthenticationStateTask).User : new ClaimsPrincipal();
@@ -469,15 +294,25 @@
 
     private async Task PollAsync()
     {
-        if (Interlocked.Exchange(ref isPolling, 1) == 1) return;
+        if (_disposed || Interlocked.Exchange(ref isPolling, 1) == 1) return;
         try
         {
-            await RefreshAsync();
-            await InvokeAsync(StateHasChanged);
+            var latest = await ViewerGameActionService.GetLiveGamesSnapshotAsync(userId, username);
+            if (_disposed) return;
+
+            await InvokeAsync(() =>
+            {
+                if (_disposed) return;
+                snapshot = latest;
+                fishingCooldownRemaining = latest.FishingCooldown?.RemainingSeconds ?? 0;
+                StateHasChanged();
+            });
         }
+        catch (ObjectDisposedException) { }
+        catch (TaskCanceledException) { }
         catch
         {
-            // Ignore errors after circuit disposal
+            // Ignore transient polling errors
         }
         finally
         {
@@ -487,15 +322,11 @@
 
     private async Task RefreshAsync()
     {
-        snapshot = await ViewerGameActionService.GetLiveGamesSnapshotAsync(userId, username);
-        fishingCooldownRemaining = snapshot.FishingCooldown?.RemainingSeconds ?? 0;
+        var latest = await ViewerGameActionService.GetLiveGamesSnapshotAsync(userId, username);
+        if (_disposed) return;
+        snapshot = latest;
+        fishingCooldownRemaining = latest.FishingCooldown?.RemainingSeconds ?? 0;
     }
-
-    private static bool IsEmoteGame(string gameType) =>
-        gameType.Equals("parachute", StringComparison.OrdinalIgnoreCase)
-        || gameType.Equals("plinko", StringComparison.OrdinalIgnoreCase)
-        || gameType.Equals("balloon", StringComparison.OrdinalIgnoreCase)
-        || gameType.Equals("racing", StringComparison.OrdinalIgnoreCase);
 
     private string GetGameInput(string gameType) =>
         gameInputs.TryGetValue(gameType, out var value) ? value : string.Empty;
@@ -512,30 +343,38 @@
             Snackbar.Add(result.Message, result.Success ? (result.IsAccident ? Severity.Warning : Severity.Success) : Severity.Info);
             await RefreshAsync();
         }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Could not cast line right now: {ex.Message}", Severity.Error);
+        }
         finally
         {
             isCasting = false;
         }
     }
 
-    private async Task JoinDropGameAsync(string gameType)
+    private async Task JoinDropGameAsync(LiveDropGameItem game)
     {
         if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(username) || isBusy) return;
         isBusy = true;
         try
         {
-            var currentInput = GetGameInput(gameType);
-            var result = await ViewerGameActionService.JoinDropGameAsync(gameType, userId, username, username, currentInput);
+            var currentInput = GetGameInput(game.GameType);
+            var result = await ViewerGameActionService.JoinDropGameAsync(game.GameType, userId, username, username, currentInput);
             if (result.Success)
             {
                 // Keep valid emotes remembered across rounds; only clear power inputs or inaccessible emotes
-                if (!IsEmoteGame(gameType) || (!string.IsNullOrWhiteSpace(currentInput) && !availableEmotes.ContainsKey(currentInput.Trim())))
+                if (!game.SupportsEmoteInput || (!string.IsNullOrWhiteSpace(currentInput) && !availableEmotes.ContainsKey(currentInput.Trim())))
                 {
-                    gameInputs[gameType] = string.Empty;
+                    gameInputs[game.GameType] = string.Empty;
                 }
             }
             Snackbar.Add(result.Message, result.Success ? Severity.Success : Severity.Info);
             await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Could not join {game.DisplayName} right now: {ex.Message}", Severity.Error);
         }
         finally
         {
@@ -553,6 +392,10 @@
             Snackbar.Add(result.Message, result.Success ? Severity.Success : Severity.Info);
             await RefreshAsync();
         }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Could not enter raffle right now: {ex.Message}", Severity.Error);
+        }
         finally
         {
             isBusy = false;
@@ -569,11 +412,18 @@
             Snackbar.Add(result.Message, result.Success ? Severity.Success : Severity.Info);
             await RefreshAsync();
         }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Could not board Starship right now: {ex.Message}", Severity.Error);
+        }
         finally
         {
             isBusy = false;
         }
     }
+
+    private Task HandleStarshipVoteAsync((string ChoiceId, bool ConfirmRisk) vote) =>
+        VoteStarshipAsync(vote.ChoiceId, vote.ConfirmRisk);
 
     private async Task VoteStarshipAsync(string choiceId, bool confirmRisk)
     {
@@ -585,6 +435,10 @@
             Snackbar.Add(result.Message, result.Success ? (result.RequiresRiskConfirmation ? Severity.Warning : Severity.Success) : Severity.Info);
             await RefreshAsync();
         }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Could not submit vote right now: {ex.Message}", Severity.Error);
+        }
         finally
         {
             isBusy = false;
@@ -593,7 +447,9 @@
 
     public void Dispose()
     {
+        _disposed = true;
         EmoteService.ViewerEmotesUpdated -= HandleViewerEmotesUpdated;
         pollTimer?.Dispose();
+        pollTimer = null;
     }
 }

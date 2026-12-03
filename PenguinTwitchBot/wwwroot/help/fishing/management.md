@@ -49,8 +49,8 @@ Under the **Rewards & Automation** tab:
 Under the **Settings** tab, configure core gameplay, cooldowns, chat announcements, and economy rules:
 - **General & Boost Mode**: Toggle Fishing on/off and configure Boost Mode with a custom rarity multiplier.
 - **Cooldowns & Chat**:
-  - **Normal Cooldown (sec)** and **Tournament Cooldown (sec)**: Per-user cooldowns shared across Twitch chat and the web **Cast Line** button. When set above `0`, they automatically override the linked Action Command's cooldown (multi-casts and Channel Point redemptions bypass). When a tournament starts with a shorter cooldown, any active normal cooldown is shortened to match.
-  - **Linked Fishing Command**: The Action Command name shared with the web **Cast Line** button.
+  - **Built-in `!fish` Default Command**: Single chat casts are built in as a Default Command (renameable under **Commands -> Default Commands**). If you previously set up a custom `!fish` Action Command, disable or remove it so chat casts do not fire twice. Multi-casts and Channel Point rewards continue to use the `Fishing` sub-action.
+  - **Normal Cooldown (sec)** and **Tournament Cooldown (sec)**: Per-user cooldowns shared across the `!fish` Default Command and the web **Cast Line** button. When set above `0`, they automatically override the `!fish` Default Command's own cooldown (multi-casts and Channel Point redemptions bypass). When a tournament starts with a shorter cooldown, any active normal cooldown is shortened to match.
   - **Chat Announcements**: Toggle **Announce Cooldown in Chat**, **Announce Tournament Lead Changes**, and **Announce Tournament Final Countdowns**.
 - **Equipment Failure & Accident Chances**: Configure per-attempt probabilities for Line Snap, Rod Snap, Reel Jam, Tackle Box Lost, and Net Break.
 - **Item Repair System**: Set the global **Repair Cost Multiplier** (`0` disables repairs).

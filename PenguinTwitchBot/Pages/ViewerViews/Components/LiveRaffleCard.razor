@@ -1,0 +1,35 @@
+@using PenguinTwitchBot.Bot.Commands.TicketGames
+
+<MudPaper Outlined="true" Class="pa-3" Style="border-color: var(--mud-palette-warning);">
+    <MudStack Spacing="2">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+            <MudText Typo="Typo.subtitle1"><b>@Raffle.RaffleName</b></MudText>
+            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">
+                @Raffle.TotalAward.ToString("N0") @Raffle.PointTypeName • @Raffle.WinnerCount winner(s)
+            </MudChip>
+        </MudStack>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@Raffle.EntryCount entered</MudText>
+            @if (Raffle.HasUserEntered)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled">Entered ✓</MudChip>
+            }
+            else
+            {
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Warning"
+                           Disabled="@(!IsAuthenticated || IsBusy)"
+                           OnClick="@(() => OnEnter.InvokeAsync(Raffle.RaffleKey))">
+                    Enter Raffle
+                </MudButton>
+            }
+        </MudStack>
+    </MudStack>
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public ActiveRaffleSummary Raffle { get; set; } = null!;
+    [Parameter] public bool IsAuthenticated { get; set; }
+    [Parameter] public bool IsBusy { get; set; }
+    [Parameter] public EventCallback<string> OnEnter { get; set; }
+}

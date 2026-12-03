@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Bot.Queues;
 using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Bot.Commands.Games.Common
@@ -21,23 +22,60 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
     }
 
     /// <summary>
+    /// Shared helper for sub-action handlers that gate timed games and raffles through <see cref="IGamePacingService"/>.
+    /// </summary>
+    public static class GamePacingGate
+    {
+        public static async Task<SubActionResult?> TryGateSubActionAsync(
+            IGamePacingService? pacingService,
+            string gameName,
+            string? triggeredBy,
+            ActionExecutionContext? context,
+            int subActionIndex)
+        {
+            if (pacingService == null)
+            {
+                return null;
+            }
+
+            var (allowed, reason) = await pacingService.CanStartTimedGameAsync(gameName, triggeredBy);
+            if (!allowed)
+            {
+                context?.LogMessage(subActionIndex, $"Skipped {gameName} session: {reason}");
+                return SubActionResult.Break(reason);
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Coordinates global pacing between timed overlay minigames and raffles.
     /// Pacing gates new automated/action-triggered start requests; sessions already explicitly queued
     /// (for example via dashboard or Blitz mode) drain sequentially without re-blocking.
     /// </summary>
-    public sealed class GamePacingService(
-        IChatNoiseSettingsService settingsService,
-        ILogger<GamePacingService> logger) : IGamePacingService
+    public sealed class GamePacingService : IGamePacingService, IDisposable
     {
+        private readonly IChatNoiseSettingsService _settingsService;
+        private readonly ILogger<GamePacingService> _logger;
         private readonly object _lock = new();
         private DateTime? _lastGameEndedUtc;
         private string? _lastGameName;
+
+        public GamePacingService(
+            IChatNoiseSettingsService settingsService,
+            ILogger<GamePacingService> logger)
+        {
+            _settingsService = settingsService;
+            _logger = logger;
+            _settingsService.SettingsChanged += HandleSettingsChanged;
+        }
 
         public event Action? StateChanged;
 
         public async Task<GamePacingStatus> GetStatusAsync()
         {
-            var snapshot = await settingsService.GetSnapshotAsync();
+            var snapshot = await _settingsService.GetSnapshotAsync();
             DateTime? lastEnded;
             string? lastName;
             lock (_lock)
@@ -58,7 +96,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
 
         public async Task<(bool Allowed, string Reason)> CanStartTimedGameAsync(string gameName, string? triggeredBy, bool isManualDashboardOverride = false)
         {
-            var snapshot = await settingsService.GetSnapshotAsync();
+            var snapshot = await _settingsService.GetSnapshotAsync();
             if (isManualDashboardOverride || snapshot.PacingMode == StreamChatPacingMode.Blitz)
             {
                 return (true, string.Empty);
@@ -66,7 +104,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
 
             if (snapshot.PacingMode == StreamChatPacingMode.Quiet && snapshot.QuietModeBlocksAutoGames)
             {
-                logger.LogInformation("Blocked timed game '{Game}' (triggered by {Trigger}) because Stream Chat Mode is Quiet.", gameName, triggeredBy ?? "System");
+                _logger.LogInformation("Blocked timed game '{Game}' (triggered by {Trigger}) because Stream Chat Mode is Quiet.", gameName, triggeredBy ?? "System");
                 return (false, "Stream Chat Mode is currently set to Quiet.");
             }
 
@@ -81,7 +119,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
             var remaining = ComputeRemainingGapSeconds(snapshot, lastEnded, DateTime.UtcNow);
             if (remaining > 0)
             {
-                logger.LogInformation(
+                _logger.LogInformation(
                     "Paced timed game '{Game}' (triggered by {Trigger}): {Remaining}s remaining in global gap after '{LastGame}'.",
                     gameName,
                     triggeredBy ?? "System",
@@ -114,6 +152,13 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
 
             StateChanged?.Invoke();
         }
+
+        public void Dispose()
+        {
+            _settingsService.SettingsChanged -= HandleSettingsChanged;
+        }
+
+        private void HandleSettingsChanged() => StateChanged?.Invoke();
 
         private static int ComputeRemainingGapSeconds(ChatNoiseSettingsSnapshot snapshot, DateTime? lastEndedUtc, DateTime nowUtc)
         {

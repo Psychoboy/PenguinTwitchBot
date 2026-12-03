@@ -112,12 +112,78 @@ public sealed class ViewerGameActionService(
     ICurlingGameService? curlingGameService = null,
     IRacingGameService? racingGameService = null,
     IStarshipExpeditionService? starshipExpeditionService = null,
-    IEmoteService? emoteService = null,
-    IServiceScopeFactory? scopeFactory = null,
-    IChatNoiseSettingsService? chatNoiseSettings = null,
-    IServiceBackbone? serviceBackbone = null) : IViewerGameActionService
+    IEmoteService? emoteService = null) : IViewerGameActionService
 {
     private static readonly KeyedSemaphore FishingCastLocks = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly KeyedSemaphore DropJoinLocks = new(StringComparer.OrdinalIgnoreCase);
+
+    private sealed record DropGameAdapter(
+        string GameType,
+        string DisplayName,
+        string DefaultCommandName,
+        bool SupportsEmote,
+        bool SupportsPower,
+        Func<DropGameSessionDto?> GetSession,
+        Func<string, string, Task<(int UsedEntries, int MaxEntries, bool CanEnter)>> GetEntryStatusAsync,
+        Func<CommandEventArgs, string?, string, Task<string>> TriggerAsync,
+        Func<string, string, Task<string?>>? GetLiveContextAsync = null);
+
+    private IReadOnlyDictionary<string, DropGameAdapter> BuildDropGameAdapters()
+    {
+        var map = new Dictionary<string, DropGameAdapter>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["parachute"] = new(
+                "parachute", "Parachute Drop", "drop", true, false,
+                () => parachuteDropService.GetCurrentSession(),
+                (uid, uname) => parachuteDropService.GetUserSessionEntryStatusAsync(uid, uname),
+                (e, safeEmote, _) => parachuteDropService.TriggerParachuteDropAsync(e, safeEmote)),
+            ["plinko"] = new(
+                "plinko", "Plinko", "plinko", true, false,
+                () => plinkoDropService.GetCurrentSession(),
+                (uid, uname) => plinkoDropService.GetUserSessionEntryStatusAsync(uid, uname),
+                (e, safeEmote, _) => plinkoDropService.TriggerPlinkoDropAsync(e, safeEmote))
+        };
+
+        if (balloonAscentService != null)
+        {
+            map["balloon"] = new(
+                "balloon", "Balloon Ascent", "balloon", true, false,
+                () => balloonAscentService.GetCurrentSession(),
+                (uid, uname) => balloonAscentService.GetUserSessionEntryStatusAsync(uid, uname),
+                (e, safeEmote, _) => balloonAscentService.TriggerBalloonAscentAsync(e, safeEmote));
+        }
+
+        if (golfGameService != null)
+        {
+            map["golf"] = new(
+                "golf", "Golf Chip & Putt", "golf", false, true,
+                () => golfGameService.GetCurrentSession(),
+                (uid, uname) => golfGameService.GetUserSessionEntryStatusAsync(uid, uname),
+                (e, _, rawParam) => golfGameService.TriggerGolfShotAsync(e, ParseOptionalPower(rawParam)),
+                (uid, uname) => golfGameService.GetViewerLiveContextAsync(uid, uname));
+        }
+
+        if (curlingGameService != null)
+        {
+            map["curling"] = new(
+                "curling", "Curling", "curl", false, true,
+                () => curlingGameService.GetCurrentSession(),
+                (uid, uname) => curlingGameService.GetUserSessionEntryStatusAsync(uid, uname),
+                (e, _, rawParam) => curlingGameService.TriggerCurlingSlideAsync(e, ParseOptionalPower(rawParam)));
+        }
+
+        if (racingGameService != null)
+        {
+            map["racing"] = new(
+                "racing", "Racing Lobby", "grid", true, false,
+                () => racingGameService.GetCurrentSession(),
+                (uid, uname) => racingGameService.GetUserSessionEntryStatusAsync(uid, uname),
+                (e, safeEmote, _) => racingGameService.TriggerJoinRaceAsync(e, safeEmote),
+                (uid, uname) => racingGameService.GetViewerLiveContextAsync(uid, uname));
+        }
+
+        return map;
+    }
 
     public bool HasAnyInteractiveGameFeatureEnabled() =>
         featureRuntimeCoordinator.IsEnabled(FeatureKeys.Fishing) ||
@@ -134,7 +200,7 @@ public sealed class ViewerGameActionService(
             fishingEnabled = fishSettings?.Enabled == true;
             if (fishingEnabled)
             {
-                (fishingCanCast, fishingUnavailableReason) = await GetFishingAvailabilityAsync();
+                (fishingCanCast, fishingUnavailableReason) = await GetFishingAvailabilityCoreAsync(fishSettings);
             }
         }
 
@@ -149,86 +215,29 @@ public sealed class ViewerGameActionService(
         var activeDropGames = new List<LiveDropGameItem>();
         if (dropGamesEnabled)
         {
-            await AddIfActiveAsync(activeDropGames, parachuteDropService.GetCurrentSession(), "parachute", "Parachute Drop", ResolveCommandHint("drop"), supportsEmote: true, supportsPower: false, userId, username, () => parachuteDropService.GetUserSessionEntryStatusAsync(userId ?? string.Empty, username ?? string.Empty));
-            await AddIfActiveAsync(activeDropGames, plinkoDropService.GetCurrentSession(), "plinko", "Plinko", ResolveCommandHint("plinko"), supportsEmote: true, supportsPower: false, userId, username, () => plinkoDropService.GetUserSessionEntryStatusAsync(userId ?? string.Empty, username ?? string.Empty));
-            if (balloonAscentService != null)
-                await AddIfActiveAsync(activeDropGames, balloonAscentService.GetCurrentSession(), "balloon", "Balloon Ascent", ResolveCommandHint("balloon"), supportsEmote: true, supportsPower: false, userId, username, () => balloonAscentService.GetUserSessionEntryStatusAsync(userId ?? string.Empty, username ?? string.Empty));
-            if (golfGameService != null)
-                await AddIfActiveAsync(activeDropGames, golfGameService.GetCurrentSession(), "golf", "Golf Chip & Putt", ResolveCommandHint("golf"), supportsEmote: false, supportsPower: true, userId, username, () => golfGameService.GetUserSessionEntryStatusAsync(userId ?? string.Empty, username ?? string.Empty), () => golfGameService.GetViewerLiveContextAsync(userId ?? string.Empty, username ?? string.Empty));
-            if (curlingGameService != null)
-                await AddIfActiveAsync(activeDropGames, curlingGameService.GetCurrentSession(), "curling", "Curling", ResolveCommandHint("curl"), supportsEmote: false, supportsPower: true, userId, username, () => curlingGameService.GetUserSessionEntryStatusAsync(userId ?? string.Empty, username ?? string.Empty));
-            if (racingGameService != null)
-                await AddIfActiveAsync(activeDropGames, racingGameService.GetCurrentSession(), "racing", "Racing Lobby", ResolveCommandHint("grid"), supportsEmote: true, supportsPower: false, userId, username, () => racingGameService.GetUserSessionEntryStatusAsync(userId ?? string.Empty, username ?? string.Empty), () => racingGameService.GetViewerLiveContextAsync(userId ?? string.Empty, username ?? string.Empty));
+            var uid = userId ?? string.Empty;
+            var uname = username ?? string.Empty;
+            foreach (var adapter in BuildDropGameAdapters().Values)
+            {
+                await AddIfActiveAsync(
+                    activeDropGames,
+                    adapter.GetSession(),
+                    adapter.GameType,
+                    adapter.DisplayName,
+                    ResolveCommandHint(adapter.DefaultCommandName),
+                    adapter.SupportsEmote,
+                    adapter.SupportsPower,
+                    userId,
+                    username,
+                    () => adapter.GetEntryStatusAsync(uid, uname),
+                    adapter.GetLiveContextAsync != null ? () => adapter.GetLiveContextAsync(uid, uname) : null);
+            }
         }
 
         var activeRaffles = raffleRuntimeService.GetActiveRaffles(username);
-
-        LiveStarshipSnapshot? starship = null;
-        if (dropGamesEnabled && starshipExpeditionService != null)
-        {
-            try
-            {
-                var snap = await starshipExpeditionService.GetSnapshotAsync(ct);
-                if (snap != null && snap.Status is not StarshipExpeditionStatus.Returned and not StarshipExpeditionStatus.Aborted)
-                {
-                    var now = DateTimeOffset.UtcNow;
-                    var hasJoined = !string.IsNullOrWhiteSpace(userId) &&
-                        snap.Crew.Any(m => string.Equals(m.UserId, userId, StringComparison.OrdinalIgnoreCase));
-
-                    var boardingRemaining = snap.BoardingClosesAtUtc.HasValue
-                        ? Math.Max(0, (int)Math.Ceiling((snap.BoardingClosesAtUtc.Value - now).TotalSeconds))
-                        : 0;
-                    var canBoard = snap.Status == StarshipExpeditionStatus.Boarding || boardingRemaining > 0;
-
-                    var ev = snap.CurrentEvent;
-                    var voteRemaining = ev != null && ev.ResolvedAtUtc == null
-                        ? Math.Max(0, (int)Math.Ceiling((ev.ClosesAtUtc - now).TotalSeconds))
-                        : 0;
-                    var hasActiveVote = ev != null && ev.ResolvedAtUtc == null && ev.Choices.Count > 0 && voteRemaining > 0;
-
-                    var currentVote = !string.IsNullOrWhiteSpace(userId)
-                        ? ev?.Votes.FirstOrDefault(v => string.Equals(v.UserId, userId, StringComparison.OrdinalIgnoreCase))
-                        : null;
-                    var pendingRisk = !string.IsNullOrWhiteSpace(userId)
-                        ? ev?.PendingRiskConfirmations.FirstOrDefault(r => string.Equals(r.UserId, userId, StringComparison.OrdinalIgnoreCase))
-                        : null;
-
-                    var choices = hasActiveVote && ev != null
-                        ? ev.Choices.Select(c => new LiveStarshipChoiceItem(
-                            c.ChoiceId,
-                            c.Label,
-                            c.IsRisky,
-                            c.Hint,
-                            ev.Votes.Count(v => string.Equals(v.ChoiceId, c.ChoiceId, StringComparison.OrdinalIgnoreCase)))).ToList()
-                        : new List<LiveStarshipChoiceItem>();
-
-                    starship = new LiveStarshipSnapshot(
-                        IsActive: true,
-                        Status: snap.Status.ToString(),
-                        CurrentLeg: snap.CurrentLeg,
-                        LegCount: snap.LegCount,
-                        CrewCount: snap.Crew.Count,
-                        CanBoard: canBoard,
-                        BoardingRemainingSeconds: boardingRemaining,
-                        HasJoined: hasJoined,
-                        HasActiveVote: hasActiveVote,
-                        EventTitle: ev?.Title,
-                        EventDescription: !string.IsNullOrWhiteSpace(ev?.StepNote) ? ev.StepNote : ev?.Description,
-                        VoteRemainingSeconds: voteRemaining,
-                        HasVoted: currentVote != null,
-                        VotedChoiceId: currentVote?.ChoiceId,
-                        HasPendingRisk: pendingRisk != null,
-                        PendingRiskChoiceId: pendingRisk?.ChoiceId,
-                        MaximumRiskLoss: pendingRisk?.MaximumLoss,
-                        RiskPointTypeName: pendingRisk?.PointTypeName,
-                        Choices: choices);
-                }
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Failed to read Starship snapshot for Live Games view.");
-            }
-        }
+        var starship = dropGamesEnabled
+            ? await BuildStarshipSnapshotAsync(userId, ct)
+            : null;
 
         return new LiveGamesSnapshot(
             AnyInteractiveFeatureEnabled: fishingEnabled || dropGamesEnabled || activeRaffles.Count > 0,
@@ -242,57 +251,100 @@ public sealed class ViewerGameActionService(
             FishingUnavailableReason: fishingUnavailableReason);
     }
 
-    public async Task<(bool CanCast, string? UnavailableReason)> GetFishingAvailabilityAsync()
+    private async Task<LiveStarshipSnapshot?> BuildStarshipSnapshotAsync(string? userId, CancellationToken ct)
+    {
+        if (starshipExpeditionService == null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var snap = await starshipExpeditionService.GetSnapshotAsync(ct);
+            if (snap == null || snap.Status is StarshipExpeditionStatus.Returned or StarshipExpeditionStatus.Aborted)
+            {
+                return null;
+            }
+
+            var now = DateTimeOffset.UtcNow;
+            var hasJoined = !string.IsNullOrWhiteSpace(userId) &&
+                snap.Crew.Any(m => string.Equals(m.UserId, userId, StringComparison.OrdinalIgnoreCase));
+
+            var boardingRemaining = snap.BoardingClosesAtUtc.HasValue
+                ? Math.Max(0, (int)Math.Ceiling((snap.BoardingClosesAtUtc.Value - now).TotalSeconds))
+                : 0;
+            var canBoard = snap.Status == StarshipExpeditionStatus.Boarding || boardingRemaining > 0;
+
+            var ev = snap.CurrentEvent;
+            var voteRemaining = ev != null && ev.ResolvedAtUtc == null
+                ? Math.Max(0, (int)Math.Ceiling((ev.ClosesAtUtc - now).TotalSeconds))
+                : 0;
+            var hasActiveVote = ev != null && ev.ResolvedAtUtc == null && ev.Choices.Count > 0 && voteRemaining > 0;
+
+            var currentVote = !string.IsNullOrWhiteSpace(userId)
+                ? ev?.Votes.FirstOrDefault(v => string.Equals(v.UserId, userId, StringComparison.OrdinalIgnoreCase))
+                : null;
+            var pendingRisk = !string.IsNullOrWhiteSpace(userId)
+                ? ev?.PendingRiskConfirmations.FirstOrDefault(r => string.Equals(r.UserId, userId, StringComparison.OrdinalIgnoreCase))
+                : null;
+
+            var choices = hasActiveVote && ev != null
+                ? ev.Choices.Select(c => new LiveStarshipChoiceItem(
+                    c.ChoiceId,
+                    c.Label,
+                    c.IsRisky,
+                    c.Hint,
+                    ev.Votes.Count(v => string.Equals(v.ChoiceId, c.ChoiceId, StringComparison.OrdinalIgnoreCase)))).ToList()
+                : new List<LiveStarshipChoiceItem>();
+
+            return new LiveStarshipSnapshot(
+                IsActive: true,
+                Status: snap.Status.ToString(),
+                CurrentLeg: snap.CurrentLeg,
+                LegCount: snap.LegCount,
+                CrewCount: snap.Crew.Count,
+                CanBoard: canBoard,
+                BoardingRemainingSeconds: boardingRemaining,
+                HasJoined: hasJoined,
+                HasActiveVote: hasActiveVote,
+                EventTitle: ev?.Title,
+                EventDescription: !string.IsNullOrWhiteSpace(ev?.StepNote) ? ev.StepNote : ev?.Description,
+                VoteRemainingSeconds: voteRemaining,
+                HasVoted: currentVote != null,
+                VotedChoiceId: currentVote?.ChoiceId,
+                HasPendingRisk: pendingRisk != null,
+                PendingRiskChoiceId: pendingRisk?.ChoiceId,
+                MaximumRiskLoss: pendingRisk?.MaximumLoss,
+                RiskPointTypeName: pendingRisk?.PointTypeName,
+                Choices: choices);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to read Starship snapshot for Live Games view.");
+            return null;
+        }
+    }
+
+    public Task<(bool CanCast, string? UnavailableReason)> GetFishingAvailabilityAsync() =>
+        GetFishingAvailabilityCoreAsync(preloadedSettings: null);
+
+    private async Task<(bool CanCast, string? UnavailableReason)> GetFishingAvailabilityCoreAsync(Database.Bot.Models.Fishing.FishingSettings? preloadedSettings)
     {
         if (!featureRuntimeCoordinator.IsEnabled(FeatureKeys.Fishing))
         {
             return (false, "Fishing is currently disabled.");
         }
 
-        var settings = await fishingService.GetSettings();
+        var settings = preloadedSettings ?? await fishingService.GetSettings();
         if (settings?.Enabled != true)
         {
             return (false, "Fishing is currently disabled.");
         }
 
-        if (scopeFactory != null)
+        var fishDefaultCommand = commandHandler.GetCommand("fish");
+        if (fishDefaultCommand?.CommandProperties.Disabled == true)
         {
-            try
-            {
-                await using var scope = scopeFactory.CreateAsyncScope();
-                var actionCommandService = scope.ServiceProvider.GetService<IActionCommandService>();
-                var actionManagement = scope.ServiceProvider.GetService<IActionManagementService>();
-                if (actionCommandService != null)
-                {
-                    var commandName = await GetFishingCommandNameAsync();
-                    var actionCommand = await actionCommandService.GetByCommandNameAsync(commandName);
-                    if (actionCommand != null)
-                    {
-                        if (actionCommand.Disabled)
-                        {
-                            return (false, "Fishing is currently disabled.");
-                        }
-
-                        if (actionManagement != null)
-                        {
-                            var enabledActions = await actionManagement.GetActionsByCommandIdEnabledAsync(actionCommand.Id);
-                            if (enabledActions.Count == 0)
-                            {
-                                return (false, "Fishing is currently disabled.");
-                            }
-
-                            if (serviceBackbone != null && !serviceBackbone.IsOnline && enabledActions.All(a => a.OnlineOnly))
-                            {
-                                return (false, "Fishing is only available while the stream is live.");
-                            }
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Could not verify linked fishing action command availability");
-            }
+            return (false, "Fishing is currently disabled.");
         }
 
         return (true, null);
@@ -311,10 +363,10 @@ public sealed class ViewerGameActionService(
             return new ViewerFishingCastResult(false, false, 0, 0, "Please log in with Twitch to cast your line.");
         }
 
-        var fishingCommandName = await GetFishingCommandNameAsync();
+        const string fishingCommandName = "fish";
         var nextCooldownSeconds = 0;
-        var appliedActionUserCooldown = false;
-        var appliedActionGlobalCooldown = false;
+        var appliedDefaultUserCooldown = false;
+        var appliedDefaultGlobalCooldown = false;
         var acquiredSplitCooldown = false;
 
         // Serialize per-user cooldown check + stamp so concurrent clicks cannot both slip through
@@ -346,8 +398,8 @@ public sealed class ViewerGameActionService(
                         Message: $"Fishing is on cooldown ({remaining}s remaining).");
                 }
 
-                (nextCooldownSeconds, appliedActionUserCooldown, appliedActionGlobalCooldown) =
-                    await ApplyActionCommandCooldownAsync(username, fishingCommandName);
+                (nextCooldownSeconds, appliedDefaultUserCooldown, appliedDefaultGlobalCooldown) =
+                    await ApplyDefaultCommandCooldownAsync(username, fishingCommandName);
             }
             else
             {
@@ -401,15 +453,15 @@ public sealed class ViewerGameActionService(
             {
                 fishingCooldownService.ClearUserCooldown(userId);
             }
-            if (appliedActionUserCooldown || appliedActionGlobalCooldown)
+            if (appliedDefaultUserCooldown || appliedDefaultGlobalCooldown)
             {
                 try
                 {
-                    await commandHandler.ResetCooldownsForCommand(fishingCommandName, username, appliedActionUserCooldown, appliedActionGlobalCooldown);
+                    await commandHandler.ResetCooldownsForCommand(fishingCommandName, username, appliedDefaultUserCooldown, appliedDefaultGlobalCooldown);
                 }
-                catch
+                catch (Exception rollbackEx)
                 {
-                    // Ignore cooldown rollback failure
+                    logger.LogDebug(rollbackEx, "Failed to roll back fishing cooldown for {User}", username);
                 }
             }
             logger.LogError(ex, "Error performing web fishing cast for {User}", username);
@@ -429,64 +481,58 @@ public sealed class ViewerGameActionService(
             return new ViewerGameActionResult(false, "Please log in with Twitch to join games.");
         }
 
-        // Enforce the exact same per-user round entry limit as chat commands
-        var (usedEntries, maxEntries, canEnter) = await GetDropGameEntryStatusAsync(gameType, userId, username);
-        if (!canEnter)
+        if (!BuildDropGameAdapters().TryGetValue(gameType?.Trim() ?? string.Empty, out var adapter))
         {
-            var limitMsg = maxEntries == 1
-                ? "You have already joined this round."
-                : $"You have already used all {usedEntries}/{maxEntries} entries for this round.";
-            return new ViewerGameActionResult(false, limitMsg);
+            return new ViewerGameActionResult(false, "That game is not currently available.");
         }
 
-        var trimmedParam = inputParam?.Trim() ?? string.Empty;
-        string? resolvedEmoteUrl = null;
-        if (!string.IsNullOrWhiteSpace(trimmedParam) && emoteService != null)
+        var lockKey = $"{adapter.GameType}:{userId.Trim()}";
+        using (await DropJoinLocks.AcquireAsync(lockKey, ct))
         {
-            resolvedEmoteUrl = await emoteService.ResolveEmoteUrlForViewerAsync(userId, trimmedParam);
-        }
-
-        // Only pass through an emote URL the viewer is authorized to use (never let unverified names fall back to another viewer's sub emotes)
-        var isEmoteGame = gameType.Equals("parachute", StringComparison.OrdinalIgnoreCase)
-            || gameType.Equals("plinko", StringComparison.OrdinalIgnoreCase)
-            || gameType.Equals("balloon", StringComparison.OrdinalIgnoreCase)
-            || gameType.Equals("racing", StringComparison.OrdinalIgnoreCase);
-
-        var safeEmoteArg = isEmoteGame ? resolvedEmoteUrl : trimmedParam;
-        var eventArgs = new CommandEventArgs
-        {
-            UserId = userId,
-            Name = username,
-            DisplayName = string.IsNullOrWhiteSpace(displayName) ? username : displayName,
-            Arg = isEmoteGame ? string.Empty : trimmedParam,
-            Args = isEmoteGame || string.IsNullOrWhiteSpace(trimmedParam) ? [] : [.. trimmedParam.Split(' ', StringSplitOptions.RemoveEmptyEntries)],
-            EmoteUrl = resolvedEmoteUrl
-        };
-
-        try
-        {
-            string? resultId = gameType.ToLowerInvariant() switch
+            // Enforce the exact same per-user round entry limit as chat commands
+            var (usedEntries, maxEntries, canEnter) = await adapter.GetEntryStatusAsync(userId, username);
+            if (!canEnter)
             {
-                "parachute" => await parachuteDropService.TriggerParachuteDropAsync(eventArgs, safeEmoteArg),
-                "plinko" => await plinkoDropService.TriggerPlinkoDropAsync(eventArgs, safeEmoteArg),
-                "balloon" when balloonAscentService != null => await balloonAscentService.TriggerBalloonAscentAsync(eventArgs, safeEmoteArg),
-                "golf" when golfGameService != null => await golfGameService.TriggerGolfShotAsync(eventArgs, ParseOptionalPower(trimmedParam)),
-                "curling" when curlingGameService != null => await curlingGameService.TriggerCurlingSlideAsync(eventArgs, ParseOptionalPower(trimmedParam)),
-                "racing" when racingGameService != null => await racingGameService.TriggerJoinRaceAsync(eventArgs, safeEmoteArg),
-                _ => null
-            };
-
-            if (string.IsNullOrWhiteSpace(resultId))
-            {
-                return new ViewerGameActionResult(false, "Unable to join right now (round may be closed or you've reached the entry limit).");
+                var limitMsg = maxEntries == 1
+                    ? "You have already joined this round."
+                    : $"You have already used all {usedEntries}/{maxEntries} entries for this round.";
+                return new ViewerGameActionResult(false, limitMsg);
             }
 
-            return new ViewerGameActionResult(true, "You're in! Watch the stream overlay.");
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Viewer {User} failed to join {GameType} via web UI", username, gameType);
-            return new ViewerGameActionResult(false, "Could not join that round right now.");
+            var trimmedParam = inputParam?.Trim() ?? string.Empty;
+            string? resolvedEmoteUrl = null;
+            if (adapter.SupportsEmote && !string.IsNullOrWhiteSpace(trimmedParam) && emoteService != null)
+            {
+                resolvedEmoteUrl = await emoteService.ResolveEmoteUrlForViewerAsync(userId, trimmedParam);
+            }
+
+            // Only pass through an emote URL the viewer is authorized to use (never let unverified names fall back to another viewer's sub emotes)
+            var safeEmoteArg = adapter.SupportsEmote ? resolvedEmoteUrl : trimmedParam;
+            var eventArgs = new CommandEventArgs
+            {
+                UserId = userId,
+                Name = username,
+                DisplayName = string.IsNullOrWhiteSpace(displayName) ? username : displayName,
+                Arg = adapter.SupportsEmote ? string.Empty : trimmedParam,
+                Args = adapter.SupportsEmote || string.IsNullOrWhiteSpace(trimmedParam) ? [] : [.. trimmedParam.Split(' ', StringSplitOptions.RemoveEmptyEntries)],
+                EmoteUrl = resolvedEmoteUrl
+            };
+
+            try
+            {
+                var resultId = await adapter.TriggerAsync(eventArgs, safeEmoteArg, trimmedParam);
+                if (string.IsNullOrWhiteSpace(resultId))
+                {
+                    return new ViewerGameActionResult(false, "Unable to join right now (round may be closed or you've reached the entry limit).");
+                }
+
+                return new ViewerGameActionResult(true, "You're in! Watch the stream overlay.");
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Viewer {User} failed to join {GameType} via web UI", username, adapter.GameType);
+                return new ViewerGameActionResult(false, "Could not join that round right now.");
+            }
         }
     }
 
@@ -518,6 +564,11 @@ public sealed class ViewerGameActionService(
             return new ViewerGameActionResult(false, "Starship Expedition is not currently available.");
         }
 
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(username))
+        {
+            return new ViewerGameActionResult(false, "Please log in with Twitch to board the Starship.");
+        }
+
         var eventArgs = new CommandEventArgs
         {
             UserId = userId,
@@ -534,6 +585,11 @@ public sealed class ViewerGameActionService(
         {
             return new ViewerGameActionResult(false, ex.Message);
         }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Viewer {User} failed to board Starship via web UI", username);
+            return new ViewerGameActionResult(false, "Could not board the Starship right now.");
+        }
     }
 
     public async Task<ViewerGameActionResult> VoteStarshipAsync(string userId, string username, string displayName, string choiceId, bool confirmRisk = false, CancellationToken ct = default)
@@ -541,6 +597,11 @@ public sealed class ViewerGameActionService(
         if (!featureRuntimeCoordinator.IsEnabled(FeatureKeys.DropGames) || starshipExpeditionService == null)
         {
             return new ViewerGameActionResult(false, "Starship Expedition is not currently available.");
+        }
+
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(username))
+        {
+            return new ViewerGameActionResult(false, "Please log in with Twitch to vote on Starship events.");
         }
 
         var eventArgs = new CommandEventArgs
@@ -578,20 +639,11 @@ public sealed class ViewerGameActionService(
         {
             return new ViewerGameActionResult(false, ex.Message);
         }
-    }
-
-    private async Task<(int UsedEntries, int MaxEntries, bool CanEnter)> GetDropGameEntryStatusAsync(string gameType, string userId, string username)
-    {
-        return gameType.ToLowerInvariant() switch
+        catch (Exception ex)
         {
-            "parachute" => await parachuteDropService.GetUserSessionEntryStatusAsync(userId, username),
-            "plinko" => await plinkoDropService.GetUserSessionEntryStatusAsync(userId, username),
-            "balloon" when balloonAscentService != null => await balloonAscentService.GetUserSessionEntryStatusAsync(userId, username),
-            "golf" when golfGameService != null => await golfGameService.GetUserSessionEntryStatusAsync(userId, username),
-            "curling" when curlingGameService != null => await curlingGameService.GetUserSessionEntryStatusAsync(userId, username),
-            "racing" when racingGameService != null => await racingGameService.GetUserSessionEntryStatusAsync(userId, username),
-            _ => (0, 0, true)
-        };
+            logger.LogWarning(ex, "Viewer {User} failed to vote on Starship via web UI", username);
+            return new ViewerGameActionResult(false, "Could not submit your vote right now.");
+        }
     }
 
     private static async Task AddIfActiveAsync(
@@ -641,11 +693,6 @@ public sealed class ViewerGameActionService(
         return "!" + defaultCommandName.TrimStart('!');
     }
 
-    private async Task<string> GetFishingCommandNameAsync() =>
-        chatNoiseSettings != null
-            ? await chatNoiseSettings.GetFishingChatCommandNameAsync()
-            : "fish";
-
     public async Task<FishingCooldownStatus> GetEffectiveFishingCooldownStatusAsync(string userId, string? username)
     {
         var splitStatus = await fishingCooldownService.GetStatusAsync(userId);
@@ -654,8 +701,7 @@ public sealed class ViewerGameActionService(
             return splitStatus;
         }
 
-        var commandName = await GetFishingCommandNameAsync();
-        var cmdRemaining = await GetCommandCooldownRemainingSecondsAsync(username, commandName);
+        var cmdRemaining = await GetCommandCooldownRemainingSecondsAsync(username, "fish");
         if (cmdRemaining > 0)
         {
             return splitStatus with
@@ -698,30 +744,20 @@ public sealed class ViewerGameActionService(
 
             return maxRemaining > 0 ? (int)Math.Ceiling(maxRemaining) : 0;
         }
-        catch
+        catch (Exception ex)
         {
+            logger.LogDebug(ex, "Could not query remaining cooldown for command '{CommandName}'", commandName);
             return 0;
         }
     }
 
-    private async Task<(int AppliedMaxSeconds, bool AppliedUser, bool AppliedGlobal)> ApplyActionCommandCooldownAsync(string username, string commandName)
+    private async Task<(int AppliedMaxSeconds, bool AppliedUser, bool AppliedGlobal)> ApplyDefaultCommandCooldownAsync(string username, string commandName)
     {
-        if (scopeFactory == null)
-        {
-            return (0, false, false);
-        }
-
         try
         {
-            await using var scope = scopeFactory.CreateAsyncScope();
-            var actionCommandService = scope.ServiceProvider.GetService<IActionCommandService>();
-            if (actionCommandService == null)
-            {
-                return (0, false, false);
-            }
-
-            var actionCommand = await actionCommandService.GetByCommandNameAsync(commandName);
-            if (actionCommand == null)
+            var defaultCmd = commandHandler.GetCommand(commandName);
+            var props = defaultCmd?.CommandProperties;
+            if (props == null)
             {
                 return (0, false, false);
             }
@@ -729,18 +765,18 @@ public sealed class ViewerGameActionService(
             var appliedMax = 0;
             var appliedUser = false;
             var appliedGlobal = false;
-            if (actionCommand.GlobalCooldown > 0)
+            if (props.GlobalCooldown > 0)
             {
-                var globalCd = CooldownHelper.CalculateCooldown(actionCommand.GlobalCooldown, actionCommand.GlobalCooldownMax);
-                await commandHandler.AddGlobalCooldown(actionCommand.CommandName, globalCd);
+                var globalCd = CooldownHelper.CalculateCooldown(props.GlobalCooldown, props.GlobalCooldownMax);
+                await commandHandler.AddGlobalCooldown(props.CommandName, globalCd);
                 appliedMax = Math.Max(appliedMax, globalCd);
                 appliedGlobal = true;
             }
 
-            if (actionCommand.UserCooldown > 0)
+            if (props.UserCooldown > 0)
             {
-                var userCd = CooldownHelper.CalculateCooldown(actionCommand.UserCooldown, actionCommand.UserCooldownMax);
-                await commandHandler.AddCoolDown(username, actionCommand.CommandName, userCd);
+                var userCd = CooldownHelper.CalculateCooldown(props.UserCooldown, props.UserCooldownMax);
+                await commandHandler.AddCoolDown(username, props.CommandName, userCd);
                 appliedMax = Math.Max(appliedMax, userCd);
                 appliedUser = true;
             }
@@ -749,7 +785,7 @@ public sealed class ViewerGameActionService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Could not apply ActionCommand cooldown for '{CommandName}'", commandName);
+            logger.LogWarning(ex, "Could not apply DefaultCommand cooldown for '{CommandName}'", commandName);
             return (0, false, false);
         }
     }

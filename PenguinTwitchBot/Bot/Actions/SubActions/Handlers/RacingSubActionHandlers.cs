@@ -56,14 +56,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             var resolvedTheme = VariableReplacer.ReplaceVariables(sessionSubAction.ThemeOverrideId ?? "", variables).Trim();
             var triggeredBy = variables.TryGetValue("User", out var u) && !string.IsNullOrWhiteSpace(u) ? u : "SubAction";
 
-            if (gamePacingService != null)
+            if (await GamePacingGate.TryGateSubActionAsync(gamePacingService, "Racing", triggeredBy, context, subActionIndex) is { } blocked)
             {
-                var (allowed, reason) = await gamePacingService.CanStartTimedGameAsync("Racing", triggeredBy);
-                if (!allowed)
-                {
-                    context?.LogMessage(subActionIndex, $"Skipped Racing lobby: {reason}");
-                    return SubActionResult.Completed();
-                }
+                return blocked;
             }
 
             context?.LogMessage(subActionIndex, $"Starting Racing lobby (Mode: {gameModeOverride?.ToString() ?? "default"}, Track: {trackTypeOverride?.ToString() ?? "default"}, Laps: {lapsOverride?.ToString() ?? "default"}, Duration: {durationSeconds?.ToString() ?? "default"}s)");

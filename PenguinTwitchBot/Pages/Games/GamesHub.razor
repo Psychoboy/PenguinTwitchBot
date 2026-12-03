@@ -1,7 +1,6 @@
 @page "/games"
 @using PenguinTwitchBot.Bot.Commands.Games.Common
 @using PenguinTwitchBot.Bot.Features
-@using PenguinTwitchBot.Pages.Games
 @using PenguinTwitchBot.Services
 @inject IFeatureRuntimeCoordinator FeatureRuntimeCoordinator
 @inject IChatNoiseSettingsService ChatNoiseSettings
@@ -187,46 +186,80 @@
     private bool _suppressAutoPointAddReplies;
     private GamePacingStatus? _pacingStatus;
     private System.Threading.Timer? _countdownTimer;
+    private volatile bool _disposed;
+    private int _isTicking;
 
     protected override async Task OnInitializedAsync()
     {
         ChatNoiseSettings.SettingsChanged += OnPacingChanged;
         GamePacingService.StateChanged += OnPacingChanged;
         await LoadPacingStateAsync();
-        _countdownTimer = new System.Threading.Timer(_ => _ = TickCountdownAsync(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        if (!_disposed)
+        {
+            _countdownTimer = new System.Threading.Timer(_ => _ = TickCountdownAsync(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        }
     }
 
     private async Task TickCountdownAsync()
     {
-        if (_pacingStatus == null || _pacingStatus.RemainingGapSeconds <= 0) return;
+        if (_disposed || _pacingStatus == null || _pacingStatus.RemainingGapSeconds <= 0) return;
+        if (Interlocked.Exchange(ref _isTicking, 1) == 1) return;
         try
         {
-            _pacingStatus = await GamePacingService.GetStatusAsync();
-            await InvokeAsync(StateHasChanged);
+            var status = await GamePacingService.GetStatusAsync();
+            if (_disposed) return;
+            await InvokeAsync(() =>
+            {
+                if (_disposed) return;
+                _pacingStatus = status;
+                StateHasChanged();
+            });
         }
+        catch (ObjectDisposedException) { }
+        catch (TaskCanceledException) { }
         catch
         {
-            // Ignore after disposal
+            // Ignore transient refresh errors
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _isTicking, 0);
         }
     }
 
     private async Task LoadPacingStateAsync()
     {
         var snapshot = await ChatNoiseSettings.GetSnapshotAsync();
+        var status = await GamePacingService.GetStatusAsync();
+        if (_disposed) return;
         _pacingMode = snapshot.PacingMode;
         _globalGapSeconds = snapshot.GlobalMinigameGapSeconds;
         _suppressCooldownReplies = snapshot.SuppressCooldownChatMessages;
         _suppressAutoPointAddReplies = snapshot.SuppressAutomatedPointAddChatMessages;
-        _pacingStatus = await GamePacingService.GetStatusAsync();
+        _pacingStatus = status;
     }
 
     private async void OnPacingChanged()
     {
+        if (_disposed) return;
         try
         {
-            await LoadPacingStateAsync();
-            await InvokeAsync(StateHasChanged);
+            var snapshot = await ChatNoiseSettings.GetSnapshotAsync();
+            var status = await GamePacingService.GetStatusAsync();
+            if (_disposed) return;
+            await InvokeAsync(() =>
+            {
+                if (_disposed) return;
+                _pacingMode = snapshot.PacingMode;
+                _globalGapSeconds = snapshot.GlobalMinigameGapSeconds;
+                _suppressCooldownReplies = snapshot.SuppressCooldownChatMessages;
+                _suppressAutoPointAddReplies = snapshot.SuppressAutomatedPointAddChatMessages;
+                _pacingStatus = status;
+                StateHasChanged();
+            });
         }
+        catch (ObjectDisposedException) { }
+        catch (TaskCanceledException) { }
         catch
         {
             // Ignore UI refresh errors after circuit disposal
@@ -272,7 +305,9 @@
 
     public void Dispose()
     {
+        _disposed = true;
         _countdownTimer?.Dispose();
+        _countdownTimer = null;
         ChatNoiseSettings.SettingsChanged -= OnPacingChanged;
         GamePacingService.StateChanged -= OnPacingChanged;
     }

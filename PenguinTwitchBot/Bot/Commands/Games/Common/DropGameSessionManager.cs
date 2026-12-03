@@ -150,6 +150,19 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
             return state.UserDropCounts.TryGetValue(userKey, out var count) ? count : 0;
         }
 
+        public (int EntriesUsed, int MaxEntries, bool CanEnter) GetUserEntryStatus(string userKey, int maxDropsPerUserPerSession)
+        {
+            var max = Math.Max(0, maxDropsPerUserPerSession);
+            if (!HasActiveTimedSession())
+            {
+                return (0, max, false);
+            }
+
+            var used = GetUserDropCount(userKey);
+            var canEnter = max == 0 || used < max;
+            return (used, max, canEnter);
+        }
+
         public DropGameSessionDto? GetCurrentSessionDto(string gameType)
         {
             var state = _activeSession;

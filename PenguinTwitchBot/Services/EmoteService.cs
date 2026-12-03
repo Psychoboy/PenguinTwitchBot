@@ -86,6 +86,11 @@ public interface IEmoteService
     void SeedViewerSessionFromCookie(string userId, string accessToken, string? refreshToken, DateTime? expiresAtUtc) { }
 
     /// <summary>
+    /// Clears a viewer's in-memory OAuth session and cached personal emotes (for example on sign-out).
+    /// </summary>
+    void ClearViewerSession(string? userId) { }
+
+    /// <summary>
     /// Returns a priority map for emote names belonging to the broadcaster's channel:
     /// 2 = broadcaster's native Twitch channel emotes, 1 = channel BTTV/FFZ/7TV emotes.
     /// </summary>
@@ -102,30 +107,24 @@ public class EmoteService(
     IHttpClientFactory httpClientFactory,
     ILogger<EmoteService> logger,
     IAuthClient? authClient = null,
-    IConfiguration? configuration = null) : IEmoteService
+    IConfiguration? configuration = null,
+    IViewerEmoteSessionService? viewerSessionService = null) : IEmoteService
 {
     private const string EmoteCacheKey = "chat_emotes_v1";
     private const string PublicEmoteCacheKey = "public_viewer_emotes_v1";
     private const string ChannelEmotePrioritiesCacheKey = "channel_emote_priorities_v1";
-    private const string ViewerEmoteCachePrefix = "viewer_twitch_emotes_v1:";
-    private static readonly TimeSpan ViewerEmoteCacheDuration = TimeSpan.FromHours(24);
-    private static readonly TimeSpan PeriodicViewerEmoteRefreshInterval = TimeSpan.FromHours(2);
-    private static readonly TimeSpan ManualViewerEmoteRefreshCooldown = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan EmptyEmoteCacheDuration = TimeSpan.FromSeconds(30);
     private readonly SemaphoreSlim _fetchLock = new(1, 1);
     private readonly SemaphoreSlim _publicFetchLock = new(1, 1);
-    private readonly ConcurrentDictionary<string, ViewerOAuthSession> _viewerSessions = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> _viewerRefreshLocks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SemaphoreSlim _channelPriorityLock = new(1, 1);
+    private readonly IViewerEmoteSessionService _viewerSessions = viewerSessionService
+        ?? new ViewerEmoteSessionService(memoryCache, twitchService, Microsoft.Extensions.Logging.Abstractions.NullLogger<ViewerEmoteSessionService>.Instance, authClient, configuration);
 
-    private sealed class ViewerOAuthSession
+    public event Action<string>? ViewerEmotesUpdated
     {
-        public string AccessToken { get; set; } = string.Empty;
-        public string? RefreshToken { get; set; }
-        public DateTime TokenExpiresAtUtc { get; set; }
-        public DateTime LastEmoteRefreshUtc { get; set; }
+        add => _viewerSessions.ViewerEmotesUpdated += value;
+        remove => _viewerSessions.ViewerEmotesUpdated -= value;
     }
-
-    public event Action<string>? ViewerEmotesUpdated;
     private readonly ConcurrentDictionary<string, string> _chatTrackedEmotes = new(StringComparer.OrdinalIgnoreCase);
     private long _chatTrackedVersion;
     private Dictionary<string, string>? _lastMergedSource;
@@ -151,149 +150,20 @@ public class EmoteService(
 
     public Task<Dictionary<string, string>> RefreshEmotesAsync() => GetEmotesCoreAsync(forceRefresh: true);
 
-    public bool HasViewerEmotesCached(string? userId) =>
-        !string.IsNullOrWhiteSpace(userId) &&
-        memoryCache.TryGetValue($"{ViewerEmoteCachePrefix}{userId.Trim()}", out Dictionary<string, string>? cached) &&
-        cached != null &&
-        cached.Count > 0;
+    public bool HasViewerEmotesCached(string? userId) => _viewerSessions.HasViewerEmotesCached(userId);
 
-    public bool HasViewerSession(string? userId) =>
-        !string.IsNullOrWhiteSpace(userId) && _viewerSessions.ContainsKey(userId.Trim());
+    public bool HasViewerSession(string? userId) => _viewerSessions.HasViewerSession(userId);
 
-    public void SeedViewerSessionFromCookie(string userId, string accessToken, string? refreshToken, DateTime? expiresAtUtc)
-    {
-        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(accessToken))
-        {
-            return;
-        }
+    public void ClearViewerSession(string? userId) => _viewerSessions.ClearViewerSession(userId);
 
-        var key = userId.Trim();
-        var added = _viewerSessions.TryAdd(key, new ViewerOAuthSession
-        {
-            AccessToken = accessToken,
-            RefreshToken = string.IsNullOrWhiteSpace(refreshToken) ? null : refreshToken,
-            TokenExpiresAtUtc = expiresAtUtc ?? DateTime.UtcNow.AddMinutes(-1),
-            LastEmoteRefreshUtc = DateTime.MinValue
-        });
+    public void SeedViewerSessionFromCookie(string userId, string accessToken, string? refreshToken, DateTime? expiresAtUtc) =>
+        _viewerSessions.SeedViewerSessionFromCookie(userId, accessToken, refreshToken, expiresAtUtc);
 
-        if (added && !HasViewerEmotesCached(key))
-        {
-            _ = Task.Run(() => RefreshViewerEmotesFromStoredTokenAsync(key, bypassRateLimit: true));
-        }
-    }
+    public Task RefreshViewerEmotesAsync(string userId, string userAccessToken, string? refreshToken = null, int expiresInSeconds = 14400) =>
+        _viewerSessions.RefreshViewerEmotesAsync(userId, userAccessToken, refreshToken, expiresInSeconds);
 
-    public async Task RefreshViewerEmotesAsync(string userId, string userAccessToken, string? refreshToken = null, int expiresInSeconds = 14400)
-    {
-        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(userAccessToken))
-        {
-            return;
-        }
-
-        var key = userId.Trim();
-        var userLock = _viewerRefreshLocks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
-        await userLock.WaitAsync();
-        try
-        {
-            var session = _viewerSessions.GetOrAdd(key, _ => new ViewerOAuthSession());
-            session.AccessToken = userAccessToken;
-            if (!string.IsNullOrWhiteSpace(refreshToken))
-            {
-                session.RefreshToken = refreshToken;
-            }
-            session.TokenExpiresAtUtc = DateTime.UtcNow.AddSeconds(Math.Max(60, expiresInSeconds - 60));
-        }
-        finally
-        {
-            userLock.Release();
-        }
-
-        await RefreshViewerEmotesFromStoredTokenAsync(key, bypassRateLimit: true);
-    }
-
-    public async Task<ViewerEmoteRefreshResult> RefreshViewerEmotesFromStoredTokenAsync(string userId, bool bypassRateLimit = false)
-    {
-        if (string.IsNullOrWhiteSpace(userId))
-        {
-            return new ViewerEmoteRefreshResult(false, true, false, 0, "Please log in with Twitch first.");
-        }
-
-        var key = userId.Trim();
-        if (!_viewerSessions.TryGetValue(key, out var session) || string.IsNullOrWhiteSpace(session.AccessToken))
-        {
-            return new ViewerEmoteRefreshResult(false, true, false, 0, "Log out and back in once to sync your personal Twitch emotes.");
-        }
-
-        var userLock = _viewerRefreshLocks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
-        await userLock.WaitAsync();
-        try
-        {
-            if (!bypassRateLimit && (DateTime.UtcNow - session.LastEmoteRefreshUtc) < ManualViewerEmoteRefreshCooldown)
-            {
-                var waitSec = Math.Max(1, (int)Math.Ceiling((ManualViewerEmoteRefreshCooldown - (DateTime.UtcNow - session.LastEmoteRefreshUtc)).TotalSeconds));
-                return new ViewerEmoteRefreshResult(false, false, true, 0, $"Emotes were just refreshed. Try again in {waitSec}s.");
-            }
-
-            // Refresh OAuth access token if expired and we have a refresh token
-            if (DateTime.UtcNow >= session.TokenExpiresAtUtc && !string.IsNullOrWhiteSpace(session.RefreshToken) && authClient != null && configuration != null)
-            {
-                try
-                {
-                    var clientId = configuration["twitchClientId"];
-                    var clientSecret = configuration["twitchClientSecret"];
-                    if (!string.IsNullOrWhiteSpace(clientId) && !string.IsNullOrWhiteSpace(clientSecret))
-                    {
-                        var refreshed = await authClient.RefreshAuthTokenAsync(session.RefreshToken, clientSecret, clientId);
-                        if (!string.IsNullOrWhiteSpace(refreshed.AccessToken))
-                        {
-                            session.AccessToken = refreshed.AccessToken;
-                            if (!string.IsNullOrWhiteSpace(refreshed.RefreshToken))
-                            {
-                                session.RefreshToken = refreshed.RefreshToken;
-                            }
-                            session.TokenExpiresAtUtc = DateTime.UtcNow.AddSeconds(Math.Max(60, refreshed.ExpiresIn - 60));
-                        }
-                    }
-                }
-                catch (HttpRequestException httpEx) when (httpEx.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Unauthorized)
-                {
-                    logger.LogWarning(httpEx, "Viewer OAuth refresh token rejected for {UserId}; re-login required", key);
-                    _viewerSessions.TryRemove(key, out _);
-                    return new ViewerEmoteRefreshResult(false, true, false, 0, "Your Twitch emote session expired. Please log out and back in to re-sync your personal emotes.");
-                }
-                catch (Exception ex)
-                {
-                    logger.LogWarning(ex, "Could not refresh OAuth token for viewer {UserId}", key);
-                }
-            }
-
-            session.LastEmoteRefreshUtc = DateTime.UtcNow;
-            var userEmotes = await twitchService.GetUserAuthorizedEmotesAsync(session.AccessToken, key);
-
-            if (userEmotes.Count > 0)
-            {
-                var cacheKey = $"{ViewerEmoteCachePrefix}{key}";
-                memoryCache.Set(cacheKey, userEmotes, new MemoryCacheEntryOptions
-                {
-                    AbsoluteExpirationRelativeToNow = ViewerEmoteCacheDuration,
-                    Size = Math.Max(1, userEmotes.Count)
-                });
-                logger.LogInformation("Cached {Count} authorized Twitch emotes for viewer {UserId}", userEmotes.Count, key);
-                ViewerEmotesUpdated?.Invoke(key);
-                return new ViewerEmoteRefreshResult(true, false, false, userEmotes.Count, $"Refreshed {userEmotes.Count} Twitch emotes!");
-            }
-
-            return new ViewerEmoteRefreshResult(false, false, false, 0, "Could not load personal Twitch emotes right now. Showing global and follower emotes.");
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Could not refresh authorized Twitch emotes for viewer {UserId}; falling back to public/follower emotes", key);
-            return new ViewerEmoteRefreshResult(false, false, false, 0, "Could not refresh Twitch emotes right now. Showing global and follower emotes.");
-        }
-        finally
-        {
-            userLock.Release();
-        }
-    }
+    public Task<ViewerEmoteRefreshResult> RefreshViewerEmotesFromStoredTokenAsync(string userId, bool bypassRateLimit = false) =>
+        _viewerSessions.RefreshViewerEmotesFromStoredTokenAsync(userId, bypassRateLimit);
 
     public async Task<Dictionary<string, string>> GetEmotesForViewerAsync(string? userId)
     {
@@ -304,17 +174,10 @@ public class EmoteService(
         }
 
         var key = userId.Trim();
-        var cacheKey = $"{ViewerEmoteCachePrefix}{key}";
-        var hasCached = memoryCache.TryGetValue(cacheKey, out Dictionary<string, string>? viewerTwitchEmotes)
-            && viewerTwitchEmotes != null
-            && viewerTwitchEmotes.Count > 0;
-
-        // If the viewer has a stored OAuth session and either has no cached emotes yet (e.g. cache expired or just re-hydrated)
-        // or hasn't refreshed in 2+ hours, trigger a single throttled background refresh.
-        if (_viewerSessions.TryGetValue(key, out var session) &&
-            (!hasCached || (DateTime.UtcNow - session.LastEmoteRefreshUtc) >= PeriodicViewerEmoteRefreshInterval))
+        var hasCached = _viewerSessions.TryGetCachedViewerEmotes(key, out var viewerTwitchEmotes, out var shouldRefresh);
+        if (shouldRefresh)
         {
-            _ = Task.Run(() => RefreshViewerEmotesFromStoredTokenAsync(key, bypassRateLimit: false));
+            _ = Task.Run(() => _viewerSessions.RefreshViewerEmotesFromStoredTokenAsync(key, bypassRateLimit: false));
         }
 
         if (!hasCached || viewerTwitchEmotes == null)
@@ -340,45 +203,58 @@ public class EmoteService(
             return cached;
         }
 
-        var priorities = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        await _channelPriorityLock.WaitAsync();
         try
         {
-            var channelId = await twitchService.GetBroadcasterUserId();
-            var http = httpClientFactory.CreateClient("Emotes");
-            var bttvChannel = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var ffzChannel = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var sevenTvChannel = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-            var twitchChannelTask = twitchService.GetBroadcasterChannelEmoteNamesAsync();
-            await Task.WhenAll(
-                FetchBttvChannelAsync(http, bttvChannel, channelId),
-                FetchFfzChannelAsync(http, ffzChannel, channelId),
-                FetchSevenTvChannelAsync(http, sevenTvChannel, channelId),
-                twitchChannelTask);
-
-            // Tier 1: channel BTTV / FFZ / 7TV emotes
-            foreach (var k in bttvChannel.Keys) priorities[k] = 1;
-            foreach (var k in ffzChannel.Keys) priorities[k] = 1;
-            foreach (var k in sevenTvChannel.Keys) priorities[k] = 1;
-
-            // Tier 2: broadcaster's native Twitch channel emotes (always listed first)
-            foreach (var k in twitchChannelTask.Result)
+            if (memoryCache.TryGetValue(ChannelEmotePrioritiesCacheKey, out cached) && cached != null)
             {
-                priorities[k] = 2;
+                return cached;
             }
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Could not build channel emote priorities");
-        }
 
-        var ttl = priorities.Count > 0 ? TimeSpan.FromMinutes(30) : EmptyEmoteCacheDuration;
-        memoryCache.Set(ChannelEmotePrioritiesCacheKey, priorities, new MemoryCacheEntryOptions
+            var priorities = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var channelId = await twitchService.GetBroadcasterUserId();
+                var http = httpClientFactory.CreateClient("Emotes");
+                var bttvChannel = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var ffzChannel = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var sevenTvChannel = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+                var twitchChannelTask = twitchService.GetBroadcasterChannelEmoteNamesAsync();
+                await Task.WhenAll(
+                    FetchBttvChannelAsync(http, bttvChannel, channelId),
+                    FetchFfzChannelAsync(http, ffzChannel, channelId),
+                    FetchSevenTvChannelAsync(http, sevenTvChannel, channelId),
+                    twitchChannelTask);
+
+                // Tier 1: channel BTTV / FFZ / 7TV emotes
+                foreach (var k in bttvChannel.Keys) priorities[k] = 1;
+                foreach (var k in ffzChannel.Keys) priorities[k] = 1;
+                foreach (var k in sevenTvChannel.Keys) priorities[k] = 1;
+
+                // Tier 2: broadcaster's native Twitch channel emotes (always listed first)
+                foreach (var k in twitchChannelTask.Result)
+                {
+                    priorities[k] = 2;
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Could not build channel emote priorities");
+            }
+
+            var ttl = priorities.Count > 0 ? TimeSpan.FromMinutes(30) : EmptyEmoteCacheDuration;
+            memoryCache.Set(ChannelEmotePrioritiesCacheKey, priorities, new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = ttl,
+                Size = Math.Max(1, priorities.Count)
+            });
+            return priorities;
+        }
+        finally
         {
-            AbsoluteExpirationRelativeToNow = ttl,
-            Size = Math.Max(1, priorities.Count)
-        });
-        return priorities;
+            _channelPriorityLock.Release();
+        }
     }
 
     public async Task<string?> ResolveEmoteUrlForViewerAsync(string? userId, string emoteName)
@@ -419,32 +295,7 @@ public class EmoteService(
                 logger.LogWarning(ex, "Could not get broadcaster user ID for public emotes");
             }
 
-            var http = httpClientFactory.CreateClient("Emotes");
-            var bttvGlobal = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var bttvChannel = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var ffzGlobal = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var ffzChannel = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var sevenTvGlobal = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var sevenTvChannel = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var twitchPublic = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-            await Task.WhenAll(
-                FetchBttvGlobalAsync(http, bttvGlobal),
-                FetchBttvChannelAsync(http, bttvChannel, channelId),
-                FetchFfzGlobalAsync(http, ffzGlobal),
-                FetchFfzChannelAsync(http, ffzChannel, channelId),
-                FetchSevenTvGlobalAsync(http, sevenTvGlobal),
-                FetchSevenTvChannelAsync(http, sevenTvChannel, channelId),
-                FetchPublicTwitchEmotesAsync(twitchPublic));
-
-            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var dict in new[] { bttvGlobal, bttvChannel, ffzGlobal, ffzChannel, sevenTvGlobal, sevenTvChannel, twitchPublic })
-            {
-                foreach (var kvp in dict)
-                {
-                    result[kvp.Key] = kvp.Value;
-                }
-            }
+            var result = await FetchCombinedEmotesAsync(channelId, FetchPublicTwitchEmotesAsync);
 
             var ttl = result.Count > 0 ? TimeSpan.FromMinutes(30) : EmptyEmoteCacheDuration;
             memoryCache.Set(PublicEmoteCacheKey, result, new MemoryCacheEntryOptions
@@ -619,7 +470,12 @@ public class EmoteService(
         return null;
     }
 
-    private async Task<Dictionary<string, string>> FetchAllEmotesAsync(string? channelId)
+    private Task<Dictionary<string, string>> FetchAllEmotesAsync(string? channelId) =>
+        FetchCombinedEmotesAsync(channelId, FetchTwitchEmotesAsync);
+
+    private async Task<Dictionary<string, string>> FetchCombinedEmotesAsync(
+        string? channelId,
+        Func<Dictionary<string, string>, Task> fetchTwitchAsync)
     {
         var http = httpClientFactory.CreateClient("Emotes");
 
@@ -629,23 +485,19 @@ public class EmoteService(
         var ffzChannel = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var sevenTvGlobal = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var sevenTvChannel = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var twitchNative = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var twitchEmotes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        var tasks = new List<Task>
-        {
+        await Task.WhenAll(
             FetchBttvGlobalAsync(http, bttvGlobal),
             FetchBttvChannelAsync(http, bttvChannel, channelId),
             FetchFfzGlobalAsync(http, ffzGlobal),
             FetchFfzChannelAsync(http, ffzChannel, channelId),
             FetchSevenTvGlobalAsync(http, sevenTvGlobal),
             FetchSevenTvChannelAsync(http, sevenTvChannel, channelId),
-            FetchTwitchEmotesAsync(twitchNative)
-        };
-
-        await Task.WhenAll(tasks);
+            fetchTwitchAsync(twitchEmotes));
 
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var dict in new[] { bttvGlobal, bttvChannel, ffzGlobal, ffzChannel, sevenTvGlobal, sevenTvChannel, twitchNative })
+        foreach (var dict in new[] { bttvGlobal, bttvChannel, ffzGlobal, ffzChannel, sevenTvGlobal, sevenTvChannel, twitchEmotes })
         {
             foreach (var kvp in dict)
             {
