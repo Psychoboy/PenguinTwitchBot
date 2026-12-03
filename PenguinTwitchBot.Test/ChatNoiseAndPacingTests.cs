@@ -1,14 +1,21 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Moq;
+using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Commands;
+using PenguinTwitchBot.Bot.Commands.Actions;
 using PenguinTwitchBot.Bot.Commands.Fishing;
 using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Commands.Games.Parachute;
 using PenguinTwitchBot.Bot.Commands.Games.Plinko;
 using PenguinTwitchBot.Bot.Commands.TicketGames;
+using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Features;
+using PenguinTwitchBot.Database.Bot.Actions;
+using PenguinTwitchBot.Database.Bot.Models.Commands;
 using PenguinTwitchBot.Database.Bot.Models.Fishing;
 using PenguinTwitchBot.Services;
+using System.Collections.Concurrent;
 using Xunit;
 
 namespace PenguinTwitchBot.Test;
@@ -196,5 +203,84 @@ public class ChatNoiseAndPacingTests
         // DropGames disabled -> joining returns clean failure
         var dropJoin = await svc.JoinDropGameAsync("parachute", "u1", "angler", "Angler");
         Assert.False(dropJoin.Success);
+    }
+
+    [Fact]
+    public async Task ActionCommandHandler_DirectFishingCooldownOverridesActionCommandCooldown()
+    {
+        var commandId = Guid.NewGuid();
+        var actionCommand = new ActionCommand
+        {
+            Id = commandId,
+            CommandName = "cast",
+            Disabled = false,
+            UserCooldown = 300,
+            GlobalCooldown = 10,
+            SayCooldown = false
+        };
+
+        var action = new ActionType { Id = Guid.NewGuid(), Name = "Cast Action", Enabled = true };
+
+        var actionCommandService = new Mock<IActionCommandService>();
+        actionCommandService.Setup(s => s.GetByCommandNameAsync("cast")).ReturnsAsync(actionCommand);
+
+        var actionManagement = new Mock<IActionManagementService>();
+        actionManagement.Setup(s => s.GetActionsByCommandIdEnabledAsync(commandId)).ReturnsAsync([action]);
+
+        var actionService = new Mock<IAction>();
+        actionService.Setup(s => s.EnqueueAction(It.IsAny<ConcurrentDictionary<string, string>>(), action)).Returns(Task.CompletedTask);
+
+        var commandHandler = new Mock<ICommandHandler>();
+        commandHandler.Setup(c => c.CheckPermission(actionCommand, It.IsAny<CommandEventArgs>())).ReturnsAsync(true);
+        commandHandler.Setup(c => c.IsCoolDownExpired(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(false);
+
+        var chatNoise = new Mock<IChatNoiseSettingsService>();
+        chatNoise.Setup(c => c.GetFishingChatCommandNameAsync()).ReturnsAsync("cast");
+        chatNoise.Setup(c => c.GetSuppressCooldownChatMessagesAsync()).ReturnsAsync(true);
+
+        var fishingCooldown = new Mock<IFishingCooldownService>();
+        fishingCooldown.Setup(f => f.GetStatusAsync("u-1"))
+            .ReturnsAsync(new FishingCooldownStatus(false, 0, 30, true, null));
+
+        var services = new ServiceCollection();
+        services.AddSingleton(actionManagement.Object);
+        services.AddSingleton(actionService.Object);
+        services.AddSingleton(actionCommandService.Object);
+        await using var provider = services.BuildServiceProvider();
+
+        var handler = new ActionCommandHandler(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            commandHandler.Object,
+            Mock.Of<ILogger<ActionCommandHandler>>(),
+            fishingCooldown.Object,
+            chatNoise.Object);
+
+        var args = new CommandEventArgs
+        {
+            Command = "cast",
+            Name = "angler",
+            DisplayName = "Angler",
+            UserId = "u-1"
+        };
+
+        // Direct fishing cooldown (> 0) overrides the Action Command's own cooldowns
+        await handler.Handle(new RunCommandNotification { EventArgs = args }, CancellationToken.None);
+        actionService.Verify(s => s.EnqueueAction(It.IsAny<ConcurrentDictionary<string, string>>(), action), Times.Once);
+        commandHandler.Verify(c => c.IsCoolDownExpired(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        commandHandler.Verify(c => c.AddCoolDown(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>()), Times.Never);
+        commandHandler.Verify(c => c.AddGlobalCooldown(It.IsAny<string>(), It.IsAny<int>()), Times.Never);
+
+        // When direct fishing cooldown reports user is on cooldown, do not enqueue
+        fishingCooldown.Setup(f => f.GetStatusAsync("u-1"))
+            .ReturnsAsync(new FishingCooldownStatus(true, 18, 30, true, DateTime.UtcNow.AddSeconds(18)));
+        await handler.Handle(new RunCommandNotification { EventArgs = args }, CancellationToken.None);
+        actionService.Verify(s => s.EnqueueAction(It.IsAny<ConcurrentDictionary<string, string>>(), action), Times.Once);
+
+        // When direct fishing cooldown is 0, fall back to the Action Command's own cooldown check
+        fishingCooldown.Setup(f => f.GetStatusAsync("u-1"))
+            .ReturnsAsync(new FishingCooldownStatus(false, 0, 0, false, null));
+        await handler.Handle(new RunCommandNotification { EventArgs = args }, CancellationToken.None);
+        commandHandler.Verify(c => c.IsCoolDownExpired("angler", "cast"), Times.Once);
+        actionService.Verify(s => s.EnqueueAction(It.IsAny<ConcurrentDictionary<string, string>>(), action), Times.Once);
     }
 }

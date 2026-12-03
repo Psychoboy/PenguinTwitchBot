@@ -14,12 +14,15 @@
 
 <MudContainer Class="pa-6" MaxWidth="MaxWidth.False">
     <MudStack Spacing="4">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-            <MudIcon Icon="@Icons.Material.Filled.SportsEsports" Color="Color.Primary" Size="Size.Large" />
-            <div>
-                <MudText Typo="Typo.h4">Games</MudText>
-                <MudText Typo="Typo.body2" Color="Color.Secondary">Manage overlay games, chat games, and stream chat pacing.</MudText>
-            </div>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                <MudIcon Icon="@Icons.Material.Filled.SportsEsports" Color="Color.Primary" Size="Size.Large" />
+                <div>
+                    <MudText Typo="Typo.h4">Games</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">Manage overlay games, chat games, and stream chat pacing.</MudText>
+                </div>
+            </MudStack>
+            <HelpButton Topic="games-hub" />
         </MudStack>
 
         <MudPaper Outlined="true" Class="pa-4">

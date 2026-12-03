@@ -448,6 +448,13 @@ public class HelpContentService(IWebHostEnvironment environment) : IHelpContentS
                 ("Triggers & Sub-Actions", Icons.Material.Filled.Bolt, "drop-games/subactions.md")
             ]
         ),
+        ["games-hub"] = (
+            "Games & Chat Pacing Guide",
+            Icons.Material.Filled.SportsEsports,
+            [
+                ("Overview & Pacing", Icons.Material.Filled.Tune, "games-hub/overview.md")
+            ]
+        ),
         ["parachute-game"] = (
             "Parachute Drop Guide",
             Icons.Material.Filled.Paragliding,

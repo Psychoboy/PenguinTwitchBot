@@ -352,8 +352,6 @@ public sealed class ViewerGameActionService(
             else
             {
                 acquiredSplitCooldown = true;
-                await commandHandler.AddCoolDown(username, fishingCommandName, cdStatus.ActiveCooldownSeconds);
-                appliedActionUserCooldown = true;
             }
         }
 
