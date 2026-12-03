@@ -15,14 +15,20 @@ namespace PenguinTwitchBot.Bot.Services.Chat
             "#BA55D3", "#20B2AA", "#F4A460", "#4169E1", "#FF1493",
         ];
 
-        private readonly ConcurrentDictionary<string, string> _assigned = new();
+        private readonly ConcurrentDictionary<string, string> _assigned = new(StringComparer.OrdinalIgnoreCase);
         private long _nextIndex;
 
         /// <inheritdoc />
         public string GetOrAssignColor(string userId, string? twitchColor)
         {
             if (!string.IsNullOrWhiteSpace(twitchColor))
+            {
+                if (!string.IsNullOrWhiteSpace(userId))
+                {
+                    _assigned[userId] = twitchColor;
+                }
                 return twitchColor;
+            }
 
             return _assigned.GetOrAdd(userId, _ =>
             {
