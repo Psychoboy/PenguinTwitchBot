@@ -95,7 +95,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             }
 
             // Enforce shared normal/tournament fishing cooldown on single-attempt chat casts
-            // (Channel Point redemptions and multi-attempt casts like Fish 5x always bypass chat cooldown).
+            // (Channel Point redemptions and multi-attempt casts always bypass chat cooldown).
             var isChannelPointRedemption =
                 variables.ContainsKey("RewardTitle") ||
                 variables.ContainsKey("reward_title") ||
@@ -112,7 +112,10 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                         (_chatNoiseSettingsService == null || !await _chatNoiseSettingsService.GetSuppressCooldownChatMessagesAsync()))
                     {
                         var displayName = variables.TryGetValue("displayname", out var dn) && !string.IsNullOrWhiteSpace(dn) ? dn : username;
-                        await _serviceBackbone.SendChatMessage(displayName, $"!fish is still on cooldown ({cooldownStatus.RemainingSeconds}s remaining).");
+                        var cmdName = variables.TryGetValue(ActionExecutionVariableKeys.CooldownCommandName, out var cn) && !string.IsNullOrWhiteSpace(cn)
+                            ? cn.TrimStart('!')
+                            : (_chatNoiseSettingsService != null ? await _chatNoiseSettingsService.GetFishingChatCommandNameAsync() : "fish");
+                        await _serviceBackbone.SendChatMessage(displayName, $"!{cmdName} is still on cooldown ({cooldownStatus.RemainingSeconds}s remaining).");
                     }
 
                     return SubActionResult.Completed();

@@ -267,11 +267,6 @@ namespace PenguinTwitchBot.Bot.Commands
         {
             if (!await IsCoolDownExpired(user, command))
             {
-                if (chatNoiseSettings != null && await chatNoiseSettings.GetSuppressCooldownChatMessagesAsync())
-                {
-                    return false;
-                }
-
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var serviceBackbone = scope.ServiceProvider.GetRequiredService<Core.IServiceBackbone>();
 

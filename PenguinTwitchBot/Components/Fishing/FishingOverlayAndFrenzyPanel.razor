@@ -127,8 +127,8 @@
                 <MudItem xs="12" sm="4">
                     <MudNumericField T="int"
                                      @bind-Value="Settings.NormalCooldownSeconds"
-                                     Label="Normal Fishing Cooldown (sec)"
-                                     HelperText="Outside tournaments (0 = use !fish command cooldown). Shared across chat & web."
+                                     Label="Normal Cooldown (sec)"
+                                     HelperText="Outside tournaments (0 = use linked command cooldown)."
                                      Min="0"
                                      Max="3600"
                                      Variant="Variant.Outlined"
@@ -137,8 +137,8 @@
                 <MudItem xs="12" sm="4">
                     <MudNumericField T="int"
                                      @bind-Value="Settings.TournamentCooldownSeconds"
-                                     Label="Tournament Fishing Cooldown (sec)"
-                                     HelperText="During active tournaments (0 = use !fish command cooldown). Fish 5x always bypasses."
+                                     Label="Tournament Cooldown (sec)"
+                                     HelperText="During active tournaments (0 = use linked command cooldown). Multi-casts and channel points bypass."
                                      Min="0"
                                      Max="3600"
                                      Variant="Variant.Outlined"
@@ -148,14 +148,14 @@
                     <MudSwitch T="bool"
                                @bind-Value="Settings.AnnounceCooldownInChat"
                                Color="Color.Info"
-                               Label="Announce Fishing Cooldown in Chat" />
+                               Label="Announce Cooldown in Chat" />
                 </MudItem>
                 <MudItem xs="12" sm="4">
                     <MudTextField T="string"
                                   Value="@_fishingChatCommandName"
                                   ValueChanged="OnFishingChatCommandNameChanged"
-                                  Label="Linked Fishing Chat Command"
-                                  HelperText="Action command name whose cooldown is shared with the web Cast Line button (default: fish)"
+                                  Label="Linked Fishing Command"
+                                  HelperText="Action command name shared with the web Cast Line button."
                                   Variant="Variant.Outlined"
                                   Margin="Margin.Dense"
                                   Adornment="Adornment.Start"

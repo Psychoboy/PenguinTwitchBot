@@ -53,6 +53,7 @@ namespace PenguinTwitchBot.Bot.Commands.Moderation
 
         private async Task HandleChatModeAsync(CommandEventArgs e)
         {
+            var invoked = string.IsNullOrWhiteSpace(e.Command) ? "chatmode" : e.Command.TrimStart('!');
             var arg = e.Args.FirstOrDefault()?.Trim();
             if (string.IsNullOrWhiteSpace(arg))
             {
@@ -60,7 +61,7 @@ namespace PenguinTwitchBot.Bot.Commands.Moderation
                 var gapInfo = status.Mode == StreamChatPacingMode.Normal
                     ? $" (global gap: {status.GlobalGapSeconds}s, next allowed in {status.RemainingGapSeconds}s)"
                     : string.Empty;
-                await ServiceBackbone.ResponseWithMessage(e, $"Stream Chat Mode is currently {status.Mode}{gapInfo}. Usage: !chatmode quiet | normal | blitz");
+                await ServiceBackbone.ResponseWithMessage(e, $"Stream Chat Mode is currently {status.Mode}{gapInfo}. Usage: !{invoked} quiet | normal | blitz");
                 return;
             }
 
@@ -70,7 +71,7 @@ namespace PenguinTwitchBot.Bot.Commands.Moderation
                 return;
             }
 
-            await ServiceBackbone.ResponseWithMessage(e, "Unknown mode. Use: !chatmode quiet | normal | blitz");
+            await ServiceBackbone.ResponseWithMessage(e, $"Unknown mode. Use: !{invoked} quiet | normal | blitz");
         }
 
         private async Task SetModeAndReplyAsync(CommandEventArgs e, StreamChatPacingMode mode)

@@ -75,12 +75,16 @@
                                Color="Color.Success"
                                Size="Size.Small"
                                StartIcon="@Icons.Material.Filled.Phishing"
-                               Disabled="@(isCasting || castCooldownRemaining > 0)"
+                               Disabled="@(!fishingCanCast || isCasting || castCooldownRemaining > 0)"
                                OnClick="CastLineAsync">
                         @if (isCasting)
                         {
                             <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-1" />
                             <span>Casting...</span>
+                        }
+                        else if (!fishingCanCast)
+                        {
+                            <span>Stream Offline</span>
                         }
                         else if (castCooldownRemaining > 0)
                         {
@@ -122,6 +126,7 @@
 
     private bool isAuthenticated;
     private bool fishingEnabled = true;
+    private bool fishingCanCast = true;
     private string? userId;
     private string? username;
     private int userGold;
@@ -165,9 +170,11 @@
             var settingsTask = FishingService.GetSettings();
             var equippedTask = InventoryService.GetUserEquippedItems(userId);
             var cooldownTask = ViewerGameActionService.GetEffectiveFishingCooldownStatusAsync(userId, username);
-            await Task.WhenAll(goldTask, settingsTask, equippedTask, cooldownTask);
+            var availabilityTask = ViewerGameActionService.GetFishingAvailabilityAsync();
+            await Task.WhenAll(goldTask, settingsTask, equippedTask, cooldownTask, availabilityTask);
 
             fishingEnabled = settingsTask.Result?.Enabled == true;
+            fishingCanCast = availabilityTask.Result.CanCast;
             castCooldownRemaining = cooldownTask.Result.RemainingSeconds;
             userGold = goldTask.Result?.TotalGold ?? 0;
             var multiplier = settingsTask.Result?.RepairCostMultiplier ?? 0.0;

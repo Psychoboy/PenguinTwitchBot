@@ -14,7 +14,7 @@
                 <div>
                     <MudText Typo="@(Compact ? Typo.h6 : Typo.h5)">@(string.IsNullOrWhiteSpace(Title) ? "Live Stream Games" : Title)</MudText>
                     <MudText Typo="Typo.caption" Color="Color.Secondary">
-                        Play without flooding Twitch chat. Shares the same cooldowns &amp; entry limits as chat commands.
+                        Play active stream games right here.
                     </MudText>
                 </div>
             </MudStack>
@@ -78,12 +78,16 @@
                                     <MudButton Variant="Variant.Filled"
                                                Color="Color.Success"
                                                StartIcon="@Icons.Material.Filled.Phishing"
-                                               Disabled="@(!isAuthenticated || isCasting || fishingCooldownRemaining > 0)"
+                                               Disabled="@(!isAuthenticated || !snapshot.FishingCanCast || isCasting || fishingCooldownRemaining > 0)"
                                                OnClick="CastLineAsync">
                                         @if (isCasting)
                                         {
                                             <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
                                             <span>Casting...</span>
+                                        }
+                                        else if (!snapshot.FishingCanCast)
+                                        {
+                                            <span>Offline / Disabled</span>
                                         }
                                         else if (fishingCooldownRemaining > 0)
                                         {
@@ -98,7 +102,11 @@
                                     <MudButton Href="/fishing/inventory" Variant="Variant.Text" Size="Size.Small">Inventory</MudButton>
                                 </MudStack>
 
-                                @if (!string.IsNullOrWhiteSpace(lastFishMessage))
+                                @if (!snapshot.FishingCanCast && !string.IsNullOrWhiteSpace(snapshot.FishingUnavailableReason))
+                                {
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@snapshot.FishingUnavailableReason</MudText>
+                                }
+                                else if (!string.IsNullOrWhiteSpace(lastFishMessage))
                                 {
                                     <MudText Typo="Typo.caption" Color="Color.Secondary">@lastFishMessage</MudText>
                                 }
@@ -315,7 +323,7 @@
             @if (snapshot.ActiveDropGames.Count == 0 && snapshot.ActiveRaffles.Count == 0 && snapshot.Starship == null)
             {
                 <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    No timed minigames, raffles, or Starship events are open right now. This panel updates automatically when one starts.
+                    No timed games open right now. This updates automatically.
                 </MudText>
             }
         }

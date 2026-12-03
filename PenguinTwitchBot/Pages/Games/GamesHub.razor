@@ -30,7 +30,7 @@
                         <div>
                             <MudText Typo="Typo.h6">Chat Noise &amp; Game Pacing</MudText>
                             <MudText Typo="Typo.body2" Color="Color.Secondary">
-                                Control how often automated games run and reduce bot chat replies. Mod commands: <code>!chatmode</code>, <code>!quietmode</code>, <code>!blitzmode</code>
+                                Control automated game pacing and bot chat replies.
                             </MudText>
                         </div>
                     </MudStack>
@@ -71,9 +71,10 @@
                     <MudItem xs="12" sm="4" md="3">
                         <MudSwitch T="bool"
                                    Color="Color.Primary"
-                                   Label="Suppress Cooldown Chat Replies"
+                                   Label="Suppress Built-in / Game Cooldown Replies"
                                    Value="_suppressCooldownReplies"
                                    ValueChanged="SetSuppressCooldownAsync" />
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Action commands still use their own Say Cooldown setting.</MudText>
                     </MudItem>
                     <MudItem xs="12" sm="4" md="3">
                         <MudSwitch T="bool"
