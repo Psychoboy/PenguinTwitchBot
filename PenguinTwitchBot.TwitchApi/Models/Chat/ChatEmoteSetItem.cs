@@ -6,4 +6,5 @@ namespace PenguinTwitchBot.TwitchApi.Models.Chat;
 public sealed record ChatEmoteSetItem(
     string Id,
     string Name,
-    string ImageUrl1x);
+    string ImageUrl1x,
+    string? EmoteType = null);

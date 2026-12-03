@@ -1,6 +1,8 @@
 @using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Web
 @using PenguinTwitchBot.Services
 @inject IViewerGameActionService ViewerGameActionService
+@inject IEmoteService EmoteService
 @inject ISnackbar Snackbar
 @implements IDisposable
 
@@ -21,6 +23,16 @@
                 {
                     <MudButton Href="/play" Variant="Variant.Text" Size="Size.Small" EndIcon="@Icons.Material.Filled.OpenInNew">
                         Open Full Page
+                    </MudButton>
+                }
+                @if (isAuthenticated)
+                {
+                    <MudButton Variant="Variant.Text"
+                               Size="Size.Small"
+                               StartIcon="@Icons.Material.Filled.EmojiEmotions"
+                               Disabled="@isRefreshingEmotes"
+                               OnClick="ManualRefreshEmotesAsync">
+                        @(isRefreshingEmotes ? "Syncing..." : "Sync Emotes")
                     </MudButton>
                 }
                 <MudIconButton Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" OnClick="RefreshAsync" aria-label="Refresh" />
@@ -157,8 +169,12 @@
                                                        Style="justify-content: space-between;"
                                                        Disabled="@(!isAuthenticated || isBusy)"
                                                        OnClick="@(() => VoteStarshipAsync(choice.ChoiceId, confirmRisk: false))">
-                                                <span>
+                                                <span style="text-align: left;">
                                                     <b>[@choice.ChoiceId]</b> @choice.Label @(choice.IsRisky ? "⚠️" : "")
+                                                    @if (!string.IsNullOrWhiteSpace(choice.Hint))
+                                                    {
+                                                        <span class="mud-text-secondary" style="display:block; font-size:0.75rem; font-weight:normal;">@choice.Hint</span>
+                                                    }
                                                 </span>
                                                 <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@choice.VoteCount</MudChip>
                                             </MudButton>
@@ -190,21 +206,69 @@
                                             OPEN • @(game.RemainingSeconds)s
                                         </MudChip>
                                     </MudStack>
+                                    @if (!string.IsNullOrWhiteSpace(game.ContextSummary))
+                                    {
+                                        <MudAlert Severity="Severity.Info" Dense="true" NoIcon="true" Class="py-1 px-2">
+                                            <MudText Typo="Typo.caption">@game.ContextSummary</MudText>
+                                        </MudAlert>
+                                    }
                                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                        @if (game.SupportsEmoteInput || game.SupportsPowerInput)
+                                        @if (game.SupportsEmoteInput)
+                                        {
+                                            <MudAutocomplete T="string"
+                                                             Margin="Margin.Dense"
+                                                             Variant="Variant.Outlined"
+                                                             Placeholder="Search emote (optional)"
+                                                             Clearable="true"
+                                                             CoerceText="true"
+                                                             CoerceValue="true"
+                                                             ResetValueOnEmptyText="true"
+                                                             DebounceInterval="100"
+                                                             MaxItems="100"
+                                                             MaxHeight="320"
+                                                             Value="@GetGameInput(game.GameType)"
+                                                             ValueChanged="@(v => gameInputs[game.GameType] = v ?? string.Empty)"
+                                                             SearchFunc="SearchEmotesAsync"
+                                                             OnKeyDown="@(e => HandleGameInputKeyDownAsync(e, game.GameType))">
+                                                <ItemTemplate Context="emoteName">
+                                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                                        @if (availableEmotes.TryGetValue(emoteName, out var emoteImg) && !string.IsNullOrWhiteSpace(emoteImg))
+                                                        {
+                                                            <img src="@emoteImg" alt="@emoteName" style="width:20px;height:20px;object-fit:contain;" />
+                                                        }
+                                                        <MudText Typo="Typo.body2">@emoteName</MudText>
+                                                    </MudStack>
+                                                </ItemTemplate>
+                                            </MudAutocomplete>
+                                        }
+                                        else if (game.SupportsPowerInput)
                                         {
                                             <MudTextField T="string"
                                                           Margin="Margin.Dense"
                                                           Variant="Variant.Outlined"
-                                                          Placeholder="@(game.SupportsPowerInput ? "Power 1-100 (optional)" : "Emote (optional)")"
+                                                          Immediate="true"
+                                                          Clearable="true"
+                                                          Placeholder="Power 1-100 (optional)"
                                                           Value="@GetGameInput(game.GameType)"
-                                                          ValueChanged="@(v => gameInputs[game.GameType] = v)" />
+                                                          ValueChanged="@(v => gameInputs[game.GameType] = v ?? string.Empty)"
+                                                          OnKeyDown="@(e => HandleGameInputKeyDownAsync(e, game.GameType))" />
                                         }
                                         <MudButton Variant="Variant.Filled"
-                                                   Color="Color.Primary"
-                                                   Disabled="@(!isAuthenticated || isBusy)"
+                                                   Color="@(game.CanEnter ? Color.Primary : Color.Success)"
+                                                   Disabled="@(!isAuthenticated || isBusy || !game.CanEnter)"
                                                    OnClick="@(() => JoinDropGameAsync(game.GameType))">
-                                            Join (@game.CommandHint)
+                                            @if (!game.CanEnter)
+                                            {
+                                                @(game.MaxEntriesPerUser == 1 ? "Joined" : $"Done ({game.UserEntries}/{game.MaxEntriesPerUser})")
+                                            }
+                                            else if (game.MaxEntriesPerUser > 1)
+                                            {
+                                                @($"Join ({game.UserEntries}/{game.MaxEntriesPerUser})")
+                                            }
+                                            else
+                                            {
+                                                @($"Join ({game.CommandHint})")
+                                            }
                                         </MudButton>
                                     </MudStack>
                                     <MudText Typo="Typo.caption" Color="Color.Secondary">@game.TotalEntries entries so far</MudText>
@@ -271,17 +335,120 @@
     private string? username;
     private bool isCasting;
     private bool isBusy;
+    private bool isRefreshingEmotes;
     private int fishingCooldownRemaining;
     private string? lastFishMessage;
     private readonly Dictionary<string, string> gameInputs = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> availableEmotes = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, int> channelEmotePriorities = new(StringComparer.OrdinalIgnoreCase);
     private System.Threading.Timer? pollTimer;
     private int isPolling;
 
     protected override async Task OnInitializedAsync()
     {
         await ResolveUserAsync();
+        EmoteService.ViewerEmotesUpdated += HandleViewerEmotesUpdated;
+        await LoadEmotesAsync();
         await RefreshAsync();
         pollTimer = new System.Threading.Timer(_ => _ = PollAsync(), null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+    }
+
+    private void HandleViewerEmotesUpdated(string updatedUserId)
+    {
+        if (!string.IsNullOrWhiteSpace(userId) && string.Equals(userId, updatedUserId, StringComparison.OrdinalIgnoreCase))
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await LoadEmotesAsync();
+                StateHasChanged();
+            });
+        }
+    }
+
+    private async Task ManualRefreshEmotesAsync()
+    {
+        if (string.IsNullOrWhiteSpace(userId) || isRefreshingEmotes) return;
+        isRefreshingEmotes = true;
+        try
+        {
+            var result = await EmoteService.RefreshViewerEmotesFromStoredTokenAsync(userId, bypassRateLimit: false);
+            await LoadEmotesAsync();
+            Snackbar.Add(result.Message, result.Success ? Severity.Success : Severity.Info);
+        }
+        finally
+        {
+            isRefreshingEmotes = false;
+        }
+    }
+
+    private async Task LoadEmotesAsync()
+    {
+        try
+        {
+            var emotesTask = EmoteService.GetEmotesForViewerAsync(userId);
+            var prioritiesTask = EmoteService.GetChannelEmotePrioritiesAsync();
+            await Task.WhenAll(emotesTask, prioritiesTask);
+
+            var emotes = emotesTask.Result;
+            channelEmotePriorities = prioritiesTask.Result ?? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            if (emotes != null)
+            {
+                availableEmotes = new Dictionary<string, string>(emotes, StringComparer.OrdinalIgnoreCase);
+
+                // Clear any remembered emote if the viewer no longer has access to it
+                foreach (var key in gameInputs.Keys.ToList())
+                {
+                    if (IsEmoteGame(key) &&
+                        !string.IsNullOrWhiteSpace(gameInputs[key]) &&
+                        !availableEmotes.ContainsKey(gameInputs[key].Trim()))
+                    {
+                        gameInputs[key] = string.Empty;
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Keep empty emote map if cache is unavailable
+        }
+    }
+
+    private Task<IEnumerable<string>> SearchEmotesAsync(string value, CancellationToken ct)
+    {
+        if (availableEmotes.Count == 0)
+        {
+            return Task.FromResult<IEnumerable<string>>([]);
+        }
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return Task.FromResult<IEnumerable<string>>(availableEmotes.Keys
+                .OrderByDescending(k => channelEmotePriorities.GetValueOrDefault(k, 0))
+                .ThenBy(k => k, StringComparer.OrdinalIgnoreCase)
+                .Take(100));
+        }
+
+        var term = value.Trim();
+        var matches = availableEmotes.Keys
+            .Where(k => k.Contains(term, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(k => channelEmotePriorities.GetValueOrDefault(k, 0))
+            .ThenByDescending(k => k.StartsWith(term, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(k => k, StringComparer.OrdinalIgnoreCase)
+            .Take(100);
+
+        return Task.FromResult<IEnumerable<string>>(matches);
+    }
+
+    private async Task HandleGameInputKeyDownAsync(KeyboardEventArgs e, string gameType)
+    {
+        if (e.Key == "Enter")
+        {
+            var game = snapshot?.ActiveDropGames.FirstOrDefault(g => string.Equals(g.GameType, gameType, StringComparison.OrdinalIgnoreCase));
+            if (game is { CanEnter: true })
+            {
+                await JoinDropGameAsync(gameType);
+            }
+        }
     }
 
     private async Task ResolveUserAsync()
@@ -316,6 +483,12 @@
         fishingCooldownRemaining = snapshot.FishingCooldown?.RemainingSeconds ?? 0;
     }
 
+    private static bool IsEmoteGame(string gameType) =>
+        gameType.Equals("parachute", StringComparison.OrdinalIgnoreCase)
+        || gameType.Equals("plinko", StringComparison.OrdinalIgnoreCase)
+        || gameType.Equals("balloon", StringComparison.OrdinalIgnoreCase)
+        || gameType.Equals("racing", StringComparison.OrdinalIgnoreCase);
+
     private string GetGameInput(string gameType) =>
         gameInputs.TryGetValue(gameType, out var value) ? value : string.Empty;
 
@@ -343,7 +516,16 @@
         isBusy = true;
         try
         {
-            var result = await ViewerGameActionService.JoinDropGameAsync(gameType, userId, username, username, GetGameInput(gameType));
+            var currentInput = GetGameInput(gameType);
+            var result = await ViewerGameActionService.JoinDropGameAsync(gameType, userId, username, username, currentInput);
+            if (result.Success)
+            {
+                // Keep valid emotes remembered across rounds; only clear power inputs or inaccessible emotes
+                if (!IsEmoteGame(gameType) || (!string.IsNullOrWhiteSpace(currentInput) && !availableEmotes.ContainsKey(currentInput.Trim())))
+                {
+                    gameInputs[gameType] = string.Empty;
+                }
+            }
             Snackbar.Add(result.Message, result.Success ? Severity.Success : Severity.Info);
             await RefreshAsync();
         }
@@ -403,6 +585,7 @@
 
     public void Dispose()
     {
+        EmoteService.ViewerEmotesUpdated -= HandleViewerEmotesUpdated;
         pollTimer?.Dispose();
     }
 }

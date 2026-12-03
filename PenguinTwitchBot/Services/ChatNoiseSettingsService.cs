@@ -40,6 +40,9 @@ public interface IChatNoiseSettingsService
 
     Task<bool> GetQuietModeBlocksAutoGamesAsync();
     Task SetQuietModeBlocksAutoGamesAsync(bool value);
+
+    Task<string> GetFishingChatCommandNameAsync() => Task.FromResult("fish");
+    Task SetFishingChatCommandNameAsync(string commandName) => Task.CompletedTask;
 }
 
 public class ChatNoiseSettingsService(IServiceScopeFactory scopeFactory) : IChatNoiseSettingsService
@@ -49,12 +52,14 @@ public class ChatNoiseSettingsService(IServiceScopeFactory scopeFactory) : IChat
     private const string KeyPacingMode = "ChatNoise.GamePacingMode";
     private const string KeyGlobalMinigameGapSeconds = "ChatNoise.GlobalMinigameGapSeconds";
     private const string KeyQuietBlocksAutoGames = "ChatNoise.QuietModeBlocksAutoGames";
+    private const string KeyFishingChatCommandName = "ChatNoise.FishingChatCommandName";
 
     private const int DefaultGlobalGapSeconds = 480;
     private const int MaxSaveRetries = 5;
 
     private readonly SemaphoreSlim _loadLock = new(1, 1);
     private volatile ChatNoiseSettingsSnapshot? _cached;
+    private volatile string? _cachedFishingCommandName;
 
     public event Action? SettingsChanged;
 
@@ -171,6 +176,36 @@ public class ChatNoiseSettingsService(IServiceScopeFactory scopeFactory) : IChat
     {
         await SetIntSettingAsync(KeyQuietBlocksAutoGames, value ? 1 : 0);
         UpdateCache(s => s with { QuietModeBlocksAutoGames = value });
+    }
+
+    public async Task<string> GetFishingChatCommandNameAsync()
+    {
+        var cached = _cachedFishingCommandName;
+        if (!string.IsNullOrWhiteSpace(cached))
+        {
+            return cached;
+        }
+
+        using var scope = scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var setting = (await db.Settings.GetAsync(x => x.Name == KeyFishingChatCommandName)).FirstOrDefault();
+        var normalized = NormalizeCommandName(setting?.StringSetting);
+        _cachedFishingCommandName = normalized;
+        return normalized;
+    }
+
+    public async Task SetFishingChatCommandNameAsync(string commandName)
+    {
+        var normalized = NormalizeCommandName(commandName);
+        await SetStringSettingAsync(KeyFishingChatCommandName, normalized);
+        _cachedFishingCommandName = normalized;
+        SettingsChanged?.Invoke();
+    }
+
+    private static string NormalizeCommandName(string? raw)
+    {
+        var cleaned = (raw ?? string.Empty).Trim().TrimStart('!');
+        return string.IsNullOrWhiteSpace(cleaned) ? "fish" : cleaned;
     }
 
     private void UpdateCache(Func<ChatNoiseSettingsSnapshot, ChatNoiseSettingsSnapshot> updater)

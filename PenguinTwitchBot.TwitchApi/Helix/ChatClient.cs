@@ -44,4 +44,9 @@ public sealed class ChatClient(ILogger<ChatClient> logger, IChatTransport transp
     {
         return ExecuteWithRetryAsync(() => transport.GetChannelEmotesAsync(clientId, accessToken, broadcasterId), "fetch channel emotes");
     }
+
+    public Task<IReadOnlyList<ChatEmoteSetItem>> GetUserEmotesAsync(string clientId, string userAccessToken, string userId, string? broadcasterId = null)
+    {
+        return ExecuteWithRetryAsync(() => transport.GetUserEmotesAsync(clientId, userAccessToken, userId, broadcasterId), "fetch user emotes");
+    }
 }

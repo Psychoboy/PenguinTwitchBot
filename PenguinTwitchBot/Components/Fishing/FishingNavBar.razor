@@ -164,7 +164,7 @@
             var goldTask = FishingService.GetUserGold(userId);
             var settingsTask = FishingService.GetSettings();
             var equippedTask = InventoryService.GetUserEquippedItems(userId);
-            var cooldownTask = FishingCooldownService.GetStatusAsync(userId);
+            var cooldownTask = ViewerGameActionService.GetEffectiveFishingCooldownStatusAsync(userId, username);
             await Task.WhenAll(goldTask, settingsTask, equippedTask, cooldownTask);
 
             fishingEnabled = settingsTask.Result?.Enabled == true;

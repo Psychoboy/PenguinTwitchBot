@@ -81,6 +81,9 @@ namespace PenguinTwitchBot.Bot.TwitchServices
         /// Combines global and channel-specific emotes; channel emotes override globals.
         /// </summary>
         Task<Dictionary<string, string>> GetChatEmotesAsync();
+        Task<Dictionary<string, string>> GetPublicChatEmotesAsync() => Task.FromResult(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+        Task<Dictionary<string, string>> GetUserAuthorizedEmotesAsync(string userAccessToken, string userId) => Task.FromResult(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+        Task<HashSet<string>> GetBroadcasterChannelEmoteNamesAsync() => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         Task<string?> GetBroadcasterProfileImageUrl();
         Task<List<TwitchModels.StreamTeamMember>> GetStreamTeamMembersAsync();
     }

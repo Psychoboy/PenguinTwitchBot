@@ -389,5 +389,137 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             }
             return result;
         }
+
+        public async Task<Dictionary<string, string>> GetPublicChatEmotesAsync()
+        {
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                await ValidateAndRefreshToken();
+
+                try
+                {
+                    var globalEmotes = await _chatClient.GetGlobalEmotesAsync(
+                        _configuration["twitchClientId"]!,
+                        _accessToken);
+                    foreach (var emote in globalEmotes)
+                    {
+                        var url = !string.IsNullOrEmpty(emote.Id)
+                            ? $"https://static-cdn.jtvnw.net/emoticons/v2/{emote.Id}/default/dark/2.0"
+                            : (!string.IsNullOrEmpty(emote.ImageUrl1x) ? emote.ImageUrl1x : string.Empty);
+                        if (!string.IsNullOrEmpty(url))
+                        {
+                            result[emote.Name] = url;
+                        }
+                    }
+                }
+                catch (Exception gEx)
+                {
+                    _logger.LogWarning(gEx, "Failed to fetch global chat emotes");
+                }
+
+                var broadcasterId = await GetBroadcasterUserId();
+                if (!string.IsNullOrEmpty(broadcasterId))
+                {
+                    try
+                    {
+                        var channelEmotes = await _chatClient.GetChannelEmotesAsync(
+                            _configuration["twitchClientId"]!,
+                            _accessToken,
+                            broadcasterId);
+                        foreach (var emote in channelEmotes)
+                        {
+                            // Include only follower emotes in the public/fallback set (exclude paid sub/bits emotes)
+                            if (!string.Equals(emote.EmoteType, "follower", StringComparison.OrdinalIgnoreCase))
+                            {
+                                continue;
+                            }
+
+                            var url = !string.IsNullOrEmpty(emote.Id)
+                                ? $"https://static-cdn.jtvnw.net/emoticons/v2/{emote.Id}/default/dark/2.0"
+                                : (!string.IsNullOrEmpty(emote.ImageUrl1x) ? emote.ImageUrl1x : string.Empty);
+                            if (!string.IsNullOrEmpty(url))
+                            {
+                                result[emote.Name] = url;
+                            }
+                        }
+                    }
+                    catch (Exception cEx)
+                    {
+                        _logger.LogWarning(cEx, "Failed to fetch follower channel emotes for broadcaster {BroadcasterId}", broadcasterId);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to fetch public chat emotes");
+            }
+            return result;
+        }
+
+        public async Task<Dictionary<string, string>> GetUserAuthorizedEmotesAsync(string userAccessToken, string userId)
+        {
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (string.IsNullOrWhiteSpace(userAccessToken) || string.IsNullOrWhiteSpace(userId))
+            {
+                return result;
+            }
+
+            try
+            {
+                var broadcasterId = await GetBroadcasterUserId();
+                var userEmotes = await _chatClient.GetUserEmotesAsync(
+                    _configuration["twitchClientId"]!,
+                    userAccessToken,
+                    userId,
+                    broadcasterId);
+
+                foreach (var emote in userEmotes)
+                {
+                    var url = !string.IsNullOrEmpty(emote.Id)
+                        ? $"https://static-cdn.jtvnw.net/emoticons/v2/{emote.Id}/default/dark/2.0"
+                        : (!string.IsNullOrEmpty(emote.ImageUrl1x) ? emote.ImageUrl1x : string.Empty);
+                    if (!string.IsNullOrEmpty(url))
+                    {
+                        result[emote.Name] = url;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to fetch authorized Twitch emotes for user {UserId}", userId);
+            }
+
+            return result;
+        }
+
+        public async Task<HashSet<string>> GetBroadcasterChannelEmoteNamesAsync()
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                await ValidateAndRefreshToken();
+                var broadcasterId = await GetBroadcasterUserId();
+                if (!string.IsNullOrEmpty(broadcasterId))
+                {
+                    var channelEmotes = await _chatClient.GetChannelEmotesAsync(
+                        _configuration["twitchClientId"]!,
+                        _accessToken,
+                        broadcasterId);
+                    foreach (var emote in channelEmotes)
+                    {
+                        if (!string.IsNullOrWhiteSpace(emote.Name))
+                        {
+                            names.Add(emote.Name);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to fetch broadcaster channel emote names");
+            }
+            return names;
+        }
     }
 }

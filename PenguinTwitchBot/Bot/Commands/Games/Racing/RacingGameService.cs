@@ -155,6 +155,29 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
 
         public DropGameSessionDto? GetCurrentSession() => _sessionManager.GetCurrentSessionDto("racing");
 
+        public Task<(int UsedEntries, int MaxEntries, bool CanEnter)> GetUserSessionEntryStatusAsync(string userId, string username)
+        {
+            var userKey = DropGameUserKey.Resolve(userId, username);
+            var alreadyJoined = _sessionManager.GetUserDropCount(userKey) > 0;
+            lock (_racerLock)
+            {
+                if (!alreadyJoined)
+                {
+                    alreadyJoined = _lobbyRacers.Any(r =>
+                        (!string.IsNullOrWhiteSpace(userId) && string.Equals(r.UserId, userId, StringComparison.OrdinalIgnoreCase)) ||
+                        (!string.IsNullOrWhiteSpace(username) && string.Equals(r.Username, username, StringComparison.OrdinalIgnoreCase)));
+                }
+            }
+
+            return Task.FromResult((alreadyJoined ? 1 : 0, 1, !alreadyJoined));
+        }
+
+        public Task<string?> GetViewerLiveContextAsync(string userId, string username)
+        {
+            var summary = $"Mode: {_currentSessionGameMode} | Track: {_currentSessionTrackType} | Laps: {_currentSessionLaps}";
+            return Task.FromResult<string?>(summary);
+        }
+
         public int GetQueuedSessionCount() => _sessionManager.QueuedCount;
 
         public Task ClearSessionQueueAsync()

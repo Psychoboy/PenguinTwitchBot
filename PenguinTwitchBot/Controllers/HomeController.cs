@@ -3,6 +3,7 @@ using PenguinTwitchBot.TwitchApi.Auth;
 using PenguinTwitchBot.Bot.TwitchServices;
 using PenguinTwitchBot.Bot.TwitchServices.TwitchModels;
 using PenguinTwitchBot.Models;
+using PenguinTwitchBot.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -22,7 +23,8 @@ namespace PenguinTwitchBot.Controllers
         IMemoryCache stateCache,
         ITwitchChatBot twitchChatBot,
         ITwitchService twitchService,
-        IAuthClient authClient) : Controller
+        IAuthClient authClient,
+        IEmoteService? emoteService = null) : Controller
     {
         public IActionResult Index()
         {
@@ -258,15 +260,32 @@ namespace PenguinTwitchBot.Controllers
                     claims.Add(new Claim(ClaimTypes.Role, "Editor"));
 
                 var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+                var authProperties = new AuthenticationProperties
+                {
+                    IsPersistent = true,
+                    ExpiresUtc = DateTimeOffset.UtcNow.AddDays(30)
+                };
+
+                var authTokens = new List<AuthenticationToken>
+                {
+                    new() { Name = "twitch_access_token", Value = resp.AccessToken },
+                    new() { Name = "twitch_expires_at", Value = DateTime.UtcNow.AddSeconds(Math.Max(60, resp.ExpiresIn - 60)).ToString("O") }
+                };
+                if (!string.IsNullOrWhiteSpace(resp.RefreshToken))
+                {
+                    authTokens.Add(new AuthenticationToken { Name = "twitch_refresh_token", Value = resp.RefreshToken });
+                }
+                authProperties.StoreTokens(authTokens);
 
                 await HttpContext.SignInAsync(
                     CookieAuthenticationDefaults.AuthenticationScheme,
                     new ClaimsPrincipal(claimsIdentity),
-                    new AuthenticationProperties
-                    {
-                        IsPersistent = true,
-                        ExpiresUtc = DateTimeOffset.UtcNow.AddDays(30)
-                    });
+                    authProperties);
+
+                if (emoteService != null && !string.IsNullOrWhiteSpace(resp.AccessToken))
+                {
+                    await emoteService.RefreshViewerEmotesAsync(user.Id, resp.AccessToken, resp.RefreshToken, resp.ExpiresIn);
+                }
 
                 logger.LogInformation("{login} logged in to web interface", user.Login);
             }
@@ -307,7 +326,7 @@ namespace PenguinTwitchBot.Controllers
                    $"redirect_uri={System.Web.HttpUtility.UrlEncode(redirectUri)}&" +
                    $"state={stateString}&" +
                    "response_type=code&" +
-                   $"scope=&" + "force_verify=true";
+                   $"scope={System.Web.HttpUtility.UrlEncode("user:read:emotes")}&" + "force_verify=true";
         }
 
         private string NormalizeLocalRedirect(string? redirect)

@@ -139,6 +139,17 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
             return state != null && state.EndsAtUtc > DateTime.UtcNow;
         }
 
+        public int GetUserDropCount(string userKey)
+        {
+            var state = _activeSession;
+            if (state == null || state.EndsAtUtc <= DateTime.UtcNow || string.IsNullOrWhiteSpace(userKey))
+            {
+                return 0;
+            }
+
+            return state.UserDropCounts.TryGetValue(userKey, out var count) ? count : 0;
+        }
+
         public DropGameSessionDto? GetCurrentSessionDto(string gameType)
         {
             var state = _activeSession;

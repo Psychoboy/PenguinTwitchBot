@@ -10,6 +10,7 @@
 @inject IOverlaySecurityService OverlaySecurityService
 @inject IWebSocketMessenger WebSocketMessenger
 @inject IJSRuntime JSRuntime
+@inject PenguinTwitchBot.Services.IChatNoiseSettingsService ChatNoiseSettings
 @inject ISnackbar Snackbar
 
 <MudStack Spacing="4" Class="pa-2">
@@ -149,6 +150,17 @@
                                Color="Color.Info"
                                Label="Announce Fishing Cooldown in Chat" />
                 </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudTextField T="string"
+                                  Value="@_fishingChatCommandName"
+                                  ValueChanged="OnFishingChatCommandNameChanged"
+                                  Label="Linked Fishing Chat Command"
+                                  HelperText="Action command name whose cooldown is shared with the web Cast Line button (default: fish)"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  Adornment="Adornment.Start"
+                                  AdornmentText="!" />
+                </MudItem>
             </MudGrid>
 
             <MudDivider />
@@ -261,9 +273,11 @@
     private double frenzyMultiplier = 2.0;
     private string? frenzyCategory;
     private List<string> availableCategories = new();
+    private string _fishingChatCommandName = "fish";
 
     protected override async Task OnInitializedAsync()
     {
+        _fishingChatCommandName = await ChatNoiseSettings.GetFishingChatCommandNameAsync();
         activeFrenzy = FrenzyService.GetActiveFrenzy();
         displaySettings = await OverlayDisplaySettingsService.GetAsync();
         displaySettings.EnsureSoundConfigsInitialized(Settings);
@@ -445,6 +459,13 @@
             duration = Settings.DisplayDurationMs
         });
         Snackbar.Add("Sent Test Rod Snap Accident to overlay!", Severity.Warning);
+    }
+
+    private async Task OnFishingChatCommandNameChanged(string value)
+    {
+        var cleaned = (value ?? string.Empty).Trim().TrimStart('!');
+        _fishingChatCommandName = string.IsNullOrWhiteSpace(cleaned) ? "fish" : cleaned;
+        await ChatNoiseSettings.SetFishingChatCommandNameAsync(_fishingChatCommandName);
     }
 
     private async Task SendTestPayloadAsync(object fishingPayload)

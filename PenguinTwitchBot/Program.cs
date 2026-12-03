@@ -453,6 +453,31 @@ internal partial class Program
         app.UseRouting();
         app.UseCors("TwitchExtensionCors");
         app.UseAuthentication();
+        app.Use(async (context, next) =>
+        {
+            if (context.User.Identity?.IsAuthenticated == true)
+            {
+                var userId = context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (!string.IsNullOrWhiteSpace(userId))
+                {
+                    var emoteSvc = context.RequestServices.GetService<IEmoteService>();
+                    if (emoteSvc != null && !emoteSvc.HasViewerSession(userId))
+                    {
+                        var accessToken = await Microsoft.AspNetCore.Authentication.AuthenticationHttpContextExtensions.GetTokenAsync(context, "twitch_access_token");
+                        if (!string.IsNullOrWhiteSpace(accessToken))
+                        {
+                            var refreshToken = await Microsoft.AspNetCore.Authentication.AuthenticationHttpContextExtensions.GetTokenAsync(context, "twitch_refresh_token");
+                            var expiresRaw = await Microsoft.AspNetCore.Authentication.AuthenticationHttpContextExtensions.GetTokenAsync(context, "twitch_expires_at");
+                            DateTime? expiresAt = DateTime.TryParse(expiresRaw, null, System.Globalization.DateTimeStyles.RoundtripKind, out var parsed)
+                                ? parsed.ToUniversalTime()
+                                : null;
+                            emoteSvc.SeedViewerSessionFromCookie(userId, accessToken, refreshToken, expiresAt);
+                        }
+                    }
+                }
+            }
+            await next();
+        });
         app.UseAuthorization();
         app.Use(async (context, next) =>
         {

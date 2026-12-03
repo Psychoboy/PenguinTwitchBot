@@ -89,6 +89,16 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
 
         public DropGameSessionDto? GetCurrentSession() => _sessionManager.GetCurrentSessionDto("balloon");
 
+        public async Task<(int UsedEntries, int MaxEntries, bool CanEnter)> GetUserSessionEntryStatusAsync(string userId, string username)
+        {
+            var settings = await settingsService.GetSettingsAsync();
+            var max = settings.Balloon.MaxDropsPerUserPerSession;
+            var userKey = DropGameUserKey.Resolve(userId, username);
+            var used = _sessionManager.GetUserDropCount(userKey);
+            var canEnter = max <= 0 || used < max;
+            return (used, max, canEnter);
+        }
+
         public int GetQueuedSessionCount() => _sessionManager.QueuedCount;
 
         public Task ClearSessionQueueAsync()
