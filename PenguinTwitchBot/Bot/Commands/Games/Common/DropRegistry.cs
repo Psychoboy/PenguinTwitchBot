@@ -1,8 +1,9 @@
 using System.Collections.Concurrent;
+using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Bot.Commands.Games.Common
 {
-    public class DropRegistry(ILogger<DropRegistry> logger) : IDropRegistry
+    public class DropRegistry(ILogger<DropRegistry> logger, ILiveGamesNotifier? liveGamesNotifier = null) : IDropRegistry
     {
         private readonly ConcurrentDictionary<string, PendingDropRecord> _pendingDrops = new(StringComparer.Ordinal);
 
@@ -144,6 +145,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
         public void SetSessionActive(DropGameType gameType, bool isActive)
         {
             _activeSessions[gameType] = isActive;
+            liveGamesNotifier?.NotifyStateChanged();
         }
 
         public bool IsSessionActive(DropGameType gameType)

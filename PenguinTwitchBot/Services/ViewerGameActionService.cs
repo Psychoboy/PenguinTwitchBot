@@ -114,10 +114,24 @@ public sealed class ViewerGameActionService(
     IStarshipExpeditionService? starshipExpeditionService = null,
     IEmoteService? emoteService = null,
     IServiceScopeFactory? scopeFactory = null,
-    IServiceBackbone? serviceBackbone = null) : IViewerGameActionService
+    IServiceBackbone? serviceBackbone = null,
+    ILiveGamesNotifier? liveGamesNotifier = null) : IViewerGameActionService
 {
     private static readonly KeyedSemaphore FishingCastLocks = new(StringComparer.OrdinalIgnoreCase);
     private static readonly KeyedSemaphore DropJoinLocks = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly TimeSpan SharedStateTtl = TimeSpan.FromMilliseconds(1500);
+    private readonly SemaphoreSlim _sharedStateLock = new(1, 1);
+    private volatile SharedLiveState? _cachedSharedState;
+
+    private sealed record SharedLiveState(
+        DateTime FetchedAtUtc,
+        bool FishingEnabled,
+        bool FishingCanCast,
+        string? FishingUnavailableReason,
+        bool DropGamesEnabled,
+        StarshipExpeditionSnapshot? RawStarship);
+
+    private void InvalidateSharedState() => _cachedSharedState = null;
 
     private sealed record DropGameAdapter(
         string GameType,
@@ -193,29 +207,16 @@ public sealed class ViewerGameActionService(
 
     public async Task<LiveGamesSnapshot> GetLiveGamesSnapshotAsync(string? userId, string? username, CancellationToken ct = default)
     {
-        var fishingEnabled = featureRuntimeCoordinator.IsEnabled(FeatureKeys.Fishing);
-        var fishingCanCast = false;
-        string? fishingUnavailableReason = null;
-        if (fishingEnabled)
-        {
-            var fishSettings = await fishingService.GetSettings();
-            fishingEnabled = fishSettings?.Enabled == true;
-            if (fishingEnabled)
-            {
-                (fishingCanCast, fishingUnavailableReason) = await GetFishingAvailabilityCoreAsync(fishSettings);
-            }
-        }
-
-        var dropGamesEnabled = featureRuntimeCoordinator.IsEnabled(FeatureKeys.DropGames);
+        var shared = await GetSharedLiveStateAsync(ct);
 
         FishingCooldownStatus? fishingCooldown = null;
-        if (fishingEnabled && !string.IsNullOrWhiteSpace(userId))
+        if (shared.FishingEnabled && !string.IsNullOrWhiteSpace(userId))
         {
             fishingCooldown = await GetEffectiveFishingCooldownStatusAsync(userId, username);
         }
 
         var activeDropGames = new List<LiveDropGameItem>();
-        if (dropGamesEnabled)
+        if (shared.DropGamesEnabled)
         {
             var uid = userId ?? string.Empty;
             var uname = username ?? string.Empty;
@@ -237,23 +238,83 @@ public sealed class ViewerGameActionService(
         }
 
         var activeRaffles = raffleRuntimeService.GetActiveRaffles(username);
-        var starship = dropGamesEnabled
-            ? await BuildStarshipSnapshotAsync(userId, ct)
+        var starship = shared.DropGamesEnabled && shared.RawStarship != null
+            ? ProjectStarshipForViewer(shared.RawStarship, userId)
             : null;
 
         return new LiveGamesSnapshot(
-            AnyInteractiveFeatureEnabled: fishingEnabled || dropGamesEnabled || activeRaffles.Count > 0,
-            FishingEnabled: fishingEnabled,
-            DropGamesEnabled: dropGamesEnabled,
+            AnyInteractiveFeatureEnabled: shared.FishingEnabled || shared.DropGamesEnabled || activeRaffles.Count > 0,
+            FishingEnabled: shared.FishingEnabled,
+            DropGamesEnabled: shared.DropGamesEnabled,
             FishingCooldown: fishingCooldown,
             ActiveDropGames: activeDropGames,
             ActiveRaffles: activeRaffles,
             Starship: starship,
-            FishingCanCast: fishingCanCast,
-            FishingUnavailableReason: fishingUnavailableReason);
+            FishingCanCast: shared.FishingCanCast,
+            FishingUnavailableReason: shared.FishingUnavailableReason);
     }
 
-    private async Task<LiveStarshipSnapshot?> BuildStarshipSnapshotAsync(string? userId, CancellationToken ct)
+    private async Task<SharedLiveState> GetSharedLiveStateAsync(CancellationToken ct)
+    {
+        var cached = _cachedSharedState;
+        if (cached != null && (DateTime.UtcNow - cached.FetchedAtUtc) < SharedStateTtl)
+        {
+            return cached;
+        }
+
+        await _sharedStateLock.WaitAsync(ct);
+        try
+        {
+            cached = _cachedSharedState;
+            if (cached != null && (DateTime.UtcNow - cached.FetchedAtUtc) < SharedStateTtl)
+            {
+                return cached;
+            }
+
+            var fishingFeatureEnabled = featureRuntimeCoordinator.IsEnabled(FeatureKeys.Fishing);
+            var dropGamesEnabled = featureRuntimeCoordinator.IsEnabled(FeatureKeys.DropGames);
+
+            var fishingTask = fishingFeatureEnabled
+                ? ResolveSharedFishingStateAsync()
+                : Task.FromResult<(bool Enabled, bool CanCast, string? Reason)>((false, false, null));
+
+            var starshipTask = dropGamesEnabled && starshipExpeditionService != null
+                ? FetchRawStarshipSnapshotAsync(ct)
+                : Task.FromResult<StarshipExpeditionSnapshot?>(null);
+
+            await Task.WhenAll(fishingTask, starshipTask);
+            var (fishingEnabled, fishingCanCast, fishingUnavailableReason) = fishingTask.Result;
+
+            var fresh = new SharedLiveState(
+                DateTime.UtcNow,
+                fishingEnabled,
+                fishingCanCast,
+                fishingUnavailableReason,
+                dropGamesEnabled,
+                starshipTask.Result);
+
+            _cachedSharedState = fresh;
+            return fresh;
+        }
+        finally
+        {
+            _sharedStateLock.Release();
+        }
+    }
+
+    private async Task<(bool Enabled, bool CanCast, string? Reason)> ResolveSharedFishingStateAsync()
+    {
+        var fishSettings = await fishingService.GetSettings();
+        if (fishSettings?.Enabled != true)
+        {
+            return (false, false, null);
+        }
+
+        var (canCast, reason) = await GetFishingAvailabilityCoreAsync(fishSettings);
+        return (true, canCast, reason);
+    }
+
+    private async Task<StarshipExpeditionSnapshot?> FetchRawStarshipSnapshotAsync(CancellationToken ct)
     {
         if (starshipExpeditionService == null)
         {
@@ -267,64 +328,68 @@ public sealed class ViewerGameActionService(
             {
                 return null;
             }
-
-            var now = DateTimeOffset.UtcNow;
-            var hasJoined = !string.IsNullOrWhiteSpace(userId) &&
-                snap.Crew.Any(m => string.Equals(m.UserId, userId, StringComparison.OrdinalIgnoreCase));
-
-            var boardingRemaining = snap.BoardingClosesAtUtc.HasValue
-                ? Math.Max(0, (int)Math.Ceiling((snap.BoardingClosesAtUtc.Value - now).TotalSeconds))
-                : 0;
-            var canBoard = snap.Status == StarshipExpeditionStatus.Boarding || boardingRemaining > 0;
-
-            var ev = snap.CurrentEvent;
-            var voteRemaining = ev != null && ev.ResolvedAtUtc == null
-                ? Math.Max(0, (int)Math.Ceiling((ev.ClosesAtUtc - now).TotalSeconds))
-                : 0;
-            var hasActiveVote = ev != null && ev.ResolvedAtUtc == null && ev.Choices.Count > 0 && voteRemaining > 0;
-
-            var currentVote = !string.IsNullOrWhiteSpace(userId)
-                ? ev?.Votes.FirstOrDefault(v => string.Equals(v.UserId, userId, StringComparison.OrdinalIgnoreCase))
-                : null;
-            var pendingRisk = !string.IsNullOrWhiteSpace(userId)
-                ? ev?.PendingRiskConfirmations.FirstOrDefault(r => string.Equals(r.UserId, userId, StringComparison.OrdinalIgnoreCase))
-                : null;
-
-            var choices = hasActiveVote && ev != null
-                ? ev.Choices.Select(c => new LiveStarshipChoiceItem(
-                    c.ChoiceId,
-                    c.Label,
-                    c.IsRisky,
-                    c.Hint,
-                    ev.Votes.Count(v => string.Equals(v.ChoiceId, c.ChoiceId, StringComparison.OrdinalIgnoreCase)))).ToList()
-                : new List<LiveStarshipChoiceItem>();
-
-            return new LiveStarshipSnapshot(
-                IsActive: true,
-                Status: snap.Status.ToString(),
-                CurrentLeg: snap.CurrentLeg,
-                LegCount: snap.LegCount,
-                CrewCount: snap.Crew.Count,
-                CanBoard: canBoard,
-                BoardingRemainingSeconds: boardingRemaining,
-                HasJoined: hasJoined,
-                HasActiveVote: hasActiveVote,
-                EventTitle: ev?.Title,
-                EventDescription: !string.IsNullOrWhiteSpace(ev?.StepNote) ? ev.StepNote : ev?.Description,
-                VoteRemainingSeconds: voteRemaining,
-                HasVoted: currentVote != null,
-                VotedChoiceId: currentVote?.ChoiceId,
-                HasPendingRisk: pendingRisk != null,
-                PendingRiskChoiceId: pendingRisk?.ChoiceId,
-                MaximumRiskLoss: pendingRisk?.MaximumLoss,
-                RiskPointTypeName: pendingRisk?.PointTypeName,
-                Choices: choices);
+            return snap;
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Failed to read Starship snapshot for Live Games view.");
             return null;
         }
+    }
+
+    private static LiveStarshipSnapshot ProjectStarshipForViewer(StarshipExpeditionSnapshot snap, string? userId)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var hasJoined = !string.IsNullOrWhiteSpace(userId) &&
+            snap.Crew.Any(m => string.Equals(m.UserId, userId, StringComparison.OrdinalIgnoreCase));
+
+        var boardingRemaining = snap.BoardingClosesAtUtc.HasValue
+            ? Math.Max(0, (int)Math.Ceiling((snap.BoardingClosesAtUtc.Value - now).TotalSeconds))
+            : 0;
+        var canBoard = snap.Status == StarshipExpeditionStatus.Boarding || boardingRemaining > 0;
+
+        var ev = snap.CurrentEvent;
+        var voteRemaining = ev != null && ev.ResolvedAtUtc == null
+            ? Math.Max(0, (int)Math.Ceiling((ev.ClosesAtUtc - now).TotalSeconds))
+            : 0;
+        var hasActiveVote = ev != null && ev.ResolvedAtUtc == null && ev.Choices.Count > 0 && voteRemaining > 0;
+
+        var currentVote = !string.IsNullOrWhiteSpace(userId)
+            ? ev?.Votes.FirstOrDefault(v => string.Equals(v.UserId, userId, StringComparison.OrdinalIgnoreCase))
+            : null;
+        var pendingRisk = !string.IsNullOrWhiteSpace(userId)
+            ? ev?.PendingRiskConfirmations.FirstOrDefault(r => string.Equals(r.UserId, userId, StringComparison.OrdinalIgnoreCase))
+            : null;
+
+        var choices = hasActiveVote && ev != null
+            ? ev.Choices.Select(c => new LiveStarshipChoiceItem(
+                c.ChoiceId,
+                c.Label,
+                c.IsRisky,
+                c.Hint,
+                ev.Votes.Count(v => string.Equals(v.ChoiceId, c.ChoiceId, StringComparison.OrdinalIgnoreCase)))).ToList()
+            : new List<LiveStarshipChoiceItem>();
+
+        return new LiveStarshipSnapshot(
+            IsActive: true,
+            Status: snap.Status.ToString(),
+            CurrentLeg: snap.CurrentLeg,
+            LegCount: snap.LegCount,
+            CrewCount: snap.Crew.Count,
+            CanBoard: canBoard,
+            BoardingRemainingSeconds: boardingRemaining,
+            HasJoined: hasJoined,
+            HasActiveVote: hasActiveVote,
+            EventTitle: ev?.Title,
+            EventDescription: !string.IsNullOrWhiteSpace(ev?.StepNote) ? ev.StepNote : ev?.Description,
+            VoteRemainingSeconds: voteRemaining,
+            HasVoted: currentVote != null,
+            VotedChoiceId: currentVote?.ChoiceId,
+            HasPendingRisk: pendingRisk != null,
+            PendingRiskChoiceId: pendingRisk?.ChoiceId,
+            MaximumRiskLoss: pendingRisk?.MaximumLoss,
+            RiskPointTypeName: pendingRisk?.PointTypeName,
+            Choices: choices);
     }
 
     public Task<(bool CanCast, string? UnavailableReason)> GetFishingAvailabilityAsync() =>
@@ -612,6 +677,7 @@ public sealed class ViewerGameActionService(
 
                 logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}, Param: {Param}",
                     "DropGameJoin", adapter.GameType, username, userId, "Joined", string.IsNullOrWhiteSpace(trimmedParam) ? "(none)" : trimmedParam);
+                liveGamesNotifier?.NotifyStateChanged();
                 return new ViewerGameActionResult(true, "You're in! Watch the stream overlay.");
             }
             catch (Exception ex)
@@ -634,6 +700,7 @@ public sealed class ViewerGameActionService(
         {
             logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} - Outcome: {Outcome}",
                 "RaffleEnter", result.RaffleName, username, "Entered");
+            liveGamesNotifier?.NotifyStateChanged();
             return new ViewerGameActionResult(true, $"Entered {result.RaffleName}!");
         }
 
@@ -669,6 +736,8 @@ public sealed class ViewerGameActionService(
         try
         {
             await starshipExpeditionService.JoinCrewAsync(eventArgs, ct);
+            InvalidateSharedState();
+            liveGamesNotifier?.NotifyStateChanged();
             logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}",
                 "StarshipJoin", "starship", username, userId, "Joined");
             return new ViewerGameActionResult(true, "Welcome aboard the Starship crew!");
@@ -708,12 +777,16 @@ public sealed class ViewerGameActionService(
             if (confirmRisk)
             {
                 await starshipExpeditionService.ConfirmRiskActionAsync(eventArgs, ct);
+                InvalidateSharedState();
+                liveGamesNotifier?.NotifyStateChanged();
                 logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}, Choice: {ChoiceId}",
                     "StarshipVote", "starship", username, userId, "RiskConfirmed", choiceId);
                 return new ViewerGameActionResult(true, "Risky action confirmed!");
             }
 
             var snapshot = await starshipExpeditionService.VoteAsync(eventArgs, choiceId, ct);
+            InvalidateSharedState();
+            liveGamesNotifier?.NotifyStateChanged();
             var pending = snapshot.CurrentEvent?.PendingRiskConfirmations.FirstOrDefault(r =>
                 string.Equals(r.UserId, userId, StringComparison.OrdinalIgnoreCase));
 
