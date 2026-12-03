@@ -421,8 +421,8 @@ public sealed class ViewerGameActionService(
             if (scopeFactory != null)
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
-                var handlerFactory = scope.ServiceProvider.GetService<Bot.Actions.SubActions.SubActionHandlerFactory>();
-                if (handlerFactory != null)
+                var fishingHandler = scope.ServiceProvider.GetService<Bot.Actions.SubActions.Handlers.FishingHandler>();
+                if (fishingHandler != null)
                 {
                     var variables = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                     {
@@ -439,7 +439,7 @@ public sealed class ViewerGameActionService(
                         Enabled = true
                     };
 
-                    var subResult = await handlerFactory.ExecuteAsync(subAction, 0, variables);
+                    var subResult = await fishingHandler.ExecuteAsync(subAction, variables, context: null);
                     if (subResult.Outcome == Bot.Common.Results.SubActionOutcome.Failure)
                     {
                         throw new InvalidOperationException(subResult.Message ?? "Fishing attempt failed.");

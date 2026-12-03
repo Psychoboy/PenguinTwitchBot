@@ -105,7 +105,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             variables[ActionExecutionVariableKeys.TriggerDisplayName] = e.DisplayName;
 
             await using var scope = serviceScopeFactory.CreateAsyncScope();
-            var handlerFactory = scope.ServiceProvider.GetRequiredService<SubActionHandlerFactory>();
+            var fishingHandler = scope.ServiceProvider.GetRequiredService<Bot.Actions.SubActions.Handlers.FishingHandler>();
             var fishingSubAction = new FishingType
             {
                 Attempts = 1,
@@ -113,7 +113,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 Enabled = true
             };
 
-            var result = await handlerFactory.ExecuteAsync(fishingSubAction, 0, variables);
+            var result = await fishingHandler.ExecuteAsync(fishingSubAction, variables, context: null);
             return result.Outcome == SubActionOutcome.Break ? CommandResult.NoOp() : CommandResult.Ok();
         }
 
