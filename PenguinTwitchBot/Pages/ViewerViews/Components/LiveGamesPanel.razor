@@ -130,6 +130,7 @@
     private bool isAuthenticated;
     private string? userId;
     private string? username;
+    private string? displayName;
     private bool isCasting;
     private bool isBusy;
     private bool isRefreshingEmotes;
@@ -290,6 +291,8 @@
         isAuthenticated = user.Identity?.IsAuthenticated == true;
         userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         username = user.Identity?.Name;
+        var claimDisplayName = user.FindFirst("DisplayName")?.Value;
+        displayName = !string.IsNullOrWhiteSpace(claimDisplayName) ? claimDisplayName : username;
     }
 
     private async Task PollAsync()
@@ -337,7 +340,7 @@
         isCasting = true;
         try
         {
-            var result = await ViewerGameActionService.CastFishingLineAsync(userId, username, username);
+            var result = await ViewerGameActionService.CastFishingLineAsync(userId, username, displayName ?? username);
             lastFishMessage = result.Message;
             fishingCooldownRemaining = result.Success ? result.NextCooldownSeconds : result.RemainingCooldownSeconds;
             Snackbar.Add(result.Message, result.Success ? (result.IsAccident ? Severity.Warning : Severity.Success) : Severity.Info);
@@ -360,7 +363,7 @@
         try
         {
             var currentInput = GetGameInput(game.GameType);
-            var result = await ViewerGameActionService.JoinDropGameAsync(game.GameType, userId, username, username, currentInput);
+            var result = await ViewerGameActionService.JoinDropGameAsync(game.GameType, userId, username, displayName ?? username, currentInput);
             if (result.Success)
             {
                 // Keep valid emotes remembered across rounds; only clear power inputs or inaccessible emotes
@@ -408,7 +411,7 @@
         isBusy = true;
         try
         {
-            var result = await ViewerGameActionService.JoinStarshipAsync(userId, username, username);
+            var result = await ViewerGameActionService.JoinStarshipAsync(userId, username, displayName ?? username);
             Snackbar.Add(result.Message, result.Success ? Severity.Success : Severity.Info);
             await RefreshAsync();
         }
@@ -431,7 +434,7 @@
         isBusy = true;
         try
         {
-            var result = await ViewerGameActionService.VoteStarshipAsync(userId, username, username, choiceId, confirmRisk);
+            var result = await ViewerGameActionService.VoteStarshipAsync(userId, username, displayName ?? username, choiceId, confirmRisk);
             Snackbar.Add(result.Message, result.Success ? (result.RequiresRiskConfirmation ? Severity.Warning : Severity.Success) : Severity.Info);
             await RefreshAsync();
         }

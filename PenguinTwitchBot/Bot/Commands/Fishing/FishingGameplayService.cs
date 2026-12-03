@@ -308,6 +308,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             var priorUserStats = await db.FishCatches
                 .Find(c => c.UserId == userId && c.FishTypeId == fishType.Id)
                 .GroupBy(_ => 1)
+                .OrderBy(g => g.Key)
                 .Select(g => new { Count = g.Count(), MaxWeight = g.Max(c => c.Weight) })
                 .FirstOrDefaultAsync();
 

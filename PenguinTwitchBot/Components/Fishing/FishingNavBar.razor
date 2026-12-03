@@ -128,6 +128,7 @@
     private bool fishingCanCast = true;
     private string? userId;
     private string? username;
+    private string? displayName;
     private int userGold;
     private int repairCost;
     private bool hasBrokenGear;
@@ -175,6 +176,8 @@
         isAuthenticated = user.Identity?.IsAuthenticated == true;
         userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         username = user.Identity?.Name;
+        var claimDisplayName = user.FindFirst("DisplayName")?.Value;
+        displayName = !string.IsNullOrWhiteSpace(claimDisplayName) ? claimDisplayName : username;
 
         if (isAuthenticated && !string.IsNullOrWhiteSpace(userId))
         {
@@ -207,7 +210,7 @@
         isCasting = true;
         try
         {
-            var result = await ViewerGameActionService.CastFishingLineAsync(userId, username, username);
+            var result = await ViewerGameActionService.CastFishingLineAsync(userId, username, displayName ?? username);
             if (result.Success)
             {
                 castCooldownRemaining = result.NextCooldownSeconds;
