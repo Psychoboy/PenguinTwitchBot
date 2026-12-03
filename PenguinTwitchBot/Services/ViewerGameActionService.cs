@@ -453,6 +453,8 @@ public sealed class ViewerGameActionService(
                         var weight = variables.TryGetValue("fish_total_weight", out var wt) && double.TryParse(wt, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsedWt) ? parsedWt : 0;
                         var gold = variables.TryGetValue("fish_total_gold", out var gd) && int.TryParse(gd, out var parsedGd) ? parsedGd : 0;
                         var msg = $"Caught a {stars}★ {fishName} ({weight:0.##}kg) for {gold:N0} gold!";
+                        logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome} ({FishName}, {Stars}*, {Gold}g)",
+                            "FishingCast", "fishing", username, userId, "Catch", fishName, stars, gold);
                         return new ViewerFishingCastResult(
                             Success: true,
                             OnCooldown: false,
@@ -468,6 +470,8 @@ public sealed class ViewerGameActionService(
                     var summary = variables.TryGetValue("fish_summary", out var sm) && !string.IsNullOrWhiteSpace(sm)
                         ? sm
                         : "Nothing bit this time!";
+                    logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome} ({Summary})",
+                        "FishingCast", "fishing", username, userId, "Accident", summary);
                     return new ViewerFishingCastResult(
                         Success: true,
                         OnCooldown: false,
@@ -486,6 +490,8 @@ public sealed class ViewerGameActionService(
                 var weight = result.FishCatch.Weight;
                 var gold = result.FishCatch.GoldEarned;
                 var msg = $"Caught a {stars}★ {fishName} ({weight:0.##}kg) for {gold:N0} gold!";
+                logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome} ({FishName}, {Stars}*, {Gold}g)",
+                    "FishingCast", "fishing", username, userId, "Catch", fishName, stars, gold);
                 return new ViewerFishingCastResult(
                     Success: true,
                     OnCooldown: false,
@@ -508,6 +514,8 @@ public sealed class ViewerGameActionService(
                 _ => "Nothing bit this time!"
             };
 
+            logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}",
+                "FishingCast", "fishing", username, userId, result.Outcome.ToString());
             return new ViewerFishingCastResult(
                 Success: true,
                 OnCooldown: false,
@@ -597,9 +605,13 @@ public sealed class ViewerGameActionService(
                 var resultId = await adapter.TriggerAsync(eventArgs, safeEmoteArg, trimmedParam);
                 if (string.IsNullOrWhiteSpace(resultId))
                 {
+                    logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}",
+                        "DropGameJoin", adapter.GameType, username, userId, "Rejected");
                     return new ViewerGameActionResult(false, "Unable to join right now (round may be closed or you've reached the entry limit).");
                 }
 
+                logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}, Param: {Param}",
+                    "DropGameJoin", adapter.GameType, username, userId, "Joined", string.IsNullOrWhiteSpace(trimmedParam) ? "(none)" : trimmedParam);
                 return new ViewerGameActionResult(true, "You're in! Watch the stream overlay.");
             }
             catch (Exception ex)
@@ -620,9 +632,13 @@ public sealed class ViewerGameActionService(
         var result = await raffleRuntimeService.EnterAsync(raffleKey, username);
         if (result.Success)
         {
+            logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} - Outcome: {Outcome}",
+                "RaffleEnter", result.RaffleName, username, "Entered");
             return new ViewerGameActionResult(true, $"Entered {result.RaffleName}!");
         }
 
+        logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} - Outcome: {Outcome}",
+            "RaffleEnter", raffleKey, username, result.Status);
         return result.Status switch
         {
             "already_entered" => new ViewerGameActionResult(false, $"You're already entered in {result.RaffleName}."),
@@ -653,6 +669,8 @@ public sealed class ViewerGameActionService(
         try
         {
             await starshipExpeditionService.JoinCrewAsync(eventArgs, ct);
+            logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}",
+                "StarshipJoin", "starship", username, userId, "Joined");
             return new ViewerGameActionResult(true, "Welcome aboard the Starship crew!");
         }
         catch (InvalidOperationException ex)
@@ -690,6 +708,8 @@ public sealed class ViewerGameActionService(
             if (confirmRisk)
             {
                 await starshipExpeditionService.ConfirmRiskActionAsync(eventArgs, ct);
+                logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}, Choice: {ChoiceId}",
+                    "StarshipVote", "starship", username, userId, "RiskConfirmed", choiceId);
                 return new ViewerGameActionResult(true, "Risky action confirmed!");
             }
 
@@ -699,6 +719,8 @@ public sealed class ViewerGameActionService(
 
             if (pending != null)
             {
+                logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}, Choice: {ChoiceId}",
+                    "StarshipVote", "starship", username, userId, "PendingRiskConfirmation", choiceId);
                 return new ViewerGameActionResult(
                     Success: true,
                     Message: $"Confirm risky choice (up to {pending.MaximumLoss:N0} {pending.PointTypeName} at risk).",
@@ -707,6 +729,8 @@ public sealed class ViewerGameActionService(
                     RiskPointTypeName: pending.PointTypeName);
             }
 
+            logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}, Choice: {ChoiceId}",
+                "StarshipVote", "starship", username, userId, "Voted", choiceId);
             return new ViewerGameActionResult(true, $"Vote recorded for choice {choiceId}!");
         }
         catch (InvalidOperationException ex)
