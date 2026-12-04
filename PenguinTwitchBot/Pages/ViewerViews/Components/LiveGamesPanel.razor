@@ -86,7 +86,7 @@
                 {
                     @foreach (var game in snapshot.ActiveDropGames)
                     {
-                        <MudItem xs="12" md="@(Compact ? 12 : 6)">
+                        <MudItem @key="game.GameType" xs="12" md="@(Compact ? 12 : 6)">
                             <LiveDropGameCard Game="@GetDisplayDropGame(game)"
                                               IsAuthenticated="@isAuthenticated"
                                               IsBusy="@isBusy"
@@ -101,7 +101,7 @@
 
                 @foreach (var raffle in snapshot.ActiveRaffles)
                 {
-                    <MudItem xs="12" md="@(Compact ? 12 : 6)">
+                    <MudItem @key="raffle.RaffleKey" xs="12" md="@(Compact ? 12 : 6)">
                         <LiveRaffleCard Raffle="@GetDisplayRaffle(raffle)"
                                         IsAuthenticated="@isAuthenticated"
                                         IsBusy="@isBusy"
