@@ -7,6 +7,7 @@ using PenguinTwitchBot.Bot.Notifications;
 using PenguinTwitchBot.Extensions;
 using PenguinTwitchBot.Database.Repository;
 using Quartz.Core;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -111,25 +112,15 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
                     return;
                 }
 
-                List<WheelSpinIndex> spots = [];
-                for (var index = 0; index < props.Count; index++)
-                {
-                    var prop = props[index];
-                    var totalWeight = prop.Weight * 100;
-                    for (var i = 0; i < totalWeight; i++)
-                    {
-                        spots.Add(new WheelSpinIndex { Index = index });
-                    }
-                }
-
-                if (spots.Count == 0)
+                var sample = RandomNumberGenerator.GetInt32(int.MaxValue) / (decimal)int.MaxValue;
+                winningIndex = SelectWinningIndex(props, sample);
+                if (winningIndex < 0)
                 {
                     logger.LogWarning("Cannot spin wheel: all entries have zero weight.");
                     awaitingSpinResult = false;
                     return;
                 }
 
-                winningIndex = spots[RandomNumberGenerator.GetInt32(0, spots.Count)].Index;
                 WinningIndex = winningIndex;
                 awaitingSpinResult = true;
             }
@@ -137,6 +128,65 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
             var spinWheel = new SpinWheel(winningIndex);
             var json = JsonSerializer.Serialize(spinWheel, jsonOptions);
             _ = QueueWheelMessageAsync(json, "spin wheel");
+        }
+
+        public static int SelectWinningIndex(IReadOnlyList<WheelProperty> properties, decimal sample)
+        {
+            if (sample is < 0 or >= 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(sample));
+            }
+
+            decimal totalWeight = 0;
+            for (var index = 0; index < properties.Count; index++)
+            {
+                if (!TryConvertWeight(properties[index].Weight, out var weight))
+                {
+                    continue;
+                }
+
+                totalWeight += weight;
+            }
+
+            if (totalWeight <= 0)
+            {
+                return -1;
+            }
+
+            var target = sample * totalWeight;
+            decimal cumulative = 0;
+            var lastEligibleIndex = -1;
+            for (var index = 0; index < properties.Count; index++)
+            {
+                if (!TryConvertWeight(properties[index].Weight, out var weight))
+                {
+                    continue;
+                }
+
+                lastEligibleIndex = index;
+                cumulative += weight;
+                if (target < cumulative)
+                {
+                    return index;
+                }
+            }
+
+            return lastEligibleIndex;
+        }
+
+        private static bool TryConvertWeight(float weight, out decimal result)
+        {
+            result = 0;
+            if (!float.IsFinite(weight) || weight <= 0 || weight > 1e20f)
+            {
+                return false;
+            }
+
+            return decimal.TryParse(
+                weight.ToString(CultureInfo.InvariantCulture),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out result) && result > 0;
         }
 
         private async Task QueueWheelMessageAsync(string json, string action)
