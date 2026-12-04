@@ -15,7 +15,12 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
         int WinnerCount,
         long TotalAward,
         int EntryCount,
-        bool HasUserEntered);
+        bool HasUserEntered,
+        bool IsCompleted = false,
+        IReadOnlyList<string>? Winners = null,
+        long EachAward = 0,
+        bool UserWon = false,
+        int CloseRemainingSeconds = 0);
 
     public interface IRaffleRuntimeService
     {
@@ -25,7 +30,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
         Task<RaffleOperationResult> SetWinnerCountAsync(string raffleKey, int winnerCount);
         Task<RaffleOperationResult> SetTotalAwardAsync(string raffleKey, long totalAward);
         Task<RaffleOperationResult> GetEntryCountAsync(string raffleKey);
-        IReadOnlyList<ActiveRaffleSummary> GetActiveRaffles(string? username = null);
+        IReadOnlyList<ActiveRaffleSummary> GetActiveRaffles(string? username = null, bool includeRecentlyCompleted = false);
     }
 
     public sealed class RaffleRuntimeService(
@@ -33,8 +38,23 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
         IGamePacingService? gamePacingService = null,
         ILiveGamesNotifier? liveGamesNotifier = null) : IRaffleRuntimeService
     {
+        private static readonly TimeSpan CompletedLingerDuration = TimeSpan.FromSeconds(45);
         private readonly ConcurrentDictionary<string, ActiveRaffle> _raffles = new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, CompletedRaffleRecord> _recentCompletedRaffles = new(StringComparer.OrdinalIgnoreCase);
         private readonly SemaphoreSlim _lock = new(1, 1);
+
+        private sealed record CompletedRaffleRecord(
+            string RaffleKey,
+            string RaffleName,
+            string JoinCommand,
+            string PointTypeName,
+            int WinnerCount,
+            long TotalAward,
+            int EntryCount,
+            HashSet<string> Entries,
+            IReadOnlyList<string> Winners,
+            long EachAward,
+            DateTimeOffset CompletedAtUtc);
 
         public async Task<RaffleOperationResult> StartAsync(RaffleStartRequest request)
         {
@@ -94,6 +114,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                     return CreateResult(existingRaffle, "already_running", success: false);
 
                 _raffles[raffleKey] = raffle;
+                _recentCompletedRaffles.TryRemove(raffleKey, out _);
                 startedNew = true;
                 return CreateResult(raffle, "started");
             }
@@ -171,6 +192,18 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                 if (raffle.Entries.Count == 0)
                 {
                     _raffles.TryRemove(trimmedKey, out _);
+                    _recentCompletedRaffles[trimmedKey] = new CompletedRaffleRecord(
+                        raffle.RaffleKey,
+                        raffle.RaffleName,
+                        raffle.JoinCommand,
+                        raffle.PointTypeName,
+                        raffle.WinnerCount,
+                        raffle.TotalAward,
+                        0,
+                        new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                        [],
+                        0,
+                        DateTimeOffset.UtcNow);
                     noEntriesEndedName = raffle.RaffleName;
                     return CreateResult(raffle, "no_entries", success: false, isActive: false);
                 }
@@ -262,6 +295,18 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             try
             {
                 _raffles.TryRemove(trimmedKey, out _);
+                _recentCompletedRaffles[trimmedKey] = new CompletedRaffleRecord(
+                    raffle.RaffleKey,
+                    raffle.RaffleName,
+                    raffle.JoinCommand,
+                    raffle.PointTypeName,
+                    raffle.WinnerCount,
+                    raffle.TotalAward,
+                    raffle.Entries.Count,
+                    new HashSet<string>(raffle.Entries, StringComparer.OrdinalIgnoreCase),
+                    [.. raffle.PendingWinners],
+                    eachAward,
+                    DateTimeOffset.UtcNow);
             }
             finally
             {
@@ -281,9 +326,10 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                 resolvedWinnerCount: raffle.PendingWinners.Count);
         }
 
-        public IReadOnlyList<ActiveRaffleSummary> GetActiveRaffles(string? username = null)
+        public IReadOnlyList<ActiveRaffleSummary> GetActiveRaffles(string? username = null, bool includeRecentlyCompleted = false)
         {
             var normalizedUser = string.IsNullOrWhiteSpace(username) ? null : username.Trim();
+            var now = DateTimeOffset.UtcNow;
             var results = new List<ActiveRaffleSummary>();
             _lock.Wait();
             try
@@ -301,6 +347,42 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                         raffle.TotalAward,
                         raffle.Entries.Count,
                         entered));
+                }
+
+                if (includeRecentlyCompleted)
+                {
+                    foreach (var kvp in _recentCompletedRaffles)
+                    {
+                        var completed = kvp.Value;
+                        var remaining = (int)Math.Ceiling((completed.CompletedAtUtc + CompletedLingerDuration - now).TotalSeconds);
+                        if (remaining <= 0)
+                        {
+                            _recentCompletedRaffles.TryRemove(kvp.Key, out _);
+                            continue;
+                        }
+
+                        if (_raffles.ContainsKey(kvp.Key))
+                        {
+                            continue;
+                        }
+
+                        var entered = normalizedUser != null && completed.Entries.Contains(normalizedUser);
+                        var userWon = normalizedUser != null && completed.Winners.Any(w => string.Equals(w, normalizedUser, StringComparison.OrdinalIgnoreCase));
+                        results.Add(new ActiveRaffleSummary(
+                            completed.RaffleKey,
+                            completed.RaffleName,
+                            completed.JoinCommand,
+                            completed.PointTypeName,
+                            completed.WinnerCount,
+                            completed.TotalAward,
+                            completed.EntryCount,
+                            entered,
+                            IsCompleted: true,
+                            Winners: completed.Winners,
+                            EachAward: completed.EachAward,
+                            UserWon: userWon,
+                            CloseRemainingSeconds: remaining));
+                    }
                 }
             }
             finally

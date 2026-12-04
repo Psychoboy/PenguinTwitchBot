@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Commands;
 using PenguinTwitchBot.Bot.Commands.Fishing;
@@ -41,14 +42,17 @@ public sealed record LiveDropGameItem(
     int UserEntries = 0,
     int MaxEntriesPerUser = 1,
     bool CanEnter = true,
-    string? ContextSummary = null);
+    string? ContextSummary = null,
+    bool IsClosed = false,
+    int CloseRemainingSeconds = 0);
 
 public sealed record LiveStarshipChoiceItem(
     string ChoiceId,
     string Label,
     bool IsRisky,
     string Hint,
-    int VoteCount);
+    int VoteCount,
+    string? ShipEffectSummary = null);
 
 public sealed record LiveStarshipSnapshot(
     bool IsActive,
@@ -69,7 +73,28 @@ public sealed record LiveStarshipSnapshot(
     string? PendingRiskChoiceId,
     long? MaximumRiskLoss,
     string? RiskPointTypeName,
-    IReadOnlyList<LiveStarshipChoiceItem> Choices);
+    IReadOnlyList<LiveStarshipChoiceItem> Choices,
+    int NextEventRemainingSeconds = 0,
+    string? ShipName = null,
+    string? CurrentSector = null,
+    string? CurrentRoute = null,
+    int? Hull = null,
+    int? MaxHull = null,
+    int? Supplies = null,
+    IReadOnlyList<string>? PersistentModifiers = null,
+    IReadOnlyList<string>? ActiveEventModifiers = null,
+    int EventStepNumber = 1,
+    string? EventPathSummary = null,
+    string? RevealedRarity = null,
+    string? ViewerUnbankedSummary = null,
+    string? LastEventSummary = null,
+    string? LastEventStory = null,
+    bool IsCompleted = false,
+    int CloseRemainingSeconds = 0,
+    string? VoyageOutcome = null,
+    string? ReturnReason = null,
+    string? ViewerBankedSummary = null,
+    string? TotalBankedSummary = null);
 
 public sealed record LiveGamesSnapshot(
     bool AnyInteractiveFeatureEnabled,
@@ -120,8 +145,22 @@ public sealed class ViewerGameActionService(
     private static readonly KeyedSemaphore FishingCastLocks = new(StringComparer.OrdinalIgnoreCase);
     private static readonly KeyedSemaphore DropJoinLocks = new(StringComparer.OrdinalIgnoreCase);
     private static readonly TimeSpan SharedStateTtl = TimeSpan.FromMilliseconds(1500);
+    private static readonly TimeSpan StarshipCompletedLingerDuration = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan DropGameClosedLingerDuration = TimeSpan.FromSeconds(20);
     private readonly SemaphoreSlim _sharedStateLock = new(1, 1);
     private volatile SharedLiveState? _cachedSharedState;
+    private readonly ConcurrentDictionary<string, DropGameLingerState> _lastSeenActiveDropGames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, DropGameLingerState> _recentlyClosedDropGames = new(StringComparer.OrdinalIgnoreCase);
+
+    private sealed record DropGameLingerState(
+        string GameType,
+        string DisplayName,
+        string CommandHint,
+        int TotalEntries,
+        bool SupportsEmoteInput,
+        bool SupportsPowerInput,
+        string? ContextSummary,
+        DateTimeOffset ClosedAtUtc);
 
     private sealed record SharedLiveState(
         DateTime FetchedAtUtc,
@@ -237,10 +276,14 @@ public sealed class ViewerGameActionService(
             }
         }
 
-        var activeRaffles = raffleRuntimeService.GetActiveRaffles(username);
+        var activeRaffles = raffleRuntimeService.GetActiveRaffles(username, includeRecentlyCompleted: true);
         var starship = shared.DropGamesEnabled && shared.RawStarship != null
             ? ProjectStarshipForViewer(shared.RawStarship, userId)
             : null;
+        if (starship is { IsCompleted: true, CloseRemainingSeconds: <= 0 })
+        {
+            starship = null;
+        }
 
         return new LiveGamesSnapshot(
             AnyInteractiveFeatureEnabled: shared.FishingEnabled || shared.DropGamesEnabled || activeRaffles.Count > 0,
@@ -324,10 +367,20 @@ public sealed class ViewerGameActionService(
         try
         {
             var snap = await starshipExpeditionService.GetSnapshotAsync(ct);
-            if (snap == null || snap.Status is StarshipExpeditionStatus.Returned or StarshipExpeditionStatus.Aborted)
+            if (snap == null)
             {
                 return null;
             }
+
+            if (snap.Status is StarshipExpeditionStatus.Returned or StarshipExpeditionStatus.Aborted)
+            {
+                var elapsedSinceEnd = DateTimeOffset.UtcNow - snap.UpdatedAtUtc;
+                if (elapsedSinceEnd >= StarshipCompletedLingerDuration)
+                {
+                    return null;
+                }
+            }
+
             return snap;
         }
         catch (Exception ex)
@@ -337,16 +390,22 @@ public sealed class ViewerGameActionService(
         }
     }
 
-    private static LiveStarshipSnapshot ProjectStarshipForViewer(StarshipExpeditionSnapshot snap, string? userId)
+    internal static LiveStarshipSnapshot ProjectStarshipForViewer(StarshipExpeditionSnapshot snap, string? userId, DateTimeOffset? nowUtc = null)
     {
-        var now = DateTimeOffset.UtcNow;
-        var hasJoined = !string.IsNullOrWhiteSpace(userId) &&
-            snap.Crew.Any(m => string.Equals(m.UserId, userId, StringComparison.OrdinalIgnoreCase));
+        var now = nowUtc ?? DateTimeOffset.UtcNow;
+        var crewMember = !string.IsNullOrWhiteSpace(userId)
+            ? snap.Crew.FirstOrDefault(m => string.Equals(m.UserId, userId, StringComparison.OrdinalIgnoreCase))
+            : null;
+        var hasJoined = crewMember != null;
 
         var boardingRemaining = snap.BoardingClosesAtUtc.HasValue
             ? Math.Max(0, (int)Math.Ceiling((snap.BoardingClosesAtUtc.Value - now).TotalSeconds))
             : 0;
         var canBoard = snap.Status == StarshipExpeditionStatus.Boarding || boardingRemaining > 0;
+
+        var nextEventRemaining = snap.Status == StarshipExpeditionStatus.Cruising && snap.NextEventAtUtc.HasValue
+            ? Math.Max(0, (int)Math.Ceiling((snap.NextEventAtUtc.Value - now).TotalSeconds))
+            : 0;
 
         var ev = snap.CurrentEvent;
         var voteRemaining = ev != null && ev.ResolvedAtUtc == null
@@ -361,14 +420,153 @@ public sealed class ViewerGameActionService(
             ? ev?.PendingRiskConfirmations.FirstOrDefault(r => string.Equals(r.UserId, userId, StringComparison.OrdinalIgnoreCase))
             : null;
 
+        var profile = ev != null
+            ? StarshipRewardProfile.FindForEvent(snap.RewardProfiles, snap.EventRewardProfileIds, ev.EventType)
+            : null;
+        var shipDisclosure = hasActiveVote && ev != null
+            ? StarshipShipEventDisclosure.From(snap, ev, profile)
+            : null;
+
         var choices = hasActiveVote && ev != null
-            ? ev.Choices.Select(c => new LiveStarshipChoiceItem(
-                c.ChoiceId,
-                c.Label,
-                c.IsRisky,
-                c.Hint,
-                ev.Votes.Count(v => string.Equals(v.ChoiceId, c.ChoiceId, StringComparison.OrdinalIgnoreCase)))).ToList()
+            ? ev.Choices.Select(c =>
+            {
+                var effectHint = StarshipExpeditionNarrative.DescribeEffects(c);
+                var choiceDisclosure = shipDisclosure?.Choices.FirstOrDefault(d =>
+                    string.Equals(d.ChoiceId, c.ChoiceId, StringComparison.OrdinalIgnoreCase));
+                var shipEffectText = choiceDisclosure != null
+                    ? choiceDisclosure.Describe()
+                    : null;
+                if (string.Equals(shipEffectText, "No shared resource effect", StringComparison.OrdinalIgnoreCase))
+                {
+                    shipEffectText = null;
+                }
+
+                return new LiveStarshipChoiceItem(
+                    c.ChoiceId,
+                    c.Label,
+                    c.IsRisky,
+                    effectHint,
+                    ev.Votes.Count(v => string.Equals(v.ChoiceId, c.ChoiceId, StringComparison.OrdinalIgnoreCase)),
+                    shipEffectText);
+            }).ToList()
             : new List<LiveStarshipChoiceItem>();
+
+        var shipSystems = snap.ShipSystems is { IntegrationEnabled: true } s ? s : null;
+
+        var persistentModifiers = new List<string>();
+        if (shipSystems != null)
+        {
+            foreach (var upgrade in shipSystems.ActiveUpgrades)
+            {
+                persistentModifiers.Add(upgrade.Describe());
+            }
+
+            if (shipSystems.ActiveSuccessBonusPercent > 0)
+            {
+                persistentModifiers.Add($"Active ship bonus: +{shipSystems.ActiveSuccessBonusPercent}% success");
+            }
+
+            if (shipSystems.PendingSuccessBonusPercent > 0)
+            {
+                persistentModifiers.Add($"Next event bonus: +{shipSystems.PendingSuccessBonusPercent}% success");
+            }
+
+            if (shipSystems.Supplies <= 0 && shipSystems.Rules.EmptySuppliesSuccessPenaltyPercent > 0)
+            {
+                persistentModifiers.Add($"Empty supplies: -{shipSystems.Rules.EmptySuppliesSuccessPenaltyPercent}% success");
+            }
+        }
+
+        var activeEventModifiers = new List<string>();
+        if (hasActiveVote && ev != null)
+        {
+            var effectiveChance = profile == null && (ev.ShipContext == null || StarshipEventCatalog.IsStructural(ev.EventType))
+                ? (int?)null
+                : StarshipRewardResolver.GetEffectiveSuccessChance(profile, ev);
+            if (effectiveChance.HasValue)
+            {
+                activeEventModifiers.Add($"{effectiveChance.Value}% effective success");
+            }
+
+            if (ev.SuccessChanceModifierPercent != 0)
+            {
+                activeEventModifiers.Add($"Event modifier: {ev.SuccessChanceModifierPercent:+#;-#}% success");
+            }
+
+            var resourceMod = ev.ShipContext?.ResourceSuccessModifierPercent ?? 0;
+            if (resourceMod != 0)
+            {
+                activeEventModifiers.Add($"Ship systems: {resourceMod:+#;-#}% success");
+            }
+
+            if (ev.RewardMultiplierPercent != 100)
+            {
+                activeEventModifiers.Add($"Rewards x{StarshipExpeditionNarrative.FormatMultiplier(ev.RewardMultiplierPercent)}");
+            }
+
+            if (ev.RiskMultiplierPercent != 100)
+            {
+                activeEventModifiers.Add($"Risk x{StarshipExpeditionNarrative.FormatMultiplier(ev.RiskMultiplierPercent)}");
+            }
+        }
+
+        string? viewerUnbankedSummary = null;
+        if (crewMember != null && crewMember.UnbankedBalances.Count > 0)
+        {
+            var nonZero = crewMember.UnbankedBalances
+                .Where(b => b.Amount > 0)
+                .Select(b => $"{b.Amount:N0} {b.PointTypeName}")
+                .ToList();
+            if (nonZero.Count > 0)
+            {
+                viewerUnbankedSummary = string.Join(", ", nonZero);
+            }
+        }
+
+        var lastCompleted = snap.CompletedEvents.LastOrDefault();
+        var lastEventSummary = lastCompleted != null
+            ? $"Leg {lastCompleted.Sequence}: {lastCompleted.Title} ({lastCompleted.OutcomeResult})"
+            : null;
+        var lastEventStory = lastCompleted != null && !string.IsNullOrWhiteSpace(lastCompleted.OutcomeStory)
+            ? lastCompleted.OutcomeStory
+            : null;
+
+        var pathSummary = hasActiveVote && ev != null && ev.Path.Count > 0
+            ? StarshipExpeditionNarrative.FormatPath(ev)
+            : null;
+
+        var isCompleted = snap.Status is StarshipExpeditionStatus.Returned or StarshipExpeditionStatus.Aborted;
+        var closeRemaining = isCompleted
+            ? Math.Max(0, (int)Math.Ceiling((snap.UpdatedAtUtc + StarshipCompletedLingerDuration - now).TotalSeconds))
+            : 0;
+
+        string? viewerBankedSummary = null;
+        string? totalBankedSummary = null;
+        if (isCompleted && snap.BankedPayouts.Count > 0)
+        {
+            if (!string.IsNullOrWhiteSpace(userId))
+            {
+                var viewerTotals = snap.BankedPayouts
+                    .Where(p => string.Equals(p.UserId, userId, StringComparison.OrdinalIgnoreCase) && p.Amount > 0)
+                    .GroupBy(p => p.PointTypeName, StringComparer.OrdinalIgnoreCase)
+                    .Select(g => $"{g.Sum(p => p.Amount):N0} {g.Key}")
+                    .ToList();
+                if (viewerTotals.Count > 0)
+                {
+                    viewerBankedSummary = string.Join(", ", viewerTotals);
+                }
+            }
+
+            var allTotals = snap.BankedPayouts
+                .Where(p => p.Amount > 0)
+                .GroupBy(p => p.PointTypeName, StringComparer.OrdinalIgnoreCase)
+                .Select(g => $"{g.Sum(p => p.Amount):N0} {g.Key}")
+                .ToList();
+            if (allTotals.Count > 0)
+            {
+                totalBankedSummary = string.Join(", ", allTotals);
+            }
+        }
 
         return new LiveStarshipSnapshot(
             IsActive: true,
@@ -376,20 +574,41 @@ public sealed class ViewerGameActionService(
             CurrentLeg: snap.CurrentLeg,
             LegCount: snap.LegCount,
             CrewCount: snap.Crew.Count,
-            CanBoard: canBoard,
-            BoardingRemainingSeconds: boardingRemaining,
+            CanBoard: !isCompleted && canBoard,
+            BoardingRemainingSeconds: isCompleted ? 0 : boardingRemaining,
             HasJoined: hasJoined,
-            HasActiveVote: hasActiveVote,
+            HasActiveVote: !isCompleted && hasActiveVote,
             EventTitle: ev?.Title,
             EventDescription: !string.IsNullOrWhiteSpace(ev?.StepNote) ? ev.StepNote : ev?.Description,
-            VoteRemainingSeconds: voteRemaining,
+            VoteRemainingSeconds: isCompleted ? 0 : voteRemaining,
             HasVoted: currentVote != null,
             VotedChoiceId: currentVote?.ChoiceId,
             HasPendingRisk: pendingRisk != null,
             PendingRiskChoiceId: pendingRisk?.ChoiceId,
             MaximumRiskLoss: pendingRisk?.MaximumLoss,
             RiskPointTypeName: pendingRisk?.PointTypeName,
-            Choices: choices);
+            Choices: isCompleted ? [] : choices,
+            NextEventRemainingSeconds: isCompleted ? 0 : nextEventRemaining,
+            ShipName: string.IsNullOrWhiteSpace(snap.Ship.Name) ? null : snap.Ship.Name,
+            CurrentSector: string.IsNullOrWhiteSpace(snap.CurrentSector) ? null : snap.CurrentSector,
+            CurrentRoute: string.IsNullOrWhiteSpace(snap.CurrentRoute) ? null : snap.CurrentRoute,
+            Hull: shipSystems?.Hull,
+            MaxHull: shipSystems?.Rules.MaximumHull,
+            Supplies: shipSystems?.Supplies,
+            PersistentModifiers: persistentModifiers,
+            ActiveEventModifiers: isCompleted ? [] : activeEventModifiers,
+            EventStepNumber: ev?.StepNumber ?? 1,
+            EventPathSummary: pathSummary,
+            RevealedRarity: !isCompleted && hasActiveVote ? ev?.RevealedRarity : null,
+            ViewerUnbankedSummary: isCompleted ? null : viewerUnbankedSummary,
+            LastEventSummary: lastEventSummary,
+            LastEventStory: lastEventStory,
+            IsCompleted: isCompleted,
+            CloseRemainingSeconds: closeRemaining,
+            VoyageOutcome: string.IsNullOrWhiteSpace(snap.VoyageOutcome) ? null : snap.VoyageOutcome,
+            ReturnReason: string.IsNullOrWhiteSpace(snap.ReturnReason) ? null : snap.ReturnReason,
+            ViewerBankedSummary: viewerBankedSummary,
+            TotalBankedSummary: totalBankedSummary);
     }
 
     public Task<(bool CanCast, string? UnavailableReason)> GetFishingAvailabilityAsync() =>
@@ -817,7 +1036,7 @@ public sealed class ViewerGameActionService(
         }
     }
 
-    private static async Task AddIfActiveAsync(
+    private async Task AddIfActiveAsync(
         List<LiveDropGameItem> list,
         DropGameSessionDto? session,
         string gameType,
@@ -837,6 +1056,17 @@ public sealed class ViewerGameActionService(
                 : (0, 1, true);
             var contextSummary = contextFactory != null ? await contextFactory() : null;
 
+            _recentlyClosedDropGames.TryRemove(gameType, out _);
+            _lastSeenActiveDropGames[gameType] = new DropGameLingerState(
+                gameType,
+                displayName,
+                commandHint,
+                session.TotalDrops,
+                supportsEmote,
+                supportsPower,
+                contextSummary,
+                DateTimeOffset.UtcNow);
+
             list.Add(new LiveDropGameItem(
                 gameType,
                 displayName,
@@ -849,6 +1079,37 @@ public sealed class ViewerGameActionService(
                 max,
                 canEnter,
                 contextSummary));
+            return;
+        }
+
+        if (_lastSeenActiveDropGames.TryRemove(gameType, out var ended))
+        {
+            _recentlyClosedDropGames[gameType] = ended with { ClosedAtUtc = DateTimeOffset.UtcNow };
+        }
+
+        if (_recentlyClosedDropGames.TryGetValue(gameType, out var closed))
+        {
+            var closeRemaining = (int)Math.Ceiling((closed.ClosedAtUtc + DropGameClosedLingerDuration - DateTimeOffset.UtcNow).TotalSeconds);
+            if (closeRemaining <= 0)
+            {
+                _recentlyClosedDropGames.TryRemove(gameType, out _);
+                return;
+            }
+
+            list.Add(new LiveDropGameItem(
+                closed.GameType,
+                closed.DisplayName,
+                closed.CommandHint,
+                0,
+                closed.TotalEntries,
+                closed.SupportsEmoteInput,
+                closed.SupportsPowerInput,
+                0,
+                1,
+                false,
+                closed.ContextSummary,
+                IsClosed: true,
+                CloseRemainingSeconds: closeRemaining));
         }
     }
 
