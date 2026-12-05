@@ -33,6 +33,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 if (commandService == null) return SubActionResult.Completed();
 
                 var deferToDirectFishingCooldown = await IsDirectFishingCooldownActiveAsync(commandService.CommandProperties.CommandName);
+                using var _ = ActionExecutionContext.PushCurrent(context);
                 var result = await TryRunCommandAsync(eventArgs, commandService, deferToDirectFishingCooldown);
                 if (result.ShouldApplyCooldown && !deferToDirectFishingCooldown)
                 {

@@ -6,6 +6,7 @@ namespace PenguinTwitchBot.Bot.Queues
     /// </summary>
     public class ActionExecutionContext
     {
+        private static readonly AsyncLocal<ActionExecutionContext?> CurrentContext = new();
         private readonly IActionExecutionLogger _logger;
         private readonly ILogger<ActionExecutionContext> _contextLogger;
         private readonly int _depth;
@@ -13,6 +14,29 @@ namespace PenguinTwitchBot.Bot.Queues
         private int _intentionalDelayCount;
         private long _intentionalDelayUntilUtcTicks;
         private long _completedIntentionalDelayTicks;
+
+        /// <summary>
+        /// Ambient execution context for runtime command handlers invoked inside an action queue.
+        /// </summary>
+        public static ActionExecutionContext? Current => CurrentContext.Value;
+
+        public static IDisposable PushCurrent(ActionExecutionContext? context)
+        {
+            var previous = CurrentContext.Value;
+            CurrentContext.Value = context;
+            return new CurrentScope(previous);
+        }
+
+        private sealed class CurrentScope(ActionExecutionContext? previous) : IDisposable
+        {
+            private bool _disposed;
+            public void Dispose()
+            {
+                if (_disposed) return;
+                _disposed = true;
+                CurrentContext.Value = previous;
+            }
+        }
 
         /// <summary>
         /// Unique identifier for this action execution instance

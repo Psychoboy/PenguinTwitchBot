@@ -113,7 +113,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 Enabled = true
             };
 
-            var result = await fishingHandler.ExecuteAsync(fishingSubAction, variables, context: null);
+            var result = await fishingHandler.ExecuteAsync(fishingSubAction, variables, context: Bot.Queues.ActionExecutionContext.Current);
             return result.Outcome == SubActionOutcome.Break ? CommandResult.NoOp() : CommandResult.Ok();
         }
 
