@@ -374,8 +374,8 @@ public sealed class ViewerGameActionService(
 
             if (snap.Status is StarshipExpeditionStatus.Returned or StarshipExpeditionStatus.Aborted)
             {
-                var elapsedSinceEnd = DateTimeOffset.UtcNow - snap.UpdatedAtUtc;
-                if (elapsedSinceEnd >= StarshipCompletedLingerDuration)
+                var endedAtUtc = GetStarshipEndedAtUtc(snap);
+                if (!endedAtUtc.HasValue || (DateTimeOffset.UtcNow - endedAtUtc.Value) >= StarshipCompletedLingerDuration)
                 {
                     return null;
                 }
@@ -389,6 +389,10 @@ public sealed class ViewerGameActionService(
             return null;
         }
     }
+
+    private static DateTimeOffset? GetStarshipEndedAtUtc(StarshipExpeditionSnapshot snap) =>
+        snap.ActivityFeed.LastOrDefault(item => item.Kind == StarshipActivityKinds.VoyageEnded)?.AtUtc
+        ?? snap.CompletedEvents.LastOrDefault()?.ResolvedAtUtc;
 
     internal static LiveStarshipSnapshot ProjectStarshipForViewer(StarshipExpeditionSnapshot snap, string? userId, DateTimeOffset? nowUtc = null)
     {
@@ -536,8 +540,9 @@ public sealed class ViewerGameActionService(
             : null;
 
         var isCompleted = snap.Status is StarshipExpeditionStatus.Returned or StarshipExpeditionStatus.Aborted;
-        var closeRemaining = isCompleted
-            ? Math.Max(0, (int)Math.Ceiling((snap.UpdatedAtUtc + StarshipCompletedLingerDuration - now).TotalSeconds))
+        var endedAtUtc = isCompleted ? GetStarshipEndedAtUtc(snap) : null;
+        var closeRemaining = isCompleted && endedAtUtc.HasValue
+            ? Math.Max(0, (int)Math.Ceiling((endedAtUtc.Value + StarshipCompletedLingerDuration - now).TotalSeconds))
             : 0;
 
         string? viewerBankedSummary = null;
