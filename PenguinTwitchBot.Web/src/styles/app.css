@@ -1,0 +1,133 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--ptb-background, #1a1a27);
+  color: var(--ptb-text-primary, rgba(255, 255, 255, 0.87));
+  font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.ptb-header {
+  background-color: var(--ptb-appbar-bg, #1a1a27) !important;
+  color: var(--ptb-appbar-text, rgba(255, 255, 255, 0.87)) !important;
+  border-bottom: 1px solid var(--ptb-divider, rgba(255, 255, 255, 0.12)) !important;
+}
+
+.ptb-navbar {
+  background-color: var(--ptb-drawer-bg, #1a1a27) !important;
+  color: var(--ptb-drawer-text, rgba(255, 255, 255, 0.7)) !important;
+  border-right: 1px solid var(--ptb-divider, rgba(255, 255, 255, 0.12)) !important;
+}
+
+.ptb-main {
+  background-color: var(--ptb-background, #1a1a27);
+  min-height: 100vh;
+}
+
+.ptb-surface {
+  background-color: var(--ptb-surface, #1e1e2d) !important;
+  border-color: var(--ptb-lines-default, rgba(255, 255, 255, 0.12)) !important;
+}
+
+.ptb-table thead tr {
+  border-bottom: 1px solid var(--ptb-table-lines, rgba(255, 255, 255, 0.12));
+}
+
+.ptb-table tbody tr {
+  border-bottom: 1px solid var(--ptb-table-lines, rgba(255, 255, 255, 0.12));
+}
+
+.ptb-table tbody tr:hover {
+  background-color: var(--ptb-table-hover, rgba(255, 255, 255, 0.04)) !important;
+}
+
+.ptb-nav-link {
+  color: var(--ptb-drawer-text, inherit) !important;
+  border-radius: 6px;
+}
+
+.ptb-nav-link:hover {
+  background-color: var(--ptb-table-hover, rgba(255, 255, 255, 0.06)) !important;
+}
+
+.ptb-nav-link[data-active='true'] {
+  background-color: color-mix(in srgb, var(--ptb-primary, #776be7) 18%, transparent) !important;
+  color: var(--ptb-primary, #776be7) !important;
+  font-weight: 600;
+}
+
+/* Theme-aware Mantine inputs, dropdowns, checkboxes, and pagination */
+.mantine-Input-input {
+  background-color: var(--ptb-background, transparent) !important;
+  border-color: var(--ptb-lines-inputs, rgba(255, 255, 255, 0.3)) !important;
+  color: var(--ptb-text-primary, rgba(255, 255, 255, 0.87)) !important;
+}
+
+.mantine-Input-input::placeholder {
+  color: var(--ptb-text-secondary, rgba(255, 255, 255, 0.6)) !important;
+  opacity: 1;
+}
+
+.mantine-Input-input:hover:not(:disabled) {
+  border-color: var(--ptb-text-primary, rgba(255, 255, 255, 0.7)) !important;
+}
+
+.mantine-Input-input:focus,
+.mantine-Input-input:focus-within {
+  border-color: var(--ptb-primary, #776be7) !important;
+}
+
+.mantine-Input-section {
+  color: var(--ptb-text-secondary, rgba(255, 255, 255, 0.65)) !important;
+}
+
+.mantine-CloseButton-root {
+  color: var(--ptb-text-secondary, rgba(255, 255, 255, 0.7)) !important;
+}
+
+.mantine-CloseButton-root:hover {
+  background-color: var(--ptb-table-hover, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--ptb-primary, #776be7) !important;
+}
+
+.mantine-Popover-dropdown,
+.mantine-Menu-dropdown,
+.mantine-Modal-content,
+.mantine-Modal-header {
+  background-color: var(--ptb-surface, #1e1e2d) !important;
+  border-color: var(--ptb-lines-default, rgba(255, 255, 255, 0.12)) !important;
+  color: var(--ptb-text-primary, rgba(255, 255, 255, 0.87)) !important;
+}
+
+.mantine-Select-option:hover,
+.mantine-Select-option[data-combobox-selected='true'] {
+  background-color: var(--ptb-table-hover, rgba(255, 255, 255, 0.06)) !important;
+}
+
+.mantine-Checkbox-input {
+  background-color: var(--ptb-background, transparent) !important;
+  border-color: var(--ptb-lines-inputs, rgba(255, 255, 255, 0.35)) !important;
+}
+
+.mantine-Checkbox-input:checked {
+  background-color: var(--ptb-primary, #776be7) !important;
+  border-color: var(--ptb-primary, #776be7) !important;
+}
+
+.mantine-Pagination-control {
+  background-color: var(--ptb-background, transparent) !important;
+  border-color: var(--ptb-lines-inputs, rgba(255, 255, 255, 0.25)) !important;
+  color: var(--ptb-text-primary, rgba(255, 255, 255, 0.87)) !important;
+}
+
+.mantine-Pagination-control:hover:not([data-disabled='true']):not([data-active='true']) {
+  background-color: var(--ptb-table-hover, rgba(255, 255, 255, 0.08)) !important;
+  border-color: var(--ptb-primary, #776be7) !important;
+}
+
+.mantine-Pagination-control[data-active='true'] {
+  background-color: var(--ptb-primary, #776be7) !important;
+  border-color: var(--ptb-primary, #776be7) !important;
+  color: var(--ptb-primary-contrast, #ffffff) !important;
+}

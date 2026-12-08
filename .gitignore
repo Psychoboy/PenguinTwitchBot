@@ -609,3 +609,7 @@ PenguinTwitchBot/extension.zip
 .clineignore
 .codacy/codacy.config.baseline.json
 .codacy/codacy.config.json
+
+# Frontend SPA dependencies and compiled output
+PenguinTwitchBot.Web/node_modules/
+PenguinTwitchBot/wwwroot/app/
