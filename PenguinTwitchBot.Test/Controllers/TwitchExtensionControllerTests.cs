@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using NSubstitute;
+using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Commands;
 using PenguinTwitchBot.Bot.Commands.Alias;
 using PenguinTwitchBot.Bot.Commands.Features;
@@ -18,7 +19,10 @@ using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Bot.TwitchServices;
 using PenguinTwitchBot.Controllers;
 using PenguinTwitchBot.Services;
+using PenguinTwitchBot.Database.Bot.Actions;
+using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 using PenguinTwitchBot.Database.Bot.Models;
+using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
 using PenguinTwitchBot.Database.Bot.Models.Commands;
 using PenguinTwitchBot.Database.Bot.Models.Fishing;
 using PenguinTwitchBot.Database.Bot.Models.Points;
@@ -61,7 +65,8 @@ public class TwitchExtensionControllerTests
     private TwitchExtensionController CreateController(
         string? authHeader = null,
         IStarshipExpeditionService? starshipExpeditionService = null,
-        ITwitchExtensionTrackingService? trackingService = null)
+        ITwitchExtensionTrackingService? trackingService = null,
+        IActionManagementService? actionManagementService = null)
     {
         var scopeFactory = Substitute.For<IServiceScopeFactory>();
         var leaderboards = new Leaderboards(scopeFactory);
@@ -83,7 +88,8 @@ public class TwitchExtensionControllerTests
             _configuration,
             _logger,
             starshipExpeditionService,
-            trackingService);
+            trackingService,
+            actionManagementService);
 
         var httpContext = new DefaultHttpContext();
         if (!string.IsNullOrWhiteSpace(authHeader))
@@ -837,6 +843,204 @@ public class TwitchExtensionControllerTests
             Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<Func<Task<string?>>?>());
+    }
+
+    [Fact]
+    public async Task GetCommands_ExcludesOffsiteLinkingCommands_AndKeepsTwitchAndNormalCommands()
+    {
+        var offsiteActionCmdId = Guid.NewGuid();
+        var twitchLinkActionCmdId = Guid.NewGuid();
+        var normalActionCmdId = Guid.NewGuid();
+
+        _commandHandler.GetDefaultCommandsFromDb().Returns(
+        [
+            new DefaultCommand { Id = Guid.NewGuid(), CustomCommandName = "lurk", Category = "Community", Description = "Let chat know you are lurking." }
+        ]);
+        _pointsSystem.GetPointTypes().Returns([]);
+        _actionCommandService.GetAllAsync().Returns(
+        [
+            new ActionCommand { Id = offsiteActionCmdId, CommandName = "hub", Category = "General", Description = "Community info" },
+            new ActionCommand { Id = twitchLinkActionCmdId, CommandName = "clips", Category = "General", Description = "Watch clips at https://clips.twitch.tv/coolclip" },
+            new ActionCommand { Id = normalActionCmdId, CommandName = "hug", Category = "Fun", Description = "Give someone a hug" },
+            new ActionCommand { Id = Guid.NewGuid(), CommandName = "discord", Category = "General", Description = "Community chat" },
+            new ActionCommand { Id = Guid.NewGuid(), CommandName = "promo", Category = "Socials", Description = "Check out cool stuff" }
+        ]);
+        _commandHandler.GetExternalCommands().Returns(
+        [
+            new ExternalCommands { Id = Guid.NewGuid(), CommandName = "guide", Category = "Info", Description = "Read the guide at https://example.com/guide" },
+            new ExternalCommands { Id = Guid.NewGuid(), CommandName = "fish", Category = "Games", Description = "Go fishing!" }
+        ]);
+
+        var actionMgmt = Substitute.For<IActionManagementService>();
+        actionMgmt.GetAllActionsAsync().Returns(
+        [
+            new ActionType
+            {
+                Id = Guid.NewGuid(),
+                Name = "Hub Link",
+                Enabled = true,
+                Triggers = [new TriggerType { Type = TriggerTypes.Command, CommandId = offsiteActionCmdId, Name = "hub", Enabled = true }],
+                SubActions = [new SendMessageType { Text = "Join us at https://discord.gg/penguins!", Enabled = true }]
+            },
+            new ActionType
+            {
+                Id = Guid.NewGuid(),
+                Name = "Twitch Clips",
+                Enabled = true,
+                Triggers = [new TriggerType { Type = TriggerTypes.Command, CommandId = twitchLinkActionCmdId, Name = "clips", Enabled = true }],
+                SubActions = [new SendMessageType { Text = "Check out https://www.twitch.tv/streamer/clips!", Enabled = true }]
+            }
+        ]);
+
+        var controller = CreateController(actionManagementService: actionMgmt);
+
+        var result = await controller.GetCommands();
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var commands = Assert.IsType<List<ExtensionCommandResponse>>(ok.Value);
+
+        var names = commands.Select(c => c.Command).ToList();
+        Assert.Contains("!lurk", names);
+        Assert.Contains("!clips", names);
+        Assert.Contains("!hug", names);
+        Assert.Contains("!fish", names);
+
+        Assert.DoesNotContain("!hub", names);
+        Assert.DoesNotContain("!discord", names);
+        Assert.DoesNotContain("!promo", names);
+        Assert.DoesNotContain("!guide", names);
+
+        var catResult = await controller.GetCommandCategories();
+        var catOk = Assert.IsType<OkObjectResult>(catResult);
+        var categories = Assert.IsType<List<string>>(catOk.Value);
+        Assert.DoesNotContain("Socials", categories);
+    }
+
+    [Theory]
+    [InlineData("Check https://discord.gg/abc", true)]
+    [InlineData("Visit www.example.com/shop", true)]
+    [InlineData("Follow on youtu.be/xyz", true)]
+    [InlineData("Spoofed https://twitch.tv@evil.com/phish", true)]
+    [InlineData("Spoofed https://twitch.tv.evil.com/path", true)]
+    [InlineData("Watch https://www.twitch.tv/channel and join discord.gg/abc", true)]
+    [InlineData("Watch at https://www.twitch.tv/channel", false)]
+    [InlineData("Watch at https://www.twitch.tv/videos?ref=discord.gg", false)]
+    [InlineData("Amazon link https://www.amazon.com/dp/123", false)]
+    [InlineData("Regular chat message without links", false)]
+    public void ContainsOffsiteLink_DetectsOnlyNonTwitchAndNonAmazonLinks(string text, bool expected)
+    {
+        Assert.Equal(expected, TwitchExtensionController.ContainsOffsiteLink(text));
+    }
+
+    [Fact]
+    public async Task GetCommands_KeepsExternalApiActionWithoutViewerOffsiteLinks_AndFollowsExecuteActionWithCycles()
+    {
+        var forecastCmdId = Guid.NewGuid();
+        var indirectOffsiteCmdId = Guid.NewGuid();
+        var cyclicSafeCmdId = Guid.NewGuid();
+
+        var childOffsiteActionId = Guid.NewGuid();
+        var cycleActionAId = Guid.NewGuid();
+        var cycleActionBId = Guid.NewGuid();
+
+        _commandHandler.GetDefaultCommandsFromDb().Returns([]);
+        _pointsSystem.GetPointTypes().Returns([]);
+        _commandHandler.GetExternalCommands().Returns([]);
+        _actionCommandService.GetAllAsync().Returns(
+        [
+            new ActionCommand { Id = forecastCmdId, CommandName = "forecast", Category = "Utility", Description = "Shows local weather forecast" },
+            new ActionCommand { Id = indirectOffsiteCmdId, CommandName = "community", Category = "General", Description = "Community info" },
+            new ActionCommand { Id = cyclicSafeCmdId, CommandName = "pingloop", Category = "Fun", Description = "Safe cyclic action" }
+        ]);
+
+        var actionMgmt = Substitute.For<IActionManagementService>();
+        actionMgmt.GetAllActionsAsync().Returns(
+        [
+            new ActionType
+            {
+                Id = Guid.NewGuid(),
+                Name = "Forecast",
+                Enabled = true,
+                Triggers = [new TriggerType { Type = TriggerTypes.Command, CommandId = forecastCmdId, Name = "forecast", Enabled = true }],
+                SubActions =
+                [
+                    new ExternalApiType { Text = "https://api.weather.gov/gridpoints/BOX/70,76/forecast", Enabled = true },
+                    new SendMessageType { Text = "Today's weather: %api_response%", Enabled = true }
+                ]
+            },
+            new ActionType
+            {
+                Id = Guid.NewGuid(),
+                Name = "Community Wrapper",
+                Enabled = true,
+                Triggers = [new TriggerType { Type = TriggerTypes.Command, CommandId = indirectOffsiteCmdId, Name = "community", Enabled = true }],
+                SubActions = [new ExecuteActionType { ActionId = childOffsiteActionId, Enabled = true }]
+            },
+            new ActionType
+            {
+                Id = childOffsiteActionId,
+                Name = "Child Offsite Link (No Triggers)",
+                Enabled = true,
+                Triggers = [],
+                SubActions = [new SendMessageType { Text = "Join https://discord.gg/penguins", Enabled = true }]
+            },
+            new ActionType
+            {
+                Id = cycleActionAId,
+                Name = "Cycle A",
+                Enabled = true,
+                Triggers = [new TriggerType { Type = TriggerTypes.Command, CommandId = cyclicSafeCmdId, Name = "pingloop", Enabled = true }],
+                SubActions =
+                [
+                    new SendMessageType { Text = "Pong!", Enabled = true },
+                    new ExecuteActionType { ActionId = cycleActionBId, Enabled = true }
+                ]
+            },
+            new ActionType
+            {
+                Id = cycleActionBId,
+                Name = "Cycle B",
+                Enabled = true,
+                Triggers = [],
+                SubActions = [new ExecuteActionType { ActionId = cycleActionAId, Enabled = true }]
+            }
+        ]);
+
+        var controller = CreateController(actionManagementService: actionMgmt);
+        var result = await controller.GetCommands();
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var commands = Assert.IsType<List<ExtensionCommandResponse>>(ok.Value);
+        var names = commands.Select(c => c.Command).ToList();
+
+        Assert.Contains("!forecast", names);
+        Assert.Contains("!pingloop", names);
+        Assert.DoesNotContain("!community", names);
+    }
+
+    [Fact]
+    public async Task GetCommands_OmitsActionCommands_WhenActionInspectionFails()
+    {
+        _commandHandler.GetDefaultCommandsFromDb().Returns(
+        [
+            new DefaultCommand { Id = Guid.NewGuid(), CustomCommandName = "lurk", Category = "Community", Description = "Lurk in chat" }
+        ]);
+        _pointsSystem.GetPointTypes().Returns([]);
+        _commandHandler.GetExternalCommands().Returns([]);
+        _actionCommandService.GetAllAsync().Returns(
+        [
+            new ActionCommand { Id = Guid.NewGuid(), CommandName = "hub", Category = "General", Description = "Community info" }
+        ]);
+
+        var actionMgmt = Substitute.For<IActionManagementService>();
+        actionMgmt.GetAllActionsAsync().Returns(Task.FromException<List<ActionType>>(new InvalidOperationException("DB unavailable")));
+
+        var controller = CreateController(actionManagementService: actionMgmt);
+        var result = await controller.GetCommands();
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var commands = Assert.IsType<List<ExtensionCommandResponse>>(ok.Value);
+        var names = commands.Select(c => c.Command).ToList();
+
+        Assert.Contains("!lurk", names);
+        Assert.DoesNotContain("!hub", names);
     }
 }
 

@@ -1266,13 +1266,56 @@
         });
     }
 
-    // --- Content Policy Filters (Gambling & Music prohibitions) ---
+    // --- Content Policy Filters (Gambling, Music & Offsite Links prohibitions) ---
+    function isTwitchOrAmazonHost(host) {
+        if (!host) return false;
+        var h = String(host).toLowerCase().replace(/\.$/, '');
+        return h === 'twitch.tv' ||
+            h.endsWith('.twitch.tv') ||
+            h === 'amazon.com' ||
+            h.endsWith('.amazon.com') ||
+            h === 'amzn.to' ||
+            h === 'amzn.com';
+    }
+
+    function containsOffsiteLink(text) {
+        if (!text) return false;
+        var str = String(text);
+        var hasOffsiteUrl = false;
+        var urlRegex = /(?:https?:\/\/|www\.)[^\s<>()[\]"'`,;]+/gi;
+        var textWithoutUrls = str.replace(urlRegex, function (rawMatch) {
+            var candidate = rawMatch.replace(/[.,!?:;]+$/, '');
+            var normalized = /^www\./i.test(candidate) ? ('https://' + candidate) : candidate;
+            try {
+                var parsed = new URL(normalized);
+                if (!parsed.hostname || !isTwitchOrAmazonHost(parsed.hostname)) {
+                    hasOffsiteUrl = true;
+                }
+            } catch (_) {
+                hasOffsiteUrl = true;
+            }
+            return ' ';
+        });
+
+        if (hasOffsiteUrl) {
+            return true;
+        }
+
+        return /\b(?:discord\.gg|discord\.com|youtu\.be|youtube\.com|twitter\.com|x\.com|instagram\.com|tiktok\.com|linktr\.ee|ko-fi\.com|patreon\.com|bit\.ly|tinyurl\.com|streamlabs\.com|streamelements\.com|throne\.com|github\.com|gitlab\.com|reddit\.com|bsky\.app|facebook\.com|fb\.gg|paypal\.me|venmo\.com|cash\.app|gofundme\.com|carrd\.co|beacons\.ai|soundcloud\.com|bandcamp\.com|kick\.com|rumble\.com|steampowered\.com|steamcommunity\.com)\b/i.test(textWithoutUrls);
+    }
+
     function isProhibitedCategory(catName) {
         if (!catName) return false;
         var lower = String(catName).toLowerCase().trim();
         var prohibitedWords = [
             'music', 'musicplayer', 'song', 'songs', 'audio', 'sound', 'soundeffect', 'playlist', 'playlists', 'spotify', 'dj',
-            'roulette', 'gamble', 'gambling', 'slot', 'slots', 'bet', 'betting', 'casino', 'jackpot', 'lottery', 'wager', 'heist', 'dice', 'poker', 'blackjack'
+            'roulette', 'gamble', 'gambling', 'slot', 'slots', 'bet', 'betting', 'casino', 'jackpot', 'lottery', 'wager', 'heist', 'dice', 'poker', 'blackjack',
+            'social', 'socials', 'links', 'link', 'offsite',
+            'donate', 'donation', 'donations', 'tip', 'tips',
+            'merch', 'merchandise', 'sponsor', 'sponsors',
+            'affiliate', 'affiliates', 'promo', 'promotion', 'promotions',
+            'discord', 'youtube', 'twitter', 'instagram', 'tiktok',
+            'website', 'patreon', 'kofi'
         ];
         var tokens = lower.split(/[^a-z0-9]+/);
         return tokens.some(function (token) {
@@ -1293,16 +1336,36 @@
             'roulette', 'gamble', 'slots', 'slot', 'bet', 'wager', 'casino', 'jackpot', 'lottery', 'heist', 'dice', 'poker', 'blackjack',
             'sr', 'song', 'songs', 'songrequest', 'currentsong', 'lastsong', 'nextsong',
             'skip', 'voteskip', 'veto', 'pause', 'wrongsong', 'wrong', 'priority', 'stealsong', 'importpl', 'loadpl',
-            'playlist', 'music', 'volume'
+            'playlist', 'music', 'volume',
+            'discord', 'disc', 'youtube', 'yt', 'twitter', 'x',
+            'instagram', 'insta', 'ig', 'tiktok', 'tt', 'facebook', 'fb',
+            'reddit', 'bluesky', 'bsky', 'threads', 'mastodon', 'snapchat',
+            'pinterest', 'linkedin', 'tumblr',
+            'merch', 'merchandise', 'merchstore',
+            'donate', 'donation', 'donations', 'tip', 'tips',
+            'patreon', 'kofi', 'ko-fi', 'paypal', 'venmo', 'cashapp',
+            'wishlist', 'throne', 'streamlabs', 'streamelements',
+            'website', 'web', 'site', 'blog', 'podcast',
+            'socials', 'social', 'links', 'linktree', 'linktr', 'carrd', 'beacons',
+            'github', 'gitlab', 'steam', 'epic',
+            'sponsor', 'sponsors', 'affiliate', 'promo', 'gofundme', 'humble',
+            'kick', 'rumble', 'vimeo', 'soundcloud', 'bandcamp', 'applemusic'
         ];
         for (var i = 0; i < prohibitedNames.length; i++) {
             if (name === prohibitedNames[i]) return true;
+        }
+
+        if (containsOffsiteLink(desc)) {
+            return true;
         }
 
         if (/\b(roulette|gamble|gambling|slots|wager|jackpot|casino|dice|poker|blackjack|place a bet|bet tickets|bet points)\b/i.test(desc)) {
             return true;
         }
         if (/\b(request a song|song request|current song|play song|youtube song|music player|audio track)\b/i.test(desc)) {
+            return true;
+        }
+        if (/\b(join (?:our|the|my) discord|discord server|youtube channel|follow (?:me |us )?on (?:twitter|x|instagram|tiktok|bluesky)|merch store|buy merch|tip jar|linktree|visit (?:our|the|my) website|check out (?:our|the|my) website|offsite|external link|sponsor link|affiliate link|throne wishlist)\b/i.test(desc)) {
             return true;
         }
 
