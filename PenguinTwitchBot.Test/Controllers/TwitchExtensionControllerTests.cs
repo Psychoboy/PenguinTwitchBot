@@ -919,12 +919,128 @@ public class TwitchExtensionControllerTests
     [InlineData("Check https://discord.gg/abc", true)]
     [InlineData("Visit www.example.com/shop", true)]
     [InlineData("Follow on youtu.be/xyz", true)]
+    [InlineData("Spoofed https://twitch.tv@evil.com/phish", true)]
+    [InlineData("Spoofed https://twitch.tv.evil.com/path", true)]
+    [InlineData("Watch https://www.twitch.tv/channel and join discord.gg/abc", true)]
     [InlineData("Watch at https://www.twitch.tv/channel", false)]
+    [InlineData("Watch at https://www.twitch.tv/videos?ref=discord.gg", false)]
     [InlineData("Amazon link https://www.amazon.com/dp/123", false)]
     [InlineData("Regular chat message without links", false)]
     public void ContainsOffsiteLink_DetectsOnlyNonTwitchAndNonAmazonLinks(string text, bool expected)
     {
         Assert.Equal(expected, TwitchExtensionController.ContainsOffsiteLink(text));
+    }
+
+    [Fact]
+    public async Task GetCommands_KeepsExternalApiActionWithoutViewerOffsiteLinks_AndFollowsExecuteActionWithCycles()
+    {
+        var forecastCmdId = Guid.NewGuid();
+        var indirectOffsiteCmdId = Guid.NewGuid();
+        var cyclicSafeCmdId = Guid.NewGuid();
+
+        var childOffsiteActionId = Guid.NewGuid();
+        var cycleActionAId = Guid.NewGuid();
+        var cycleActionBId = Guid.NewGuid();
+
+        _commandHandler.GetDefaultCommandsFromDb().Returns([]);
+        _pointsSystem.GetPointTypes().Returns([]);
+        _commandHandler.GetExternalCommands().Returns([]);
+        _actionCommandService.GetAllAsync().Returns(
+        [
+            new ActionCommand { Id = forecastCmdId, CommandName = "forecast", Category = "Utility", Description = "Shows local weather forecast" },
+            new ActionCommand { Id = indirectOffsiteCmdId, CommandName = "community", Category = "General", Description = "Community info" },
+            new ActionCommand { Id = cyclicSafeCmdId, CommandName = "pingloop", Category = "Fun", Description = "Safe cyclic action" }
+        ]);
+
+        var actionMgmt = Substitute.For<IActionManagementService>();
+        actionMgmt.GetAllActionsAsync().Returns(
+        [
+            new ActionType
+            {
+                Id = Guid.NewGuid(),
+                Name = "Forecast",
+                Enabled = true,
+                Triggers = [new TriggerType { Type = TriggerTypes.Command, CommandId = forecastCmdId, Name = "forecast", Enabled = true }],
+                SubActions =
+                [
+                    new ExternalApiType { Text = "https://api.weather.gov/gridpoints/BOX/70,76/forecast", Enabled = true },
+                    new SendMessageType { Text = "Today's weather: %api_response%", Enabled = true }
+                ]
+            },
+            new ActionType
+            {
+                Id = Guid.NewGuid(),
+                Name = "Community Wrapper",
+                Enabled = true,
+                Triggers = [new TriggerType { Type = TriggerTypes.Command, CommandId = indirectOffsiteCmdId, Name = "community", Enabled = true }],
+                SubActions = [new ExecuteActionType { ActionId = childOffsiteActionId, Enabled = true }]
+            },
+            new ActionType
+            {
+                Id = childOffsiteActionId,
+                Name = "Child Offsite Link (No Triggers)",
+                Enabled = true,
+                Triggers = [],
+                SubActions = [new SendMessageType { Text = "Join https://discord.gg/penguins", Enabled = true }]
+            },
+            new ActionType
+            {
+                Id = cycleActionAId,
+                Name = "Cycle A",
+                Enabled = true,
+                Triggers = [new TriggerType { Type = TriggerTypes.Command, CommandId = cyclicSafeCmdId, Name = "pingloop", Enabled = true }],
+                SubActions =
+                [
+                    new SendMessageType { Text = "Pong!", Enabled = true },
+                    new ExecuteActionType { ActionId = cycleActionBId, Enabled = true }
+                ]
+            },
+            new ActionType
+            {
+                Id = cycleActionBId,
+                Name = "Cycle B",
+                Enabled = true,
+                Triggers = [],
+                SubActions = [new ExecuteActionType { ActionId = cycleActionAId, Enabled = true }]
+            }
+        ]);
+
+        var controller = CreateController(actionManagementService: actionMgmt);
+        var result = await controller.GetCommands();
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var commands = Assert.IsType<List<ExtensionCommandResponse>>(ok.Value);
+        var names = commands.Select(c => c.Command).ToList();
+
+        Assert.Contains("!forecast", names);
+        Assert.Contains("!pingloop", names);
+        Assert.DoesNotContain("!community", names);
+    }
+
+    [Fact]
+    public async Task GetCommands_OmitsActionCommands_WhenActionInspectionFails()
+    {
+        _commandHandler.GetDefaultCommandsFromDb().Returns(
+        [
+            new DefaultCommand { Id = Guid.NewGuid(), CustomCommandName = "lurk", Category = "Community", Description = "Lurk in chat" }
+        ]);
+        _pointsSystem.GetPointTypes().Returns([]);
+        _commandHandler.GetExternalCommands().Returns([]);
+        _actionCommandService.GetAllAsync().Returns(
+        [
+            new ActionCommand { Id = Guid.NewGuid(), CommandName = "hub", Category = "General", Description = "Community info" }
+        ]);
+
+        var actionMgmt = Substitute.For<IActionManagementService>();
+        actionMgmt.GetAllActionsAsync().Returns(Task.FromException<List<ActionType>>(new InvalidOperationException("DB unavailable")));
+
+        var controller = CreateController(actionManagementService: actionMgmt);
+        var result = await controller.GetCommands();
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var commands = Assert.IsType<List<ExtensionCommandResponse>>(ok.Value);
+        var names = commands.Select(c => c.Command).ToList();
+
+        Assert.Contains("!lurk", names);
+        Assert.DoesNotContain("!hub", names);
     }
 }
 

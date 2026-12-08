@@ -153,6 +153,8 @@ public class TwitchExtensionMobileTests
 
         Assert.Contains("function containsOffsiteLink(", panelJs);
         Assert.Contains("function isTwitchOrAmazonHost(", panelJs);
+        Assert.Contains("new URL(normalized)", panelJs);
+        Assert.Contains("textWithoutUrls", panelJs);
         Assert.Contains("if (containsOffsiteLink(desc))", panelJs);
         Assert.Contains("'discord'", panelJs);
         Assert.Contains("'socials'", panelJs);

@@ -1281,14 +1281,27 @@
     function containsOffsiteLink(text) {
         if (!text) return false;
         var str = String(text);
-        var urlRegex = /(?:https?:\/\/|www\.)([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi;
-        var match;
-        while ((match = urlRegex.exec(str)) !== null) {
-            if (!isTwitchOrAmazonHost(match[1])) {
-                return true;
+        var hasOffsiteUrl = false;
+        var urlRegex = /(?:https?:\/\/|www\.)[^\s<>()[\]"'`,;]+/gi;
+        var textWithoutUrls = str.replace(urlRegex, function (rawMatch) {
+            var candidate = rawMatch.replace(/[.,!?:;]+$/, '');
+            var normalized = /^www\./i.test(candidate) ? ('https://' + candidate) : candidate;
+            try {
+                var parsed = new URL(normalized);
+                if (!parsed.hostname || !isTwitchOrAmazonHost(parsed.hostname)) {
+                    hasOffsiteUrl = true;
+                }
+            } catch (_) {
+                hasOffsiteUrl = true;
             }
+            return ' ';
+        });
+
+        if (hasOffsiteUrl) {
+            return true;
         }
-        return /\b(?:discord\.gg|discord\.com|youtu\.be|youtube\.com|twitter\.com|x\.com|instagram\.com|tiktok\.com|linktr\.ee|ko-fi\.com|patreon\.com|bit\.ly|tinyurl\.com|streamlabs\.com|streamelements\.com|throne\.com|github\.com|gitlab\.com|reddit\.com|bsky\.app|facebook\.com|fb\.gg|paypal\.me|venmo\.com|cash\.app|gofundme\.com|carrd\.co|beacons\.ai|soundcloud\.com|bandcamp\.com|kick\.com|rumble\.com|steampowered\.com|steamcommunity\.com)\b/i.test(str);
+
+        return /\b(?:discord\.gg|discord\.com|youtu\.be|youtube\.com|twitter\.com|x\.com|instagram\.com|tiktok\.com|linktr\.ee|ko-fi\.com|patreon\.com|bit\.ly|tinyurl\.com|streamlabs\.com|streamelements\.com|throne\.com|github\.com|gitlab\.com|reddit\.com|bsky\.app|facebook\.com|fb\.gg|paypal\.me|venmo\.com|cash\.app|gofundme\.com|carrd\.co|beacons\.ai|soundcloud\.com|bandcamp\.com|kick\.com|rumble\.com|steampowered\.com|steamcommunity\.com)\b/i.test(textWithoutUrls);
     }
 
     function isProhibitedCategory(catName) {

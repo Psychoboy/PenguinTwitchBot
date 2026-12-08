@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
+using PenguinTwitchBot.Database.Bot.Actions;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
 using PenguinTwitchBot.Database.Bot.Models.Points;
@@ -37,8 +38,8 @@ public partial class TwitchExtensionController
         "kick", "rumble", "vimeo", "soundcloud", "bandcamp", "applemusic"
     };
 
-    private static readonly Regex UrlHostRegex = new(
-        @"(?:https?://|www\.)([a-z0-9-]+(?:\.[a-z0-9-]+)+)",
+    private static readonly Regex CompleteUrlRegex = new(
+        @"(?:https?://|www\.)[^\s<>()\[\]""'`,;]+",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex BareOffsiteDomainRegex = new(
@@ -61,7 +62,11 @@ public partial class TwitchExtensionController
         var allCommands = new List<ExtensionCommandResponse>();
         await AppendDefaultCommandsAsync(allCommands, offsiteTargets);
         await AppendPointCommandsAsync(allCommands);
-        await AppendActionCommandsAsync(allCommands, offsiteTargets);
+        if (!offsiteTargets.InspectionFailed)
+        {
+            await AppendActionCommandsAsync(allCommands, offsiteTargets);
+        }
+
         await AppendExternalCommandsAsync(allCommands);
 
         var distinct = allCommands
@@ -89,7 +94,8 @@ public partial class TwitchExtensionController
     private sealed record OffsiteActionCommandTargets(
         HashSet<Guid> ActionCommandIds,
         HashSet<Guid> DefaultCommandIds,
-        HashSet<string> CommandNames);
+        HashSet<string> CommandNames,
+        bool InspectionFailed = false);
 
     private async Task<OffsiteActionCommandTargets> GetOffsiteActionCommandTargetsAsync()
     {
@@ -105,6 +111,11 @@ public partial class TwitchExtensionController
         try
         {
             var actions = await _actionManagementService.GetAllActionsAsync();
+            var actionsById = actions
+                .Where(a => a.Id != Guid.Empty)
+                .GroupBy(a => a.Id)
+                .ToDictionary(g => g.Key, g => g.First());
+
             foreach (var action in actions)
             {
                 if (!action.Enabled)
@@ -112,7 +123,8 @@ public partial class TwitchExtensionController
                     continue;
                 }
 
-                if (!ActionContainsOffsiteLink(action.SubActions) && !ActionContainsOffsiteLink(action.CatchSubActions))
+                var visited = new HashSet<Guid>();
+                if (!ActionContainsOffsiteLink(action, actionsById, visited))
                 {
                     continue;
                 }
@@ -139,13 +151,31 @@ public partial class TwitchExtensionController
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to inspect action sub-actions for offsite links while building extension commands");
+            _logger.LogWarning(ex, "Failed to inspect action sub-actions for offsite links; omitting action-backed commands");
+            return new OffsiteActionCommandTargets(actionCommandIds, defaultCommandIds, commandNames, InspectionFailed: true);
         }
 
         return new OffsiteActionCommandTargets(actionCommandIds, defaultCommandIds, commandNames);
     }
 
-    private static bool ActionContainsOffsiteLink(IEnumerable<SubActionType>? subActions)
+    private static bool ActionContainsOffsiteLink(
+        ActionType action,
+        Dictionary<Guid, ActionType> actionsById,
+        HashSet<Guid> visitedActionIds)
+    {
+        if (action.Id != Guid.Empty && !visitedActionIds.Add(action.Id))
+        {
+            return false;
+        }
+
+        return SubActionsContainOffsiteLink(action.SubActions, actionsById, visitedActionIds) ||
+               SubActionsContainOffsiteLink(action.CatchSubActions, actionsById, visitedActionIds);
+    }
+
+    private static bool SubActionsContainOffsiteLink(
+        IEnumerable<SubActionType>? subActions,
+        Dictionary<Guid, ActionType> actionsById,
+        HashSet<Guid> visitedActionIds)
     {
         if (subActions == null)
         {
@@ -159,19 +189,41 @@ public partial class TwitchExtensionController
                 continue;
             }
 
-            if (ContainsOffsiteLink(subAction.Text))
+            if (ViewerFacingSubActionContainsOffsiteLink(subAction))
             {
                 return true;
             }
 
             if (subAction is LogicIfElseType ifElse &&
-                (ActionContainsOffsiteLink(ifElse.TrueSubActions) || ActionContainsOffsiteLink(ifElse.FalseSubActions)))
+                (SubActionsContainOffsiteLink(ifElse.TrueSubActions, actionsById, visitedActionIds) ||
+                 SubActionsContainOffsiteLink(ifElse.FalseSubActions, actionsById, visitedActionIds)))
+            {
+                return true;
+            }
+
+            if (subAction is ExecuteActionType executeAction &&
+                executeAction.ActionId.HasValue &&
+                actionsById.TryGetValue(executeAction.ActionId.Value, out var childAction) &&
+                childAction.Enabled &&
+                ActionContainsOffsiteLink(childAction, actionsById, visitedActionIds))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    private static bool ViewerFacingSubActionContainsOffsiteLink(SubActionType subAction)
+    {
+        return subAction switch
+        {
+            ChatType chat => ContainsOffsiteLink(chat.Text),
+            AlertType alert => ContainsOffsiteLink(alert.Text),
+            TtsType tts => ContainsOffsiteLink(tts.Text),
+            ObsSetTextType obsText => ContainsOffsiteLink(obsText.TextContent),
+            _ => false
+        };
     }
 
     internal static bool ContainsOffsiteLink(string? text)
@@ -181,16 +233,30 @@ public partial class TwitchExtensionController
             return false;
         }
 
-        foreach (Match match in UrlHostRegex.Matches(text))
+        var hasOffsiteUrl = false;
+        var textWithoutUrls = CompleteUrlRegex.Replace(text, match =>
         {
-            var host = match.Groups[1].Value.Trim().TrimEnd('.');
-            if (!IsTwitchOrAmazonHost(host))
+            var candidate = match.Value.TrimEnd('.', ',', '!', '?', ':', ';');
+            var normalized = candidate.StartsWith("www.", StringComparison.OrdinalIgnoreCase)
+                ? "https://" + candidate
+                : candidate;
+
+            if (!Uri.TryCreate(normalized, UriKind.Absolute, out var uri) ||
+                string.IsNullOrWhiteSpace(uri.Host) ||
+                !IsTwitchOrAmazonHost(uri.Host))
             {
-                return true;
+                hasOffsiteUrl = true;
             }
+
+            return " ";
+        });
+
+        if (hasOffsiteUrl)
+        {
+            return true;
         }
 
-        return BareOffsiteDomainRegex.IsMatch(text);
+        return BareOffsiteDomainRegex.IsMatch(textWithoutUrls);
     }
 
     private static bool IsTwitchOrAmazonHost(string host)
@@ -200,12 +266,13 @@ public partial class TwitchExtensionController
             return false;
         }
 
-        return host.Equals("twitch.tv", StringComparison.OrdinalIgnoreCase) ||
-               host.EndsWith(".twitch.tv", StringComparison.OrdinalIgnoreCase) ||
-               host.Equals("amazon.com", StringComparison.OrdinalIgnoreCase) ||
-               host.EndsWith(".amazon.com", StringComparison.OrdinalIgnoreCase) ||
-               host.Equals("amzn.to", StringComparison.OrdinalIgnoreCase) ||
-               host.Equals("amzn.com", StringComparison.OrdinalIgnoreCase);
+        var normalized = host.Trim().TrimEnd('.');
+        return normalized.Equals("twitch.tv", StringComparison.OrdinalIgnoreCase) ||
+               normalized.EndsWith(".twitch.tv", StringComparison.OrdinalIgnoreCase) ||
+               normalized.Equals("amazon.com", StringComparison.OrdinalIgnoreCase) ||
+               normalized.EndsWith(".amazon.com", StringComparison.OrdinalIgnoreCase) ||
+               normalized.Equals("amzn.to", StringComparison.OrdinalIgnoreCase) ||
+               normalized.Equals("amzn.com", StringComparison.OrdinalIgnoreCase);
     }
 
     internal static bool IsOffsiteCategory(string? category)
@@ -296,6 +363,11 @@ public partial class TwitchExtensionController
         List<ExtensionCommandResponse> allCommands,
         OffsiteActionCommandTargets offsiteTargets)
     {
+        if (offsiteTargets.InspectionFailed)
+        {
+            return;
+        }
+
         var actionCommands = await _actionCommandService.GetAllAsync();
         foreach (var cmd in actionCommands.Where(x => !x.Disabled && !x.ExcludeFromUi && x.MinimumRank < Rank.Moderator))
         {
