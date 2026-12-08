@@ -82,28 +82,27 @@ Under **Select how you will configure your extension**:
   - *Why*: This enables Twitch's hosted configuration store (`window.twitch.ext.configuration`). Broadcasters can configure their bot URL, tab ordering, and feature toggles inside Twitch Creator Dashboard without requiring an external database.
 
 ### 3. Allowed Domains (Content Security Policy / CSP)
-Twitch strictly enforces Content Security Policy (CSP) headers on extensions. Any domain not explicitly allowlisted here will be blocked by the browser:
+Twitch strictly enforces Content Security Policy (CSP) headers and **rejects shared-hosting / wildcard domains** (Policy 2.13) such as `https://*.google-analytics.com`, `https://*.trycloudflare.com/`, or public image hosts like `https://imgur.com/`.
+
+> [!WARNING]
+> **Avoid Shared-Hosting Wildcard Domains (Twitch Policy 2.13)**:
+> - Do **NOT** add `https://*.google-analytics.com` (this extension does not use Google Analytics).
+> - Use your **own dedicated custom domain** (e.g., `https://bot.yourdomain.com/`) rather than shared-hosting wildcard domains.
 
 1. **Allowlist panel URLs**:
-   - Comma-separated list of URLs that your extension's viewer panel is allowed to open via links (`target="_blank"`) or navigation (such as the "Open Full Web Interface" link or "View Full Giveaway Details & Rules" button):
-     ```text
-     https://twitch.tv/, https://dev.twitch.tv/, https://*.trycloudflare.com/, https://localhost:8080/
-     ```
-     *(If using a custom domain like `https://bot.yourdomain.com/`, add it here).*
+   - Leave **blank** (the extension has no outbound offsite links, per Twitch Policy 4.5).
 
 2. **Allowlist for Image Domains** (CSP `img-src`):
-   - Comma-separated list of base URLs from which your extension is allowed to load images (e.g. `<img>` tags for giveaway prize images, custom icons, or external emblems):
+   - Add only your dedicated bot HTTPS domain where giveaway prize images are hosted:
      ```text
-     https://twitch.tv/, https://dev.twitch.tv/, https://*.trycloudflare.com/, https://i.imgur.com/, https://imgur.com/, https://localhost:8080/
+     https://bot.yourdomain.com/
      ```
-     *(Be sure to include any image host you use to host giveaway images, including your bot domain).*
 
 3. **Allowlist for URL Fetching Domains** (CSP `connect-src`):
-   - Comma-separated list of base URLs where your extension makes API calls (`fetch`):
+   - Add only your dedicated bot HTTPS domain where the extension makes API calls (`fetch`):
      ```text
-     https://twitch.tv/, https://dev.twitch.tv/, https://*.trycloudflare.com/, https://localhost:8080/
+     https://bot.yourdomain.com/
      ```
-     *(Add your custom domain here if using Method B).*
 
 - Scroll down and click **Save Changes**.
 
@@ -224,11 +223,11 @@ Use this checklist to ensure all required fields are satisfied:
 | | **Panel Height** | Set to `500` (Twitch defaults this to `300`). |
 | | **Mobile Viewer Path** | `mobile.html` (verify portrait and landscape viewports, ≥ 44 px touch targets, and both Light/Dark themes in the Twitch iOS/Android app while in Hosted Test). |
 | | **Config Path** | `config.html` |
-| **Allowed Domains (CSP)** | **Connect-Src (URL Fetching)** | Add your public HTTPS endpoint (e.g., `https://*.trycloudflare.com/` or your custom domain). Requests to unlisted domains will be blocked by Twitch CSP. |
-| | **Image Domains (`img-src`)** | Add base URLs from which the extension loads images (e.g. `https://*.trycloudflare.com/`, `https://i.imgur.com/`, or your custom domain where prize images are stored). |
-| | **Panel URLs** | Add base URLs that the viewer page is allowed to open in a new tab (e.g. `https://*.trycloudflare.com/` or your bot domain for the web dashboard and giveaway details links). |
-| **Visual Assets** | **Icons** | Upload required extension icon sizes (100x100 and 24x24 px). |
-| | **Screenshots** | Upload at least 1 screenshot of the extension in action (1280x720 px recommended). |
+| **Allowed Domains (CSP)** | **Connect-Src (URL Fetching)** | Add **only** your dedicated custom HTTPS domain (e.g., `https://bot.yourdomain.com/`). Do **not** include shared-hosting wildcards like `https://*.google-analytics.com` (rejected under Policy 2.13). |
+| | **Image Domains (`img-src`)** | Add **only** your dedicated custom HTTPS domain hosting prize images. |
+| | **Panel URLs** | Leave blank (no offsite links, per Policy 4.5; commands linking offsite are automatically filtered out). |
+| **Visual Assets (Policy 4.1)** | **Discovery Images & Icons** | Upload required **300x200** and **100x100** discovery images (plus 24x24 icon). |
+| | **Screenshots** | Upload at least 1 valid screenshot depicting the actual UI/UX functionality of the extension (1280x720 px recommended). **Important:** Upload all screenshots and discovery images *before* moving to Hosted Test / In Review; changes made afterward are not picked up until you move the version back into review. |
 | **Walkthrough & Review Notes** | **Review Notes** | In the reviewer notes field, clearly explain: (1) This extension is a self-hosted channel companion (Panel + Mobile) restricted exclusively to the channel via the Streamer Allowlist. (2) State that the bot backend is reachable at your configured public URL. (3) Provide step-by-step instructions on what reviewers can test on both desktop and mobile (e.g., viewing leaderboards, browsing fish store items, entering giveaways, and checking portrait/landscape layouts). |
 
 ### Testing Mobile Views

@@ -1,4 +1,7 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
+using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
+using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
 using PenguinTwitchBot.Database.Bot.Models.Points;
 
 namespace PenguinTwitchBot.Controllers;
@@ -7,16 +10,63 @@ public partial class TwitchExtensionController
 {
     #region Commands Lookup
 
+    private static readonly HashSet<string> OffsiteCategories = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "social", "socials", "links", "link", "offsite",
+        "donate", "donation", "donations", "tip", "tips",
+        "merch", "merchandise", "sponsor", "sponsors",
+        "affiliate", "affiliates", "promo", "promotion", "promotions",
+        "discord", "youtube", "twitter", "instagram", "tiktok",
+        "website", "patreon", "kofi"
+    };
+
+    private static readonly HashSet<string> OffsiteCommandNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "discord", "disc", "youtube", "yt", "twitter", "x",
+        "instagram", "insta", "ig", "tiktok", "tt", "facebook", "fb",
+        "reddit", "bluesky", "bsky", "threads", "mastodon", "snapchat",
+        "pinterest", "linkedin", "tumblr",
+        "merch", "merchandise", "merchstore",
+        "donate", "donation", "donations", "tip", "tips",
+        "patreon", "kofi", "ko-fi", "paypal", "venmo", "cashapp",
+        "wishlist", "throne", "streamlabs", "streamelements",
+        "website", "web", "site", "blog", "podcast",
+        "socials", "social", "links", "linktree", "linktr", "carrd", "beacons",
+        "github", "gitlab", "steam", "epic",
+        "sponsor", "sponsors", "affiliate", "promo", "gofundme", "humble",
+        "kick", "rumble", "vimeo", "soundcloud", "bandcamp", "applemusic"
+    };
+
+    private static readonly Regex UrlHostRegex = new(
+        @"(?:https?://|www\.)([a-z0-9-]+(?:\.[a-z0-9-]+)+)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex BareOffsiteDomainRegex = new(
+        @"\b(?:discord\.gg|discord\.com|youtu\.be|youtube\.com|twitter\.com|x\.com|instagram\.com|tiktok\.com|linktr\.ee|ko-fi\.com|patreon\.com|bit\.ly|tinyurl\.com|streamlabs\.com|streamelements\.com|throne\.com|github\.com|gitlab\.com|reddit\.com|bsky\.app|facebook\.com|fb\.gg|paypal\.me|venmo\.com|cash\.app|gofundme\.com|carrd\.co|beacons\.ai|soundcloud\.com|bandcamp\.com|kick\.com|rumble\.com|steampowered\.com|steamcommunity\.com)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex OffsiteDescriptionCtaRegex = new(
+        @"\b(join (?:our|the|my) discord|discord server|youtube channel|follow (?:me |us )?on (?:twitter|x|instagram|tiktok|bluesky)|merch store|buy merch|tip jar|linktree|visit (?:our|the|my) website|check out (?:our|the|my) website|offsite|external link|sponsor link|affiliate link|throne wishlist)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex CategoryTokenSplitRegex = new(
+        @"[^a-z0-9]+",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     [HttpGet("commands")]
     public async Task<IActionResult> GetCommands([FromQuery] string? category = null, [FromQuery] string? search = null)
     {
+        var offsiteTargets = await GetOffsiteActionCommandTargetsAsync();
+
         var allCommands = new List<ExtensionCommandResponse>();
-        await AppendDefaultCommandsAsync(allCommands);
+        await AppendDefaultCommandsAsync(allCommands, offsiteTargets);
         await AppendPointCommandsAsync(allCommands);
-        await AppendActionCommandsAsync(allCommands);
+        await AppendActionCommandsAsync(allCommands, offsiteTargets);
         await AppendExternalCommandsAsync(allCommands);
 
-        var distinct = allCommands.DistinctBy(c => c.Command, StringComparer.OrdinalIgnoreCase).AsEnumerable();
+        var distinct = allCommands
+            .Where(c => !IsOffsiteCommand(c.Command, c.Category, c.Description))
+            .DistinctBy(c => c.Command, StringComparer.OrdinalIgnoreCase);
 
         if (!string.IsNullOrWhiteSpace(category) && !string.Equals(category, "all", StringComparison.OrdinalIgnoreCase))
         {
@@ -36,11 +86,178 @@ public partial class TwitchExtensionController
         return Ok(distinct.OrderBy(c => c.Command).ToList());
     }
 
-    private async Task AppendDefaultCommandsAsync(List<ExtensionCommandResponse> allCommands)
+    private sealed record OffsiteActionCommandTargets(
+        HashSet<Guid> ActionCommandIds,
+        HashSet<Guid> DefaultCommandIds,
+        HashSet<string> CommandNames);
+
+    private async Task<OffsiteActionCommandTargets> GetOffsiteActionCommandTargetsAsync()
+    {
+        var actionCommandIds = new HashSet<Guid>();
+        var defaultCommandIds = new HashSet<Guid>();
+        var commandNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (_actionManagementService == null)
+        {
+            return new OffsiteActionCommandTargets(actionCommandIds, defaultCommandIds, commandNames);
+        }
+
+        try
+        {
+            var actions = await _actionManagementService.GetAllActionsAsync();
+            foreach (var action in actions)
+            {
+                if (!action.Enabled)
+                {
+                    continue;
+                }
+
+                if (!ActionContainsOffsiteLink(action.SubActions) && !ActionContainsOffsiteLink(action.CatchSubActions))
+                {
+                    continue;
+                }
+
+                foreach (var trigger in action.Triggers.Where(t => t.Enabled))
+                {
+                    if (trigger.CommandId.HasValue)
+                    {
+                        actionCommandIds.Add(trigger.CommandId.Value);
+                    }
+
+                    if (trigger.DefaultCommandId.HasValue)
+                    {
+                        defaultCommandIds.Add(trigger.DefaultCommandId.Value);
+                    }
+
+                    if ((trigger.Type == TriggerTypes.Command || trigger.Type == TriggerTypes.DefaultCommand) &&
+                        !string.IsNullOrWhiteSpace(trigger.Name))
+                    {
+                        commandNames.Add(trigger.Name.Trim().TrimStart('!', '/', '#'));
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to inspect action sub-actions for offsite links while building extension commands");
+        }
+
+        return new OffsiteActionCommandTargets(actionCommandIds, defaultCommandIds, commandNames);
+    }
+
+    private static bool ActionContainsOffsiteLink(IEnumerable<SubActionType>? subActions)
+    {
+        if (subActions == null)
+        {
+            return false;
+        }
+
+        foreach (var subAction in subActions)
+        {
+            if (!subAction.Enabled)
+            {
+                continue;
+            }
+
+            if (ContainsOffsiteLink(subAction.Text))
+            {
+                return true;
+            }
+
+            if (subAction is LogicIfElseType ifElse &&
+                (ActionContainsOffsiteLink(ifElse.TrueSubActions) || ActionContainsOffsiteLink(ifElse.FalseSubActions)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    internal static bool ContainsOffsiteLink(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        foreach (Match match in UrlHostRegex.Matches(text))
+        {
+            var host = match.Groups[1].Value.Trim().TrimEnd('.');
+            if (!IsTwitchOrAmazonHost(host))
+            {
+                return true;
+            }
+        }
+
+        return BareOffsiteDomainRegex.IsMatch(text);
+    }
+
+    private static bool IsTwitchOrAmazonHost(string host)
+    {
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            return false;
+        }
+
+        return host.Equals("twitch.tv", StringComparison.OrdinalIgnoreCase) ||
+               host.EndsWith(".twitch.tv", StringComparison.OrdinalIgnoreCase) ||
+               host.Equals("amazon.com", StringComparison.OrdinalIgnoreCase) ||
+               host.EndsWith(".amazon.com", StringComparison.OrdinalIgnoreCase) ||
+               host.Equals("amzn.to", StringComparison.OrdinalIgnoreCase) ||
+               host.Equals("amzn.com", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool IsOffsiteCategory(string? category)
+    {
+        if (string.IsNullOrWhiteSpace(category))
+        {
+            return false;
+        }
+
+        var tokens = CategoryTokenSplitRegex.Split(category.Trim());
+        return tokens.Any(t => t.Length > 0 && OffsiteCategories.Contains(t));
+    }
+
+    internal static bool IsOffsiteCommand(string? commandName, string? category, string? description)
+    {
+        if (IsOffsiteCategory(category))
+        {
+            return true;
+        }
+
+        var normalizedName = (commandName ?? string.Empty).Trim().TrimStart('!', '/', '#');
+        if (normalizedName.Length > 0 && OffsiteCommandNames.Contains(normalizedName))
+        {
+            return true;
+        }
+
+        if (ContainsOffsiteLink(description))
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(description) && OffsiteDescriptionCtaRegex.IsMatch(description))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private async Task AppendDefaultCommandsAsync(
+        List<ExtensionCommandResponse> allCommands,
+        OffsiteActionCommandTargets offsiteTargets)
     {
         var defaultCommands = await _commandHandler.GetDefaultCommandsFromDb();
         foreach (var cmd in defaultCommands.Where(x => !x.Disabled && !x.ExcludeFromUi && x.MinimumRank < Rank.Moderator))
         {
+            if (offsiteTargets.DefaultCommandIds.Contains(cmd.Id) ||
+                offsiteTargets.CommandNames.Contains(cmd.CustomCommandName))
+            {
+                continue;
+            }
+
             allCommands.Add(new ExtensionCommandResponse(
                 Command: "!" + cmd.CustomCommandName,
                 Category: string.IsNullOrWhiteSpace(cmd.Category) ? (string.IsNullOrWhiteSpace(cmd.ModuleName) ? "General" : cmd.ModuleName) : cmd.Category,
@@ -59,7 +276,7 @@ public partial class TwitchExtensionController
         {
             foreach (var cmd in pt.PointCommands.Where(x => !x.Disabled && !x.ExcludeFromUi && x.MinimumRank < Rank.Moderator))
             {
-                var desc = cmd.CommandType == PointCommandType.Get
+                var desc = cmd.CommandType == Database.Bot.Models.Points.PointCommandType.Get
                     ? $"Checks your {pt.Name} balance."
                     : string.Empty;
 
@@ -75,11 +292,19 @@ public partial class TwitchExtensionController
         }
     }
 
-    private async Task AppendActionCommandsAsync(List<ExtensionCommandResponse> allCommands)
+    private async Task AppendActionCommandsAsync(
+        List<ExtensionCommandResponse> allCommands,
+        OffsiteActionCommandTargets offsiteTargets)
     {
         var actionCommands = await _actionCommandService.GetAllAsync();
         foreach (var cmd in actionCommands.Where(x => !x.Disabled && !x.ExcludeFromUi && x.MinimumRank < Rank.Moderator))
         {
+            if (offsiteTargets.ActionCommandIds.Contains(cmd.Id) ||
+                offsiteTargets.CommandNames.Contains(cmd.CommandName))
+            {
+                continue;
+            }
+
             allCommands.Add(new ExtensionCommandResponse(
                 Command: "!" + cmd.CommandName,
                 Category: string.IsNullOrWhiteSpace(cmd.Category) ? "Actions" : cmd.Category,

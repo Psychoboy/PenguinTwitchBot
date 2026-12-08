@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Commands;
 using PenguinTwitchBot.Bot.Commands.Alias;
 using PenguinTwitchBot.Bot.Commands.Features;
@@ -39,6 +40,7 @@ public partial class TwitchExtensionController : ControllerBase, IAsyncActionFil
     private readonly ILogger<TwitchExtensionController> _logger;
     private readonly IStarshipExpeditionService? _starshipExpeditionService;
     private readonly ITwitchExtensionTrackingService? _trackingService;
+    private readonly IActionManagementService? _actionManagementService;
 
     public TwitchExtensionController(
         IFishingService fishingService,
@@ -57,7 +59,8 @@ public partial class TwitchExtensionController : ControllerBase, IAsyncActionFil
         IConfiguration configuration,
         ILogger<TwitchExtensionController> logger,
         IStarshipExpeditionService? starshipExpeditionService = null,
-        ITwitchExtensionTrackingService? trackingService = null)
+        ITwitchExtensionTrackingService? trackingService = null,
+        IActionManagementService? actionManagementService = null)
     {
         _fishingService = fishingService;
         _fishingShopService = fishingShopService;
@@ -76,6 +79,7 @@ public partial class TwitchExtensionController : ControllerBase, IAsyncActionFil
         _logger = logger;
         _starshipExpeditionService = starshipExpeditionService;
         _trackingService = trackingService;
+        _actionManagementService = actionManagementService;
     }
 
     // Used for unit tests

@@ -144,4 +144,17 @@ public class TwitchExtensionMobileTests
         Assert.Equal(expectedPlatform, platform);
         Assert.Equal("function", engine.Evaluate("typeof window.TwitchExtApi.getBaseUrl").AsString());
     }
+
+    [Fact]
+    public void PanelJs_IncludesOffsiteLinkAndCategoryFilters()
+    {
+        var extDir = FindExtensionDir();
+        var panelJs = File.ReadAllText(Path.Combine(extDir, "js", "panel.js"));
+
+        Assert.Contains("function containsOffsiteLink(", panelJs);
+        Assert.Contains("function isTwitchOrAmazonHost(", panelJs);
+        Assert.Contains("if (containsOffsiteLink(desc))", panelJs);
+        Assert.Contains("'discord'", panelJs);
+        Assert.Contains("'socials'", panelJs);
+    }
 }
