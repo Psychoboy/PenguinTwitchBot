@@ -61,7 +61,7 @@ export function MusicPlayerPage() {
         pollTimer = setInterval(async () => {
           if (cancelled) return;
           const apiReady = window.checkAPIReady?.() ?? false;
-          if (apiReady && !playerCreated) {
+          if (apiReady && !playerCreated && document.getElementById('player')) {
             window.createPlayer?.();
             playerCreated = true;
           }
@@ -78,8 +78,8 @@ export function MusicPlayerPage() {
                 window.playVideo?.(state.currentSong.songId);
               } else {
                 const next = await requestNextSongForPlayer();
-                if (!cancelled && next.songId) {
-                  window.playVideo?.(next.songId);
+                if (!cancelled) {
+                  window.playVideo?.(next.songId ?? '');
                 }
               }
             } catch {

@@ -128,9 +128,13 @@ body,
 }
 
 .mantine-ActionIcon-root:not(:disabled):not([data-disabled='true']):hover {
-  background-color: color-mix(in srgb, currentColor 14%, transparent);
-  filter: brightness(1.15);
+  filter: brightness(1.12);
   transform: scale(1.06);
+}
+
+.mantine-ActionIcon-root[data-variant='subtle']:not(:disabled):not([data-disabled='true']):hover,
+.mantine-ActionIcon-root[data-variant='transparent']:not(:disabled):not([data-disabled='true']):hover {
+  background-color: color-mix(in srgb, currentColor 14%, transparent);
 }
 
 .mantine-Tabs-tab {

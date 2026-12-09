@@ -35,7 +35,7 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let retryAttempt = 0;
     let twitchStatusGen = 0;
-    let lastBootstrapSyncAt = Date.now();
+    let lastBootstrapSyncAt = queryClient.getQueryData<AppBootstrapDto>(['app-bootstrap']) ? Date.now() : 0;
 
     const connection = new HubConnectionBuilder()
       .withUrl('/mainhub')
@@ -114,8 +114,9 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
     const handleWindowFocus = () => {
       if (!active) return;
       const isConnected = connection.state === HubConnectionState.Connected;
-      const isStale = Date.now() - lastBootstrapSyncAt >= APP_BOOTSTRAP_STALE_TIME_MS;
-      if (!isConnected || isStale) {
+      const hasBootstrap = Boolean(queryClient.getQueryData<AppBootstrapDto>(['app-bootstrap']));
+      const isStale = lastBootstrapSyncAt === 0 || Date.now() - lastBootstrapSyncAt >= APP_BOOTSTRAP_STALE_TIME_MS;
+      if (!isConnected || !hasBootstrap || isStale) {
         void refreshBootstrapState();
       }
     };

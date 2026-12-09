@@ -90,6 +90,7 @@ export function MusicQueueWorkspace({
   const [importName, setImportName] = useState('');
   const [importUrl, setImportUrl] = useState('');
   const [confirmDeletePl, setConfirmDeletePl] = useState<MusicPlaylistSummaryDto | null>(null);
+  const [pendingQueueSongIds, setPendingQueueSongIds] = useState<string[]>([]);
   const [removeTarget, setRemoveTarget] = useState<{
     song: { songId: string; title: string };
     allowActiveFallback: boolean;
@@ -246,9 +247,10 @@ export function MusicQueueWorkspace({
   });
 
   const selectionMutation = useMutation({
-    mutationFn: ({ defaultId, additional }: { defaultId: string | null; additional: string[] }) =>
-      setMusicPlaylistSelection(defaultId, additional),
-    onSuccess: invalidateState,
+    mutationFn: async ({ defaultId, additional }: { defaultId: string | null; additional: string[] }) => {
+      await setMusicPlaylistSelection(defaultId, additional);
+      await queryClient.refetchQueries({ queryKey: ['music-manager-state'] });
+    },
     onError: (err) => {
       notifications.show({
         title: 'Playlist Selection Failed',
@@ -326,6 +328,9 @@ export function MusicQueueWorkspace({
 
   const queueSongMutation = useMutation({
     mutationFn: (songId: string) => queuePlaylistSong(songId),
+    onMutate: (songId) => {
+      setPendingQueueSongIds((prev) => (prev.includes(songId) ? prev : [...prev, songId]));
+    },
     onSuccess: (res) => {
       notifications.show({ title: 'Queued', message: res.message, color: 'ptbSuccess' });
       invalidateState();
@@ -337,7 +342,15 @@ export function MusicQueueWorkspace({
         color: 'ptbError',
       });
     },
+    onSettled: (_data, _error, songId) => {
+      setPendingQueueSongIds((prev) => prev.filter((id) => id !== songId));
+    },
   });
+
+  const requestQueueSong = (songId: string) => {
+    if (pendingQueueSongIds.includes(songId)) return;
+    queueSongMutation.mutate(songId);
+  };
 
   const rawActiveSongs = stateQuery.data?.currentPlaylist?.songs;
   const activeSongs = useMemo(() => rawActiveSongs ?? [], [rawActiveSongs]);
@@ -461,7 +474,7 @@ export function MusicQueueWorkspace({
           value={addUrl}
           onChange={(e) => setAddUrl(e.currentTarget.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && addUrl.trim()) {
+            if (e.key === 'Enter' && addUrl.trim() && !addRequestMutation.isPending) {
               addRequestMutation.mutate(addUrl.trim());
             }
           }}
@@ -471,8 +484,12 @@ export function MusicQueueWorkspace({
           fullWidth
           leftSection={<Plus size={14} />}
           loading={addRequestMutation.isPending}
-          disabled={!addUrl.trim()}
-          onClick={() => addRequestMutation.mutate(addUrl.trim())}
+          disabled={!addUrl.trim() || addRequestMutation.isPending}
+          onClick={() => {
+            if (!addRequestMutation.isPending && addUrl.trim()) {
+              addRequestMutation.mutate(addUrl.trim());
+            }
+          }}
         >
           Add Song Request
         </Button>
@@ -640,7 +657,9 @@ export function MusicQueueWorkspace({
                               size="sm"
                               variant="subtle"
                               color="ptbPrimary"
-                              onClick={() => queueSongMutation.mutate(song.songId)}
+                              disabled={pendingQueueSongIds.includes(song.songId)}
+                              loading={pendingQueueSongIds.includes(song.songId)}
+                              onClick={() => requestQueueSong(song.songId)}
                               aria-label={`Queue ${song.title}`}
                             >
                               <ListPlus size={14} />
@@ -794,7 +813,7 @@ export function MusicQueueWorkspace({
                                     size="sm"
                                     variant="subtle"
                                     color={isDefault ? 'ptbWarning' : 'gray'}
-                                    disabled={isDefault}
+                                    disabled={isDefault || selectionMutation.isPending}
                                     onClick={() =>
                                       selectionMutation.mutate({
                                         defaultId: pl.id,
@@ -824,6 +843,7 @@ export function MusicQueueWorkspace({
                                     <Checkbox
                                       size="xs"
                                       checked={isAdditional}
+                                      disabled={selectionMutation.isPending}
                                       onChange={(e) => {
                                         if (!data.defaultPlaylistId) {
                                           notifications.show({
@@ -952,7 +972,9 @@ export function MusicQueueWorkspace({
                                     size="sm"
                                     variant="subtle"
                                     color="ptbPrimary"
-                                    onClick={() => queueSongMutation.mutate(song.songId)}
+                                    disabled={pendingQueueSongIds.includes(song.songId)}
+                                    loading={pendingQueueSongIds.includes(song.songId)}
+                                    onClick={() => requestQueueSong(song.songId)}
                                     aria-label={`Queue ${song.title}`}
                                   >
                                     <ListPlus size={14} />

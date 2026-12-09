@@ -105,6 +105,13 @@ export function SongCooldownsPanel() {
       notifications.show({ title: 'Cooldown Cleared', message: 'Song cooldown removed.', color: 'ptbSuccess' });
       void queryClient.invalidateQueries({ queryKey: ['music-cooldowns'] });
     },
+    onError: (err) => {
+      notifications.show({
+        title: 'Clear Cooldown Failed',
+        message: err instanceof Error ? err.message : 'Unable to clear song cooldown.',
+        color: 'ptbError',
+      });
+    },
   });
 
   const clearAllMutation = useMutation({
@@ -112,6 +119,13 @@ export function SongCooldownsPanel() {
     onSuccess: () => {
       notifications.show({ title: 'Cooldowns Cleared', message: 'Cleared all active song cooldowns.', color: 'ptbSuccess' });
       void queryClient.invalidateQueries({ queryKey: ['music-cooldowns'] });
+    },
+    onError: (err) => {
+      notifications.show({
+        title: 'Clear All Failed',
+        message: err instanceof Error ? err.message : 'Unable to clear active song cooldowns.',
+        color: 'ptbError',
+      });
     },
   });
 

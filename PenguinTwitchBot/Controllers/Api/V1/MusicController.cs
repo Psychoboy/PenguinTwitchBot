@@ -49,7 +49,6 @@ public sealed class MusicController(
                     Duration: FormatDuration(s.Duration),
                     RequestedBy: s.RequestedBy,
                     IsInBackupPlaylist: ytPlayer.SongExistsInBackupList(s)))
-                .Reverse()
                 .ToList(),
             Playlists: (playlistsTask.Result ?? [])
                 .Select(p => new MusicPlaylistSummaryDto(p.Id, p.Name, p.Songs?.Count ?? 0))
@@ -77,8 +76,8 @@ public sealed class MusicController(
             return Problem(title: "Invalid URL", detail: "A song URL or ID is required.", statusCode: StatusCodes.Status400BadRequest);
         }
 
-        await ytPlayer.AddSongToRequests(request.Url.Trim());
-        return Ok(new MusicActionMessageDto("Song added to requests."));
+        var admission = await ytPlayer.AddSongToRequestsWithResultAsync(request.Url.Trim());
+        return MapAdmissionResult(admission, "Song added to requests.");
     }
 
     [HttpPost("requests/{songId}/priority")]
@@ -94,7 +93,7 @@ public sealed class MusicController(
     public async Task<IActionResult> RemoveSongRequest(string songId)
     {
         var requests = await ytPlayer.GetRequestedSongs();
-        var match = requests.FirstOrDefault(s => string.Equals(s.SongId, songId, StringComparison.OrdinalIgnoreCase));
+        var match = requests.FirstOrDefault(s => string.Equals(s.SongId, songId, StringComparison.Ordinal));
         if (match != null)
         {
             await ytPlayer.RemoveSongRequest(match);
@@ -107,8 +106,9 @@ public sealed class MusicController(
     [ProducesResponseType(typeof(MusicActionMessageDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<MusicActionMessageDto>> StealCurrentSong()
     {
-        await ytPlayer.StealCurrentSong();
-        return Ok(new MusicActionMessageDto("Added current song to backup playlist."));
+        var current = ytPlayer.GetCurrentSong();
+        var status = await ytPlayer.StealSongWithResultAsync(current);
+        return MapStealResult(status, current?.Title);
     }
 
     [HttpPost("current/cooldown")]
@@ -233,10 +233,8 @@ public sealed class MusicController(
             return Problem(title: "Song not found", detail: "Song was not found in recent history, queue, or active playlist.", statusCode: StatusCodes.Status404NotFound);
         }
 
-        var stolen = await ytPlayer.StealSong(song);
-        return Ok(new MusicActionMessageDto(stolen
-            ? $"Added '{song.Title}' to default playlist."
-            : $"'{song.Title}' is already in the default playlist."));
+        var status = await ytPlayer.StealSongWithResultAsync(song);
+        return MapStealResult(status, song.Title);
     }
 
     [HttpPost("songs/cooldown")]
@@ -269,8 +267,8 @@ public sealed class MusicController(
             return Problem(title: "Song not found", detail: "Song was not found in the active playlist or recently played list.", statusCode: StatusCodes.Status404NotFound);
         }
 
-        var queued = await ytPlayer.AddSongToQueue(song.CreateDeepCopy());
-        return Ok(new MusicActionMessageDto(queued ? $"Queued '{song.Title}'." : $"'{song.Title}' is already queued."));
+        var admission = await ytPlayer.AddSongToQueueWithResultAsync(song.CreateDeepCopy());
+        return MapAdmissionResult(admission, $"Queued '{song.Title}'.");
     }
 
     [HttpDelete("playlists/{playlistId:guid}/songs/{songId}")]
@@ -278,7 +276,12 @@ public sealed class MusicController(
     public async Task<IActionResult> RemoveSongFromPlaylist(Guid playlistId, string songId)
     {
         var playlist = await ytPlayer.GetPlayList(playlistId);
-        var song = playlist?.Songs?.FirstOrDefault(s => string.Equals(s.SongId, songId, StringComparison.OrdinalIgnoreCase));
+        if (playlist == null)
+        {
+            return Problem(title: "Not found", detail: "Playlist not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var song = playlist.Songs?.FirstOrDefault(s => string.Equals(s.SongId, songId, StringComparison.Ordinal));
         if (song != null)
         {
             await ytPlayer.RemoveSongFromPlaylist(song, playlistId);
@@ -292,7 +295,7 @@ public sealed class MusicController(
     public async Task<IActionResult> RemoveSong(string songId)
     {
         var currentPl = await ytPlayer.CurrentPlaylist();
-        var song = currentPl?.Songs?.FirstOrDefault(s => string.Equals(s.SongId, songId, StringComparison.OrdinalIgnoreCase));
+        var song = currentPl?.Songs?.FirstOrDefault(s => string.Equals(s.SongId, songId, StringComparison.Ordinal));
         if (song != null)
         {
             await ytPlayer.RemoveSong(song);
@@ -338,7 +341,7 @@ public sealed class MusicController(
         if (request.RemoveFromRequests)
         {
             var requests = await ytPlayer.GetRequestedSongs();
-            var match = requests.FirstOrDefault(s => string.Equals(s.SongId, banned.SongId, StringComparison.OrdinalIgnoreCase));
+            var match = requests.FirstOrDefault(s => string.Equals(s.SongId, banned.SongId, StringComparison.Ordinal));
             if (match != null)
             {
                 await ytPlayer.RemoveSongRequest(match);
@@ -436,31 +439,70 @@ public sealed class MusicController(
         return NoContent();
     }
 
+    private ActionResult<MusicActionMessageDto> MapAdmissionResult(YtPlayer.SongAdmissionStatus status, string addedMessage) =>
+        status switch
+        {
+            YtPlayer.SongAdmissionStatus.Added => Ok(new MusicActionMessageDto(addedMessage)),
+            YtPlayer.SongAdmissionStatus.Banned => Problem(
+                title: "Song banned",
+                detail: "That song is banned and cannot be queued.",
+                statusCode: StatusCodes.Status409Conflict),
+            YtPlayer.SongAdmissionStatus.OnCooldown => Problem(
+                title: "Song on cooldown",
+                detail: "That song is currently on cooldown.",
+                statusCode: StatusCodes.Status409Conflict),
+            _ => Problem(
+                title: "Song not found",
+                detail: "Could not find a playable YouTube video for that input.",
+                statusCode: StatusCodes.Status404NotFound),
+        };
+
+    private ActionResult<MusicActionMessageDto> MapStealResult(YtPlayer.StealSongStatus status, string? songTitle) =>
+        status switch
+        {
+            YtPlayer.StealSongStatus.Added => Ok(new MusicActionMessageDto(
+                string.IsNullOrWhiteSpace(songTitle)
+                    ? "Added song to default playlist."
+                    : $"Added '{songTitle}' to default playlist.")),
+            YtPlayer.StealSongStatus.AlreadyInPlaylist => Ok(new MusicActionMessageDto(
+                string.IsNullOrWhiteSpace(songTitle)
+                    ? "Song is already in the default playlist."
+                    : $"'{songTitle}' is already in the default playlist.")),
+            YtPlayer.StealSongStatus.NoDefaultPlaylist => Problem(
+                title: "No default playlist",
+                detail: "No default playlist is configured. Select a default playlist first.",
+                statusCode: StatusCodes.Status409Conflict),
+            _ => Problem(
+                title: "No song playing",
+                detail: "There is no active song to add to the default playlist.",
+                statusCode: StatusCodes.Status409Conflict),
+        };
+
     private async Task<Song?> FindSongByIdAsync(string songId)
     {
         var currentPl = await ytPlayer.CurrentPlaylist();
-        var match = currentPl?.Songs?.FirstOrDefault(s => string.Equals(s.SongId, songId, StringComparison.OrdinalIgnoreCase));
+        var match = currentPl?.Songs?.FirstOrDefault(s => string.Equals(s.SongId, songId, StringComparison.Ordinal));
         if (match != null)
         {
             return match;
         }
 
         var recent = await ytPlayer.GetRecentlyPlayedSongs();
-        match = recent?.FirstOrDefault(s => string.Equals(s.SongId, songId, StringComparison.OrdinalIgnoreCase));
+        match = recent?.FirstOrDefault(s => string.Equals(s.SongId, songId, StringComparison.Ordinal));
         if (match != null)
         {
             return match;
         }
 
         var requests = await ytPlayer.GetRequestedSongs();
-        match = requests?.FirstOrDefault(s => string.Equals(s.SongId, songId, StringComparison.OrdinalIgnoreCase));
+        match = requests?.FirstOrDefault(s => string.Equals(s.SongId, songId, StringComparison.Ordinal));
         if (match != null)
         {
             return match;
         }
 
         var current = ytPlayer.GetCurrentSong();
-        if (current != null && string.Equals(current.SongId, songId, StringComparison.OrdinalIgnoreCase))
+        if (current != null && string.Equals(current.SongId, songId, StringComparison.Ordinal))
         {
             return current;
         }

@@ -52,7 +52,7 @@ export function AppShellLayout() {
   const [desktopOpened, { toggle: toggleDesktop }] = useDisclosure(true);
   const location = useLocation();
   const { themes, activeThemeId, isDarkMode, selectTheme, toggleDarkMode } = usePtbTheme();
-  const { status: signalRStatus, streamOnlineOverride, twitchServiceStatusOverride, reportLocation } = useSignalR();
+  const { status: signalRStatus, streamOnlineOverride, twitchServiceStatusOverride } = useSignalR();
 
   const { bootstrap, user, isStreamer, isEditorOrStreamer, isModeratorOrStreamer } = useAppBootstrap();
 
@@ -61,12 +61,6 @@ export function AppShellLayout() {
       window.location.assign('/session-ended');
     }
   }, [bootstrap?.sessionRevoked]);
-
-  useEffect(() => {
-    if (signalRStatus === 'connected') {
-      reportLocation(`${location.pathname}${location.search}`);
-    }
-  }, [signalRStatus, location.pathname, location.search, reportLocation]);
 
   const appTitle = bootstrap?.applicationTitle ?? 'Penguin Twitch Bot';
   const streamOnline = streamOnlineOverride ?? bootstrap?.streamOnline ?? false;
@@ -338,6 +332,8 @@ export function AppShellLayout() {
 
           {isFeatureEnabled('Fishing', false) && (
             <NavLink
+              component="button"
+              type="button"
               label="Fishing"
               leftSection={<Fish size={16} />}
               defaultOpened={location.pathname.startsWith('/fishing/')}

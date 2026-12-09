@@ -1,8 +1,8 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Center, Loader } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { SignalRProvider } from './realtime/SignalRProvider';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { SignalRProvider, useSignalR } from './realtime/SignalRProvider';
 import { AppShellLayout } from './shell/AppShellLayout';
 import { PtbThemeProvider } from './theme/ThemeProvider';
 
@@ -69,12 +69,26 @@ function PageLoader() {
   );
 }
 
+function PresenceReporter() {
+  const location = useLocation();
+  const { status, reportLocation } = useSignalR();
+
+  useEffect(() => {
+    if (status === 'connected') {
+      reportLocation(`${location.pathname}${location.search}`);
+    }
+  }, [status, location.pathname, location.search, reportLocation]);
+
+  return null;
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <PtbThemeProvider>
         <SignalRProvider>
           <BrowserRouter>
+            <PresenceReporter />
             <Suspense fallback={<PageLoader />}>
               <Routes>
                 <Route path="/musicplayer" element={<MusicPlayerPage />} />

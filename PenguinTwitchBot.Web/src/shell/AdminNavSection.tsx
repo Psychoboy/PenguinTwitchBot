@@ -1,5 +1,7 @@
 import {
+  Button,
   Divider,
+  Group,
   Loader,
   NavLink,
   Paper,
@@ -23,7 +25,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { fetchQuickSearch } from '../api/client';
 import type { QuickSearchItemDto } from '../api/types';
 
@@ -69,7 +71,6 @@ export function AdminNavSection({
   isFeatureEnabled,
 }: AdminNavSectionProps) {
   const location = useLocation();
-  const navigate = useNavigate();
   const [searchText, setSearchText] = useState('');
   const [debouncedQuery] = useDebouncedValue(searchText, 250);
 
@@ -79,15 +80,6 @@ export function AdminNavSection({
     enabled: isEditorOrStreamer && debouncedQuery.trim().length > 0,
     staleTime: 30 * 1000,
   });
-
-  const handleQuickJump = (href: string) => {
-    setSearchText('');
-    if (isSpaHref(href)) {
-      navigate(href);
-    } else {
-      window.location.assign(href);
-    }
-  };
 
   if (!isEditorOrStreamer && !isModeratorOrStreamer) {
     return null;
@@ -114,7 +106,16 @@ export function AdminNavSection({
               />
               {debouncedQuery.trim().length > 0 && !searchQuery.isFetching && (
                 <Stack gap={4} mah={340} style={{ overflowY: 'auto' }}>
-                  {(searchQuery.data?.results ?? []).length === 0 ? (
+                  {searchQuery.isError ? (
+                    <Group justify="space-between" align="center" px={4} gap="xs">
+                      <Text size="xs" c="ptbError">
+                        Search failed.
+                      </Text>
+                      <Button size="compact-xs" variant="subtle" onClick={() => void searchQuery.refetch()}>
+                        Retry
+                      </Button>
+                    </Group>
+                  ) : (searchQuery.data?.results ?? []).length === 0 ? (
                     <Text size="xs" c="dimmed" px={4}>
                       No matching items found.
                     </Text>
@@ -138,16 +139,31 @@ export function AdminNavSection({
                         >
                           {category}
                         </Text>
-                        {items.map((item, idx) => (
-                          <NavLink
-                            key={`${item.href}-${idx}`}
-                            label={item.title}
-                            description={item.subtitle || undefined}
-                            onClick={() => handleQuickJump(item.href)}
-                            className="ptb-nav-link"
-                            py={4}
-                          />
-                        ))}
+                        {items.map((item, idx) =>
+                          isSpaHref(item.href) ? (
+                            <NavLink
+                              key={`${item.href}-${idx}`}
+                              component={Link}
+                              to={item.href}
+                              label={item.title}
+                              description={item.subtitle || undefined}
+                              onClick={() => setSearchText('')}
+                              className="ptb-nav-link"
+                              py={4}
+                            />
+                          ) : (
+                            <NavLink
+                              key={`${item.href}-${idx}`}
+                              component="a"
+                              href={item.href}
+                              label={item.title}
+                              description={item.subtitle || undefined}
+                              onClick={() => setSearchText('')}
+                              className="ptb-nav-link"
+                              py={4}
+                            />
+                          )
+                        )}
                       </Stack>
                     ))
                   )}
@@ -157,6 +173,8 @@ export function AdminNavSection({
           </Paper>
 
           <NavLink
+            component="button"
+            type="button"
             label="Stream Tools"
             leftSection={<Radio size={16} />}
             defaultOpened={['/music', '/playlists', '/bannedsongs', '/songcooldowns', '/viewplaylist'].some((p) =>
@@ -187,7 +205,7 @@ export function AdminNavSection({
             <NavLink component="a" href="/overlay/credits" label="Stream Credits" className="ptb-nav-link" />
           </NavLink>
 
-          <NavLink label="Games" leftSection={<Gamepad2 size={16} />} className="ptb-nav-link">
+          <NavLink component="button" type="button" label="Games" leftSection={<Gamepad2 size={16} />} className="ptb-nav-link">
             <NavLink component="a" href="/games" label="All Games" className="ptb-nav-link" />
             <NavLink component="a" href="/games/raffles" label="Raffle Defaults" className="ptb-nav-link" />
             {isFeatureEnabled('DropGames', true) && (
@@ -195,7 +213,7 @@ export function AdminNavSection({
             )}
           </NavLink>
 
-          <NavLink label="Commands" leftSection={<Code size={16} />} className="ptb-nav-link">
+          <NavLink component="button" type="button" label="Commands" leftSection={<Code size={16} />} className="ptb-nav-link">
             <NavLink component="a" href="/commands/default" label="Default Commands" className="ptb-nav-link" />
             {isFeatureEnabled('Alias', true) && (
               <NavLink component="a" href="/commands/aliases" label="Aliases" className="ptb-nav-link" />
@@ -207,7 +225,7 @@ export function AdminNavSection({
             <NavLink component="a" href="/commands/cooldowns" label="Command Cooldowns" className="ptb-nav-link" />
           </NavLink>
 
-          <NavLink label="Actions" leftSection={<Play size={16} />} className="ptb-nav-link">
+          <NavLink component="button" type="button" label="Actions" leftSection={<Play size={16} />} className="ptb-nav-link">
             <NavLink component="a" href="/actions/manage" label="Manage Actions" className="ptb-nav-link" />
             {isFeatureEnabled('AutoTimer', true) && (
               <NavLink component="a" href="/actions/timers" label="Timers" className="ptb-nav-link" />
@@ -218,7 +236,7 @@ export function AdminNavSection({
             <NavLink component="a" href="/actions/history" label="History" className="ptb-nav-link" />
           </NavLink>
 
-          <NavLink label="Community" leftSection={<Users size={16} />} className="ptb-nav-link">
+          <NavLink component="button" type="button" label="Community" leftSection={<Users size={16} />} className="ptb-nav-link">
             <NavLink component="a" href="/community/viewers" label="Viewers" className="ptb-nav-link" />
             <NavLink component="a" href="/community/subscribers" label="Subscribers" className="ptb-nav-link" />
             <NavLink component="a" href="/community/connected-viewers" label="Connected Viewers" className="ptb-nav-link" />
@@ -231,7 +249,7 @@ export function AdminNavSection({
           </NavLink>
 
           {isFeatureEnabled('GiveawayFeature', true) && (
-            <NavLink label="Giveaways" leftSection={<Gift size={16} />} className="ptb-nav-link">
+            <NavLink component="button" type="button" label="Giveaways" leftSection={<Gift size={16} />} className="ptb-nav-link">
               <NavLink component={Link} to="/giveaway" label="Viewer Giveaway Page" className="ptb-nav-link" />
               <NavLink component="a" href="/giveaway/draw" label="Draw Giveaway" className="ptb-nav-link" />
               <NavLink component="a" href="/giveaway/settings" label="Giveaway Settings" className="ptb-nav-link" />
@@ -240,7 +258,7 @@ export function AdminNavSection({
             </NavLink>
           )}
 
-          <NavLink label="Configuration" leftSection={<Settings size={16} />} className="ptb-nav-link">
+          <NavLink component="button" type="button" label="Configuration" leftSection={<Settings size={16} />} className="ptb-nav-link">
             <NavLink component="a" href="/settings/bot-auth" label="Bot Authentication" className="ptb-nav-link" />
             <NavLink component="a" href="/settings/app" label="Bot Settings" className="ptb-nav-link" />
             {isStreamer && (
@@ -265,7 +283,7 @@ export function AdminNavSection({
           </NavLink>
 
           {isFeatureEnabled('Fishing', false) && (
-            <NavLink label="Fishing Admin" leftSection={<Fish size={16} />} className="ptb-nav-link">
+            <NavLink component="button" type="button" label="Fishing Admin" leftSection={<Fish size={16} />} className="ptb-nav-link">
               <NavLink component="a" href="/fishing/admin" label="Manage Fish & Shop" className="ptb-nav-link" />
               <NavLink component="a" href="/fishing/imageprocessing" label="Manage Images" className="ptb-nav-link" />
               <NavLink component="a" href="/fishing/balance-analysis" label="Balance Analysis" className="ptb-nav-link" />
@@ -275,7 +293,7 @@ export function AdminNavSection({
       )}
 
       {isModeratorOrStreamer && (
-        <NavLink label="Moderator" leftSection={<Shield size={16} />} className="ptb-nav-link">
+        <NavLink component="button" type="button" label="Moderator" leftSection={<Shield size={16} />} className="ptb-nav-link">
           <NavLink component="a" href="/community/viewers" label="Viewers" className="ptb-nav-link" />
           <NavLink component="a" href="/community/known-bots" label="Known Bots" className="ptb-nav-link" />
           <NavLink component="a" href="/community/connected-viewers" label="Connected Viewers" className="ptb-nav-link" />

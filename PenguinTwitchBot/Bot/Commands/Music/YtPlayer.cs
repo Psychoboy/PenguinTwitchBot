@@ -534,11 +534,11 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             return null;
         }
 
-        public async Task<MusicPlaylist> GetPlayList(Guid id)
+        public async Task<MusicPlaylist?> GetPlayList(Guid id)
         {
             await using var scope = _scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            return (await db.Playlists.GetAsync(x => x.Id == id, includeProperties: "Songs")).First();
+            return (await db.Playlists.GetAsync(x => x.Id == id, includeProperties: "Songs")).FirstOrDefault();
         }
 
         public async Task DeletePlaylist(Guid id)
@@ -560,7 +560,28 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             await db.SaveChangesAsync();
         }
 
+        public enum SongAdmissionStatus
+        {
+            Added,
+            Banned,
+            OnCooldown,
+            NotFound
+        }
+
+        public enum StealSongStatus
+        {
+            Added,
+            AlreadyInPlaylist,
+            NoDefaultPlaylist,
+            NoSong
+        }
+
         public async Task AddSongToRequests(string url)
+        {
+            await AddSongToRequestsWithResultAsync(url);
+        }
+
+        public async Task<SongAdmissionStatus> AddSongToRequestsWithResultAsync(string url)
         {
             var searchResult = YouTubeUrlHelper.ExtractVideoId(url) ?? url;
             var bannedSong = await _bannedSongService.GetBannedSongAsync(searchResult);
@@ -568,7 +589,7 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             {
                 _logger.LogWarning("Refused to queue banned song {SongId}.", bannedSong.SongId);
                 await _bannedSongService.RaiseBannedSongRequestedAsync(bannedSong, ServiceBackbone.BroadcasterName, url);
-                return;
+                return SongAdmissionStatus.Banned;
             }
 
             var cooldownSettings = await _songCooldownService.GetSettingsAsync();
@@ -578,7 +599,7 @@ namespace PenguinTwitchBot.Bot.Commands.Music
                 if (activeCooldown != null)
                 {
                     _logger.LogWarning("Refused to queue song on cooldown {SongId}.", searchResult);
-                    return;
+                    return SongAdmissionStatus.OnCooldown;
                 }
             }
 
@@ -586,16 +607,43 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             if (song == null)
             {
                 _logger.LogWarning("Song was null.");
-                return;
+                return SongAdmissionStatus.NotFound;
             }
             song.RequestedBy = ServiceBackbone.BroadcasterName;
-            await AddSongToRequests(song);
+            return await AddSongToQueueWithResultAsync(song);
         }
 
         public async Task<bool> AddSongToQueue(Song song)
         {
             if (song == null) return false;
-            return await AddSongToRequests(song) != null;
+            return await AddSongToQueueWithResultAsync(song) == SongAdmissionStatus.Added;
+        }
+
+        public async Task<SongAdmissionStatus> AddSongToQueueWithResultAsync(Song song)
+        {
+            if (song == null) return SongAdmissionStatus.NotFound;
+
+            var bannedSong = await _bannedSongService.GetBannedSongAsync(song.SongId);
+            if (bannedSong != null)
+            {
+                _logger.LogWarning("Refused to queue banned song {SongId}.", bannedSong.SongId);
+                await _bannedSongService.RaiseBannedSongRequestedAsync(bannedSong, song.RequestedBy, song.SongId);
+                return SongAdmissionStatus.Banned;
+            }
+
+            var cooldownSettings = await _songCooldownService.GetSettingsAsync();
+            if (cooldownSettings.Enabled)
+            {
+                var activeCooldown = await _songCooldownService.GetActiveCooldownAsync(song.SongId);
+                if (activeCooldown != null)
+                {
+                    _logger.LogWarning("Refused to queue song on cooldown {SongId}.", song.SongId);
+                    return SongAdmissionStatus.OnCooldown;
+                }
+            }
+
+            var result = await AddSongToRequests(song);
+            return result != null ? SongAdmissionStatus.Added : SongAdmissionStatus.OnCooldown;
         }
 
         public async Task MoveSongToNext(string songId)
@@ -772,11 +820,16 @@ namespace PenguinTwitchBot.Bot.Commands.Music
 
         public async Task<bool> StealSong(Song? song)
         {
-            if (song == null) return false;
-            if (BackupPlaylist.Id == Guid.Empty) return false;
-            if (BackupPlaylist.Songs.Any(x => x.SongId.Equals(song.SongId)))
+            return await StealSongWithResultAsync(song) == StealSongStatus.Added;
+        }
+
+        public async Task<StealSongStatus> StealSongWithResultAsync(Song? song)
+        {
+            if (song == null) return StealSongStatus.NoSong;
+            if (BackupPlaylist.Id == Guid.Empty) return StealSongStatus.NoDefaultPlaylist;
+            if (BackupPlaylist.Songs.Any(x => string.Equals(x.SongId, song.SongId, StringComparison.Ordinal)))
             {
-                return false;
+                return StealSongStatus.AlreadyInPlaylist;
             }
             var songToSteal = song.CreateDeepCopy();
             songToSteal.Id = Guid.Empty;
@@ -791,7 +844,7 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             }
             UpdateUnplayedSongs();
             await _hubContext.Clients.All.SendAsync("UpdateCurrentPlaylist", BackupPlaylist);
-            return true;
+            return StealSongStatus.Added;
         }
 
         private async Task<CommandResult> WrongSong(CommandEventArgs e)
