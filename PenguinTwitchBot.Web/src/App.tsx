@@ -120,6 +120,18 @@ const ManageActionsPage = lazy(() =>
 const MediaManagerPage = lazy(() =>
   import('./pages/admin/tools/MediaManagerPage').then((m) => ({ default: m.MediaManagerPage }))
 );
+const GamesHubPage = lazy(() =>
+  import('./pages/admin/games/GamesHubPage').then((m) => ({ default: m.GamesHubPage }))
+);
+const ChatGameSettingsPage = lazy(() =>
+  import('./pages/admin/games/ChatGameSettingsPage').then((m) => ({ default: m.ChatGameSettingsPage }))
+);
+const RaffleDefaultsPage = lazy(() =>
+  import('./pages/admin/games/RaffleDefaultsPage').then((m) => ({ default: m.RaffleDefaultsPage }))
+);
+const GameThemesPage = lazy(() =>
+  import('./pages/admin/games/GameThemesPage').then((m) => ({ default: m.GameThemesPage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -203,6 +215,10 @@ export function App() {
                   <Route path="/actions/history" element={<ActionHistoryPage />} />
                   <Route path="/actions/manage" element={<ManageActionsPage />} />
                   <Route path="/tools/media" element={<MediaManagerPage />} />
+                  <Route path="/games" element={<GamesHubPage />} />
+                  <Route path="/games/chat-settings" element={<ChatGameSettingsPage />} />
+                  <Route path="/games/raffles" element={<RaffleDefaultsPage />} />
+                  <Route path="/games/themes" element={<GameThemesPage />} />
                   <Route path="*" element={<Navigate to="/commands" replace />} />
                 </Route>
               </Routes>

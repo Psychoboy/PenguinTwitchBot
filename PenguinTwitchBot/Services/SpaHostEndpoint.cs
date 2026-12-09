@@ -66,7 +66,11 @@ public static class SpaHostEndpoint
         "/actions/queues",
         "/actions/history",
         "/actions/manage",
-        "/tools/media"
+        "/tools/media",
+        "/games",
+        "/games/chat-settings",
+        "/games/raffles",
+        "/games/themes"
     ];
 
     public static readonly string[] SpaRoutePrefixes =
