@@ -38,6 +38,8 @@ interface ExportModalProps {
   onClose: () => void;
 }
 
+const UNGROUPED_SENTINEL = '__UNGROUPED__';
+
 export function ExportActionsModal({
   opened,
   actions,
@@ -45,18 +47,31 @@ export function ExportActionsModal({
   selectedGroup,
   onClose,
 }: ExportModalProps) {
-  const effectiveGroup = selectedGroup?.trim() || selectedAction?.group?.trim() || '';
+  const isUngrouped =
+    selectedGroup === UNGROUPED_SENTINEL ||
+    (!selectedGroup && selectedAction != null && !(selectedAction.group ?? '').trim());
+  const effectiveGroup = isUngrouped
+    ? UNGROUPED_SENTINEL
+    : (selectedGroup?.trim() || selectedAction?.group?.trim() || '');
+  const groupDisplayLabel = isUngrouped ? 'Ungrouped' : effectiveGroup;
+
   const defaultScope: 'SelectedAction' | 'SelectedGroup' | 'AllActions' = selectedAction
     ? 'SelectedAction'
     : effectiveGroup
       ? 'SelectedGroup'
       : 'AllActions';
 
-  const [scope, setScope] = useState<'SelectedAction' | 'SelectedGroup' | 'AllActions'>(defaultScope);
+  const [scopeOverride, setScopeOverride] = useState<'SelectedAction' | 'SelectedGroup' | 'AllActions' | null>(null);
   const [includeTriggers, setIncludeTriggers] = useState(true);
   const [includeQueueName, setIncludeQueueName] = useState(true);
   const [includeGroup, setIncludeGroup] = useState(true);
 
+  const handleClose = () => {
+    setScopeOverride(null);
+    onClose();
+  };
+
+  const scope = scopeOverride ?? defaultScope;
   const effectiveScope =
     scope === 'SelectedAction' && !selectedAction
       ? 'AllActions'
@@ -65,7 +80,9 @@ export function ExportActionsModal({
         : scope;
 
   const groupCount = effectiveGroup
-    ? actions.filter((a) => (a.group ?? '').trim().toLowerCase() === effectiveGroup.toLowerCase()).length
+    ? isUngrouped
+      ? actions.filter((a) => !(a.group ?? '').trim()).length
+      : actions.filter((a) => (a.group ?? '').trim().toLowerCase() === effectiveGroup.toLowerCase()).length
     : 0;
 
   const actionCount =
@@ -82,7 +99,7 @@ export function ExportActionsModal({
       exportActionsPackage({
         scope: effectiveScope,
         selectedActionId: selectedAction?.id ?? null,
-        selectedGroup: effectiveGroup || null,
+        selectedGroup: effectiveScope === 'SelectedGroup' ? effectiveGroup : null,
         includeTriggers,
         includeQueueName,
         includeGroup,
@@ -102,7 +119,7 @@ export function ExportActionsModal({
         message: `Exported ${res.actionCount} action(s) to ${res.fileName}.`,
         color: 'ptbSuccess',
       });
-      onClose();
+      handleClose();
     },
     onError: (err) =>
       notifications.show({
@@ -114,12 +131,12 @@ export function ExportActionsModal({
 
   const scopeOptions: Array<{ value: string; label: string }> = [
     ...(selectedAction ? [{ value: 'SelectedAction', label: `Selected Action: "${selectedAction.name}"` }] : []),
-    ...(effectiveGroup ? [{ value: 'SelectedGroup', label: `Group: "${effectiveGroup}" (${groupCount} actions)` }] : []),
+    ...(effectiveGroup ? [{ value: 'SelectedGroup', label: `Group: "${groupDisplayLabel}" (${groupCount} actions)` }] : []),
     { value: 'AllActions', label: `All Actions (${actions.length})` },
   ];
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Export Actions" centered size="md">
+    <Modal opened={opened} onClose={handleClose} title="Export Actions" centered size="md">
       <Stack gap="md">
         <Select
           label="Export Scope"
@@ -127,7 +144,7 @@ export function ExportActionsModal({
           value={effectiveScope}
           onChange={(v) => {
             if (v === 'SelectedAction' || v === 'SelectedGroup' || v === 'AllActions') {
-              setScope(v);
+              setScopeOverride(v);
             }
           }}
           allowDeselect={false}
@@ -152,7 +169,7 @@ export function ExportActionsModal({
         </Alert>
 
         <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>Cancel</Button>
+          <Button variant="default" onClick={handleClose}>Cancel</Button>
           <Button
             leftSection={<Download size={14} />}
             loading={exportMutation.isPending}
@@ -183,6 +200,7 @@ export function ImportActionsModal({
   onImported,
 }: ImportModalProps) {
   const resetFileRef = useRef<() => void>(null);
+  const previewSessionRef = useRef(0);
   const [rawJson, setRawJson] = useState('');
   const [sourceLabel, setSourceLabel] = useState('');
   const [parseError, setParseError] = useState<string | null>(null);
@@ -199,6 +217,7 @@ export function ImportActionsModal({
   const [result, setResult] = useState<ImportExecuteResponse | null>(null);
 
   const resetAll = () => {
+    previewSessionRef.current += 1;
     resetFileRef.current?.();
     setRawJson('');
     setSourceLabel('');
@@ -209,8 +228,9 @@ export function ImportActionsModal({
   };
 
   const previewMutation = useMutation({
-    mutationFn: (json: string) => previewActionsImport(json),
-    onSuccess: (res) => {
+    mutationFn: (vars: { json: string; session: number }) => previewActionsImport(vars.json),
+    onSuccess: (res, vars) => {
+      if (previewSessionRef.current !== vars.session) return;
       setParseError(null);
       setPreview(res);
       setImportTriggers(res.fileHasTriggers);
@@ -227,7 +247,8 @@ export function ImportActionsModal({
       }
       setDecisions(initialDecisions);
     },
-    onError: (err) => {
+    onError: (err, vars) => {
+      if (previewSessionRef.current !== vars.session) return;
       setPreview(null);
       setParseError(err instanceof Error ? err.message : 'Failed to parse actions package.');
     },
@@ -235,12 +256,15 @@ export function ImportActionsModal({
 
   const handleFilePicked = async (file: File | null) => {
     if (!file) return;
+    const session = ++previewSessionRef.current;
     try {
       const text = await file.text();
+      if (previewSessionRef.current !== session) return;
       setRawJson(text);
       setSourceLabel(file.name);
-      previewMutation.mutate(text);
+      previewMutation.mutate({ json: text, session });
     } catch (err) {
+      if (previewSessionRef.current !== session) return;
       setParseError(err instanceof Error ? err.message : `Error reading file '${file.name}'.`);
     }
   };

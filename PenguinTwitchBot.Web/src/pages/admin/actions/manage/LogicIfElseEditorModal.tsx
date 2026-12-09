@@ -40,7 +40,7 @@ interface LogicIfElseEditorModalProps {
   triggers?: SaveTriggerPayload[];
   parentPreviousSubActions?: SaveSubActionPayload[];
   title?: string;
-  onOpenVariables?: () => void;
+  onOpenVariables?: (precedingSubActions: SaveSubActionPayload[]) => void;
   onChange: (updated: SaveSubActionPayload) => void;
   onClose: () => void;
 }
@@ -242,7 +242,13 @@ export function LogicIfElseEditorModal({
                 Configure the subactions to execute when the condition is True or False.
               </Alert>
               {onOpenVariables && (
-                <Button size="xs" variant="outline" color="cyan" leftSection={<Braces size={14} />} onClick={onOpenVariables}>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  color="cyan"
+                  leftSection={<Braces size={14} />}
+                  onClick={() => onOpenVariables(parentPreviousSubActions)}
+                >
                   Available Variables
                 </Button>
               )}

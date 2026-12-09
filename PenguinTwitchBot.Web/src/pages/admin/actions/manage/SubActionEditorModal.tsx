@@ -192,6 +192,9 @@ export function SubActionEditorModal({
     if (initial?.text && base.Text === undefined && base.Message === undefined) {
       base.Text = initial.text;
     }
+    if (initial) {
+      base.Enabled = initial.enabled;
+    }
     return base;
   });
   const [schemaDepRevision, setSchemaDepRevision] = useState(0);
@@ -434,9 +437,7 @@ export function SubActionEditorModal({
 
   const handleSubmit = () => {
     if (localValidationError) return;
-    const finalEnabled = hasEnabledField
-      ? mergedValues.Enabled === true || String(mergedValues.Enabled).toLowerCase() === 'true'
-      : enabled;
+    const finalEnabled = enabled;
     const finalProps: Record<string, unknown> = { ...mergedValues, Enabled: finalEnabled };
     const summaryText =
       typeof finalProps.Message === 'string' && finalProps.Message

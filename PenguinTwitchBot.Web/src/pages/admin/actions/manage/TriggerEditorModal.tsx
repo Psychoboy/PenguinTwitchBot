@@ -30,13 +30,117 @@ import {
 } from '../../../../api/actionsAdminApi';
 import { TwitchEventTriggerPanel, type TwitchEventConfigModel } from './TwitchEventTriggerPanel';
 
-function tryParseJson<T>(raw?: string | null): Partial<T> {
-  if (!raw || !raw.trim()) return {};
+function tryParseJsonObject(raw?: string | null): { data: Record<string, unknown>; error: string | null } {
+  if (!raw || !raw.trim()) return { data: {}, error: null };
   try {
-    return JSON.parse(raw) as Partial<T>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { data: {}, error: 'Existing trigger configuration has an invalid JSON shape; defaults were loaded.' };
+    }
+    return { data: parsed as Record<string, unknown>, error: null };
   } catch {
-    return {};
+    return { data: {}, error: 'Existing trigger configuration could not be parsed as JSON; defaults were loaded.' };
   }
+}
+
+function asString(v: unknown, fallback = ''): string {
+  return typeof v === 'string' ? v : fallback;
+}
+
+function asStringArray(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+}
+
+function asNumberArray(v: unknown): number[] {
+  return Array.isArray(v) ? v.map(Number).filter((n) => Number.isFinite(n)) : [];
+}
+
+function asNullableNumber(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+const ACCIDENT_NAME_TO_NUM: Record<string, number> = {
+  LineSnapped: 1,
+  RodSnapped: 2,
+  ReelJammed: 3,
+  TackleBoxLost: 4,
+  NetBroken: 5,
+};
+
+const ACCIDENT_NUM_TO_NAME: Record<number, string> = {
+  1: 'LineSnapped',
+  2: 'RodSnapped',
+  3: 'ReelJammed',
+  4: 'TackleBoxLost',
+  5: 'NetBroken',
+};
+
+function normalizeAccidentTypes(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const result: string[] = [];
+  for (const item of raw) {
+    if (typeof item === 'number' && ACCIDENT_NUM_TO_NAME[item]) {
+      result.push(ACCIDENT_NUM_TO_NAME[item]);
+    } else if (typeof item === 'string') {
+      const asNum = Number(item);
+      if (Number.isInteger(asNum) && ACCIDENT_NUM_TO_NAME[asNum]) {
+        result.push(ACCIDENT_NUM_TO_NAME[asNum]);
+      } else if (ACCIDENT_NAME_TO_NUM[item]) {
+        result.push(item);
+      }
+    }
+  }
+  return Array.from(new Set(result));
+}
+
+function stripTriggerPrefix(fullName: string, canonicalPrefix: string, fallback: string): string {
+  if (fullName.toLowerCase().startsWith(canonicalPrefix.toLowerCase())) {
+    return fullName.slice(canonicalPrefix.length) || fallback;
+  }
+  const legacyColonPrefix = `${canonicalPrefix.replace(/\.$/, '')}:`;
+  if (fullName.toLowerCase().startsWith(legacyColonPrefix.toLowerCase())) {
+    return fullName.slice(legacyColonPrefix.length) || fallback;
+  }
+  return fallback;
+}
+
+const TWITCH_BOUND_PAIRS: Array<[keyof TwitchEventConfigModel, keyof TwitchEventConfigModel, string]> = [
+  ['MinAmount', 'MaxAmount', 'Amount'],
+  ['MinViewers', 'MaxViewers', 'Viewers'],
+  ['MinGiftAmount', 'MaxGiftAmount', 'Gift Amount'],
+  ['MinAdDuration', 'MaxAdDuration', 'Ad Duration'],
+  ['MinCumulativeMonths', 'MaxCumulativeMonths', 'Cumulative Months'],
+  ['MinCommunityGiftCount', 'MaxCommunityGiftCount', 'Community Gift Count'],
+  ['MinRaidViewers', 'MaxRaidViewers', 'Raid Viewers'],
+  ['MinCharityAmount', 'MaxCharityAmount', 'Charity Amount'],
+  ['MinBitsBadgeTier', 'MaxBitsBadgeTier', 'Bits Badge Tier'],
+  ['MinWatchStreak', 'MaxWatchStreak', 'Watch Streak'],
+];
+
+function getTwitchValidationError(cfg: TwitchEventConfigModel): string | null {
+  if (!cfg.EventName) return 'Select a Twitch event.';
+  if (cfg.EventName === 'ChannelChatNotification' && (cfg.NoticeTypes ?? []).length === 0) {
+    return 'Select at least one Chat Notification notice type.';
+  }
+  for (const [minKey, maxKey, label] of TWITCH_BOUND_PAIRS) {
+    const minVal = cfg[minKey];
+    const maxVal = cfg[maxKey];
+    if (typeof minVal === 'number' && typeof maxVal === 'number' && minVal > maxVal) {
+      return `${label}: minimum (${minVal}) cannot be greater than maximum (${maxVal}).`;
+    }
+  }
+  return null;
+}
+
+function sanitizeTwitchConfig(cfg: TwitchEventConfigModel): TwitchEventConfigModel {
+  const trimList = (arr?: string[]) =>
+    arr ? arr.map((s) => s.trim()).filter((s) => s.length > 0) : undefined;
+  return {
+    ...cfg,
+    RewardTitles: trimList(cfg.RewardTitles),
+    CustomPowerUpTitles: trimList(cfg.CustomPowerUpTitles),
+    CustomPowerUpRewardIds: trimList(cfg.CustomPowerUpRewardIds),
+  };
 }
 
 interface DefaultCommandTriggerConfig {
@@ -52,30 +156,6 @@ interface DefaultCommandTriggerConfig {
   GolfHoleInOneFilter?: string;
 }
 
-interface FishCatchConfig {
-  FishTypeIds?: string[];
-  Categories?: string[];
-  Rarities?: string[];
-  MinStars?: number;
-  MinWeight?: number;
-  MinGold?: number;
-  RequireActiveTournament?: boolean;
-}
-
-interface FishingTournamentCatchConfig {
-  RequireEligibleTournamentFish?: boolean;
-  RequireQualifyingPosition?: boolean;
-  QualifyingPlacementOverride?: number;
-}
-
-interface FishingItemBrokenConfig {
-  EquipmentSlots?: string[];
-}
-
-interface FishingAccidentConfig {
-  AccidentTypes?: string[];
-}
-
 interface TriggerEditorModalProps {
   opened: boolean;
   initial?: ActionTriggerDto | null;
@@ -85,12 +165,18 @@ interface TriggerEditorModalProps {
   onSave: (payload: SaveTriggerPayload, existingId?: string) => void;
 }
 
+const PRIZE_LABEL_EVENTS = new Set(['WheelSpin.Result', 'UfoClaw.Result']);
+
 const RACING_EVENTS = new Set([
-  'RacingEnd', 'RacingWin', 'RacingPodium', 'RacingWreck', 'RacingDerbyKnockout',
-  'RacingStart', 'RacingComplete', 'RacingLobbyOpened', 'RacingTimeTrialComplete',
+  'Racing.End', 'Racing.Win', 'Racing.Podium', 'Racing.Wreck', 'Racing.DerbyKnockout',
+  'Racing.Start', 'Racing.Complete', 'Racing.LobbyOpened', 'Racing.TimeTrialComplete',
 ]);
 
-const GOLF_SHOT_EVENTS = new Set(['GolfBullseye', 'GolfWin', 'GolfLose']);
+const GOLF_SHOT_EVENTS = new Set(['Golf.Bullseye', 'Golf.Win', 'Golf.Lose']);
+
+const METADATA_DEPENDENT_TYPES = new Set([
+  'TwitchEvent', 'StreamTimerZero', 'CreditsCompleted', 'FishCatch', 'FishingItemBroken', 'FishingAccident',
+]);
 
 export function TriggerEditorModal({
   opened,
@@ -111,12 +197,9 @@ export function TriggerEditorModal({
   const [selectedCategory, setSelectedCategory] = useState<TriggerCategoryDto | null>(null);
   const [searchText, setSearchText] = useState('');
 
-  const initDefaultCfg = useMemo(() => tryParseJson<DefaultCommandTriggerConfig>(initial?.configuration), [initial]);
-  const initTwitchCfg = useMemo(() => tryParseJson<TwitchEventConfigModel>(initial?.configuration), [initial]);
-  const initFishCfg = useMemo(() => tryParseJson<FishCatchConfig>(initial?.configuration), [initial]);
-  const initTourneyCfg = useMemo(() => tryParseJson<FishingTournamentCatchConfig>(initial?.configuration), [initial]);
-  const initBrokenCfg = useMemo(() => tryParseJson<FishingItemBrokenConfig>(initial?.configuration), [initial]);
-  const initAccidentCfg = useMemo(() => tryParseJson<FishingAccidentConfig>(initial?.configuration), [initial]);
+  const parsedInit = useMemo(() => tryParseJsonObject(initial?.configuration), [initial]);
+  const initRaw = parsedInit.data;
+  const initTwitchCfg = initRaw as Partial<TwitchEventConfigModel>;
 
   const [type, setType] = useState(initial?.type ?? 'Command');
   const [name, setName] = useState(initial?.name ?? '');
@@ -125,57 +208,70 @@ export function TriggerEditorModal({
   const [keywordId, setKeywordId] = useState<string | null>(initial?.keywordId ?? null);
   const [timerGroupId, setTimerGroupId] = useState<string | null>(initial?.timerGroupId ?? null);
   const [defaultCommandId, setDefaultCommandId] = useState<string | null>(initial?.defaultCommandId ?? null);
-  const [defaultEventType, setDefaultEventType] = useState<string>(initDefaultCfg.EventType ?? '');
+  const [defaultEventType, setDefaultEventType] = useState<string>(asString(initRaw.EventType));
 
   // Twitch Event
   const [twitchConfig, setTwitchConfig] = useState<TwitchEventConfigModel>({
-    EventName: initTwitchCfg.EventName ?? (initial?.type === 'TwitchEvent' ? initial.name : ''),
     ...initTwitchCfg,
+    EventName: asString(initRaw.EventName, initial?.type === 'TwitchEvent' ? initial.name : ''),
   });
 
   // Racing / Golf / Prize filters on DefaultCommand
-  const [prizeLabel, setPrizeLabel] = useState(initDefaultCfg.PrizeLabel ?? '');
-  const [racingPlacements, setRacingPlacements] = useState<string[]>((initDefaultCfg.Placements ?? []).map(String));
-  const [racingMinPlacement, setRacingMinPlacement] = useState<number | null>(initDefaultCfg.MinPlacement ?? null);
-  const [racingMaxPlacement, setRacingMaxPlacement] = useState<number | null>(initDefaultCfg.MaxPlacement ?? null);
-  const [racingGameModes, setRacingGameModes] = useState<string[]>(initDefaultCfg.RacingGameModes ?? []);
-  const [racingOutcomeFilter, setRacingOutcomeFilter] = useState<string>(initDefaultCfg.RacingOutcomeFilter ?? 'Any');
-  const [racingMinKnockouts, setRacingMinKnockouts] = useState<number | null>(initDefaultCfg.MinKnockouts ?? null);
-  const [golfHoleInOneFilter, setGolfHoleInOneFilter] = useState<string>(initDefaultCfg.GolfHoleInOneFilter ?? 'Any');
+  const [prizeLabel, setPrizeLabel] = useState(asString(initRaw.PrizeLabel));
+  const [racingPlacements, setRacingPlacements] = useState<string[]>(asNumberArray(initRaw.Placements).map(String));
+  const [racingMinPlacement, setRacingMinPlacement] = useState<number | null>(asNullableNumber(initRaw.MinPlacement));
+  const [racingMaxPlacement, setRacingMaxPlacement] = useState<number | null>(asNullableNumber(initRaw.MaxPlacement));
+  const [racingGameModes, setRacingGameModes] = useState<string[]>(asStringArray(initRaw.RacingGameModes));
+  const [racingOutcomeFilter, setRacingOutcomeFilter] = useState<string>(asString(initRaw.RacingOutcomeFilter, 'Any'));
+  const [racingMinKnockouts, setRacingMinKnockouts] = useState<number | null>(asNullableNumber(initRaw.MinKnockouts));
+  const [golfHoleInOneFilter, setGolfHoleInOneFilter] = useState<string>(asString(initRaw.GolfHoleInOneFilter, 'Any'));
 
   // Fishing configs
-  const [fishTypeIds, setFishTypeIds] = useState<string[]>(initFishCfg.FishTypeIds ?? []);
-  const [fishCategories, setFishCategories] = useState<string[]>(initFishCfg.Categories ?? []);
-  const [fishRarities, setFishRarities] = useState<string[]>(initFishCfg.Rarities ?? []);
-  const [fishMinStars, setFishMinStars] = useState<number>(initFishCfg.MinStars ?? 0);
-  const [fishMinWeight, setFishMinWeight] = useState<number>(initFishCfg.MinWeight ?? 0);
-  const [fishMinGold, setFishMinGold] = useState<number>(initFishCfg.MinGold ?? 0);
-  const [fishRequireActiveTournament, setFishRequireActiveTournament] = useState<boolean>(Boolean(initFishCfg.RequireActiveTournament));
+  const [fishTypeIds, setFishTypeIds] = useState<string[]>(asStringArray(initRaw.FishTypeIds));
+  const [fishCategories, setFishCategories] = useState<string[]>(asStringArray(initRaw.Categories));
+  const [fishRarities, setFishRarities] = useState<string[]>(asStringArray(initRaw.Rarities));
+  const [fishMinStars, setFishMinStars] = useState<number>(asNullableNumber(initRaw.MinStars) ?? 0);
+  const [fishMinWeight, setFishMinWeight] = useState<number>(asNullableNumber(initRaw.MinWeight) ?? 0);
+  const [fishMinGold, setFishMinGold] = useState<number>(asNullableNumber(initRaw.MinGold) ?? 0);
+  const [fishRequireActiveTournament, setFishRequireActiveTournament] = useState<boolean>(Boolean(initRaw.RequireActiveTournament));
 
-  const [tourneyRequireEligible, setTourneyRequireEligible] = useState<boolean>(initTourneyCfg.RequireEligibleTournamentFish ?? true);
-  const [tourneyRequireQualifying, setTourneyRequireQualifying] = useState<boolean>(Boolean(initTourneyCfg.RequireQualifyingPosition));
-  const [tourneyMaxPlaceOverride, setTourneyMaxPlaceOverride] = useState<number>(initTourneyCfg.QualifyingPlacementOverride ?? 0);
+  const [tourneyRequireEligible, setTourneyRequireEligible] = useState<boolean>(
+    typeof initRaw.RequireEligibleTournamentFish === 'boolean' ? initRaw.RequireEligibleTournamentFish : true,
+  );
+  const [tourneyRequireQualifying, setTourneyRequireQualifying] = useState<boolean>(Boolean(initRaw.RequireQualifyingPosition));
+  const [tourneyMaxPlaceOverride, setTourneyMaxPlaceOverride] = useState<number>(asNullableNumber(initRaw.QualifyingPlacementOverride) ?? 0);
 
-  const [brokenSlots, setBrokenSlots] = useState<string[]>(initBrokenCfg.EquipmentSlots ?? []);
-  const [accidentTypes, setAccidentTypes] = useState<string[]>(initAccidentCfg.AccidentTypes ?? []);
+  const [brokenSlots, setBrokenSlots] = useState<string[]>(asStringArray(initRaw.EquipmentSlots));
+  const preservedBrokenShopItemIds = useMemo(
+    () => (Array.isArray(initRaw.ShopItemIds) ? initRaw.ShopItemIds : []),
+    [initRaw.ShopItemIds],
+  );
+  const [accidentTypes, setAccidentTypes] = useState<string[]>(normalizeAccidentTypes(initRaw.AccidentTypes));
 
   // StreamTimerZero & CreditsCompleted
   const meta = metaQuery.data;
-  const zeroPrefix = meta?.streamTimerZeroPrefix ?? 'StreamTimer.Zero:';
-  const creditsPrefix = meta?.creditsCompletedPrefix ?? 'Credits.Completed:';
+  const zeroPrefix = meta?.streamTimerZeroPrefix ?? 'StreamTimer.Zero.';
+  const creditsPrefix = meta?.creditsCompletedPrefix ?? 'Credits.Completed.';
 
-  const [streamTimerName, setStreamTimerName] = useState<string>(() => {
-    if (initial?.type === 'StreamTimerZero' && initial.name.includes(':')) {
-      return initial.name.slice(initial.name.indexOf(':') + 1) || 'Default';
+  const initialStreamTimerName = useMemo(() => {
+    if (initial?.type === 'StreamTimerZero') {
+      return stripTriggerPrefix(initial.name, 'StreamTimer.Zero.', 'Default');
     }
     return 'Default';
-  });
-  const [creditsProfileName, setCreditsProfileName] = useState<string>(() => {
-    if (initial?.type === 'CreditsCompleted' && initial.name.includes(':')) {
-      return initial.name.slice(initial.name.indexOf(':') + 1) || '*';
+  }, [initial]);
+
+  const initialCreditsProfileName = useMemo(() => {
+    if (initial?.type === 'CreditsCompleted') {
+      return stripTriggerPrefix(initial.name, 'Credits.Completed.', '*');
     }
     return '*';
-  });
+  }, [initial]);
+
+  const [streamTimerName, setStreamTimerName] = useState<string>(initialStreamTimerName);
+  const [creditsProfileName, setCreditsProfileName] = useState<string>(initialCreditsProfileName);
+
+  const getCanonicalDefaultCmdName = (d: { name: string; canonicalName?: string | null }) =>
+    (d.canonicalName ?? d.name).replace(/^!/, '').toLowerCase();
 
   const selectCatalogItem = (item: TriggerCatalogItemDto) => {
     setType(item.type);
@@ -185,9 +281,10 @@ export function TriggerEditorModal({
       setTwitchConfig({ EventName: item.twitchEventName });
       setName(item.twitchEventName);
     } else if (item.type === 'DefaultCommand' && item.defaultCommandName) {
-      const dc = bootstrap.defaultCommands.find(
-        (d) => d.name.replace(/^!/, '').toLowerCase() === item.defaultCommandName!.toLowerCase(),
-      );
+      const target = item.defaultCommandName.toLowerCase();
+      const dc =
+        bootstrap.defaultCommands.find((d) => getCanonicalDefaultCmdName(d) === target) ??
+        bootstrap.defaultCommands.find((d) => d.name.replace(/^!/, '').toLowerCase() === target);
       setDefaultCommandId(dc?.id ?? null);
       setDefaultEventType(item.defaultCommandEventType ?? '');
       setName(item.displayName);
@@ -215,9 +312,15 @@ export function TriggerEditorModal({
   const selectedDefaultCommand = bootstrap.defaultCommands.find((d) => d.id === defaultCommandId) ?? null;
   const availableDefaultEventTypes = useMemo(() => {
     if (!meta || !selectedDefaultCommand) return [];
-    const cmdName = selectedDefaultCommand.name.replace(/^!/, '').toLowerCase();
+    const canonical = getCanonicalDefaultCmdName(selectedDefaultCommand);
+    const display = selectedDefaultCommand.name.replace(/^!/, '').toLowerCase();
     const fromCatalog = meta.items
-      .filter((i) => i.type === 'DefaultCommand' && i.defaultCommandName?.toLowerCase() === cmdName && i.defaultCommandEventType)
+      .filter(
+        (i) =>
+          i.type === 'DefaultCommand' &&
+          i.defaultCommandEventType &&
+          (i.defaultCommandName?.toLowerCase() === canonical || i.defaultCommandName?.toLowerCase() === display),
+      )
       .map((i) => ({ value: i.defaultCommandEventType!, label: i.displayName }));
     if (defaultEventType && !fromCatalog.some((e) => e.value === defaultEventType)) {
       fromCatalog.push({ value: defaultEventType, label: defaultEventType });
@@ -244,17 +347,25 @@ export function TriggerEditorModal({
     );
   }, [meta, searchText]);
 
+  const twitchValidationError = useMemo(
+    () => (type === 'TwitchEvent' ? getTwitchValidationError(twitchConfig) : null),
+    [type, twitchConfig],
+  );
+
+  const metadataUnavailableForType = METADATA_DEPENDENT_TYPES.has(type) && !meta;
+
   const canSubmit = useMemo(() => {
     if (step !== 'configure') return false;
+    if (metadataUnavailableForType) return false;
     if (type === 'Command') return Boolean(commandId);
     if (type === 'Keyword') return Boolean(keywordId);
     if (type === 'Timer') return Boolean(timerGroupId);
-    if (type === 'TwitchEvent') return Boolean(twitchConfig.EventName);
+    if (type === 'TwitchEvent') return !twitchValidationError;
     if (type === 'DefaultCommand') return Boolean(defaultCommandId && defaultEventType);
     if (type === 'StreamTimerZero') return Boolean(streamTimerName.trim());
     if (type === 'CreditsCompleted') return Boolean(creditsProfileName.trim());
     return Boolean(name.trim() || type);
-  }, [step, type, commandId, keywordId, timerGroupId, twitchConfig.EventName, defaultCommandId, defaultEventType, streamTimerName, creditsProfileName, name]);
+  }, [step, metadataUnavailableForType, type, commandId, keywordId, timerGroupId, twitchValidationError, defaultCommandId, defaultEventType, streamTimerName, creditsProfileName, name]);
 
   const handleSubmit = () => {
     if (!canSubmit) return;
@@ -263,14 +374,16 @@ export function TriggerEditorModal({
     let configuration = '';
 
     if (type === 'TwitchEvent') {
-      finalName = twitchConfig.EventName;
-      configuration = JSON.stringify(twitchConfig);
+      const cleaned = sanitizeTwitchConfig(twitchConfig);
+      finalName = cleaned.EventName;
+      configuration = JSON.stringify(cleaned);
     } else if (type === 'DefaultCommand' && selectedDefaultCommand) {
+      const canonicalName = (selectedDefaultCommand.canonicalName ?? selectedDefaultCommand.name).replace(/^!/, '');
       const cfg: DefaultCommandTriggerConfig = {
-        DefaultCommandName: selectedDefaultCommand.name.replace(/^!/, ''),
+        DefaultCommandName: canonicalName,
         EventType: defaultEventType,
       };
-      if ((defaultEventType === 'WheelSpinResult' || defaultEventType === 'UfoClawResult') && prizeLabel.trim()) {
+      if (PRIZE_LABEL_EVENTS.has(defaultEventType) && prizeLabel.trim()) {
         cfg.PrizeLabel = prizeLabel.trim();
       }
       if (RACING_EVENTS.has(defaultEventType)) {
@@ -310,14 +423,25 @@ export function TriggerEditorModal({
       finalName = 'FishingTournament.End';
     } else if (type === 'FishingItemBroken') {
       finalName = 'Fishing.ItemBroken';
-      configuration = JSON.stringify({ EquipmentSlots: brokenSlots, ShopItemIds: [] });
+      configuration = JSON.stringify({ EquipmentSlots: brokenSlots, ShopItemIds: preservedBrokenShopItemIds });
     } else if (type === 'FishingAccident') {
       finalName = 'Fishing.Accident';
-      configuration = JSON.stringify({ AccidentTypes: accidentTypes });
+      const numericAccidents = accidentTypes
+        .map((a) => ACCIDENT_NAME_TO_NUM[a])
+        .filter((n): n is number => typeof n === 'number');
+      configuration = JSON.stringify({ AccidentTypes: numericAccidents });
     } else if (type === 'StreamTimerZero') {
-      finalName = `${zeroPrefix}${streamTimerName.trim() || 'Default'}`;
+      const trimmedTimer = streamTimerName.trim() || 'Default';
+      finalName =
+        isEditMode && initial?.type === 'StreamTimerZero' && trimmedTimer === initialStreamTimerName
+          ? initial.name
+          : `${zeroPrefix}${trimmedTimer}`;
     } else if (type === 'CreditsCompleted') {
-      finalName = `${creditsPrefix}${creditsProfileName.trim() || '*'}`;
+      const trimmedProfile = creditsProfileName.trim() || '*';
+      finalName =
+        isEditMode && initial?.type === 'CreditsCompleted' && trimmedProfile === initialCreditsProfileName
+          ? initial.name
+          : `${creditsPrefix}${trimmedProfile}`;
     } else if (type === 'BannedSongRequest') {
       finalName = 'Song.BannedRequest';
     }
@@ -349,6 +473,21 @@ export function TriggerEditorModal({
         <Skeleton height={240} />
       ) : (
         <Stack gap="md">
+          {metaQuery.isError && (
+            <Alert color="ptbError" variant="light">
+              <Group justify="space-between" wrap="wrap" gap="xs">
+                <Text size="xs">Failed to load trigger metadata. Some trigger options are unavailable.</Text>
+                <Button size="xs" variant="light" color="ptbError" onClick={() => void metaQuery.refetch()}>
+                  Retry
+                </Button>
+              </Group>
+            </Alert>
+          )}
+          {parsedInit.error && (
+            <Alert color="ptbWarning" variant="light">
+              <Text size="xs">{parsedInit.error}</Text>
+            </Alert>
+          )}
           {step === 'category' && meta && (
             <Stack gap="sm">
               <Text size="xs" c="dimmed">Choose a category or search for a trigger</Text>
@@ -497,15 +636,22 @@ export function TriggerEditorModal({
                 )}
 
                 {type === 'TwitchEvent' && meta && (
-                  <TwitchEventTriggerPanel
-                    events={meta.twitchEvents}
-                    channelPointRewards={meta.channelPointRewards}
-                    config={twitchConfig}
-                    onChange={(next) => {
-                      setTwitchConfig(next);
-                      setName(next.EventName);
-                    }}
-                  />
+                  <>
+                    <TwitchEventTriggerPanel
+                      events={meta.twitchEvents}
+                      channelPointRewards={meta.channelPointRewards}
+                      config={twitchConfig}
+                      onChange={(next) => {
+                        setTwitchConfig(next);
+                        setName(next.EventName);
+                      }}
+                    />
+                    {twitchValidationError && (
+                      <Alert color="ptbError" variant="light">
+                        <Text size="xs">{twitchValidationError}</Text>
+                      </Alert>
+                    )}
+                  </>
                 )}
 
                 {type === 'DefaultCommand' && (
@@ -531,7 +677,7 @@ export function TriggerEditorModal({
                         onChange={(v) => setDefaultEventType(v ?? '')}
                       />
                     )}
-                    {(defaultEventType === 'WheelSpinResult' || defaultEventType === 'UfoClawResult') && (
+                    {PRIZE_LABEL_EVENTS.has(defaultEventType) && (
                       <TextInput
                         label="Prize Label Filter (Optional)"
                         description="Leave empty to fire on any prize outcome."

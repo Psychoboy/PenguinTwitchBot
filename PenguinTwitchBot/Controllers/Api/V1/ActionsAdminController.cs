@@ -55,7 +55,7 @@ public sealed record ActionDetailDto(
     IReadOnlyList<ActionSubActionDto> SubActions,
     IReadOnlyList<ActionSubActionDto> CatchSubActions);
 
-public sealed record ActionRefOptionDto(Guid Id, string Name);
+public sealed record ActionRefOptionDto(Guid Id, string Name, string? CanonicalName = null);
 
 public sealed record ActionsWorkspaceBootstrapDto(
     IReadOnlyList<ActionDetailDto> Actions,
@@ -235,7 +235,7 @@ public sealed class ActionsAdminController(
             Enum.GetNames<TriggerTypes>(),
             Enum.GetNames<SubActionTypes>().Where(n => n != nameof(SubActionTypes.None)).ToList(),
             actionCmds.OrderBy(c => c.CommandName).Select(c => new ActionRefOptionDto(c.Id, $"!{c.CommandName}")).ToList(),
-            defaultCmds.OrderBy(c => c.CustomCommandName).Select(c => new ActionRefOptionDto(c.Id, $"!{c.CustomCommandName}")).ToList(),
+            defaultCmds.OrderBy(c => c.CustomCommandName).Select(c => new ActionRefOptionDto(c.Id, $"!{c.CustomCommandName}", c.CommandName)).ToList(),
             keywords.OrderBy(k => k.CommandName).Select(k => new ActionRefOptionDto(k.Id, k.CommandName)).ToList(),
             timers.OrderBy(t => t.Name).Select(t => new ActionRefOptionDto(t.Id, t.Name)).ToList(),
             pointTypes.OrderBy(p => p.Name).Select(p => new ActionRefOptionDto(p.Id, p.Name)).ToList(),
@@ -261,6 +261,33 @@ public sealed class ActionsAdminController(
             return Problem(title: "Name required", detail: "Action name is required.", statusCode: StatusCodes.Status400BadRequest);
         }
 
+        var triggerList = new List<TriggerType>();
+        var incomingTriggers = request.Triggers ?? [];
+        for (var i = 0; i < incomingTriggers.Count; i++)
+        {
+            var t = incomingTriggers[i];
+            if (!Enum.TryParse<TriggerTypes>(t.Type, true, out var triggerType))
+            {
+                return Problem(
+                    title: "Invalid trigger type",
+                    detail: $"Trigger #{i + 1} ('{t.Name}') has unknown trigger type '{t.Type}'.",
+                    statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            triggerList.Add(new TriggerType
+            {
+                Id = Guid.Empty,
+                Name = string.IsNullOrWhiteSpace(t.Name) ? triggerType.ToString() : t.Name.Trim(),
+                Type = triggerType,
+                Configuration = t.Configuration ?? string.Empty,
+                Enabled = t.Enabled,
+                TimerGroupId = t.TimerGroupId,
+                CommandId = t.CommandId,
+                DefaultCommandId = t.DefaultCommandId,
+                KeywordId = t.KeywordId,
+            });
+        }
+
         var action = new ActionType
         {
             Name = request.Name.Trim(),
@@ -272,21 +299,7 @@ public sealed class ActionsAdminController(
             QueueName = string.IsNullOrWhiteSpace(request.QueueName) ? "default" : request.QueueName.Trim(),
             SubActions = MapIncomingSubActions(request.SubActions),
             CatchSubActions = MapIncomingSubActions(request.CatchSubActions),
-            Triggers = (request.Triggers ?? [])
-                .Where(t => Enum.TryParse<TriggerTypes>(t.Type, true, out _))
-                .Select(t => new TriggerType
-                {
-                    Id = Guid.Empty,
-                    Name = string.IsNullOrWhiteSpace(t.Name) ? t.Type : t.Name.Trim(),
-                    Type = Enum.Parse<TriggerTypes>(t.Type, true),
-                    Configuration = t.Configuration ?? string.Empty,
-                    Enabled = t.Enabled,
-                    TimerGroupId = t.TimerGroupId,
-                    CommandId = t.CommandId,
-                    DefaultCommandId = t.DefaultCommandId,
-                    KeywordId = t.KeywordId,
-                })
-                .ToList(),
+            Triggers = triggerList,
         };
 
         var created = await actionService.CreateActionAsync(action);
@@ -480,7 +493,13 @@ public sealed class ActionsAdminController(
             return Problem(title: "Invalid sub-action type", detail: $"Unknown sub-action type '{request.SubActionType}'.", statusCode: StatusCodes.Status400BadRequest);
         }
 
-        var instance = CreateConcreteSubAction(subType, 0, string.Empty, true, properties: ConvertJsonElementDictionary(request.Values));
+        var instance = CreateConcreteSubAction(
+            subType,
+            0,
+            string.Empty,
+            true,
+            properties: ConvertJsonElementDictionary(request.Values),
+            overrideEnabledFromOuter: false);
         instance = MinigameSubActionMigrationHelper.UpgradeLegacySubAction(instance);
         var effectiveType = instance.SubActionTypes;
 
@@ -820,22 +839,8 @@ public sealed class ActionsAdminController(
                 ConcurrentAction = dto.ConcurrentAction,
                 OnlineOnly = dto.OnlineOnly,
                 QueueName = string.IsNullOrWhiteSpace(dto.QueueName) ? "default" : dto.QueueName.Trim(),
-                SubActions = (dto.SubActions ?? []).OrderBy(s => s.Index)
-                    .Select((s, idx) => CreateConcreteSubAction(
-                        Enum.TryParse<SubActionTypes>(s.SubActionType, true, out var st) ? st : SubActionTypes.SendMessage,
-                        idx,
-                        s.Text ?? string.Empty,
-                        s.Enabled,
-                        properties: ConvertObjectDictionary(s.Properties)))
-                    .ToList(),
-                CatchSubActions = (dto.CatchSubActions ?? []).OrderBy(s => s.Index)
-                    .Select((s, idx) => CreateConcreteSubAction(
-                        Enum.TryParse<SubActionTypes>(s.SubActionType, true, out var st) ? st : SubActionTypes.SendMessage,
-                        idx,
-                        s.Text ?? string.Empty,
-                        s.Enabled,
-                        properties: ConvertObjectDictionary(s.Properties)))
-                    .ToList(),
+                SubActions = MapImportedSubActionDtos(dto.SubActions),
+                CatchSubActions = MapImportedSubActionDtos(dto.CatchSubActions),
             });
 
             foreach (var tr in dto.Triggers ?? [])
@@ -931,13 +936,35 @@ public sealed class ActionsAdminController(
         return clone;
     }
 
+    private static List<SubActionType> MapImportedSubActionDtos(IReadOnlyList<ActionSubActionDto>? dtos) =>
+        (dtos ?? [])
+            .OrderBy(s => s.Index)
+            .Select((s, idx) =>
+            {
+                var st = Enum.TryParse<SubActionTypes>(s.SubActionType, true, out var parsed) ? parsed : SubActionTypes.SendMessage;
+                var instance = CreateConcreteSubAction(
+                    st,
+                    idx,
+                    s.Text ?? string.Empty,
+                    s.Enabled,
+                    properties: ConvertObjectDictionary(s.Properties));
+                if (instance is LogicIfElseType ifElse)
+                {
+                    ifElse.TrueSubActions = MapImportedSubActionDtos(s.TrueSubActions);
+                    ifElse.FalseSubActions = MapImportedSubActionDtos(s.FalseSubActions);
+                }
+                return instance;
+            })
+            .ToList();
+
     private static SubActionType CreateConcreteSubAction(
         SubActionTypes type,
         int index,
         string text,
         bool enabled,
         Guid? id = null,
-        Dictionary<string, object?>? properties = null)
+        Dictionary<string, object?>? properties = null,
+        bool overrideEnabledFromOuter = true)
     {
         var clrType = SubActionRegistry.GetSubActionType(type) ?? typeof(SendMessageType);
         var instance = (SubActionType)Activator.CreateInstance(clrType)!;
@@ -959,6 +986,10 @@ public sealed class ActionsAdminController(
 
         instance.Index = index;
         instance.SubActionTypes = type;
+        if (overrideEnabledFromOuter)
+        {
+            instance.Enabled = enabled;
+        }
 
         if (instance is PlaySoundType playSound && string.IsNullOrWhiteSpace(playSound.File) && !string.IsNullOrWhiteSpace(text))
         {

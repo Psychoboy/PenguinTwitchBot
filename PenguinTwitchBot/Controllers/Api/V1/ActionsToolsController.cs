@@ -502,20 +502,39 @@ public sealed class ActionsToolsController(
     public async Task<ActionResult<ExportPackageResponse>> ExportPackage([FromBody] ExportPackageRequest request)
     {
         var all = await actionService.GetAllActionsAsync();
-        var scope = request.Scope?.Trim() ?? "AllActions";
+        var scope = request.Scope?.Trim() ?? string.Empty;
         List<ActionType> selected;
-        if (scope.Equals("SelectedAction", StringComparison.OrdinalIgnoreCase) && request.SelectedActionId.HasValue)
+        if (scope.Equals("AllActions", StringComparison.OrdinalIgnoreCase))
         {
+            selected = all;
+        }
+        else if (scope.Equals("SelectedAction", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!request.SelectedActionId.HasValue || request.SelectedActionId.Value == Guid.Empty)
+            {
+                return Problem(title: "Action required", detail: "SelectedAction scope requires SelectedActionId.", statusCode: StatusCodes.Status400BadRequest);
+            }
             selected = all.Where(a => a.Id == request.SelectedActionId.Value).ToList();
         }
-        else if (scope.Equals("SelectedGroup", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(request.SelectedGroup))
+        else if (scope.Equals("SelectedGroup", StringComparison.OrdinalIgnoreCase))
         {
-            var grp = request.SelectedGroup.Trim();
-            selected = all.Where(a => (a.Group ?? string.Empty).Trim().Equals(grp, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (request.SelectedGroup == null)
+            {
+                return Problem(title: "Group required", detail: "SelectedGroup scope requires SelectedGroup.", statusCode: StatusCodes.Status400BadRequest);
+            }
+            if (request.SelectedGroup == "__UNGROUPED__" || string.IsNullOrWhiteSpace(request.SelectedGroup))
+            {
+                selected = all.Where(a => string.IsNullOrWhiteSpace(a.Group)).ToList();
+            }
+            else
+            {
+                var grp = request.SelectedGroup.Trim();
+                selected = all.Where(a => (a.Group ?? string.Empty).Trim().Equals(grp, StringComparison.OrdinalIgnoreCase)).ToList();
+            }
         }
         else
         {
-            selected = all;
+            return Problem(title: "Invalid scope", detail: $"Unknown export scope '{request.Scope}'. Expected AllActions, SelectedAction, or SelectedGroup.", statusCode: StatusCodes.Status400BadRequest);
         }
 
         Dictionary<Guid, ActionCommand> commandById = new();
@@ -586,6 +605,12 @@ public sealed class ActionsToolsController(
             return Problem(title: "Empty package", detail: "Failed to parse the package. Make sure it is a valid actions export.", statusCode: StatusCodes.Status400BadRequest);
         }
 
+        var nullPreviewIdx = package.Actions.FindIndex(a => a == null);
+        if (nullPreviewIdx >= 0)
+        {
+            return Problem(title: "Invalid package", detail: $"Action entry #{nullPreviewIdx + 1} is null.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
         var existing = await LoadExistingResourcesAsync();
         var plans = BuildResourcePlans(package, existing);
 
@@ -626,6 +651,12 @@ public sealed class ActionsToolsController(
             return Problem(title: "Empty package", detail: "No actions found in package.", statusCode: StatusCodes.Status400BadRequest);
         }
 
+        var nullExecIdx = package.Actions.FindIndex(a => a == null);
+        if (nullExecIdx >= 0)
+        {
+            return Problem(title: "Invalid package", detail: $"Action entry #{nullExecIdx + 1} is null.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
         var existing = await LoadExistingResourcesAsync();
         var decisionsByKey = (request.Decisions ?? [])
             .ToDictionary(
@@ -658,10 +689,19 @@ public sealed class ActionsToolsController(
                 {
                     if (plan.ResourceType == "Command")
                     {
-                        if (plan.HasExisting && resolution.Equals("UseExisting", StringComparison.OrdinalIgnoreCase) &&
-                            existing.Commands.TryGetValue(plan.SourceName, out var existingCmd))
+                        if (resolution.Equals("UseExisting", StringComparison.OrdinalIgnoreCase))
                         {
-                            resolvedCommands[plan.SourceName] = existingCmd;
+                            if (plan.HasExisting && existing.Commands.TryGetValue(plan.SourceName, out var existingCmd))
+                            {
+                                resolvedCommands[plan.SourceName] = existingCmd;
+                            }
+                            else
+                            {
+                                return Problem(
+                                    title: "Command no longer exists",
+                                    detail: $"Command '!{plan.SourceName}' was selected as UseExisting, but it does not exist. Re-run preview or choose CreateNew.",
+                                    statusCode: StatusCodes.Status409Conflict);
+                            }
                         }
                         else
                         {
@@ -740,13 +780,27 @@ public sealed class ActionsToolsController(
                 var existingAction = dto.Id == Guid.Empty ? null : await actionService.GetActionByIdAsync(dto.Id);
                 var shouldImportTriggers = request.ImportTriggers && fileHasTriggers;
                 var triggers = new List<TriggerType>();
+                var unresolvedTriggerError = false;
                 if (shouldImportTriggers)
                 {
                     foreach (var tr in dto.Triggers ?? [])
                     {
                         var built = BuildImportedTrigger(tr, resolvedCommands, resolvedKeywords, resolvedTimerGroups, resolvedDefaultCommands);
-                        if (built != null) triggers.Add(built);
+                        if (built != null)
+                        {
+                            triggers.Add(built);
+                        }
+                        else if (tr.Type == TriggerTypes.DefaultCommand)
+                        {
+                            unresolvedTriggerError = true;
+                            errors.Add($"Skipped '{dto.Name}': default command trigger '{tr.Name ?? "(unnamed)"}' has no usable definition or target default command.");
+                        }
                     }
+                }
+
+                if (unresolvedTriggerError)
+                {
+                    continue;
                 }
 
                 var queueName = request.UseFileQueueName && fileHasQueueNames && !string.IsNullOrWhiteSpace(dto.QueueName)
@@ -767,8 +821,8 @@ public sealed class ActionsToolsController(
                     ConcurrentAction = dto.ConcurrentAction,
                     OnlineOnly = dto.OnlineOnly,
                     QueueName = queueName,
-                    SubActions = NormalizeSubActions(dto.SubActions ?? []),
-                    CatchSubActions = NormalizeSubActions(dto.CatchSubActions ?? []),
+                    SubActions = NormalizeSubActions(dto.SubActions ?? [], resolvedCommands),
+                    CatchSubActions = NormalizeSubActions(dto.CatchSubActions ?? [], resolvedCommands),
                     Triggers = shouldImportTriggers ? triggers : (existingAction?.Triggers ?? [])
                 };
 
@@ -788,22 +842,32 @@ public sealed class ActionsToolsController(
             }
         }
 
-        // Relink ExecuteAction references when IDs changed or match by name
+        // Relink ExecuteAction references when IDs changed or match by unique name
         var relinkCount = 0;
         try
         {
             var allActions = await actionService.GetAllActionsAsync();
             var actionsByName = allActions
-                .GroupBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.OrdinalIgnoreCase);
+                .Where(a => !string.IsNullOrWhiteSpace(a.Name))
+                .GroupBy(a => a.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.Select(a => a.Id).ToList(), StringComparer.OrdinalIgnoreCase);
 
             foreach (var action in importedActions)
             {
-                var changed = RelinkSubActions(action.SubActions, oldToNewIdMap, actionsByName, ref relinkCount)
-                    | RelinkSubActions(action.CatchSubActions, oldToNewIdMap, actionsByName, ref relinkCount);
-                if (changed)
+                try
                 {
-                    await actionService.UpdateActionAsync(action);
+                    var localRelinks = 0;
+                    var changed = RelinkSubActions(action.SubActions, oldToNewIdMap, actionsByName, action.Name, errors, ref localRelinks)
+                        | RelinkSubActions(action.CatchSubActions, oldToNewIdMap, actionsByName, action.Name, errors, ref localRelinks);
+                    if (changed)
+                    {
+                        await actionService.UpdateActionAsync(action);
+                        relinkCount += localRelinks;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"Failed to relink imported action '{action.Name}': {ex.Message}");
                 }
             }
         }
@@ -972,6 +1036,12 @@ public sealed class ActionsToolsController(
                             existing.DefaultCommands.ContainsKey(def.DefaultCommandName.Trim()), false,
                             $"Default command '{def.DefaultCommandName.Trim()}' is missing. Enable the owning feature or create it before importing.");
                     }
+                    else
+                    {
+                        var fallbackLabel = string.IsNullOrWhiteSpace(trigger.Name) ? "(missing default command)" : trigger.Name.Trim();
+                        Add("DefaultCommand", fallbackLabel, "Default Command", false, false,
+                            $"Default command trigger '{fallbackLabel}' does not contain a usable default command definition.");
+                    }
                 }
             }
         }
@@ -1076,16 +1146,30 @@ public sealed class ActionsToolsController(
         return entity;
     }
 
-    private static List<SubActionType> NormalizeSubActions(List<SubActionType> items)
+    private static List<SubActionType> NormalizeSubActions(
+        List<SubActionType> items,
+        Dictionary<string, ActionCommand> resolvedCommands)
     {
         for (var i = 0; i < items.Count; i++)
         {
             items[i].Id = Guid.Empty;
             items[i].Index = i;
-            if (items[i] is LogicIfElseType ifElse)
+            if (items[i] is ToggleCommandDisabledType toggle &&
+                !string.IsNullOrWhiteSpace(toggle.CommandName) &&
+                resolvedCommands.TryGetValue(toggle.CommandName.Trim().TrimStart('!'), out var mappedToggle))
             {
-                ifElse.TrueSubActions = NormalizeSubActions(ifElse.TrueSubActions ?? []);
-                ifElse.FalseSubActions = NormalizeSubActions(ifElse.FalseSubActions ?? []);
+                toggle.CommandName = mappedToggle.CommandName;
+            }
+            else if (items[i] is ExecuteCommandType execCmd &&
+                !string.IsNullOrWhiteSpace(execCmd.CommandName) &&
+                resolvedCommands.TryGetValue(execCmd.CommandName.Trim().TrimStart('!'), out var mappedExec))
+            {
+                execCmd.CommandName = mappedExec.CommandName;
+            }
+            else if (items[i] is LogicIfElseType ifElse)
+            {
+                ifElse.TrueSubActions = NormalizeSubActions(ifElse.TrueSubActions ?? [], resolvedCommands);
+                ifElse.FalseSubActions = NormalizeSubActions(ifElse.FalseSubActions ?? [], resolvedCommands);
             }
         }
         return items;
@@ -1094,7 +1178,9 @@ public sealed class ActionsToolsController(
     private static bool RelinkSubActions(
         List<SubActionType>? items,
         Dictionary<Guid, Guid> oldToNewIdMap,
-        Dictionary<string, Guid> actionsByName,
+        Dictionary<string, List<Guid>> actionsByName,
+        string ownerActionName,
+        List<string> errors,
         ref int relinkCount)
     {
         if (items == null) return false;
@@ -1109,17 +1195,28 @@ public sealed class ActionsToolsController(
                     relinkCount++;
                     changed = true;
                 }
-                else if ((!exec.ActionId.HasValue || exec.ActionId.Value == Guid.Empty) && !string.IsNullOrWhiteSpace(exec.Text) && actionsByName.TryGetValue(exec.Text.Trim(), out var byName))
+                else if ((!exec.ActionId.HasValue || exec.ActionId.Value == Guid.Empty) && !string.IsNullOrWhiteSpace(exec.Text))
                 {
-                    exec.ActionId = byName;
-                    relinkCount++;
-                    changed = true;
+                    var targetName = exec.Text.Trim();
+                    if (actionsByName.TryGetValue(targetName, out var matches))
+                    {
+                        if (matches.Count == 1)
+                        {
+                            exec.ActionId = matches[0];
+                            relinkCount++;
+                            changed = true;
+                        }
+                        else if (matches.Count > 1)
+                        {
+                            errors.Add($"Skipped relinking ExecuteAction '{targetName}' in '{ownerActionName}': multiple actions share that name.");
+                        }
+                    }
                 }
             }
             else if (item is LogicIfElseType ifElse)
             {
-                changed |= RelinkSubActions(ifElse.TrueSubActions, oldToNewIdMap, actionsByName, ref relinkCount);
-                changed |= RelinkSubActions(ifElse.FalseSubActions, oldToNewIdMap, actionsByName, ref relinkCount);
+                changed |= RelinkSubActions(ifElse.TrueSubActions, oldToNewIdMap, actionsByName, ownerActionName, errors, ref relinkCount);
+                changed |= RelinkSubActions(ifElse.FalseSubActions, oldToNewIdMap, actionsByName, ownerActionName, errors, ref relinkCount);
             }
         }
         return changed;

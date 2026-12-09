@@ -57,13 +57,15 @@ export function ActionApiInfoModal({
   const info = query.data;
   const headerValue = info?.webAuth ? `webauth:${info.webAuth}` : '';
 
+  const handleClose = () => {
+    setShowSecret(false);
+    onClose();
+  };
+
   return (
     <Modal
       opened={opened}
-      onClose={() => {
-        setShowSecret(false);
-        onClose();
-      }}
+      onClose={handleClose}
       title={
         <Group gap="xs">
           <Link2 size={18} color="var(--ptb-primary)" />
@@ -181,7 +183,7 @@ export function ActionApiInfoModal({
         />
 
         <Group justify="flex-end" pt="xs">
-          <Button variant="default" onClick={onClose}>Close</Button>
+          <Button variant="default" onClick={handleClose}>Close</Button>
         </Group>
       </Stack>
     </Modal>

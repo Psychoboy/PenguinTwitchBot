@@ -40,6 +40,7 @@ export interface ActionDetailDto {
 export interface ActionRefOptionDto {
   id: string;
   name: string;
+  canonicalName?: string | null;
 }
 
 export interface ActionsWorkspaceBootstrapDto {

@@ -63,7 +63,7 @@ export function PlaySoundSubActionEditor({
     mutationFn: (uploaded: File) => uploadAudioCommandFile(uploaded),
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['admin-action-media-assets'] });
-      onFileChange(res.fileName);
+      onFileChange(res.baseName);
       notifications.show({ color: 'ptbSuccess', message: `Uploaded "${res.fileName}".` });
     },
     onError: (err) => notifications.show({ color: 'ptbError', message: err instanceof Error ? err.message : 'Upload failed.' }),

@@ -122,7 +122,11 @@ function ManageActionsContent() {
   const [importOpen, setImportOpen] = useState(false);
   const [validationOpen, setValidationOpen] = useState(false);
   const [apiInfoOpen, setApiInfoOpen] = useState(false);
-  const [variablesModal, setVariablesModal] = useState<{ open: boolean; isCatch: boolean }>({ open: false, isCatch: false });
+  const [variablesModal, setVariablesModal] = useState<{
+    open: boolean;
+    isCatch: boolean;
+    previousSubActionsOverride?: SaveSubActionPayload[];
+  }>({ open: false, isCatch: false });
   const [ifElseModal, setIfElseModal] = useState<{ list: 'subActions' | 'catchSubActions'; index: number } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ActionDetailDto | null>(null);
   const [inspectLogId, setInspectLogId] = useState<string | null>(null);
@@ -349,11 +353,22 @@ function ManageActionsContent() {
     patchDraft((d) => ({ ...d, catchSubActions: next.map((s, idx) => ({ ...s, index: idx })) }));
   });
 
+  const isNewActionRef = useRef(isNewAction);
+  useEffect(() => {
+    isNewActionRef.current = isNewAction;
+  }, [isNewAction]);
+
   const createMutation = useMutation({
-    mutationFn: (payload: SaveActionPayload) => createAction(payload),
-    onSuccess: (created) => {
+    mutationFn: (vars: { rev: number; payload: SaveActionPayload }) => createAction(vars.payload),
+    onSuccess: (created, vars) => {
       setWizardOpen(false);
-      clearSelection();
+      if (isNewActionRef.current && draftRevRef.current === vars.rev) {
+        clearSelection();
+      } else if (isNewActionRef.current) {
+        setIsNewAction(false);
+        setSelectedId(created.id);
+        setSearchParams({ actionId: created.id }, { replace: true });
+      }
       notifications.show({ title: 'Action Created', message: `Action '${created.name}' created successfully.`, color: 'ptbSuccess' });
       invalidate();
     },
@@ -620,17 +635,20 @@ function ManageActionsContent() {
                         onClick={() => {
                           if (isNewAction) {
                             createMutation.mutate({
-                              ...currentDraft,
-                              triggers: newTriggers.map((t) => ({
-                                name: t.name,
-                                type: t.type,
-                                configuration: t.configuration,
-                                enabled: t.enabled,
-                                timerGroupId: t.timerGroupId ?? null,
-                                commandId: t.commandId ?? null,
-                                defaultCommandId: t.defaultCommandId ?? null,
-                                keywordId: t.keywordId ?? null,
-                              })),
+                              rev: draftRev,
+                              payload: {
+                                ...currentDraft,
+                                triggers: newTriggers.map((t) => ({
+                                  name: t.name,
+                                  type: t.type,
+                                  configuration: t.configuration,
+                                  enabled: t.enabled,
+                                  timerGroupId: t.timerGroupId ?? null,
+                                  commandId: t.commandId ?? null,
+                                  defaultCommandId: t.defaultCommandId ?? null,
+                                  keywordId: t.keywordId ?? null,
+                                })),
+                              },
                             });
                           } else if (activeAction) {
                             saveMutation.mutate({ actionId: activeAction.id, rev: draftRev, payload: currentDraft });
@@ -938,6 +956,19 @@ function ManageActionsContent() {
                                     />
                                     <ActionIcon size="xs" variant="subtle" disabled={idx === 0} onClick={() => patchDraft((d) => ({ ...d, catchSubActions: reorderList(d.catchSubActions ?? [], idx, idx - 1).map((x, i) => ({ ...x, index: i })) }))} aria-label="Move catch up"><ArrowUp size={12} /></ActionIcon>
                                     <ActionIcon size="xs" variant="subtle" disabled={idx === catchSubActionsList.length - 1} onClick={() => patchDraft((d) => ({ ...d, catchSubActions: reorderList(d.catchSubActions ?? [], idx, idx + 1).map((x, i) => ({ ...x, index: i })) }))} aria-label="Move catch down"><ArrowDown size={12} /></ActionIcon>
+                                    {sa.subActionType === 'LogicIfElse' && (
+                                      <Tooltip label="Edit True/False branches">
+                                        <ActionIcon
+                                          size="xs"
+                                          variant="subtle"
+                                          color="ptbInfo"
+                                          onClick={() => setIfElseModal({ list: 'catchSubActions', index: idx })}
+                                          aria-label="Edit catch True/False branches"
+                                        >
+                                          <GitBranch size={12} />
+                                        </ActionIcon>
+                                      </Tooltip>
+                                    )}
                                     <ActionIcon size="xs" variant="subtle" onClick={() => setSubModal({ open: true, list: 'catchSubActions', editIndex: idx })} aria-label="Edit catch sub-action"><Pencil size={12} /></ActionIcon>
                                     <ActionIcon size="xs" variant="subtle" color="ptbError" onClick={() => patchDraft((d) => ({ ...d, catchSubActions: (d.catchSubActions ?? []).filter((_, i) => i !== idx).map((x, i) => ({ ...x, index: i })) }))} aria-label="Remove catch sub-action"><Trash2 size={12} /></ActionIcon>
                                   </Group>
@@ -1096,6 +1127,7 @@ function ManageActionsContent() {
                 }
                 return [...prev, { id: `draft-${Date.now()}-${prev.length}`, ...payload }];
               });
+              setDraftRev((r) => r + 1);
               setTriggerModal({ open: false, editing: null });
             } else {
               saveTriggerMutation.mutate({ payload, existingId });
@@ -1138,10 +1170,7 @@ function ManageActionsContent() {
         onClose={() => setWizardOpen(false)}
         onCreated={(created) => {
           setWizardOpen(false);
-          setDraft(null);
-          setDraftRev(0);
-          setSelectedId(created.id);
-          setSearchParams({ actionId: created.id }, { replace: true });
+          applyActionSelect(created.id);
           invalidate();
         }}
       />
@@ -1150,7 +1179,7 @@ function ManageActionsContent() {
         opened={exportOpen}
         actions={actions}
         selectedAction={activeAction}
-        selectedGroup={groupFilter}
+        selectedGroup={groupFilter === 'None' ? '__UNGROUPED__' : groupFilter}
         onClose={() => setExportOpen(false)}
       />
       <ImportActionsModal
@@ -1183,9 +1212,10 @@ function ManageActionsContent() {
           keywordId: t.keywordId ?? null,
         }))}
         previousSubActions={
-          variablesModal.isCatch
+          variablesModal.previousSubActionsOverride ??
+          (variablesModal.isCatch
             ? (currentDraft?.catchSubActions ?? [])
-            : (currentDraft?.subActions ?? [])
+            : (currentDraft?.subActions ?? []))
         }
         onClose={() => setVariablesModal({ open: false, isCatch: false })}
       />
@@ -1207,7 +1237,13 @@ function ManageActionsContent() {
             keywordId: t.keywordId ?? null,
           }))}
           parentPreviousSubActions={(currentDraft[ifElseModal.list] ?? []).slice(0, ifElseModal.index)}
-          onOpenVariables={() => setVariablesModal({ open: true, isCatch: ifElseModal.list === 'catchSubActions' })}
+          onOpenVariables={(precedingSubActions) =>
+            setVariablesModal({
+              open: true,
+              isCatch: ifElseModal.list === 'catchSubActions',
+              previousSubActionsOverride: precedingSubActions,
+            })
+          }
           onChange={(updated) => {
             patchDraft((d) => ({
               ...d,
