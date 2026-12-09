@@ -10,24 +10,52 @@ public static class SpaHostEndpoint
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-          <title>Penguin Twitch Bot - Frontend Preview Not Built</title>
+          <title>Penguin Twitch Bot - Frontend Not Built</title>
           <style>
             body { font-family: Roboto, system-ui, sans-serif; margin: 2rem; background: var(--ptb-background, #1a1a27); color: var(--ptb-text-primary, #eee); }
             code { background: rgba(128,128,128,0.2); padding: 0.15rem 0.4rem; border-radius: 4px; }
           </style>
         </head>
         <body>
-          <h1>Frontend preview bundle not found</h1>
+          <h1>Frontend bundle not found</h1>
           <p>Build the frontend in <code>PenguinTwitchBot.Web</code> with <code>npm run build</code>, or run the Vite dev server with <code>npm run dev</code>.</p>
-          <p><a href="/" style="color: var(--ptb-primary, #776be7);">Return to Blazor UI</a></p>
+          <p><a href="/" style="color: var(--ptb-primary, #776be7);">Return to Home</a></p>
         </body>
         </html>
         """;
 
-    public static IEndpointRouteBuilder MapSpaPreviewEndpoints(this IEndpointRouteBuilder endpoints)
+    public static readonly string[] SpaRoutes =
+    [
+        "/commands",
+        "/acommands",
+        "/quotes",
+        "/leaderboards"
+    ];
+
+    public static bool IsSpaRoute(string? path)
     {
-        endpoints.MapGet("/preview", ServeSpaAsync).AllowAnonymous();
-        endpoints.MapGet("/preview/{**path}", ServeSpaAsync).AllowAnonymous();
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
+        var trimmed = path.Trim();
+        var queryIndex = trimmed.IndexOfAny(['?', '#']);
+        if (queryIndex >= 0)
+        {
+            trimmed = trimmed[..queryIndex];
+        }
+
+        var normalized = "/" + trimmed.Trim('/');
+        return SpaRoutes.Any(r => string.Equals(r, normalized, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static IEndpointRouteBuilder MapSpaEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        foreach (var route in SpaRoutes)
+        {
+            endpoints.MapGet(route, ServeSpaAsync).AllowAnonymous();
+        }
         return endpoints;
     }
 

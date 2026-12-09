@@ -2,34 +2,22 @@ import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PreviewCommandsPage } from './PreviewCommandsPage';
+import { QuotesPage } from './QuotesPage';
 
-describe('PreviewCommandsPage', () => {
+describe('QuotesPage', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('renders commands returned from /api/v1/commands', async () => {
+  it('shows disabled banner when QuoteSystem feature is disabled', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({
-          items: [
-            {
-              command: '!so',
-              category: 'Community',
-              description: 'Shoutout a streamer',
-              rank: 'Viewer',
-              cost: 0,
-              userCooldown: 10,
-              globalCooldown: 30,
-              isAlias: false,
-            },
-          ],
-          totalCount: 1,
+          items: [],
+          totalCount: 0,
           page: 1,
           pageSize: 25,
-          categories: ['Community'],
-          aliasesEnabled: true,
+          featureEnabled: false,
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       )
@@ -42,15 +30,13 @@ describe('PreviewCommandsPage', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <MantineProvider>
-          <PreviewCommandsPage />
+          <QuotesPage />
         </MantineProvider>
       </QueryClientProvider>
     );
 
     await waitFor(() => {
-      expect(screen.getByText('!so')).toBeInTheDocument();
+      expect(screen.getByText(/Quotes are currently disabled/i)).toBeInTheDocument();
     });
-    expect(screen.getByText('Shoutout a streamer')).toBeInTheDocument();
-    expect(screen.getByText('1 total')).toBeInTheDocument();
   });
 });

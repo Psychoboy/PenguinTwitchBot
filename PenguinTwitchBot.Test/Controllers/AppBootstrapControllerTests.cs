@@ -6,6 +6,7 @@ using NSubstitute;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Bot.TwitchServices;
+using PenguinTwitchBot.Circuit;
 using PenguinTwitchBot.Controllers.Api.V1;
 using PenguinTwitchBot.Models.Api.V1;
 using PenguinTwitchBot.Models.Themes;
@@ -32,6 +33,7 @@ public class AppBootstrapControllerTests
         twitchService.GetStatus().Returns(TwitchServiceStatus.Connected);
 
         var features = Substitute.For<IFeatureRuntimeCoordinator>();
+        features.IsEnabled(FeatureKeys.VersionCheck).Returns(true);
         features.GetFeatures().Returns(
         [
             new RuntimeFeatureState(FeatureKeys.Fishing, "Fishing", "Games", false, true, true),
@@ -44,18 +46,28 @@ public class AppBootstrapControllerTests
             .Returns(new ResolvedThemeState(theme, true, [theme]));
         resolver.GetUserId(Arg.Any<ClaimsPrincipal?>()).Returns("12345");
 
+        var revocation = Substitute.For<ISessionRevocationService>();
+        revocation.IsRevoked("12345", Arg.Any<DateTimeOffset?>()).Returns(false);
+
+        var versionCheck = Substitute.For<IVersionCheckService>();
+        versionCheck.CurrentVersion.Returns("1.2.3");
+        versionCheck.LatestVersion.Returns("1.3.0");
+        versionCheck.IsUpToDate.Returns(false);
+
         var httpContext = new DefaultHttpContext
         {
             User = new ClaimsPrincipal(new ClaimsIdentity(
                 [
                     new Claim("UserId", "12345"),
                     new Claim("DisplayName", "TestStreamer"),
+                    new Claim("ProfilePicture", "https://example.com/avatar.png"),
                     new Claim(ClaimTypes.Role, "Streamer")
                 ],
                 "Cookies"))
         };
 
-        var controller = new AppBootstrapController(config, backbone, twitchService, features, resolver)
+        var controller = new AppBootstrapController(
+            config, backbone, twitchService, features, resolver, revocation, versionCheck)
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext }
         };
@@ -67,9 +79,13 @@ public class AppBootstrapControllerTests
         Assert.Equal("My Channel Bot", dto.ApplicationTitle);
         Assert.True(dto.StreamOnline);
         Assert.Equal("Connected", dto.TwitchServiceStatus);
+        Assert.False(dto.SessionRevoked);
+        Assert.Equal("1.2.3", dto.CurrentVersion);
+        Assert.True(dto.UpgradeAvailable);
         Assert.True(dto.User.IsAuthenticated);
         Assert.Equal("12345", dto.User.UserId);
         Assert.Equal("TestStreamer", dto.User.Username);
+        Assert.Equal("https://example.com/avatar.png", dto.User.AvatarUrl);
         Assert.Contains("Streamer", dto.User.Roles);
         Assert.True(dto.Features[FeatureKeys.Fishing]);
         Assert.False(dto.Features[FeatureKeys.MusicPlayer]);
@@ -92,7 +108,13 @@ public class AppBootstrapControllerTests
             .Returns(new ResolvedThemeState(theme, false, [theme]));
         resolver.GetUserId(Arg.Any<ClaimsPrincipal?>()).Returns((string?)null);
 
-        var controller = new AppBootstrapController(config, backbone, twitchService, features, resolver)
+        var revocation = Substitute.For<ISessionRevocationService>();
+        var versionCheck = Substitute.For<IVersionCheckService>();
+        versionCheck.CurrentVersion.Returns("1.0.0");
+        versionCheck.IsUpToDate.Returns(true);
+
+        var controller = new AppBootstrapController(
+            config, backbone, twitchService, features, resolver, revocation, versionCheck)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
@@ -104,7 +126,9 @@ public class AppBootstrapControllerTests
         Assert.Equal("Penguin Twitch Bot", dto.ApplicationTitle);
         Assert.False(dto.User.IsAuthenticated);
         Assert.Null(dto.User.UserId);
+        Assert.Null(dto.User.AvatarUrl);
         Assert.Empty(dto.User.Roles);
+        Assert.False(dto.UpgradeAvailable);
         Assert.False(dto.ThemePreference.IsDarkMode);
     }
 }

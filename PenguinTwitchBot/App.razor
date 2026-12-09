@@ -4,7 +4,7 @@
 @using Microsoft.AspNetCore.Authorization
 
 <CascadingAuthenticationState>  
-<Router AppAssembly="@typeof(App).Assembly">
+<Router AppAssembly="@typeof(App).Assembly" OnNavigateAsync="HandleNavigateAsync">
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
             <NotAuthorized>
@@ -114,6 +114,17 @@
         }
 
         return false;
+    }
+
+    private Task HandleNavigateAsync(Microsoft.AspNetCore.Components.Routing.NavigationContext context)
+    {
+        if (PenguinTwitchBot.Services.SpaHostEndpoint.IsSpaRoute(context.Path))
+        {
+            var target = "/" + context.Path.TrimStart('/');
+            Navigation.NavigateTo(target, forceLoad: true);
+        }
+
+        return Task.CompletedTask;
     }
 
     private void Signin()

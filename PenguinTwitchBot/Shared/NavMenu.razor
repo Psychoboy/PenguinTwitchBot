@@ -205,18 +205,18 @@
     {
         <MudNavLink Href="/play" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.SportsEsports">Live Games</MudNavLink>
     }
-    <MudNavLink Href="/commands" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.ChatBubble">Commands</MudNavLink>
-    <MudNavLink Href="/acommands" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AudioFile">Audio Commands</MudNavLink>
+    <MudNavLink OnClick="@(() => NavigateToSpa("/commands"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.ChatBubble">Commands</MudNavLink>
+    <MudNavLink OnClick="@(() => NavigateToSpa("/acommands"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AudioFile">Audio Commands</MudNavLink>
     @if (FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.GiveawayFeature))
     {
         <MudNavLink Href="/giveaway" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.CardGiftcard">Giveaway</MudNavLink>
     }
     @if (FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.QuoteSystem))
     {
-        <MudNavLink Href="/quotes" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.FormatQuote">Quotes</MudNavLink>
+        <MudNavLink OnClick="@(() => NavigateToSpa("/quotes"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.FormatQuote">Quotes</MudNavLink>
     }
     <MudNavLink Href="/songrequests" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.QueueMusic">Song Requests</MudNavLink>
-    <MudNavLink Href="/leaderboards" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Leaderboard">Leaderboards</MudNavLink>
+    <MudNavLink OnClick="@(() => NavigateToSpa("/leaderboards"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Leaderboard">Leaderboards</MudNavLink>
     
     @if( FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.Fishing))
     {
@@ -232,7 +232,6 @@
                 <MudNavLink Href="/fishing/help" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Help">Help Guide</MudNavLink>
         </MudNavGroup>
     }
-    <MudNavLink Href="/preview" ForceLoad="true" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AutoAwesome">UI Preview (SPA)</MudNavLink>
     <AuthorizeView>
         <Authorized>
             <MudNavLink Href="/signout" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Logout">Log Out</MudNavLink>
@@ -288,6 +287,11 @@
         !VersionCheck.IsUpToDate &&
         !string.IsNullOrWhiteSpace(VersionCheck.LatestVersion);
     private bool _disposed;
+
+    private void NavigateToSpa(string path)
+    {
+        Navigation.NavigateTo(path, forceLoad: true);
+    }
     private CancellationTokenSource? _searchCts;
     private List<QuickSearchResult> _searchResults = [];
     private bool _isSearching;
