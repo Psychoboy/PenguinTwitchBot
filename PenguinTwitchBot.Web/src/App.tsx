@@ -51,6 +51,72 @@ const ViewPlaylistPage = lazy(() =>
 const MusicPlayerPage = lazy(() =>
   import('./pages/admin/music/MusicPlayerPage').then((m) => ({ default: m.MusicPlayerPage }))
 );
+const StreamTimerPage = lazy(() =>
+  import('./pages/admin/overlay/StreamTimerPage').then((m) => ({ default: m.StreamTimerPage }))
+);
+const FireworksQueuePage = lazy(() =>
+  import('./pages/admin/overlay/FireworksQueuePage').then((m) => ({ default: m.FireworksQueuePage }))
+);
+const OverlayEditorPage = lazy(() =>
+  import('./pages/admin/overlay/OverlayEditorPage').then((m) => ({ default: m.OverlayEditorPage }))
+);
+const CreditsPage = lazy(() =>
+  import('./pages/admin/overlay/CreditsPage').then((m) => ({ default: m.CreditsPage }))
+);
+const GiveawayDrawPage = lazy(() =>
+  import('./pages/admin/giveaway/GiveawayDrawPage').then((m) => ({ default: m.GiveawayDrawPage }))
+);
+const GiveawaySettingsPage = lazy(() =>
+  import('./pages/admin/giveaway/GiveawaySettingsPage').then((m) => ({ default: m.GiveawaySettingsPage }))
+);
+const GiveawayHistoryPage = lazy(() =>
+  import('./pages/admin/giveaway/GiveawayHistoryPage').then((m) => ({ default: m.GiveawayHistoryPage }))
+);
+const GiveawayExclusionsPage = lazy(() =>
+  import('./pages/admin/giveaway/GiveawayExclusionsPage').then((m) => ({ default: m.GiveawayExclusionsPage }))
+);
+const WheelSpinPage = lazy(() =>
+  import('./pages/admin/wheel/WheelSpinPage').then((m) => ({ default: m.WheelSpinPage }))
+);
+const DefaultCommandsPage = lazy(() =>
+  import('./pages/admin/commands/DefaultCommandsPage').then((m) => ({ default: m.DefaultCommandsPage }))
+);
+const AliasesPage = lazy(() =>
+  import('./pages/admin/commands/AliasesPage').then((m) => ({ default: m.AliasesPage }))
+);
+const ExternalCommandsPage = lazy(() =>
+  import('./pages/admin/commands/ExternalCommandsPage').then((m) => ({ default: m.ExternalCommandsPage }))
+);
+const ActionCommandsPage = lazy(() =>
+  import('./pages/admin/commands/ActionCommandsPage').then((m) => ({ default: m.ActionCommandsPage }))
+);
+const KeywordsPage = lazy(() =>
+  import('./pages/admin/commands/KeywordsPage').then((m) => ({ default: m.KeywordsPage }))
+);
+const AudioCommandsAdminPage = lazy(() =>
+  import('./pages/admin/commands/AudioCommandsAdminPage').then((m) => ({ default: m.AudioCommandsAdminPage }))
+);
+const CommandCooldownsPage = lazy(() =>
+  import('./pages/admin/commands/CommandCooldownsPage').then((m) => ({ default: m.CommandCooldownsPage }))
+);
+const TimersPage = lazy(() =>
+  import('./pages/admin/actions/TimersPage').then((m) => ({ default: m.TimersPage }))
+);
+const CountersPage = lazy(() =>
+  import('./pages/admin/actions/CountersPage').then((m) => ({ default: m.CountersPage }))
+);
+const GlobalVariablesPage = lazy(() =>
+  import('./pages/admin/actions/GlobalVariablesPage').then((m) => ({ default: m.GlobalVariablesPage }))
+);
+const QueuesPage = lazy(() =>
+  import('./pages/admin/actions/QueuesPage').then((m) => ({ default: m.QueuesPage }))
+);
+const ActionHistoryPage = lazy(() =>
+  import('./pages/admin/actions/ActionHistoryPage').then((m) => ({ default: m.ActionHistoryPage }))
+);
+const ManageActionsPage = lazy(() =>
+  import('./pages/admin/actions/manage/ManageActionsPage').then((m) => ({ default: m.ManageActionsPage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -110,6 +176,29 @@ export function App() {
                   <Route path="/bannedsongs" element={<MusicManagerPage />} />
                   <Route path="/songcooldowns" element={<MusicManagerPage />} />
                   <Route path="/viewplaylist/:id" element={<ViewPlaylistPage />} />
+                  <Route path="/overlay/editor" element={<OverlayEditorPage />} />
+                  <Route path="/overlay/fireworks-queue" element={<FireworksQueuePage />} />
+                  <Route path="/overlay/timer" element={<StreamTimerPage />} />
+                  <Route path="/overlay/credits" element={<CreditsPage />} />
+                  <Route path="/giveaway/draw" element={<GiveawayDrawPage />} />
+                  <Route path="/giveaway/settings" element={<GiveawaySettingsPage />} />
+                  <Route path="/giveaway/history" element={<GiveawayHistoryPage />} />
+                  <Route path="/giveaway/exclusions" element={<GiveawayExclusionsPage />} />
+                  <Route path="/wheelspin" element={<WheelSpinPage />} />
+                  <Route path="/commands/default" element={<DefaultCommandsPage />} />
+                  <Route path="/commands/aliases" element={<AliasesPage />} />
+                  <Route path="/commands/external" element={<ExternalCommandsPage />} />
+                  <Route path="/actions/commands" element={<ActionCommandsPage />} />
+                  <Route path="/actions/keywords" element={<KeywordsPage />} />
+                  <Route path="/keywords" element={<KeywordsPage />} />
+                  <Route path="/actions/audiocommands" element={<AudioCommandsAdminPage />} />
+                  <Route path="/commands/cooldowns" element={<CommandCooldownsPage />} />
+                  <Route path="/actions/timers" element={<TimersPage />} />
+                  <Route path="/actions/counters" element={<CountersPage />} />
+                  <Route path="/actions/globalvariables" element={<GlobalVariablesPage />} />
+                  <Route path="/actions/queues" element={<QueuesPage />} />
+                  <Route path="/actions/history" element={<ActionHistoryPage />} />
+                  <Route path="/actions/manage" element={<ManageActionsPage />} />
                   <Route path="*" element={<Navigate to="/commands" replace />} />
                 </Route>
               </Routes>
