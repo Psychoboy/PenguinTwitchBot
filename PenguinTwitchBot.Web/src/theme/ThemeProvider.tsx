@@ -58,6 +58,7 @@ export function PtbThemeProvider({ children }: { children: ReactNode }) {
 
   const saveMutation = useMutation({
     mutationFn: updateThemePreference,
+    scope: { id: 'theme-preference' },
   });
 
   const persistPreference = useCallback(

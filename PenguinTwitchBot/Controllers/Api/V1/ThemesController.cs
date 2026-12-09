@@ -65,6 +65,7 @@ public sealed class ThemesController(
     [ProducesResponseType(typeof(ThemePreferenceDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<ThemePreferenceDto>> UpdateMyThemePreference(
         [FromBody] UpdateThemePreferenceRequest request,
         CancellationToken cancellationToken)
@@ -98,7 +99,14 @@ public sealed class ThemesController(
         var userId = themePreferenceResolver.GetUserId(User);
         if (!string.IsNullOrWhiteSpace(userId))
         {
-            await userThemePreferenceService.SavePreferenceAsync(userId, matched.Id, request.IsDarkMode);
+            var saved = await userThemePreferenceService.SavePreferenceAsync(userId, matched.Id, request.IsDarkMode);
+            if (!saved)
+            {
+                return Problem(
+                    title: "Failed to save theme preference",
+                    detail: "Unable to persist your theme preference. Please try again.",
+                    statusCode: StatusCodes.Status500InternalServerError);
+            }
         }
 
         themePreferenceResolver.WritePreferenceCookie(Response, matched.Id, request.IsDarkMode);

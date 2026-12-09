@@ -45,13 +45,16 @@ export function PreviewCommandsPage() {
   const [debouncedSearch] = useDebouncedValue(search, 200);
   const [category, setCategory] = useState<string | null>(null);
   const [includeAliases, setIncludeAliases] = useState(false);
-  const [page, setPage] = useState(1);
+  const [requestedPage, setRequestedPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [knownTotalPages, setKnownTotalPages] = useState<number | null>(null);
+
+  const page = knownTotalPages !== null ? Math.min(requestedPage, knownTotalPages) : requestedPage;
 
   const commandsQuery = useQuery({
     queryKey: ['viewer-commands', debouncedSearch, category, includeAliases, page, pageSize],
-    queryFn: ({ signal }) =>
-      fetchViewerCommands(
+    queryFn: async ({ signal }) => {
+      const result = await fetchViewerCommands(
         {
           search: debouncedSearch,
           category: category ?? undefined,
@@ -60,14 +63,22 @@ export function PreviewCommandsPage() {
           pageSize,
         },
         signal
-      ),
+      );
+      const nextTotalPages = Math.max(1, Math.ceil(result.totalCount / result.pageSize));
+      setKnownTotalPages(nextTotalPages);
+      if (page > nextTotalPages) {
+        setRequestedPage(nextTotalPages);
+      }
+      return result;
+    },
     placeholderData: (prev) => prev,
   });
 
   const data = commandsQuery.data;
   const totalPages = data ? Math.max(1, Math.ceil(data.totalCount / data.pageSize)) : 1;
-  const rangeStart = data && data.totalCount > 0 ? (data.page - 1) * data.pageSize + 1 : 0;
-  const rangeEnd = data ? Math.min(data.page * data.pageSize, data.totalCount) : 0;
+  const displayPage = Math.min(data?.page ?? page, totalPages);
+  const rangeStart = data && data.totalCount > 0 ? (displayPage - 1) * data.pageSize + 1 : 0;
+  const rangeEnd = data ? Math.min(displayPage * data.pageSize, data.totalCount) : 0;
 
   return (
     <Container size="xl" py="sm">
@@ -106,7 +117,7 @@ export function PreviewCommandsPage() {
                 value={category}
                 onChange={(val) => {
                   setCategory(val);
-                  setPage(1);
+                  setRequestedPage(1);
                 }}
                 w={200}
                 aria-label="Filter by category"
@@ -117,7 +128,7 @@ export function PreviewCommandsPage() {
                   checked={includeAliases}
                   onChange={(e) => {
                     setIncludeAliases(e.currentTarget.checked);
-                    setPage(1);
+                    setRequestedPage(1);
                   }}
                 />
               )}
@@ -127,7 +138,7 @@ export function PreviewCommandsPage() {
                 value={search}
                 onChange={(e) => {
                   setSearch(e.currentTarget.value);
-                  setPage(1);
+                  setRequestedPage(1);
                 }}
                 w={240}
                 aria-label="Search commands"
@@ -219,7 +230,7 @@ export function PreviewCommandsPage() {
                       onChange={(val) => {
                         if (val) {
                           setPageSize(Number(val));
-                          setPage(1);
+                          setRequestedPage(1);
                         }
                       }}
                       aria-label="Rows per page"
@@ -228,7 +239,7 @@ export function PreviewCommandsPage() {
                       {rangeStart}-{rangeEnd} of {data.totalCount}
                     </Text>
                   </Group>
-                  {totalPages > 1 && <Pagination value={page} onChange={setPage} total={totalPages} size="sm" />}
+                  {totalPages > 1 && <Pagination value={displayPage} onChange={setRequestedPage} total={totalPages} size="sm" />}
                 </Group>
               )}
             </>

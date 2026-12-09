@@ -104,19 +104,6 @@ public sealed partial class CommandsController(
                 SpecificUsers: command.SpecificUsersOnly));
         }
 
-        var aliasesEnabled = featureRuntimeCoordinator.IsEnabled(FeatureKeys.Alias);
-        var aliases = await aliasService.GetAliasesAsync();
-        foreach (var alias in aliases)
-        {
-            var target = tempCommands.FirstOrDefault(x => x.Command.Equals("!" + alias.CommandName, StringComparison.OrdinalIgnoreCase));
-            if (target == null) continue;
-            tempCommands.Add(target with
-            {
-                Command = "!" + alias.AliasName,
-                IsAlias = true
-            });
-        }
-
         var actionCommands = await actionCommandService.GetAllAsync();
         foreach (var command in actionCommands.Where(x => !x.Disabled && !x.ExcludeFromUi))
         {
@@ -131,6 +118,19 @@ public sealed partial class CommandsController(
                 IsAlias: false,
                 SpecificUser: command.SpecificUserOnly,
                 SpecificUsers: command.SpecificUsersOnly));
+        }
+
+        var aliasesEnabled = featureRuntimeCoordinator.IsEnabled(FeatureKeys.Alias);
+        var aliases = await aliasService.GetAliasesAsync();
+        foreach (var alias in aliases)
+        {
+            var target = tempCommands.FirstOrDefault(x => x.Command.Equals("!" + alias.CommandName, StringComparison.OrdinalIgnoreCase));
+            if (target == null) continue;
+            tempCommands.Add(target with
+            {
+                Command = "!" + alias.AliasName,
+                IsAlias = true
+            });
         }
 
         // Filter user-restricted commands

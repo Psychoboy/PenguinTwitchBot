@@ -63,6 +63,7 @@ public class ThemesControllerTests
     {
         var ocean = new CustomThemeModel { Id = "ocean", Name = "Ocean", IsEnabled = true };
         var (controller, _, prefService, resolver) = CreateController([ocean], authenticatedUserId: "user-42");
+        prefService.SavePreferenceAsync("user-42", "ocean", false).Returns(true);
 
         var result = await controller.UpdateMyThemePreference(
             new UpdateThemePreferenceRequest("OCEAN", false),
@@ -75,6 +76,23 @@ public class ThemesControllerTests
 
         await prefService.Received(1).SavePreferenceAsync("user-42", "ocean", false);
         resolver.Received(1).WritePreferenceCookie(controller.Response, "ocean", false);
+    }
+
+    [Fact]
+    public async Task UpdateMyThemePreference_Returns500AndDoesNotWriteCookieWhenPersistenceFails()
+    {
+        var ocean = new CustomThemeModel { Id = "ocean", Name = "Ocean", IsEnabled = true };
+        var (controller, _, prefService, resolver) = CreateController([ocean], authenticatedUserId: "user-42");
+        prefService.SavePreferenceAsync("user-42", "ocean", false).Returns(false);
+
+        var result = await controller.UpdateMyThemePreference(
+            new UpdateThemePreferenceRequest("ocean", false),
+            CancellationToken.None);
+
+        var objectResult = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(StatusCodes.Status500InternalServerError, objectResult.StatusCode);
+        Assert.IsType<ProblemDetails>(objectResult.Value);
+        resolver.DidNotReceive().WritePreferenceCookie(Arg.Any<HttpResponse>(), Arg.Any<string>(), Arg.Any<bool>());
     }
 
     [Fact]

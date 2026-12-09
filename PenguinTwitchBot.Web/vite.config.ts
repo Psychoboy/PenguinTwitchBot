@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 
-const backendTarget = process.env.PTB_BACKEND_URL || 'https://localhost:7140';
+const backendTarget = process.env.PTB_BACKEND_URL || 'https://localhost:8080';
 
 export default defineConfig(({ command }) => ({
   plugins: [react()],
