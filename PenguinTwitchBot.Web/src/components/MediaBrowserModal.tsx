@@ -1,12 +1,13 @@
 import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { Images } from 'lucide-react';
 import type { MediaFileDto } from '../api/liveToolsApi';
-import { MediaLibraryView } from './MediaLibraryView';
+import { MediaLibraryView, type MediaLibraryScope } from './MediaLibraryView';
 
 interface MediaBrowserModalProps {
   opened: boolean;
   title?: string;
   selectionMode?: boolean;
+  scope?: MediaLibraryScope;
   imageVideoOnly?: boolean;
   audioOnly?: boolean;
   onSelect?: (file: MediaFileDto) => void;
@@ -17,6 +18,7 @@ export function MediaBrowserModal({
   opened,
   title = 'Media Library',
   selectionMode = true,
+  scope,
   imageVideoOnly = false,
   audioOnly = false,
   onSelect,
@@ -39,6 +41,7 @@ export function MediaBrowserModal({
         {opened && (
           <MediaLibraryView
             selectionMode={selectionMode}
+            scope={scope}
             imageVideoOnly={imageVideoOnly}
             audioOnly={audioOnly}
             compact

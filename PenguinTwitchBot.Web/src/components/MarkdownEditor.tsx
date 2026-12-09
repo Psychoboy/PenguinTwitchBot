@@ -2,10 +2,14 @@ import { Box, Button, Group, Loader, Paper, Stack, Tabs, Text, Textarea } from '
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, Images, PenLine } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { previewMarkdown, uploadMediaFile } from '../api/liveToolsApi';
 import { MarkdownContent } from './MarkdownContent';
 import { MediaBrowserModal } from './MediaBrowserModal';
+
+function escapeMarkdownLabel(label: string): string {
+  return label.replace(/([\\[\]])/g, '\\$1');
+}
 
 interface MarkdownEditorProps {
   label: string;
@@ -32,6 +36,23 @@ export function MarkdownEditor({
   const [tab, setTab] = useState<string | null>('write');
   const [previewHtml, setPreviewHtml] = useState<string>('');
   const [mediaOpen, setMediaOpen] = useState(false);
+  const latestValueRef = useRef(value);
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => {
+    latestValueRef.current = value;
+  }, [value]);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  const appendSnippet = (snippet: string) => {
+    const current = latestValueRef.current;
+    const next = current ? `${current}\n${snippet}` : snippet;
+    latestValueRef.current = next;
+    onChangeRef.current(next);
+  };
 
   const previewMutation = useMutation({
     mutationFn: (vars: {
@@ -51,8 +72,8 @@ export function MarkdownEditor({
   const uploadMutation = useMutation({
     mutationFn: (file: File) => uploadMediaFile(file),
     onSuccess: (res) => {
-      const snippet = `![${res.baseName}](${res.relativeUrl})`;
-      onChange(value ? `${value}\n${snippet}` : snippet);
+      const snippet = `![${escapeMarkdownLabel(res.baseName)}](${res.relativeUrl})`;
+      appendSnippet(snippet);
       notifications.show({ message: `Uploaded and inserted '${res.fileName}'.`, color: 'ptbSuccess' });
       void queryClient.invalidateQueries({ queryKey: ['media-files'] });
     },
@@ -109,7 +130,11 @@ export function MarkdownEditor({
         <Tabs.Panel value="write" pt="xs">
           <Textarea
             value={value}
-            onChange={(e) => onChange(e.currentTarget.value)}
+            onChange={(e) => {
+              const next = e.currentTarget.value;
+              latestValueRef.current = next;
+              onChange(next);
+            }}
             onDrop={handleDrop}
             onDragOver={(e) => {
               if (e.dataTransfer?.types?.includes('Files')) {
@@ -152,9 +177,9 @@ export function MarkdownEditor({
         imageVideoOnly
         onSelect={(file) => {
           const snippet = file.isImage
-            ? `![${file.baseName}](${file.relativeUrl})`
-            : `[${file.fileName}](${file.relativeUrl})`;
-          onChange(value ? `${value}\n${snippet}` : snippet);
+            ? `![${escapeMarkdownLabel(file.baseName)}](${file.relativeUrl})`
+            : `[${escapeMarkdownLabel(file.fileName)}](${file.relativeUrl})`;
+          appendSnippet(snippet);
         }}
         onClose={() => setMediaOpen(false)}
       />

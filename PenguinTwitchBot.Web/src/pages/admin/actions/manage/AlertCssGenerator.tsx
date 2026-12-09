@@ -200,6 +200,7 @@ function generateCss(o: AlertCssOptions): string {
   if (o.textAlign && o.textAlign !== 'center') parts.push(`text-align: ${o.textAlign};`);
   if (o.width > 0) parts.push(`width: ${o.width}px;`);
   if (o.wordWrap) parts.push('word-wrap: break-word;');
+  else parts.push('word-wrap: normal;overflow-wrap: normal;');
   if (o.enableStroke && o.strokeWidth > 0 && o.strokeColor.trim()) {
     const sw = Number.isInteger(o.strokeWidth) ? `${o.strokeWidth}px` : `${Number(o.strokeWidth.toFixed(1))}px`;
     parts.push(`-webkit-text-stroke-width: ${sw};-webkit-text-stroke-color: ${o.strokeColor.trim()};`);
@@ -217,10 +218,42 @@ function generateCss(o: AlertCssOptions): string {
 }
 
 function tryParsePx(val: string): number | null {
-  const cleaned = val.replace(/px/i, '').trim();
+  const cleaned = val.replace(/px$/i, '').trim();
   if (!/^-?\d+$/.test(cleaned)) return null;
   const n = Number.parseInt(cleaned, 10);
   return Number.isFinite(n) ? n : null;
+}
+
+function tryParseShadowLengthPx(val: string): number | null {
+  const trimmed = val.trim();
+  if (!/^(?:0|-?(?:\d+(?:\.\d+)?|\.\d+)px)$/i.test(trimmed)) return null;
+  const n = Number.parseFloat(trimmed.replace(/px$/i, ''));
+  return Number.isFinite(n) ? n : null;
+}
+
+function isCssColorToken(val: string): boolean {
+  const trimmed = val.trim();
+  if (/^#[0-9a-fA-F]{3,8}$/.test(trimmed)) return true;
+  if (/^(?:rgba?|hsla?)\([^)]+\)$/i.test(trimmed)) return true;
+  if (/^[a-zA-Z]+$/.test(trimmed) && trimmed.toLowerCase() !== 'inset') return true;
+  return false;
+}
+
+function hasTopLevelComma(val: string): boolean {
+  let depth = 0;
+  for (let i = 0; i < val.length; i += 1) {
+    const ch = val[i];
+    if (ch === '(') depth += 1;
+    else if (ch === ')') depth = Math.max(0, depth - 1);
+    else if (ch === ',' && depth === 0) return true;
+  }
+  return false;
+}
+
+function cssPropToReactKey(prop: string): string {
+  const trimmed = prop.trim();
+  if (trimmed.startsWith('--')) return trimmed;
+  return trimmed.toLowerCase().replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase());
 }
 
 function tryParseNum(val: string): number | null {
@@ -259,9 +292,11 @@ function parseCss(css?: string | null): AlertCssOptions {
         else unhandled.push(`${key}: ${val};`);
         break;
       }
-      case 'font-family':
-        opts.fontFamily = val.replace(/^['"]|['"]$/g, '');
+      case 'font-family': {
+        const singleQuoted = /^'[^']*'$/.test(val) || /^"[^"]*"$/.test(val);
+        opts.fontFamily = singleQuoted ? val.slice(1, -1) : val;
         break;
+      }
       case 'font-weight':
         opts.fontWeight = val;
         break;
@@ -282,9 +317,11 @@ function parseCss(css?: string | null): AlertCssOptions {
         break;
       }
       case 'word-wrap':
-      case 'overflow-wrap':
-        opts.wordWrap = val.toLowerCase().includes('break-word');
+      case 'overflow-wrap': {
+        const lower = val.toLowerCase();
+        opts.wordWrap = lower.includes('break-word') || lower.includes('anywhere');
         break;
+      }
       case '-webkit-text-stroke-width': {
         opts.enableStroke = true;
         const sw = tryParseNum(val);
@@ -296,22 +333,35 @@ function parseCss(css?: string | null): AlertCssOptions {
         opts.strokeColor = val;
         break;
       case 'text-shadow': {
-        if (val.includes(',')) {
+        if (hasTopLevelComma(val)) {
           unhandled.push(`${key}: ${val};`);
         } else if (!val || val.toLowerCase() === 'none') {
           opts.enableShadow = false;
         } else {
-          opts.enableShadow = true;
-          const tokens = val.match(/(?:rgba?\([^)]+\)|#[0-9a-fA-F]+|[^\s]+)/g) ?? [];
+          const tokens = val.match(/(?:(?:rgba?|hsla?)\([^)]+\)|#[0-9a-fA-F]+|[^\s]+)/gi) ?? [];
           const nums: number[] = [];
+          let parsedColor: string | null = null;
+          let unsupported = false;
           for (const token of tokens) {
-            const px = tryParsePx(token);
-            if (px != null) nums.push(px);
-            else opts.shadowColor = token;
+            const px = tryParseShadowLengthPx(token);
+            if (px != null) {
+              nums.push(px);
+            } else if (isCssColorToken(token) && parsedColor == null) {
+              parsedColor = token;
+            } else {
+              unsupported = true;
+              break;
+            }
           }
-          if (nums.length >= 1) opts.shadowOffsetX = nums[0];
-          if (nums.length >= 2) opts.shadowOffsetY = nums[1];
-          if (nums.length >= 3) opts.shadowBlur = nums[2];
+          if (unsupported || nums.length === 0 || nums.length > 3) {
+            unhandled.push(`${key}: ${val};`);
+          } else {
+            opts.enableShadow = true;
+            if (parsedColor != null) opts.shadowColor = parsedColor;
+            if (nums.length >= 1) opts.shadowOffsetX = nums[0];
+            if (nums.length >= 2) opts.shadowOffsetY = nums[1];
+            if (nums.length >= 3) opts.shadowBlur = nums[2];
+          }
         }
         break;
       }
@@ -337,15 +387,27 @@ function buildPreviewStyle(o: AlertCssOptions): React.CSSProperties {
     fontWeight: o.fontWeight || undefined,
     fontStyle: o.fontStyleItalic ? 'italic' : undefined,
     width: o.width > 0 ? `${o.width}px` : undefined,
-    wordWrap: o.wordWrap ? 'break-word' : undefined,
+    wordWrap: o.wordWrap ? 'break-word' : 'normal',
+    overflowWrap: o.wordWrap ? 'break-word' : 'normal',
     textShadow:
       o.enableShadow && o.shadowColor.trim()
         ? `${o.shadowColor.trim()} ${formatPx(o.shadowOffsetX)} ${formatPx(o.shadowOffsetY)} ${formatPx(o.shadowBlur)}`
         : undefined,
   };
+  const styleRecord = style as Record<string, unknown>;
   if (o.enableStroke && o.strokeWidth > 0 && o.strokeColor.trim()) {
-    (style as Record<string, unknown>).WebkitTextStrokeWidth = `${o.strokeWidth}px`;
-    (style as Record<string, unknown>).WebkitTextStrokeColor = o.strokeColor.trim();
+    styleRecord.WebkitTextStrokeWidth = `${o.strokeWidth}px`;
+    styleRecord.WebkitTextStrokeColor = o.strokeColor.trim();
+  }
+  if (o.extraCss.trim()) {
+    for (const rule of o.extraCss.split(';')) {
+      const colon = rule.indexOf(':');
+      if (colon < 0) continue;
+      const rawKey = rule.slice(0, colon).trim();
+      const rawVal = rule.slice(colon + 1).trim();
+      if (!rawKey || !rawVal) continue;
+      styleRecord[cssPropToReactKey(rawKey)] = rawVal;
+    }
   }
   return style;
 }

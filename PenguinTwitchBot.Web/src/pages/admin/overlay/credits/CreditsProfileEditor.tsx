@@ -25,6 +25,7 @@ import { CreditsSectionEditorModal } from './CreditsSectionEditorModal';
 import type { CreditsProfileConfig, CreditsSectionConfig } from './creditsTypes';
 
 interface CreditsProfileEditorProps {
+  profileId: string;
   config: CreditsProfileConfig;
   sessions: CreditSessionDto[];
   onChange: (next: CreditsProfileConfig) => void;
@@ -33,6 +34,7 @@ interface CreditsProfileEditorProps {
 }
 
 export function CreditsProfileEditor({
+  profileId,
   config,
   sessions,
   onChange,
@@ -233,6 +235,7 @@ export function CreditsProfileEditor({
                 <MediaUrlPicker
                   label="Header Image URL"
                   kind="image"
+                  entityKey={profileId}
                   value={config.header.imageUrl ?? ''}
                   onChange={(v) => onChange({ ...config, header: { ...config.header, imageUrl: v || null } })}
                 />
@@ -265,6 +268,7 @@ export function CreditsProfileEditor({
                 <MediaUrlPicker
                   label="Footer Image URL"
                   kind="image"
+                  entityKey={profileId}
                   value={config.footer.imageUrl ?? ''}
                   onChange={(v) => onChange({ ...config, footer: { ...config.footer, imageUrl: v || null } })}
                 />
@@ -471,6 +475,7 @@ export function CreditsProfileEditor({
                   <MediaUrlPicker
                     label="Background Image Override"
                     kind="image"
+                    entityKey={profileId}
                     value={config.media.backgroundImageUrlOverride ?? ''}
                     onChange={(v) => onChange({ ...config, media: { ...config.media, backgroundImageUrlOverride: v || null } })}
                   />
@@ -479,6 +484,7 @@ export function CreditsProfileEditor({
                   label="Background Audio URL"
                   kind="audio"
                   showPreview={false}
+                  entityKey={profileId}
                   value={config.media.backgroundAudioUrl ?? ''}
                   onChange={(v) => onChange({ ...config, media: { ...config.media, backgroundAudioUrl: v || null } })}
                 />

@@ -62,6 +62,8 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const previewHasPreparedAudioRef = useRef(false);
+  const previewAudioStartedRef = useRef(false);
   const audioSeqRef = useRef(0);
 
   const mediaQuery = useQuery({
@@ -89,6 +91,8 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
   };
 
   const stopAlertPreview = () => {
+    previewHasPreparedAudioRef.current = false;
+    previewAudioStartedRef.current = false;
     if (previewAudioRef.current) {
       previewAudioRef.current.pause();
       previewAudioRef.current.src = '';
@@ -118,18 +122,17 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
   useEffect(() => {
     if (!isPreviewing) return;
 
-    const hasExternalPreviewAudio = Boolean(values.AudioFile.trim() || companionUrl);
-
     const sendPayload = () => {
       const target = iframeRef.current?.contentWindow;
       if (!target) return;
+      const hasPreparedAudio = previewHasPreparedAudioRef.current && previewAudioRef.current !== null;
       target.postMessage(
         {
           type: 'alert_preview',
           alert: {
             file: values.File,
-            audioFile: hasExternalPreviewAudio ? '' : values.AudioFile,
-            suppressAudio: hasExternalPreviewAudio,
+            audioFile: hasPreparedAudio ? '' : values.AudioFile,
+            suppressAudio: hasPreparedAudio,
             duration: values.Duration,
             volume: values.Volume,
             css: values.CSS,
@@ -148,6 +151,7 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
       } else if (event.data.type === 'alert_preview_displaying') {
         const audio = previewAudioRef.current;
         if (audio) {
+          previewAudioStartedRef.current = true;
           audio.muted = false;
           audio.currentTime = 0;
           void audio.play().catch((err) => {
@@ -162,13 +166,15 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [isPreviewing, companionUrl, values.AudioFile, values.CSS, values.Duration, values.File, values.Text, values.Volume]);
+  }, [isPreviewing, values.AudioFile, values.CSS, values.Duration, values.File, values.Text, values.Volume]);
 
   // Countdown timer while preview is running
   useEffect(() => {
     if (!isPreviewing) return;
     const timer = window.setTimeout(() => {
       if (previewRemaining <= 1) {
+        previewHasPreparedAudioRef.current = false;
+        previewAudioStartedRef.current = false;
         if (previewAudioRef.current) {
           previewAudioRef.current.pause();
           previewAudioRef.current.src = '';
@@ -239,6 +245,8 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
     stopAlertPreview();
 
     const previewAudioUrl = values.AudioFile.trim() || companionUrl || '';
+    previewHasPreparedAudioRef.current = Boolean(previewAudioUrl);
+    previewAudioStartedRef.current = false;
     if (previewAudioUrl) {
       audioSeqRef.current += 1;
       const sep = previewAudioUrl.includes('?') ? '&' : '?';
@@ -249,13 +257,15 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
       audio.muted = true;
       previewAudioRef.current = audio;
       void audio.play().then(() => {
-        if (previewAudioRef.current === audio) {
+        if (previewAudioRef.current === audio && !previewAudioStartedRef.current) {
           audio.pause();
           audio.currentTime = 0;
           audio.muted = false;
         }
       }).catch(() => {
-        audio.muted = false;
+        if (previewAudioRef.current === audio && !previewAudioStartedRef.current) {
+          audio.muted = false;
+        }
       });
     }
 

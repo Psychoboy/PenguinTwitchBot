@@ -45,8 +45,11 @@ import {
 } from '../api/liveToolsApi';
 
 export type MediaTypeFilter = 'all' | 'images' | 'videos' | 'audio';
+export type MediaLibraryScope = 'all' | 'image' | 'video' | 'audio' | 'image-video';
 
 export const MEDIA_ACCEPT_ALL = '.png,.jpg,.jpeg,.gif,.webp,.webm,.mp4,.ogg,.ogv,.mp3,.wav,.aac,.opus,.m4a';
+export const MEDIA_ACCEPT_IMAGE = '.png,.jpg,.jpeg,.gif,.webp';
+export const MEDIA_ACCEPT_VIDEO = '.webm,.mp4,.ogg,.ogv';
 export const MEDIA_ACCEPT_IMAGE_VIDEO = '.png,.jpg,.jpeg,.gif,.webp,.webm,.mp4,.ogg,.ogv';
 export const MEDIA_ACCEPT_AUDIO = '.mp3,.wav,.ogg,.aac,.opus,.webm,.m4a';
 
@@ -66,6 +69,7 @@ function formatLocalDate(iso: string, includeTime: boolean): string {
 
 interface MediaLibraryViewProps {
   selectionMode?: boolean;
+  scope?: MediaLibraryScope;
   imageVideoOnly?: boolean;
   audioOnly?: boolean;
   compact?: boolean;
@@ -77,6 +81,7 @@ interface MediaLibraryViewProps {
 
 export function MediaLibraryView({
   selectionMode = false,
+  scope,
   imageVideoOnly = false,
   audioOnly = false,
   compact = false,
@@ -85,9 +90,19 @@ export function MediaLibraryView({
   maxListHeight,
   onSelect,
 }: MediaLibraryViewProps) {
+  const effectiveScope: MediaLibraryScope =
+    scope ?? (audioOnly ? 'audio' : imageVideoOnly ? 'image-video' : 'all');
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
-  const [filter, setFilter] = useState<MediaTypeFilter>(audioOnly ? 'audio' : 'all');
+  const [filter, setFilter] = useState<MediaTypeFilter>(
+    effectiveScope === 'audio'
+      ? 'audio'
+      : effectiveScope === 'image'
+        ? 'images'
+        : effectiveScope === 'video'
+          ? 'videos'
+          : 'all',
+  );
   const [isGridView, setIsGridView] = useState(true);
   const [playingUrl, setPlayingUrl] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<MediaFileDto | null>(null);
@@ -116,9 +131,11 @@ export function MediaLibraryView({
     };
   }, []);
 
+  const apiKind = effectiveScope === 'all' ? undefined : effectiveScope;
+
   const mediaQuery = useQuery({
-    queryKey: ['media-files', 'all'],
-    queryFn: ({ signal }) => fetchMediaFiles(undefined, signal),
+    queryKey: ['media-files', effectiveScope],
+    queryFn: ({ signal }) => fetchMediaFiles(apiKind, signal),
   });
 
   const uploadMutation = useMutation({
@@ -170,11 +187,13 @@ export function MediaLibraryView({
   const scopedFiles = useMemo(
     () =>
       allFiles.filter((f) => {
-        if (audioOnly && !f.isAudio) return false;
-        if (imageVideoOnly && !f.isImage && !f.isVideo) return false;
+        if (effectiveScope === 'image') return f.isImage;
+        if (effectiveScope === 'video') return f.isVideo;
+        if (effectiveScope === 'audio') return f.isAudio;
+        if (effectiveScope === 'image-video') return f.isImage || f.isVideo;
         return true;
       }),
-    [allFiles, audioOnly, imageVideoOnly],
+    [allFiles, effectiveScope],
   );
 
   const counts = useMemo(
@@ -247,10 +266,28 @@ export function MediaLibraryView({
   };
 
   const copyUrl = async (relativeUrl: string) => {
-    try {
-      await navigator.clipboard.writeText(relativeUrl);
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(relativeUrl);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      const legacyCopy = (window as Window & { copyToClipboard?: (text: string) => Promise<boolean> | boolean }).copyToClipboard;
+      if (typeof legacyCopy === 'function') {
+        try {
+          copied = Boolean(await legacyCopy(relativeUrl));
+        } catch {
+          copied = false;
+        }
+      }
+    }
+    if (copied) {
       notifications.show({ message: `Copied '${relativeUrl}' to clipboard.`, color: 'ptbInfo' });
-    } catch {
+    } else {
       notifications.show({ message: `URL: ${relativeUrl}`, color: 'ptbInfo' });
     }
   };
@@ -260,11 +297,16 @@ export function MediaLibraryView({
     onSelect?.(file);
   };
 
-  const accept = audioOnly
-    ? MEDIA_ACCEPT_AUDIO
-    : imageVideoOnly
-      ? MEDIA_ACCEPT_IMAGE_VIDEO
-      : MEDIA_ACCEPT_ALL;
+  const accept =
+    effectiveScope === 'image'
+      ? MEDIA_ACCEPT_IMAGE
+      : effectiveScope === 'video'
+        ? MEDIA_ACCEPT_VIDEO
+        : effectiveScope === 'audio'
+          ? MEDIA_ACCEPT_AUDIO
+          : effectiveScope === 'image-video'
+            ? MEDIA_ACCEPT_IMAGE_VIDEO
+            : MEDIA_ACCEPT_ALL;
 
   const content = (
     <>
@@ -583,32 +625,34 @@ export function MediaLibraryView({
 
         <Group gap="xs" wrap="wrap">
           <Button.Group>
-            {!audioOnly && (
-              <>
-                <Button
-                  size={compact ? 'xs' : 'sm'}
-                  variant={filter === 'all' ? 'filled' : 'outline'}
-                  onClick={() => setFilter('all')}
-                >
-                  {showCounts ? `All (${counts.all})` : 'All'}
-                </Button>
-                <Button
-                  size={compact ? 'xs' : 'sm'}
-                  variant={filter === 'images' ? 'filled' : 'outline'}
-                  onClick={() => setFilter('images')}
-                >
-                  {showCounts ? `Images (${counts.images})` : 'Images'}
-                </Button>
-                <Button
-                  size={compact ? 'xs' : 'sm'}
-                  variant={filter === 'videos' ? 'filled' : 'outline'}
-                  onClick={() => setFilter('videos')}
-                >
-                  {showCounts ? `Videos (${counts.videos})` : 'Videos'}
-                </Button>
-              </>
+            {(effectiveScope === 'all' || effectiveScope === 'image-video') && (
+              <Button
+                size={compact ? 'xs' : 'sm'}
+                variant={filter === 'all' ? 'filled' : 'outline'}
+                onClick={() => setFilter('all')}
+              >
+                {showCounts ? `All (${counts.all})` : 'All'}
+              </Button>
             )}
-            {!imageVideoOnly && (
+            {(effectiveScope === 'all' || effectiveScope === 'image-video' || effectiveScope === 'image') && (
+              <Button
+                size={compact ? 'xs' : 'sm'}
+                variant={filter === 'images' ? 'filled' : 'outline'}
+                onClick={() => setFilter('images')}
+              >
+                {showCounts ? `Images (${counts.images})` : 'Images'}
+              </Button>
+            )}
+            {(effectiveScope === 'all' || effectiveScope === 'image-video' || effectiveScope === 'video') && (
+              <Button
+                size={compact ? 'xs' : 'sm'}
+                variant={filter === 'videos' ? 'filled' : 'outline'}
+                onClick={() => setFilter('videos')}
+              >
+                {showCounts ? `Videos (${counts.videos})` : 'Videos'}
+              </Button>
+            )}
+            {(effectiveScope === 'all' || effectiveScope === 'audio') && (
               <Button
                 size={compact ? 'xs' : 'sm'}
                 variant={filter === 'audio' ? 'filled' : 'outline'}

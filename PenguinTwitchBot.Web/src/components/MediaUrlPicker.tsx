@@ -12,10 +12,16 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, FolderOpen, ImageOff, Plus, Upload, X } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchMediaEmotes, uploadMediaFile } from '../api/liveToolsApi';
 import { MediaBrowserModal } from './MediaBrowserModal';
-import { MEDIA_ACCEPT_ALL, MEDIA_ACCEPT_AUDIO, MEDIA_ACCEPT_IMAGE_VIDEO } from './MediaLibraryView';
+import {
+  MEDIA_ACCEPT_ALL,
+  MEDIA_ACCEPT_AUDIO,
+  MEDIA_ACCEPT_IMAGE,
+  MEDIA_ACCEPT_IMAGE_VIDEO,
+  MEDIA_ACCEPT_VIDEO,
+} from './MediaLibraryView';
 
 interface MediaUrlPickerProps {
   label: string;
@@ -29,6 +35,7 @@ interface MediaUrlPickerProps {
   allowEmotes?: boolean;
   allowMultiple?: boolean;
   showPreview?: boolean;
+  entityKey?: string;
 }
 
 function normalizeTwitchUrl(url: string): string {
@@ -82,11 +89,25 @@ export function MediaUrlPicker({
   allowEmotes = false,
   allowMultiple = false,
   showPreview = true,
+  entityKey,
 }: MediaUrlPickerProps) {
   const queryClient = useQueryClient();
   const [browseOpen, setBrowseOpen] = useState(false);
   const [newItemInput, setNewItemInput] = useState('');
   const resetFileRef = useRef<() => void>(null);
+  const entityKeyRef = useRef(entityKey);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    entityKeyRef.current = entityKey;
+  }, [entityKey]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const emotesQuery = useQuery({
     queryKey: ['media-emotes'],
@@ -120,9 +141,18 @@ export function MediaUrlPicker({
   };
 
   const uploadMutation = useMutation({
-    mutationFn: (file: File) => uploadMediaFile(file),
-    onSuccess: (res) => {
+    mutationFn: (vars: { file: File; targetEntityKey?: string }) => uploadMediaFile(vars.file),
+    onSuccess: (res, vars) => {
       resetFileRef.current?.();
+      void queryClient.invalidateQueries({ queryKey: ['media-files'] });
+      if (!mountedRef.current || vars.targetEntityKey !== entityKeyRef.current) {
+        notifications.show({
+          title: 'Uploaded',
+          message: `Uploaded '${res.fileName}' to Media Library.`,
+          color: 'ptbInfo',
+        });
+        return;
+      }
       if (allowMultiple) {
         addTokens(res.relativeUrl);
         notifications.show({ title: 'Uploaded', message: `Uploaded and added '${res.fileName}' to list.`, color: 'ptbSuccess' });
@@ -130,7 +160,6 @@ export function MediaUrlPicker({
         onChange(res.relativeUrl);
         notifications.show({ title: 'Uploaded', message: `Uploaded '${res.fileName}'.`, color: 'ptbSuccess' });
       }
-      void queryClient.invalidateQueries({ queryKey: ['media-files'] });
     },
     onError: (err) => {
       resetFileRef.current?.();
@@ -144,9 +173,9 @@ export function MediaUrlPicker({
 
   const accept =
     kind === 'image'
-      ? '.png,.jpg,.jpeg,.gif,.webp'
+      ? MEDIA_ACCEPT_IMAGE
       : kind === 'video'
-        ? '.webm,.mp4,.ogg,.ogv'
+        ? MEDIA_ACCEPT_VIDEO
         : kind === 'audio'
           ? MEDIA_ACCEPT_AUDIO
           : kind === 'image-video'
@@ -227,7 +256,7 @@ export function MediaUrlPicker({
               resetRef={resetFileRef}
               accept={accept}
               onChange={(file) => {
-                if (file) uploadMutation.mutate(file);
+                if (file) uploadMutation.mutate({ file, targetEntityKey: entityKey });
               }}
             >
               {(props) => (
@@ -318,7 +347,7 @@ export function MediaUrlPicker({
               resetRef={resetFileRef}
               accept={accept}
               onChange={(file) => {
-                if (file) uploadMutation.mutate(file);
+                if (file) uploadMutation.mutate({ file, targetEntityKey: entityKey });
               }}
             >
               {(props) => (
@@ -378,8 +407,7 @@ export function MediaUrlPicker({
         opened={browseOpen}
         title="Select Media"
         selectionMode
-        imageVideoOnly={kind === 'image' || kind === 'video' || kind === 'image-video'}
-        audioOnly={kind === 'audio'}
+        scope={kind}
         onSelect={(file) => {
           if (allowMultiple) {
             addTokens(file.relativeUrl);

@@ -596,6 +596,7 @@ function CreditsContent() {
                       />
 
                       <CreditsProfileEditor
+                        profileId={activeProfile.id}
                         config={currentProfileConfig}
                         sessions={state.sessions}
                         onMarkCheckpoint={() => checkpointMutation.mutate()}
@@ -676,6 +677,7 @@ function CreditsContent() {
 
                     {activeTheme && currentThemeConfig && (
                       <CreditsThemeEditor
+                        themeId={activeTheme.id}
                         config={currentThemeConfig}
                         readOnly={activeTheme.isBuiltIn}
                         onChange={(next) =>

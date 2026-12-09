@@ -14,6 +14,7 @@ import { MediaUrlPicker } from '../../../../components/MediaUrlPicker';
 import type { CreditsThemeConfig } from './creditsTypes';
 
 interface CreditsThemeEditorProps {
+  themeId: string;
   config: CreditsThemeConfig;
   readOnly?: boolean;
   onChange: (next: CreditsThemeConfig) => void;
@@ -44,7 +45,7 @@ function ColorRow({
   );
 }
 
-export function CreditsThemeEditor({ config, readOnly, onChange }: CreditsThemeEditorProps) {
+export function CreditsThemeEditor({ themeId, config, readOnly, onChange }: CreditsThemeEditorProps) {
   const patch = (p: Partial<CreditsThemeConfig>) => {
     if (readOnly) return;
     onChange({ ...config, ...p });
@@ -116,6 +117,7 @@ export function CreditsThemeEditor({ config, readOnly, onChange }: CreditsThemeE
             <MediaUrlPicker
               label="Background Image URL"
               kind="image"
+              entityKey={themeId}
               value={config.backgroundImageUrl ?? ''}
               onChange={(v) => patch({ backgroundImageUrl: v || null })}
             />
