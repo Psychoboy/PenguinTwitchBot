@@ -5,13 +5,12 @@ import {
   Button,
   Card,
   Container,
+  Divider,
   Group,
   Modal,
-  NumberInput,
-  Select,
+  SimpleGrid,
   Skeleton,
   Stack,
-  Switch,
   Table,
   Text,
   TextInput,
@@ -24,24 +23,18 @@ import { useMemo, useRef, useState } from 'react';
 import {
   createExternalCommand,
   deleteExternalCommand,
+  fetchCommandPointTypes,
   fetchExternalCommandsAdmin,
-  RANK_OPTIONS,
   updateExternalCommand,
   type ExternalCommandAdminDto,
 } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { RankBadge } from '../../../components/RankBadge';
+import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
 
 const EMPTY_EXT: Omit<ExternalCommandAdminDto, 'id'> = {
   commandName: '',
-  category: '',
-  description: '',
-  minimumRank: 'Viewer',
-  cost: 0,
-  userCooldown: 0,
-  globalCooldown: 0,
-  disabled: false,
-  excludeFromUi: false,
+  ...DEFAULT_BASE_COMMAND_FIELDS,
 };
 
 export function ExternalCommandsPage() {
@@ -63,6 +56,7 @@ function ExternalCommandsContent() {
   };
 
   const query = useQuery({ queryKey: ['admin-external-commands'], queryFn: ({ signal }) => fetchExternalCommandsAdmin(signal) });
+  const pointTypesQuery = useQuery({ queryKey: ['admin-command-point-types'], queryFn: ({ signal }) => fetchCommandPointTypes(signal) });
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['admin-external-commands'] });
 
   const saveMutation = useMutation({
@@ -92,11 +86,11 @@ function ExternalCommandsContent() {
     return (raw ?? []).filter((c) => !term || c.commandName.toLowerCase().includes(term) || c.description.toLowerCase().includes(term));
   }, [raw, search]);
 
-  if (query.isLoading) return <Container size="xl" py="md"><Skeleton height={240} /></Container>;
-  if (query.isError) return <Container size="xl" py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
+  if (query.isLoading) return <Container fluid py="md"><Skeleton height={240} /></Container>;
+  if (query.isError) return <Container fluid py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <Group justify="space-between" wrap="wrap">
           <Group gap="xs">
@@ -146,26 +140,45 @@ function ExternalCommandsContent() {
         </Card>
       </Stack>
 
-      <Modal opened={Boolean(editing)} onClose={() => setEditing(null)} title={editing?.id ? 'Edit External Command' : 'New External Command'} centered>
+      <Modal opened={Boolean(editing)} onClose={() => setEditing(null)} title={editing?.id ? `Edit External Command: !${editing.commandName}` : 'New External Command'} centered size="xl">
         {editing && (
-          <Stack gap="sm">
-            <TextInput label="Command Name" required value={editing.commandName} onChange={(e) => setEditing({ ...editing, commandName: e.currentTarget.value })} />
-            <Group grow>
-              <TextInput label="Category" value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.currentTarget.value })} />
-              <Select label="Minimum Rank" data={[...RANK_OPTIONS]} value={editing.minimumRank} onChange={(v) => v && setEditing({ ...editing, minimumRank: v })} />
-            </Group>
-            <TextInput label="Description" value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.currentTarget.value })} />
-            <Group grow>
-              <NumberInput label="User Cooldown (s)" min={0} value={editing.userCooldown} onChange={(v) => setEditing({ ...editing, userCooldown: typeof v === 'number' ? v : 0 })} />
-              <NumberInput label="Global Cooldown (s)" min={0} value={editing.globalCooldown} onChange={(v) => setEditing({ ...editing, globalCooldown: typeof v === 'number' ? v : 0 })} />
-            </Group>
-            <Group>
-              <Switch label="Disabled" checked={editing.disabled} onChange={(e) => setEditing({ ...editing, disabled: e.currentTarget.checked })} />
-              <Switch label="Exclude from UI" checked={editing.excludeFromUi} onChange={(e) => setEditing({ ...editing, excludeFromUi: e.currentTarget.checked })} />
-            </Group>
+          <Stack gap="md">
+            <Stack gap="xs">
+              <Text fw={700} size="sm" c="var(--ptb-primary)">
+                Command Identity
+              </Text>
+              <Divider />
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                <TextInput
+                  label="Command Trigger"
+                  description="Chat trigger name (without prefix !)"
+                  inputWrapperOrder={['label', 'input', 'description', 'error']}
+                  required
+                  value={editing.commandName}
+                  onChange={(e) => setEditing({ ...editing, commandName: e.currentTarget.value })}
+                />
+                <TextInput
+                  label="Category"
+                  value={editing.category}
+                  onChange={(e) => setEditing({ ...editing, category: e.currentTarget.value })}
+                />
+              </SimpleGrid>
+              <TextInput
+                label="Description"
+                value={editing.description}
+                onChange={(e) => setEditing({ ...editing, description: e.currentTarget.value })}
+              />
+            </Stack>
+
+            <BaseCommandFields
+              value={editing}
+              onChange={(patch) => setEditing((prev) => (prev ? { ...prev, ...patch } : prev))}
+              pointTypes={pointTypesQuery.data ?? []}
+            />
+
             <Group justify="flex-end">
               <Button variant="default" onClick={() => setEditing(null)}>Cancel</Button>
-              <Button loading={saveMutation.isPending} disabled={!editing.commandName.trim()} onClick={() => saveMutation.mutate(editing)}>Save</Button>
+              <Button loading={saveMutation.isPending} disabled={!editing.commandName.trim()} onClick={() => saveMutation.mutate(editing)}>Save Changes</Button>
             </Group>
           </Stack>
         )}

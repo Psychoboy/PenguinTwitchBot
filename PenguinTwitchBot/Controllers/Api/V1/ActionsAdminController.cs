@@ -3,6 +3,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Actions;
+using PenguinTwitchBot.Bot.Actions.Recipes;
+using PenguinTwitchBot.Bot.Actions.SubActions;
 using PenguinTwitchBot.Bot.Commands;
 using PenguinTwitchBot.Bot.Commands.Misc;
 using PenguinTwitchBot.Bot.Core.Points;
@@ -99,6 +101,71 @@ public sealed record ExportActionsResponse(string Json);
 public sealed record ImportActionsRequest(string Json);
 public sealed record ImportActionsResponse(int ImportedCount);
 
+public sealed record SubActionSchemaRequest(
+    string SubActionType,
+    Dictionary<string, JsonElement>? Values = null);
+
+public sealed record SubActionSelectOptionDto(string Name, string Value);
+
+public sealed record SubActionUIFieldDto(
+    string PropertyName,
+    string Label,
+    string? HelperText,
+    string FieldType,
+    bool Required,
+    object? DefaultValue,
+    int? Lines,
+    object? Min,
+    object? Max,
+    object? Step,
+    bool Clearable,
+    string[]? Options,
+    IReadOnlyList<SubActionSelectOptionDto>? SelectOptions,
+    bool AllowCustomValue,
+    string? Severity,
+    string[]? DependsOn);
+
+public sealed record SubActionSchemaResponse(
+    string SubActionType,
+    IReadOnlyList<SubActionUIFieldDto> Fields,
+    Dictionary<string, object?> Values);
+
+public sealed record ActionRecipeParameterDto(
+    string Key,
+    string Label,
+    string HelperText,
+    string Type,
+    string DefaultValue,
+    bool Required);
+
+public sealed record ActionRecipeDto(
+    string Id,
+    string Title,
+    string Category,
+    string Description,
+    bool RequiresCommand,
+    bool SupportsVariables,
+    string? RecommendedQueueName,
+    string? SuggestedGroupName,
+    IReadOnlyList<ActionRecipeParameterDto> Parameters);
+
+public sealed record CreateFromRecipeRequest(
+    string ActionName,
+    string? GroupName,
+    string? QueueName,
+    string? CommandName,
+    Dictionary<string, string>? Parameters);
+
+public sealed record ActionExecutionSummaryDto(
+    Guid Id,
+    string QueueName,
+    string State,
+    string? ErrorMessage,
+    DateTime EnqueuedAtUtc,
+    DateTime? StartedAtUtc,
+    DateTime? CompletedAtUtc,
+    double? TotalTimeMs = null);
+
 [ApiController]
 [Route("api/v1/admin/actions")]
 [Produces("application/json")]
@@ -129,12 +196,22 @@ public sealed class ActionsAdminController(
         var counters = await counterService.GetAllCountersAsync();
         var audioFiles = mediaUploadService.GetAudioFiles();
 
+        var queueNameSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "default" };
+        foreach (var q in queues)
+        {
+            if (!string.IsNullOrWhiteSpace(q.Name)) queueNameSet.Add(q.Name.Trim());
+        }
+        foreach (var a in actions)
+        {
+            if (!string.IsNullOrWhiteSpace(a.QueueName)) queueNameSet.Add(a.QueueName.Trim());
+        }
+
         return Ok(new ActionsWorkspaceBootstrapDto(
             actions.OrderBy(a => a.Group, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(MapAction)
                 .ToList(),
-            queues.Select(q => q.Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList(),
+            queueNameSet.OrderBy(n => n.Equals("default", StringComparison.OrdinalIgnoreCase) ? "" : n, StringComparer.OrdinalIgnoreCase).ToList(),
             Enum.GetNames<TriggerTypes>(),
             Enum.GetNames<SubActionTypes>().Where(n => n != nameof(SubActionTypes.None)).ToList(),
             actionCmds.OrderBy(c => c.CommandName).Select(c => new ActionRefOptionDto(c.Id, $"!{c.CommandName}")).ToList(),
@@ -335,6 +412,214 @@ public sealed class ActionsAdminController(
     {
         await actionService.DeleteTriggerAsync(triggerId);
         return NoContent();
+    }
+
+    [HttpGet("{id:guid}/executions")]
+    [ProducesResponseType(typeof(IReadOnlyList<ActionExecutionSummaryDto>), StatusCodes.Status200OK)]
+    public ActionResult<IReadOnlyList<ActionExecutionSummaryDto>> GetActionExecutions(Guid id, [FromQuery] int take = 20)
+    {
+        var count = Math.Clamp(take, 1, 100);
+        var logs = queueManager.ExecutionLogger
+            .GetRecentLogs(2000)
+            .Where(l => l.ActionId == id)
+            .Take(count)
+            .Select(l => new ActionExecutionSummaryDto(
+                l.Id,
+                l.QueueName,
+                l.State.ToString(),
+                l.ErrorMessage,
+                DateTime.SpecifyKind(l.EnqueuedAt, DateTimeKind.Utc),
+                l.StartedAt.HasValue ? DateTime.SpecifyKind(l.StartedAt.Value, DateTimeKind.Utc) : null,
+                l.CompletedAt.HasValue ? DateTime.SpecifyKind(l.CompletedAt.Value, DateTimeKind.Utc) : null,
+                l.TotalTime?.TotalMilliseconds))
+            .ToList();
+        return Ok(logs);
+    }
+
+    [HttpPost("subaction-schema")]
+    [ProducesResponseType(typeof(SubActionSchemaResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SubActionSchemaResponse>> GetSubActionSchema([FromBody] SubActionSchemaRequest request)
+    {
+        if (!Enum.TryParse<SubActionTypes>(request.SubActionType, true, out var subType) || subType == SubActionTypes.None)
+        {
+            return Problem(title: "Invalid sub-action type", detail: $"Unknown sub-action type '{request.SubActionType}'.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var instance = CreateConcreteSubAction(subType, 0, string.Empty, true, properties: ConvertJsonElementDictionary(request.Values));
+        var fields = await SubActionUIFieldEnhancer.GetEnhancedFieldsAsync(instance, HttpContext?.RequestServices);
+        var values = instance is ISubActionUIProvider provider ? provider.GetValues() : new Dictionary<string, object?>();
+
+        var fieldDtos = fields.Select(f => new SubActionUIFieldDto(
+            f.PropertyName,
+            f.Label,
+            f.HelperText,
+            f.FieldType.ToString(),
+            f.Required,
+            f.DefaultValue,
+            f.Lines,
+            f.Min,
+            f.Max,
+            f.Step,
+            f.Clearable,
+            f.Options,
+            f.SelectOptions?.Select(o => new SubActionSelectOptionDto(
+                o.Name,
+                !string.IsNullOrEmpty(o.Value) ? o.Value : o.Id.ToString())).ToList(),
+            f.AllowCustomValue,
+            f.Severity,
+            f.DependsOn)).ToList();
+
+        return Ok(new SubActionSchemaResponse(subType.ToString(), fieldDtos, values));
+    }
+
+    [HttpGet("recipes")]
+    [ProducesResponseType(typeof(IReadOnlyList<ActionRecipeDto>), StatusCodes.Status200OK)]
+    public ActionResult<IReadOnlyList<ActionRecipeDto>> GetRecipes()
+    {
+        var registry = HttpContext?.RequestServices.GetService<IActionRecipeRegistry>();
+        if (registry == null) return Ok(Array.Empty<ActionRecipeDto>());
+
+        var list = registry.GetAll().Select(r => new ActionRecipeDto(
+            r.Id,
+            r.Title,
+            r.Category,
+            r.Description,
+            r.RequiresCommand,
+            r.SupportsVariables,
+            r.RecommendedQueueName,
+            r.SuggestedGroupName,
+            r.Parameters.Select(p => new ActionRecipeParameterDto(
+                p.Key,
+                p.Label,
+                p.HelperText,
+                p.Type.ToString(),
+                p.DefaultValue,
+                p.Required)).ToList())).ToList();
+
+        return Ok(list);
+    }
+
+    [HttpPost("recipes/{recipeId}/create")]
+    [ProducesResponseType(typeof(ActionDetailDto), StatusCodes.Status201Created)]
+    public async Task<ActionResult<ActionDetailDto>> CreateFromRecipe(string recipeId, [FromBody] CreateFromRecipeRequest request)
+    {
+        var registry = HttpContext?.RequestServices.GetService<IActionRecipeRegistry>();
+        if (registry == null)
+        {
+            return Problem(title: "Recipes unavailable", detail: "Action recipe registry is not available.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+
+        IActionRecipe recipe;
+        try
+        {
+            recipe = registry.GetById(recipeId);
+        }
+        catch (KeyNotFoundException)
+        {
+            return Problem(title: "Recipe not found", detail: $"Unknown recipe '{recipeId}'.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var actionName = string.IsNullOrWhiteSpace(request.ActionName) ? recipe.Title : request.ActionName.Trim();
+        var queueName = string.IsNullOrWhiteSpace(request.QueueName)
+            ? (recipe.RecommendedQueueName ?? "default")
+            : request.QueueName.Trim();
+        var groupName = string.IsNullOrWhiteSpace(request.GroupName)
+            ? (recipe.SuggestedGroupName ?? string.Empty)
+            : request.GroupName.Trim();
+        var parameters = request.Parameters ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        if (recipe is ITimerGroupActionRecipe timerRecipe)
+        {
+            var timerGroup = timerRecipe.BuildTimerGroup(parameters);
+            await autoTimers.AddTimerGroup(timerGroup);
+            var ctx = new ActionRecipeContext(actionName, queueName, string.Empty, Guid.Empty);
+            var builtActions = timerRecipe.BuildTimerActions(ctx, timerGroup, parameters);
+            ActionType? firstCreated = null;
+            foreach (var act in builtActions)
+            {
+                if (!string.IsNullOrWhiteSpace(groupName)) act.Group = groupName;
+                var created = await actionService.CreateActionAsync(act);
+                firstCreated ??= created;
+                await autoTimers.AddActionToTimerGroup(timerGroup.Id, created.Id);
+            }
+            if (firstCreated == null)
+            {
+                return Problem(title: "Recipe produced no actions", detail: "The timer recipe did not generate any actions.", statusCode: StatusCodes.Status400BadRequest);
+            }
+            return StatusCode(StatusCodes.Status201Created, MapAction(firstCreated));
+        }
+
+        if (recipe is IRaffleSetupActionRecipe raffleRecipe)
+        {
+            var raffleSetupService = HttpContext?.RequestServices.GetService<IRaffleSetupService>();
+            if (raffleSetupService == null)
+            {
+                return Problem(title: "Raffle service unavailable", detail: "Raffle setup service is not available.", statusCode: StatusCodes.Status503ServiceUnavailable);
+            }
+            var raffleRequest = raffleRecipe.BuildRequest(groupName, queueName, parameters);
+            var result = await raffleSetupService.CreateAsync(raffleRequest);
+            if (!result.Success)
+            {
+                return Problem(
+                    title: "Raffle setup failed",
+                    detail: result.Errors.Count > 0 ? string.Join("; ", result.Errors) : "No raffle actions were created.",
+                    statusCode: StatusCodes.Status400BadRequest);
+            }
+            var firstId = result.StartActionId ?? result.JoinActionId ?? result.EndActionId;
+            var first = firstId.HasValue ? await actionService.GetActionByIdAsync(firstId.Value) : null;
+            if (first == null)
+            {
+                return Problem(title: "Raffle setup failed", detail: "Created raffle action could not be loaded.", statusCode: StatusCodes.Status400BadRequest);
+            }
+            return StatusCode(StatusCodes.Status201Created, MapAction(first));
+        }
+
+        Guid commandId = Guid.Empty;
+        var cleanCommandName = (request.CommandName ?? string.Empty).Trim().TrimStart('!');
+        if (recipe.RequiresCommand)
+        {
+            if (string.IsNullOrWhiteSpace(cleanCommandName))
+            {
+                return Problem(title: "Command name required", detail: "This recipe requires a chat command trigger name.", statusCode: StatusCodes.Status400BadRequest);
+            }
+            var existingCmds = await actionCommandService.GetAllAsync();
+            var match = existingCmds.FirstOrDefault(c => c.CommandName.Equals(cleanCommandName, StringComparison.OrdinalIgnoreCase));
+            if (match != null)
+            {
+                commandId = match.Id;
+            }
+            else
+            {
+                var createdCmd = await actionCommandService.AddAsync(new PenguinTwitchBot.Database.Bot.Models.Commands.ActionCommand
+                {
+                    CommandName = cleanCommandName,
+                    Category = groupName,
+                    Description = recipe.Description
+                });
+                commandId = createdCmd.Id;
+            }
+        }
+
+        var recipeCtx = new ActionRecipeContext(actionName, queueName, cleanCommandName, commandId);
+        var built = recipe.Build(recipeCtx, parameters);
+        if (!string.IsNullOrWhiteSpace(groupName))
+        {
+            built.Group = groupName;
+        }
+        var saved = await actionService.CreateActionAsync(built);
+        if (recipe.RequiresCommand && commandId != Guid.Empty && (saved.Triggers == null || saved.Triggers.Count == 0))
+        {
+            await actionService.CreateTriggerAsync(new TriggerType
+            {
+                ActionId = saved.Id,
+                Name = $"!{cleanCommandName}",
+                Type = TriggerTypes.Command,
+                CommandId = commandId,
+                Enabled = true
+            });
+            saved = await actionService.GetActionByIdAsync(saved.Id) ?? saved;
+        }
+        return StatusCode(StatusCodes.Status201Created, MapAction(saved));
     }
 
     // --- Export / Import ---

@@ -4,43 +4,46 @@ import {
   Badge,
   Box,
   Button,
-  Card,
   Container,
   Divider,
-  Grid,
   Group,
+  Menu,
   Modal,
   NumberInput,
   Paper,
-  Select,
   Skeleton,
   Stack,
   Switch,
   Text,
-  Textarea,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
-  AlignCenterHorizontal,
-  AlignCenterVertical,
+  AlignHorizontalJustifyCenter,
+  AlignVerticalJustifyCenter,
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Copy,
   ExternalLink,
+  Eye,
+  EyeOff,
+  Grid as GridIcon,
   GripVertical,
   KeyRound,
   Layers,
+  Lock,
   Maximize2,
   Plus,
+  RotateCcw,
   Save,
-  Sparkles,
   Star,
   Trash2,
+  Unlock,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -56,14 +59,20 @@ import {
   setDefaultOverlayLayout,
   testOverlayFireworks,
   type OverlayWidgetEditorDto,
-  type OverlayWidgetTypeDto,
 } from '../../../api/overlayApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { reorderList, useDragReorder } from '../../../hooks/useDragReorder';
+import { OverlayWidgetSettingsPanel } from './OverlayWidgetSettingsPanel';
+import { getWidgetTileColor, OverlayWidgetTilePreview } from './OverlayWidgetTilePreview';
 
-interface DraftWidget extends OverlayWidgetEditorDto {
-  localKey: string;
-}
+type DragMode =
+  | { kind: 'move'; widgetId: string; startX: number; startY: number; origX: number; origY: number }
+  | { kind: 'resize'; widgetId: string; startX: number; startY: number; origW: number; origH: number }
+  | { kind: 'pan'; startX: number; startY: number; origScrollLeft: number; origScrollTop: number };
+
+const DEFAULT_FIT_WIDTH = 960;
+const MIN_ZOOM = 25;
+const MAX_ZOOM = 300;
 
 export function OverlayEditorPage() {
   return (
@@ -75,121 +84,114 @@ export function OverlayEditorPage() {
 
 function OverlayEditorContent() {
   const queryClient = useQueryClient();
+  const scrollWrapRef = useRef<HTMLDivElement | null>(null);
   const [selectedLayoutId, setSelectedLayoutId] = useState<string | null>(null);
+  const [draftWidgets, setDraftWidgets] = useState<OverlayWidgetEditorDto[] | null>(null);
   const [draftName, setDraftName] = useState<string | null>(null);
   const [draftWidth, setDraftWidth] = useState<number | null>(null);
   const [draftHeight, setDraftHeight] = useState<number | null>(null);
-  const [draftWidgets, setDraftWidgets] = useState<DraftWidget[] | null>(null);
   const [draftRev, setDraftRev] = useState(0);
-  const [selectedWidgetKey, setSelectedWidgetKey] = useState<string | null>(null);
+  const [selectedWidgetId, setSelectedWidgetId] = useState<string | null>(null);
+  const [zoomPercent, setZoomPercent] = useState(100);
   const [snapToGrid, setSnapToGrid] = useState(true);
-  const [zoom, setZoom] = useState(0.5);
+  const [viewportWidth, setViewportWidth] = useState(DEFAULT_FIT_WIDTH);
+  const [viewportHeight, setViewportHeight] = useState(560);
   const [newLayoutOpen, setNewLayoutOpen] = useState(false);
   const [newLayoutName, setNewLayoutName] = useState('');
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-  const [confirmRegenOpen, setConfirmRegenOpen] = useState(false);
-  const nextLocalIdRef = useRef(0);
+  const [drag, setDrag] = useState<DragMode | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const tempIdCounterRef = useRef(0);
 
-  const dragRef = useRef<{
-    mode: 'move' | 'resize';
-    widgetKey: string;
-    startClientX: number;
-    startClientY: number;
-    origX: number;
-    origY: number;
-    origW: number;
-    origH: number;
-  } | null>(null);
-
-  const bootstrapQuery = useQuery({
-    queryKey: ['overlay-editor-bootstrap'],
+  const bootQuery = useQuery({
+    queryKey: ['admin-overlay-bootstrap'],
     queryFn: ({ signal }) => fetchOverlayEditorBootstrap(signal),
   });
 
-  const activeLayoutId =
-    selectedLayoutId ??
-    bootstrapQuery.data?.layouts.find((l) => l.isDefault)?.id ??
-    bootstrapQuery.data?.layouts[0]?.id ??
-    null;
+  const activeLayoutId = selectedLayoutId ?? bootQuery.data?.layouts.find((l) => l.isDefault)?.id ?? bootQuery.data?.layouts[0]?.id ?? null;
 
   const layoutQuery = useQuery({
-    queryKey: ['overlay-editor-layout', activeLayoutId],
+    queryKey: ['admin-overlay-layout', activeLayoutId],
     queryFn: ({ signal }) => fetchOverlayLayout(activeLayoutId!, signal),
     enabled: Boolean(activeLayoutId),
   });
 
-  const widgets: DraftWidget[] = useMemo(() => {
-    if (draftWidgets) return draftWidgets;
-    return (layoutQuery.data?.widgets ?? []).map((w) => ({ ...w, localKey: w.id }));
-  }, [draftWidgets, layoutQuery.data?.widgets]);
-
-  const layoutName = draftName ?? layoutQuery.data?.name ?? '';
-  const canvasWidth = draftWidth ?? layoutQuery.data?.canvasWidth ?? 1920;
-  const canvasHeight = draftHeight ?? layoutQuery.data?.canvasHeight ?? 1080;
-
-  const selectedWidget = widgets.find((w) => w.localKey === selectedWidgetKey) ?? null;
-
-  const draftRevRef = useRef(0);
   const activeLayoutIdRef = useRef<string | null>(null);
+  const draftRevRef = useRef(0);
   useEffect(() => {
     activeLayoutIdRef.current = activeLayoutId;
     draftRevRef.current = draftRev;
   }, [activeLayoutId, draftRev]);
 
-  const bumpDraftRev = () => setDraftRev((r) => r + 1);
+  useEffect(() => {
+    const el = scrollWrapRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const step = e.deltaY < 0 ? 10 : -10;
+      setZoomPercent((z) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z + step)));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      const updateSize = () => {
+        const w = Math.max(320, el.clientWidth - 28);
+        const h = Math.max(260, el.clientHeight - 28);
+        setViewportWidth(w);
+        setViewportHeight(h);
+      };
+      updateSize();
+      ro = new ResizeObserver(updateSize);
+      ro.observe(el);
+    }
+
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      ro?.disconnect();
+    };
+  }, [activeLayoutId, layoutQuery.isSuccess]);
+
+  const layoutReady = Boolean(layoutQuery.data && layoutQuery.data.id === activeLayoutId && !layoutQuery.isError);
+  const widgets = useMemo(() => draftWidgets ?? layoutQuery.data?.widgets ?? [], [draftWidgets, layoutQuery.data?.widgets]);
+  const layoutName = draftName ?? layoutQuery.data?.name ?? '';
+  const canvasWidth = draftWidth ?? layoutQuery.data?.canvasWidth ?? 1920;
+  const canvasHeight = draftHeight ?? layoutQuery.data?.canvasHeight ?? 1080;
+
+  const fitScale = Math.min(
+    viewportWidth / Math.max(1, canvasWidth),
+    viewportHeight / Math.max(1, canvasHeight),
+  );
+  const scale = Math.max(0.1, fitScale) * (zoomPercent / 100);
+  const displayWidthPx = Math.round(canvasWidth * scale);
+  const displayHeightPx = Math.round(canvasHeight * scale);
+
+  const selectedWidget = useMemo(
+    () => widgets.find((w) => w.id === selectedWidgetId) ?? null,
+    [widgets, selectedWidgetId],
+  );
+
+  const sortedLayers = useMemo(() => [...widgets].sort((a, b) => b.zIndex - a.zIndex), [widgets]);
+
+  const invalidateAll = () => {
+    void queryClient.invalidateQueries({ queryKey: ['admin-overlay-bootstrap'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin-overlay-layout'] });
+  };
 
   const clearDrafts = () => {
+    setDraftWidgets(null);
     setDraftName(null);
     setDraftWidth(null);
     setDraftHeight(null);
-    setDraftWidgets(null);
-    setSelectedWidgetKey(null);
     setDraftRev(0);
   };
 
-  const commitWidgets = (updater: (prev: DraftWidget[]) => DraftWidget[]) => {
-    if (!layoutQuery.data) return;
-    bumpDraftRev();
-    setDraftWidgets((prev) => {
-      const base = prev ?? layoutQuery.data.widgets.map((w) => ({ ...w, localKey: w.id }));
-      return updater(base).map((w, idx) => ({ ...w, zIndex: idx + 1 }));
-    });
+  const setWidgetsWithDraft = (next: OverlayWidgetEditorDto[]) => {
+    if (!layoutReady) return;
+    setDraftRev((r) => r + 1);
+    setDraftWidgets(next);
   };
 
-  const dragReorder = useDragReorder(widgets, (next) => {
-    if (!layoutQuery.data) return;
-    bumpDraftRev();
-    setDraftWidgets(next.map((w, idx) => ({ ...w, zIndex: idx + 1 })));
-  });
-
-  const saveMutation = useMutation({
-    mutationFn: (vars: { layoutId: string; rev: number }) =>
-      saveOverlayLayout(vars.layoutId, {
-        name: layoutName.trim(),
-        canvasWidth,
-        canvasHeight,
-        widgets: widgets.map((w, idx) => ({
-          id: w.id || null,
-          widgetType: w.widgetType,
-          isEnabled: w.isEnabled,
-          x: Math.round(w.x),
-          y: Math.round(w.y),
-          width: Math.max(20, Math.round(w.width)),
-          height: Math.max(20, Math.round(w.height)),
-          zIndex: idx + 1,
-          customSettings: w.customSettings ?? null,
-        })),
-      }),
-    onSuccess: (saved, vars) => {
-      if (activeLayoutIdRef.current === vars.layoutId && draftRevRef.current === vars.rev) {
-        clearDrafts();
-      }
-      notifications.show({ title: 'Layout Saved', message: `Saved '${saved.name}' and reloaded overlays.`, color: 'ptbSuccess' });
-      void queryClient.invalidateQueries({ queryKey: ['overlay-editor-bootstrap'] });
-      void queryClient.invalidateQueries({ queryKey: ['overlay-editor-layout', saved.id] });
-    },
-    onError: (err) => notifications.show({ title: 'Save Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
-  });
+  const snap = (val: number) => (snapToGrid ? Math.round(val / 10) * 10 : Math.round(val));
 
   const createMutation = useMutation({
     mutationFn: (name: string) => createOverlayLayout(name),
@@ -199,383 +201,569 @@ function OverlayEditorContent() {
       clearDrafts();
       setSelectedLayoutId(created.id);
       notifications.show({ title: 'Layout Created', message: `Created '${created.name}'.`, color: 'ptbSuccess' });
-      void queryClient.invalidateQueries({ queryKey: ['overlay-editor-bootstrap'] });
+      invalidateAll();
     },
     onError: (err) => notifications.show({ title: 'Create Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
-  const duplicateMutation = useMutation({
-    mutationFn: () => duplicateOverlayLayout(activeLayoutId!),
+  const saveMutation = useMutation({
+    mutationFn: (vars: { layoutId: string; rev: number; name: string; width: number; height: number; list: OverlayWidgetEditorDto[] }) =>
+      saveOverlayLayout(vars.layoutId, {
+        name: vars.name,
+        canvasWidth: vars.width,
+        canvasHeight: vars.height,
+        widgets: vars.list.map((w) => ({
+          id: w.id.startsWith('new-') ? null : w.id,
+          widgetType: w.widgetType,
+          isEnabled: w.isEnabled,
+          isLocked: Boolean(w.isLocked),
+          x: w.x,
+          y: w.y,
+          width: w.width,
+          height: w.height,
+          zIndex: w.zIndex,
+          customSettings: w.customSettings ?? null,
+        })),
+      }),
+    onSuccess: (_saved, vars) => {
+      if (activeLayoutIdRef.current === vars.layoutId && draftRevRef.current === vars.rev) {
+        clearDrafts();
+      }
+      notifications.show({ title: 'Saved', message: 'Overlay layout saved.', color: 'ptbSuccess' });
+      invalidateAll();
+    },
+    onError: (err) => notifications.show({ title: 'Save Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
+  });
+
+  const dupMutation = useMutation({
+    mutationFn: (id: string) => duplicateOverlayLayout(id),
     onSuccess: (copy) => {
       clearDrafts();
       setSelectedLayoutId(copy.id);
       notifications.show({ title: 'Duplicated', message: `Created '${copy.name}'.`, color: 'ptbSuccess' });
-      void queryClient.invalidateQueries({ queryKey: ['overlay-editor-bootstrap'] });
+      invalidateAll();
     },
-    onError: (err) => notifications.show({ title: 'Duplicate Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
-  const setDefaultMutation = useMutation({
-    mutationFn: () => setDefaultOverlayLayout(activeLayoutId!),
+  const defaultMutation = useMutation({
+    mutationFn: (id: string) => setDefaultOverlayLayout(id),
     onSuccess: () => {
-      notifications.show({ title: 'Default Updated', message: 'Set as default overlay layout.', color: 'ptbSuccess' });
-      void queryClient.invalidateQueries({ queryKey: ['overlay-editor-bootstrap'] });
-      void queryClient.invalidateQueries({ queryKey: ['overlay-editor-layout', activeLayoutId] });
+      notifications.show({ title: 'Default Updated', message: 'Default overlay layout updated.', color: 'ptbSuccess' });
+      invalidateAll();
     },
   });
 
   const deleteMutation = useMutation({
-    mutationFn: () => deleteOverlayLayout(activeLayoutId!),
+    mutationFn: (id: string) => deleteOverlayLayout(id),
     onSuccess: () => {
-      setConfirmDeleteOpen(false);
+      setConfirmDeleteId(null);
       clearDrafts();
       setSelectedLayoutId(null);
       notifications.show({ title: 'Deleted', message: 'Overlay layout deleted.', color: 'ptbInfo' });
-      void queryClient.invalidateQueries({ queryKey: ['overlay-editor-bootstrap'] });
+      invalidateAll();
     },
-    onError: (err) => notifications.show({ title: 'Delete Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
-  const regenKeyMutation = useMutation({
-    mutationFn: regenerateOverlayKey,
+  const keyMutation = useMutation({
+    mutationFn: () => regenerateOverlayKey(),
     onSuccess: () => {
-      setConfirmRegenOpen(false);
-      notifications.show({ title: 'Key Regenerated', message: 'Update your OBS browser source URLs with the new key.', color: 'ptbWarning' });
-      void queryClient.invalidateQueries({ queryKey: ['overlay-editor-bootstrap'] });
+      notifications.show({ title: 'Key Regenerated', message: 'Overlay security key regenerated. Update your OBS Browser Source URL.', color: 'ptbWarning' });
+      invalidateAll();
     },
   });
 
   const testFireworksMutation = useMutation({
     mutationFn: (widgetId: string) => testOverlayFireworks(widgetId),
-    onSuccess: () => notifications.show({ title: 'Test Sent', message: 'Triggered test Fireworks burst.', color: 'ptbInfo' }),
+    onSuccess: () => notifications.show({ title: 'Test Sent', message: 'Test fireworks burst sent to overlay.', color: 'ptbInfo' }),
   });
 
-  if (bootstrapQuery.isLoading) {
+  const updateWidget = (id: string, patch: Partial<OverlayWidgetEditorDto>) => {
+    setWidgetsWithDraft(widgets.map((w) => (w.id === id ? { ...w, ...patch } : w)));
+  };
+
+  const applyLayerOrder = (reorderedTopFirst: OverlayWidgetEditorDto[]) => {
+    const total = reorderedTopFirst.length;
+    const updated = reorderedTopFirst.map((w, idx) => ({ ...w, zIndex: total - idx }));
+    setWidgetsWithDraft(updated);
+  };
+
+  const dragReorder = useDragReorder(sortedLayers, applyLayerOrder);
+
+  const addWidget = (type: string) => {
+    if (!layoutReady) return;
+    const spec = bootQuery.data?.widgetTypes.find((t) => t.type === type);
+    const maxZ = widgets.reduce((m, w) => Math.max(m, w.zIndex), 0);
+    tempIdCounterRef.current += 1;
+    const id = `new-${type}-${tempIdCounterRef.current}`;
+    const next: OverlayWidgetEditorDto = {
+      id,
+      widgetType: type,
+      isEnabled: true,
+      isLocked: false,
+      x: 100,
+      y: 100,
+      width: spec?.defaultWidth ?? 400,
+      height: spec?.defaultHeight ?? 300,
+      zIndex: maxZ + 1,
+      customSettings: null,
+    };
+    setWidgetsWithDraft([...widgets, next]);
+    setSelectedWidgetId(id);
+  };
+
+  const duplicateSelectedWidget = () => {
+    if (!selectedWidget || !layoutReady) return;
+    const maxZ = widgets.reduce((m, w) => Math.max(m, w.zIndex), 0);
+    tempIdCounterRef.current += 1;
+    const id = `new-${selectedWidget.widgetType}-${tempIdCounterRef.current}`;
+    const copy: OverlayWidgetEditorDto = {
+      ...selectedWidget,
+      id,
+      x: Math.min(canvasWidth - 40, selectedWidget.x + 20),
+      y: Math.min(canvasHeight - 40, selectedWidget.y + 20),
+      zIndex: maxZ + 1,
+    };
+    setWidgetsWithDraft([...widgets, copy]);
+    setSelectedWidgetId(id);
+  };
+
+  const removeWidget = (id: string) => {
+    setWidgetsWithDraft(widgets.filter((w) => w.id !== id));
+    if (selectedWidgetId === id) setSelectedWidgetId(null);
+  };
+
+  const panBy = (dx: number, dy: number) => {
+    const el = scrollWrapRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dx, top: dy, behavior: 'smooth' });
+  };
+
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!drag) return;
+    if (drag.kind === 'pan') {
+      const el = scrollWrapRef.current;
+      if (el) {
+        el.scrollLeft = drag.origScrollLeft - (e.clientX - drag.startX);
+        el.scrollTop = drag.origScrollTop - (e.clientY - drag.startY);
+      }
+      return;
+    }
+    const dx = (e.clientX - drag.startX) / Math.max(0.05, scale);
+    const dy = (e.clientY - drag.startY) / Math.max(0.05, scale);
+    if (drag.kind === 'move') {
+      updateWidget(drag.widgetId, {
+        x: Math.max(0, Math.min(canvasWidth - 20, snap(drag.origX + dx))),
+        y: Math.max(0, Math.min(canvasHeight - 20, snap(drag.origY + dy))),
+      });
+    } else {
+      updateWidget(drag.widgetId, {
+        width: Math.max(40, Math.min(canvasWidth, snap(drag.origW + dx))),
+        height: Math.max(30, Math.min(canvasHeight, snap(drag.origH + dy))),
+      });
+    }
+  };
+
+  const persistedLayoutName = layoutQuery.data?.name ?? '';
+  const obsUrl = bootQuery.data && layoutReady
+    ? `${window.location.origin}/overlay.html?key=${encodeURIComponent(bootQuery.data.overlayKey)}&layout=${encodeURIComponent(persistedLayoutName)}`
+    : '';
+
+  if (bootQuery.isLoading) {
     return (
-      <Container size="xl" py="md">
-        <Skeleton height={400} />
+      <Container fluid py="md">
+        <Skeleton height={420} />
       </Container>
     );
   }
-
-  if (bootstrapQuery.isError || !bootstrapQuery.data) {
+  if (bootQuery.isError || !bootQuery.data) {
     return (
-      <Container size="xl" py="md">
-        <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load Overlay Editor">
-          {bootstrapQuery.error instanceof Error ? bootstrapQuery.error.message : 'Unexpected error'}
+      <Container fluid py="md">
+        <Alert color="ptbError" icon={<AlertCircle size={16} />}>
+          {bootQuery.error instanceof Error ? bootQuery.error.message : 'Unable to load overlay editor.'}
         </Alert>
       </Container>
     );
   }
 
-  const boot = bootstrapQuery.data;
-  const layoutReady = Boolean(layoutQuery.data && !layoutQuery.isLoading && !layoutQuery.isError);
-  const persistedLayoutName = layoutQuery.data?.name ?? '';
-  const obsUrl = layoutReady
-    ? `${window.location.origin}/overlay.html?layout=${encodeURIComponent(persistedLayoutName)}&key=${encodeURIComponent(boot.overlayKey)}`
-    : '';
-
-  const snap = (v: number) => (snapToGrid ? Math.round(v / 10) * 10 : Math.round(v));
-
-  const addWidget = (def: OverlayWidgetTypeDto) => {
-    nextLocalIdRef.current += 1;
-    const localKey = `new-${nextLocalIdRef.current}`;
-    commitWidgets((prev) => [
-      ...prev,
-      {
-        id: '',
-        localKey,
-        widgetType: def.type,
-        isEnabled: true,
-        x: Math.max(0, Math.round((canvasWidth - def.defaultWidth) / 2)),
-        y: Math.max(0, Math.round((canvasHeight - def.defaultHeight) / 2)),
-        width: def.defaultWidth,
-        height: def.defaultHeight,
-        zIndex: prev.length + 1,
-        customSettings: null,
-      },
-    ]);
-    setSelectedWidgetKey(localKey);
-  };
-
-  const updateSelected = (patch: Partial<DraftWidget>) => {
-    if (!selectedWidgetKey) return;
-    commitWidgets((prev) => prev.map((w) => (w.localKey === selectedWidgetKey ? { ...w, ...patch } : w)));
-  };
-
-  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current;
-    if (!d) return;
-    const dx = (e.clientX - d.startClientX) / zoom;
-    const dy = (e.clientY - d.startClientY) / zoom;
-    commitWidgets((prev) =>
-      prev.map((w) => {
-        if (w.localKey !== d.widgetKey) return w;
-        if (d.mode === 'move') {
-          return { ...w, x: snap(d.origX + dx), y: snap(d.origY + dy) };
-        }
-        return {
-          ...w,
-          width: Math.max(40, snap(d.origW + dx)),
-          height: Math.max(40, snap(d.origH + dy)),
-        };
-      })
-    );
-  };
-
-  const handleCanvasPointerUp = () => {
-    dragRef.current = null;
-  };
+  const boot = bootQuery.data;
 
   return (
-    <Container size="xl" py="sm">
-      <Stack gap="md">
-        <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-          <Group gap="xs">
-            <Layers size={26} color="var(--ptb-primary)" />
-            <Title order={2}>Overlay Editor</Title>
+    <Box
+      style={{
+        display: 'grid',
+        gridTemplateColumns: '220px minmax(0, 1fr) 310px',
+        height: 'calc(100vh - 64px)',
+        margin: 'calc(var(--mantine-spacing-md) * -1)',
+        overflow: 'hidden',
+      }}
+    >
+      {/* LEFT: Layouts panel (220px) */}
+      <Box
+        style={{
+          borderRight: '1px solid var(--ptb-divider)',
+          overflowY: 'auto',
+          padding: '8px',
+          background: 'var(--ptb-surface)',
+        }}
+      >
+        <Stack gap="xs">
+          <Group justify="space-between" px={4} pb={6} style={{ borderBottom: '1px solid var(--ptb-divider)' }}>
+            <Group gap={6}>
+              <Layers size={15} color="var(--ptb-primary)" />
+              <Text fw={700} size="sm">Layouts</Text>
+            </Group>
+            <Tooltip label="New layout">
+              <ActionIcon size="sm" variant="light" onClick={() => setNewLayoutOpen(true)} aria-label="New layout">
+                <Plus size={14} />
+              </ActionIcon>
+            </Tooltip>
           </Group>
-          <Group gap="xs" wrap="wrap">
-            <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setNewLayoutOpen(true)}>
-              New Layout
-            </Button>
-            {activeLayoutId && (
-              <>
-                <Button size="xs" variant="outline" leftSection={<Copy size={14} />} onClick={() => duplicateMutation.mutate()} loading={duplicateMutation.isPending}>
-                  Duplicate
-                </Button>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  color="ptbWarning"
-                  leftSection={<Star size={14} />}
-                  disabled={layoutQuery.data?.isDefault}
-                  onClick={() => setDefaultMutation.mutate()}
-                >
-                  {layoutQuery.data?.isDefault ? 'Default Layout' : 'Set Default'}
-                </Button>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  leftSection={<ExternalLink size={14} />}
-                  component="a"
-                  href={obsUrl || undefined}
-                  target="_blank"
-                  rel="noreferrer"
-                  disabled={!layoutReady}
-                >
-                  Preview
-                </Button>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  leftSection={<Copy size={14} />}
-                  disabled={!layoutReady}
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(obsUrl);
-                    notifications.show({ title: 'Copied', message: 'OBS Overlay URL copied to clipboard.', color: 'ptbInfo' });
-                  }}
-                >
-                  Copy OBS URL
-                </Button>
-                <Tooltip label="Regenerate overlay security key">
-                  <ActionIcon variant="subtle" color="ptbWarning" onClick={() => setConfirmRegenOpen(true)} aria-label="Regenerate overlay key">
-                    <KeyRound size={16} />
-                  </ActionIcon>
-                </Tooltip>
-                <Button
-                  size="xs"
-                  color="ptbSuccess"
-                  leftSection={<Save size={14} />}
-                  disabled={!layoutReady}
-                  loading={saveMutation.isPending}
-                  onClick={() => activeLayoutId && saveMutation.mutate({ layoutId: activeLayoutId, rev: draftRev })}
-                >
-                  Save Layout
-                </Button>
-                <ActionIcon variant="subtle" color="ptbError" onClick={() => setConfirmDeleteOpen(true)} aria-label="Delete layout">
-                  <Trash2 size={16} />
-                </ActionIcon>
-              </>
-            )}
+          {boot.layouts.map((l) => (
+            <Paper
+              key={l.id}
+              withBorder
+              p="xs"
+              style={{
+                cursor: 'pointer',
+                borderColor: l.id === activeLayoutId ? 'var(--ptb-primary)' : 'transparent',
+                backgroundColor: l.id === activeLayoutId ? 'rgba(0, 212, 255, 0.1)' : 'transparent',
+              }}
+              onClick={() => {
+                clearDrafts();
+                setSelectedLayoutId(l.id);
+                setSelectedWidgetId(null);
+              }}
+            >
+              <Group justify="space-between" wrap="nowrap" gap={4}>
+                <div style={{ minWidth: 0 }}>
+                  <Group gap={4} wrap="nowrap">
+                    <Text size="xs" fw={l.id === activeLayoutId ? 700 : 500} truncate>{l.name}</Text>
+                    {l.isDefault && <Badge size="xs" color="ptbPrimary">Default</Badge>}
+                  </Group>
+                  <Text size="10px" c="dimmed">{l.canvasWidth}x{l.canvasHeight} ({l.widgetCount})</Text>
+                </div>
+                <Group gap={2} wrap="nowrap" onClick={(e) => e.stopPropagation()}>
+                  {!l.isDefault && (
+                    <Tooltip label="Set default">
+                      <ActionIcon size="xs" variant="subtle" onClick={() => defaultMutation.mutate(l.id)} aria-label={`Set ${l.name} default`}>
+                        <Star size={12} />
+                      </ActionIcon>
+                    </Tooltip>
+                  )}
+                  <Tooltip label="Duplicate">
+                    <ActionIcon size="xs" variant="subtle" onClick={() => dupMutation.mutate(l.id)} aria-label={`Duplicate ${l.name}`}>
+                      <Copy size={12} />
+                    </ActionIcon>
+                  </Tooltip>
+                  <Tooltip label="Delete">
+                    <ActionIcon size="xs" variant="subtle" color="ptbError" onClick={() => setConfirmDeleteId(l.id)} aria-label={`Delete ${l.name}`}>
+                      <Trash2 size={12} />
+                    </ActionIcon>
+                  </Tooltip>
+                </Group>
+              </Group>
+            </Paper>
+          ))}
+        </Stack>
+      </Box>
+
+      {/* CENTER: Single Toolbar + Edge-to-Edge Canvas (1fr) */}
+      <Box
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          backgroundColor: 'var(--ptb-background-gray, #070b14)',
+        }}
+      >
+        {/* Single Compact Studio Toolbar */}
+        <Group
+          gap="xs"
+          px="sm"
+          py={8}
+          wrap="wrap"
+          style={{
+            borderBottom: '1px solid var(--ptb-divider)',
+            background: 'var(--ptb-surface)',
+            flexShrink: 0,
+          }}
+        >
+          <Menu shadow="md" width={220}>
+            <Menu.Target>
+              <Button size="xs" variant="filled" color="ptbPrimary" leftSection={<Plus size={14} />} disabled={!layoutReady}>
+                Add Widget
+              </Button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              {boot.widgetTypes.map((wt) => (
+                <Menu.Item key={wt.type} onClick={() => addWidget(wt.type)}>
+                  {wt.displayName}
+                </Menu.Item>
+              ))}
+            </Menu.Dropdown>
+          </Menu>
+          <Button
+            size="xs"
+            color="ptbSuccess"
+            leftSection={<Save size={14} />}
+            loading={saveMutation.isPending}
+            disabled={!activeLayoutId || !layoutReady}
+            onClick={() =>
+              activeLayoutId &&
+              saveMutation.mutate({
+                layoutId: activeLayoutId,
+                rev: draftRev,
+                name: layoutName,
+                width: canvasWidth,
+                height: canvasHeight,
+                list: widgets,
+              })
+            }
+          >
+            Save
+          </Button>
+          <Button
+            size="xs"
+            variant="outline"
+            component="a"
+            href={obsUrl || undefined}
+            target="_blank"
+            rightSection={<ExternalLink size={13} />}
+            disabled={!obsUrl}
+          >
+            Preview
+          </Button>
+          <Tooltip label="Copy OBS Browser Source URL">
+            <ActionIcon
+              size="sm"
+              variant="outline"
+              disabled={!obsUrl}
+              onClick={() => {
+                if (!obsUrl) return;
+                void navigator.clipboard.writeText(obsUrl);
+                notifications.show({ title: 'Copied', message: 'OBS Browser Source URL copied.', color: 'ptbInfo' });
+              }}
+              aria-label="Copy OBS URL"
+            >
+              <Copy size={14} />
+            </ActionIcon>
+          </Tooltip>
+          <Tooltip label="Regenerate overlay security key">
+            <ActionIcon
+              size="sm"
+              variant="outline"
+              color="ptbWarning"
+              loading={keyMutation.isPending}
+              onClick={() => keyMutation.mutate()}
+              aria-label="Regenerate overlay key"
+            >
+              <KeyRound size={14} />
+            </ActionIcon>
+          </Tooltip>
+
+          <Divider orientation="vertical" />
+
+          <Group gap={4}>
+            <Tooltip label="Zoom out">
+              <ActionIcon size="sm" variant="outline" disabled={zoomPercent <= MIN_ZOOM} onClick={() => setZoomPercent((z) => Math.max(MIN_ZOOM, z - 25))} aria-label="Zoom out">
+                <ZoomOut size={14} />
+              </ActionIcon>
+            </Tooltip>
+            <Text size="xs" fw={600} w={40} ta="center">{zoomPercent}%</Text>
+            <Tooltip label="Zoom in">
+              <ActionIcon size="sm" variant="outline" disabled={zoomPercent >= MAX_ZOOM} onClick={() => setZoomPercent((z) => Math.min(MAX_ZOOM, z + 25))} aria-label="Zoom in">
+                <ZoomIn size={14} />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label="Reset zoom">
+              <ActionIcon size="sm" variant="outline" onClick={() => setZoomPercent(100)} aria-label="Reset zoom">
+                <RotateCcw size={14} />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label={snapToGrid ? 'Snap to 10px grid: ON' : 'Snap to 10px grid: OFF'}>
+              <ActionIcon size="sm" variant={snapToGrid ? 'filled' : 'outline'} color={snapToGrid ? 'cyan' : undefined} onClick={() => setSnapToGrid((s) => !s)} aria-label="Toggle grid snap">
+                <GridIcon size={14} />
+              </ActionIcon>
+            </Tooltip>
+          </Group>
+
+          <Divider orientation="vertical" />
+
+          <Group gap={4}>
+            <Tooltip label="Pan left">
+              <ActionIcon size="sm" variant="outline" onClick={() => panBy(-120, 0)} aria-label="Pan left"><ArrowLeft size={14} /></ActionIcon>
+            </Tooltip>
+            <Tooltip label="Pan up">
+              <ActionIcon size="sm" variant="outline" onClick={() => panBy(0, -120)} aria-label="Pan up"><ArrowUp size={14} /></ActionIcon>
+            </Tooltip>
+            <Tooltip label="Pan down">
+              <ActionIcon size="sm" variant="outline" onClick={() => panBy(0, 120)} aria-label="Pan down"><ArrowDown size={14} /></ActionIcon>
+            </Tooltip>
+            <Tooltip label="Pan right">
+              <ActionIcon size="sm" variant="outline" onClick={() => panBy(120, 0)} aria-label="Pan right"><ArrowRight size={14} /></ActionIcon>
+            </Tooltip>
+          </Group>
+
+          <Divider orientation="vertical" />
+
+          <Group gap={6} wrap="nowrap">
+            <TextInput
+              size="xs"
+              aria-label="Layout Name"
+              placeholder="Layout name"
+              disabled={!layoutReady}
+              value={layoutName}
+              onChange={(e) => { setDraftRev((r) => r + 1); setDraftName(e.currentTarget.value); }}
+              w={130}
+            />
+            <NumberInput
+              size="xs"
+              aria-label="Canvas Width"
+              min={320}
+              max={7680}
+              allowDecimal={false}
+              disabled={!layoutReady}
+              value={canvasWidth}
+              onChange={(v) => { if (typeof v === 'number') { setDraftRev((r) => r + 1); setDraftWidth(v); } }}
+              w={74}
+            />
+            <Text size="xs" c="dimmed">x</Text>
+            <NumberInput
+              size="xs"
+              aria-label="Canvas Height"
+              min={240}
+              max={4320}
+              allowDecimal={false}
+              disabled={!layoutReady}
+              value={canvasHeight}
+              onChange={(v) => { if (typeof v === 'number') { setDraftRev((r) => r + 1); setDraftHeight(v); } }}
+              w={74}
+            />
           </Group>
         </Group>
 
-        <Card withBorder className="ptb-surface" padding="sm">
-          <Group align="flex-end" wrap="wrap" gap="sm">
-            <Select
-              size="xs"
-              label="Active Layout"
-              data={boot.layouts.map((l) => ({ value: l.id, label: `${l.name}${l.isDefault ? ' (Default)' : ''}` }))}
-              value={activeLayoutId}
-              onChange={(v) => {
-                if (v) {
-                  clearDrafts();
-                  setSelectedLayoutId(v);
+        {/* Scrollable Canvas Viewport */}
+        {layoutQuery.isError ? (
+          <Box p="md">
+            <Alert color="ptbError" icon={<AlertCircle size={16} />}>
+              {layoutQuery.error instanceof Error ? layoutQuery.error.message : 'Unable to load layout.'}
+            </Alert>
+          </Box>
+        ) : layoutQuery.isLoading || !layoutReady ? (
+          <Box p="md" style={{ flex: 1 }}>
+            <Skeleton height="100%" />
+          </Box>
+        ) : (
+          <Box
+            ref={scrollWrapRef}
+            style={{
+              flex: 1,
+              overflow: 'auto',
+              display: 'flex',
+              alignItems: 'flex-start',
+              justifyContent: 'flex-start',
+              padding: 36,
+            }}
+            onPointerMove={handleCanvasPointerMove}
+            onPointerUp={() => setDrag(null)}
+            onPointerLeave={() => setDrag(null)}
+          >
+            <Box
+              style={{
+                position: 'relative',
+                width: displayWidthPx,
+                height: displayHeightPx,
+                flexShrink: 0,
+                backgroundColor: '#1a1a2e',
+                backgroundImage:
+                  'linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px)',
+                backgroundSize: '32px 32px',
+                border: '2px solid rgba(255,255,255,0.18)',
+                borderRadius: 4,
+                boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
+                overflow: 'visible',
+                userSelect: 'none',
+                cursor: drag?.kind === 'pan' ? 'grabbing' : 'grab',
+              }}
+              onPointerDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                setSelectedWidgetId(null);
+                const el = scrollWrapRef.current;
+                if (el) {
+                  setDrag({
+                    kind: 'pan',
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    origScrollLeft: el.scrollLeft,
+                    origScrollTop: el.scrollTop,
+                  });
                 }
               }}
-              w={220}
-            />
-            {activeLayoutId && (
-              <>
-                <TextInput size="xs" label="Layout Name" disabled={!layoutReady} value={layoutName} onChange={(e) => { bumpDraftRev(); setDraftName(e.currentTarget.value); }} w={180} />
-                <NumberInput size="xs" label="Width" disabled={!layoutReady} min={320} max={7680} value={canvasWidth} onChange={(v) => { bumpDraftRev(); setDraftWidth(typeof v === 'number' ? v : 1920); }} w={95} />
-                <NumberInput size="xs" label="Height" disabled={!layoutReady} min={240} max={4320} value={canvasHeight} onChange={(v) => { bumpDraftRev(); setDraftHeight(typeof v === 'number' ? v : 1080); }} w={95} />
-                <Switch size="xs" label="Snap 10px" checked={snapToGrid} onChange={(e) => setSnapToGrid(e.currentTarget.checked)} mb={6} />
-                <Group gap={4} mb={2}>
-                  <ActionIcon size="sm" variant="subtle" onClick={() => setZoom((z) => Math.max(0.25, +(z - 0.1).toFixed(2)))} aria-label="Zoom out">
-                    <ZoomOut size={14} />
-                  </ActionIcon>
-                  <Badge size="xs" variant="light">{Math.round(zoom * 100)}%</Badge>
-                  <ActionIcon size="sm" variant="subtle" onClick={() => setZoom((z) => Math.min(1.2, +(z + 0.1).toFixed(2)))} aria-label="Zoom in">
-                    <ZoomIn size={14} />
-                  </ActionIcon>
-                </Group>
-              </>
-            )}
-          </Group>
-        </Card>
-
-        {activeLayoutId && layoutQuery.isLoading && <Skeleton height={360} />}
-        {activeLayoutId && layoutQuery.isError && (
-          <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load overlay layout">
-            {layoutQuery.error instanceof Error ? layoutQuery.error.message : 'Unexpected error'}
-          </Alert>
-        )}
-        {activeLayoutId && layoutReady && (
-          <Grid gap="md">
-            <Grid.Col span={{ base: 12, lg: 3 }}>
-              <Stack gap="sm">
-                <Card withBorder className="ptb-surface" padding="sm">
-                  <Stack gap="xs">
-                    <Title order={6}>Add Widget</Title>
-                    <Group gap={4} wrap="wrap">
-                      {boot.widgetTypes.map((wt) => (
-                        <Button key={wt.type} size="compact-xs" variant="light" leftSection={<Plus size={12} />} onClick={() => addWidget(wt)}>
-                          {wt.displayName}
-                        </Button>
-                      ))}
-                    </Group>
-                  </Stack>
-                </Card>
-
-                <Card withBorder className="ptb-surface" padding="sm">
-                  <Stack gap="xs">
-                    <Title order={6}>Layers ({widgets.length})</Title>
-                    {widgets.length === 0 ? (
-                      <Text size="xs" c="dimmed">No widgets on canvas yet.</Text>
-                    ) : (
-                      widgets.map((w, idx) => (
-                        <Paper
-                          key={w.localKey}
-                          withBorder
-                          p={6}
-                          className="ptb-drag-item"
-                          style={{
-                            borderColor: w.localKey === selectedWidgetKey ? 'var(--ptb-primary)' : undefined,
-                            cursor: 'pointer',
-                          }}
-                          onClick={() => setSelectedWidgetKey(w.localKey)}
-                          {...dragReorder.getItemProps(idx)}
-                        >
-                          <Group justify="space-between" wrap="nowrap" gap={4}>
-                            <Group gap={4} wrap="nowrap" style={{ minWidth: 0 }}>
-                              <span {...dragReorder.getHandleProps(idx)} style={{ display: 'inline-flex', alignItems: 'center' }}>
-                                <GripVertical size={13} className="ptb-drag-handle" />
-                              </span>
-                              <Text size="xs" fw={w.localKey === selectedWidgetKey ? 700 : 500} truncate>
-                                {w.widgetType}
-                              </Text>
-                              {!w.isEnabled && <Badge size="xs" color="gray">Off</Badge>}
-                            </Group>
-                            <Group gap={2} wrap="nowrap">
-                              <ActionIcon size="xs" variant="subtle" disabled={idx === 0} onClick={(e) => { e.stopPropagation(); setDraftWidgets(reorderList(widgets, idx, idx - 1).map((item, i) => ({ ...item, zIndex: i + 1 }))); }} aria-label="Move layer up">
-                                <ArrowUp size={11} />
-                              </ActionIcon>
-                              <ActionIcon size="xs" variant="subtle" disabled={idx === widgets.length - 1} onClick={(e) => { e.stopPropagation(); setDraftWidgets(reorderList(widgets, idx, idx + 1).map((item, i) => ({ ...item, zIndex: i + 1 }))); }} aria-label="Move layer down">
-                                <ArrowDown size={11} />
-                              </ActionIcon>
-                            </Group>
-                          </Group>
-                        </Paper>
-                      ))
-                    )}
-                  </Stack>
-                </Card>
-              </Stack>
-            </Grid.Col>
-
-            <Grid.Col span={{ base: 12, lg: 6 }}>
-              <Card withBorder className="ptb-surface" padding="sm" style={{ overflow: 'auto' }}>
-                <Box
-                  onPointerMove={handleCanvasPointerMove}
-                  onPointerUp={handleCanvasPointerUp}
-                  onPointerLeave={handleCanvasPointerUp}
-                  style={{
-                    position: 'relative',
-                    width: Math.round(canvasWidth * zoom),
-                    height: Math.round(canvasHeight * zoom),
-                    backgroundColor: '#0e1117',
-                    backgroundImage: snapToGrid
-                      ? `linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px)`
-                      : undefined,
-                    backgroundSize: `${Math.max(4, Math.round(20 * zoom))}px ${Math.max(4, Math.round(20 * zoom))}px`,
-                    border: '1px solid var(--ptb-lines-default)',
-                    userSelect: 'none',
-                  }}
-                >
-                  {widgets.map((w) => {
-                    const isSel = w.localKey === selectedWidgetKey;
-                    return (
-                      <div
-                        key={w.localKey}
-                        onPointerDown={(e) => {
-                          e.stopPropagation();
-                          setSelectedWidgetKey(w.localKey);
-                          dragRef.current = {
-                            mode: 'move',
-                            widgetKey: w.localKey,
-                            startClientX: e.clientX,
-                            startClientY: e.clientY,
-                            origX: w.x,
-                            origY: w.y,
-                            origW: w.width,
-                            origH: w.height,
-                          };
-                        }}
-                        style={{
-                          position: 'absolute',
-                          left: w.x * zoom,
-                          top: w.y * zoom,
-                          width: w.width * zoom,
-                          height: w.height * zoom,
-                          zIndex: w.zIndex,
-                          border: `2px solid ${isSel ? 'var(--ptb-primary)' : 'rgba(255,255,255,0.35)'}`,
-                          background: w.isEnabled ? 'rgba(56, 189, 248, 0.16)' : 'rgba(148, 163, 184, 0.1)',
-                          cursor: 'move',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          overflow: 'hidden',
-                        }}
-                      >
-                        <Text size="xs" fw={600} c="white" style={{ pointerEvents: 'none', textShadow: '0 1px 2px #000' }}>
-                          {w.widgetType}
-                        </Text>
+            >
+              {widgets
+                .slice()
+                .sort((a, b) => a.zIndex - b.zIndex)
+                .map((w) => {
+                  const isSelected = w.id === selectedWidgetId;
+                  const isLocked = Boolean(w.isLocked);
+                  const displayName = boot.widgetTypes.find((t) => t.type === w.widgetType)?.displayName ?? w.widgetType;
+                  return (
+                    <div
+                      key={w.id}
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        setSelectedWidgetId(w.id);
+                        if (isLocked) return;
+                        setDrag({
+                          kind: 'move',
+                          widgetId: w.id,
+                          startX: e.clientX,
+                          startY: e.clientY,
+                          origX: w.x,
+                          origY: w.y,
+                        });
+                      }}
+                      style={{
+                        position: 'absolute',
+                        left: Math.round(w.x * scale),
+                        top: Math.round(w.y * scale),
+                        width: Math.max(24, Math.round(w.width * scale)),
+                        height: Math.max(20, Math.round(w.height * scale)),
+                        zIndex: w.zIndex,
+                        borderRadius: 4,
+                        border: isSelected
+                          ? '2px solid #ffffff'
+                          : isLocked
+                            ? '2px dashed rgba(255, 200, 50, 0.65)'
+                            : '2px solid rgba(255,255,255,0.35)',
+                        boxShadow: isSelected ? '0 0 0 2px rgba(255,255,255,0.45)' : undefined,
+                        backgroundColor: getWidgetTileColor(w.widgetType),
+                        opacity: !w.isEnabled ? 0.3 : isSelected ? 1 : 0.72,
+                        cursor: isLocked ? 'default' : 'move',
+                        pointerEvents: isLocked ? 'none' : 'auto',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <OverlayWidgetTilePreview
+                        widgetType={w.widgetType}
+                        displayName={displayName}
+                        customSettings={w.customSettings}
+                        scale={scale}
+                        isLocked={isLocked}
+                      />
+                      {!isLocked && (
                         <div
                           onPointerDown={(e) => {
                             e.stopPropagation();
-                            setSelectedWidgetKey(w.localKey);
-                            dragRef.current = {
-                              mode: 'resize',
-                              widgetKey: w.localKey,
-                              startClientX: e.clientX,
-                              startClientY: e.clientY,
-                              origX: w.x,
-                              origY: w.y,
+                            setSelectedWidgetId(w.id);
+                            setDrag({
+                              kind: 'resize',
+                              widgetId: w.id,
+                              startX: e.clientX,
+                              startY: e.clientY,
                               origW: w.width,
                               origH: w.height,
-                            };
+                            });
                           }}
                           style={{
                             position: 'absolute',
@@ -585,95 +773,159 @@ function OverlayEditorContent() {
                             height: 12,
                             background: 'var(--ptb-primary)',
                             cursor: 'nwse-resize',
+                            zIndex: 6,
                           }}
                         />
-                      </div>
-                    );
-                  })}
-                </Box>
-              </Card>
-            </Grid.Col>
-
-            <Grid.Col span={{ base: 12, lg: 3 }}>
-              <Card withBorder className="ptb-surface" padding="sm">
-                <Stack gap="xs">
-                  <Title order={6}>Widget Inspector</Title>
-                  {!selectedWidget ? (
-                    <Text size="xs" c="dimmed">Click a widget on the canvas or in Layers to edit its properties.</Text>
-                  ) : (
-                    <>
-                      <Group justify="space-between">
-                        <Badge color="ptbPrimary">{selectedWidget.widgetType}</Badge>
-                        <Switch
-                          size="xs"
-                          label="Enabled"
-                          checked={selectedWidget.isEnabled}
-                          onChange={(e) => updateSelected({ isEnabled: e.currentTarget.checked })}
-                        />
-                      </Group>
-                      <Group grow gap="xs">
-                        <NumberInput size="xs" label="X" value={selectedWidget.x} onChange={(v) => updateSelected({ x: typeof v === 'number' ? v : 0 })} />
-                        <NumberInput size="xs" label="Y" value={selectedWidget.y} onChange={(v) => updateSelected({ y: typeof v === 'number' ? v : 0 })} />
-                      </Group>
-                      <Group grow gap="xs">
-                        <NumberInput size="xs" label="Width" min={20} value={selectedWidget.width} onChange={(v) => updateSelected({ width: typeof v === 'number' ? v : 100 })} />
-                        <NumberInput size="xs" label="Height" min={20} value={selectedWidget.height} onChange={(v) => updateSelected({ height: typeof v === 'number' ? v : 100 })} />
-                      </Group>
-                      <Group gap={4}>
-                        <Tooltip label="Center Horizontally">
-                          <ActionIcon size="sm" variant="light" onClick={() => updateSelected({ x: Math.round((canvasWidth - selectedWidget.width) / 2) })} aria-label="Center horizontally">
-                            <AlignCenterHorizontal size={14} />
-                          </ActionIcon>
-                        </Tooltip>
-                        <Tooltip label="Center Vertically">
-                          <ActionIcon size="sm" variant="light" onClick={() => updateSelected({ y: Math.round((canvasHeight - selectedWidget.height) / 2) })} aria-label="Center vertically">
-                            <AlignCenterVertical size={14} />
-                          </ActionIcon>
-                        </Tooltip>
-                        <Tooltip label="Fit to Canvas">
-                          <ActionIcon size="sm" variant="light" onClick={() => updateSelected({ x: 0, y: 0, width: canvasWidth, height: canvasHeight })} aria-label="Fit to canvas">
-                            <Maximize2 size={14} />
-                          </ActionIcon>
-                        </Tooltip>
-                        {selectedWidget.widgetType.toLowerCase() === 'fireworks' && selectedWidget.id && (
-                          <Button size="compact-xs" variant="light" leftSection={<Sparkles size={12} />} onClick={() => testFireworksMutation.mutate(selectedWidget.id)}>
-                            Test
-                          </Button>
-                        )}
-                      </Group>
-                      <Divider color="var(--ptb-divider)" />
-                      <Textarea
-                        size="xs"
-                        label="Custom Settings (JSON)"
-                        minRows={4}
-                        autosize
-                        value={selectedWidget.customSettings ?? ''}
-                        onChange={(e) => updateSelected({ customSettings: e.currentTarget.value || null })}
-                      />
-                      <Button
-                        size="xs"
-                        color="ptbError"
-                        variant="outline"
-                        leftSection={<Trash2 size={13} />}
-                        onClick={() => {
-                          commitWidgets((prev) => prev.filter((w) => w.localKey !== selectedWidget.localKey));
-                          setSelectedWidgetKey(null);
-                        }}
-                      >
-                        Remove Widget
-                      </Button>
-                    </>
-                  )}
-                </Stack>
-              </Card>
-            </Grid.Col>
-          </Grid>
+                      )}
+                    </div>
+                  );
+                })}
+            </Box>
+          </Box>
         )}
-      </Stack>
 
-      <Modal opened={newLayoutOpen} onClose={() => setNewLayoutOpen(false)} title="New Overlay Layout" centered>
+        <Text size="11px" c="dimmed" px="sm" py={4} style={{ borderTop: '1px solid var(--ptb-divider)', flexShrink: 0 }}>
+          {canvasWidth} x {canvasHeight} (fit: {Math.round(fitScale * 100)}% | zoom: {zoomPercent}% | display: {Math.round(scale * 100)}%)
+        </Text>
+      </Box>
+
+      {/* RIGHT: Layers & Typed Widget Inspector (310px) */}
+      <Box
+        style={{
+          borderLeft: '1px solid var(--ptb-divider)',
+          overflowY: 'auto',
+          padding: '10px 12px',
+          background: 'var(--ptb-surface)',
+        }}
+      >
+        <Stack gap="sm">
+          <Group justify="space-between" pb={6} style={{ borderBottom: '1px solid var(--ptb-divider)' }}>
+            <Text fw={700} size="sm">Widgets ({sortedLayers.length})</Text>
+            <Text size="10px" c="dimmed">Drag to reorder</Text>
+          </Group>
+          {sortedLayers.length === 0 ? (
+            <Text size="xs" c="dimmed">No widgets in this layout.</Text>
+          ) : (
+            <Stack gap={4}>
+              {sortedLayers.map((w, idx) => {
+                const isLocked = Boolean(w.isLocked);
+                return (
+                  <Paper
+                    key={w.id}
+                    withBorder
+                    p={6}
+                    className="ptb-drag-item"
+                    style={{
+                      borderColor: w.id === selectedWidgetId ? 'var(--ptb-primary)' : undefined,
+                      opacity: w.isEnabled ? 1 : 0.55,
+                    }}
+                    onClick={() => setSelectedWidgetId(w.id)}
+                    {...dragReorder.getItemProps(idx)}
+                  >
+                    <Group justify="space-between" wrap="nowrap" gap={4}>
+                      <Group gap={4} wrap="nowrap" style={{ minWidth: 0 }}>
+                        <span {...dragReorder.getHandleProps(idx)} style={{ display: 'inline-flex', alignItems: 'center' }}>
+                          <GripVertical size={13} className="ptb-drag-handle" />
+                        </span>
+                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: getWidgetTileColor(w.widgetType), border: '1px solid rgba(255,255,255,0.4)', flexShrink: 0 }} />
+                        <Text size="xs" truncate>{boot.widgetTypes.find((t) => t.type === w.widgetType)?.displayName ?? w.widgetType}</Text>
+                      </Group>
+                      <Group gap={2} wrap="nowrap" onClick={(e) => e.stopPropagation()}>
+                        <ActionIcon size="xs" variant="subtle" disabled={idx === 0} onClick={() => applyLayerOrder(reorderList(sortedLayers, idx, idx - 1))} aria-label="Move layer up"><ArrowUp size={11} /></ActionIcon>
+                        <ActionIcon size="xs" variant="subtle" disabled={idx === sortedLayers.length - 1} onClick={() => applyLayerOrder(reorderList(sortedLayers, idx, idx + 1))} aria-label="Move layer down"><ArrowDown size={11} /></ActionIcon>
+                        <Tooltip label={w.isEnabled ? 'Hide widget' : 'Show widget'}>
+                          <ActionIcon size="xs" variant="subtle" onClick={() => updateWidget(w.id, { isEnabled: !w.isEnabled })} aria-label="Toggle visibility">
+                            {w.isEnabled ? <Eye size={11} /> : <EyeOff size={11} />}
+                          </ActionIcon>
+                        </Tooltip>
+                        <Tooltip label={isLocked ? 'Unlock widget' : 'Lock widget'}>
+                          <ActionIcon size="xs" variant="subtle" color={isLocked ? 'ptbWarning' : undefined} onClick={() => updateWidget(w.id, { isLocked: !isLocked })} aria-label="Toggle lock">
+                            {isLocked ? <Lock size={11} /> : <Unlock size={11} />}
+                          </ActionIcon>
+                        </Tooltip>
+                      </Group>
+                    </Group>
+                  </Paper>
+                );
+              })}
+            </Stack>
+          )}
+
+          {selectedWidget && (
+            <>
+              <Divider />
+              <Group justify="space-between">
+                <Text fw={700} size="sm">
+                  {boot.widgetTypes.find((t) => t.type === selectedWidget.widgetType)?.displayName ?? selectedWidget.widgetType}
+                </Text>
+                <Switch
+                  size="xs"
+                  label="Enabled"
+                  checked={selectedWidget.isEnabled}
+                  onChange={(e) => updateWidget(selectedWidget.id, { isEnabled: e.currentTarget.checked })}
+                />
+              </Group>
+
+              <Group grow gap="xs">
+                <NumberInput size="xs" label="X" allowDecimal={false} value={selectedWidget.x} onChange={(v) => typeof v === 'number' && updateWidget(selectedWidget.id, { x: v })} />
+                <NumberInput size="xs" label="Y" allowDecimal={false} value={selectedWidget.y} onChange={(v) => typeof v === 'number' && updateWidget(selectedWidget.id, { y: v })} />
+              </Group>
+              <Group grow gap="xs">
+                <NumberInput size="xs" label="W" min={10} allowDecimal={false} value={selectedWidget.width} onChange={(v) => typeof v === 'number' && updateWidget(selectedWidget.id, { width: v })} />
+                <NumberInput size="xs" label="H" min={10} allowDecimal={false} value={selectedWidget.height} onChange={(v) => typeof v === 'number' && updateWidget(selectedWidget.id, { height: v })} />
+              </Group>
+
+              <Group gap={6}>
+                <Tooltip label="Center horizontally">
+                  <ActionIcon size="sm" variant="outline" onClick={() => updateWidget(selectedWidget.id, { x: Math.round((canvasWidth - selectedWidget.width) / 2) })} aria-label="Center horizontally">
+                    <AlignHorizontalJustifyCenter size={14} />
+                  </ActionIcon>
+                </Tooltip>
+                <Tooltip label="Center vertically">
+                  <ActionIcon size="sm" variant="outline" onClick={() => updateWidget(selectedWidget.id, { y: Math.round((canvasHeight - selectedWidget.height) / 2) })} aria-label="Center vertically">
+                    <AlignVerticalJustifyCenter size={14} />
+                  </ActionIcon>
+                </Tooltip>
+                <Tooltip label="Fit to canvas">
+                  <ActionIcon size="sm" variant="outline" onClick={() => updateWidget(selectedWidget.id, { x: 0, y: 0, width: canvasWidth, height: canvasHeight })} aria-label="Fit to canvas">
+                    <Maximize2 size={14} />
+                  </ActionIcon>
+                </Tooltip>
+                <Tooltip label="Duplicate widget">
+                  <ActionIcon size="sm" variant="outline" color="cyan" onClick={duplicateSelectedWidget} aria-label="Duplicate widget">
+                    <Copy size={14} />
+                  </ActionIcon>
+                </Tooltip>
+              </Group>
+
+              <OverlayWidgetSettingsPanel
+                widget={selectedWidget}
+                bootstrap={boot}
+                onUpdateSettings={(json) => updateWidget(selectedWidget.id, { customSettings: json })}
+                onFitFullScreen={() => updateWidget(selectedWidget.id, { x: 0, y: 0, width: canvasWidth, height: canvasHeight })}
+                onTestFireworks={(wid) => testFireworksMutation.mutate(wid)}
+                testingFireworks={testFireworksMutation.isPending}
+              />
+
+              <Divider />
+              <Button
+                size="xs"
+                variant="outline"
+                color="ptbError"
+                leftSection={<Trash2 size={13} />}
+                onClick={() => removeWidget(selectedWidget.id)}
+                fullWidth
+              >
+                Remove Widget
+              </Button>
+            </>
+          )}
+        </Stack>
+      </Box>
+
+      <Modal opened={newLayoutOpen} onClose={() => setNewLayoutOpen(false)} title="Create Overlay Layout" centered>
         <Stack gap="md">
-          <TextInput label="Layout Name" value={newLayoutName} onChange={(e) => setNewLayoutName(e.currentTarget.value)} />
+          <TextInput label="Layout Name" required value={newLayoutName} onChange={(e) => setNewLayoutName(e.currentTarget.value)} />
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setNewLayoutOpen(false)}>Cancel</Button>
             <Button loading={createMutation.isPending} disabled={!newLayoutName.trim()} onClick={() => createMutation.mutate(newLayoutName.trim())}>
@@ -683,25 +935,17 @@ function OverlayEditorContent() {
         </Stack>
       </Modal>
 
-      <Modal opened={confirmDeleteOpen} onClose={() => setConfirmDeleteOpen(false)} title="Delete Overlay Layout" centered>
+      <Modal opened={Boolean(confirmDeleteId)} onClose={() => setConfirmDeleteId(null)} title="Delete Overlay Layout" centered>
         <Stack gap="md">
-          <Text size="sm">Delete <strong>{layoutName}</strong> and all of its widgets? This cannot be undone.</Text>
+          <Text size="sm">Delete this overlay layout and all of its widgets?</Text>
           <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmDeleteOpen(false)}>Cancel</Button>
-            <Button color="ptbError" loading={deleteMutation.isPending} onClick={() => deleteMutation.mutate()}>Delete</Button>
+            <Button variant="default" onClick={() => setConfirmDeleteId(null)}>Cancel</Button>
+            <Button color="ptbError" loading={deleteMutation.isPending} onClick={() => confirmDeleteId && deleteMutation.mutate(confirmDeleteId)}>
+              Delete
+            </Button>
           </Group>
         </Stack>
       </Modal>
-
-      <Modal opened={confirmRegenOpen} onClose={() => setConfirmRegenOpen(false)} title="Regenerate Overlay Key" centered>
-        <Stack gap="md">
-          <Text size="sm">Existing OBS browser sources using the old key will stop authenticating until updated with the new URL.</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmRegenOpen(false)}>Cancel</Button>
-            <Button color="ptbWarning" loading={regenKeyMutation.isPending} onClick={() => regenKeyMutation.mutate()}>Regenerate Key</Button>
-          </Group>
-        </Stack>
-      </Modal>
-    </Container>
+    </Box>
   );
 }

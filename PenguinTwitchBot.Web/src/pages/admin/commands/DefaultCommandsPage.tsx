@@ -5,13 +5,12 @@ import {
   Button,
   Card,
   Container,
+  Divider,
   Group,
   Modal,
-  NumberInput,
-  Select,
+  SimpleGrid,
   Skeleton,
   Stack,
-  Switch,
   Table,
   Text,
   TextInput,
@@ -25,13 +24,13 @@ import { useMemo, useRef, useState } from 'react';
 import {
   fetchCommandPointTypes,
   fetchDefaultCommandsAdmin,
-  RANK_OPTIONS,
   updateDefaultCommand,
   type DefaultCommandAdminDto,
 } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { RankBadge } from '../../../components/RankBadge';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
+import { BaseCommandFields } from './BaseCommandFields';
 
 export function DefaultCommandsPage() {
   return (
@@ -69,14 +68,20 @@ function DefaultCommandsContent() {
         category: cmd.category,
         description: cmd.description,
         minimumRank: cmd.minimumRank,
+        specificRanks: cmd.specificRanks,
+        specificUserOnly: cmd.specificUserOnly ?? null,
+        specificUsersOnly: cmd.specificUsersOnly,
         cost: cmd.cost,
         pointTypeId: cmd.pointTypeId ?? null,
         userCooldown: cmd.userCooldown,
+        userCooldownMax: cmd.userCooldownMax,
         globalCooldown: cmd.globalCooldown,
+        globalCooldownMax: cmd.globalCooldownMax,
         disabled: cmd.disabled,
         sayCooldown: cmd.sayCooldown,
         sayRankRequirement: cmd.sayRankRequirement,
         excludeFromUi: cmd.excludeFromUi,
+        sourceOnly: cmd.sourceOnly,
       }),
     onSuccess: (_data, vars) => {
       setEditing((prev) => (prev && prev.sessionId === vars.sessionId ? null : prev));
@@ -94,6 +99,7 @@ function DefaultCommandsContent() {
         !term ||
         c.customCommandName.toLowerCase().includes(term) ||
         c.commandName.toLowerCase().includes(term) ||
+        c.moduleName.toLowerCase().includes(term) ||
         c.category.toLowerCase().includes(term) ||
         c.description.toLowerCase().includes(term)
     );
@@ -102,11 +108,11 @@ function DefaultCommandsContent() {
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
-  if (query.isLoading) return <Container size="xl" py="md"><Skeleton height={300} /></Container>;
-  if (query.isError) return <Container size="xl" py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
+  if (query.isLoading) return <Container fluid py="md"><Skeleton height={300} /></Container>;
+  if (query.isError) return <Container fluid py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <Group justify="space-between" align="center" wrap="wrap">
           <Group gap="xs">
@@ -129,7 +135,9 @@ function DefaultCommandsContent() {
             <Table highlightOnHover striped verticalSpacing="xs" className="ptb-table">
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Command</Table.Th>
+                  <Table.Th>Trigger</Table.Th>
+                  <Table.Th>Default</Table.Th>
+                  <Table.Th>Module</Table.Th>
                   <Table.Th>Category</Table.Th>
                   <Table.Th>Rank</Table.Th>
                   <Table.Th>Cooldowns</Table.Th>
@@ -144,7 +152,9 @@ function DefaultCommandsContent() {
                       <Text size="xs" fw={600}>!{c.customCommandName}</Text>
                       {c.description && <Text size="10px" c="dimmed">{c.description}</Text>}
                     </Table.Td>
-                    <Table.Td><Text size="xs">{c.category || c.moduleName}</Text></Table.Td>
+                    <Table.Td><Text size="xs" c="dimmed">!{c.commandName}</Text></Table.Td>
+                    <Table.Td><Text size="xs">{c.moduleName}</Text></Table.Td>
+                    <Table.Td><Text size="xs">{c.category || '-'}</Text></Table.Td>
                     <Table.Td><RankBadge rank={c.minimumRank} /></Table.Td>
                     <Table.Td><Text size="xs">{c.userCooldown}s / {c.globalCooldown}s</Text></Table.Td>
                     <Table.Td>
@@ -175,38 +185,59 @@ function DefaultCommandsContent() {
         </Card>
       </Stack>
 
-      <Modal opened={Boolean(editing)} onClose={() => setEditing(null)} title={`Edit Default Command: !${editing?.commandName ?? ''}`} centered size="lg">
+      <Modal opened={Boolean(editing)} onClose={() => setEditing(null)} title={`Edit Default Command: !${editing?.commandName ?? ''}`} centered size="xl">
         {editing && (
-          <Stack gap="sm">
-            <TextInput label="Custom Command Name" value={editing.customCommandName} onChange={(e) => setEditing({ ...editing, customCommandName: e.currentTarget.value })} />
-            <Group grow>
-              <TextInput label="Category" value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.currentTarget.value })} />
-              <Select label="Minimum Rank" data={[...RANK_OPTIONS]} value={editing.minimumRank} onChange={(v) => v && setEditing({ ...editing, minimumRank: v })} />
-            </Group>
-            <TextInput label="Description" value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.currentTarget.value })} />
-            <Group grow>
-              <NumberInput label="Cost" min={0} allowDecimal={false} value={editing.cost} onChange={(v) => setEditing({ ...editing, cost: typeof v === 'number' ? v : 0 })} />
-              <Select
-                label="Point Type"
-                clearable
-                data={(pointTypesQuery.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
-                value={editing.pointTypeId ?? null}
-                onChange={(v) => setEditing({ ...editing, pointTypeId: v })}
-              />
-            </Group>
-            <Group grow>
-              <NumberInput label="User Cooldown (s)" min={0} allowDecimal={false} value={editing.userCooldown} onChange={(v) => setEditing({ ...editing, userCooldown: typeof v === 'number' ? v : 0 })} />
-              <NumberInput label="Global Cooldown (s)" min={0} allowDecimal={false} value={editing.globalCooldown} onChange={(v) => setEditing({ ...editing, globalCooldown: typeof v === 'number' ? v : 0 })} />
-            </Group>
-            <Group wrap="wrap" gap="md">
-              <Switch label="Disabled" checked={editing.disabled} onChange={(e) => setEditing({ ...editing, disabled: e.currentTarget.checked })} />
-              <Switch label="Say Cooldown" checked={editing.sayCooldown} onChange={(e) => setEditing({ ...editing, sayCooldown: e.currentTarget.checked })} />
-              <Switch label="Say Rank Req" checked={editing.sayRankRequirement} onChange={(e) => setEditing({ ...editing, sayRankRequirement: e.currentTarget.checked })} />
-              <Switch label="Exclude from UI" checked={editing.excludeFromUi} onChange={(e) => setEditing({ ...editing, excludeFromUi: e.currentTarget.checked })} />
-            </Group>
+          <Stack gap="md">
+            <Stack gap="xs">
+              <Text fw={700} size="sm" c="var(--ptb-primary)">
+                Command Identity
+              </Text>
+              <Divider />
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                <TextInput
+                  label="Custom Command Trigger"
+                  required
+                  description="The chat trigger viewers type (without prefix !)"
+                  inputWrapperOrder={['label', 'input', 'description', 'error']}
+                  value={editing.customCommandName}
+                  onChange={(e) => setEditing({ ...editing, customCommandName: e.currentTarget.value })}
+                />
+                <TextInput
+                  label="Original System Command"
+                  description={`Provided by module: ${editing.moduleName}`}
+                  inputWrapperOrder={['label', 'input', 'description', 'error']}
+                  value={editing.commandName}
+                  readOnly
+                  disabled
+                />
+                <TextInput
+                  label="Category"
+                  value={editing.category}
+                  onChange={(e) => setEditing({ ...editing, category: e.currentTarget.value })}
+                />
+                <TextInput
+                  label="Description"
+                  value={editing.description}
+                  onChange={(e) => setEditing({ ...editing, description: e.currentTarget.value })}
+                />
+              </SimpleGrid>
+            </Stack>
+
+            <BaseCommandFields
+              value={editing}
+              onChange={(patch) => setEditing((prev) => (prev ? { ...prev, ...patch } : prev))}
+              pointTypes={pointTypesQuery.data ?? []}
+            />
+
             <Group justify="flex-end" pt="xs">
               <Button variant="default" onClick={() => setEditing(null)}>Cancel</Button>
-              <Button loading={saveMutation.isPending} onClick={() => saveMutation.mutate(editing)}>Save</Button>
+              <Button
+                loading={saveMutation.isPending}
+                disabled={!editing.customCommandName.trim()}
+                onClick={() => saveMutation.mutate(editing)}
+              >
+                Save Changes
+              </Button>
             </Group>
           </Stack>
         )}

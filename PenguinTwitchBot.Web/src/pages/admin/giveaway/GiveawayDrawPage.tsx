@@ -121,7 +121,7 @@ function GiveawayDrawContent() {
 
   if (query.isLoading) {
     return (
-      <Container size="xl" py="md">
+      <Container fluid py="md">
         <Skeleton height={300} />
       </Container>
     );
@@ -129,7 +129,7 @@ function GiveawayDrawContent() {
 
   if (query.isError || !query.data) {
     return (
-      <Container size="xl" py="md">
+      <Container fluid py="md">
         <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load giveaway draw state">
           {query.error instanceof Error ? query.error.message : 'Unexpected error'}
         </Alert>
@@ -142,7 +142,7 @@ function GiveawayDrawContent() {
   const pastWinners: GiveawayWinnerAdminDto[] = query.data.pastWinners;
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <Group gap="xs">
           <Gift size={26} color="var(--ptb-primary)" />

@@ -99,7 +99,7 @@ function FireworksQueueContent() {
 
   if (query.isLoading) {
     return (
-      <Container size="lg" py="md">
+      <Container fluid py="md">
         <Skeleton height={280} />
       </Container>
     );
@@ -107,7 +107,7 @@ function FireworksQueueContent() {
 
   if (query.isError || !query.data) {
     return (
-      <Container size="lg" py="md">
+      <Container fluid py="md">
         <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load Fireworks Queue">
           {query.error instanceof Error ? query.error.message : 'Unexpected error'}
         </Alert>
@@ -124,7 +124,7 @@ function FireworksQueueContent() {
   const capValue = capDraft ?? data.globalMaxQueuedBursts;
 
   return (
-    <Container size="lg" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
           <Stack gap={2}>

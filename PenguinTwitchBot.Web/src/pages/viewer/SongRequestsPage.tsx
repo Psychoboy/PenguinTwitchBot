@@ -226,7 +226,7 @@ export function SongRequestsPage() {
   const rangeEnd = topData ? Math.min(displayPage * topData.pageSize, topData.totalCount) : 0;
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <Group gap="xs">
           <ListMusic size={24} />

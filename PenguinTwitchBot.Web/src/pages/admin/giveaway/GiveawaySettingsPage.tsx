@@ -173,6 +173,7 @@ function GiveawaySettingsContent() {
     mutationFn: () => resetGiveaway(true),
     onSuccess: () => {
       setConfirmResetOpen(false);
+      setDraft({});
       notifications.show({ title: 'Reset', message: 'Database backed up and giveaway reset.', color: 'ptbInfo' });
       invalidate();
     },
@@ -181,7 +182,7 @@ function GiveawaySettingsContent() {
 
   if (query.isLoading) {
     return (
-      <Container size="xl" py="md">
+      <Container fluid py="md">
         <Skeleton height={360} />
       </Container>
     );
@@ -189,7 +190,7 @@ function GiveawaySettingsContent() {
 
   if (query.isError || !query.data) {
     return (
-      <Container size="xl" py="md">
+      <Container fluid py="md">
         <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load giveaway settings">
           {query.error instanceof Error ? query.error.message : 'Unexpected error'}
         </Alert>
@@ -211,7 +212,7 @@ function GiveawaySettingsContent() {
   const monteCarloEnabled = draft.monteCarloEnabled ?? s.monteCarloEnabled;
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <Stack gap={2}>
           <Group gap="xs">

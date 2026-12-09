@@ -79,7 +79,7 @@ function GiveawayExclusionsContent() {
 
   if (query.isLoading) {
     return (
-      <Container size="xl" py="md">
+      <Container fluid py="md">
         <Skeleton height={260} />
       </Container>
     );
@@ -87,7 +87,7 @@ function GiveawayExclusionsContent() {
 
   if (query.isError) {
     return (
-      <Container size="xl" py="md">
+      <Container fluid py="md">
         <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load exclusions">
           {query.error instanceof Error ? query.error.message : 'Unexpected error'}
         </Alert>
@@ -98,7 +98,7 @@ function GiveawayExclusionsContent() {
   const exclusions = query.data ?? [];
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <Stack gap={2}>
           <Group gap="xs">

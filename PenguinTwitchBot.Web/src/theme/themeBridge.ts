@@ -1,5 +1,6 @@
 import { generateColors } from '@mantine/colors-generator';
 import {
+  Badge,
   createTheme,
   type CSSVariablesResolver,
   type MantineColorsTuple,
@@ -7,12 +8,15 @@ import {
 } from '@mantine/core';
 import type { ThemePaletteDto, ThemeSummaryDto } from '../api/types';
 
-const HEX_COLOR_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+const HEX_COLOR_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
 function expandHex(hex: string): string {
   const clean = hex.trim().replace('#', '');
   if (clean.length === 3) {
     return `#${clean[0]}${clean[0]}${clean[1]}${clean[1]}${clean[2]}${clean[2]}`;
+  }
+  if (clean.length === 8) {
+    return `#${clean.slice(0, 6)}`;
   }
   return `#${clean}`;
 }
@@ -62,6 +66,22 @@ export const ptbCssVariablesResolver: CSSVariablesResolver = () => ({
     '--mantine-color-default-hover': 'var(--ptb-table-hover)',
     '--mantine-color-default-color': 'var(--ptb-text-primary)',
     '--mantine-color-default-border': 'var(--ptb-lines-inputs)',
+    '--mantine-color-disabled': 'var(--ptb-action-disabled-bg)',
+    '--mantine-color-disabled-color': 'var(--ptb-action-disabled)',
+    '--mantine-color-ptbPrimary-filled': 'var(--ptb-primary)',
+    '--mantine-color-ptbPrimary-contrast': 'var(--ptb-primary-contrast)',
+    '--mantine-color-ptbSecondary-filled': 'var(--ptb-secondary)',
+    '--mantine-color-ptbSecondary-contrast': 'var(--ptb-secondary-contrast)',
+    '--mantine-color-ptbTertiary-filled': 'var(--ptb-tertiary)',
+    '--mantine-color-ptbTertiary-contrast': 'var(--ptb-tertiary-contrast)',
+    '--mantine-color-ptbInfo-filled': 'var(--ptb-info)',
+    '--mantine-color-ptbInfo-contrast': 'var(--ptb-info-contrast)',
+    '--mantine-color-ptbSuccess-filled': 'var(--ptb-success)',
+    '--mantine-color-ptbSuccess-contrast': 'var(--ptb-success-contrast)',
+    '--mantine-color-ptbWarning-filled': 'var(--ptb-warning)',
+    '--mantine-color-ptbWarning-contrast': 'var(--ptb-warning-contrast)',
+    '--mantine-color-ptbError-filled': 'var(--ptb-error)',
+    '--mantine-color-ptbError-contrast': 'var(--ptb-error-contrast)',
   },
   light: {},
   dark: {},
@@ -69,7 +89,7 @@ export const ptbCssVariablesResolver: CSSVariablesResolver = () => ({
 
 function toColorScale(color: string | null | undefined, fallbackHex: string): MantineColorsTuple {
   const candidate = color?.trim() ?? '';
-  const validHex = HEX_COLOR_RE.test(candidate) ? candidate : fallbackHex;
+  const validHex = HEX_COLOR_RE.test(candidate) ? expandHex(candidate) : fallbackHex;
   try {
     return generateColors(validHex) as unknown as MantineColorsTuple;
   } catch {
@@ -147,16 +167,33 @@ export function buildMantineTheme(theme: ThemeSummaryDto | null, isDarkMode: boo
 
   return createTheme({
     cursorType: 'pointer',
+    autoContrast: true,
+    luminanceThreshold: 0.179,
     fontFamily: 'Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    fontSizes: {
+      xs: '0.84rem',
+      sm: '0.92rem',
+      md: '1rem',
+      lg: '1.125rem',
+      xl: '1.25rem',
+    },
     headings: {
       fontFamily: 'Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
     },
     primaryColor: 'ptbPrimary',
     defaultRadius: 'sm',
+    components: {
+      Badge: Badge.extend({
+        defaultProps: {
+          tt: 'none',
+        },
+      }),
+    },
     colors: {
       dark: buildDarkSurfaceScale(theme?.darkPalette ?? null),
       ptbPrimary: toColorScale(palette?.primary, isDarkMode ? '#776BE7' : '#594AE2'),
       ptbSecondary: toColorScale(palette?.secondary, '#FF4081'),
+      ptbTertiary: toColorScale(palette?.tertiary, '#1EC8A5'),
       ptbInfo: toColorScale(palette?.info, isDarkMode ? '#3299FF' : '#2196F3'),
       ptbSuccess: toColorScale(palette?.success, isDarkMode ? '#0BBA83' : '#00C853'),
       ptbWarning: toColorScale(palette?.warning, isDarkMode ? '#FFA800' : '#FF9800'),

@@ -346,7 +346,7 @@ export function LiveGamesPage() {
   const fishingCooldown = Math.max(0, (snapshot?.fishingCooldown?.remainingSeconds ?? 0) - elapsedSeconds);
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <Group justify="space-between" align="center" wrap="wrap">
           <Group gap="xs">

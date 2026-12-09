@@ -24,6 +24,7 @@ public static class FireworksQueueDefaults
             foreach (var property in document.RootElement.EnumerateObject())
             {
                 if (property.Name.Equals("maxQueuedBursts", StringComparison.OrdinalIgnoreCase) &&
+                    property.Value.ValueKind == JsonValueKind.Number &&
                     property.Value.TryGetInt32(out var value))
                 {
                     return Math.Clamp(value, 1, MaximumQueuedBursts);
@@ -48,6 +49,7 @@ public static class FireworksQueueDefaults
                 foreach (var property in document.RootElement.EnumerateObject())
                 {
                     if (property.Name.Equals("minLaunchGapMs", StringComparison.OrdinalIgnoreCase) &&
+                        property.Value.ValueKind == JsonValueKind.Number &&
                         property.Value.TryGetInt32(out var value))
                     {
                         return Math.Clamp(value, 50, 3000);

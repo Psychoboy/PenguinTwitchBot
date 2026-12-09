@@ -100,7 +100,7 @@ export function GiveawayPage() {
 
   if (giveawayQuery.isLoading) {
     return (
-      <Container size="xl" py="sm">
+      <Container fluid py="sm">
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
           <Skeleton height={320} />
           <Skeleton height={320} />
@@ -133,7 +133,7 @@ export function GiveawayPage() {
   const maxEntries = viewer ? Math.min(viewer.maxAffordableEntries, 1_000_000) : 0;
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
           <Stack gap="md">

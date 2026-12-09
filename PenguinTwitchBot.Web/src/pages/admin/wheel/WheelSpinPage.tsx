@@ -127,7 +127,7 @@ function WheelSpinContent() {
 
   if (query.isLoading) {
     return (
-      <Container size="xl" py="md">
+      <Container fluid py="md">
         <Skeleton height={320} />
       </Container>
     );
@@ -135,7 +135,7 @@ function WheelSpinContent() {
 
   if (query.isError || !query.data) {
     return (
-      <Container size="xl" py="md">
+      <Container fluid py="md">
         <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load Wheel Spins">
           {query.error instanceof Error ? query.error.message : 'Unexpected error'}
         </Alert>
@@ -185,7 +185,7 @@ function WheelSpinContent() {
   };
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
           <Stack gap={2}>
@@ -279,6 +279,7 @@ function WheelSpinContent() {
                     <Table highlightOnHover striped verticalSpacing="xs" className="ptb-table">
                       <Table.Thead>
                         <Table.Tr>
+                          <Table.Th>ID</Table.Th>
                           <Table.Th>Name</Table.Th>
                           <Table.Th>Slices</Table.Th>
                           <Table.Th ta="right">Actions</Table.Th>
@@ -287,6 +288,9 @@ function WheelSpinContent() {
                       <Table.Tbody>
                         {data.wheels.map((w) => (
                           <Table.Tr key={w.id}>
+                            <Table.Td>
+                              <Text size="10px" ff="monospace" c="dimmed">{w.id}</Text>
+                            </Table.Td>
                             <Table.Td>
                               <Text size="xs" fw={600}>{w.name}</Text>
                               {w.winningMessage && <Text size="10px" c="dimmed">{w.winningMessage}</Text>}

@@ -79,7 +79,7 @@ describe('CP-3.1 Commands & Action Resources Pages', () => {
     const { unmount } = renderWithProviders(<DefaultCommandsPage />);
     await waitFor(() => {
       expect(screen.getByText('Default Commands')).toBeInTheDocument();
-      expect(screen.getByText('!quote')).toBeInTheDocument();
+      expect(screen.getAllByText('!quote').length).toBeGreaterThan(0);
     });
     unmount();
 

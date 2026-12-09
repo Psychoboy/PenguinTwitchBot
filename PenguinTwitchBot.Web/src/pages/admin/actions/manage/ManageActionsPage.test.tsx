@@ -5,12 +5,12 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ManageActionsPage } from './ManageActionsPage';
 
-function renderWithProviders(ui: React.ReactElement) {
+function renderWithProviders(ui: React.ReactElement, initialEntries: string[] = ['/actions/manage']) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <MantineProvider>
-        <MemoryRouter>{ui}</MemoryRouter>
+        <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
       </MantineProvider>
     </QueryClientProvider>
   );
@@ -75,7 +75,7 @@ describe('ManageActionsPage (CP-3.2 / 3.3 / 3.4)', () => {
       );
     });
 
-    renderWithProviders(<ManageActionsPage />);
+    renderWithProviders(<ManageActionsPage />, ['/actions/manage?actionId=a1']);
     await waitFor(() => {
       expect(screen.getByText('Manage Actions')).toBeInTheDocument();
       expect(screen.getAllByText('Welcome Chat').length).toBeGreaterThan(0);

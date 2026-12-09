@@ -7,6 +7,7 @@ import {
   Container,
   Grid,
   Group,
+  Modal,
   Skeleton,
   Stack,
   Table,
@@ -16,8 +17,8 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ArrowRight, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { AlertCircle, ArrowRight, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import {
   createAlias,
   deleteAlias,
@@ -40,6 +41,8 @@ function AliasesContent() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [aliasName, setAliasName] = useState('');
   const [commandName, setCommandName] = useState('');
+  const [search, setSearch] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState<AliasAdminDto | null>(null);
   const sessionSeqRef = useRef(0);
 
   const query = useQuery({ queryKey: ['admin-aliases'], queryFn: ({ signal }) => fetchAliasesAdmin(signal) });
@@ -65,13 +68,21 @@ function AliasesContent() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteAlias(id),
     onSuccess: () => {
+      setConfirmDelete(null);
       notifications.show({ title: 'Deleted', message: 'Alias removed.', color: 'ptbInfo' });
       invalidate();
     },
   });
 
-  if (query.isLoading) return <Container size="xl" py="md"><Skeleton height={240} /></Container>;
-  if (query.isError) return <Container size="xl" py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
+  const filteredAliases = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return (query.data ?? []).filter(
+      (a) => !term || a.aliasName.toLowerCase().includes(term) || a.commandName.toLowerCase().includes(term),
+    );
+  }, [query.data, search]);
+
+  if (query.isLoading) return <Container fluid py="md"><Skeleton height={240} /></Container>;
+  if (query.isError) return <Container fluid py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
 
   const aliases = query.data ?? [];
 
@@ -83,18 +94,21 @@ function AliasesContent() {
   };
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
-        <Group gap="xs">
-          <ArrowRight size={24} color="var(--ptb-primary)" />
-          <Title order={2}>Command Aliases</Title>
-          <Badge color="ptbInfo" variant="light">{aliases.length}</Badge>
+        <Group justify="space-between" wrap="wrap">
+          <Group gap="xs">
+            <ArrowRight size={24} color="var(--ptb-primary)" />
+            <Title order={2}>Command Aliases</Title>
+            <Badge color="ptbInfo" variant="light">{aliases.length}</Badge>
+          </Group>
+          <TextInput size="xs" placeholder="Search aliases..." leftSection={<Search size={14} />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} w={{ base: '100%', sm: 240 }} />
         </Group>
 
         <Grid gap="md">
           <Grid.Col span={{ base: 12, md: 7 }}>
             <Card withBorder className="ptb-surface" padding="md">
-              {aliases.length === 0 ? (
+              {filteredAliases.length === 0 ? (
                 <Text size="sm" c="dimmed">No aliases configured yet.</Text>
               ) : (
                 <Table highlightOnHover striped verticalSpacing="xs" className="ptb-table">
@@ -106,14 +120,14 @@ function AliasesContent() {
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
-                    {aliases.map((a) => (
+                    {filteredAliases.map((a) => (
                       <Table.Tr key={a.id}>
                         <Table.Td><Text size="xs" fw={600}>!{a.aliasName}</Text></Table.Td>
                         <Table.Td><Text size="xs">!{a.commandName}</Text></Table.Td>
                         <Table.Td ta="right">
                           <Group gap={4} justify="flex-end">
                             <ActionIcon size="sm" variant="subtle" onClick={() => startEdit(a)} aria-label={`Edit ${a.aliasName}`}><Pencil size={14} /></ActionIcon>
-                            <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => deleteMutation.mutate(a.id)} aria-label={`Delete ${a.aliasName}`}><Trash2 size={14} /></ActionIcon>
+                            <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => setConfirmDelete(a)} aria-label={`Delete ${a.aliasName}`}><Trash2 size={14} /></ActionIcon>
                           </Group>
                         </Table.Td>
                       </Table.Tr>
@@ -152,6 +166,16 @@ function AliasesContent() {
           </Grid.Col>
         </Grid>
       </Stack>
+
+      <Modal opened={Boolean(confirmDelete)} onClose={() => setConfirmDelete(null)} title="Delete Alias" centered>
+        <Stack gap="md">
+          <Text size="sm">Delete alias <strong>!{confirmDelete?.aliasName}</strong>?</Text>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setConfirmDelete(null)}>Cancel</Button>
+            <Button color="ptbError" loading={deleteMutation.isPending} onClick={() => confirmDelete && deleteMutation.mutate(confirmDelete.id)}>Delete</Button>
+          </Group>
+        </Stack>
+      </Modal>
     </Container>
   );
 }

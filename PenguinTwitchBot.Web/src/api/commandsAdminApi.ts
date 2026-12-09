@@ -7,23 +7,32 @@ export interface CommandPointTypeDto {
   name: string;
 }
 
-export interface DefaultCommandAdminDto {
+export interface BaseCommandAdminFields {
+  category: string;
+  description: string;
+  minimumRank: string;
+  specificRanks: string[];
+  specificUserOnly?: string | null;
+  specificUsersOnly: string[];
+  cost: number;
+  pointTypeId?: string | null;
+  userCooldown: number;
+  userCooldownMax: number;
+  globalCooldown: number;
+  globalCooldownMax: number;
+  disabled: boolean;
+  sayCooldown: boolean;
+  sayRankRequirement: boolean;
+  excludeFromUi: boolean;
+  sourceOnly: boolean;
+}
+
+export interface DefaultCommandAdminDto extends BaseCommandAdminFields {
   id: string;
   commandName: string;
   customCommandName: string;
   moduleName: string;
-  category: string;
-  description: string;
-  minimumRank: string;
-  cost: number;
-  pointTypeId?: string | null;
-  userCooldown: number;
-  globalCooldown: number;
-  disabled: boolean;
   disabledByFeature: boolean;
-  sayCooldown: boolean;
-  sayRankRequirement: boolean;
-  excludeFromUi: boolean;
 }
 
 export interface AliasAdminDto {
@@ -32,66 +41,42 @@ export interface AliasAdminDto {
   commandName: string;
 }
 
-export interface ExternalCommandAdminDto {
+export interface ExternalCommandAdminDto extends BaseCommandAdminFields {
   id: string;
   commandName: string;
-  category: string;
-  description: string;
-  minimumRank: string;
-  cost: number;
-  userCooldown: number;
-  globalCooldown: number;
-  disabled: boolean;
-  excludeFromUi: boolean;
 }
 
-export interface ActionCommandAdminDto {
+export interface ActionCommandAdminDto extends BaseCommandAdminFields {
   id: string;
   commandName: string;
-  category: string;
-  description: string;
-  minimumRank: string;
-  cost: number;
-  pointTypeId?: string | null;
-  userCooldown: number;
-  globalCooldown: number;
-  disabled: boolean;
-  excludeFromUi: boolean;
 }
 
-export interface KeywordAdminDto {
+export interface KeywordAdminDto extends BaseCommandAdminFields {
   id: string;
   commandName: string;
   response: string;
-  category: string;
-  description: string;
-  minimumRank: string;
-  userCooldown: number;
-  globalCooldown: number;
   isRegex: boolean;
   isCaseSensitive: boolean;
-  disabled: boolean;
 }
 
-export interface AudioCommandAdminDto {
+export interface AudioCommandAdminDto extends BaseCommandAdminFields {
   id: string;
   commandName: string;
   audioFile: string;
   previewUrl?: string | null;
-  category: string;
-  description: string;
-  minimumRank: string;
-  cost: number;
-  pointTypeId?: string | null;
-  userCooldown: number;
-  globalCooldown: number;
-  disabled: boolean;
 }
 
 export interface AudioCommandsAdminStateDto {
   commands: AudioCommandAdminDto[];
   availableAudioFiles: string[];
   pointTypes: CommandPointTypeDto[];
+  audioFilePreviewUrls?: Record<string, string>;
+}
+
+export interface AudioUploadResultDto {
+  baseName: string;
+  fileName: string;
+  previewUrl?: string | null;
 }
 
 export interface ActiveCooldownDto {
@@ -116,6 +101,14 @@ export interface TimerGroupAdminDto {
   nextRunUtc: string;
 }
 
+export interface TimerGroupActionDto {
+  id: string;
+  name: string;
+  group?: string | null;
+  enabled: boolean;
+  subActionCount: number;
+}
+
 export interface CounterAdminDto {
   id: string;
   counterName: string;
@@ -125,6 +118,10 @@ export interface CounterAdminDto {
   step: number;
   min?: number | null;
   max?: number | null;
+  incrementRank?: string;
+  decrementRank?: string;
+  resetRank?: string;
+  setRank?: string;
 }
 
 export interface GlobalVariableDto {
@@ -154,6 +151,48 @@ export interface ActionHistoryLogDto {
   enqueuedAtUtc: string;
   startedAtUtc?: string | null;
   completedAtUtc?: string | null;
+  durationMs?: number | null;
+  subActionCount?: number;
+  variablesBeforeCount?: number;
+  variablesAfterCount?: number;
+  parentActionLogId?: string | null;
+  childActionCount?: number;
+}
+
+export interface SubActionExecutionLogDto {
+  subActionType: string;
+  description?: string | null;
+  startedAtUtc: string;
+  completedAtUtc?: string | null;
+  isSuccess: boolean;
+  errorMessage?: string | null;
+  messages: string[];
+  depth: number;
+  childActionLogId?: string | null;
+  durationMs?: number | null;
+  childActionName?: string | null;
+  childActionState?: string | null;
+}
+
+export interface ActionHistoryDetailDto {
+  id: string;
+  actionId?: string | null;
+  actionName: string;
+  queueName: string;
+  state: string;
+  errorMessage?: string | null;
+  enqueuedAtUtc: string;
+  startedAtUtc?: string | null;
+  completedAtUtc?: string | null;
+  waitTimeMs?: number | null;
+  executionTimeMs?: number | null;
+  totalTimeMs?: number | null;
+  parentActionLogId?: string | null;
+  parentActionName?: string | null;
+  childActionLogIds: string[];
+  variablesBefore: Record<string, string>;
+  variablesAfter?: Record<string, string> | null;
+  subActionLogs: SubActionExecutionLogDto[];
 }
 
 export interface ActionHistoryResponseDto {
@@ -205,6 +244,17 @@ export const createActionCommand = (payload: Omit<ActionCommandAdminDto, 'id'>) 
 export const updateActionCommand = (id: string, payload: Omit<ActionCommandAdminDto, 'id'>) =>
   apiFetch<void>(`/api/v1/admin/commands/action-commands/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) });
 
+export interface LinkedCommandActionDto {
+  id: string;
+  name: string;
+  group?: string | null;
+  enabled: boolean;
+  subActionCount: number;
+}
+
+export const fetchActionCommandLinkedActions = (id: string, signal?: AbortSignal) =>
+  apiFetch<LinkedCommandActionDto[]>(`/api/v1/admin/commands/action-commands/${encodeURIComponent(id)}/actions`, { signal });
+
 export const deleteActionCommand = (id: string) =>
   apiFetch<void>(`/api/v1/admin/commands/action-commands/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
@@ -220,6 +270,9 @@ export const updateKeyword = (id: string, payload: Omit<KeywordAdminDto, 'id'>) 
 export const deleteKeyword = (id: string) =>
   apiFetch<void>(`/api/v1/admin/commands/keywords/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
+export const fetchKeywordLinkedActions = (id: string, signal?: AbortSignal) =>
+  apiFetch<LinkedCommandActionDto[]>(`/api/v1/admin/commands/keywords/${encodeURIComponent(id)}/actions`, { signal });
+
 export const fetchAudioCommandsAdmin = (signal?: AbortSignal) =>
   apiFetch<AudioCommandsAdminStateDto>('/api/v1/admin/commands/audio-commands', { signal });
 
@@ -231,6 +284,15 @@ export const updateAudioCommand = (id: string, payload: Omit<AudioCommandAdminDt
 
 export const deleteAudioCommand = (id: string) =>
   apiFetch<void>(`/api/v1/admin/commands/audio-commands/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+export const uploadAudioCommandFile = (file: File) => {
+  const form = new FormData();
+  form.append('file', file);
+  return apiFetch<AudioUploadResultDto>('/api/v1/admin/commands/audio-commands/upload', {
+    method: 'POST',
+    body: form,
+  });
+};
 
 export const fetchActiveCooldowns = (signal?: AbortSignal) =>
   apiFetch<ActiveCooldownDto[]>('/api/v1/admin/commands/cooldowns', { signal });
@@ -247,6 +309,15 @@ export const createTimerGroup = (payload: Omit<TimerGroupAdminDto, 'id' | 'lastR
 
 export const updateTimerGroup = (id: string, payload: Omit<TimerGroupAdminDto, 'id' | 'lastRunUtc' | 'nextRunUtc'>) =>
   apiFetch<void>(`/api/v1/admin/action-resources/timers/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) });
+
+export const fetchTimerGroupActions = (id: string, signal?: AbortSignal) =>
+  apiFetch<TimerGroupActionDto[]>(`/api/v1/admin/action-resources/timers/${encodeURIComponent(id)}/actions`, { signal });
+
+export const addActionToTimerGroup = (id: string, actionId: string) =>
+  apiFetch<void>(`/api/v1/admin/action-resources/timers/${encodeURIComponent(id)}/actions/${encodeURIComponent(actionId)}`, { method: 'POST' });
+
+export const removeActionFromTimerGroup = (id: string, actionId: string) =>
+  apiFetch<void>(`/api/v1/admin/action-resources/timers/${encodeURIComponent(id)}/actions/${encodeURIComponent(actionId)}`, { method: 'DELETE' });
 
 export const runTimerGroup = (id: string) =>
   apiFetch<void>(`/api/v1/admin/action-resources/timers/${encodeURIComponent(id)}/run`, { method: 'POST' });
@@ -301,6 +372,9 @@ export const deleteQueue = (name: string) =>
 
 export const fetchActionHistory = (limit = 200, signal?: AbortSignal) =>
   apiFetch<ActionHistoryResponseDto>(`/api/v1/admin/action-resources/history?limit=${limit}`, { signal });
+
+export const fetchActionHistoryDetail = (id: string, signal?: AbortSignal) =>
+  apiFetch<ActionHistoryDetailDto>(`/api/v1/admin/action-resources/history/${encodeURIComponent(id)}`, { signal });
 
 export const clearActionHistory = () =>
   apiFetch<void>('/api/v1/admin/action-resources/history', { method: 'DELETE' });

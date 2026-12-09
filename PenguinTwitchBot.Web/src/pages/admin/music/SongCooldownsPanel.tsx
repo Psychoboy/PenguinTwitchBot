@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   Group,
+  Modal,
   NumberInput,
   SimpleGrid,
   Skeleton,
@@ -51,6 +52,7 @@ export function SongCooldownsPanel() {
   const [title, setTitle] = useState('');
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [search, setSearch] = useState('');
+  const [confirmClearAllOpen, setConfirmClearAllOpen] = useState(false);
 
   const query = useQuery({
     queryKey: ['music-cooldowns'],
@@ -117,6 +119,7 @@ export function SongCooldownsPanel() {
   const clearAllMutation = useMutation({
     mutationFn: clearAllSongCooldowns,
     onSuccess: () => {
+      setConfirmClearAllOpen(false);
       notifications.show({ title: 'Cooldowns Cleared', message: 'Cleared all active song cooldowns.', color: 'ptbSuccess' });
       void queryClient.invalidateQueries({ queryKey: ['music-cooldowns'] });
     },
@@ -133,7 +136,11 @@ export function SongCooldownsPanel() {
     const term = search.trim().toLowerCase();
     return (query.data?.activeCooldowns ?? []).filter((c) => {
       if (!term) return true;
-      return c.title.toLowerCase().includes(term) || c.songId.toLowerCase().includes(term);
+      return (
+        c.title.toLowerCase().includes(term) ||
+        c.songId.toLowerCase().includes(term) ||
+        (c.addedBy ?? '').toLowerCase().includes(term)
+      );
     });
   }, [query.data?.activeCooldowns, search]);
 
@@ -274,7 +281,7 @@ export function SongCooldownsPanel() {
                 color="ptbError"
                 disabled={(query.data?.activeCooldowns.length ?? 0) === 0}
                 loading={clearAllMutation.isPending}
-                onClick={() => clearAllMutation.mutate()}
+                onClick={() => setConfirmClearAllOpen(true)}
               >
                 Clear All
               </Button>
@@ -335,6 +342,16 @@ export function SongCooldownsPanel() {
           )}
         </Stack>
       </Card>
+
+      <Modal opened={confirmClearAllOpen} onClose={() => setConfirmClearAllOpen(false)} title="Clear All Song Cooldowns" centered>
+        <Stack gap="md">
+          <Text size="sm">Are you sure you want to clear all active song cooldowns?</Text>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setConfirmClearAllOpen(false)}>Cancel</Button>
+            <Button color="ptbError" loading={clearAllMutation.isPending} onClick={() => clearAllMutation.mutate()}>Clear All</Button>
+          </Group>
+        </Stack>
+      </Modal>
     </Stack>
   );
 }

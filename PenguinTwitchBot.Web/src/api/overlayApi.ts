@@ -13,6 +13,7 @@ export interface OverlayWidgetEditorDto {
   id: string;
   widgetType: string;
   isEnabled: boolean;
+  isLocked?: boolean;
   x: number;
   y: number;
   width: number;
@@ -116,6 +117,7 @@ export function saveOverlayLayout(
       id?: string | null;
       widgetType: string;
       isEnabled: boolean;
+      isLocked?: boolean;
       x: number;
       y: number;
       width: number;

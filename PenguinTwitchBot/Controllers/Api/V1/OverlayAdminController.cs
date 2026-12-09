@@ -29,7 +29,8 @@ public sealed record OverlayWidgetEditorDto(
     int Width,
     int Height,
     int ZIndex,
-    string? CustomSettings);
+    string? CustomSettings,
+    bool IsLocked = false);
 
 public sealed record OverlayLayoutDetailDto(
     Guid Id,
@@ -66,7 +67,8 @@ public sealed record SaveOverlayWidgetDto(
     int Width,
     int Height,
     int ZIndex,
-    string? CustomSettings);
+    string? CustomSettings,
+    bool IsLocked = false);
 
 public sealed record SaveOverlayLayoutRequest(
     string Name,
@@ -211,6 +213,7 @@ public sealed class OverlayAdminController(
 
             entity.WidgetType = w.WidgetType;
             entity.IsEnabled = w.IsEnabled;
+            entity.IsLocked = w.IsLocked;
             entity.X = w.X;
             entity.Y = w.Y;
             entity.Width = Math.Max(20, w.Width);
@@ -261,6 +264,7 @@ public sealed class OverlayAdminController(
                 Id = Guid.CreateVersion7(),
                 WidgetType = w.WidgetType,
                 IsEnabled = w.IsEnabled,
+                IsLocked = w.IsLocked,
                 X = w.X,
                 Y = w.Y,
                 Width = w.Width,
@@ -357,6 +361,7 @@ public sealed class OverlayAdminController(
                     w.Width,
                     w.Height,
                     w.ZIndex,
-                    w.CustomSettings))
+                    w.CustomSettings,
+                    w.IsLocked))
                 .ToList());
 }

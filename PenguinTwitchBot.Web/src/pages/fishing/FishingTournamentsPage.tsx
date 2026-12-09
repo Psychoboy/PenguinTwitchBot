@@ -216,7 +216,7 @@ export function FishingTournamentsPage() {
   };
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <FishingNavBar
           activeTab="tournaments"

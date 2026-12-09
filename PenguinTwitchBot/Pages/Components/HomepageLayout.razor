@@ -407,6 +407,10 @@ else
             {
                 // The circuit is already gone, so there is nothing to clean up.
             }
+            catch (TaskCanceledException)
+            {
+                // Circuit teardown canceled the JS interop call before it completed.
+            }
         }
     }
 }

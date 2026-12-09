@@ -13,7 +13,7 @@ export function AdminAccessGuard({ role = 'editor', children }: AdminAccessGuard
 
   if (isLoading) {
     return (
-      <Container size="xl" py="md">
+      <Container fluid py="md">
         <Skeleton height={280} />
       </Container>
     );

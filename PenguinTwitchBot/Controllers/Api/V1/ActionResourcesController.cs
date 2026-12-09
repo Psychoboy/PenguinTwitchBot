@@ -23,6 +23,13 @@ public sealed record TimerGroupAdminDto(
     DateTime LastRunUtc,
     DateTime NextRunUtc);
 
+public sealed record TimerGroupActionDto(
+    Guid Id,
+    string Name,
+    string? Group,
+    bool Enabled,
+    int SubActionCount);
+
 public sealed record SaveTimerGroupRequest(
     string Name,
     bool Active,
@@ -41,7 +48,11 @@ public sealed record CounterAdminDto(
     int InitialValue,
     int Step,
     int? Min,
-    int? Max);
+    int? Max,
+    string IncrementRank = "Moderator",
+    string DecrementRank = "Moderator",
+    string ResetRank = "Moderator",
+    string SetRank = "Moderator");
 
 public sealed record SaveCounterRequest(
     string CounterName,
@@ -50,7 +61,11 @@ public sealed record SaveCounterRequest(
     int InitialValue,
     int Step,
     int? Min,
-    int? Max);
+    int? Max,
+    string? IncrementRank = null,
+    string? DecrementRank = null,
+    string? ResetRank = null,
+    string? SetRank = null);
 
 public sealed record AdjustCounterRequest(int Delta);
 
@@ -82,7 +97,47 @@ public sealed record ActionHistoryLogDto(
     string? ErrorMessage,
     DateTime EnqueuedAtUtc,
     DateTime? StartedAtUtc,
-    DateTime? CompletedAtUtc);
+    DateTime? CompletedAtUtc,
+    double? DurationMs = null,
+    int SubActionCount = 0,
+    int VariablesBeforeCount = 0,
+    int VariablesAfterCount = 0,
+    Guid? ParentActionLogId = null,
+    int ChildActionCount = 0);
+
+public sealed record SubActionExecutionLogDto(
+    string SubActionType,
+    string? Description,
+    DateTime StartedAtUtc,
+    DateTime? CompletedAtUtc,
+    bool IsSuccess,
+    string? ErrorMessage,
+    IReadOnlyList<string> Messages,
+    int Depth,
+    Guid? ChildActionLogId,
+    double? DurationMs,
+    string? ChildActionName = null,
+    string? ChildActionState = null);
+
+public sealed record ActionHistoryDetailDto(
+    Guid Id,
+    Guid? ActionId,
+    string ActionName,
+    string QueueName,
+    string State,
+    string? ErrorMessage,
+    DateTime EnqueuedAtUtc,
+    DateTime? StartedAtUtc,
+    DateTime? CompletedAtUtc,
+    double? WaitTimeMs,
+    double? ExecutionTimeMs,
+    double? TotalTimeMs,
+    Guid? ParentActionLogId,
+    IReadOnlyList<Guid> ChildActionLogIds,
+    IReadOnlyDictionary<string, string> VariablesBefore,
+    IReadOnlyDictionary<string, string>? VariablesAfter,
+    IReadOnlyList<SubActionExecutionLogDto> SubActionLogs,
+    string? ParentActionName = null);
 
 public sealed record ActionHistoryResponseDto(
     int TotalCount,
@@ -174,6 +229,36 @@ public sealed class ActionResourcesController(
         return NoContent();
     }
 
+    [HttpGet("timers/{id:guid}/actions")]
+    public async Task<ActionResult<IReadOnlyList<TimerGroupActionDto>>> GetTimerActions(Guid id)
+    {
+        var existing = await autoTimers.GetTimerGroupAsync(id);
+        if (existing == null) return NotFound();
+        var actions = await autoTimers.GetActionsForTimerGroup(id);
+        return Ok(actions
+            .OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(a => new TimerGroupActionDto(a.Id, a.Name, a.Group, a.Enabled, a.SubActions?.Count ?? 0))
+            .ToList());
+    }
+
+    [HttpPost("timers/{id:guid}/actions/{actionId:guid}")]
+    public async Task<IActionResult> AddActionToTimer(Guid id, Guid actionId)
+    {
+        var existing = await autoTimers.GetTimerGroupAsync(id);
+        if (existing == null) return NotFound();
+        await autoTimers.AddActionToTimerGroup(id, actionId);
+        return NoContent();
+    }
+
+    [HttpDelete("timers/{id:guid}/actions/{actionId:guid}")]
+    public async Task<IActionResult> RemoveActionFromTimer(Guid id, Guid actionId)
+    {
+        var existing = await autoTimers.GetTimerGroupAsync(id);
+        if (existing == null) return NotFound();
+        await autoTimers.RemoveActionFromTimerGroup(id, actionId);
+        return NoContent();
+    }
+
     [HttpDelete("timers/{id:guid}")]
     public async Task<IActionResult> DeleteTimer(Guid id)
     {
@@ -189,7 +274,7 @@ public sealed class ActionResourcesController(
     {
         var list = await counterService.GetAllCountersAsync();
         return Ok(list.OrderBy(c => c.CounterName, StringComparer.OrdinalIgnoreCase)
-            .Select(c => new CounterAdminDto(c.Id, c.CounterName, c.DisplayName, c.Amount, c.InitialValue, c.Step, c.Min, c.Max))
+            .Select(ToCounterDto)
             .ToList());
     }
 
@@ -201,7 +286,7 @@ public sealed class ActionResourcesController(
             return Problem(title: "Name required", detail: "Counter name is required.", statusCode: StatusCodes.Status400BadRequest);
         }
 
-        var created = await counterService.CreateCounterAsync(new Counter
+        var entity = new Counter
         {
             CounterName = request.CounterName.Trim(),
             DisplayName = request.DisplayName?.Trim(),
@@ -210,11 +295,11 @@ public sealed class ActionResourcesController(
             Step = Math.Max(1, request.Step),
             Min = request.Min,
             Max = request.Max
-        });
+        };
+        ApplyCounterRanks(entity, request);
+        var created = await counterService.CreateCounterAsync(entity);
 
-        return StatusCode(StatusCodes.Status201Created, new CounterAdminDto(
-            created.Id, created.CounterName, created.DisplayName, created.Amount,
-            created.InitialValue, created.Step, created.Min, created.Max));
+        return StatusCode(StatusCodes.Status201Created, ToCounterDto(created));
     }
 
     [HttpPut("counters/{id:guid}")]
@@ -230,6 +315,7 @@ public sealed class ActionResourcesController(
         existing.Step = Math.Max(1, request.Step);
         existing.Min = request.Min;
         existing.Max = request.Max;
+        ApplyCounterRanks(existing, request);
 
         await counterService.UpdateCounterAsync(existing);
         return NoContent();
@@ -246,7 +332,19 @@ public sealed class ActionResourcesController(
         if (existing.Max.HasValue) nextVal = Math.Min(existing.Max.Value, nextVal);
         existing.Amount = nextVal;
         await counterService.UpdateCounterAsync(existing);
-        return Ok(new CounterAdminDto(existing.Id, existing.CounterName, existing.DisplayName, existing.Amount, existing.InitialValue, existing.Step, existing.Min, existing.Max));
+        return Ok(ToCounterDto(existing));
+    }
+
+    private static CounterAdminDto ToCounterDto(Counter c) => new(
+        c.Id, c.CounterName, c.DisplayName, c.Amount, c.InitialValue, c.Step, c.Min, c.Max,
+        c.IncrementRank.ToString(), c.DecrementRank.ToString(), c.ResetRank.ToString(), c.SetRank.ToString());
+
+    private static void ApplyCounterRanks(Counter target, SaveCounterRequest request)
+    {
+        if (Enum.TryParse<Rank>(request.IncrementRank, true, out var inc)) target.IncrementRank = inc;
+        if (Enum.TryParse<Rank>(request.DecrementRank, true, out var dec)) target.DecrementRank = dec;
+        if (Enum.TryParse<Rank>(request.ResetRank, true, out var rst)) target.ResetRank = rst;
+        if (Enum.TryParse<Rank>(request.SetRank, true, out var set)) target.SetRank = set;
     }
 
     [HttpDelete("counters/{id:guid}")]
@@ -317,16 +415,37 @@ public sealed class ActionResourcesController(
     {
         var queues = await queueManager.GetAllQueuesAsync();
         var stats = await queueManager.GetAllQueueStatisticsAsync();
-        var statsByName = stats.ToDictionary(s => s.QueueName, StringComparer.OrdinalIgnoreCase);
+        var queuesByName = queues.ToDictionary(q => q.Name, StringComparer.OrdinalIgnoreCase);
 
-        return Ok(queues.OrderBy(q => q.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(q =>
+        var items = new List<QueueAdminDto>();
+        foreach (var st in stats)
+        {
+            queuesByName.TryGetValue(st.QueueName, out var cfg);
+            items.Add(new QueueAdminDto(
+                cfg?.Id ?? Guid.Empty,
+                st.QueueName,
+                st.IsBlocking,
+                st.IsEnabled,
+                st.MaxConcurrentActions,
+                st.PendingActions,
+                st.CurrentlyExecuting,
+                st.CompletedActions));
+        }
+
+        // Also include any DB-configured queue not yet present in live stats
+        var seenNames = new HashSet<string>(items.Select(i => i.Name), StringComparer.OrdinalIgnoreCase);
+        foreach (var q in queues)
+        {
+            if (seenNames.Add(q.Name))
             {
-                statsByName.TryGetValue(q.Name, out var st);
-                return new QueueAdminDto(
-                    q.Id, q.Name, q.IsBlocking, q.Enabled, q.MaxConcurrentActions,
-                    st?.PendingActions ?? 0, st?.CurrentlyExecuting ?? 0, st?.CompletedActions ?? 0);
-            })
+                items.Add(new QueueAdminDto(
+                    q.Id, q.Name, q.IsBlocking, q.Enabled, q.MaxConcurrentActions, 0, 0, 0));
+            }
+        }
+
+        return Ok(items
+            .OrderBy(i => i.Name.Equals("Default", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
             .ToList());
     }
 
@@ -384,7 +503,7 @@ public sealed class ActionResourcesController(
         var logger = queueManager.ExecutionLogger;
         var total = logger.GetLogCount();
         var max = logger.MaxLogCount();
-        var items = logger.GetRecentLogs(Math.Clamp(limit, 1, 500))
+        var items = logger.GetRecentLogs(Math.Clamp(limit, 1, 1000))
             .Select(l => new ActionHistoryLogDto(
                 l.Id,
                 l.ActionId,
@@ -394,10 +513,65 @@ public sealed class ActionResourcesController(
                 l.ErrorMessage,
                 DateTime.SpecifyKind(l.EnqueuedAt, DateTimeKind.Utc),
                 l.StartedAt.HasValue ? DateTime.SpecifyKind(l.StartedAt.Value, DateTimeKind.Utc) : null,
-                l.CompletedAt.HasValue ? DateTime.SpecifyKind(l.CompletedAt.Value, DateTimeKind.Utc) : null))
+                l.CompletedAt.HasValue ? DateTime.SpecifyKind(l.CompletedAt.Value, DateTimeKind.Utc) : null,
+                l.TotalTime?.TotalMilliseconds ?? l.ExecutionDuration?.TotalMilliseconds,
+                l.SubActionLogs?.Count ?? 0,
+                l.VariablesBefore?.Count ?? 0,
+                l.VariablesAfter?.Count ?? 0,
+                l.ParentActionLogId,
+                l.ChildActionLogIds?.Count ?? 0))
             .ToList();
 
         return Ok(new ActionHistoryResponseDto(total, max, items));
+    }
+
+    [HttpGet("history/{id:guid}")]
+    public ActionResult<ActionHistoryDetailDto> GetHistoryDetail(Guid id)
+    {
+        var logger = queueManager.ExecutionLogger;
+        var log = logger.GetLogById(id);
+        if (log == null) return NotFound();
+
+        var parentLog = log.ParentActionLogId.HasValue
+            ? logger.GetLogById(log.ParentActionLogId.Value)
+            : null;
+        var subActionSnapshot = logger.GetSubActionLogsSnapshot(log.Id);
+
+        return Ok(new ActionHistoryDetailDto(
+            log.Id,
+            log.ActionId,
+            log.ActionName,
+            log.QueueName,
+            log.State.ToString(),
+            log.ErrorMessage,
+            DateTime.SpecifyKind(log.EnqueuedAt, DateTimeKind.Utc),
+            log.StartedAt.HasValue ? DateTime.SpecifyKind(log.StartedAt.Value, DateTimeKind.Utc) : null,
+            log.CompletedAt.HasValue ? DateTime.SpecifyKind(log.CompletedAt.Value, DateTimeKind.Utc) : null,
+            log.WaitTime?.TotalMilliseconds,
+            log.ExecutionDuration?.TotalMilliseconds,
+            log.TotalTime?.TotalMilliseconds,
+            log.ParentActionLogId,
+            log.ChildActionLogIds?.ToList() ?? [],
+            log.VariablesBefore ?? new Dictionary<string, string>(),
+            log.VariablesAfter,
+            subActionSnapshot.Select(s =>
+            {
+                var childLog = s.ChildActionLogId.HasValue ? logger.GetLogById(s.ChildActionLogId.Value) : null;
+                return new SubActionExecutionLogDto(
+                    s.SubActionType,
+                    s.Description,
+                    DateTime.SpecifyKind(s.StartedAt, DateTimeKind.Utc),
+                    s.CompletedAt.HasValue ? DateTime.SpecifyKind(s.CompletedAt.Value, DateTimeKind.Utc) : null,
+                    s.IsSuccess,
+                    s.ErrorMessage,
+                    s.Messages?.ToList() ?? [],
+                    s.Depth,
+                    s.ChildActionLogId,
+                    s.Duration?.TotalMilliseconds,
+                    childLog?.ActionName,
+                    childLog?.State.ToString());
+            }).ToList(),
+            parentLog?.ActionName));
     }
 
     [HttpDelete("history")]

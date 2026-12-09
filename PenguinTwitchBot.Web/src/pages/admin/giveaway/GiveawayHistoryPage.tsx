@@ -13,10 +13,11 @@ import {
   TextInput,
   Title,
   Tooltip,
+  UnstyledButton,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Eye, EyeOff, History, Pencil, Search } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, Eye, EyeOff, History, Pencil, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   fetchGiveawayWinnersAdmin,
@@ -37,6 +38,8 @@ function GiveawayHistoryContent() {
   const queryClient = useQueryClient();
   const [revealSensitive, setRevealSensitive] = useState(false);
   const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState<'username' | 'prize' | 'winningDateUtc' | 'prizeTier' | 'email' | 'claimedBy'>('winningDateUtc');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [editing, setEditing] = useState<GiveawayWinnerAdminDto | null>(null);
   const [editPrize, setEditPrize] = useState('');
   const [editTier, setEditTier] = useState('');
@@ -66,13 +69,28 @@ function GiveawayHistoryContent() {
     },
   });
 
+  const toggleSort = (col: typeof sortBy) => {
+    if (sortBy === col) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else {
+      setSortBy(col);
+      setSortDir(col === 'winningDateUtc' ? 'desc' : 'asc');
+    }
+  };
+
   const winners = query.data;
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return (winners ?? []).filter(
+    const list = (winners ?? []).filter(
       (w) => !term || w.username.toLowerCase().includes(term) || w.prize.toLowerCase().includes(term)
     );
-  }, [winners, search]);
+    const dir = sortDir === 'asc' ? 1 : -1;
+    return [...list].sort((a, b) => {
+      if (sortBy === 'winningDateUtc') {
+        return (new Date(a.winningDateUtc).getTime() - new Date(b.winningDateUtc).getTime()) * dir;
+      }
+      return (a[sortBy] ?? '').localeCompare(b[sortBy] ?? '', undefined, { sensitivity: 'base' }) * dir;
+    });
+  }, [winners, search, sortBy, sortDir]);
 
   const openEdit = (w: GiveawayWinnerAdminDto) => {
     setEditing(w);
@@ -84,7 +102,7 @@ function GiveawayHistoryContent() {
 
   if (query.isLoading) {
     return (
-      <Container size="xl" py="md">
+      <Container fluid py="md">
         <Skeleton height={280} />
       </Container>
     );
@@ -92,7 +110,7 @@ function GiveawayHistoryContent() {
 
   if (query.isError) {
     return (
-      <Container size="xl" py="md">
+      <Container fluid py="md">
         <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load giveaway history">
           {query.error instanceof Error ? query.error.message : 'Unexpected error'}
         </Alert>
@@ -101,7 +119,7 @@ function GiveawayHistoryContent() {
   }
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm">
           <Stack gap={2}>
@@ -140,12 +158,32 @@ function GiveawayHistoryContent() {
               <Table highlightOnHover striped verticalSpacing="xs" className="ptb-table">
                 <Table.Thead>
                   <Table.Tr>
-                    <Table.Th>Name</Table.Th>
-                    <Table.Th>Prize</Table.Th>
-                    <Table.Th>Date</Table.Th>
-                    <Table.Th>Tier</Table.Th>
-                    <Table.Th>Email</Table.Th>
-                    <Table.Th>Claimed By</Table.Th>
+                    {(
+                      [
+                        ['username', 'Name'],
+                        ['prize', 'Prize'],
+                        ['winningDateUtc', 'Date'],
+                        ['prizeTier', 'Tier'],
+                        ['email', 'Email'],
+                        ['claimedBy', 'Claimed By'],
+                      ] as const
+                    ).map(([col, label]) => (
+                      <Table.Th key={col}>
+                        <Group gap={4} wrap="nowrap">
+                          <UnstyledButton onClick={() => toggleSort(col)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: 'inherit' }}>
+                            <span>{label}</span>
+                            {sortBy === col && (sortDir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
+                          </UnstyledButton>
+                          {(col === 'email' || col === 'claimedBy') && (
+                            <Tooltip label={revealSensitive ? 'Hide contact info' : 'Show contact info'}>
+                              <ActionIcon size="xs" variant="subtle" onClick={() => setRevealSensitive((v) => !v)} aria-label={`Toggle ${label} visibility`}>
+                                {revealSensitive ? <Eye size={13} /> : <EyeOff size={13} />}
+                              </ActionIcon>
+                            </Tooltip>
+                          )}
+                        </Group>
+                      </Table.Th>
+                    ))}
                     <Table.Th ta="right">Actions</Table.Th>
                   </Table.Tr>
                 </Table.Thead>

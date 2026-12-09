@@ -2,9 +2,12 @@ import {
   ActionIcon,
   Alert,
   Badge,
+  Box,
   Button,
   Card,
   Container,
+  Divider,
+  Grid,
   Group,
   Modal,
   NumberInput,
@@ -29,22 +32,24 @@ import {
   Eye,
   EyeOff,
   Film,
-  Flag,
   Pause,
   Play,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
   Square,
+  Star,
   Trash2,
   Upload,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   addManualCreditEvent,
   cloneCreditProfile,
   cloneCreditTheme,
   controlCreditsRoll,
+  createCreditProfile,
   createCreditsCheckpoint,
   deleteCreditEvent,
   deleteCreditProfile,
@@ -59,6 +64,27 @@ import {
   setCreditEventHidden,
 } from '../../../api/overlayApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { CreditsProfileEditor } from './credits/CreditsProfileEditor';
+import { CreditsThemeEditor } from './credits/CreditsThemeEditor';
+import {
+  DEFAULT_PROFILE_CONFIG,
+  normalizeProfileConfig,
+  normalizeThemeConfig,
+  type CreditsProfileConfig,
+  type CreditsThemeConfig,
+} from './credits/creditsTypes';
+
+const MANUAL_EVENT_TYPES = [
+  'Manual',
+  'Subscribe',
+  'Resubscribe',
+  'SubGift',
+  'Cheer',
+  'IncomingRaid',
+  'Follow',
+  'ChannelPointRedeem',
+  'CharityDonation',
+];
 
 export function CreditsPage() {
   return (
@@ -72,94 +98,272 @@ function CreditsContent() {
   const queryClient = useQueryClient();
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
   const [selectedThemeId, setSelectedThemeId] = useState<string | null>(null);
-  const [profileJsonDraft, setProfileJsonDraft] = useState<{ id: string; rev: number; value: string } | null>(null);
-  const [themeJsonDraft, setThemeJsonDraft] = useState<{ id: string; rev: number; value: string } | null>(null);
-  const [retentionDraft, setRetentionDraft] = useState<number | null>(null);
-  const [eventHours, setEventHours] = useState(24);
+  const [profileConfigDraft, setProfileConfigDraft] = useState<{ id: string; rev: number; config: CreditsProfileConfig } | null>(null);
+  const [themeConfigDraft, setThemeConfigDraft] = useState<{ id: string; rev: number; config: CreditsThemeConfig } | null>(null);
+  const [previewSampleMode, setPreviewSampleMode] = useState<'fake' | 'db' | 'off'>('fake');
+  const [previewSpeed, setPreviewSpeed] = useState<number>(1);
+  const [previewNonce, setPreviewNonce] = useState(0);
+  const [profileNameDraft, setProfileNameDraft] = useState<{ id: string; name: string } | null>(null);
+  const [newProfileOpen, setNewProfileOpen] = useState(false);
+  const [newProfileName, setNewProfileName] = useState('');
+  const [newThemeOpen, setNewThemeOpen] = useState(false);
+  const [newThemeName, setNewThemeName] = useState('');
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualEventType, setManualEventType] = useState('Manual');
   const [manualUser, setManualUser] = useState('');
+  const [manualDisplayName, setManualDisplayName] = useState('');
   const [manualDetail, setManualDetail] = useState('');
-  const [manualAmount, setManualAmount] = useState(0);
-  const [importOpen, setImportOpen] = useState(false);
-  const [importJson, setImportJson] = useState('');
+  const [manualAmount, setManualAmount] = useState<number>(1);
+  const [hoursBack, setHoursBack] = useState('24');
+  const [eventTypeFilter, setEventTypeFilter] = useState<string | null>(null);
+  const [retentionDraft, setRetentionDraft] = useState<number | null>(null);
+  const [importProfileOpen, setImportProfileOpen] = useState(false);
+  const [importProfileJson, setImportProfileJson] = useState('');
 
   const stateQuery = useQuery({
-    queryKey: ['credits-admin-state'],
+    queryKey: ['admin-credits-state'],
     queryFn: ({ signal }) => fetchCreditsAdminState(signal),
   });
 
   const eventsQuery = useQuery({
-    queryKey: ['credits-admin-events', eventHours],
-    queryFn: ({ signal }) => fetchCreditEvents(eventHours, signal),
+    queryKey: ['admin-credits-events', hoursBack],
+    queryFn: ({ signal }) => fetchCreditEvents(Number(hoursBack) || 24, signal),
   });
 
-  const invalidateState = () => void queryClient.invalidateQueries({ queryKey: ['credits-admin-state'] });
-  const invalidateEvents = () => void queryClient.invalidateQueries({ queryKey: ['credits-admin-events'] });
+  const invalidateState = () => void queryClient.invalidateQueries({ queryKey: ['admin-credits-state'] });
+  const invalidateEvents = () => void queryClient.invalidateQueries({ queryKey: ['admin-credits-events'] });
 
-  const runSafe = async (title: string, fn: () => Promise<void>) => {
-    try {
-      await fn();
-    } catch (err) {
-      notifications.show({
-        title,
-        message: err instanceof Error ? err.message : 'Unexpected error',
-        color: 'ptbError',
-      });
-    }
-  };
+  const profiles = useMemo(() => stateQuery.data?.profiles ?? [], [stateQuery.data?.profiles]);
+  const themes = useMemo(() => stateQuery.data?.themes ?? [], [stateQuery.data?.themes]);
 
-  const controlMutation = useMutation({
-    mutationFn: ({ action, profileName, sampleMode }: { action: 'play' | 'stop' | 'toggle-pause' | 'restart'; profileName?: string; sampleMode?: string }) =>
-      controlCreditsRoll(action, { profileName, sampleMode }),
-    onSuccess: (_d, v) => notifications.show({ title: 'Credits', message: `Sent ${v.action} command to overlay.`, color: 'ptbSuccess' }),
-    onError: (err) => notifications.show({ title: 'Action Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
-  });
+  const activeProfile =
+    profiles.find((p) => p.id === selectedProfileId) ??
+    profiles.find((p) => p.isDefault) ??
+    profiles[0] ??
+    null;
+
+  const activeTheme =
+    themes.find((t) => t.id === selectedThemeId) ??
+    themes[0] ??
+    null;
+
+  const currentProfileConfig = useMemo<CreditsProfileConfig | null>(() => {
+    if (!activeProfile) return null;
+    if (profileConfigDraft && profileConfigDraft.id === activeProfile.id) return profileConfigDraft.config;
+    return normalizeProfileConfig(activeProfile.config);
+  }, [activeProfile, profileConfigDraft]);
+
+  const currentThemeConfig = useMemo<CreditsThemeConfig | null>(() => {
+    if (!activeTheme) return null;
+    if (themeConfigDraft && themeConfigDraft.id === activeTheme.id) return themeConfigDraft.config;
+    return normalizeThemeConfig(activeTheme.config);
+  }, [activeTheme, themeConfigDraft]);
+
+  const profileDraftRef = useRef(profileConfigDraft);
+  const themeDraftRef = useRef(themeConfigDraft);
+  useEffect(() => {
+    profileDraftRef.current = profileConfigDraft;
+    themeDraftRef.current = themeConfigDraft;
+  }, [profileConfigDraft, themeConfigDraft]);
 
   const saveProfileMutation = useMutation({
-    mutationFn: ({ id, name, themeId, isDefault, json }: { id: string; rev?: number; name: string; themeId?: string | null; isDefault: boolean; json: string }) =>
-      saveCreditProfile(id, { name, themeId, isDefault, config: JSON.parse(json) as Record<string, unknown> }),
-    onSuccess: (_saved, vars) => {
-      setProfileJsonDraft((prev) => (prev && prev.id === vars.id && prev.rev === vars.rev ? null : prev));
+    mutationFn: (args: {
+      id: string;
+      rev: number | null;
+      name: string;
+      themeId?: string | null;
+      isDefault: boolean;
+      config: Record<string, unknown>;
+    }) =>
+      saveCreditProfile(args.id, {
+        name: args.name,
+        themeId: args.themeId ?? null,
+        isDefault: args.isDefault,
+        config: args.config,
+      }),
+    onSuccess: (_data, vars) => {
+      if (
+        vars.rev !== null &&
+        profileDraftRef.current?.id === vars.id &&
+        profileDraftRef.current.rev === vars.rev
+      ) {
+        setProfileConfigDraft(null);
+      }
+      setPreviewNonce((n) => n + 1);
       notifications.show({ title: 'Saved', message: 'Credits profile saved.', color: 'ptbSuccess' });
       invalidateState();
     },
-    onError: (err) => notifications.show({ title: 'Save Failed', message: err instanceof Error ? err.message : 'Invalid JSON or save error.', color: 'ptbError' }),
+    onError: (err) => notifications.show({ title: 'Save Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
+  });
+
+  const createProfileMutation = useMutation({
+    mutationFn: (name: string) =>
+      createCreditProfile({
+        name,
+        themeId: activeTheme?.id ?? null,
+        isDefault: false,
+        config: DEFAULT_PROFILE_CONFIG as unknown as Record<string, unknown>,
+      }),
+    onSuccess: (created) => {
+      setNewProfileOpen(false);
+      setNewProfileName('');
+      setProfileConfigDraft(null);
+      setSelectedProfileId(created.id);
+      notifications.show({ title: 'Profile Created', message: `Created '${created.name}'.`, color: 'ptbSuccess' });
+      invalidateState();
+    },
+  });
+
+  const cloneProfileMutation = useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) => cloneCreditProfile(id, `${name} (Copy)`),
+    onSuccess: (copy) => {
+      setProfileConfigDraft(null);
+      setSelectedProfileId(copy.id);
+      notifications.show({ title: 'Cloned', message: `Created '${copy.name}'.`, color: 'ptbSuccess' });
+      invalidateState();
+    },
+  });
+
+  const deleteProfileMutation = useMutation({
+    mutationFn: (id: string) => deleteCreditProfile(id),
+    onSuccess: () => {
+      setProfileConfigDraft(null);
+      setSelectedProfileId(null);
+      notifications.show({ title: 'Deleted', message: 'Credits profile deleted.', color: 'ptbInfo' });
+      invalidateState();
+    },
   });
 
   const saveThemeMutation = useMutation({
-    mutationFn: ({ id, name, description, json }: { id: string; rev?: number; name: string; description?: string | null; json: string }) =>
-      saveCreditTheme(id, { name, description, config: JSON.parse(json) as Record<string, unknown> }),
-    onSuccess: (_saved, vars) => {
-      setThemeJsonDraft((prev) => (prev && prev.id === vars.id && prev.rev === vars.rev ? null : prev));
-      notifications.show({ title: 'Saved', message: 'Credits theme saved.', color: 'ptbSuccess' });
+    mutationFn: (args: { id: string; rev: number | null; name: string; description?: string | null; config: Record<string, unknown> }) =>
+      saveCreditTheme(args.id, { name: args.name, description: args.description, config: args.config }),
+    onSuccess: (_data, vars) => {
+      if (
+        vars.rev !== null &&
+        themeDraftRef.current?.id === vars.id &&
+        themeDraftRef.current.rev === vars.rev
+      ) {
+        setThemeConfigDraft(null);
+      }
+      setPreviewNonce((n) => n + 1);
+      notifications.show({ title: 'Theme Saved', message: 'Credits theme updated.', color: 'ptbSuccess' });
       invalidateState();
     },
-    onError: (err) => notifications.show({ title: 'Save Failed', message: err instanceof Error ? err.message : 'Invalid JSON or save error.', color: 'ptbError' }),
+    onError: (err) => notifications.show({ title: 'Theme Save Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
-  const addEventMutation = useMutation({
+  const createThemeMutation = useMutation({
+    mutationFn: (name: string) => {
+      const sourceId = activeTheme?.id ?? themes[0]?.id;
+      if (!sourceId) throw new Error('No base theme available to clone.');
+      return cloneCreditTheme(sourceId, name);
+    },
+    onSuccess: (created) => {
+      setNewThemeOpen(false);
+      setNewThemeName('');
+      setThemeConfigDraft(null);
+      setSelectedThemeId(created.id);
+      notifications.show({ title: 'Theme Created', message: `Created '${created.name}'.`, color: 'ptbSuccess' });
+      invalidateState();
+    },
+  });
+
+  const cloneThemeMutation = useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) => cloneCreditTheme(id, `${name} (Copy)`),
+    onSuccess: (copy) => {
+      setThemeConfigDraft(null);
+      setSelectedThemeId(copy.id);
+      notifications.show({ title: 'Theme Cloned', message: `Created '${copy.name}'.`, color: 'ptbSuccess' });
+      invalidateState();
+    },
+  });
+
+  const deleteThemeMutation = useMutation({
+    mutationFn: (id: string) => deleteCreditTheme(id),
+    onSuccess: () => {
+      setThemeConfigDraft(null);
+      setSelectedThemeId(null);
+      notifications.show({ title: 'Theme Deleted', message: 'Theme removed.', color: 'ptbInfo' });
+      invalidateState();
+    },
+  });
+
+  const controlMutation = useMutation({
+    mutationFn: ({ action, sampleMode }: { action: 'play' | 'toggle-pause' | 'stop' | 'restart'; sampleMode?: string }) =>
+      controlCreditsRoll(action, { profileName: activeProfile?.name, sampleMode }),
+    onSuccess: (_d, vars) => {
+      notifications.show({ title: 'Control Sent', message: `Credits '${vars.action}' signal sent to overlay.`, color: 'ptbInfo' });
+    },
+    onError: (err) => notifications.show({ title: 'Control Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
+  });
+
+  const manualEntryMutation = useMutation({
     mutationFn: () =>
       addManualCreditEvent({
         username: manualUser.trim(),
-        displayName: manualUser.trim(),
+        displayName: manualDisplayName.trim() || manualUser.trim(),
+        eventType: manualEventType,
+        detail: manualDetail.trim() || undefined,
         amount: manualAmount,
-        detail: manualDetail.trim() || null,
-        eventType: 'manual',
       }),
     onSuccess: () => {
+      setManualOpen(false);
       setManualUser('');
+      setManualDisplayName('');
       setManualDetail('');
-      setManualAmount(0);
-      notifications.show({ title: 'Added', message: 'Manual credit entry added.', color: 'ptbSuccess' });
+      setManualAmount(1);
+      notifications.show({ title: 'Added', message: 'Manual credit entry recorded.', color: 'ptbSuccess' });
       invalidateEvents();
     },
-    onError: (err) => notifications.show({ title: 'Add Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
+    onError: (err) => notifications.show({ title: 'Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
-  const importMutation = useMutation({
-    mutationFn: () => importCreditProfile(importJson),
+  const toggleHideMutation = useMutation({
+    mutationFn: ({ id, hidden }: { id: string; hidden: boolean }) => setCreditEventHidden(id, hidden),
+    onSuccess: () => invalidateEvents(),
+  });
+
+  const deleteEventMutation = useMutation({
+    mutationFn: (id: string) => deleteCreditEvent(id),
+    onSuccess: () => invalidateEvents(),
+  });
+
+  const checkpointMutation = useMutation({
+    mutationFn: () => createCreditsCheckpoint(undefined, activeProfile?.name),
+    onSuccess: () => {
+      notifications.show({ title: 'Checkpoint Marked', message: 'Manual credits checkpoint recorded.', color: 'ptbSuccess' });
+      invalidateState();
+    },
+    onError: (err) => notifications.show({ title: 'Checkpoint Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
+  });
+
+  const retentionMutation = useMutation({
+    mutationFn: (days: number) => saveCreditsRetention(days),
+    onSuccess: () => {
+      setRetentionDraft(null);
+      notifications.show({ title: 'Saved', message: 'Event retention updated.', color: 'ptbSuccess' });
+      invalidateState();
+    },
+    onError: (err) => notifications.show({ title: 'Save Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
+  });
+
+  const resetThemeMutation = useMutation({
+    mutationFn: (id: string) => resetCreditTheme(id),
+    onSuccess: () => {
+      setThemeConfigDraft(null);
+      setPreviewNonce((n) => n + 1);
+      notifications.show({ title: 'Reset', message: 'Built-in theme restored to defaults.', color: 'ptbInfo' });
+      invalidateState();
+    },
+    onError: (err) => notifications.show({ title: 'Reset Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
+  });
+
+  const importProfileMutation = useMutation({
+    mutationFn: (json: string) => importCreditProfile(json),
     onSuccess: (created) => {
-      setImportOpen(false);
-      setImportJson('');
+      setImportProfileOpen(false);
+      setImportProfileJson('');
+      setProfileConfigDraft(null);
       setSelectedProfileId(created.id);
       notifications.show({ title: 'Imported', message: `Imported profile '${created.name}'.`, color: 'ptbSuccess' });
       invalidateState();
@@ -169,546 +373,605 @@ function CreditsContent() {
 
   if (stateQuery.isLoading) {
     return (
-      <Container size="xl" py="md">
-        <Skeleton height={340} />
+      <Container fluid py="md">
+        <Skeleton height={360} />
       </Container>
     );
   }
-
   if (stateQuery.isError || !stateQuery.data) {
     return (
-      <Container size="xl" py="md">
-        <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load Stream Credits">
-          {stateQuery.error instanceof Error ? stateQuery.error.message : 'Unexpected error'}
+      <Container fluid py="md">
+        <Alert color="ptbError" icon={<AlertCircle size={16} />}>
+          {stateQuery.error instanceof Error ? stateQuery.error.message : 'Unable to load Stream Credits.'}
         </Alert>
       </Container>
     );
   }
 
-  const data = stateQuery.data;
-  const activeProfile =
-    data.profiles.find((p) => p.id === selectedProfileId) ??
-    data.profiles.find((p) => p.isDefault) ??
-    data.profiles[0] ??
-    null;
-  const activeTheme = data.themes.find((t) => t.id === selectedThemeId) ?? data.themes[0] ?? null;
-
-  const overlayUrl = activeProfile
-    ? `${window.location.origin}/credits.html?profile=${encodeURIComponent(activeProfile.name)}&key=${encodeURIComponent(data.overlayKey)}`
+  const state = stateQuery.data;
+  const activeProfileName =
+    activeProfile && profileNameDraft?.id === activeProfile.id
+      ? profileNameDraft.name
+      : (activeProfile?.name ?? '');
+  const activeProfileThemeName =
+    themes.find((t) => t.id === activeProfile?.themeId)?.name ?? activeTheme?.name ?? 'Default';
+  const creditsUrl = activeProfile
+    ? `${window.location.origin}/credits.html?key=${encodeURIComponent(state.overlayKey)}&profile=${encodeURIComponent(activeProfile.name)}`
+    : '';
+  const previewUrl = creditsUrl
+    ? `${creditsUrl}&sample=${encodeURIComponent(previewSampleMode)}&autostart=true&muted=1&speed=${previewSpeed}&v=${previewNonce}`
     : '';
 
   return (
-    <Container size="xl" py="sm">
-      <Stack gap="md">
+    <Container fluid px="md" py="sm">
+      <Stack gap="sm">
+        {/* Top Title + OBS URL */}
         <Group justify="space-between" align="center" wrap="wrap" gap="sm">
           <Group gap="xs">
-            <Film size={26} color="var(--ptb-primary)" />
-            <Title order={2}>Stream Credits</Title>
+            <Film size={24} color="var(--ptb-primary)" />
+            <Title order={2}>Stream Credits Designer</Title>
           </Group>
-          <Group gap="xs" wrap="wrap">
-            {activeProfile && (
-              <>
-                <Button size="xs" color="ptbSuccess" leftSection={<Play size={14} />} onClick={() => controlMutation.mutate({ action: 'play', profileName: activeProfile.name })}>
-                  Roll Credits
-                </Button>
-                <Button size="xs" variant="outline" leftSection={<Play size={14} />} onClick={() => controlMutation.mutate({ action: 'play', profileName: activeProfile.name, sampleMode: 'fake' })}>
-                  Test Sample Roll
-                </Button>
-                <Button size="xs" variant="outline" leftSection={<Pause size={14} />} onClick={() => controlMutation.mutate({ action: 'toggle-pause', profileName: activeProfile.name })}>
-                  Pause / Resume
-                </Button>
-                <Button size="xs" variant="outline" color="ptbError" leftSection={<Square size={14} />} onClick={() => controlMutation.mutate({ action: 'stop', profileName: activeProfile.name })}>
-                  Stop
-                </Button>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  leftSection={<Copy size={14} />}
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(overlayUrl);
-                    notifications.show({ title: 'Copied', message: 'Credits OBS URL copied.', color: 'ptbInfo' });
-                  }}
-                >
-                  Copy OBS URL
-                </Button>
-                <Button component="a" href={overlayUrl} target="_blank" rel="noreferrer" size="xs" variant="outline" leftSection={<ExternalLink size={14} />}>
-                  Open Overlay
-                </Button>
-              </>
-            )}
-          </Group>
+          {creditsUrl && (
+            <Group gap="xs" wrap="wrap">
+              <Button
+                size="xs"
+                variant="outline"
+                leftSection={<Copy size={13} />}
+                onClick={() => {
+                  void navigator.clipboard.writeText(creditsUrl);
+                  notifications.show({ title: 'Copied', message: 'Credits OBS URL copied.', color: 'ptbInfo' });
+                }}
+              >
+                Copy OBS URL
+              </Button>
+              <Button size="xs" variant="outline" component="a" href={creditsUrl} target="_blank" rightSection={<ExternalLink size={13} />}>
+                Open Standalone
+              </Button>
+            </Group>
+          )}
         </Group>
 
-        <Tabs defaultValue="profiles">
-          <Tabs.List>
-            <Tabs.Tab value="profiles">Profiles ({data.profiles.length})</Tabs.Tab>
-            <Tabs.Tab value="themes">Themes ({data.themes.length})</Tabs.Tab>
-            <Tabs.Tab value="events">Events & Manual Entries</Tabs.Tab>
-            <Tabs.Tab value="sessions">Sessions & Retention</Tabs.Tab>
-          </Tabs.List>
-
-          <Tabs.Panel value="profiles" pt="md">
-            <Stack gap="md">
-              <Card withBorder className="ptb-surface" padding="md">
-                <Stack gap="sm">
-                  <Group align="flex-end" wrap="wrap" gap="sm">
-                    <Select
-                      label="Profile"
-                      data={data.profiles.map((p) => ({ value: p.id, label: `${p.name}${p.isDefault ? ' (Default)' : ''}` }))}
-                      value={activeProfile?.id ?? null}
-                      onChange={(v) => {
-                        setSelectedProfileId(v);
-                        setProfileJsonDraft(null);
-                      }}
-                      w={240}
-                    />
-                    <Button size="xs" variant="outline" leftSection={<Upload size={14} />} onClick={() => setImportOpen(true)}>
-                      Import JSON
+        {/* Profile Selector + Live OBS Controls Bar (matching Blazor) */}
+        <Card withBorder className="ptb-surface" padding="sm">
+          <Stack gap="xs">
+            <Group gap="xs" align="flex-end" wrap="wrap">
+              <Select
+                size="xs"
+                label="Active Credits Profile"
+                w={220}
+                data={profiles.map((p) => ({ value: p.id, label: p.isDefault ? `${p.name} (Default)` : p.name }))}
+                value={activeProfile?.id ?? null}
+                onChange={(v) => {
+                  if (!v) return;
+                  setSelectedProfileId(v);
+                  setProfileConfigDraft(null);
+                  setProfileNameDraft(null);
+                }}
+              />
+              {activeProfile && currentProfileConfig && (
+                <>
+                  <TextInput
+                    size="xs"
+                    label="Profile Name"
+                    w={200}
+                    value={activeProfileName}
+                    onChange={(e) => setProfileNameDraft({ id: activeProfile.id, name: e.currentTarget.value })}
+                  />
+                  <Button
+                    size="xs"
+                    leftSection={<Save size={13} />}
+                    loading={saveProfileMutation.isPending}
+                    onClick={() =>
+                      saveProfileMutation.mutate({
+                        id: activeProfile.id,
+                        rev: profileConfigDraft?.id === activeProfile.id ? profileConfigDraft.rev : null,
+                        name: activeProfileName.trim() || activeProfile.name,
+                        themeId: activeProfile.themeId ?? null,
+                        isDefault: activeProfile.isDefault,
+                        config: currentProfileConfig as unknown as Record<string, unknown>,
+                      })
+                    }
+                  >
+                    Save Profile
+                  </Button>
+                  {!activeProfile.isDefault && (
+                    <Button
+                      size="xs"
+                      variant="light"
+                      leftSection={<Star size={13} />}
+                      loading={saveProfileMutation.isPending}
+                      onClick={() =>
+                        saveProfileMutation.mutate({
+                          id: activeProfile.id,
+                          rev: profileConfigDraft?.id === activeProfile.id ? profileConfigDraft.rev : null,
+                          name: activeProfileName.trim() || activeProfile.name,
+                          themeId: activeProfile.themeId ?? null,
+                          isDefault: true,
+                          config: currentProfileConfig as unknown as Record<string, unknown>,
+                        })
+                      }
+                    >
+                      Set Default
                     </Button>
-                    {activeProfile && (
-                      <>
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          component="a"
-                          href={`/api/credits/export/profile/${activeProfile.id}`}
-                          target="_blank"
-                          leftSection={<Download size={14} />}
-                        >
-                          Export JSON
-                        </Button>
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          onClick={() =>
-                            void runSafe('Clone Failed', async () => {
-                              const cloned = await cloneCreditProfile(activeProfile.id, `${activeProfile.name} (Copy)`);
-                              setSelectedProfileId(cloned.id);
-                              invalidateState();
-                            })
-                          }
-                        >
-                          Clone
-                        </Button>
-                        {!activeProfile.isDefault && (
-                          <Button
-                            size="xs"
-                            variant="outline"
-                            color="ptbWarning"
-                            loading={saveProfileMutation.isPending}
-                            onClick={() => {
-                              const currentDraft = profileJsonDraft?.id === activeProfile.id ? profileJsonDraft : null;
-                              saveProfileMutation.mutate({
-                                id: activeProfile.id,
-                                rev: currentDraft?.rev,
-                                name: activeProfile.name,
-                                themeId: activeProfile.themeId,
-                                isDefault: true,
-                                json: currentDraft?.value ?? JSON.stringify(activeProfile.config, null, 2),
-                              });
-                            }}
-                          >
-                            Set Default
-                          </Button>
-                        )}
-                        {!activeProfile.isDefault && (
-                          <Button
-                            size="xs"
-                            color="ptbError"
-                            variant="outline"
-                            onClick={() =>
-                              void runSafe('Delete Failed', async () => {
-                                await deleteCreditProfile(activeProfile.id);
-                                setSelectedProfileId(null);
-                                setProfileJsonDraft(null);
-                                invalidateState();
-                              })
-                            }
-                          >
-                            Delete
-                          </Button>
-                        )}
-                      </>
-                    )}
-                  </Group>
+                  )}
+                </>
+              )}
+              <Button size="xs" variant="outline" leftSection={<Plus size={13} />} onClick={() => setNewProfileOpen(true)}>
+                New
+              </Button>
+              {activeProfile && (
+                <>
+                  <Button size="xs" variant="outline" leftSection={<Copy size={13} />} onClick={() => cloneProfileMutation.mutate({ id: activeProfile.id, name: activeProfile.name })}>
+                    Clone
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    color="ptbError"
+                    leftSection={<Trash2 size={13} />}
+                    disabled={activeProfile.isDefault}
+                    onClick={() => deleteProfileMutation.mutate(activeProfile.id)}
+                  >
+                    Delete
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    leftSection={<Download size={13} />}
+                    onClick={() => {
+                      void navigator.clipboard.writeText(JSON.stringify(activeProfile, null, 2));
+                      notifications.show({ title: 'Copied', message: 'Profile JSON copied to clipboard.', color: 'ptbInfo' });
+                    }}
+                  >
+                    Export
+                  </Button>
+                </>
+              )}
+              <Button size="xs" variant="subtle" leftSection={<Upload size={13} />} onClick={() => setImportProfileOpen(true)}>
+                Import
+              </Button>
+            </Group>
 
-                  {activeProfile && (
-                    <>
+            <Divider />
+
+            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+              <Group gap="xs" wrap="wrap">
+                <Text size="xs" fw={600} c="dimmed">Live OBS Overlay:</Text>
+                <Button size="compact-xs" color="ptbSuccess" leftSection={<Play size={12} />} loading={controlMutation.isPending} onClick={() => controlMutation.mutate({ action: 'play', sampleMode: 'off' })}>
+                  Roll Live
+                </Button>
+                <Button size="compact-xs" variant="outline" color="ptbWarning" onClick={() => controlMutation.mutate({ action: 'play', sampleMode: 'fake' })}>
+                  Test Roll (Fake)
+                </Button>
+                <Button size="compact-xs" variant="outline" color="ptbInfo" onClick={() => controlMutation.mutate({ action: 'play', sampleMode: 'db' })}>
+                  Test Roll (DB Viewers)
+                </Button>
+                <Button size="compact-xs" variant="light" leftSection={<Pause size={12} />} onClick={() => controlMutation.mutate({ action: 'toggle-pause' })}>
+                  Pause / Resume
+                </Button>
+                <Button size="compact-xs" variant="outline" leftSection={<RotateCcw size={12} />} onClick={() => controlMutation.mutate({ action: 'restart' })}>
+                  Restart
+                </Button>
+                <Button size="compact-xs" variant="outline" color="ptbError" leftSection={<Square size={12} />} onClick={() => controlMutation.mutate({ action: 'stop' })}>
+                  Stop / Hide
+                </Button>
+              </Group>
+              <Text size="11px" c="dimmed">
+                Theme: <strong>{activeProfileThemeName}</strong>
+              </Text>
+            </Group>
+          </Stack>
+        </Card>
+
+        {/* Side-by-Side Split Workspace: Left Editor (7 cols) | Right Live Preview (5 cols) */}
+        <Grid gap="md" align="flex-start">
+          <Grid.Col span={{ base: 12, xl: 7 }}>
+            <Card withBorder className="ptb-surface" padding="md">
+              <Tabs defaultValue="profile">
+                <Tabs.List mb="md">
+                  <Tabs.Tab value="profile">Profile &amp; Sections ({currentProfileConfig?.sections.length ?? 0})</Tabs.Tab>
+                  <Tabs.Tab value="themes">Themes &amp; Styling ({themes.length})</Tabs.Tab>
+                  <Tabs.Tab value="events">Events &amp; Sessions</Tabs.Tab>
+                </Tabs.List>
+
+                {/* Profile & Sections Tab */}
+                <Tabs.Panel value="profile">
+                  {activeProfile && currentProfileConfig && (
+                    <Stack gap="sm">
                       <Select
-                        label="Assigned Theme"
-                        data={data.themes.map((t) => ({ value: t.id, label: t.name }))}
+                        size="xs"
+                        label="Active Theme for This Profile"
+                        data={themes.map((t) => ({ value: t.id, label: `${t.name}${t.isBuiltIn ? ' (Built-in)' : ''}` }))}
                         value={activeProfile.themeId ?? null}
-                        onChange={(themeId) => {
-                          const currentDraft = profileJsonDraft?.id === activeProfile.id ? profileJsonDraft : null;
+                        onChange={(v) =>
                           saveProfileMutation.mutate({
                             id: activeProfile.id,
-                            rev: currentDraft?.rev,
-                            name: activeProfile.name,
-                            themeId,
+                            rev: null,
+                            name: activeProfileName.trim() || activeProfile.name,
+                            themeId: v,
                             isDefault: activeProfile.isDefault,
-                            json: currentDraft?.value ?? JSON.stringify(activeProfile.config, null, 2),
-                          });
-                        }}
-                        w={260}
-                      />
-                      <Textarea
-                        label="Profile Configuration (JSON)"
-                        minRows={12}
-                        autosize
-                        maxRows={24}
-                        styles={{ input: { fontFamily: 'monospace', fontSize: 12 } }}
-                        value={
-                          profileJsonDraft?.id === activeProfile.id
-                            ? profileJsonDraft.value
-                            : JSON.stringify(activeProfile.config, null, 2)
-                        }
-                        onChange={(e) => {
-                          const nextVal = e.currentTarget.value;
-                          setProfileJsonDraft((prev) => ({
-                            id: activeProfile.id,
-                            rev: prev && prev.id === activeProfile.id ? prev.rev + 1 : 1,
-                            value: nextVal,
-                          }));
-                        }}
-                      />
-                      <Group>
-                        <Button
-                          leftSection={<Save size={14} />}
-                          loading={saveProfileMutation.isPending}
-                          onClick={() => {
-                            const currentDraft = profileJsonDraft?.id === activeProfile.id ? profileJsonDraft : null;
-                            saveProfileMutation.mutate({
-                              id: activeProfile.id,
-                              rev: currentDraft?.rev,
-                              name: activeProfile.name,
-                              themeId: activeProfile.themeId,
-                              isDefault: activeProfile.isDefault,
-                              json: currentDraft?.value ?? JSON.stringify(activeProfile.config, null, 2),
-                            });
-                          }}
-                        >
-                          Save Profile
-                        </Button>
-                      </Group>
-                    </>
-                  )}
-                </Stack>
-              </Card>
-            </Stack>
-          </Tabs.Panel>
-
-          <Tabs.Panel value="themes" pt="md">
-            <Card withBorder className="ptb-surface" padding="md">
-              <Stack gap="sm">
-                <Group align="flex-end" wrap="wrap" gap="sm">
-                  <Select
-                    label="Theme"
-                    data={data.themes.map((t) => ({ value: t.id, label: `${t.name}${t.isBuiltIn ? ' (Built-in)' : ''}` }))}
-                    value={activeTheme?.id ?? null}
-                    onChange={(v) => {
-                      setSelectedThemeId(v);
-                      setThemeJsonDraft(null);
-                    }}
-                    w={260}
-                  />
-                  {activeTheme && (
-                    <>
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        onClick={() =>
-                          void runSafe('Clone Failed', async () => {
-                            const cloned = await cloneCreditTheme(activeTheme.id, `${activeTheme.name} (Copy)`);
-                            setSelectedThemeId(cloned.id);
-                            invalidateState();
+                            config: currentProfileConfig as unknown as Record<string, unknown>,
                           })
                         }
-                      >
-                        Clone
-                      </Button>
-                      {activeTheme.isBuiltIn ? (
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          color="ptbWarning"
-                          leftSection={<RotateCcw size={14} />}
-                          onClick={() =>
-                            void runSafe('Reset Failed', async () => {
-                              await resetCreditTheme(activeTheme.id);
-                              setThemeJsonDraft(null);
-                              invalidateState();
-                            })
-                          }
-                        >
-                          Reset Built-in
-                        </Button>
-                      ) : (
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          color="ptbError"
-                          onClick={() =>
-                            void runSafe('Delete Failed', async () => {
-                              await deleteCreditTheme(activeTheme.id);
-                              setSelectedThemeId(null);
-                              invalidateState();
-                            })
-                          }
-                        >
-                          Delete
-                        </Button>
-                      )}
-                    </>
+                      />
+
+                      <CreditsProfileEditor
+                        config={currentProfileConfig}
+                        sessions={state.sessions}
+                        onMarkCheckpoint={() => checkpointMutation.mutate()}
+                        markingCheckpoint={checkpointMutation.isPending}
+                        onChange={(next) =>
+                          setProfileConfigDraft((prev) => ({
+                            id: activeProfile.id,
+                            rev: prev?.id === activeProfile.id ? prev.rev + 1 : 1,
+                            config: next,
+                          }))
+                        }
+                      />
+                    </Stack>
                   )}
-                </Group>
+                </Tabs.Panel>
 
-                {activeTheme && (
-                  <>
-                    <Textarea
-                      label="Theme Configuration (JSON)"
-                      minRows={12}
-                      autosize
-                      maxRows={24}
-                      styles={{ input: { fontFamily: 'monospace', fontSize: 12 } }}
-                      value={
-                        themeJsonDraft?.id === activeTheme.id
-                          ? themeJsonDraft.value
-                          : JSON.stringify(activeTheme.config, null, 2)
-                      }
-                      onChange={(e) => {
-                        const nextVal = e.currentTarget.value;
-                        setThemeJsonDraft((prev) => ({
-                          id: activeTheme.id,
-                          rev: prev && prev.id === activeTheme.id ? prev.rev + 1 : 1,
-                          value: nextVal,
-                        }));
-                      }}
-                    />
-                    <Group>
-                      <Button
-                        leftSection={<Save size={14} />}
-                        loading={saveThemeMutation.isPending}
-                        onClick={() => {
-                          const currentDraft = themeJsonDraft?.id === activeTheme.id ? themeJsonDraft : null;
-                          saveThemeMutation.mutate({
-                            id: activeTheme.id,
-                            rev: currentDraft?.rev,
-                            name: activeTheme.name,
-                            description: activeTheme.description,
-                            json: currentDraft?.value ?? JSON.stringify(activeTheme.config, null, 2),
-                          });
+                {/* Themes & Styling Tab */}
+                <Tabs.Panel value="themes">
+                  <Stack gap="md">
+                    <Group justify="space-between" align="flex-end" wrap="wrap" gap="xs">
+                      <Select
+                        size="xs"
+                        label="Select Theme to Inspect / Edit"
+                        w={260}
+                        data={themes.map((t) => ({ value: t.id, label: `${t.name}${t.isBuiltIn ? ' (Built-in)' : ''}` }))}
+                        value={activeTheme?.id ?? null}
+                        onChange={(v) => {
+                          if (!v) return;
+                          setSelectedThemeId(v);
+                          setThemeConfigDraft(null);
                         }}
-                      >
-                        Save Theme
-                      </Button>
+                      />
+                      <Group gap="xs" wrap="wrap">
+                        <Button size="xs" variant="outline" leftSection={<Plus size={13} />} onClick={() => setNewThemeOpen(true)}>
+                          New Theme
+                        </Button>
+                        {activeTheme && currentThemeConfig && !activeTheme.isBuiltIn && (
+                          <>
+                            <Button
+                              size="xs"
+                              leftSection={<Save size={13} />}
+                              loading={saveThemeMutation.isPending}
+                              onClick={() =>
+                                saveThemeMutation.mutate({
+                                  id: activeTheme.id,
+                                  rev: themeConfigDraft?.id === activeTheme.id ? themeConfigDraft.rev : null,
+                                  name: activeTheme.name,
+                                  description: activeTheme.description,
+                                  config: currentThemeConfig as unknown as Record<string, unknown>,
+                                })
+                              }
+                            >
+                              Save Theme
+                            </Button>
+                            <Button size="xs" variant="subtle" color="ptbError" leftSection={<Trash2 size={13} />} onClick={() => deleteThemeMutation.mutate(activeTheme.id)}>
+                              Delete
+                            </Button>
+                          </>
+                        )}
+                        {activeTheme?.isBuiltIn && (
+                          <>
+                            <Button
+                              size="xs"
+                              variant="outline"
+                              leftSection={<RotateCcw size={13} />}
+                              loading={resetThemeMutation.isPending}
+                              onClick={() => resetThemeMutation.mutate(activeTheme.id)}
+                            >
+                              Reset Default
+                            </Button>
+                            <Button size="xs" variant="light" leftSection={<Copy size={13} />} onClick={() => cloneThemeMutation.mutate({ id: activeTheme.id, name: activeTheme.name })}>
+                              Clone to Customize
+                            </Button>
+                          </>
+                        )}
+                      </Group>
                     </Group>
-                  </>
-                )}
-              </Stack>
-            </Card>
-          </Tabs.Panel>
 
-          <Tabs.Panel value="events" pt="md">
-            <Stack gap="md">
-              <Card withBorder className="ptb-surface" padding="md">
-                <Stack gap="sm">
-                  <Title order={5}>Add Manual Entry</Title>
-                  <Group align="flex-end" wrap="wrap" gap="sm">
-                    <TextInput size="xs" label="Username" value={manualUser} onChange={(e) => setManualUser(e.currentTarget.value)} />
-                    <TextInput size="xs" label="Detail / Role" value={manualDetail} onChange={(e) => setManualDetail(e.currentTarget.value)} />
-                    <NumberInput size="xs" label="Amount" value={manualAmount} onChange={(v) => setManualAmount(typeof v === 'number' ? v : 0)} w={110} />
-                    <Button size="xs" leftSection={<Plus size={14} />} loading={addEventMutation.isPending} disabled={!manualUser.trim()} onClick={() => addEventMutation.mutate()}>
-                      Add Entry
-                    </Button>
-                  </Group>
-                </Stack>
-              </Card>
+                    {activeTheme && currentThemeConfig && (
+                      <CreditsThemeEditor
+                        config={currentThemeConfig}
+                        readOnly={activeTheme.isBuiltIn}
+                        onChange={(next) =>
+                          setThemeConfigDraft((prev) => ({
+                            id: activeTheme.id,
+                            rev: prev?.id === activeTheme.id ? prev.rev + 1 : 1,
+                            config: next,
+                          }))
+                        }
+                      />
+                    )}
+                  </Stack>
+                </Tabs.Panel>
 
-              <Card withBorder className="ptb-surface" padding="md">
-                <Stack gap="sm">
-                  <Group justify="space-between" align="center">
-                    <Title order={5}>Recorded Events</Title>
-                    <Select
-                      size="xs"
-                      data={[
-                        { value: '6', label: 'Last 6 hours' },
-                        { value: '24', label: 'Last 24 hours' },
-                        { value: '168', label: 'Last 7 days' },
-                      ]}
-                      value={String(eventHours)}
-                      onChange={(v) => v && setEventHours(Number(v))}
-                      w={150}
-                    />
-                  </Group>
-
-                  {eventsQuery.isLoading ? (
-                    <Skeleton height={160} />
-                  ) : eventsQuery.isError ? (
-                    <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load credit events">
-                      <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-                        <Text size="xs">
-                          {eventsQuery.error instanceof Error ? eventsQuery.error.message : 'Unexpected error'}
-                        </Text>
-                        <Button size="compact-xs" variant="outline" onClick={() => void eventsQuery.refetch()}>
-                          Retry
+                {/* Events & Sessions Tab */}
+                <Tabs.Panel value="events">
+                  <Stack gap="md">
+                    <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm">
+                      <Group gap="xs" align="flex-end" wrap="wrap">
+                        <NumberInput
+                          size="xs"
+                          label="Event Retention (days)"
+                          min={1}
+                          max={3650}
+                          allowDecimal={false}
+                          w={150}
+                          value={retentionDraft ?? state.retentionDays}
+                          onChange={(v) => setRetentionDraft(typeof v === 'number' ? v : state.retentionDays)}
+                        />
+                        <Button
+                          size="xs"
+                          leftSection={<Save size={13} />}
+                          loading={retentionMutation.isPending}
+                          onClick={() => retentionMutation.mutate(retentionDraft ?? state.retentionDays)}
+                        >
+                          Save
                         </Button>
                       </Group>
-                    </Alert>
-                  ) : (eventsQuery.data ?? []).length === 0 ? (
-                    <Text size="sm" c="dimmed">No credit events in this time window.</Text>
-                  ) : (
-                    <Table.ScrollContainer minWidth={560}>
-                      <Table highlightOnHover striped verticalSpacing="xs" className="ptb-table">
-                        <Table.Thead>
-                          <Table.Tr>
-                            <Table.Th>Type</Table.Th>
-                            <Table.Th>User</Table.Th>
-                            <Table.Th>Detail</Table.Th>
-                            <Table.Th>Time</Table.Th>
-                            <Table.Th ta="right">Actions</Table.Th>
-                          </Table.Tr>
-                        </Table.Thead>
-                        <Table.Tbody>
-                          {(eventsQuery.data ?? []).map((ev) => (
-                            <Table.Tr key={ev.id} style={{ opacity: ev.isHidden ? 0.5 : 1 }}>
-                              <Table.Td><Badge size="xs" variant="light">{ev.eventType}</Badge></Table.Td>
-                              <Table.Td><Text size="xs" fw={600}>{ev.displayName || ev.username}</Text></Table.Td>
-                              <Table.Td><Text size="xs">{ev.detail || (ev.amount ? String(ev.amount) : '-')}</Text></Table.Td>
-                              <Table.Td><Text size="xs" c="dimmed">{new Date(ev.occurredAtUtc).toLocaleString()}</Text></Table.Td>
-                              <Table.Td ta="right">
-                                <Group gap={4} justify="flex-end">
-                                  <Tooltip label={ev.isHidden ? 'Show in credits' : 'Hide from credits'}>
-                                    <ActionIcon
-                                      size="sm"
-                                      variant="subtle"
-                                      onClick={() =>
-                                        void runSafe('Update Failed', async () => {
-                                          await setCreditEventHidden(ev.id, !ev.isHidden);
-                                          invalidateEvents();
-                                        })
-                                      }
-                                      aria-label={`Toggle visibility for ${ev.username}`}
-                                    >
-                                      {ev.isHidden ? <Eye size={14} /> : <EyeOff size={14} />}
-                                    </ActionIcon>
-                                  </Tooltip>
-                                  <Tooltip label="Delete event">
-                                    <ActionIcon
-                                      size="sm"
-                                      variant="subtle"
-                                      color="ptbError"
-                                      onClick={() =>
-                                        void runSafe('Delete Failed', async () => {
-                                          await deleteCreditEvent(ev.id);
-                                          invalidateEvents();
-                                        })
-                                      }
-                                      aria-label={`Delete event for ${ev.username}`}
-                                    >
-                                      <Trash2 size={14} />
-                                    </ActionIcon>
-                                  </Tooltip>
-                                </Group>
-                              </Table.Td>
+                      <Button size="xs" variant="light" loading={checkpointMutation.isPending} onClick={() => checkpointMutation.mutate()}>
+                        Mark Checkpoint Now
+                      </Button>
+                    </Group>
+
+                    <Divider />
+
+                    <Group justify="space-between" wrap="wrap">
+                      <Group gap="xs" wrap="wrap">
+                        <Select
+                          size="xs"
+                          w={135}
+                          data={[
+                            { value: '6', label: 'Last 6 hours' },
+                            { value: '24', label: 'Last 24 hours' },
+                            { value: '168', label: 'Last 7 days' },
+                          ]}
+                          value={hoursBack}
+                          onChange={(v) => v && setHoursBack(v)}
+                        />
+                        <Select
+                          size="xs"
+                          w={160}
+                          clearable
+                          placeholder="All event types"
+                          data={Array.from(new Set((eventsQuery.data ?? []).map((e) => e.eventType))).sort()}
+                          value={eventTypeFilter}
+                          onChange={setEventTypeFilter}
+                        />
+                        <Badge color="ptbInfo" variant="light">
+                          {(eventsQuery.data ?? []).filter((e) => !eventTypeFilter || e.eventType === eventTypeFilter).length} events
+                        </Badge>
+                      </Group>
+                      <Group gap="xs">
+                        <ActionIcon variant="subtle" onClick={() => void eventsQuery.refetch()} aria-label="Refresh events">
+                          <RefreshCw size={15} />
+                        </ActionIcon>
+                        <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setManualOpen(true)}>
+                          Add Manual Entry
+                        </Button>
+                      </Group>
+                    </Group>
+
+                    {eventsQuery.isLoading ? (
+                      <Skeleton height={160} />
+                    ) : eventsQuery.isError ? (
+                      <Alert color="ptbError" icon={<AlertCircle size={16} />}>
+                        <Group justify="space-between" wrap="wrap" gap="xs">
+                          <Text size="sm">
+                            {eventsQuery.error instanceof Error ? eventsQuery.error.message : 'Unable to load credit events.'}
+                          </Text>
+                          <Button size="xs" variant="light" onClick={() => void eventsQuery.refetch()}>
+                            Retry
+                          </Button>
+                        </Group>
+                      </Alert>
+                    ) : (eventsQuery.data ?? []).filter((e) => !eventTypeFilter || e.eventType === eventTypeFilter).length === 0 ? (
+                      <Text size="sm" c="dimmed">No credit events in this time window.</Text>
+                    ) : (
+                      <Table.ScrollContainer minWidth={520}>
+                        <Table highlightOnHover striped verticalSpacing="xs" className="ptb-table">
+                          <Table.Thead>
+                            <Table.Tr>
+                              <Table.Th>Type</Table.Th>
+                              <Table.Th>User</Table.Th>
+                              <Table.Th>Amount</Table.Th>
+                              <Table.Th>Detail</Table.Th>
+                              <Table.Th ta="right">Actions</Table.Th>
                             </Table.Tr>
-                          ))}
-                        </Table.Tbody>
-                      </Table>
-                    </Table.ScrollContainer>
-                  )}
-                </Stack>
-              </Card>
-            </Stack>
-          </Tabs.Panel>
+                          </Table.Thead>
+                          <Table.Tbody>
+                            {(eventsQuery.data ?? [])
+                              .filter((e) => !eventTypeFilter || e.eventType === eventTypeFilter)
+                              .map((ev) => (
+                                <Table.Tr key={ev.id} style={{ opacity: ev.isHidden ? 0.45 : 1 }}>
+                                  <Table.Td><Badge size="xs" variant="outline">{ev.eventType}</Badge></Table.Td>
+                                  <Table.Td><Text size="xs" fw={600}>{ev.displayName || ev.username}</Text></Table.Td>
+                                  <Table.Td><Text size="xs">{ev.amount}</Text></Table.Td>
+                                  <Table.Td><Text size="xs" c="dimmed">{ev.detail || '-'}</Text></Table.Td>
+                                  <Table.Td ta="right">
+                                    <Group gap={4} justify="flex-end">
+                                      <ActionIcon size="sm" variant="subtle" onClick={() => toggleHideMutation.mutate({ id: ev.id, hidden: !ev.isHidden })} aria-label={ev.isHidden ? 'Show event' : 'Hide event'}>
+                                        {ev.isHidden ? <Eye size={14} /> : <EyeOff size={14} />}
+                                      </ActionIcon>
+                                      <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => deleteEventMutation.mutate(ev.id)} aria-label="Delete event">
+                                        <Trash2 size={14} />
+                                      </ActionIcon>
+                                    </Group>
+                                  </Table.Td>
+                                </Table.Tr>
+                              ))}
+                          </Table.Tbody>
+                        </Table>
+                      </Table.ScrollContainer>
+                    )}
 
-          <Tabs.Panel value="sessions" pt="md">
-            <Stack gap="md">
-              <Card withBorder className="ptb-surface" padding="md">
-                <Group align="flex-end" wrap="wrap" gap="sm">
-                  <NumberInput
-                    label="Event Retention (Days)"
-                    min={1}
-                    max={3650}
-                    allowDecimal={false}
-                    value={retentionDraft ?? data.retentionDays}
-                    onChange={(v) => setRetentionDraft(typeof v === 'number' ? Math.trunc(v) : data.retentionDays)}
-                    w={200}
+                    <Divider />
+                    <Text fw={600} size="sm">Recent Stream Sessions ({state.sessions.length})</Text>
+                    {state.sessions.length === 0 ? (
+                      <Text size="xs" c="dimmed">No recorded stream sessions yet.</Text>
+                    ) : (
+                      <Table.ScrollContainer minWidth={440}>
+                        <Table striped verticalSpacing="xs" className="ptb-table">
+                          <Table.Thead>
+                            <Table.Tr>
+                              <Table.Th>Started</Table.Th>
+                              <Table.Th>Ended</Table.Th>
+                              <Table.Th>Label</Table.Th>
+                            </Table.Tr>
+                          </Table.Thead>
+                          <Table.Tbody>
+                            {state.sessions.map((s) => (
+                              <Table.Tr key={s.id}>
+                                <Table.Td><Text size="xs">{new Date(s.startedAtUtc).toLocaleString()}</Text></Table.Td>
+                                <Table.Td><Text size="xs">{s.endedAtUtc ? new Date(s.endedAtUtc).toLocaleString() : 'Active'}</Text></Table.Td>
+                                <Table.Td><Text size="xs" c="dimmed">{s.label || '-'}</Text></Table.Td>
+                              </Table.Tr>
+                            ))}
+                          </Table.Tbody>
+                        </Table>
+                      </Table.ScrollContainer>
+                    )}
+                  </Stack>
+                </Tabs.Panel>
+              </Tabs>
+            </Card>
+          </Grid.Col>
+
+          {/* Always-Visible Sticky Live Preview Panel */}
+          <Grid.Col span={{ base: 12, xl: 5 }} style={{ position: 'sticky', top: 72 }}>
+            <Card withBorder className="ptb-surface" padding="sm">
+              <Stack gap="xs">
+                <Group justify="space-between" align="flex-end" wrap="wrap" gap="xs">
+                  <Text fw={700} size="sm">Live Preview</Text>
+                  <Select
+                    size="xs"
+                    label="Preview Data Mode"
+                    style={{ flex: 1, minWidth: 180 }}
+                    data={[
+                      { value: 'fake', label: 'Fake Sample Data' },
+                      { value: 'db', label: 'Database Viewers' },
+                      { value: 'off', label: 'Live Captured Events' },
+                    ]}
+                    value={previewSampleMode}
+                    onChange={(v) => v && setPreviewSampleMode(v as 'fake' | 'db' | 'off')}
                   />
-                  <Button
-                    size="xs"
-                    leftSection={<Save size={14} />}
-                    onClick={() =>
-                      void runSafe('Save Failed', async () => {
-                        await saveCreditsRetention(retentionDraft ?? data.retentionDays);
-                        setRetentionDraft(null);
-                        notifications.show({ title: 'Saved', message: 'Retention days updated.', color: 'ptbSuccess' });
-                        invalidateState();
-                      })
-                    }
-                  >
-                    Save Retention
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    leftSection={<Flag size={14} />}
-                    onClick={() =>
-                      void runSafe('Checkpoint Failed', async () => {
-                        await createCreditsCheckpoint('Manual checkpoint', activeProfile?.name);
-                        notifications.show({ title: 'Checkpoint Created', message: 'Marked manual stream checkpoint.', color: 'ptbSuccess' });
-                        invalidateState();
-                      })
-                    }
-                  >
-                    Mark Manual Checkpoint
-                  </Button>
                 </Group>
-              </Card>
 
-              <Card withBorder className="ptb-surface" padding="md">
-                <Stack gap="xs">
-                  <Title order={5}>Recent Sessions ({data.sessions.length})</Title>
-                  {data.sessions.length === 0 ? (
-                    <Text size="sm" c="dimmed">No recorded stream sessions yet.</Text>
-                  ) : (
-                    <Table striped verticalSpacing="xs" className="ptb-table">
-                      <Table.Thead>
-                        <Table.Tr>
-                          <Table.Th>Started</Table.Th>
-                          <Table.Th>Ended</Table.Th>
-                          <Table.Th>Title</Table.Th>
-                        </Table.Tr>
-                      </Table.Thead>
-                      <Table.Tbody>
-                        {data.sessions.map((s) => (
-                          <Table.Tr key={s.id}>
-                            <Table.Td><Text size="xs">{new Date(s.startedAtUtc).toLocaleString()}</Text></Table.Td>
-                            <Table.Td><Text size="xs">{s.endedAtUtc ? new Date(s.endedAtUtc).toLocaleString() : 'Active'}</Text></Table.Td>
-                            <Table.Td><Text size="xs">{s.label || '-'}</Text></Table.Td>
-                          </Table.Tr>
-                        ))}
-                      </Table.Tbody>
-                    </Table>
-                  )}
-                </Stack>
-              </Card>
-            </Stack>
-          </Tabs.Panel>
-        </Tabs>
+                <Group gap={6} wrap="wrap">
+                  <Button size="compact-xs" leftSection={<Play size={12} />} onClick={() => setPreviewNonce((n) => n + 1)}>
+                    Play / Restart
+                  </Button>
+                  {([0.5, 1, 2, 4] as const).map((sp) => (
+                    <Button
+                      key={sp}
+                      size="compact-xs"
+                      variant={previewSpeed === sp ? 'filled' : 'outline'}
+                      onClick={() => setPreviewSpeed(sp)}
+                    >
+                      {sp}x
+                    </Button>
+                  ))}
+                  <Tooltip label="Reload preview">
+                    <ActionIcon size="sm" variant="subtle" onClick={() => setPreviewNonce((n) => n + 1)} aria-label="Reload preview">
+                      <RefreshCw size={14} />
+                    </ActionIcon>
+                  </Tooltip>
+                </Group>
+
+                {previewUrl ? (
+                  <Box
+                    style={{
+                      border: '1px solid var(--ptb-divider)',
+                      borderRadius: 6,
+                      overflow: 'hidden',
+                      background: '#05080f',
+                      aspectRatio: '16 / 9',
+                      width: '100%',
+                    }}
+                  >
+                    <iframe
+                      key={previewUrl}
+                      src={previewUrl}
+                      title="Stream Credits Live Preview"
+                      style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
+                    />
+                  </Box>
+                ) : (
+                  <Text size="sm" c="dimmed">Select a profile to preview.</Text>
+                )}
+
+                <Text size="11px" c="dimmed">
+                  Save your Profile or Theme changes to update the live preview. Background audio is muted inside the preview box.
+                </Text>
+              </Stack>
+            </Card>
+          </Grid.Col>
+        </Grid>
       </Stack>
 
-      <Modal opened={importOpen} onClose={() => setImportOpen(false)} title="Import Credits Profile JSON" centered size="lg">
+      <Modal opened={newProfileOpen} onClose={() => setNewProfileOpen(false)} title="Create Credits Profile" centered>
+        <Stack gap="md">
+          <TextInput label="Profile Name" required value={newProfileName} onChange={(e) => setNewProfileName(e.currentTarget.value)} />
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setNewProfileOpen(false)}>Cancel</Button>
+            <Button loading={createProfileMutation.isPending} disabled={!newProfileName.trim()} onClick={() => createProfileMutation.mutate(newProfileName.trim())}>
+              Create
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <Modal opened={newThemeOpen} onClose={() => setNewThemeOpen(false)} title="Create Credits Theme" centered>
+        <Stack gap="md">
+          <TextInput label="Theme Name" required value={newThemeName} onChange={(e) => setNewThemeName(e.currentTarget.value)} />
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setNewThemeOpen(false)}>Cancel</Button>
+            <Button loading={createThemeMutation.isPending} disabled={!newThemeName.trim()} onClick={() => createThemeMutation.mutate(newThemeName.trim())}>
+              Create
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <Modal opened={importProfileOpen} onClose={() => setImportProfileOpen(false)} title="Import Credits Profile JSON" centered size="lg">
         <Stack gap="md">
           <Textarea
-            minRows={8}
-            placeholder="Paste exported profile JSON..."
-            value={importJson}
-            onChange={(e) => setImportJson(e.currentTarget.value)}
+            label="Profile JSON"
+            minRows={6}
+            autosize
+            styles={{ input: { fontFamily: 'monospace', fontSize: 12 } }}
+            value={importProfileJson}
+            onChange={(e) => setImportProfileJson(e.currentTarget.value)}
           />
           <Group justify="flex-end">
-            <Button variant="default" onClick={() => setImportOpen(false)}>Cancel</Button>
-            <Button loading={importMutation.isPending} disabled={!importJson.trim()} onClick={() => importMutation.mutate()}>
+            <Button variant="default" onClick={() => setImportProfileOpen(false)}>Cancel</Button>
+            <Button
+              loading={importProfileMutation.isPending}
+              disabled={!importProfileJson.trim()}
+              onClick={() => importProfileMutation.mutate(importProfileJson)}
+            >
               Import
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <Modal opened={manualOpen} onClose={() => setManualOpen(false)} title="Add Manual Credit Entry" centered>
+        <Stack gap="sm">
+          <Select label="Event Type" data={MANUAL_EVENT_TYPES} value={manualEventType} onChange={(v) => v && setManualEventType(v)} />
+          <TextInput label="Username" required value={manualUser} onChange={(e) => setManualUser(e.currentTarget.value)} />
+          <TextInput label="Display Name (optional)" value={manualDisplayName} onChange={(e) => setManualDisplayName(e.currentTarget.value)} />
+          <TextInput label="Detail / Role" value={manualDetail} onChange={(e) => setManualDetail(e.currentTarget.value)} />
+          <NumberInput label="Amount" value={manualAmount} onChange={(v) => setManualAmount(typeof v === 'number' ? v : 1)} />
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setManualOpen(false)}>Cancel</Button>
+            <Button loading={manualEntryMutation.isPending} disabled={!manualUser.trim()} onClick={() => manualEntryMutation.mutate()}>
+              Add Entry
             </Button>
           </Group>
         </Stack>

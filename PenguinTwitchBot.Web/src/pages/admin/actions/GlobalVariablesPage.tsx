@@ -5,8 +5,8 @@ import {
   Button,
   Card,
   Container,
-  Grid,
   Group,
+  Modal,
   Skeleton,
   Stack,
   Table,
@@ -17,8 +17,8 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Pencil, Plus, Trash2, Variable } from 'lucide-react';
-import { useState } from 'react';
+import { AlertCircle, Pencil, Plus, Search, Trash2, Variable } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import {
   createGlobalVariable,
   deleteGlobalVariable,
@@ -38,9 +38,12 @@ export function GlobalVariablesPage() {
 
 function GlobalVariablesContent() {
   const queryClient = useQueryClient();
+  const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [value, setValue] = useState('');
+  const [search, setSearch] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState<GlobalVariableDto | null>(null);
 
   const query = useQuery({ queryKey: ['admin-global-variables'], queryFn: ({ signal }) => fetchGlobalVariables(signal) });
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['admin-global-variables'] });
@@ -51,6 +54,7 @@ function GlobalVariablesContent() {
       else await createGlobalVariable({ name: name.trim(), value });
     },
     onSuccess: () => {
+      setModalOpen(false);
       setEditingId(null);
       setName('');
       setValue('');
@@ -63,37 +67,72 @@ function GlobalVariablesContent() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteGlobalVariable(id),
     onSuccess: () => {
+      setConfirmDelete(null);
       notifications.show({ title: 'Deleted', message: 'Global variable deleted.', color: 'ptbInfo' });
       invalidate();
     },
   });
 
-  if (query.isLoading) return <Container size="xl" py="md"><Skeleton height={240} /></Container>;
-  if (query.isError) return <Container size="xl" py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
+  const filteredVars = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return (query.data ?? []).filter(
+      (v) => !term || v.name.toLowerCase().includes(term) || v.value.toLowerCase().includes(term),
+    );
+  }, [query.data, search]);
 
-  const vars = query.data ?? [];
+  const openAdd = () => {
+    setEditingId(null);
+    setName('');
+    setValue('');
+    setModalOpen(true);
+  };
 
-  const startEdit = (v: GlobalVariableDto) => {
+  const openEdit = (v: GlobalVariableDto) => {
     setEditingId(v.id);
     setName(v.name);
     setValue(v.value);
+    setModalOpen(true);
   };
 
+  if (query.isLoading) return <Container fluid py="md"><Skeleton height={240} /></Container>;
+  if (query.isError) return <Container fluid py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
+
+  const vars = query.data ?? [];
+
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
-        <Group gap="xs">
-          <Variable size={24} color="var(--ptb-primary)" />
-          <Title order={2}>Global Variables</Title>
-          <Badge color="ptbInfo" variant="light">{vars.length}</Badge>
+        <Group justify="space-between" align="flex-start" wrap="wrap">
+          <Stack gap={2}>
+            <Group gap="xs">
+              <Variable size={24} color="var(--ptb-primary)" />
+              <Title order={2}>Global Variables</Title>
+              <Badge color="ptbInfo" variant="light">{vars.length}</Badge>
+            </Group>
+            <Text size="sm" c="dimmed">
+              Persist values that can be read and written by action subactions.
+            </Text>
+          </Stack>
+          <Button variant="outline" leftSection={<Plus size={16} />} onClick={openAdd}>
+            Add Variable
+          </Button>
         </Group>
 
-        <Grid gap="md">
-          <Grid.Col span={{ base: 12, md: 7 }}>
-            <Card withBorder className="ptb-surface" padding="md">
-              {vars.length === 0 ? (
-                <Text size="sm" c="dimmed">No global variables stored.</Text>
-              ) : (
+        <Card withBorder className="ptb-surface" padding="md">
+          <Stack gap="sm">
+            <TextInput
+              placeholder="Search variables..."
+              leftSection={<Search size={16} />}
+              value={search}
+              onChange={(e) => setSearch(e.currentTarget.value)}
+            />
+
+            {vars.length === 0 ? (
+              <Alert color="ptbInfo" variant="light">No global variables defined yet.</Alert>
+            ) : filteredVars.length === 0 ? (
+              <Alert color="ptbInfo" variant="light">No variables match the current search.</Alert>
+            ) : (
+              <Table.ScrollContainer minWidth={520}>
                 <Table highlightOnHover striped verticalSpacing="xs" className="ptb-table">
                   <Table.Thead>
                     <Table.Tr>
@@ -103,40 +142,48 @@ function GlobalVariablesContent() {
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
-                    {vars.map((v) => (
+                    {filteredVars.map((v) => (
                       <Table.Tr key={v.id}>
-                        <Table.Td><Text size="xs" fw={600}>{v.name}</Text></Table.Td>
-                        <Table.Td><Text size="xs" lineClamp={2}>{v.value}</Text></Table.Td>
+                        <Table.Td><Text fw={600}>{v.name}</Text></Table.Td>
+                        <Table.Td><Text style={{ wordBreak: 'break-word' }}>{v.value}</Text></Table.Td>
                         <Table.Td ta="right">
                           <Group gap={4} justify="flex-end">
-                            <ActionIcon size="sm" variant="subtle" onClick={() => startEdit(v)} aria-label={`Edit ${v.name}`}><Pencil size={14} /></ActionIcon>
-                            <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => deleteMutation.mutate(v.id)} aria-label={`Delete ${v.name}`}><Trash2 size={14} /></ActionIcon>
+                            <ActionIcon size="sm" variant="subtle" onClick={() => openEdit(v)} aria-label={`Edit ${v.name}`}><Pencil size={15} /></ActionIcon>
+                            <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => setConfirmDelete(v)} aria-label={`Delete ${v.name}`}><Trash2 size={15} /></ActionIcon>
                           </Group>
                         </Table.Td>
                       </Table.Tr>
                     ))}
                   </Table.Tbody>
                 </Table>
-              )}
-            </Card>
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, md: 5 }}>
-            <Card withBorder className="ptb-surface" padding="md">
-              <Stack gap="sm">
-                <Title order={5}>{editingId ? 'Edit Variable' : 'New Global Variable'}</Title>
-                <TextInput label="Name" required value={name} onChange={(e) => setName(e.currentTarget.value)} />
-                <Textarea label="Value" minRows={3} value={value} onChange={(e) => setValue(e.currentTarget.value)} />
-                <Group>
-                  <Button leftSection={<Plus size={14} />} loading={saveMutation.isPending} disabled={!name.trim()} onClick={() => saveMutation.mutate()}>
-                    {editingId ? 'Update' : 'Create'}
-                  </Button>
-                  {editingId && <Button variant="default" onClick={() => { setEditingId(null); setName(''); setValue(''); }}>Cancel</Button>}
-                </Group>
-              </Stack>
-            </Card>
-          </Grid.Col>
-        </Grid>
+              </Table.ScrollContainer>
+            )}
+          </Stack>
+        </Card>
       </Stack>
+
+      <Modal opened={modalOpen} onClose={() => setModalOpen(false)} title={editingId ? 'Edit Global Variable' : 'Add Global Variable'} centered size="md">
+        <Stack gap="sm">
+          <TextInput label="Name" required disabled={Boolean(editingId)} maxLength={255} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+          <Textarea label="Value" minRows={4} autosize value={value} onChange={(e) => setValue(e.currentTarget.value)} />
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setModalOpen(false)}>Cancel</Button>
+            <Button loading={saveMutation.isPending} disabled={!name.trim()} onClick={() => saveMutation.mutate()}>
+              {editingId ? 'Save Changes' : 'Add Variable'}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <Modal opened={Boolean(confirmDelete)} onClose={() => setConfirmDelete(null)} title="Delete Global Variable" centered>
+        <Stack gap="md">
+          <Text size="sm">Delete global variable <strong>{confirmDelete?.name}</strong>?</Text>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setConfirmDelete(null)}>Cancel</Button>
+            <Button color="ptbError" loading={deleteMutation.isPending} onClick={() => confirmDelete && deleteMutation.mutate(confirmDelete.id)}>Delete</Button>
+          </Group>
+        </Stack>
+      </Modal>
     </Container>
   );
 }
