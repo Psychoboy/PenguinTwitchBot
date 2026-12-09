@@ -265,6 +265,7 @@ public static partial class SubActionUIFieldEnhancer
 
         field.FieldType = UIFieldType.Select;
         field.SelectOptions = selectOptions;
+        field.AllowCustomValue = true;
         field.HelperText = helperText;
     }
 

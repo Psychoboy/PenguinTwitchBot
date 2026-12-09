@@ -258,7 +258,7 @@ public static partial class SubActionUIFieldEnhancer
         return fields;
     }
 
-    private static async Task<List<SubActionUIField>> EnhanceChannelPointSetEnabledStateAsync(List<SubActionUIField> fields, ChannelPointSetEnabledStateType channelPoint, IServiceProvider serviceProvider)
+    private static async Task<List<SubActionUIField>> EnhanceChannelPointRewardNameAsync(List<SubActionUIField> fields, string helperText, IServiceProvider serviceProvider)
     {
         var twitchService = serviceProvider.GetRequiredService<ITwitchService>();
         var channelPoints = await twitchService.GetChannelPointRewards();
@@ -271,8 +271,9 @@ public static partial class SubActionUIFieldEnhancer
             Label = "Reward Name",
             FieldType = UIFieldType.Select,
             Required = true,
+            AllowCustomValue = true,
             Options = [.. names],
-            HelperText = "The name of the channel point reward to enable or disable"
+            HelperText = helperText
         });
 
         return fields;

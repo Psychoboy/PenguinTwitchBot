@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
@@ -9,6 +10,8 @@ using PenguinTwitchBot.Bot.Queues;
 using PenguinTwitchBot.Bot.Services;
 using PenguinTwitchBot.Controllers.Api.V1;
 using PenguinTwitchBot.Database.Bot.Actions;
+using PenguinTwitchBot.Database.Bot.Actions.SubActions;
+using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 
 namespace PenguinTwitchBot.Test.Controllers;
 
@@ -69,5 +72,68 @@ public class ActionsAdminControllerTests
         Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
         var dto = Assert.IsType<ActionDetailDto>(created.Value);
         Assert.Equal("Greeting (Copy)", dto.Name);
+    }
+
+    private static Dictionary<string, JsonElement> ToJsonValues(object anonymous)
+    {
+        var json = JsonSerializer.Serialize(anonymous);
+        return JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json)!;
+    }
+
+    [Fact]
+    public async Task GetSubActionSchema_SucceedsForEveryRegisteredSubActionType()
+    {
+        var controller = CreateController();
+        foreach (var type in SubActionRegistry.Metadata.Keys.Where(t => t != SubActionTypes.None))
+        {
+            var result = await controller.GetSubActionSchema(new SubActionSchemaRequest(type.ToString()));
+            var ok = Assert.IsType<OkObjectResult>(result.Result);
+            var schema = Assert.IsType<SubActionSchemaResponse>(ok.Value);
+            Assert.False(string.IsNullOrWhiteSpace(schema.SubActionType));
+        }
+    }
+
+    [Fact]
+    public async Task GetSubActionSchema_PreservesTextAndClearsValidation_ForChannelPointSetEnabledState()
+    {
+        var controller = CreateController();
+        var result = await controller.GetSubActionSchema(new SubActionSchemaRequest(
+            nameof(SubActionTypes.ChannelPointSetEnabledState),
+            ToJsonValues(new { Text = "Hydrate", Enable = true, Enabled = true })));
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var schema = Assert.IsType<SubActionSchemaResponse>(ok.Value);
+        Assert.Null(schema.ValidationError);
+        Assert.Equal("Hydrate", schema.Values["Text"]);
+    }
+
+    [Fact]
+    public async Task GetSubActionSchema_CoercesFloatVolume_ForAlert()
+    {
+        var controller = CreateController();
+        var result = await controller.GetSubActionSchema(new SubActionSchemaRequest(
+            nameof(SubActionTypes.Alert),
+            ToJsonValues(new { Text = "Welcome!", Duration = 5, Volume = 0.5, Enabled = true })));
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var schema = Assert.IsType<SubActionSchemaResponse>(ok.Value);
+        Assert.Null(schema.ValidationError);
+        Assert.Equal(0.5f, Convert.ToSingle(schema.Values["Volume"]));
+    }
+
+    [Fact]
+    public async Task GetSubActionSchema_CoercesGuidAndClearsValidation_ForObsSetScene()
+    {
+        var connId = Guid.NewGuid();
+        var controller = CreateController();
+        var result = await controller.GetSubActionSchema(new SubActionSchemaRequest(
+            nameof(SubActionTypes.ObsSetScene),
+            ToJsonValues(new { OBSConnectionId = connId.ToString(), SceneName = "Gameplay", Enabled = true })));
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var schema = Assert.IsType<SubActionSchemaResponse>(ok.Value);
+        Assert.Null(schema.ValidationError);
+        Assert.Equal(connId, schema.Values["OBSConnectionId"]);
+        Assert.Equal("Gameplay", schema.Values["SceneName"]);
     }
 }

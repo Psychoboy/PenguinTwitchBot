@@ -31,6 +31,8 @@ import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
+  Braces,
+  Bug,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -38,8 +40,10 @@ import {
   Download,
   Eye,
   Folder,
+  GitBranch,
   GripVertical,
   History,
+  Link2,
   MoreVertical,
   Pencil,
   Play,
@@ -74,10 +78,14 @@ import {
 import { AdminAccessGuard } from '../../../../components/AdminAccessGuard';
 import { reorderList, useDragReorder } from '../../../../hooks/useDragReorder';
 import { ActionExecutionDetailsModal } from '../ActionExecutionDetailsModal';
+import { ActionApiInfoModal } from './ActionApiInfoModal';
 import { ExportActionsModal, ImportActionsModal } from './ActionImportExportModals';
 import { ActionRecipeWizardModal } from './ActionRecipeWizardModal';
+import { AvailableVariablesModal } from './AvailableVariablesModal';
+import { LogicIfElseEditorModal } from './LogicIfElseEditorModal';
 import { SubActionEditorModal } from './SubActionEditorModal';
 import { TriggerEditorModal } from './TriggerEditorModal';
+import { ValidationResultsModal } from './ValidationResultsModal';
 
 function formatDuration(ms?: number | null): string {
   if (ms === null || ms === undefined) return '-';
@@ -104,15 +112,18 @@ function ManageActionsContent() {
   const [groupFilter, setGroupFilter] = useState<string | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [selectedId, setSelectedId] = useState<string | null>(actionIdParam);
+  const [isNewAction, setIsNewAction] = useState(false);
+  const [newTriggers, setNewTriggers] = useState<ActionTriggerDto[]>([]);
   const [draft, setDraft] = useState<SaveActionPayload | null>(null);
   const [draftRev, setDraftRev] = useState(0);
   const [pendingActionSwitch, setPendingActionSwitch] = useState<{ type: 'select'; id: string } | { type: 'new' } | { type: 'cancel' } | null>(null);
-  const [newActionOpen, setNewActionOpen] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [newGroup, setNewGroup] = useState('');
   const [wizardOpen, setWizardOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [validationOpen, setValidationOpen] = useState(false);
+  const [apiInfoOpen, setApiInfoOpen] = useState(false);
+  const [variablesModal, setVariablesModal] = useState<{ open: boolean; isCatch: boolean }>({ open: false, isCatch: false });
+  const [ifElseModal, setIfElseModal] = useState<{ list: 'subActions' | 'catchSubActions'; index: number } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ActionDetailDto | null>(null);
   const [inspectLogId, setInspectLogId] = useState<string | null>(null);
   const [execSearch, setExecSearch] = useState('');
@@ -174,8 +185,9 @@ function ManageActionsContent() {
   }, [filteredActions]);
 
   const activeAction =
-    (selectedId ? actions.find((a) => a.id.toLowerCase() === selectedId.toLowerCase()) : undefined) ??
-    null;
+    !isNewAction && selectedId
+      ? actions.find((a) => a.id.toLowerCase() === selectedId.toLowerCase()) ?? null
+      : null;
 
   const executionsQuery = useQuery({
     queryKey: ['admin-action-executions', activeAction?.id],
@@ -207,6 +219,16 @@ function ManageActionsContent() {
   const currentDraft: SaveActionPayload | null = useMemo(() => {
     if (draft) return draft;
     if (!activeAction) return null;
+    const mapDtoToDraft = (s: ActionDetailDto['subActions'][number], idx: number): SaveSubActionPayload => ({
+      id: s.id,
+      index: idx,
+      subActionType: s.subActionType,
+      text: s.text,
+      enabled: s.enabled,
+      properties: s.properties ?? null,
+      trueSubActions: s.trueSubActions ? s.trueSubActions.map(mapDtoToDraft) : null,
+      falseSubActions: s.falseSubActions ? s.falseSubActions.map(mapDtoToDraft) : null,
+    });
     return {
       name: activeAction.name,
       group: activeAction.group,
@@ -215,26 +237,12 @@ function ManageActionsContent() {
       concurrentAction: activeAction.concurrentAction,
       onlineOnly: activeAction.onlineOnly,
       queueName: activeAction.queueName,
-      subActions: activeAction.subActions.map((s, idx) => ({
-        id: s.id,
-        index: idx,
-        subActionType: s.subActionType,
-        text: s.text,
-        enabled: s.enabled,
-        properties: s.properties ?? null,
-      })),
-      catchSubActions: activeAction.catchSubActions.map((s, idx) => ({
-        id: s.id,
-        index: idx,
-        subActionType: s.subActionType,
-        text: s.text,
-        enabled: s.enabled,
-        properties: s.properties ?? null,
-      })),
+      subActions: activeAction.subActions.map(mapDtoToDraft),
+      catchSubActions: activeAction.catchSubActions.map(mapDtoToDraft),
     };
   }, [draft, activeAction]);
 
-  const hasUnsavedChanges = Boolean(draft);
+  const hasUnsavedChanges = isNewAction || Boolean(draft);
 
   const patchDraft = (updater: (prev: SaveActionPayload) => SaveActionPayload) => {
     if (!currentDraft) return;
@@ -242,7 +250,34 @@ function ManageActionsContent() {
     setDraft(updater(currentDraft));
   };
 
+  const startInlineNewAction = () => {
+    const defaultQueue =
+      query.data?.queueNames.find((q) => q.toLowerCase() === 'default') ??
+      query.data?.queueNames[0] ??
+      'Default';
+    setIsNewAction(true);
+    setSelectedId(null);
+    setNewTriggers([]);
+    setDraft({
+      name: 'New Action',
+      group: '',
+      enabled: true,
+      randomAction: false,
+      concurrentAction: false,
+      onlineOnly: false,
+      queueName: defaultQueue,
+      subActions: [],
+      catchSubActions: [],
+    });
+    setDraftRev(0);
+    setExecSearch('');
+    setExecStateFilter(null);
+    setSearchParams({}, { replace: true });
+  };
+
   const applyActionSelect = (id: string) => {
+    setIsNewAction(false);
+    setNewTriggers([]);
     setDraft(null);
     setDraftRev(0);
     setSelectedId(id);
@@ -252,7 +287,7 @@ function ManageActionsContent() {
   };
 
   const requestActionSelect = (id: string) => {
-    if (activeAction?.id === id) return;
+    if (!isNewAction && activeAction?.id === id) return;
     if (hasUnsavedChanges) {
       setPendingActionSwitch({ type: 'select', id });
       return;
@@ -265,10 +300,12 @@ function ManageActionsContent() {
       setPendingActionSwitch({ type: 'new' });
       return;
     }
-    setNewActionOpen(true);
+    startInlineNewAction();
   };
 
   const clearSelection = () => {
+    setIsNewAction(false);
+    setNewTriggers([]);
     setDraft(null);
     setDraftRev(0);
     setSelectedId(null);
@@ -288,13 +325,15 @@ function ManageActionsContent() {
   const confirmDiscardAndProceed = () => {
     const pending = pendingActionSwitch;
     setPendingActionSwitch(null);
+    setIsNewAction(false);
+    setNewTriggers([]);
     setDraft(null);
     setDraftRev(0);
     if (!pending) return;
     if (pending.type === 'select') {
       applyActionSelect(pending.id);
     } else if (pending.type === 'new') {
-      setNewActionOpen(true);
+      startInlineNewAction();
     } else if (pending.type === 'cancel') {
       clearSelection();
     }
@@ -313,15 +352,9 @@ function ManageActionsContent() {
   const createMutation = useMutation({
     mutationFn: (payload: SaveActionPayload) => createAction(payload),
     onSuccess: (created) => {
-      setNewActionOpen(false);
       setWizardOpen(false);
-      setNewName('');
-      setNewGroup('');
-      setDraft(null);
-      setDraftRev(0);
-      setSelectedId(created.id);
-      setSearchParams({ actionId: created.id }, { replace: true });
-      notifications.show({ title: 'Action Created', message: `Created '${created.name}'.`, color: 'ptbSuccess' });
+      clearSelection();
+      notifications.show({ title: 'Action Created', message: `Action '${created.name}' created successfully.`, color: 'ptbSuccess' });
       invalidate();
     },
     onError: (err) => notifications.show({ title: 'Create Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
@@ -403,7 +436,13 @@ function ManageActionsContent() {
     patchDraft((d) => {
       const list = [...(d[key] ?? [])];
       if (subModal.editIndex !== null) {
-        list[subModal.editIndex] = { ...payload, index: subModal.editIndex };
+        const prev = list[subModal.editIndex];
+        list[subModal.editIndex] = {
+          ...payload,
+          index: subModal.editIndex,
+          trueSubActions: payload.trueSubActions ?? prev?.trueSubActions ?? null,
+          falseSubActions: payload.falseSubActions ?? prev?.falseSubActions ?? null,
+        };
       } else {
         list.push({ ...payload, index: list.length });
       }
@@ -426,6 +465,9 @@ function ManageActionsContent() {
             </Stack>
           </Group>
           <Group gap="xs" wrap="wrap">
+            <Button size="xs" variant="outline" leftSection={<Bug size={14} />} onClick={() => setValidationOpen(true)}>
+              Validate
+            </Button>
             <Button size="xs" variant="outline" leftSection={<Upload size={14} />} onClick={() => setImportOpen(true)}>
               Import
             </Button>
@@ -555,7 +597,7 @@ function ManageActionsContent() {
           {/* Right Panel: Action Details (Stacked Blazor Layout) */}
           <Grid.Col span={{ base: 12, lg: 8 }}>
             <Card withBorder className="ptb-surface" padding="md" style={{ height: 'calc(100vh - 150px)', minHeight: 540, overflowY: 'auto' }}>
-              {!activeAction || !currentDraft ? (
+              {(!activeAction && !isNewAction) || !currentDraft ? (
                 <Stack align="center" justify="center" h="100%" gap="xs">
                   <Zap size={42} color="var(--ptb-text-secondary)" />
                   <Text size="md" fw={600} c="dimmed">Select an action to view details</Text>
@@ -566,59 +608,85 @@ function ManageActionsContent() {
                   {/* Action Header */}
                   <Group justify="space-between" align="center" wrap="wrap" gap="xs">
                     <Group gap="xs">
-                      <Title order={4}>{currentDraft.name || activeAction.name}</Title>
+                      <Title order={4}>{isNewAction ? 'New Action' : (currentDraft.name || activeAction?.name)}</Title>
                       {hasUnsavedChanges && <Badge size="xs" color="ptbWarning" variant="light">Unsaved</Badge>}
                     </Group>
                     <Group gap="xs" wrap="wrap">
                       <Button
                         size="xs"
                         leftSection={<Save size={14} />}
-                        loading={saveMutation.isPending}
+                        loading={isNewAction ? createMutation.isPending : saveMutation.isPending}
                         disabled={!currentDraft.name.trim()}
-                        onClick={() =>
-                          saveMutation.mutate({ actionId: activeAction.id, rev: draftRev, payload: currentDraft })
-                        }
+                        onClick={() => {
+                          if (isNewAction) {
+                            createMutation.mutate({
+                              ...currentDraft,
+                              triggers: newTriggers.map((t) => ({
+                                name: t.name,
+                                type: t.type,
+                                configuration: t.configuration,
+                                enabled: t.enabled,
+                                timerGroupId: t.timerGroupId ?? null,
+                                commandId: t.commandId ?? null,
+                                defaultCommandId: t.defaultCommandId ?? null,
+                                keywordId: t.keywordId ?? null,
+                              })),
+                            });
+                          } else if (activeAction) {
+                            saveMutation.mutate({ actionId: activeAction.id, rev: draftRev, payload: currentDraft });
+                          }
+                        }}
                       >
                         Save
                       </Button>
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        leftSection={<Play size={14} />}
-                        loading={runMutation.isPending}
-                        onClick={() => runMutation.mutate(activeAction.id)}
-                      >
-                        Test
-                      </Button>
+                      {!isNewAction && activeAction && (
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          leftSection={<Play size={14} />}
+                          loading={runMutation.isPending}
+                          onClick={() => runMutation.mutate(activeAction.id)}
+                        >
+                          Test
+                        </Button>
+                      )}
                       <Button size="xs" variant="default" onClick={requestCancelEdit}>
                         Cancel
                       </Button>
-                      <Menu position="bottom-end" withinPortal>
-                        <Menu.Target>
-                          <ActionIcon variant="subtle" aria-label="More actions">
-                            <MoreVertical size={16} />
-                          </ActionIcon>
-                        </Menu.Target>
-                        <Menu.Dropdown>
-                          <Menu.Item leftSection={<Copy size={14} />} onClick={() => dupMutation.mutate(activeAction.id)}>
-                            Duplicate
-                          </Menu.Item>
-                          <Menu.Item
-                            leftSection={<History size={14} />}
-                            onClick={() => navigate(`/actions/history?actionId=${encodeURIComponent(activeAction.id)}`)}
-                          >
-                            History
-                          </Menu.Item>
-                          <Menu.Divider />
-                          <Menu.Item
-                            color="red"
-                            leftSection={<Trash2 size={14} />}
-                            onClick={() => setConfirmDelete(activeAction)}
-                          >
-                            Delete
-                          </Menu.Item>
-                        </Menu.Dropdown>
-                      </Menu>
+                      {!isNewAction && activeAction && (
+                        <Menu position="bottom-end" withinPortal>
+                          <Menu.Target>
+                            <ActionIcon variant="subtle" aria-label="More actions">
+                              <MoreVertical size={16} />
+                            </ActionIcon>
+                          </Menu.Target>
+                          <Menu.Dropdown>
+                            <Menu.Item leftSection={<Copy size={14} />} onClick={() => dupMutation.mutate(activeAction.id)}>
+                              Duplicate
+                            </Menu.Item>
+                            <Menu.Item
+                              leftSection={<History size={14} />}
+                              onClick={() => navigate(`/actions/history?actionId=${encodeURIComponent(activeAction.id)}`)}
+                            >
+                              History
+                            </Menu.Item>
+                            <Menu.Item
+                              leftSection={<Link2 size={14} />}
+                              onClick={() => setApiInfoOpen(true)}
+                            >
+                              API URL
+                            </Menu.Item>
+                            <Menu.Divider />
+                            <Menu.Item
+                              color="red"
+                              leftSection={<Trash2 size={14} />}
+                              onClick={() => setConfirmDelete(activeAction)}
+                            >
+                              Delete
+                            </Menu.Item>
+                          </Menu.Dropdown>
+                        </Menu>
+                      )}
                     </Group>
                   </Group>
 
@@ -683,16 +751,16 @@ function ManageActionsContent() {
                       <Group justify="space-between" wrap="wrap">
                         <Group gap="xs">
                           <Text fw={700} size="sm" c="var(--ptb-primary)">Triggers</Text>
-                          <Badge size="xs" variant="light">{activeAction.triggers.length}</Badge>
+                          <Badge size="xs" variant="light">{(isNewAction ? newTriggers : (activeAction?.triggers ?? [])).length}</Badge>
                         </Group>
                         <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setTriggerModal({ open: true, editing: null })}>
                           Add Trigger
                         </Button>
                       </Group>
-                      {activeAction.triggers.length === 0 ? (
+                      {(isNewAction ? newTriggers : (activeAction?.triggers ?? [])).length === 0 ? (
                         <Text size="xs" c="dimmed">No triggers attached to this action.</Text>
                       ) : (
-                        activeAction.triggers.map((t) => (
+                        (isNewAction ? newTriggers : (activeAction?.triggers ?? [])).map((t) => (
                           <Paper key={t.id} withBorder p="xs">
                             <Group justify="space-between" wrap="nowrap">
                               <Group gap="xs">
@@ -716,7 +784,21 @@ function ManageActionsContent() {
                               </Group>
                               <Group gap={4}>
                                 <ActionIcon size="sm" variant="subtle" onClick={() => setTriggerModal({ open: true, editing: t })} aria-label={`Edit trigger ${t.name}`}><Pencil size={13} /></ActionIcon>
-                                <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => deleteTriggerMutation.mutate(t.id)} aria-label={`Delete trigger ${t.name}`}><Trash2 size={13} /></ActionIcon>
+                                <ActionIcon
+                                  size="sm"
+                                  variant="subtle"
+                                  color="ptbError"
+                                  onClick={() => {
+                                    if (isNewAction) {
+                                      setNewTriggers((prev) => prev.filter((x) => x.id !== t.id));
+                                    } else {
+                                      deleteTriggerMutation.mutate(t.id);
+                                    }
+                                  }}
+                                  aria-label={`Delete trigger ${t.name}`}
+                                >
+                                  <Trash2 size={13} />
+                                </ActionIcon>
                               </Group>
                             </Group>
                           </Paper>
@@ -733,9 +815,20 @@ function ManageActionsContent() {
                           <Text fw={700} size="sm" c="var(--ptb-primary)">Sub-Actions</Text>
                           <Badge size="xs" variant="light">{subActionsList.length}</Badge>
                         </Group>
-                        <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setSubModal({ open: true, list: 'subActions', editIndex: null })}>
-                          Add Sub-Action
-                        </Button>
+                        <Group gap="xs">
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            color="cyan"
+                            leftSection={<Braces size={14} />}
+                            onClick={() => setVariablesModal({ open: true, isCatch: false })}
+                          >
+                            Available Variables
+                          </Button>
+                          <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setSubModal({ open: true, list: 'subActions', editIndex: null })}>
+                            Add Sub-Action
+                          </Button>
+                        </Group>
                       </Group>
                       {subActionsList.length === 0 ? (
                         <Text size="xs" c="dimmed">No sub-actions configured.</Text>
@@ -749,6 +842,11 @@ function ManageActionsContent() {
                                 </span>
                                 <Badge size="xs" color={sa.enabled ? 'ptbInfo' : 'gray'}>{sa.subActionType}</Badge>
                                 <Text size="xs" truncate>{sa.text || '(no payload)'}</Text>
+                                {sa.subActionType === 'LogicIfElse' && (
+                                  <Badge size="xs" variant="outline" color="ptbPrimary">
+                                    T:{sa.trueSubActions?.length ?? 0} / F:{sa.falseSubActions?.length ?? 0}
+                                  </Badge>
+                                )}
                               </Group>
                               <Group gap={2} wrap="nowrap">
                                 <Switch
@@ -765,6 +863,13 @@ function ManageActionsContent() {
                                 />
                                 <ActionIcon size="xs" variant="subtle" disabled={idx === 0} onClick={() => patchDraft((d) => ({ ...d, subActions: reorderList(d.subActions ?? [], idx, idx - 1).map((x, i) => ({ ...x, index: i })) }))} aria-label="Move up"><ArrowUp size={12} /></ActionIcon>
                                 <ActionIcon size="xs" variant="subtle" disabled={idx === subActionsList.length - 1} onClick={() => patchDraft((d) => ({ ...d, subActions: reorderList(d.subActions ?? [], idx, idx + 1).map((x, i) => ({ ...x, index: i })) }))} aria-label="Move down"><ArrowDown size={12} /></ActionIcon>
+                                {sa.subActionType === 'LogicIfElse' && (
+                                  <Tooltip label="Edit True/False branches">
+                                    <ActionIcon size="xs" variant="subtle" color="ptbInfo" onClick={() => setIfElseModal({ list: 'subActions', index: idx })} aria-label="Edit True/False branches">
+                                      <GitBranch size={12} />
+                                    </ActionIcon>
+                                  </Tooltip>
+                                )}
                                 <ActionIcon size="xs" variant="subtle" onClick={() => setSubModal({ open: true, list: 'subActions', editIndex: idx })} aria-label="Edit sub-action"><Pencil size={12} /></ActionIcon>
                                 <ActionIcon size="xs" variant="subtle" color="ptbError" onClick={() => patchDraft((d) => ({ ...d, subActions: (d.subActions ?? []).filter((_, i) => i !== idx).map((x, i) => ({ ...x, index: i })) }))} aria-label="Remove sub-action"><Trash2 size={12} /></ActionIcon>
                               </Group>
@@ -790,9 +895,20 @@ function ManageActionsContent() {
                             <Text size="xs" c="dimmed">
                               These execute when an error is found in the main subactions. Useful for error handling or notifications. Use <code>%ActionErrorMessage%</code> to get error message.
                             </Text>
-                            <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setSubModal({ open: true, list: 'catchSubActions', editIndex: null })}>
-                              Add Catch Sub-Action
-                            </Button>
+                            <Group gap="xs">
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                color="cyan"
+                                leftSection={<Braces size={14} />}
+                                onClick={() => setVariablesModal({ open: true, isCatch: true })}
+                              >
+                                Available Variables
+                              </Button>
+                              <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setSubModal({ open: true, list: 'catchSubActions', editIndex: null })}>
+                                Add Catch Sub-Action
+                              </Button>
+                            </Group>
                           </Group>
                           {catchSubActionsList.length === 0 ? (
                             <Text size="xs" c="dimmed">No error-handling catch sub-actions configured.</Text>
@@ -835,6 +951,7 @@ function ManageActionsContent() {
                   </Accordion>
 
                   {/* Recent Executions */}
+                  {!isNewAction && activeAction && (
                   <Paper withBorder p="md" radius="sm">
                     <Stack gap="xs">
                       <Group justify="space-between" wrap="wrap">
@@ -945,41 +1062,13 @@ function ManageActionsContent() {
                       )}
                     </Stack>
                   </Paper>
+                  )}
                 </Stack>
               )}
             </Card>
           </Grid.Col>
         </Grid>
       </Stack>
-
-      <Modal opened={newActionOpen} onClose={() => setNewActionOpen(false)} title="Create New Action" centered>
-        <Stack gap="md">
-          <TextInput label="Action Name" required value={newName} onChange={(e) => setNewName(e.currentTarget.value)} />
-          <Autocomplete label="Group (optional)" data={editableGroupSuggestions} value={newGroup} onChange={setNewGroup} />
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setNewActionOpen(false)}>Cancel</Button>
-            <Button
-              loading={createMutation.isPending}
-              disabled={!newName.trim()}
-              onClick={() =>
-                createMutation.mutate({
-                  name: newName.trim(),
-                  group: newGroup.trim(),
-                  enabled: true,
-                  randomAction: false,
-                  concurrentAction: false,
-                  onlineOnly: false,
-                  queueName: boot.queueNames[0] ?? 'Default',
-                  subActions: [],
-                  catchSubActions: [],
-                })
-              }
-            >
-              Create
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
 
       <Modal opened={Boolean(pendingActionSwitch)} onClose={() => setPendingActionSwitch(null)} title="Unsaved Changes" centered>
         <Stack gap="md">
@@ -999,7 +1088,19 @@ function ManageActionsContent() {
           bootstrap={boot}
           saving={saveTriggerMutation.isPending}
           onClose={() => setTriggerModal({ open: false, editing: null })}
-          onSave={(payload, existingId) => saveTriggerMutation.mutate({ payload, existingId })}
+          onSave={(payload, existingId) => {
+            if (isNewAction) {
+              setNewTriggers((prev) => {
+                if (existingId) {
+                  return prev.map((t) => (t.id === existingId ? { ...t, ...payload } : t));
+                }
+                return [...prev, { id: `draft-${Date.now()}-${prev.length}`, ...payload }];
+              });
+              setTriggerModal({ open: false, editing: null });
+            } else {
+              saveTriggerMutation.mutate({ payload, existingId });
+            }
+          }}
         />
       )}
 
@@ -1009,6 +1110,23 @@ function ManageActionsContent() {
           opened={subModal.open}
           initial={subModal.editIndex !== null ? (currentDraft?.[subModal.list]?.[subModal.editIndex] ?? null) : null}
           bootstrap={boot}
+          actionId={isNewAction ? null : selectedId}
+          isCatchSubAction={subModal.list === 'catchSubActions'}
+          triggers={(isNewAction ? newTriggers : (activeAction?.triggers ?? [])).map((t) => ({
+            name: t.name,
+            type: t.type,
+            configuration: t.configuration,
+            enabled: t.enabled,
+            timerGroupId: t.timerGroupId ?? null,
+            commandId: t.commandId ?? null,
+            defaultCommandId: t.defaultCommandId ?? null,
+            keywordId: t.keywordId ?? null,
+          }))}
+          previousSubActions={
+            subModal.editIndex !== null
+              ? (currentDraft?.[subModal.list] ?? []).slice(0, subModal.editIndex)
+              : (currentDraft?.[subModal.list] ?? [])
+          }
           onClose={() => setSubModal({ open: false, list: 'subActions', editIndex: null })}
           onSave={handleSaveSubAction}
         />
@@ -1028,8 +1146,79 @@ function ManageActionsContent() {
         }}
       />
 
-      <ExportActionsModal opened={exportOpen} actions={actions} onClose={() => setExportOpen(false)} />
-      <ImportActionsModal opened={importOpen} onClose={() => setImportOpen(false)} onImported={invalidate} />
+      <ExportActionsModal
+        opened={exportOpen}
+        actions={actions}
+        selectedAction={activeAction}
+        selectedGroup={groupFilter}
+        onClose={() => setExportOpen(false)}
+      />
+      <ImportActionsModal
+        opened={importOpen}
+        availableQueues={boot.queueNames}
+        groups={editableGroupSuggestions}
+        onClose={() => setImportOpen(false)}
+        onImported={invalidate}
+      />
+      <ValidationResultsModal opened={validationOpen} onClose={() => setValidationOpen(false)} />
+      <ActionApiInfoModal
+        opened={apiInfoOpen}
+        actionId={activeAction?.id ?? null}
+        actionName={activeAction?.name ?? ''}
+        onClose={() => setApiInfoOpen(false)}
+      />
+      <AvailableVariablesModal
+        opened={variablesModal.open}
+        actionId={isNewAction ? null : (activeAction?.id ?? null)}
+        actionName={currentDraft?.name || activeAction?.name || null}
+        isCatchSubAction={variablesModal.isCatch}
+        triggers={(isNewAction ? newTriggers : (activeAction?.triggers ?? [])).map((t) => ({
+          name: t.name,
+          type: t.type,
+          configuration: t.configuration,
+          enabled: t.enabled,
+          timerGroupId: t.timerGroupId ?? null,
+          commandId: t.commandId ?? null,
+          defaultCommandId: t.defaultCommandId ?? null,
+          keywordId: t.keywordId ?? null,
+        }))}
+        previousSubActions={
+          variablesModal.isCatch
+            ? (currentDraft?.catchSubActions ?? [])
+            : (currentDraft?.subActions ?? [])
+        }
+        onClose={() => setVariablesModal({ open: false, isCatch: false })}
+      />
+      {ifElseModal && currentDraft?.[ifElseModal.list]?.[ifElseModal.index] && (
+        <LogicIfElseEditorModal
+          opened
+          subAction={currentDraft[ifElseModal.list]![ifElseModal.index]}
+          bootstrap={boot}
+          actionId={isNewAction ? null : selectedId}
+          isCatchSubAction={ifElseModal.list === 'catchSubActions'}
+          triggers={(isNewAction ? newTriggers : (activeAction?.triggers ?? [])).map((t) => ({
+            name: t.name,
+            type: t.type,
+            configuration: t.configuration,
+            enabled: t.enabled,
+            timerGroupId: t.timerGroupId ?? null,
+            commandId: t.commandId ?? null,
+            defaultCommandId: t.defaultCommandId ?? null,
+            keywordId: t.keywordId ?? null,
+          }))}
+          parentPreviousSubActions={(currentDraft[ifElseModal.list] ?? []).slice(0, ifElseModal.index)}
+          onOpenVariables={() => setVariablesModal({ open: true, isCatch: ifElseModal.list === 'catchSubActions' })}
+          onChange={(updated) => {
+            patchDraft((d) => ({
+              ...d,
+              [ifElseModal.list]: (d[ifElseModal.list] ?? []).map((item, i) =>
+                i === ifElseModal.index ? updated : item,
+              ),
+            }));
+          }}
+          onClose={() => setIfElseModal(null)}
+        />
+      )}
 
       <Modal opened={Boolean(confirmDelete)} onClose={() => setConfirmDelete(null)} title="Delete Action" centered>
         {confirmDelete && (

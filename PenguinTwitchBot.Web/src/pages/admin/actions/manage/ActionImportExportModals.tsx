@@ -1,76 +1,167 @@
-import { Button, Checkbox, Group, Modal, Stack, Text, Textarea } from '@mantine/core';
+import {
+  Alert,
+  Autocomplete,
+  Badge,
+  Button,
+  Divider,
+  FileButton,
+  Group,
+  Modal,
+  Paper,
+  Radio,
+  ScrollArea,
+  Select,
+  Stack,
+  Switch,
+  Text,
+  TextInput,
+} from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
-import { Copy, Download, Upload } from 'lucide-react';
-import { useState } from 'react';
+import { Download, FolderOpen, RotateCcw, Upload } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import {
-  exportActionsJson,
-  importActionsJson,
+  executeActionsImport,
+  exportActionsPackage,
+  previewActionsImport,
   type ActionDetailDto,
+  type ImportExecuteResponse,
+  type ImportPreviewResponse,
+  type ImportResourceDecisionDto,
 } from '../../../../api/actionsAdminApi';
 
 interface ExportModalProps {
   opened: boolean;
   actions: ActionDetailDto[];
+  selectedAction?: ActionDetailDto | null;
+  selectedGroup?: string | null;
   onClose: () => void;
 }
 
-export function ExportActionsModal({ opened, actions, onClose }: ExportModalProps) {
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [exportedJson, setExportedJson] = useState('');
+export function ExportActionsModal({
+  opened,
+  actions,
+  selectedAction,
+  selectedGroup,
+  onClose,
+}: ExportModalProps) {
+  const effectiveGroup = selectedGroup?.trim() || selectedAction?.group?.trim() || '';
+  const defaultScope: 'SelectedAction' | 'SelectedGroup' | 'AllActions' = selectedAction
+    ? 'SelectedAction'
+    : effectiveGroup
+      ? 'SelectedGroup'
+      : 'AllActions';
+
+  const [scope, setScope] = useState<'SelectedAction' | 'SelectedGroup' | 'AllActions'>(defaultScope);
+  const [includeTriggers, setIncludeTriggers] = useState(true);
+  const [includeQueueName, setIncludeQueueName] = useState(true);
+  const [includeGroup, setIncludeGroup] = useState(true);
+
+  const effectiveScope =
+    scope === 'SelectedAction' && !selectedAction
+      ? 'AllActions'
+      : scope === 'SelectedGroup' && !effectiveGroup
+        ? 'AllActions'
+        : scope;
+
+  const groupCount = effectiveGroup
+    ? actions.filter((a) => (a.group ?? '').trim().toLowerCase() === effectiveGroup.toLowerCase()).length
+    : 0;
+
+  const actionCount =
+    effectiveScope === 'SelectedAction'
+      ? selectedAction
+        ? 1
+        : 0
+      : effectiveScope === 'SelectedGroup'
+        ? groupCount
+        : actions.length;
 
   const exportMutation = useMutation({
-    mutationFn: () => exportActionsJson(selectedIds),
-    onSuccess: (res) => setExportedJson(res.json),
-    onError: (err) => notifications.show({ title: 'Export Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
+    mutationFn: () =>
+      exportActionsPackage({
+        scope: effectiveScope,
+        selectedActionId: selectedAction?.id ?? null,
+        selectedGroup: effectiveGroup || null,
+        includeTriggers,
+        includeQueueName,
+        includeGroup,
+      }),
+    onSuccess: (res) => {
+      const blob = new Blob([res.json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = res.fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      notifications.show({
+        title: 'Exported',
+        message: `Exported ${res.actionCount} action(s) to ${res.fileName}.`,
+        color: 'ptbSuccess',
+      });
+      onClose();
+    },
+    onError: (err) =>
+      notifications.show({
+        title: 'Export Failed',
+        message: err instanceof Error ? err.message : 'Failed to export actions.',
+        color: 'ptbError',
+      }),
   });
 
-  const toggle = (id: string) =>
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const scopeOptions: Array<{ value: string; label: string }> = [
+    ...(selectedAction ? [{ value: 'SelectedAction', label: `Selected Action: "${selectedAction.name}"` }] : []),
+    ...(effectiveGroup ? [{ value: 'SelectedGroup', label: `Group: "${effectiveGroup}" (${groupCount} actions)` }] : []),
+    { value: 'AllActions', label: `All Actions (${actions.length})` },
+  ];
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Export Actions" centered size="lg">
+    <Modal opened={opened} onClose={onClose} title="Export Actions" centered size="md">
       <Stack gap="md">
-        <Text size="xs" c="dimmed">
-          Select actions to export (leave all unchecked to export every action).
-        </Text>
-        <Stack gap={4} mah={200} style={{ overflowY: 'auto' }}>
-          {actions.map((a) => (
-            <Checkbox
-              key={a.id}
-              size="xs"
-              label={a.group ? `[${a.group}] ${a.name}` : a.name}
-              checked={selectedIds.includes(a.id)}
-              onChange={() => toggle(a.id)}
-            />
-          ))}
-        </Stack>
-        <Group>
-          <Button size="xs" leftSection={<Download size={14} />} loading={exportMutation.isPending} onClick={() => exportMutation.mutate()}>
-            Generate JSON
-          </Button>
-          {exportedJson && (
-            <Button
-              size="xs"
-              variant="outline"
-              leftSection={<Copy size={14} />}
-              onClick={async () => {
-                await navigator.clipboard.writeText(exportedJson);
-                notifications.show({ title: 'Copied', message: 'Exported JSON copied to clipboard.', color: 'ptbInfo' });
-              }}
-            >
-              Copy JSON
-            </Button>
+        <Select
+          label="Export Scope"
+          data={scopeOptions}
+          value={effectiveScope}
+          onChange={(v) => {
+            if (v === 'SelectedAction' || v === 'SelectedGroup' || v === 'AllActions') {
+              setScope(v);
+            }
+          }}
+          allowDeselect={false}
+        />
+
+        <Divider />
+
+        <Stack gap="xs">
+          <Text size="sm" fw={600}>Include in Export</Text>
+          <Switch label="Triggers" checked={includeTriggers} onChange={(e) => setIncludeTriggers(e.currentTarget.checked)} />
+          {includeTriggers && (
+            <Alert color="ptbInfo" variant="light" py="xs">
+              Export includes portable trigger definitions for commands, keywords, timer groups, and default-command events so imports can recreate or remap them safely.
+            </Alert>
           )}
+          <Switch label="Queue Name" checked={includeQueueName} onChange={(e) => setIncludeQueueName(e.currentTarget.checked)} />
+          <Switch label="Group" checked={includeGroup} onChange={(e) => setIncludeGroup(e.currentTarget.checked)} />
+        </Stack>
+
+        <Alert color="ptbInfo" variant="light" py="xs">
+          {actionCount} action(s) will be exported.
+        </Alert>
+
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>Cancel</Button>
+          <Button
+            leftSection={<Download size={14} />}
+            loading={exportMutation.isPending}
+            disabled={actionCount === 0}
+            onClick={() => exportMutation.mutate()}
+          >
+            Export
+          </Button>
         </Group>
-        {exportedJson && (
-          <Textarea
-            minRows={8}
-            readOnly
-            value={exportedJson}
-            styles={{ input: { fontFamily: 'monospace', fontSize: 12 } }}
-          />
-        )}
       </Stack>
     </Modal>
   );
@@ -78,46 +169,372 @@ export function ExportActionsModal({ opened, actions, onClose }: ExportModalProp
 
 interface ImportModalProps {
   opened: boolean;
+  availableQueues: string[];
+  groups: string[];
   onClose: () => void;
   onImported: () => void;
 }
 
-export function ImportActionsModal({ opened, onClose, onImported }: ImportModalProps) {
-  const [json, setJson] = useState('');
+export function ImportActionsModal({
+  opened,
+  availableQueues,
+  groups,
+  onClose,
+  onImported,
+}: ImportModalProps) {
+  const resetFileRef = useRef<() => void>(null);
+  const [rawJson, setRawJson] = useState('');
+  const [sourceLabel, setSourceLabel] = useState('');
+  const [parseError, setParseError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<ImportPreviewResponse | null>(null);
 
-  const importMutation = useMutation({
-    mutationFn: () => importActionsJson(json),
+  const [importTriggers, setImportTriggers] = useState(true);
+  const [decisions, setDecisions] = useState<Record<string, { resolution: 'UseExisting' | 'CreateNew'; targetName: string }>>({});
+  const [useFileQueueName, setUseFileQueueName] = useState(true);
+  const [overrideQueueName, setOverrideQueueName] = useState(
+    availableQueues.find((q) => q.toLowerCase() === 'default') ?? availableQueues[0] ?? 'Default',
+  );
+  const [useFileGroup, setUseFileGroup] = useState(true);
+  const [overrideGroup, setOverrideGroup] = useState('');
+  const [result, setResult] = useState<ImportExecuteResponse | null>(null);
+
+  const resetAll = () => {
+    resetFileRef.current?.();
+    setRawJson('');
+    setSourceLabel('');
+    setParseError(null);
+    setPreview(null);
+    setDecisions({});
+    setResult(null);
+  };
+
+  const previewMutation = useMutation({
+    mutationFn: (json: string) => previewActionsImport(json),
     onSuccess: (res) => {
-      setJson('');
-      notifications.show({
-        title: 'Import Complete',
-        message: `Imported ${res.importedCount} ${res.importedCount === 1 ? 'action' : 'actions'}.`,
-        color: 'ptbSuccess',
-      });
-      onImported();
-      onClose();
+      setParseError(null);
+      setPreview(res);
+      setImportTriggers(res.fileHasTriggers);
+      setUseFileQueueName(res.fileHasQueueNames);
+      setUseFileGroup(res.fileHasGroups);
+      setResult(null);
+
+      const initialDecisions: Record<string, { resolution: 'UseExisting' | 'CreateNew'; targetName: string }> = {};
+      for (const plan of res.resourcePlans) {
+        initialDecisions[plan.key] = {
+          resolution: plan.defaultResolution === 'CreateNew' ? 'CreateNew' : 'UseExisting',
+          targetName: plan.suggestedTargetName,
+        };
+      }
+      setDecisions(initialDecisions);
     },
-    onError: (err) => notifications.show({ title: 'Import Failed', message: err instanceof Error ? err.message : 'Invalid JSON', color: 'ptbError' }),
+    onError: (err) => {
+      setPreview(null);
+      setParseError(err instanceof Error ? err.message : 'Failed to parse actions package.');
+    },
   });
 
+  const handleFilePicked = async (file: File | null) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      setRawJson(text);
+      setSourceLabel(file.name);
+      previewMutation.mutate(text);
+    } catch (err) {
+      setParseError(err instanceof Error ? err.message : `Error reading file '${file.name}'.`);
+    }
+  };
+
+  const blockingIssues = useMemo(() => {
+    if (!preview || !importTriggers) return [];
+    const issues: string[] = [];
+    for (const plan of preview.resourcePlans) {
+      const dec = decisions[plan.key];
+      const resolution = dec?.resolution ?? (plan.defaultResolution === 'CreateNew' ? 'CreateNew' : 'UseExisting');
+      const targetName = (dec?.targetName ?? plan.suggestedTargetName).trim();
+      if (!plan.canCreate && !plan.hasExisting) {
+        issues.push(plan.missingMessage);
+      } else if (plan.canCreate && (resolution === 'CreateNew' || !plan.hasExisting) && !targetName) {
+        issues.push(`${plan.displayTypeLabel} '${plan.sourceName}' needs a name before it can be created.`);
+      }
+    }
+    return issues;
+  }, [preview, importTriggers, decisions]);
+
+  const executeMutation = useMutation({
+    mutationFn: () => {
+      const decisionList: ImportResourceDecisionDto[] = (preview?.resourcePlans ?? []).map((plan) => {
+        const dec = decisions[plan.key];
+        return {
+          resourceType: plan.resourceType,
+          sourceName: plan.sourceName,
+          resolution: dec?.resolution ?? (plan.defaultResolution === 'CreateNew' ? 'CreateNew' : 'UseExisting'),
+          targetName: dec?.targetName?.trim() || plan.suggestedTargetName,
+        };
+      });
+      return executeActionsImport({
+        json: rawJson,
+        importTriggers,
+        useFileQueueName,
+        overrideQueueName,
+        useFileGroup,
+        overrideGroup,
+        decisions: decisionList,
+      });
+    },
+    onSuccess: (res) => {
+      setResult(res);
+      if (res.importedCount > 0) {
+        onImported();
+      }
+    },
+    onError: (err) =>
+      notifications.show({
+        title: 'Import Failed',
+        message: err instanceof Error ? err.message : 'Failed to import actions.',
+        color: 'ptbError',
+      }),
+  });
+
+  const queueOptions = Array.from(
+    new Set([...(availableQueues.length > 0 ? availableQueues : ['Default']), overrideQueueName]),
+  );
+
   return (
-    <Modal opened={opened} onClose={onClose} title="Import Actions" centered size="lg">
-      <Stack gap="md">
-        <Textarea
-          label="Exported Actions JSON"
-          placeholder="Paste JSON array exported from PenguinTwitchBot..."
-          minRows={8}
-          styles={{ input: { fontFamily: 'monospace', fontSize: 12 } }}
-          value={json}
-          onChange={(e) => setJson(e.currentTarget.value)}
-        />
-        <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>Cancel</Button>
-          <Button leftSection={<Upload size={14} />} loading={importMutation.isPending} disabled={!json.trim()} onClick={() => importMutation.mutate()}>
-            Import
-          </Button>
-        </Group>
-      </Stack>
+    <Modal
+      opened={opened}
+      onClose={() => {
+        resetAll();
+        onClose();
+      }}
+      title="Import Actions"
+      centered
+      size="lg"
+    >
+      <ScrollArea.Autosize mah="75vh" pr="xs">
+        <Stack gap="md">
+          {!preview ? (
+            <Stack gap="sm">
+              <Text size="sm">
+                Choose a JSON action export. The wizard will walk through trigger conflicts before anything is imported.
+              </Text>
+              <Group>
+                <FileButton resetRef={resetFileRef} accept=".json" onChange={(f) => void handleFilePicked(f)}>
+                  {(props) => (
+                    <Button {...props} variant="outline" leftSection={<FolderOpen size={15} />} loading={previewMutation.isPending}>
+                      Select File
+                    </Button>
+                  )}
+                </FileButton>
+              </Group>
+              {parseError && <Alert color="ptbError" variant="light">{parseError}</Alert>}
+            </Stack>
+          ) : (
+            <Stack gap="md">
+              <Alert color="ptbInfo" variant="light" py="xs">
+                Loaded <strong>{preview.actionCount}</strong> action(s) from <strong>{sourceLabel || 'package'}</strong>, exported on{' '}
+                {new Date(preview.exportedAtUtc).toLocaleString()}.
+              </Alert>
+
+              {/* Step 1: Review Triggers */}
+              <Paper withBorder p="sm" radius="sm">
+                <Stack gap="sm">
+                  <Text size="sm" fw={700}>Step 1: Review Triggers</Text>
+                  {preview.fileHasTriggers ? (
+                    <>
+                      <Switch
+                        label="Import triggers from this package"
+                        checked={importTriggers}
+                        onChange={(e) => setImportTriggers(e.currentTarget.checked)}
+                      />
+                      {importTriggers && (
+                        preview.resourcePlans.length === 0 ? (
+                          <Alert color="ptbSuccess" variant="light" py="xs">
+                            All trigger types in this package are portable without extra decisions.
+                          </Alert>
+                        ) : (
+                          <Stack gap="xs">
+                            <Text size="xs" c="dimmed">
+                              Resolve matching commands, keywords, timer groups, and default commands before import.
+                            </Text>
+                            {preview.resourcePlans.map((plan) => {
+                              const dec = decisions[plan.key] ?? {
+                                resolution: plan.defaultResolution === 'CreateNew' ? 'CreateNew' : 'UseExisting',
+                                targetName: plan.suggestedTargetName,
+                              };
+                              const needsAttention = !plan.canCreate && !plan.hasExisting;
+                              const usingExisting = plan.hasExisting && dec.resolution === 'UseExisting';
+                              return (
+                                <Paper key={plan.key} withBorder p="xs" radius="xs">
+                                  <Stack gap="xs">
+                                    <Group justify="space-between" wrap="wrap">
+                                      <div>
+                                        <Text size="sm" fw={600}>{plan.sourceName}</Text>
+                                        <Text size="xs" c="dimmed">
+                                          {plan.displayTypeLabel} used by {plan.usageCount} trigger(s)
+                                        </Text>
+                                      </div>
+                                      <Badge size="sm" color={needsAttention ? 'ptbError' : usingExisting ? 'ptbSuccess' : 'ptbInfo'}>
+                                        {needsAttention ? 'Needs attention' : usingExisting ? 'Using existing' : 'Will create'}
+                                      </Badge>
+                                    </Group>
+
+                                    {plan.hasExisting && plan.canCreate ? (
+                                      <>
+                                        <Radio.Group
+                                          value={dec.resolution}
+                                          onChange={(val) =>
+                                            setDecisions((prev) => ({
+                                              ...prev,
+                                              [plan.key]: {
+                                                resolution: val === 'CreateNew' ? 'CreateNew' : 'UseExisting',
+                                                targetName: dec.targetName || plan.suggestedTargetName,
+                                              },
+                                            }))
+                                          }
+                                        >
+                                          <Stack gap={4}>
+                                            <Radio value="UseExisting" size="xs" label={`Use existing ${plan.displayTypeLabel.toLowerCase()} '${plan.sourceName}'`} />
+                                            <Radio value="CreateNew" size="xs" label="Create imported copy" />
+                                          </Stack>
+                                        </Radio.Group>
+                                        {dec.resolution === 'CreateNew' && (
+                                          <TextInput
+                                            size="xs"
+                                            label="New name"
+                                            value={dec.targetName}
+                                            onChange={(e) => {
+                                              const val = e.currentTarget.value;
+                                              setDecisions((prev) => ({
+                                                ...prev,
+                                                [plan.key]: { ...dec, targetName: val },
+                                              }));
+                                            }}
+                                          />
+                                        )}
+                                      </>
+                                    ) : plan.canCreate ? (
+                                      <Alert color="ptbInfo" variant="light" py="xs">
+                                        This {plan.displayTypeLabel.toLowerCase()} will be created as &apos;{dec.targetName}&apos;.
+                                      </Alert>
+                                    ) : plan.hasExisting ? (
+                                      <Alert color="ptbSuccess" variant="light" py="xs">
+                                        This package will use the existing {plan.displayTypeLabel.toLowerCase()} &apos;{plan.sourceName}&apos;.
+                                      </Alert>
+                                    ) : (
+                                      <Alert color="ptbError" variant="light" py="xs">{plan.missingMessage}</Alert>
+                                    )}
+                                  </Stack>
+                                </Paper>
+                              );
+                            })}
+                          </Stack>
+                        )
+                      )}
+                    </>
+                  ) : (
+                    <Alert color="ptbInfo" variant="light" py="xs">This package does not contain triggers.</Alert>
+                  )}
+                </Stack>
+              </Paper>
+
+              {/* Step 2: Queue & Group Defaults */}
+              <Paper withBorder p="sm" radius="sm">
+                <Stack gap="sm">
+                  <Text size="sm" fw={700}>Step 2: Choose Queue and Group Defaults</Text>
+
+                  <Stack gap="xs">
+                    <Text size="xs" fw={600} c="dimmed">Queue Name</Text>
+                    {preview.fileHasQueueNames ? (
+                      <Radio.Group value={useFileQueueName ? 'file' : 'override'} onChange={(v) => setUseFileQueueName(v === 'file')}>
+                        <Stack gap={4}>
+                          <Radio value="file" size="xs" label="Use queue name from package" />
+                          <Radio value="override" size="xs" label="Override all with:" />
+                        </Stack>
+                      </Radio.Group>
+                    ) : (
+                      <Text size="xs" c="dimmed">Package does not include queue names. Select a queue for all imported actions.</Text>
+                    )}
+                    {(!useFileQueueName || !preview.fileHasQueueNames) && (
+                      <Select size="xs" label="Queue Name" data={queueOptions} value={overrideQueueName} onChange={(v) => v && setOverrideQueueName(v)} />
+                    )}
+                  </Stack>
+
+                  <Divider />
+
+                  <Stack gap="xs">
+                    <Text size="xs" fw={600} c="dimmed">Group</Text>
+                    {preview.fileHasGroups ? (
+                      <Radio.Group value={useFileGroup ? 'file' : 'override'} onChange={(v) => setUseFileGroup(v === 'file')}>
+                        <Stack gap={4}>
+                          <Radio value="file" size="xs" label="Use group from package" />
+                          <Radio value="override" size="xs" label="Override all with:" />
+                        </Stack>
+                      </Radio.Group>
+                    ) : (
+                      <Text size="xs" c="dimmed">Package does not include groups. Optionally assign a group to all imported actions.</Text>
+                    )}
+                    {(!useFileGroup || !preview.fileHasGroups) && (
+                      <Autocomplete size="xs" label="Group (optional)" data={groups} value={overrideGroup} onChange={setOverrideGroup} />
+                    )}
+                  </Stack>
+                </Stack>
+              </Paper>
+
+              {/* Step 3: Import */}
+              <Paper withBorder p="sm" radius="sm">
+                <Stack gap="xs">
+                  <Text size="sm" fw={700}>Step 3: Import</Text>
+                  {blockingIssues.length > 0 && (
+                    <Alert color="ptbError" variant="light" py="xs">
+                      {blockingIssues.map((issue, i) => <div key={i}>{issue}</div>)}
+                    </Alert>
+                  )}
+                  {result && result.errors.length > 0 && (
+                    <Alert color="ptbError" variant="light" py="xs">
+                      {result.errors.map((err, i) => <div key={i}>{err}</div>)}
+                    </Alert>
+                  )}
+                  {result && result.importedCount > 0 && (
+                    <Alert color="ptbSuccess" variant="light" py="xs">
+                      {result.importedCount} action(s) imported successfully.
+                      {result.relinkCount > 0 ? ` ${result.relinkCount} Execute Action link(s) resolved automatically by name.` : ''}
+                    </Alert>
+                  )}
+                  {!result && (
+                    <Group>
+                      <Button size="xs" variant="subtle" leftSection={<RotateCcw size={13} />} onClick={resetAll}>
+                        Choose Different Source
+                      </Button>
+                    </Group>
+                  )}
+                </Stack>
+              </Paper>
+            </Stack>
+          )}
+
+          <Group justify="flex-end" pt="xs">
+            <Button variant="default" disabled={executeMutation.isPending} onClick={() => { resetAll(); onClose(); }}>
+              Cancel
+            </Button>
+            {preview && (!result || result.importedCount === 0) && (
+              <Button
+                leftSection={<Upload size={14} />}
+                loading={executeMutation.isPending}
+                disabled={blockingIssues.length > 0}
+                onClick={() => executeMutation.mutate()}
+              >
+                Import
+              </Button>
+            )}
+            {result && result.importedCount > 0 && (
+              <Button color="ptbSuccess" onClick={() => { resetAll(); onClose(); }}>
+                Done
+              </Button>
+            )}
+          </Group>
+        </Stack>
+      </ScrollArea.Autosize>
     </Modal>
   );
 }

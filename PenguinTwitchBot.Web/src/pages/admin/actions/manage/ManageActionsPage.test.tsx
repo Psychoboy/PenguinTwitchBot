@@ -1,9 +1,13 @@
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ActionApiInfoModal } from './ActionApiInfoModal';
+import { AvailableVariablesModal } from './AvailableVariablesModal';
+import { LogicIfElseEditorModal } from './LogicIfElseEditorModal';
 import { ManageActionsPage } from './ManageActionsPage';
+import { ValidationResultsModal } from './ValidationResultsModal';
 
 function renderWithProviders(ui: React.ReactElement, initialEntries: string[] = ['/actions/manage']) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -81,5 +85,95 @@ describe('ManageActionsPage (CP-3.2 / 3.3 / 3.4)', () => {
       expect(screen.getAllByText('Welcome Chat').length).toBeGreaterThan(0);
       expect(screen.getByText('Welcome %user%!')).toBeInTheDocument();
     });
+  });
+
+  it('renders AvailableVariablesModal, ValidationResultsModal, ActionApiInfoModal, and LogicIfElseEditorModal (CP-3.4B)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/available-variables')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              { name: 'user', category: 'Trigger', description: 'Triggering viewer username', source: 'Command', exampleValue: 'PenguinFan' },
+            ]),
+            { status: 200 },
+          ),
+        );
+      }
+      if (url.includes('/validate')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              hasIssues: false,
+              errorCount: 0,
+              warningCount: 0,
+              validationDateUtc: new Date().toISOString(),
+              issues: [],
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      if (url.includes('/api-info')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              actionId: 'a1',
+              actionName: 'Welcome Chat',
+              isStreamer: true,
+              hasWebAuth: true,
+              webAuth: 'secret123',
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
+    });
+
+    const onChange = vi.fn();
+    renderWithProviders(
+      <>
+        <AvailableVariablesModal opened actionId="a1" actionName="Welcome Chat" onClose={vi.fn()} />
+        <ValidationResultsModal opened onClose={vi.fn()} />
+        <ActionApiInfoModal opened actionId="a1" actionName="Welcome Chat" onClose={vi.fn()} />
+        <LogicIfElseEditorModal
+          opened
+          subAction={{
+            index: 0,
+            subActionType: 'LogicIfElse',
+            text: '%user% == Streamer',
+            enabled: true,
+            trueSubActions: [{ index: 0, subActionType: 'SendMessage', text: 'Hi boss!', enabled: true }],
+            falseSubActions: [],
+          }}
+          bootstrap={{
+            actions: [],
+            queueNames: ['Default'],
+            triggerTypes: [],
+            subActionTypes: ['SendMessage'],
+            actionCommands: [],
+            defaultCommands: [],
+            keywords: [],
+            timerGroups: [],
+            pointTypes: [],
+            audioFiles: [],
+            counterNames: [],
+          }}
+          onChange={onChange}
+          onClose={vi.fn()}
+        />
+      </>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('%user%')).toBeInTheDocument();
+      expect(screen.getByText(/No validation issues found!/i)).toBeInTheDocument();
+      expect(screen.getByText(/API: Welcome Chat/i)).toBeInTheDocument();
+      expect(screen.getByText('Hi boss!')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByLabelText('Remove sub-action'));
+    expect(onChange).toHaveBeenCalled();
   });
 });
