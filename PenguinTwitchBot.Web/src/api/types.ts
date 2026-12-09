@@ -414,6 +414,308 @@ export interface SyncEmotesResponseDto {
   message: string;
 }
 
+export interface FishingActiveFrenzyDto {
+  name: string;
+  bonusSummary: string;
+}
+
+export interface FishingStatusDto {
+  featureEnabled: boolean;
+  fishingEnabled: boolean;
+  fishingCanCast: boolean;
+  castCooldownRemaining: number;
+  userGold: number;
+  repairCost: number;
+  hasBrokenGear: boolean;
+  activeTournamentCount: number;
+  activeFrenzy?: FishingActiveFrenzyDto | null;
+}
+
+export interface FishingFishTypeDto {
+  id: string;
+  name: string;
+  rarity: string;
+  rarityValue: number;
+  baseWeight: number;
+  thumbnailUrl?: string | null;
+  mediumImageUrl?: string | null;
+  categories: string[];
+}
+
+export interface FishingCatchRowDto {
+  userId: string;
+  username: string;
+  fishTypeId: string;
+  fishName: string;
+  fishRarity: string;
+  thumbnailUrl?: string | null;
+  stars: number;
+  weight: number;
+  goldEarned: number;
+  caughtAtUtc: string;
+}
+
+export interface FishingGoldLeaderDto {
+  rank: number;
+  name: string;
+  amount: number;
+}
+
+export interface FishingSnapLossLeaderDto {
+  rank: number;
+  name: string;
+  totalGoldLost: number;
+  totalItemsLost: number;
+  snapCount: number;
+}
+
+export interface FishingDexSummaryDto {
+  caughtSpeciesCount: number;
+  totalSpeciesCount: number;
+  completionPercent: number;
+  totalCatches: number;
+  totalGold: number;
+  bestCatchFishName?: string | null;
+  bestCatchStars: number;
+  bestCatchGold: number;
+}
+
+export interface FishingDexEntryDto {
+  fish: FishingFishTypeDto;
+  hasCaught: boolean;
+  catchCount: number;
+  userBest?: FishingCatchRowDto | null;
+}
+
+export interface FishingDexDto {
+  caughtCount: number;
+  totalCount: number;
+  completionPercent: number;
+  entries: FishingDexEntryDto[];
+}
+
+export interface FishingLeaderboardOverviewDto {
+  featureEnabled: boolean;
+  myDexSummary?: FishingDexSummaryDto | null;
+  fishTypesWithCatches: FishingFishTypeDto[];
+  selectedFishTypeId?: string | null;
+  selectedFishTopCatches: FishingCatchRowDto[];
+  valuableCatches: FishingCatchRowDto[];
+  goldLeaderboard: FishingGoldLeaderDto[];
+  snapLossLeaderboard: FishingSnapLossLeaderDto[];
+  recentCatches: FishingCatchRowDto[];
+  dex?: FishingDexDto | null;
+}
+
+export interface FishingFishTopCatchesDto {
+  fishType?: FishingFishTypeDto | null;
+  catches: FishingCatchRowDto[];
+}
+
+export interface FishingTournamentStandingDto {
+  rank: number;
+  username: string;
+  score: number;
+  catchCount: number;
+}
+
+export interface FishingTournamentRewardRuleDto {
+  id: string;
+  placement: number;
+  label: string;
+  enabled: boolean;
+  holderUsername?: string | null;
+  holderScore?: number | null;
+}
+
+export interface FishingTournamentDto {
+  id: string;
+  name: string;
+  description?: string | null;
+  status: string;
+  primaryScoreCategory: string;
+  eligibleFishNames: string[];
+  standings: FishingTournamentStandingDto[];
+  rewardRules: FishingTournamentRewardRuleDto[];
+  entryFeeAmount?: number | null;
+  entryFeePointTypeName?: string | null;
+  startsAtUtc?: string | null;
+  endsAtUtc?: string | null;
+}
+
+export interface FishingTournamentsResponseDto {
+  featureEnabled: boolean;
+  currentTournaments: FishingTournamentDto[];
+  pastTournaments: FishingTournamentDto[];
+}
+
+export interface FishingHelpItemExampleDto {
+  name: string;
+  description: string;
+  cost: number;
+  boosts: string;
+  maxUses: number;
+}
+
+export interface FishingHelpBuildDto {
+  name: string;
+  playStyle: string;
+  expectedOutcome: string;
+  approximateCostToSetUp: number;
+}
+
+export interface FishingHelpDataDto {
+  rarityGuide: {
+    baselinePercentages: Record<string, number>;
+    boostModeEnabled: boolean;
+    boostModeMultiplier?: number | null;
+    rarityBoostExamples: FishingHelpItemExampleDto[];
+    effectsNoteHtml: string;
+  };
+  starWeight: {
+    starDistribution: Record<string, number>;
+    weightMultiplierPerStar: Record<string, number>;
+    goldMultiplierPerStar: Record<string, number>;
+    starBoostExamples: FishingHelpItemExampleDto[];
+  };
+  gold: {
+    goldRangePerStar: Record<string, string>;
+    weightMultiplierNote: string;
+    valueExamples: string[];
+  };
+  equipmentMeta: {
+    slotDescriptions: Record<string, string>;
+  };
+  consumableRoster: {
+    consumableNote: string;
+    consumableItems: FishingHelpItemExampleDto[];
+  };
+  metaBuilds: {
+    builds: FishingHelpBuildDto[];
+  };
+}
+
+export interface FishingHelpResponseDto {
+  featureEnabled: boolean;
+  fishCommandName: string;
+  data: FishingHelpDataDto;
+}
+
+export interface FishingBoostEffectDto {
+  boostType: string;
+  boostTypeDisplay: string;
+  amount: number;
+  formattedPercent: string;
+}
+
+export interface FishingShopItemDto {
+  id: string;
+  name: string;
+  description?: string | null;
+  cost: number;
+  equipmentSlot?: string | null;
+  tier: string;
+  tierValue: number;
+  isConsumable: boolean;
+  maxUses?: number | null;
+  maxDurability?: number | null;
+  durabilityLossPerUse?: number | null;
+  disableBreaking: boolean;
+  targetFishTypeId?: string | null;
+  targetFishName?: string | null;
+  targetCategory?: string | null;
+  boosts: FishingBoostEffectDto[];
+}
+
+export interface FishingOwnedItemDto {
+  id: string;
+  shopItemId: string;
+  name: string;
+  description?: string | null;
+  equipmentSlot?: string | null;
+  tier: string;
+  tierValue: number;
+  isEquipped: boolean;
+  isBroken: boolean;
+  remainingUses: number;
+  maxUses?: number | null;
+  currentDurability?: number | null;
+  maxDurability?: number | null;
+  disableBreaking: boolean;
+  targetFishName?: string | null;
+  targetCategory?: string | null;
+  purchasedAtUtc: string;
+  canSell: boolean;
+  sellPrice: number;
+  repairCost: number;
+  boosts: FishingBoostEffectDto[];
+}
+
+export interface FishingLoadoutDto {
+  id: string;
+  name: string;
+}
+
+export interface FishingShopStateDto {
+  featureEnabled: boolean;
+  userGold: number;
+  repairCostMultiplier: number;
+  items: FishingShopItemDto[];
+  ownedItems: FishingOwnedItemDto[];
+  equippedItemIds: string[];
+}
+
+export interface FishingInventoryStateDto {
+  featureEnabled: boolean;
+  userGold: number;
+  repairCostMultiplier: number;
+  allSlots: string[];
+  equippedBySlot: Record<string, FishingOwnedItemDto>;
+  allItems: FishingOwnedItemDto[];
+  loadouts: FishingLoadoutDto[];
+  equippedItemIds: string[];
+}
+
+export interface FishingComparisonRowDto {
+  metric: string;
+  currentDisplay: string;
+  newDisplay: string;
+  diffDisplay: string;
+  diffValue: number;
+}
+
+export interface FishingItemPreviewDto {
+  shopItem: FishingShopItemDto;
+  comparisonRows: FishingComparisonRowDto[];
+}
+
+export interface FishingRarityChanceDto {
+  rarity: string;
+  chance: number;
+}
+
+export interface FishingTopFishChanceDto {
+  fishTypeId: string;
+  fishName: string;
+  rarity: string;
+  overallChance: number;
+  expectedAttemptsForOneCatch: number;
+}
+
+export interface FishingCatchRatesDto {
+  boostModeActive: boolean;
+  boostModeMultiplier: number;
+  rarityProbabilities: FishingRarityChanceDto[];
+  itemsEquipped: string[];
+  topFish: FishingTopFishChanceDto[];
+}
+
+export interface FishingActionResultDto {
+  success: boolean;
+  message: string;
+  goldCharged?: number | null;
+}
+
 export interface ProblemDetails {
   type?: string;
   title?: string;

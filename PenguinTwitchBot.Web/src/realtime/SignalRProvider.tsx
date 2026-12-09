@@ -4,6 +4,7 @@ import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchAppBootstrap } from '../api/client';
 import type { AppBootstrapDto } from '../api/types';
+import { createInfiniteReconnectPolicy, INITIAL_RETRY_DELAYS_MS } from './reconnectPolicy';
 
 export type SignalRStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
@@ -18,8 +19,6 @@ const SignalRContext = createContext<SignalRContextValue>({
   streamOnlineOverride: null,
   twitchServiceStatusOverride: null,
 });
-
-const INITIAL_RETRY_DELAYS_MS = [2000, 4000, 8000, 15000, 30000];
 
 export function SignalRProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -36,7 +35,7 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
 
     const connection = new HubConnectionBuilder()
       .withUrl('/mainhub')
-      .withAutomaticReconnect()
+      .withAutomaticReconnect(createInfiniteReconnectPolicy())
       .configureLogging(LogLevel.Warning)
       .build();
 
@@ -78,6 +77,13 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
       void queryClient.invalidateQueries({ queryKey: ['giveaway'] });
     };
 
+    const handleFishCaught = () => {
+      if (!active) return;
+      void queryClient.invalidateQueries({ queryKey: ['fishing-leaderboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['fishing-fish-top'] });
+      void queryClient.invalidateQueries({ queryKey: ['fishing-status'] });
+    };
+
     const refreshBootstrapState = async () => {
       const previous = queryClient.getQueryData<AppBootstrapDto>(['app-bootstrap']);
       const statusGenAtStart = twitchStatusGen;
@@ -113,6 +119,7 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
     connection.on('GiveawayIsClosed', handleGiveawayChanged);
     connection.on('Prize', handleGiveawayChanged);
     connection.on('UpdateTickets', handleGiveawayChanged);
+    connection.on('ReceiveFishCatch', handleFishCaught);
     connection.onreconnecting(() => active && setStatus('reconnecting'));
     connection.onreconnected(() => {
       if (!active) return;

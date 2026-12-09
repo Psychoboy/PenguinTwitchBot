@@ -42,6 +42,26 @@ body,
   background-color: var(--ptb-table-hover, rgba(255, 255, 255, 0.04)) !important;
 }
 
+.ptb-table .mantine-Badge-root {
+  flex-shrink: 0;
+  max-width: none;
+}
+
+.ptb-badge-wrap {
+  height: auto !important;
+  padding-top: 3px !important;
+  padding-bottom: 3px !important;
+  white-space: normal !important;
+  line-height: 1.3 !important;
+  text-align: left;
+}
+
+.ptb-badge-wrap .mantine-Badge-label {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+
 .ptb-nav-link {
   color: var(--ptb-drawer-text, inherit) !important;
   border-radius: 6px;
