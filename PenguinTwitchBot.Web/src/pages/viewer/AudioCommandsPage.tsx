@@ -91,7 +91,7 @@ export function AudioCommandsPage() {
   const data = query.data;
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <Group gap="xs">
           <Volume2 size={24} />

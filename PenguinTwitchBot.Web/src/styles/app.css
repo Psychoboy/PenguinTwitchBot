@@ -38,8 +38,17 @@ body,
   border-bottom: 1px solid var(--ptb-table-lines, rgba(255, 255, 255, 0.12));
 }
 
+.ptb-table[data-striped='odd'] tbody tr:nth-of-type(odd),
+.ptb-table[data-striped='even'] tbody tr:nth-of-type(even) {
+  background-color: var(--ptb-table-striped, rgba(255, 255, 255, 0.02));
+}
+
 .ptb-table tbody tr:hover {
   background-color: var(--ptb-table-hover, rgba(255, 255, 255, 0.04)) !important;
+}
+
+.mantine-Divider-root {
+  border-color: var(--ptb-divider, rgba(255, 255, 255, 0.12));
 }
 
 .ptb-table .mantine-Badge-root {
@@ -67,6 +76,14 @@ body,
   border-radius: 6px;
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease;
+}
+
+.ptb-nav-link .mantine-NavLink-section svg {
+  color: var(--ptb-drawer-icon, var(--ptb-drawer-text, inherit));
+}
+
+.ptb-nav-link[data-active='true'] .mantine-NavLink-section svg {
+  color: var(--ptb-primary, #776be7);
 }
 
 .ptb-nav-link:hover {

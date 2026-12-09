@@ -402,7 +402,7 @@ export function LeaderboardsPage() {
   const dragReorder = useDragReorder(draftWidgets, setDraftWidgets, isMutating);
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <Group justify="space-between" align="center">
           <Group gap="xs">

@@ -2,6 +2,7 @@ import {
   ActionIcon,
   Alert,
   Anchor,
+  Autocomplete,
   Badge,
   Button,
   Card,
@@ -1048,10 +1049,12 @@ export function MusicQueueWorkspace({
 
       <Modal opened={importOpen} onClose={() => setImportOpen(false)} title="Import YouTube Playlist" centered>
         <Stack gap="md">
-          <TextInput
+          <Autocomplete
             label="Playlist Name"
+            placeholder="Pick an existing playlist or type a new name"
+            data={data.playlists.map((p) => p.name)}
             value={importName}
-            onChange={(e) => setImportName(e.currentTarget.value)}
+            onChange={setImportName}
           />
           <TextInput
             label="YouTube Playlist URL"

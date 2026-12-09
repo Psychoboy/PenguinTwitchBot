@@ -109,7 +109,7 @@ export function MusicPlayerPage() {
 
   if (isLoading) {
     return (
-      <Container size="xl" py="md">
+      <Container fluid py="md">
         <Skeleton height={320} />
       </Container>
     );
@@ -126,7 +126,7 @@ export function MusicPlayerPage() {
   }
 
   return (
-    <Container size="xl" py="md">
+    <Container fluid py="md">
       <Stack gap="md">
         <Group gap="xs">
           <Music size={26} color="var(--ptb-primary)" />

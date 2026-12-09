@@ -48,6 +48,29 @@ const SPA_ROUTE_PREFIXES = [
   '/songcooldowns',
   '/viewplaylist/',
   '/musicplayer',
+  '/overlay/editor',
+  '/overlay/fireworks-queue',
+  '/overlay/timer',
+  '/overlay/credits',
+  '/giveaway/draw',
+  '/giveaway/settings',
+  '/giveaway/history',
+  '/giveaway/exclusions',
+  '/wheelspin',
+  '/commands/default',
+  '/commands/aliases',
+  '/commands/external',
+  '/actions/commands',
+  '/actions/keywords',
+  '/keywords',
+  '/actions/audiocommands',
+  '/commands/cooldowns',
+  '/actions/timers',
+  '/actions/counters',
+  '/actions/globalvariables',
+  '/actions/queues',
+  '/actions/history',
+  '/actions/manage',
 ];
 
 function isSpaHref(href: string): boolean {
@@ -177,7 +200,7 @@ export function AdminNavSection({
             type="button"
             label="Stream Tools"
             leftSection={<Radio size={16} />}
-            defaultOpened={['/music', '/playlists', '/bannedsongs', '/songcooldowns', '/viewplaylist'].some((p) =>
+            defaultOpened={['/music', '/playlists', '/bannedsongs', '/songcooldowns', '/viewplaylist', '/overlay/'].some((p) =>
               location.pathname.startsWith(p)
             )}
             className="ptb-nav-link"
@@ -199,41 +222,65 @@ export function AdminNavSection({
               active={['/music', '/playlists', '/bannedsongs', '/songcooldowns'].includes(location.pathname)}
               className="ptb-nav-link"
             />
-            <NavLink component="a" href="/overlay/editor" label="Overlay Editor" className="ptb-nav-link" />
-            <NavLink component="a" href="/overlay/fireworks-queue" label="Fireworks Queue" className="ptb-nav-link" />
-            <NavLink component="a" href="/overlay/timer" label="Stream Timer" className="ptb-nav-link" />
-            <NavLink component="a" href="/overlay/credits" label="Stream Credits" className="ptb-nav-link" />
+            <NavLink component={Link} to="/overlay/editor" label="Overlay Editor" active={location.pathname === '/overlay/editor'} className="ptb-nav-link" />
+            <NavLink component={Link} to="/overlay/fireworks-queue" label="Fireworks Queue" active={location.pathname === '/overlay/fireworks-queue'} className="ptb-nav-link" />
+            <NavLink component={Link} to="/overlay/timer" label="Stream Timer" active={location.pathname === '/overlay/timer'} className="ptb-nav-link" />
+            <NavLink component={Link} to="/overlay/credits" label="Stream Credits" active={location.pathname === '/overlay/credits'} className="ptb-nav-link" />
           </NavLink>
 
-          <NavLink component="button" type="button" label="Games" leftSection={<Gamepad2 size={16} />} className="ptb-nav-link">
+          <NavLink
+            component="button"
+            type="button"
+            label="Games"
+            leftSection={<Gamepad2 size={16} />}
+            defaultOpened={location.pathname === '/wheelspin'}
+            className="ptb-nav-link"
+          >
             <NavLink component="a" href="/games" label="All Games" className="ptb-nav-link" />
+            {isFeatureEnabled('WheeledGame', true) && (
+              <NavLink component={Link} to="/wheelspin" label="Wheel Spins" active={location.pathname === '/wheelspin'} className="ptb-nav-link" />
+            )}
             <NavLink component="a" href="/games/raffles" label="Raffle Defaults" className="ptb-nav-link" />
             {isFeatureEnabled('DropGames', true) && (
               <NavLink component="a" href="/games/themes" label="Themes & Assets" className="ptb-nav-link" />
             )}
           </NavLink>
 
-          <NavLink component="button" type="button" label="Commands" leftSection={<Code size={16} />} className="ptb-nav-link">
-            <NavLink component="a" href="/commands/default" label="Default Commands" className="ptb-nav-link" />
+          <NavLink
+            component="button"
+            type="button"
+            label="Commands"
+            leftSection={<Code size={16} />}
+            defaultOpened={['/commands/', '/actions/commands', '/actions/keywords', '/actions/audiocommands', '/keywords'].some((p) => location.pathname.startsWith(p))}
+            className="ptb-nav-link"
+          >
+            <NavLink component={Link} to="/commands/default" label="Default Commands" active={location.pathname === '/commands/default'} className="ptb-nav-link" />
             {isFeatureEnabled('Alias', true) && (
-              <NavLink component="a" href="/commands/aliases" label="Aliases" className="ptb-nav-link" />
+              <NavLink component={Link} to="/commands/aliases" label="Aliases" active={location.pathname === '/commands/aliases'} className="ptb-nav-link" />
             )}
-            <NavLink component="a" href="/commands/external" label="External Commands" className="ptb-nav-link" />
-            <NavLink component="a" href="/actions/commands" label="Action Commands" className="ptb-nav-link" />
-            <NavLink component="a" href="/actions/keywords" label="Keywords" className="ptb-nav-link" />
-            <NavLink component="a" href="/actions/audiocommands" label="Audio Commands" className="ptb-nav-link" />
-            <NavLink component="a" href="/commands/cooldowns" label="Command Cooldowns" className="ptb-nav-link" />
+            <NavLink component={Link} to="/commands/external" label="External Commands" active={location.pathname === '/commands/external'} className="ptb-nav-link" />
+            <NavLink component={Link} to="/actions/commands" label="Action Commands" active={location.pathname === '/actions/commands'} className="ptb-nav-link" />
+            <NavLink component={Link} to="/actions/keywords" label="Keywords" active={location.pathname === '/actions/keywords' || location.pathname === '/keywords'} className="ptb-nav-link" />
+            <NavLink component={Link} to="/actions/audiocommands" label="Audio Commands" active={location.pathname === '/actions/audiocommands'} className="ptb-nav-link" />
+            <NavLink component={Link} to="/commands/cooldowns" label="Command Cooldowns" active={location.pathname === '/commands/cooldowns'} className="ptb-nav-link" />
           </NavLink>
 
-          <NavLink component="button" type="button" label="Actions" leftSection={<Play size={16} />} className="ptb-nav-link">
-            <NavLink component="a" href="/actions/manage" label="Manage Actions" className="ptb-nav-link" />
+          <NavLink
+            component="button"
+            type="button"
+            label="Actions"
+            leftSection={<Play size={16} />}
+            defaultOpened={['/actions/manage', '/actions/timers', '/actions/counters', '/actions/globalvariables', '/actions/queues', '/actions/history'].some((p) => location.pathname.startsWith(p))}
+            className="ptb-nav-link"
+          >
+            <NavLink component={Link} to="/actions/manage" label="Manage Actions" active={location.pathname === '/actions/manage'} className="ptb-nav-link" />
             {isFeatureEnabled('AutoTimer', true) && (
-              <NavLink component="a" href="/actions/timers" label="Timers" className="ptb-nav-link" />
+              <NavLink component={Link} to="/actions/timers" label="Timers" active={location.pathname === '/actions/timers'} className="ptb-nav-link" />
             )}
-            <NavLink component="a" href="/actions/counters" label="Counters" className="ptb-nav-link" />
-            <NavLink component="a" href="/actions/globalvariables" label="Global Variables" className="ptb-nav-link" />
-            <NavLink component="a" href="/actions/queues" label="Queues" className="ptb-nav-link" />
-            <NavLink component="a" href="/actions/history" label="History" className="ptb-nav-link" />
+            <NavLink component={Link} to="/actions/counters" label="Counters" active={location.pathname === '/actions/counters'} className="ptb-nav-link" />
+            <NavLink component={Link} to="/actions/globalvariables" label="Global Variables" active={location.pathname === '/actions/globalvariables'} className="ptb-nav-link" />
+            <NavLink component={Link} to="/actions/queues" label="Queues" active={location.pathname === '/actions/queues'} className="ptb-nav-link" />
+            <NavLink component={Link} to="/actions/history" label="History" active={location.pathname === '/actions/history'} className="ptb-nav-link" />
           </NavLink>
 
           <NavLink component="button" type="button" label="Community" leftSection={<Users size={16} />} className="ptb-nav-link">
@@ -249,12 +296,19 @@ export function AdminNavSection({
           </NavLink>
 
           {isFeatureEnabled('GiveawayFeature', true) && (
-            <NavLink component="button" type="button" label="Giveaways" leftSection={<Gift size={16} />} className="ptb-nav-link">
-              <NavLink component={Link} to="/giveaway" label="Viewer Giveaway Page" className="ptb-nav-link" />
-              <NavLink component="a" href="/giveaway/draw" label="Draw Giveaway" className="ptb-nav-link" />
-              <NavLink component="a" href="/giveaway/settings" label="Giveaway Settings" className="ptb-nav-link" />
-              <NavLink component="a" href="/giveaway/history" label="Giveaway History" className="ptb-nav-link" />
-              <NavLink component="a" href="/giveaway/exclusions" label="Giveaway Exclusions" className="ptb-nav-link" />
+            <NavLink
+              component="button"
+              type="button"
+              label="Giveaways"
+              leftSection={<Gift size={16} />}
+              defaultOpened={location.pathname.startsWith('/giveaway')}
+              className="ptb-nav-link"
+            >
+              <NavLink component={Link} to="/giveaway" label="Viewer Giveaway Page" active={location.pathname === '/giveaway'} className="ptb-nav-link" />
+              <NavLink component={Link} to="/giveaway/draw" label="Draw Giveaway" active={location.pathname === '/giveaway/draw'} className="ptb-nav-link" />
+              <NavLink component={Link} to="/giveaway/settings" label="Giveaway Settings" active={location.pathname === '/giveaway/settings'} className="ptb-nav-link" />
+              <NavLink component={Link} to="/giveaway/history" label="Giveaway History" active={location.pathname === '/giveaway/history'} className="ptb-nav-link" />
+              <NavLink component={Link} to="/giveaway/exclusions" label="Giveaway Exclusions" active={location.pathname === '/giveaway/exclusions'} className="ptb-nav-link" />
             </NavLink>
           )}
 

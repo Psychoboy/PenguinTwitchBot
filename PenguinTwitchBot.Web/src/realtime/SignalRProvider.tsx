@@ -14,6 +14,7 @@ interface SignalRContextValue {
   streamOnlineOverride: boolean | null;
   twitchServiceStatusOverride: string | null;
   reportLocation: (path: string) => void;
+  subscribe: (eventName: string, handler: (...args: unknown[]) => void) => () => void;
 }
 
 const SignalRContext = createContext<SignalRContextValue>({
@@ -21,6 +22,7 @@ const SignalRContext = createContext<SignalRContextValue>({
   streamOnlineOverride: null,
   twitchServiceStatusOverride: null,
   reportLocation: () => {},
+  subscribe: () => () => {},
 });
 
 export function SignalRProvider({ children }: { children: ReactNode }) {
@@ -29,6 +31,7 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
   const [streamOnlineOverride, setStreamOnlineOverride] = useState<boolean | null>(null);
   const [twitchServiceStatusOverride, setTwitchServiceStatusOverride] = useState<string | null>(null);
   const connectionRef = useRef<HubConnection | null>(null);
+  const customListenersRef = useRef<Map<string, Set<(...args: unknown[]) => void>>>(new Map());
 
   useEffect(() => {
     let active = true;
@@ -130,6 +133,12 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
     connection.on('Prize', handleGiveawayChanged);
     connection.on('UpdateTickets', handleGiveawayChanged);
     connection.on('ReceiveFishCatch', handleFishCaught);
+
+    for (const [eventName, handlers] of customListenersRef.current.entries()) {
+      for (const handler of handlers) {
+        connection.on(eventName, handler);
+      }
+    }
     connection.onreconnecting(() => active && setStatus('reconnecting'));
     connection.onreconnected(() => {
       if (!active) return;
@@ -194,9 +203,27 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const subscribe = useCallback((eventName: string, handler: (...args: unknown[]) => void) => {
+    const map = customListenersRef.current;
+    let set = map.get(eventName);
+    if (!set) {
+      set = new Set();
+      map.set(eventName, set);
+    }
+    set.add(handler);
+    connectionRef.current?.on(eventName, handler);
+    return () => {
+      set?.delete(handler);
+      if (set && set.size === 0) {
+        map.delete(eventName);
+      }
+      connectionRef.current?.off(eventName, handler);
+    };
+  }, []);
+
   const value = useMemo(
-    () => ({ status, streamOnlineOverride, twitchServiceStatusOverride, reportLocation }),
-    [status, streamOnlineOverride, twitchServiceStatusOverride, reportLocation]
+    () => ({ status, streamOnlineOverride, twitchServiceStatusOverride, reportLocation, subscribe }),
+    [status, streamOnlineOverride, twitchServiceStatusOverride, reportLocation, subscribe]
   );
 
   return <SignalRContext.Provider value={value}>{children}</SignalRContext.Provider>;
@@ -204,4 +231,15 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
 
 export function useSignalR(): SignalRContextValue {
   return useContext(SignalRContext);
+}
+
+export function useHubEvent(eventName: string, handler: (...args: unknown[]) => void): void {
+  const { subscribe } = useSignalR();
+  const handlerRef = useRef(handler);
+  useEffect(() => {
+    handlerRef.current = handler;
+  }, [handler]);
+  useEffect(() => {
+    return subscribe(eventName, (...args) => handlerRef.current(...args));
+  }, [eventName, subscribe]);
 }

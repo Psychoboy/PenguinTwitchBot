@@ -247,7 +247,7 @@ export function FishingShopPage() {
   }
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <FishingNavBar activeTab="shop" onDataChanged={() => void shopQuery.refetch()} />
 

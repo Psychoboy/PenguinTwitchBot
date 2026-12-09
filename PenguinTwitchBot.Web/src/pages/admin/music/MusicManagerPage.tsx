@@ -21,7 +21,7 @@ export function MusicManagerPage() {
 
   if (isLoading) {
     return (
-      <Container size="xl" py="sm">
+      <Container fluid py="sm">
         <Skeleton height={320} />
       </Container>
     );
@@ -38,7 +38,7 @@ export function MusicManagerPage() {
   }
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <Group gap="xs">
           <Music size={26} color="var(--ptb-primary)" />

@@ -58,7 +58,7 @@ export function CommandsPage() {
   const data = commandsQuery.data;
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <Group gap="xs">
           <Terminal size={24} />

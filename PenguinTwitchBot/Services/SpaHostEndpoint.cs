@@ -42,7 +42,30 @@ public static class SpaHostEndpoint
         "/playlists",
         "/bannedsongs",
         "/songcooldowns",
-        "/musicplayer"
+        "/musicplayer",
+        "/overlay/editor",
+        "/overlay/fireworks-queue",
+        "/overlay/timer",
+        "/overlay/credits",
+        "/giveaway/draw",
+        "/giveaway/settings",
+        "/giveaway/history",
+        "/giveaway/exclusions",
+        "/wheelspin",
+        "/commands/default",
+        "/commands/aliases",
+        "/commands/external",
+        "/actions/commands",
+        "/actions/keywords",
+        "/keywords",
+        "/actions/audiocommands",
+        "/commands/cooldowns",
+        "/actions/timers",
+        "/actions/counters",
+        "/actions/globalvariables",
+        "/actions/queues",
+        "/actions/history",
+        "/actions/manage"
     ];
 
     public static readonly string[] SpaRoutePrefixes =

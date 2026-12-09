@@ -44,7 +44,7 @@ export function FishingHelpPage() {
   const help = resp?.data;
 
   return (
-    <Container size="lg" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <FishingNavBar activeTab="help" />
 

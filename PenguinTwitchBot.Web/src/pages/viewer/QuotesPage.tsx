@@ -60,7 +60,7 @@ export function QuotesPage() {
   }
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <Group gap="xs">
           <Quote size={24} />

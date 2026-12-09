@@ -88,7 +88,7 @@ export function ViewPlaylistPage() {
   }
 
   return (
-    <Container size="xl" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
         <Group justify="space-between" align="center" wrap="wrap">
           <Group gap="xs">
