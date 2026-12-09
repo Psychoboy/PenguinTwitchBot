@@ -41,8 +41,7 @@ import {
   fetchTopRequestedSongs,
 } from '../../api/client';
 import type { SongItemDto, SongRequestsStateDto } from '../../api/types';
-
-const INITIAL_RETRY_DELAYS_MS = [2000, 4000, 8000, 15000, 30000];
+import { createInfiniteReconnectPolicy, INITIAL_RETRY_DELAYS_MS } from '../../realtime/reconnectPolicy';
 
 const MONTHS_OPTIONS = [
   { value: '1', label: '1 Month' },
@@ -127,7 +126,7 @@ export function SongRequestsPage() {
 
     const connection = new HubConnectionBuilder()
       .withUrl('/ythub')
-      .withAutomaticReconnect()
+      .withAutomaticReconnect(createInfiniteReconnectPolicy())
       .configureLogging(LogLevel.Warning)
       .build();
 
