@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Models.Api.V1;
 using PenguinTwitchBot.Services;
 
@@ -96,7 +97,7 @@ public sealed class ThemesController(
                 statusCode: StatusCodes.Status404NotFound);
         }
 
-        var userId = themePreferenceResolver.GetUserId(User);
+        var userId = User.GetTwitchUserId();
         if (!string.IsNullOrWhiteSpace(userId))
         {
             var saved = await userThemePreferenceService.SavePreferenceAsync(userId, matched.Id, request.IsDarkMode);

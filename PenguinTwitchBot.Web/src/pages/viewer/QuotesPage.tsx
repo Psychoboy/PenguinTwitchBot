@@ -4,8 +4,6 @@ import {
   Card,
   Container,
   Group,
-  Pagination,
-  Select,
   Skeleton,
   Stack,
   Table,
@@ -18,8 +16,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, PowerOff, Quote, Search } from 'lucide-react';
 import { useState } from 'react';
 import { fetchQuotes } from '../../api/client';
-
-const PAGE_SIZE_OPTIONS = ['10', '25', '50', '100'];
+import { TablePaginationFooter } from '../../components/TablePaginationFooter';
 
 function formatLocalDate(iso: string): string {
   const date = new Date(iso);
@@ -51,10 +48,6 @@ export function QuotesPage() {
   });
 
   const data = query.data;
-  const totalPages = data ? Math.max(1, Math.ceil(data.totalCount / data.pageSize)) : 1;
-  const displayPage = Math.min(data?.page ?? page, totalPages);
-  const rangeStart = data && data.totalCount > 0 ? (displayPage - 1) * data.pageSize + 1 : 0;
-  const rangeEnd = data ? Math.min(displayPage * data.pageSize, data.totalCount) : 0;
 
   if (data && !data.featureEnabled) {
     return (
@@ -159,32 +152,17 @@ export function QuotesPage() {
                 </Table>
               </Table.ScrollContainer>
 
-              {data && data.totalCount > 0 && (
-                <Group justify="space-between" align="center" mt="md" gap="sm" wrap="wrap">
-                  <Group gap="xs" align="center">
-                    <Text size="sm" c="dimmed">
-                      Rows per page:
-                    </Text>
-                    <Select
-                      size="xs"
-                      w={80}
-                      allowDeselect={false}
-                      data={PAGE_SIZE_OPTIONS}
-                      value={String(pageSize)}
-                      onChange={(val) => {
-                        if (val) {
-                          setPageSize(Number(val));
-                          setRequestedPage(1);
-                        }
-                      }}
-                      aria-label="Rows per page"
-                    />
-                    <Text size="sm" c="dimmed">
-                      {rangeStart}-{rangeEnd} of {data.totalCount}
-                    </Text>
-                  </Group>
-                  {totalPages > 1 && <Pagination value={displayPage} onChange={setRequestedPage} total={totalPages} size="sm" />}
-                </Group>
+              {data && (
+                <TablePaginationFooter
+                  page={data.page}
+                  pageSize={pageSize}
+                  totalCount={data.totalCount}
+                  onPageChange={setRequestedPage}
+                  onPageSizeChange={(next) => {
+                    setPageSize(next);
+                    setRequestedPage(1);
+                  }}
+                />
               )}
             </>
           )}

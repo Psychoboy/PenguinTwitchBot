@@ -29,7 +29,10 @@ public static class SpaHostEndpoint
         "/commands",
         "/acommands",
         "/quotes",
-        "/leaderboards"
+        "/leaderboards",
+        "/songrequests",
+        "/giveaway",
+        "/play"
     ];
 
     public static bool IsSpaRoute(string? path)

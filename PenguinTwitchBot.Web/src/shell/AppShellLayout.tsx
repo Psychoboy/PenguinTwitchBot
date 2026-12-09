@@ -264,10 +264,11 @@ export function AppShellLayout() {
           />
 
           <NavLink
-            component="a"
-            href="/play"
+            component={Link}
+            to="/play"
             label="Live Games"
             leftSection={<Gamepad2 size={16} />}
+            active={location.pathname === '/play'}
             className="ptb-nav-link"
           />
 
@@ -291,10 +292,11 @@ export function AppShellLayout() {
 
           {isFeatureEnabled('GiveawayFeature', true) && (
             <NavLink
-              component="a"
-              href="/giveaway"
+              component={Link}
+              to="/giveaway"
               label="Giveaway"
               leftSection={<Gift size={16} />}
+              active={location.pathname === '/giveaway'}
               className="ptb-nav-link"
             />
           )}
@@ -311,10 +313,11 @@ export function AppShellLayout() {
           )}
 
           <NavLink
-            component="a"
-            href="/songrequests"
+            component={Link}
+            to="/songrequests"
             label="Song Requests"
             leftSection={<Music size={16} />}
+            active={location.pathname === '/songrequests'}
             className="ptb-nav-link"
           />
 

@@ -18,6 +18,15 @@ const QuotesPage = lazy(() =>
 const LeaderboardsPage = lazy(() =>
   import('./pages/viewer/LeaderboardsPage').then((m) => ({ default: m.LeaderboardsPage }))
 );
+const SongRequestsPage = lazy(() =>
+  import('./pages/viewer/SongRequestsPage').then((m) => ({ default: m.SongRequestsPage }))
+);
+const GiveawayPage = lazy(() =>
+  import('./pages/viewer/GiveawayPage').then((m) => ({ default: m.GiveawayPage }))
+);
+const LiveGamesPage = lazy(() =>
+  import('./pages/viewer/LiveGamesPage').then((m) => ({ default: m.LiveGamesPage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -49,6 +58,9 @@ export function App() {
                   <Route path="/acommands" element={<AudioCommandsPage />} />
                   <Route path="/quotes" element={<QuotesPage />} />
                   <Route path="/leaderboards" element={<LeaderboardsPage />} />
+                  <Route path="/songrequests" element={<SongRequestsPage />} />
+                  <Route path="/giveaway" element={<GiveawayPage />} />
+                  <Route path="/play" element={<LiveGamesPage />} />
                   <Route path="*" element={<Navigate to="/commands" replace />} />
                 </Route>
               </Routes>

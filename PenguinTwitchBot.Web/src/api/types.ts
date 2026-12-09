@@ -210,6 +210,210 @@ export interface SubscriberLeaderboardResponseDto {
   metric: string;
 }
 
+export interface SongItemDto {
+  songId: string;
+  title: string;
+  duration: string;
+  requestedBy: string;
+}
+
+export interface SongRequestsStateDto {
+  currentSong?: SongItemDto | null;
+  queue: SongItemDto[];
+  recentlyPlayed: SongItemDto[];
+  songRequestCommandName?: string | null;
+}
+
+export interface TopRequestedSongDto {
+  ranking: number;
+  songId: string;
+  title: string;
+  duration: string;
+  requestedCount: number;
+}
+
+export interface TopRequestedSongsResponseDto {
+  items: TopRequestedSongDto[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  months: number;
+}
+
+export interface AddSongCooldownResponseDto {
+  message: string;
+  cooldownMinutes: number;
+}
+
+export interface GiveawayBonusDto {
+  enabled: boolean;
+  pointTypeName: string;
+  streamOnline: boolean;
+  alreadyClaimed: boolean;
+}
+
+export interface GiveawayViewerEntryDto {
+  availablePoints: number;
+  userEntries: number;
+  pointsPerEntry: number;
+  maxAffordableEntries: number;
+  staleSession: boolean;
+}
+
+export interface GiveawayStateDto {
+  featureEnabled: boolean;
+  isClosed: boolean;
+  pointTypeName: string;
+  broadcasterName: string;
+  prize: string;
+  imageUrl?: string | null;
+  prizeAdditionalDetailsHtml: string;
+  entrantsCount: number;
+  entriesCount: number;
+  twitchEventsBonusEnabled: boolean;
+  ticketsPerSub: number;
+  bitsPer100: number;
+  passiveEarningsHtml: string;
+  rulesHtml: string;
+  cooldownsHtml: string;
+  termsHtml: string;
+  bonus: GiveawayBonusDto;
+  viewerEntry?: GiveawayViewerEntryDto | null;
+}
+
+export interface EnterGiveawayResponseDto {
+  message: string;
+  viewerEntry: GiveawayViewerEntryDto;
+  entrantsCount: number;
+  entriesCount: number;
+}
+
+export interface FishingCooldownStatusDto {
+  isOnCooldown: boolean;
+  remainingSeconds: number;
+  isTournamentActive?: boolean;
+}
+
+export interface LiveDropGameItemDto {
+  gameType: string;
+  displayName: string;
+  commandHint: string;
+  remainingSeconds: number;
+  totalEntries: number;
+  supportsEmoteInput: boolean;
+  supportsPowerInput: boolean;
+  userEntries: number;
+  maxEntriesPerUser: number;
+  canEnter: boolean;
+  contextSummary?: string | null;
+  isClosed: boolean;
+  closeRemainingSeconds: number;
+}
+
+export interface ActiveRaffleSummaryDto {
+  raffleKey: string;
+  raffleName: string;
+  totalAward: number;
+  pointTypeName: string;
+  winnerCount: number;
+  entryCount: number;
+  hasUserEntered: boolean;
+  isCompleted: boolean;
+  closeRemainingSeconds: number;
+  winners?: string[] | null;
+  userWon: boolean;
+  eachAward: number;
+}
+
+export interface LiveStarshipChoiceItemDto {
+  choiceId: string;
+  label: string;
+  isRisky: boolean;
+  hint: string;
+  voteCount: number;
+  shipEffectSummary?: string | null;
+}
+
+export interface LiveStarshipSnapshotDto {
+  isActive: boolean;
+  status: string;
+  currentLeg: number;
+  legCount: number;
+  crewCount: number;
+  canBoard: boolean;
+  boardingRemainingSeconds: number;
+  hasJoined: boolean;
+  hasActiveVote: boolean;
+  eventTitle?: string | null;
+  eventDescription?: string | null;
+  voteRemainingSeconds: number;
+  hasVoted: boolean;
+  votedChoiceId?: string | null;
+  hasPendingRisk: boolean;
+  pendingRiskChoiceId?: string | null;
+  maximumRiskLoss?: number | null;
+  riskPointTypeName?: string | null;
+  choices: LiveStarshipChoiceItemDto[];
+  nextEventRemainingSeconds: number;
+  shipName?: string | null;
+  currentSector?: string | null;
+  currentRoute?: string | null;
+  hull?: number | null;
+  maxHull?: number | null;
+  supplies?: number | null;
+  lastEventSummary?: string | null;
+  isCompleted: boolean;
+  voyageOutcome?: string | null;
+}
+
+export interface LiveGamesSnapshotDto {
+  anyInteractiveFeatureEnabled: boolean;
+  fishingEnabled: boolean;
+  dropGamesEnabled: boolean;
+  fishingCooldown?: FishingCooldownStatusDto | null;
+  activeDropGames: LiveDropGameItemDto[];
+  activeRaffles: ActiveRaffleSummaryDto[];
+  starship?: LiveStarshipSnapshotDto | null;
+  fishingCanCast: boolean;
+  fishingUnavailableReason?: string | null;
+}
+
+export interface ViewerFishingCastResultDto {
+  success: boolean;
+  onCooldown: boolean;
+  remainingCooldownSeconds: number;
+  nextCooldownSeconds: number;
+  message: string;
+  fishName?: string | null;
+  weightKg?: number | null;
+  stars?: number | null;
+  goldEarned?: number | null;
+  isAccident: boolean;
+}
+
+export interface ViewerGameActionResultDto {
+  success: boolean;
+  message: string;
+  requiresRiskConfirmation: boolean;
+  maximumRiskLoss?: number | null;
+  riskPointTypeName?: string | null;
+}
+
+export interface LiveGameEmoteDto {
+  name: string;
+  url: string;
+}
+
+export interface LiveGameEmotesResponseDto {
+  items: LiveGameEmoteDto[];
+  totalCount: number;
+}
+
+export interface SyncEmotesResponseDto {
+  success: boolean;
+  message: string;
+}
+
 export interface ProblemDetails {
   type?: string;
   title?: string;

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import { useState } from 'react';
 import { dismissAnnouncement, fetchAnnouncements } from '../api/client';
+import { MarkdownContent } from '../components/MarkdownContent';
 
 function storageKey(scope: string, revision: string): string {
   return `penguin.announcement.${scope}.${revision}`;
@@ -78,11 +79,7 @@ export function AnnouncementBanners() {
             closeButtonLabel="Dismiss announcement"
             onClose={() => handleDismiss(announcement.revision)}
           >
-            <div
-              className="github-markdown announcement-message"
-              style={{ minWidth: 0, overflowWrap: 'anywhere' }}
-              dangerouslySetInnerHTML={{ __html: announcement.messageHtml }}
-            />
+            <MarkdownContent html={announcement.messageHtml} className="announcement-message" />
           </Alert>
         );
       })}

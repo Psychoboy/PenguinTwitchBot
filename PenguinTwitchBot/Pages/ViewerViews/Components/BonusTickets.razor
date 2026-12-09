@@ -87,7 +87,7 @@
 
 
     private bool disabled = true;
-    private string Username = "";
+    private string UserId = "";
     private string BonusPointsName = "Points";
     private string bonusPointsNameLower => BonusPointsName.ToLowerInvariant();
     private bool StreamOnline = false;
@@ -136,10 +136,11 @@
             BonusPointsName = pointType.Name;
         }
         var user = AuthenticationStateTask is not null ? (await AuthenticationStateTask).User : new System.Security.Claims.ClaimsPrincipal();
-        if (user.Identity is not null && user.Identity.IsAuthenticated && user.Identity.Name != null)
+        var userId = user.GetTwitchUserId();
+        if (!string.IsNullOrWhiteSpace(userId))
         {
-            Username = user.Identity.Name;
-            disabled = await bonusTickets.DidUserRedeemBonus(Username);
+            UserId = userId;
+            disabled = await bonusTickets.DidUserRedeemBonus(UserId);
         }
         StreamOnline = serviceBackbone.IsOnline;
         dataLoaded = true;
@@ -188,9 +189,9 @@
 
     private async Task ClaimBonus()
     {
-        if (string.IsNullOrWhiteSpace(Username)) return;
+        if (string.IsNullOrWhiteSpace(UserId)) return;
         disabled = true;
-        await bonusTickets.RedeemBonus(Username);
+        await bonusTickets.RedeemBonus(UserId);
         StateHasChanged();
     }
 

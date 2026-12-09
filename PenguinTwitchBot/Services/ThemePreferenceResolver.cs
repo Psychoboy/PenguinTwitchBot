@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Models.Themes;
 
 namespace PenguinTwitchBot.Services;
@@ -13,7 +14,6 @@ public interface IThemePreferenceResolver
 {
     Task<ResolvedThemeState> ResolveAsync(HttpContext httpContext, CancellationToken cancellationToken = default);
     void WritePreferenceCookie(HttpResponse response, string themeId, bool isDarkMode);
-    string? GetUserId(ClaimsPrincipal? user);
 }
 
 public sealed class ThemePreferenceResolver(
@@ -56,7 +56,7 @@ public sealed class ThemePreferenceResolver(
         }
 
         // 2. Authenticated user DB preference takes precedence if present
-        var userId = GetUserId(httpContext.User);
+        var userId = httpContext.User.GetTwitchUserId();
         if (!string.IsNullOrWhiteSpace(userId))
         {
             var dbPref = await userThemePreferenceService.GetPreferenceAsync(userId);
@@ -89,16 +89,6 @@ public sealed class ThemePreferenceResolver(
             SameSite = SameSiteMode.Lax,
             HttpOnly = false
         });
-    }
-
-    public string? GetUserId(ClaimsPrincipal? user)
-    {
-        if (user?.Identity?.IsAuthenticated != true)
-        {
-            return null;
-        }
-
-        return user.FindFirst("UserId")?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
     }
 
     private static UserThemePreference? TryParsePreference(string rawCookie)

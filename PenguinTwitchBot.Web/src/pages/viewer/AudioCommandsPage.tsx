@@ -5,7 +5,6 @@ import {
   Card,
   Container,
   Group,
-  Pagination,
   Select,
   Skeleton,
   Stack,
@@ -20,25 +19,8 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Pause, Play, Search, Volume2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { fetchAudioCommands } from '../../api/client';
-
-const PAGE_SIZE_OPTIONS = ['10', '25', '50', '100'];
-
-function getRankBadgeColor(rank: string): string {
-  switch (rank.toLowerCase()) {
-    case 'viewer':
-      return 'ptbSuccess';
-    case 'subscriber':
-      return 'ptbSecondary';
-    case 'vip':
-      return 'ptbInfo';
-    case 'moderator':
-      return 'ptbWarning';
-    case 'streamer':
-      return 'ptbError';
-    default:
-      return 'ptbPrimary';
-  }
-}
+import { RankBadge } from '../../components/RankBadge';
+import { TablePaginationFooter } from '../../components/TablePaginationFooter';
 
 export function AudioCommandsPage() {
   const [search, setSearch] = useState('');
@@ -107,10 +89,6 @@ export function AudioCommandsPage() {
   });
 
   const data = query.data;
-  const totalPages = data ? Math.max(1, Math.ceil(data.totalCount / data.pageSize)) : 1;
-  const displayPage = Math.min(data?.page ?? page, totalPages);
-  const rangeStart = data && data.totalCount > 0 ? (displayPage - 1) * data.pageSize + 1 : 0;
-  const rangeEnd = data ? Math.min(displayPage * data.pageSize, data.totalCount) : 0;
 
   return (
     <Container size="xl" py="sm">
@@ -243,9 +221,7 @@ export function AudioCommandsPage() {
                               )}
                             </Table.Td>
                             <Table.Td>
-                              <Badge size="sm" variant="light" color={getRankBadgeColor(cmd.rank)}>
-                                {cmd.rank}
-                              </Badge>
+                              <RankBadge rank={cmd.rank} />
                             </Table.Td>
                             <Table.Td>{cmd.cost > 0 ? cmd.cost : 'Free'}</Table.Td>
                           </Table.Tr>
@@ -264,32 +240,17 @@ export function AudioCommandsPage() {
                 </Table>
               </Table.ScrollContainer>
 
-              {data && data.totalCount > 0 && (
-                <Group justify="space-between" align="center" mt="md" gap="sm" wrap="wrap">
-                  <Group gap="xs" align="center">
-                    <Text size="sm" c="dimmed">
-                      Rows per page:
-                    </Text>
-                    <Select
-                      size="xs"
-                      w={80}
-                      allowDeselect={false}
-                      data={PAGE_SIZE_OPTIONS}
-                      value={String(pageSize)}
-                      onChange={(val) => {
-                        if (val) {
-                          setPageSize(Number(val));
-                          setRequestedPage(1);
-                        }
-                      }}
-                      aria-label="Rows per page"
-                    />
-                    <Text size="sm" c="dimmed">
-                      {rangeStart}-{rangeEnd} of {data.totalCount}
-                    </Text>
-                  </Group>
-                  {totalPages > 1 && <Pagination value={displayPage} onChange={setRequestedPage} total={totalPages} size="sm" />}
-                </Group>
+              {data && (
+                <TablePaginationFooter
+                  page={data.page}
+                  pageSize={pageSize}
+                  totalCount={data.totalCount}
+                  onPageChange={setRequestedPage}
+                  onPageSizeChange={(next) => {
+                    setPageSize(next);
+                    setRequestedPage(1);
+                  }}
+                />
               )}
             </>
           )}

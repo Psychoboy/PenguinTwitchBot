@@ -203,19 +203,19 @@
     </AuthorizeView>
     @if (FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.Fishing) || FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.DropGames))
     {
-        <MudNavLink Href="/play" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.SportsEsports">Live Games</MudNavLink>
+        <MudNavLink OnClick="@(() => NavigateToSpa("/play"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.SportsEsports">Live Games</MudNavLink>
     }
     <MudNavLink OnClick="@(() => NavigateToSpa("/commands"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.ChatBubble">Commands</MudNavLink>
     <MudNavLink OnClick="@(() => NavigateToSpa("/acommands"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AudioFile">Audio Commands</MudNavLink>
     @if (FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.GiveawayFeature))
     {
-        <MudNavLink Href="/giveaway" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.CardGiftcard">Giveaway</MudNavLink>
+        <MudNavLink OnClick="@(() => NavigateToSpa("/giveaway"))" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.CardGiftcard">Giveaway</MudNavLink>
     }
     @if (FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.QuoteSystem))
     {
         <MudNavLink OnClick="@(() => NavigateToSpa("/quotes"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.FormatQuote">Quotes</MudNavLink>
     }
-    <MudNavLink Href="/songrequests" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.QueueMusic">Song Requests</MudNavLink>
+    <MudNavLink OnClick="@(() => NavigateToSpa("/songrequests"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.QueueMusic">Song Requests</MudNavLink>
     <MudNavLink OnClick="@(() => NavigateToSpa("/leaderboards"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Leaderboard">Leaderboards</MudNavLink>
     
     @if( FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.Fishing))
