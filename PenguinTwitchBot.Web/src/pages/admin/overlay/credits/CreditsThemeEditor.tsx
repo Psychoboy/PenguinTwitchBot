@@ -10,9 +10,11 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core';
+import { MediaUrlPicker } from '../../../../components/MediaUrlPicker';
 import type { CreditsThemeConfig } from './creditsTypes';
 
 interface CreditsThemeEditorProps {
+  themeId: string;
   config: CreditsThemeConfig;
   readOnly?: boolean;
   onChange: (next: CreditsThemeConfig) => void;
@@ -43,7 +45,7 @@ function ColorRow({
   );
 }
 
-export function CreditsThemeEditor({ config, readOnly, onChange }: CreditsThemeEditorProps) {
+export function CreditsThemeEditor({ themeId, config, readOnly, onChange }: CreditsThemeEditorProps) {
   const patch = (p: Partial<CreditsThemeConfig>) => {
     if (readOnly) return;
     onChange({ ...config, ...p });
@@ -109,7 +111,17 @@ export function CreditsThemeEditor({ config, readOnly, onChange }: CreditsThemeE
       )}
       {config.backgroundType === 'Image' && (
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-          <TextInput size="xs" label="Background Image URL" readOnly={readOnly} value={config.backgroundImageUrl ?? ''} onChange={(e) => patch({ backgroundImageUrl: e.currentTarget.value || null })} />
+          {readOnly ? (
+            <TextInput size="xs" label="Background Image URL" readOnly value={config.backgroundImageUrl ?? ''} />
+          ) : (
+            <MediaUrlPicker
+              label="Background Image URL"
+              kind="image"
+              entityKey={themeId}
+              value={config.backgroundImageUrl ?? ''}
+              onChange={(v) => patch({ backgroundImageUrl: v || null })}
+            />
+          )}
           <NumberInput size="xs" label="Blur (px)" disabled={readOnly} min={0} max={50} allowDecimal={false} value={config.backgroundBlurPx} onChange={(v) => patch({ backgroundBlurPx: typeof v === 'number' ? v : 0 })} />
         </SimpleGrid>
       )}

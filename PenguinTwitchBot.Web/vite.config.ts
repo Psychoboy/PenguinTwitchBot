@@ -34,6 +34,7 @@ export default defineConfig(({ command }) => ({
     strictPort: true,
     proxy: {
       '/api': { target: backendTarget, changeOrigin: true, secure: false },
+      '/media': { target: backendTarget, changeOrigin: true, secure: false },
       '/mainhub': { target: backendTarget, changeOrigin: true, secure: false, ws: true },
       '/ythub': { target: backendTarget, changeOrigin: true, secure: false, ws: true },
       '/ws': { target: backendTarget, changeOrigin: true, secure: false, ws: true },

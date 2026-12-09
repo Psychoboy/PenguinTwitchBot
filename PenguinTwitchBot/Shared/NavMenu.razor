@@ -162,7 +162,7 @@
                     }
                 </MudNavGroup>
                 <MudNavGroup Icon="@Icons.Material.Filled.Build" Title="Tools" Expanded="@GetGroupExpanded("tools", "tools/media", "tools/followers", "settings/updates", "backups", "validation-status")">
-                    <MudNavLink Icon="@Icons.Material.Filled.PhotoLibrary" Href="/tools/media" Match="NavLinkMatch.Prefix">Media Library</MudNavLink>
+                    <MudNavLink Icon="@Icons.Material.Filled.PhotoLibrary" Href="/tools/media" ForceLoad="true" Match="NavLinkMatch.Prefix">Media Library</MudNavLink>
                     <MudNavLink Icon="@Icons.Material.Filled.PeopleAlt" Href="/tools/followers" Match="NavLinkMatch.Prefix">Follower Sync</MudNavLink>
                     <MudNavLink Icon="@Icons.Material.Filled.Update" Href="/settings/updates" Match="NavLinkMatch.Prefix">Updates & Logs</MudNavLink>
                     <MudNavLink Icon="@Icons.Material.Filled.Backup" Href="/backups" Match="NavLinkMatch.Prefix">Backups</MudNavLink>

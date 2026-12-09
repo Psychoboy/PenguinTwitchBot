@@ -429,11 +429,13 @@ export function SubActionEditorModal({
     }
     if (effectiveSubActionType === 'Alert') {
       const t = String(mergedValues.Text ?? '');
-      if (!t.trim()) return 'Alert text is required.';
+      const f = String(mergedValues.File ?? '');
+      const a = String(mergedValues.AudioFile ?? '');
+      if (!t.trim() && !f.trim() && !a.trim()) return 'Alert requires text, a media file, or an audio file.';
       return null;
     }
     return schemaQuery.data?.validationError ?? null;
-  }, [effectiveSubActionType, mergedValues.File, mergedValues.Text, schemaQuery.data?.validationError, validationError]);
+  }, [effectiveSubActionType, mergedValues.AudioFile, mergedValues.File, mergedValues.Text, schemaQuery.data?.validationError, validationError]);
 
   const handleSubmit = () => {
     if (localValidationError) return;
@@ -608,12 +610,19 @@ export function SubActionEditorModal({
     );
   };
 
+  const parsedAlertVolume =
+    typeof mergedValues.Volume === 'number' && Number.isFinite(mergedValues.Volume)
+      ? mergedValues.Volume
+      : mergedValues.Volume !== '' && mergedValues.Volume != null && Number.isFinite(Number(mergedValues.Volume))
+        ? Number(mergedValues.Volume)
+        : 0.8;
+
   const alertValues: AlertSubActionValues = {
     Text: String(mergedValues.Text ?? ''),
     File: String(mergedValues.File ?? ''),
     AudioFile: String(mergedValues.AudioFile ?? ''),
     Duration: typeof mergedValues.Duration === 'number' ? mergedValues.Duration : Number(mergedValues.Duration ?? 5) || 5,
-    Volume: typeof mergedValues.Volume === 'number' ? mergedValues.Volume : Number(mergedValues.Volume ?? 1),
+    Volume: parsedAlertVolume,
     CSS: String(mergedValues.CSS ?? ''),
     AlertChannel: String(mergedValues.AlertChannel ?? ''),
     Enabled: mergedValues.Enabled === undefined ? enabled : Boolean(mergedValues.Enabled),

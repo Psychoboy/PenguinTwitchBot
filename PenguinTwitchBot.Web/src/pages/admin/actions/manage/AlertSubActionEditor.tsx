@@ -21,13 +21,15 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Music, Play, Square, Timer, Tv, Upload, X } from 'lucide-react';
+import { Images, Music, Play, Square, Timer, Tv, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   fetchActionMediaAssets,
   uploadAlertCompanionAudioFile,
   uploadAlertMediaFile,
 } from '../../../../api/actionsAdminApi';
+import { MediaBrowserModal } from '../../../../components/MediaBrowserModal';
+import { AlertCssGenerator } from './AlertCssGenerator';
 
 export interface AlertSubActionValues {
   Text: string;
@@ -53,10 +55,15 @@ function getBaseFileName(fileName: string): string {
 export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorProps) {
   const queryClient = useQueryClient();
   const [isPreviewing, setIsPreviewing] = useState(false);
+  const [frameReady, setFrameReady] = useState(false);
   const [previewRemaining, setPreviewRemaining] = useState(0);
   const [isPlayingCompanion, setIsPlayingCompanion] = useState(false);
+  const [mediaBrowserMode, setMediaBrowserMode] = useState<'image-video' | 'audio' | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const previewHasPreparedAudioRef = useRef(false);
+  const previewAudioStartedRef = useRef(false);
   const audioSeqRef = useRef(0);
 
   const mediaQuery = useQuery({
@@ -64,6 +71,15 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
     queryFn: ({ signal }) => fetchActionMediaAssets(signal),
     staleTime: 60_000,
   });
+
+  const alertMediaFiles = mediaQuery.data?.alertMediaFiles ?? [];
+  const isMediaLibraryFile = values.File.toLowerCase().startsWith('/media/');
+  const companionFile = !isMediaLibraryFile && values.File
+    ? mediaQuery.data?.companionAudioMap[values.File] ?? null
+    : null;
+  const companionUrl = companionFile
+    ? mediaQuery.data?.companionAudioPreviewUrls[companionFile] ?? null
+    : null;
 
   const stopCompanionAudio = () => {
     if (audioRef.current) {
@@ -75,7 +91,15 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
   };
 
   const stopAlertPreview = () => {
+    previewHasPreparedAudioRef.current = false;
+    previewAudioStartedRef.current = false;
+    if (previewAudioRef.current) {
+      previewAudioRef.current.pause();
+      previewAudioRef.current.src = '';
+      previewAudioRef.current = null;
+    }
     setIsPreviewing(false);
+    setFrameReady(false);
     setPreviewRemaining(0);
   };
 
@@ -85,6 +109,11 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
         audioRef.current.pause();
         audioRef.current.src = '';
         audioRef.current = null;
+      }
+      if (previewAudioRef.current) {
+        previewAudioRef.current.pause();
+        previewAudioRef.current.src = '';
+        previewAudioRef.current = null;
       }
     };
   }, []);
@@ -96,12 +125,14 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
     const sendPayload = () => {
       const target = iframeRef.current?.contentWindow;
       if (!target) return;
+      const hasPreparedAudio = previewHasPreparedAudioRef.current && previewAudioRef.current !== null;
       target.postMessage(
         {
           type: 'alert_preview',
           alert: {
             file: values.File,
-            audioFile: values.AudioFile,
+            audioFile: hasPreparedAudio ? '' : values.AudioFile,
+            suppressAudio: hasPreparedAudio,
             duration: values.Duration,
             volume: values.Volume,
             css: values.CSS,
@@ -113,12 +144,23 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
     };
 
     const handleMessage = (event: MessageEvent) => {
-      if (
-        event.origin === window.location.origin &&
-        event.data &&
-        event.data.type === 'alert_preview_ready'
-      ) {
+      if (event.origin !== window.location.origin || !event.data) return;
+      if (event.data.type === 'alert_preview_ready') {
+        setFrameReady(true);
         sendPayload();
+      } else if (event.data.type === 'alert_preview_displaying') {
+        const audio = previewAudioRef.current;
+        if (audio) {
+          previewAudioStartedRef.current = true;
+          audio.muted = false;
+          audio.currentTime = 0;
+          void audio.play().catch((err) => {
+            notifications.show({
+              color: 'ptbWarning',
+              message: err instanceof Error ? `Preview audio could not play: ${err.message}` : 'Preview audio could not play.',
+            });
+          });
+        }
       }
     };
 
@@ -131,6 +173,13 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
     if (!isPreviewing) return;
     const timer = window.setTimeout(() => {
       if (previewRemaining <= 1) {
+        previewHasPreparedAudioRef.current = false;
+        previewAudioStartedRef.current = false;
+        if (previewAudioRef.current) {
+          previewAudioRef.current.pause();
+          previewAudioRef.current.src = '';
+          previewAudioRef.current = null;
+        }
         setIsPreviewing(false);
         setPreviewRemaining(0);
       } else {
@@ -158,15 +207,6 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
     },
     onError: (err) => notifications.show({ color: 'ptbError', message: err instanceof Error ? err.message : 'Upload failed.' }),
   });
-
-  const alertMediaFiles = mediaQuery.data?.alertMediaFiles ?? [];
-  const isMediaLibraryFile = values.File.toLowerCase().startsWith('/media/');
-  const companionFile = !isMediaLibraryFile && values.File
-    ? mediaQuery.data?.companionAudioMap[values.File] ?? null
-    : null;
-  const companionUrl = companionFile
-    ? mediaQuery.data?.companionAudioPreviewUrls[companionFile] ?? null
-    : null;
 
   const handleToggleCompanion = () => {
     if (isPlayingCompanion) {
@@ -202,16 +242,43 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
 
   const startPreview = () => {
     stopCompanionAudio();
-    setPreviewRemaining(Math.max(1, Math.round(values.Duration || 5)));
+    stopAlertPreview();
+
+    const previewAudioUrl = values.AudioFile.trim() || companionUrl || '';
+    previewHasPreparedAudioRef.current = Boolean(previewAudioUrl);
+    previewAudioStartedRef.current = false;
+    if (previewAudioUrl) {
+      audioSeqRef.current += 1;
+      const sep = previewAudioUrl.includes('?') ? '&' : '?';
+      const audio = new Audio(`${previewAudioUrl}${sep}t=${audioSeqRef.current}`);
+      audio.volume = Math.max(0, Math.min(1, values.Volume ?? 0.8));
+      audio.preload = 'auto';
+      // Unlock audio element synchronously inside the user click gesture; actual playback starts on alert_preview_displaying
+      audio.muted = true;
+      previewAudioRef.current = audio;
+      void audio.play().then(() => {
+        if (previewAudioRef.current === audio && !previewAudioStartedRef.current) {
+          audio.pause();
+          audio.currentTime = 0;
+          audio.muted = false;
+        }
+      }).catch(() => {
+        if (previewAudioRef.current === audio && !previewAudioStartedRef.current) {
+          audio.muted = false;
+        }
+      });
+    }
+
+    setFrameReady(false);
+    setPreviewRemaining(Math.max(1, Math.round(values.Duration || 5)) + 1);
     setIsPreviewing(true);
   };
 
   return (
     <Stack gap="md">
       <TextInput
-        label="Alert Text"
+        label="Alert Text (Optional)"
         description="Text to display on screen during the alert"
-        required
         value={values.Text}
         onChange={(e) => onChange({ Text: e.currentTarget.value })}
       />
@@ -232,6 +299,18 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
               onChange({ File: val });
             }}
           />
+          <Button
+            variant="outline"
+            size="sm"
+            leftSection={<Images size={14} />}
+            onClick={() => {
+              stopAlertPreview();
+              stopCompanionAudio();
+              setMediaBrowserMode('image-video');
+            }}
+          >
+            Browse Media Library
+          </Button>
           <FileButton
             accept=".gif,.png,.jpg,.jpeg,.webp,.webm,.mp4,.ogg,.ogv"
             onChange={(uploaded) => {
@@ -327,21 +406,36 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
                 Optional relative URL to an audio file (for example /media/sound.mp3). Overrides companion audio.
               </Text>
             </div>
-            {values.AudioFile && (
-              <Tooltip label="Clear selected audio">
-                <ActionIcon
-                  variant="subtle"
-                  color="ptbError"
-                  onClick={() => {
-                    stopAlertPreview();
-                    onChange({ AudioFile: '' });
-                  }}
-                  aria-label="Clear explicit audio"
-                >
-                  <X size={15} />
-                </ActionIcon>
-              </Tooltip>
-            )}
+            <Group gap="xs">
+              {values.AudioFile && (
+                <Tooltip label="Clear selected audio">
+                  <ActionIcon
+                    variant="subtle"
+                    color="ptbError"
+                    onClick={() => {
+                      stopAlertPreview();
+                      onChange({ AudioFile: '' });
+                    }}
+                    aria-label="Clear explicit audio"
+                  >
+                    <X size={15} />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+              <Button
+                variant="outline"
+                color="ptbSecondary"
+                size="xs"
+                leftSection={<Music size={14} />}
+                onClick={() => {
+                  stopAlertPreview();
+                  stopCompanionAudio();
+                  setMediaBrowserMode('audio');
+                }}
+              >
+                {values.AudioFile ? 'Change Audio' : 'Select Audio'}
+              </Button>
+            </Group>
           </Group>
           <TextInput
             placeholder="/media/example.mp3"
@@ -384,20 +478,29 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
         </Grid.Col>
       </Grid>
 
-      <Accordion variant="contained" radius="md">
-        <Accordion.Item value="css">
-          <Accordion.Control>Advanced: Custom CSS</Accordion.Control>
-          <Accordion.Panel>
-            <Textarea
-              label="Custom CSS"
-              description="Inline CSS applied directly to the alert text."
-              rows={3}
-              value={values.CSS}
-              onChange={(e) => onChange({ CSS: e.currentTarget.value })}
-            />
-          </Accordion.Panel>
-        </Accordion.Item>
-      </Accordion>
+      <Stack gap="xs">
+        <Text size="sm" fw={600}>Text Styling</Text>
+        <Accordion variant="contained" radius="md">
+          <Accordion.Item value="css">
+            <Accordion.Control>Advanced: Custom CSS</Accordion.Control>
+            <Accordion.Panel>
+              <Textarea
+                label="Custom CSS"
+                description="Inline CSS applied directly to the alert text."
+                rows={2}
+                value={values.CSS}
+                onChange={(e) => onChange({ CSS: e.currentTarget.value })}
+              />
+            </Accordion.Panel>
+          </Accordion.Item>
+        </Accordion>
+
+        <AlertCssGenerator
+          css={values.CSS}
+          sampleText={values.Text}
+          onCssChange={(nextCss) => onChange({ CSS: nextCss })}
+        />
+      </Stack>
 
       <Grid gap="md" align="center">
         <Grid.Col span={{ base: 12, sm: 8 }}>
@@ -448,7 +551,7 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
               <Button
                 size="xs"
                 leftSection={<Play size={12} />}
-                disabled={!values.Text.trim() && !values.File.trim()}
+                disabled={!values.Text.trim() && !values.File.trim() && !values.AudioFile.trim()}
                 onClick={startPreview}
               >
                 Preview Alert
@@ -478,6 +581,7 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
               ref={iframeRef}
               src="/alerts.html?preview=1"
               title="Alert preview"
+              allow="autoplay"
               style={{
                 position: 'absolute',
                 inset: 0,
@@ -485,6 +589,9 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
                 height: '100%',
                 border: 0,
                 background: 'transparent',
+                colorScheme: 'normal',
+                opacity: frameReady ? 1 : 0,
+                transition: 'opacity 120ms ease',
               }}
             />
           ) : (
@@ -498,6 +605,22 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
           )}
         </Box>
       </Stack>
+
+      <MediaBrowserModal
+        opened={mediaBrowserMode !== null}
+        title={mediaBrowserMode === 'audio' ? 'Select Alert Audio' : 'Browse Media Library'}
+        selectionMode
+        imageVideoOnly={mediaBrowserMode === 'image-video'}
+        audioOnly={mediaBrowserMode === 'audio'}
+        onSelect={(file) => {
+          if (mediaBrowserMode === 'audio') {
+            onChange({ AudioFile: file.relativeUrl });
+          } else {
+            onChange({ File: file.relativeUrl });
+          }
+        }}
+        onClose={() => setMediaBrowserMode(null)}
+      />
     </Stack>
   );
 }

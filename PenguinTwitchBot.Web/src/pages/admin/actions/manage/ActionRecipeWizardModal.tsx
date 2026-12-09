@@ -26,6 +26,7 @@ import {
   type ActionDetailDto,
   type ActionRecipeDto,
 } from '../../../../api/actionsAdminApi';
+import { MediaUrlPicker } from '../../../../components/MediaUrlPicker';
 
 interface ActionRecipeWizardModalProps {
   opened: boolean;
@@ -239,8 +240,26 @@ export function ActionRecipeWizardModal({
             <>
               <Divider label="Recipe Parameters" labelPosition="left" />
               <Stack gap="xs">
-                {selectedRecipe.parameters.map((p) =>
-                  p.type === 'Multiline' ? (
+                {selectedRecipe.parameters.map((p) => {
+                  const isSoundParam =
+                    p.key.toLowerCase() === 'soundfile' ||
+                    p.key.toLowerCase() === 'audiofile' ||
+                    (p.key.toLowerCase() === 'file' && selectedRecipe.id.toLowerCase().includes('sound'));
+                  if (isSoundParam) {
+                    return (
+                      <MediaUrlPicker
+                        key={p.key}
+                        label={p.label}
+                        helperText={p.helperText || undefined}
+                        required={p.required}
+                        kind="audio"
+                        showPreview={false}
+                        value={paramValues[p.key] ?? ''}
+                        onChange={(v) => setParamValues((prev) => ({ ...prev, [p.key]: v }))}
+                      />
+                    );
+                  }
+                  return p.type === 'Multiline' ? (
                     <Textarea
                       key={p.key}
                       label={p.label}
@@ -260,8 +279,8 @@ export function ActionRecipeWizardModal({
                       value={paramValues[p.key] ?? ''}
                       onChange={(e) => setParamValues((prev) => ({ ...prev, [p.key]: e.currentTarget.value }))}
                     />
-                  ),
-                )}
+                  );
+                })}
               </Stack>
             </>
           )}
