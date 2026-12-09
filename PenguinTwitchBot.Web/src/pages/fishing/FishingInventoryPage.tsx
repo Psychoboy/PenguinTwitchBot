@@ -660,6 +660,16 @@ export function FishingInventoryPage() {
                                     </Badge>
                                   ))}
                                 </Group>
+                                <Group gap="xs" wrap="wrap">
+                                  <Text size="xs" c="dimmed">
+                                    Uses:{' '}
+                                    <strong>
+                                      {item.remainingUses >= 0
+                                        ? `${item.remainingUses} / ${item.maxUses ?? 0}`
+                                        : 'Unlimited'}
+                                    </strong>
+                                  </Text>
+                                </Group>
                                 {durPct !== null && (
                                   <Stack gap={2}>
                                     <Text size="xs" c="dimmed">

@@ -25,31 +25,32 @@ interface FishingNavBarProps {
 export function FishingNavBar({ activeTab, onDataChanged }: FishingNavBarProps) {
   const queryClient = useQueryClient();
   const { isAuthenticated } = useAppBootstrap();
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const statusQuery = useQuery({
     queryKey: ['fishing-status'],
-    queryFn: async ({ signal }) => {
-      const data = await fetchFishingStatus(signal);
-      setElapsedSeconds(0);
-      return data;
-    },
+    queryFn: ({ signal }) => fetchFishingStatus(signal),
     staleTime: 10 * 1000,
   });
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
+      setNowMs(Date.now());
     }, 1000);
     return () => window.clearInterval(timer);
   }, []);
 
   const status = statusQuery.data;
+  const elapsedSeconds =
+    statusQuery.dataUpdatedAt > 0
+      ? Math.max(0, Math.floor((nowMs - statusQuery.dataUpdatedAt) / 1000))
+      : 0;
   const cooldown = Math.max(0, (status?.castCooldownRemaining ?? 0) - elapsedSeconds);
 
   const invalidateFishing = () => {
     void queryClient.invalidateQueries({ queryKey: ['fishing-status'] });
     void queryClient.invalidateQueries({ queryKey: ['fishing-leaderboard'] });
+    void queryClient.invalidateQueries({ queryKey: ['fishing-fish-top'] });
     void queryClient.invalidateQueries({ queryKey: ['fishing-tournaments'] });
     void queryClient.invalidateQueries({ queryKey: ['fishing-shop'] });
     void queryClient.invalidateQueries({ queryKey: ['fishing-inventory'] });

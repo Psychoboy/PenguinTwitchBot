@@ -80,6 +80,7 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
     const handleFishCaught = () => {
       if (!active) return;
       void queryClient.invalidateQueries({ queryKey: ['fishing-leaderboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['fishing-fish-top'] });
       void queryClient.invalidateQueries({ queryKey: ['fishing-status'] });
     };
 

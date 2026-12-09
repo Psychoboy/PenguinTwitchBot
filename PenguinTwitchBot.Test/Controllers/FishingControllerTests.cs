@@ -101,6 +101,38 @@ public class FishingControllerTests
         Assert.Equal(StatusCodes.Status400BadRequest, obj.StatusCode);
     }
 
+    [Fact]
+    public async Task GetShop_ExcludesAdminOnlyFromCatalogButKeepsInOwnedItems()
+    {
+        var publicItem = new FishingShopItem { Id = Guid.NewGuid(), Name = "Public Rod", Enabled = true, IsAdminOnly = false, Cost = 100 };
+        var adminItem = new FishingShopItem { Id = Guid.NewGuid(), Name = "Admin Rod", Enabled = true, IsAdminOnly = true, Cost = 9999 };
+
+        var fishing = Substitute.For<IFishingService>();
+        fishing.GetAllFishTypes().Returns([]);
+        fishing.GetUserGold("viewer-42").Returns(new FishingGold { UserId = "viewer-42", TotalGold = 500 });
+        fishing.GetSettings().Returns(new FishingSettings { Enabled = true });
+
+        var shop = Substitute.For<IFishingShopService>();
+        shop.GetAllShopItems().Returns([publicItem, adminItem]);
+        shop.CalculateDynamicTiers(Arg.Any<List<FishingShopItem>>()).Returns(new Dictionary<Guid, EquipmentTier>());
+
+        var inventory = Substitute.For<IFishingInventoryService>();
+        inventory.GetUserBoosts("viewer-42").Returns([
+            new UserFishingBoost { Id = Guid.NewGuid(), UserId = "viewer-42", ShopItemId = adminItem.Id, ShopItem = adminItem }
+        ]);
+
+        var controller = CreateController(fishing: fishing, shop: shop, inventory: inventory, authenticatedUserId: "viewer-42");
+
+        var result = await controller.GetShop();
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var dto = Assert.IsType<FishingShopStateDto>(ok.Value);
+        Assert.Single(dto.Items);
+        Assert.Equal("Public Rod", dto.Items[0].Name);
+        Assert.Single(dto.OwnedItems);
+        Assert.Equal("Admin Rod", dto.OwnedItems[0].Name);
+    }
+
     private static FishingController CreateController(
         bool fishingEnabled = true,
         IFishingService? fishing = null,

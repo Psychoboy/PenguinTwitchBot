@@ -154,14 +154,19 @@ export function FishingLeaderboardPage() {
     setSearchParams(next, { replace: true });
   };
 
+  const handleRefreshAll = () => {
+    void leaderboardQuery.refetch();
+    if (effectiveFishId && effectiveFishId !== data?.selectedFishTypeId) {
+      void fishTopQuery.refetch();
+    }
+  };
+
   return (
     <Container size="xl" py="sm">
       <Stack gap="md">
         <FishingNavBar
           activeTab="leaderboard"
-          onDataChanged={() => {
-            void leaderboardQuery.refetch();
-          }}
+          onDataChanged={handleRefreshAll}
         />
 
         <Group justify="center" gap="xs">
@@ -247,8 +252,8 @@ export function FishingLeaderboardPage() {
                     size="xs"
                     variant="light"
                     leftSection={<RefreshCw size={14} />}
-                    loading={leaderboardQuery.isFetching}
-                    onClick={() => void leaderboardQuery.refetch()}
+                    loading={leaderboardQuery.isFetching || fishTopQuery.isFetching}
+                    onClick={handleRefreshAll}
                   >
                     Refresh
                   </Button>
@@ -383,6 +388,22 @@ export function FishingLeaderboardPage() {
 
                       {fishTopQuery.isLoading ? (
                         <Skeleton height={180} />
+                      ) : fishTopQuery.isError ? (
+                        <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load fish leaderboard">
+                          <Group justify="space-between" align="center" gap="sm" wrap="wrap">
+                            <Text size="sm">
+                              {fishTopQuery.error instanceof Error ? fishTopQuery.error.message : 'Unexpected error'}
+                            </Text>
+                            <Button
+                              size="xs"
+                              variant="light"
+                              color="ptbError"
+                              onClick={() => void fishTopQuery.refetch()}
+                            >
+                              Retry
+                            </Button>
+                          </Group>
+                        </Alert>
                       ) : (
                         <>
                           <Stack gap="xs" hiddenFrom="md">

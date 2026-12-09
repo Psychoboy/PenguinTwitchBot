@@ -274,7 +274,7 @@ public sealed class FishingController(
         var boosts = userBoostsTask.Result;
 
         var itemsDto = allShopItems
-            .Where(i => i.Enabled)
+            .Where(i => i.Enabled && !i.IsAdminOnly)
             .Select(i => MapShopItem(i, tierMap, fishLookup))
             .ToList();
 
