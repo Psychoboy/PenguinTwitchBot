@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Overlay;
@@ -156,10 +157,16 @@ public sealed class StreamTimerController(IStreamTimerService timerService) : Co
 
     private static bool TryResolveSeconds(AdjustStreamTimerRequest request, out double seconds)
     {
-        if (request.Seconds.HasValue && request.Seconds.Value >= 0)
+        if (request.Seconds.HasValue)
         {
-            seconds = request.Seconds.Value;
-            return true;
+            if (!double.IsFinite(request.Seconds.Value))
+            {
+                seconds = 0;
+                return false;
+            }
+            return TimerDuration.TryParse(
+                request.Seconds.Value.ToString("R", CultureInfo.InvariantCulture),
+                out seconds);
         }
 
         return TimerDuration.TryParse(request.Amount ?? string.Empty, out seconds);

@@ -1,6 +1,6 @@
 import { apiFetch } from './client';
 
-export const RANK_OPTIONS = ['Viewer', 'Follower', 'Subscriber', 'VIP', 'Moderator', 'Editor', 'Streamer'] as const;
+export const RANK_OPTIONS = ['Viewer', 'Regular', 'Follower', 'Subscriber', 'Vip', 'Moderator', 'Streamer'] as const;
 
 export interface CommandPointTypeDto {
   id: string;

@@ -21,7 +21,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Code, Pencil, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   fetchCommandPointTypes,
   fetchDefaultCommandsAdmin,
@@ -46,7 +46,12 @@ function DefaultCommandsContent() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [editing, setEditing] = useState<DefaultCommandAdminDto | null>(null);
+  const [editing, setEditing] = useState<(DefaultCommandAdminDto & { sessionId: number }) | null>(null);
+  const sessionSeqRef = useRef(0);
+  const openEditor = (cmd: DefaultCommandAdminDto) => {
+    sessionSeqRef.current += 1;
+    setEditing({ ...cmd, sessionId: sessionSeqRef.current });
+  };
 
   const query = useQuery({
     queryKey: ['admin-default-commands'],
@@ -58,7 +63,7 @@ function DefaultCommandsContent() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (cmd: DefaultCommandAdminDto) =>
+    mutationFn: (cmd: DefaultCommandAdminDto & { sessionId: number }) =>
       updateDefaultCommand(cmd.id, {
         customCommandName: cmd.customCommandName,
         category: cmd.category,
@@ -73,8 +78,8 @@ function DefaultCommandsContent() {
         sayRankRequirement: cmd.sayRankRequirement,
         excludeFromUi: cmd.excludeFromUi,
       }),
-    onSuccess: () => {
-      setEditing(null);
+    onSuccess: (_data, vars) => {
+      setEditing((prev) => (prev && prev.sessionId === vars.sessionId ? null : prev));
       notifications.show({ title: 'Saved', message: 'Default command updated.', color: 'ptbSuccess' });
       void queryClient.invalidateQueries({ queryKey: ['admin-default-commands'] });
     },
@@ -149,7 +154,7 @@ function DefaultCommandsContent() {
                     </Table.Td>
                     <Table.Td ta="right">
                       <Tooltip label="Edit command">
-                        <ActionIcon size="sm" variant="subtle" onClick={() => setEditing({ ...c })} aria-label={`Edit ${c.customCommandName}`}>
+                        <ActionIcon size="sm" variant="subtle" onClick={() => openEditor(c)} aria-label={`Edit ${c.customCommandName}`}>
                           <Pencil size={14} />
                         </ActionIcon>
                       </Tooltip>

@@ -84,6 +84,7 @@ function StreamTimerContent() {
   });
 
   const selected = query.data?.selected;
+  const activeTimerName = selected?.name ?? selectedName;
   const direction = directionOverride ?? selected?.direction ?? 'up';
 
   useEffect(() => {
@@ -131,7 +132,7 @@ function StreamTimerContent() {
   });
 
   const configureMutation = useMutation({
-    mutationFn: () => configureStreamTimer(selectedName, direction, startingTime),
+    mutationFn: () => configureStreamTimer(activeTimerName, direction, startingTime),
     onSuccess: (res) => {
       notifications.show({
         title: 'Timer Configured',
@@ -172,7 +173,7 @@ function StreamTimerContent() {
   }
 
   const timerNames = query.data.timerNames;
-  const isDefault = selectedName.toLowerCase() === 'default';
+  const isDefault = activeTimerName.toLowerCase() === 'default';
 
   return (
     <Container size="md" py="sm">
@@ -274,7 +275,7 @@ function StreamTimerContent() {
                 color="ptbSuccess"
                 leftSection={<Play size={14} />}
                 disabled={selected?.isRunning || actionMutation.isPending}
-                onClick={() => actionMutation.mutate(() => startStreamTimer(selectedName, direction))}
+                onClick={() => actionMutation.mutate(() => startStreamTimer(activeTimerName, direction))}
               >
                 Start
               </Button>
@@ -282,7 +283,7 @@ function StreamTimerContent() {
                 color="ptbError"
                 leftSection={<Square size={14} />}
                 disabled={!selected?.isRunning || actionMutation.isPending}
-                onClick={() => actionMutation.mutate(() => stopStreamTimer(selectedName))}
+                onClick={() => actionMutation.mutate(() => stopStreamTimer(activeTimerName))}
               >
                 Stop
               </Button>
@@ -291,7 +292,7 @@ function StreamTimerContent() {
                 color="ptbWarning"
                 leftSection={<RotateCcw size={14} />}
                 disabled={actionMutation.isPending}
-                onClick={() => actionMutation.mutate(() => resetStreamTimer(selectedName))}
+                onClick={() => actionMutation.mutate(() => resetStreamTimer(activeTimerName))}
               >
                 Reset to zero
               </Button>
@@ -315,7 +316,7 @@ function StreamTimerContent() {
               <Button
                 leftSection={<Plus size={14} />}
                 disabled={actionMutation.isPending}
-                onClick={() => actionMutation.mutate(() => adjustStreamTimer(selectedName, 'add', { amount }))}
+                onClick={() => actionMutation.mutate(() => adjustStreamTimer(activeTimerName, 'add', { amount }))}
               >
                 Add
               </Button>
@@ -323,7 +324,7 @@ function StreamTimerContent() {
                 color="ptbSecondary"
                 leftSection={<Minus size={14} />}
                 disabled={actionMutation.isPending}
-                onClick={() => actionMutation.mutate(() => adjustStreamTimer(selectedName, 'remove', { amount }))}
+                onClick={() => actionMutation.mutate(() => adjustStreamTimer(activeTimerName, 'remove', { amount }))}
               >
                 Remove
               </Button>
@@ -332,7 +333,7 @@ function StreamTimerContent() {
                 color="ptbInfo"
                 leftSection={<Pencil size={14} />}
                 disabled={actionMutation.isPending}
-                onClick={() => actionMutation.mutate(() => adjustStreamTimer(selectedName, 'set', { amount }))}
+                onClick={() => actionMutation.mutate(() => adjustStreamTimer(activeTimerName, 'set', { amount }))}
               >
                 Set to
               </Button>
@@ -349,7 +350,7 @@ function StreamTimerContent() {
                   size="compact-xs"
                   variant="outline"
                   disabled={actionMutation.isPending}
-                  onClick={() => actionMutation.mutate(() => adjustStreamTimer(selectedName, 'add', { seconds: q.seconds }))}
+                  onClick={() => actionMutation.mutate(() => adjustStreamTimer(activeTimerName, 'add', { seconds: q.seconds }))}
                 >
                   +{q.label}
                 </Button>
@@ -361,7 +362,7 @@ function StreamTimerContent() {
                   variant="outline"
                   color="ptbSecondary"
                   disabled={actionMutation.isPending}
-                  onClick={() => actionMutation.mutate(() => adjustStreamTimer(selectedName, 'remove', { seconds: q.seconds }))}
+                  onClick={() => actionMutation.mutate(() => adjustStreamTimer(activeTimerName, 'remove', { seconds: q.seconds }))}
                 >
                   -{q.label}
                 </Button>
@@ -401,11 +402,11 @@ function StreamTimerContent() {
       <Modal opened={confirmDeleteOpen} onClose={() => setConfirmDeleteOpen(false)} title="Delete Timer" centered>
         <Stack gap="md">
           <Text size="sm">
-            Are you sure you want to delete <strong>{selectedName}</strong>? Any overlays using this timer will no longer update.
+            Are you sure you want to delete <strong>{activeTimerName}</strong>? Any overlays using this timer will no longer update.
           </Text>
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setConfirmDeleteOpen(false)}>Cancel</Button>
-            <Button color="ptbError" loading={deleteMutation.isPending} onClick={() => deleteMutation.mutate(selectedName)}>
+            <Button color="ptbError" loading={deleteMutation.isPending} onClick={() => deleteMutation.mutate(activeTimerName)}>
               Delete
             </Button>
           </Group>

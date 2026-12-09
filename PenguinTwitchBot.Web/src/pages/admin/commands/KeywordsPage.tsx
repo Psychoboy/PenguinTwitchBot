@@ -14,14 +14,14 @@ import {
   Switch,
   Table,
   Text,
-  Textarea,
   TextInput,
   Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, KeyRound, Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   createKeyword,
   deleteKeyword,
@@ -57,18 +57,23 @@ export function KeywordsPage() {
 function KeywordsContent() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
-  const [editing, setEditing] = useState<(Omit<KeywordAdminDto, 'id'> & { id?: string }) | null>(null);
+  const [editing, setEditing] = useState<(Omit<KeywordAdminDto, 'id'> & { id?: string; sessionId: number }) | null>(null);
+  const sessionSeqRef = useRef(0);
+  const openEditor = (draft: Omit<KeywordAdminDto, 'id'> & { id?: string }) => {
+    sessionSeqRef.current += 1;
+    setEditing({ ...draft, sessionId: sessionSeqRef.current });
+  };
 
   const query = useQuery({ queryKey: ['admin-keywords'], queryFn: ({ signal }) => fetchKeywordsAdmin(signal) });
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['admin-keywords'] });
 
   const saveMutation = useMutation({
-    mutationFn: async (kw: Omit<KeywordAdminDto, 'id'> & { id?: string }) => {
+    mutationFn: async (kw: Omit<KeywordAdminDto, 'id'> & { id?: string; sessionId: number }) => {
       if (kw.id) await updateKeyword(kw.id, kw);
       else await createKeyword(kw);
     },
-    onSuccess: () => {
-      setEditing(null);
+    onSuccess: (_data, vars) => {
+      setEditing((prev) => (prev && prev.sessionId === vars.sessionId ? null : prev));
       notifications.show({ title: 'Saved', message: 'Keyword saved.', color: 'ptbSuccess' });
       invalidate();
     },
@@ -103,7 +108,7 @@ function KeywordsContent() {
           </Group>
           <Group gap="xs">
             <TextInput size="xs" placeholder="Search keywords..." leftSection={<Search size={14} />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} />
-            <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setEditing({ ...EMPTY_KW })}>New Keyword</Button>
+            <Button size="xs" leftSection={<Plus size={14} />} onClick={() => openEditor({ ...EMPTY_KW })}>New Keyword</Button>
           </Group>
         </Group>
 
@@ -113,7 +118,7 @@ function KeywordsContent() {
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Keyword / Pattern</Table.Th>
-                  <Table.Th>Response</Table.Th>
+                  <Table.Th>Category</Table.Th>
                   <Table.Th>Rank</Table.Th>
                   <Table.Th>Flags</Table.Th>
                   <Table.Th ta="right">Actions</Table.Th>
@@ -123,7 +128,7 @@ function KeywordsContent() {
                 {filtered.map((k) => (
                   <Table.Tr key={k.id}>
                     <Table.Td><Text size="xs" fw={600}>{k.commandName}</Text></Table.Td>
-                    <Table.Td><Text size="xs" lineClamp={1}>{k.response || '-'}</Text></Table.Td>
+                    <Table.Td><Text size="xs">{k.category || '-'}</Text></Table.Td>
                     <Table.Td><RankBadge rank={k.minimumRank} /></Table.Td>
                     <Table.Td>
                       <Group gap={4}>
@@ -134,7 +139,7 @@ function KeywordsContent() {
                     </Table.Td>
                     <Table.Td ta="right">
                       <Group gap={4} justify="flex-end">
-                        <ActionIcon size="sm" variant="subtle" onClick={() => setEditing({ ...k })} aria-label={`Edit ${k.commandName}`}><Pencil size={14} /></ActionIcon>
+                        <ActionIcon size="sm" variant="subtle" onClick={() => openEditor({ ...k })} aria-label={`Edit ${k.commandName}`}><Pencil size={14} /></ActionIcon>
                         <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => deleteMutation.mutate(k.id)} aria-label={`Delete ${k.commandName}`}><Trash2 size={14} /></ActionIcon>
                       </Group>
                     </Table.Td>
@@ -150,7 +155,10 @@ function KeywordsContent() {
         {editing && (
           <Stack gap="sm">
             <TextInput label="Keyword / Pattern" required value={editing.commandName} onChange={(e) => setEditing({ ...editing, commandName: e.currentTarget.value })} />
-            <Textarea label="Chat Response (optional)" minRows={2} value={editing.response} onChange={(e) => setEditing({ ...editing, response: e.currentTarget.value })} />
+            <Alert color="ptbInfo" variant="light">
+              Keyword responses and automations are configured by attaching this keyword as a trigger in{' '}
+              <Link to="/actions/manage">Manage Actions</Link>.
+            </Alert>
             <Group grow>
               <TextInput label="Category" value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.currentTarget.value })} />
               <Select label="Minimum Rank" data={[...RANK_OPTIONS]} value={editing.minimumRank} onChange={(v) => v && setEditing({ ...editing, minimumRank: v })} />

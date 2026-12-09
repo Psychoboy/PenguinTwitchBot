@@ -44,7 +44,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   createOverlayLayout,
   deleteOverlayLayout,
@@ -80,6 +80,7 @@ function OverlayEditorContent() {
   const [draftWidth, setDraftWidth] = useState<number | null>(null);
   const [draftHeight, setDraftHeight] = useState<number | null>(null);
   const [draftWidgets, setDraftWidgets] = useState<DraftWidget[] | null>(null);
+  const [draftRev, setDraftRev] = useState(0);
   const [selectedWidgetKey, setSelectedWidgetKey] = useState<string | null>(null);
   const [snapToGrid, setSnapToGrid] = useState(true);
   const [zoom, setZoom] = useState(0.5);
@@ -128,28 +129,42 @@ function OverlayEditorContent() {
 
   const selectedWidget = widgets.find((w) => w.localKey === selectedWidgetKey) ?? null;
 
+  const draftRevRef = useRef(0);
+  const activeLayoutIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    activeLayoutIdRef.current = activeLayoutId;
+    draftRevRef.current = draftRev;
+  }, [activeLayoutId, draftRev]);
+
+  const bumpDraftRev = () => setDraftRev((r) => r + 1);
+
   const clearDrafts = () => {
     setDraftName(null);
     setDraftWidth(null);
     setDraftHeight(null);
     setDraftWidgets(null);
     setSelectedWidgetKey(null);
+    setDraftRev(0);
   };
 
   const commitWidgets = (updater: (prev: DraftWidget[]) => DraftWidget[]) => {
+    if (!layoutQuery.data) return;
+    bumpDraftRev();
     setDraftWidgets((prev) => {
-      const base = prev ?? (layoutQuery.data?.widgets ?? []).map((w) => ({ ...w, localKey: w.id }));
+      const base = prev ?? layoutQuery.data.widgets.map((w) => ({ ...w, localKey: w.id }));
       return updater(base).map((w, idx) => ({ ...w, zIndex: idx + 1 }));
     });
   };
 
   const dragReorder = useDragReorder(widgets, (next) => {
+    if (!layoutQuery.data) return;
+    bumpDraftRev();
     setDraftWidgets(next.map((w, idx) => ({ ...w, zIndex: idx + 1 })));
   });
 
   const saveMutation = useMutation({
-    mutationFn: () =>
-      saveOverlayLayout(activeLayoutId!, {
+    mutationFn: (vars: { layoutId: string; rev: number }) =>
+      saveOverlayLayout(vars.layoutId, {
         name: layoutName.trim(),
         canvasWidth,
         canvasHeight,
@@ -165,8 +180,10 @@ function OverlayEditorContent() {
           customSettings: w.customSettings ?? null,
         })),
       }),
-    onSuccess: (saved) => {
-      clearDrafts();
+    onSuccess: (saved, vars) => {
+      if (activeLayoutIdRef.current === vars.layoutId && draftRevRef.current === vars.rev) {
+        clearDrafts();
+      }
       notifications.show({ title: 'Layout Saved', message: `Saved '${saved.name}' and reloaded overlays.`, color: 'ptbSuccess' });
       void queryClient.invalidateQueries({ queryKey: ['overlay-editor-bootstrap'] });
       void queryClient.invalidateQueries({ queryKey: ['overlay-editor-layout', saved.id] });
@@ -252,8 +269,10 @@ function OverlayEditorContent() {
   }
 
   const boot = bootstrapQuery.data;
-  const obsUrl = activeLayoutId
-    ? `${window.location.origin}/overlay.html?layout=${encodeURIComponent(layoutName)}&key=${encodeURIComponent(boot.overlayKey)}`
+  const layoutReady = Boolean(layoutQuery.data && !layoutQuery.isLoading && !layoutQuery.isError);
+  const persistedLayoutName = layoutQuery.data?.name ?? '';
+  const obsUrl = layoutReady
+    ? `${window.location.origin}/overlay.html?layout=${encodeURIComponent(persistedLayoutName)}&key=${encodeURIComponent(boot.overlayKey)}`
     : '';
 
   const snap = (v: number) => (snapToGrid ? Math.round(v / 10) * 10 : Math.round(v));
@@ -340,9 +359,10 @@ function OverlayEditorContent() {
                   variant="outline"
                   leftSection={<ExternalLink size={14} />}
                   component="a"
-                  href={obsUrl}
+                  href={obsUrl || undefined}
                   target="_blank"
                   rel="noreferrer"
+                  disabled={!layoutReady}
                 >
                   Preview
                 </Button>
@@ -350,6 +370,7 @@ function OverlayEditorContent() {
                   size="xs"
                   variant="outline"
                   leftSection={<Copy size={14} />}
+                  disabled={!layoutReady}
                   onClick={async () => {
                     await navigator.clipboard.writeText(obsUrl);
                     notifications.show({ title: 'Copied', message: 'OBS Overlay URL copied to clipboard.', color: 'ptbInfo' });
@@ -362,7 +383,14 @@ function OverlayEditorContent() {
                     <KeyRound size={16} />
                   </ActionIcon>
                 </Tooltip>
-                <Button size="xs" color="ptbSuccess" leftSection={<Save size={14} />} loading={saveMutation.isPending} onClick={() => saveMutation.mutate()}>
+                <Button
+                  size="xs"
+                  color="ptbSuccess"
+                  leftSection={<Save size={14} />}
+                  disabled={!layoutReady}
+                  loading={saveMutation.isPending}
+                  onClick={() => activeLayoutId && saveMutation.mutate({ layoutId: activeLayoutId, rev: draftRev })}
+                >
                   Save Layout
                 </Button>
                 <ActionIcon variant="subtle" color="ptbError" onClick={() => setConfirmDeleteOpen(true)} aria-label="Delete layout">
@@ -390,9 +418,9 @@ function OverlayEditorContent() {
             />
             {activeLayoutId && (
               <>
-                <TextInput size="xs" label="Layout Name" value={layoutName} onChange={(e) => setDraftName(e.currentTarget.value)} w={180} />
-                <NumberInput size="xs" label="Width" min={320} max={7680} value={canvasWidth} onChange={(v) => setDraftWidth(typeof v === 'number' ? v : 1920)} w={95} />
-                <NumberInput size="xs" label="Height" min={240} max={4320} value={canvasHeight} onChange={(v) => setDraftHeight(typeof v === 'number' ? v : 1080)} w={95} />
+                <TextInput size="xs" label="Layout Name" disabled={!layoutReady} value={layoutName} onChange={(e) => { bumpDraftRev(); setDraftName(e.currentTarget.value); }} w={180} />
+                <NumberInput size="xs" label="Width" disabled={!layoutReady} min={320} max={7680} value={canvasWidth} onChange={(v) => { bumpDraftRev(); setDraftWidth(typeof v === 'number' ? v : 1920); }} w={95} />
+                <NumberInput size="xs" label="Height" disabled={!layoutReady} min={240} max={4320} value={canvasHeight} onChange={(v) => { bumpDraftRev(); setDraftHeight(typeof v === 'number' ? v : 1080); }} w={95} />
                 <Switch size="xs" label="Snap 10px" checked={snapToGrid} onChange={(e) => setSnapToGrid(e.currentTarget.checked)} mb={6} />
                 <Group gap={4} mb={2}>
                   <ActionIcon size="sm" variant="subtle" onClick={() => setZoom((z) => Math.max(0.25, +(z - 0.1).toFixed(2)))} aria-label="Zoom out">
@@ -408,7 +436,13 @@ function OverlayEditorContent() {
           </Group>
         </Card>
 
-        {activeLayoutId && (
+        {activeLayoutId && layoutQuery.isLoading && <Skeleton height={360} />}
+        {activeLayoutId && layoutQuery.isError && (
+          <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load overlay layout">
+            {layoutQuery.error instanceof Error ? layoutQuery.error.message : 'Unexpected error'}
+          </Alert>
+        )}
+        {activeLayoutId && layoutReady && (
           <Grid gap="md">
             <Grid.Col span={{ base: 12, lg: 3 }}>
               <Stack gap="sm">
@@ -446,7 +480,9 @@ function OverlayEditorContent() {
                         >
                           <Group justify="space-between" wrap="nowrap" gap={4}>
                             <Group gap={4} wrap="nowrap" style={{ minWidth: 0 }}>
-                              <GripVertical size={13} className="ptb-drag-handle" />
+                              <span {...dragReorder.getHandleProps(idx)} style={{ display: 'inline-flex', alignItems: 'center' }}>
+                                <GripVertical size={13} className="ptb-drag-handle" />
+                              </span>
                               <Text size="xs" fw={w.localKey === selectedWidgetKey ? 700 : 500} truncate>
                                 {w.widgetType}
                               </Text>

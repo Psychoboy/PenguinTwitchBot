@@ -11,6 +11,7 @@ using PenguinTwitchBot.Bot.Services;
 using PenguinTwitchBot.Database.Bot.Actions;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
+using PenguinTwitchBot.Database.Bot.Actions.SubActions.UI;
 using PenguinTwitchBot.Database.Bot.Actions.Triggers;
 using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
 using PenguinTwitchBot.Services;
@@ -33,7 +34,8 @@ public sealed record ActionSubActionDto(
     int Index,
     string SubActionType,
     string Text,
-    bool Enabled);
+    bool Enabled,
+    Dictionary<string, object?>? Properties = null);
 
 public sealed record ActionDetailDto(
     Guid Id,
@@ -68,7 +70,8 @@ public sealed record SaveSubActionRequest(
     int Index,
     string SubActionType,
     string Text,
-    bool Enabled);
+    bool Enabled,
+    Dictionary<string, JsonElement>? Properties = null);
 
 public sealed record SaveActionRequest(
     string Name,
@@ -200,12 +203,12 @@ public sealed class ActionsAdminController(
 
         if (request.SubActions != null)
         {
-            existing.SubActions = MapIncomingSubActions(request.SubActions);
+            existing.SubActions = MapIncomingSubActions(request.SubActions, existing.SubActions);
         }
 
         if (request.CatchSubActions != null)
         {
-            existing.CatchSubActions = MapIncomingSubActions(request.CatchSubActions);
+            existing.CatchSubActions = MapIncomingSubActions(request.CatchSubActions, existing.CatchSubActions);
         }
 
         var updated = await actionService.UpdateActionAsync(existing);
@@ -253,11 +256,23 @@ public sealed class ActionsAdminController(
             ConcurrentAction = source.ConcurrentAction,
             OnlineOnly = source.OnlineOnly,
             QueueName = source.QueueName,
+            Triggers = (source.Triggers ?? []).Select(t => new TriggerType
+            {
+                Id = Guid.Empty,
+                Name = t.Name,
+                Type = t.Type,
+                Configuration = t.Configuration,
+                Enabled = t.Enabled,
+                TimerGroupId = t.TimerGroupId,
+                CommandId = t.CommandId,
+                DefaultCommandId = t.DefaultCommandId,
+                KeywordId = t.KeywordId,
+            }).ToList(),
             SubActions = (source.SubActions ?? []).OrderBy(s => s.Index)
-                .Select((s, idx) => CreateConcreteSubAction(s.SubActionTypes, idx, s.Text, s.Enabled))
+                .Select((s, idx) => CloneConcreteSubAction(s, idx))
                 .ToList(),
             CatchSubActions = (source.CatchSubActions ?? []).OrderBy(s => s.Index)
-                .Select((s, idx) => CreateConcreteSubAction(s.SubActionTypes, idx, s.Text, s.Enabled))
+                .Select((s, idx) => CloneConcreteSubAction(s, idx))
                 .ToList(),
         };
 
@@ -378,14 +393,16 @@ public sealed class ActionsAdminController(
                         Enum.TryParse<SubActionTypes>(s.SubActionType, true, out var st) ? st : SubActionTypes.SendMessage,
                         idx,
                         s.Text ?? string.Empty,
-                        s.Enabled))
+                        s.Enabled,
+                        properties: ConvertObjectDictionary(s.Properties)))
                     .ToList(),
                 CatchSubActions = (dto.CatchSubActions ?? []).OrderBy(s => s.Index)
                     .Select((s, idx) => CreateConcreteSubAction(
                         Enum.TryParse<SubActionTypes>(s.SubActionType, true, out var st) ? st : SubActionTypes.SendMessage,
                         idx,
                         s.Text ?? string.Empty,
-                        s.Enabled))
+                        s.Enabled,
+                        properties: ConvertObjectDictionary(s.Properties)))
                     .ToList(),
             });
 
@@ -411,20 +428,56 @@ public sealed class ActionsAdminController(
         return Ok(new ImportActionsResponse(count));
     }
 
-    private static List<SubActionType> MapIncomingSubActions(List<SaveSubActionRequest>? incoming) =>
-        (incoming ?? []).Select((s, idx) => CreateConcreteSubAction(
-            Enum.TryParse<SubActionTypes>(s.SubActionType, true, out var st) ? st : SubActionTypes.SendMessage,
-            idx,
-            s.Text ?? string.Empty,
-            s.Enabled,
-            s.Id)).ToList();
+    private static List<SubActionType> MapIncomingSubActions(
+        List<SaveSubActionRequest>? incoming,
+        List<SubActionType>? existingList = null)
+    {
+        var existingById = (existingList ?? [])
+            .Where(s => s.Id != Guid.Empty)
+            .ToDictionary(s => s.Id);
+
+        return (incoming ?? []).Select((s, idx) =>
+        {
+            var targetType = Enum.TryParse<SubActionTypes>(s.SubActionType, true, out var st) ? st : SubActionTypes.SendMessage;
+            SubActionType? existing = null;
+            if (s.Id.HasValue && s.Id.Value != Guid.Empty)
+            {
+                existingById.TryGetValue(s.Id.Value, out existing);
+            }
+
+            Dictionary<string, object?>? baseValues = null;
+            if (existing != null && existing.SubActionTypes == targetType && existing is ISubActionUIProvider existingProvider)
+            {
+                baseValues = existingProvider.GetValues();
+            }
+
+            var incomingProps = ConvertJsonElementDictionary(s.Properties);
+            if (incomingProps != null)
+            {
+                baseValues ??= new Dictionary<string, object?>();
+                foreach (var kvp in incomingProps)
+                {
+                    baseValues[kvp.Key] = kvp.Value;
+                }
+            }
+
+            return CreateConcreteSubAction(targetType, idx, s.Text ?? string.Empty, s.Enabled, s.Id, baseValues);
+        }).ToList();
+    }
+
+    private static SubActionType CloneConcreteSubAction(SubActionType source, int index)
+    {
+        var values = source is ISubActionUIProvider provider ? provider.GetValues() : null;
+        return CreateConcreteSubAction(source.SubActionTypes, index, source.Text, source.Enabled, id: null, properties: values);
+    }
 
     private static SubActionType CreateConcreteSubAction(
         SubActionTypes type,
         int index,
         string text,
         bool enabled,
-        Guid? id = null)
+        Guid? id = null,
+        Dictionary<string, object?>? properties = null)
     {
         var clrType = SubActionRegistry.GetSubActionType(type) ?? typeof(SendMessageType);
         var instance = (SubActionType)Activator.CreateInstance(clrType)!;
@@ -432,11 +485,62 @@ public sealed class ActionsAdminController(
         {
             instance.Id = id.Value;
         }
+
+        if (properties != null && instance is ISubActionUIProvider uiProvider)
+        {
+            uiProvider.SetValues(properties);
+        }
+
         instance.Index = index;
         instance.SubActionTypes = type;
         instance.Text = text;
         instance.Enabled = enabled;
+
+        if (instance is PlaySoundType playSound && string.IsNullOrWhiteSpace(playSound.File) && !string.IsNullOrWhiteSpace(text))
+        {
+            playSound.File = text.Trim();
+        }
+
         return instance;
+    }
+
+    private static Dictionary<string, object?>? ConvertJsonElementDictionary(Dictionary<string, JsonElement>? raw)
+    {
+        if (raw == null || raw.Count == 0) return null;
+        var dict = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, el) in raw)
+        {
+            dict[key] = ConvertJsonElement(el);
+        }
+        return dict;
+    }
+
+    private static Dictionary<string, object?>? ConvertObjectDictionary(Dictionary<string, object?>? raw)
+    {
+        if (raw == null || raw.Count == 0) return null;
+        var dict = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, val) in raw)
+        {
+            dict[key] = val is JsonElement el ? ConvertJsonElement(el) : val;
+        }
+        return dict;
+    }
+
+    private static object? ConvertJsonElement(JsonElement el) => el.ValueKind switch
+    {
+        JsonValueKind.String => el.GetString(),
+        JsonValueKind.True => true,
+        JsonValueKind.False => false,
+        JsonValueKind.Number => el.TryGetInt32(out var i) ? i : el.TryGetInt64(out var l) ? l : el.GetDouble(),
+        JsonValueKind.Null or JsonValueKind.Undefined => null,
+        _ => el.GetRawText(),
+    };
+
+    private static ActionSubActionDto MapSubAction(SubActionType s)
+    {
+        var props = s is ISubActionUIProvider uiProvider ? uiProvider.GetValues() : null;
+        var displayText = string.IsNullOrEmpty(s.Text) && s is PlaySoundType ps ? ps.File : s.Text;
+        return new ActionSubActionDto(s.Id, s.Index, s.SubActionTypes.ToString(), displayText, s.Enabled, props);
     }
 
     private static ActionTriggerDto MapTrigger(TriggerType t) =>
@@ -453,6 +557,6 @@ public sealed class ActionsAdminController(
             a.OnlineOnly,
             a.QueueName,
             (a.Triggers ?? []).Select(MapTrigger).ToList(),
-            (a.SubActions ?? []).OrderBy(s => s.Index).Select(s => new ActionSubActionDto(s.Id, s.Index, s.SubActionTypes.ToString(), s.Text, s.Enabled)).ToList(),
-            (a.CatchSubActions ?? []).OrderBy(s => s.Index).Select(s => new ActionSubActionDto(s.Id, s.Index, s.SubActionTypes.ToString(), s.Text, s.Enabled)).ToList());
+            (a.SubActions ?? []).OrderBy(s => s.Index).Select(MapSubAction).ToList(),
+            (a.CatchSubActions ?? []).OrderBy(s => s.Index).Select(MapSubAction).ToList());
 }

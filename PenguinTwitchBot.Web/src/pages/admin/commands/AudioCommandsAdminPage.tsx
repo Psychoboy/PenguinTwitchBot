@@ -56,7 +56,12 @@ export function AudioCommandsAdminPage() {
 function AudioCommandsAdminContent() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
-  const [editing, setEditing] = useState<(Omit<AudioCommandAdminDto, 'id' | 'previewUrl'> & { id?: string }) | null>(null);
+  const [editing, setEditing] = useState<(Omit<AudioCommandAdminDto, 'id' | 'previewUrl'> & { id?: string; sessionId: number }) | null>(null);
+  const sessionSeqRef = useRef(0);
+  const openEditor = (draft: Omit<AudioCommandAdminDto, 'id' | 'previewUrl'> & { id?: string }) => {
+    sessionSeqRef.current += 1;
+    setEditing({ ...draft, sessionId: sessionSeqRef.current });
+  };
   const [playingId, setPlayingId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -71,12 +76,12 @@ function AudioCommandsAdminContent() {
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['admin-audio-commands'] });
 
   const saveMutation = useMutation({
-    mutationFn: async (cmd: Omit<AudioCommandAdminDto, 'id' | 'previewUrl'> & { id?: string }) => {
+    mutationFn: async (cmd: Omit<AudioCommandAdminDto, 'id' | 'previewUrl'> & { id?: string; sessionId: number }) => {
       if (cmd.id) await updateAudioCommand(cmd.id, cmd);
       else await createAudioCommand(cmd);
     },
-    onSuccess: () => {
-      setEditing(null);
+    onSuccess: (_data, vars) => {
+      setEditing((prev) => (prev && prev.sessionId === vars.sessionId ? null : prev));
       notifications.show({ title: 'Saved', message: 'Audio command saved.', color: 'ptbSuccess' });
       invalidate();
     },
@@ -100,10 +105,18 @@ function AudioCommandsAdminContent() {
     if (!cmd.previewUrl) return;
     audioRef.current?.pause();
     const audio = new Audio(cmd.previewUrl);
-    audio.onended = () => setPlayingId(null);
+    audio.onended = () => {
+      if (audioRef.current === audio) {
+        setPlayingId(null);
+      }
+    };
     audioRef.current = audio;
     setPlayingId(cmd.id);
-    void audio.play().catch(() => setPlayingId(null));
+    void audio.play().catch(() => {
+      if (audioRef.current === audio) {
+        setPlayingId(null);
+      }
+    });
   };
 
   const raw = query.data?.commands;
@@ -126,7 +139,7 @@ function AudioCommandsAdminContent() {
           </Group>
           <Group gap="xs">
             <TextInput size="xs" placeholder="Search..." leftSection={<Search size={14} />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} />
-            <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setEditing({ ...EMPTY_AUDIO })}>New Audio Command</Button>
+            <Button size="xs" leftSection={<Plus size={14} />} onClick={() => openEditor({ ...EMPTY_AUDIO })}>New Audio Command</Button>
           </Group>
         </Group>
 
@@ -163,7 +176,7 @@ function AudioCommandsAdminContent() {
                     <Table.Td><Badge size="xs" color={c.disabled ? 'gray' : 'ptbSuccess'}>{c.disabled ? 'Disabled' : 'Enabled'}</Badge></Table.Td>
                     <Table.Td ta="right">
                       <Group gap={4} justify="flex-end">
-                        <ActionIcon size="sm" variant="subtle" onClick={() => setEditing({ ...c })} aria-label={`Edit ${c.commandName}`}><Pencil size={14} /></ActionIcon>
+                        <ActionIcon size="sm" variant="subtle" onClick={() => openEditor({ ...c })} aria-label={`Edit ${c.commandName}`}><Pencil size={14} /></ActionIcon>
                         <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => deleteMutation.mutate(c.id)} aria-label={`Delete ${c.commandName}`}><Trash2 size={14} /></ActionIcon>
                       </Group>
                     </Table.Td>

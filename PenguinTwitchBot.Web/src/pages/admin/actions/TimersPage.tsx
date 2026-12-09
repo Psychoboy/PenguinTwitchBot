@@ -20,7 +20,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Clock, Pencil, Play, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   createTimerGroup,
   deleteTimerGroup,
@@ -54,18 +54,23 @@ export function TimersPage() {
 
 function TimersContent() {
   const queryClient = useQueryClient();
-  const [editing, setEditing] = useState<TimerDraft | null>(null);
+  const [editing, setEditing] = useState<(TimerDraft & { sessionId: number }) | null>(null);
+  const sessionSeqRef = useRef(0);
+  const openEditor = (draft: TimerDraft) => {
+    sessionSeqRef.current += 1;
+    setEditing({ ...draft, sessionId: sessionSeqRef.current });
+  };
 
   const query = useQuery({ queryKey: ['admin-timers'], queryFn: ({ signal }) => fetchTimersAdmin(signal) });
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['admin-timers'] });
 
   const saveMutation = useMutation({
-    mutationFn: async (t: TimerDraft) => {
+    mutationFn: async (t: TimerDraft & { sessionId: number }) => {
       if (t.id) await updateTimerGroup(t.id, t);
       else await createTimerGroup(t);
     },
-    onSuccess: () => {
-      setEditing(null);
+    onSuccess: (_data, vars) => {
+      setEditing((prev) => (prev && prev.sessionId === vars.sessionId ? null : prev));
       notifications.show({ title: 'Saved', message: 'Timer group saved.', color: 'ptbSuccess' });
       invalidate();
     },
@@ -100,7 +105,7 @@ function TimersContent() {
             <Title order={2}>Timers</Title>
             <Badge color="ptbInfo" variant="light">{timers.length}</Badge>
           </Group>
-          <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setEditing({ ...EMPTY_TIMER })}>
+          <Button size="xs" leftSection={<Plus size={14} />} onClick={() => openEditor({ ...EMPTY_TIMER })}>
             New Timer Group
           </Button>
         </Group>
@@ -137,7 +142,7 @@ function TimersContent() {
                           <Tooltip label="Run now">
                             <ActionIcon size="sm" variant="subtle" color="ptbSuccess" onClick={() => runMutation.mutate(t.id)} aria-label={`Run ${t.name}`}><Play size={14} /></ActionIcon>
                           </Tooltip>
-                          <ActionIcon size="sm" variant="subtle" onClick={() => setEditing({ ...t })} aria-label={`Edit ${t.name}`}><Pencil size={14} /></ActionIcon>
+                          <ActionIcon size="sm" variant="subtle" onClick={() => openEditor({ ...t })} aria-label={`Edit ${t.name}`}><Pencil size={14} /></ActionIcon>
                           <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => deleteMutation.mutate(t.id)} aria-label={`Delete ${t.name}`}><Trash2 size={14} /></ActionIcon>
                         </Group>
                       </Table.Td>

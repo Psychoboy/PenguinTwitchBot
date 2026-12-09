@@ -122,14 +122,15 @@ public sealed class ActionResourcesController(
             return Problem(title: "Name required", detail: "Timer group name is required.", statusCode: StatusCodes.Status400BadRequest);
         }
 
+        var minSeconds = Math.Max(10, request.IntervalMinimumSeconds);
         var entity = new TimerGroup
         {
             Name = request.Name.Trim(),
             Active = request.Active,
             Repeat = request.Repeat,
             OnlineOnly = request.OnlineOnly,
-            IntervalMinimumSeconds = Math.Max(10, request.IntervalMinimumSeconds),
-            IntervalMaximumSeconds = Math.Max(request.IntervalMinimumSeconds, request.IntervalMaximumSeconds),
+            IntervalMinimumSeconds = minSeconds,
+            IntervalMaximumSeconds = Math.Max(minSeconds, request.IntervalMaximumSeconds),
             MinimumMessages = Math.Max(0, request.MinimumMessages),
             Shuffle = request.Shuffle
         };
@@ -156,7 +157,11 @@ public sealed class ActionResourcesController(
         existing.MinimumMessages = Math.Max(0, request.MinimumMessages);
         existing.Shuffle = request.Shuffle;
 
-        await autoTimers.UpdateTimerGroup(existing, oldName, existing.Name);
+        await autoTimers.UpdateTimerGroup(existing);
+        if (!string.Equals(oldName, existing.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            await autoTimers.UpdateTimerGroup(existing, oldName, existing.Name);
+        }
         return NoContent();
     }
 

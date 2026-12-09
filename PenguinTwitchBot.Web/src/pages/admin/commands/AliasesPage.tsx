@@ -17,7 +17,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ArrowRight, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   createAlias,
   deleteAlias,
@@ -40,19 +40,22 @@ function AliasesContent() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [aliasName, setAliasName] = useState('');
   const [commandName, setCommandName] = useState('');
+  const sessionSeqRef = useRef(0);
 
   const query = useQuery({ queryKey: ['admin-aliases'], queryFn: ({ signal }) => fetchAliasesAdmin(signal) });
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['admin-aliases'] });
 
   const saveMutation = useMutation({
-    mutationFn: () =>
-      editingId
-        ? updateAlias(editingId, { aliasName: aliasName.trim(), commandName: commandName.trim() })
-        : createAlias({ aliasName: aliasName.trim(), commandName: commandName.trim() }),
-    onSuccess: () => {
-      setEditingId(null);
-      setAliasName('');
-      setCommandName('');
+    mutationFn: async (vars: { id: string | null; aliasName: string; commandName: string; sessionId: number }) => {
+      if (vars.id) await updateAlias(vars.id, { aliasName: vars.aliasName, commandName: vars.commandName });
+      else await createAlias({ aliasName: vars.aliasName, commandName: vars.commandName });
+    },
+    onSuccess: (_data, vars) => {
+      if (sessionSeqRef.current === vars.sessionId) {
+        setEditingId(null);
+        setAliasName('');
+        setCommandName('');
+      }
       notifications.show({ title: 'Saved', message: 'Alias saved.', color: 'ptbSuccess' });
       invalidate();
     },
@@ -73,6 +76,7 @@ function AliasesContent() {
   const aliases = query.data ?? [];
 
   const startEdit = (a: AliasAdminDto) => {
+    sessionSeqRef.current += 1;
     setEditingId(a.id);
     setAliasName(a.aliasName);
     setCommandName(a.commandName);
@@ -123,13 +127,25 @@ function AliasesContent() {
             <Card withBorder className="ptb-surface" padding="md">
               <Stack gap="sm">
                 <Title order={5}>{editingId ? 'Edit Alias' : 'Create Alias'}</Title>
-                <TextInput label="Alias Name (without !)" required value={aliasName} onChange={(e) => setAliasName(e.currentTarget.value)} />
-                <TextInput label="Target Command (without !)" required value={commandName} onChange={(e) => setCommandName(e.currentTarget.value)} />
+                <TextInput label="Alias Name (without !)" required value={aliasName} onChange={(e) => { sessionSeqRef.current += 1; setAliasName(e.currentTarget.value); }} />
+                <TextInput label="Target Command (without !)" required value={commandName} onChange={(e) => { sessionSeqRef.current += 1; setCommandName(e.currentTarget.value); }} />
                 <Group>
-                  <Button leftSection={<Plus size={14} />} loading={saveMutation.isPending} disabled={!aliasName.trim() || !commandName.trim()} onClick={() => saveMutation.mutate()}>
+                  <Button
+                    leftSection={<Plus size={14} />}
+                    loading={saveMutation.isPending}
+                    disabled={!aliasName.trim() || !commandName.trim()}
+                    onClick={() =>
+                      saveMutation.mutate({
+                        id: editingId,
+                        aliasName: aliasName.trim(),
+                        commandName: commandName.trim(),
+                        sessionId: sessionSeqRef.current,
+                      })
+                    }
+                  >
                     {editingId ? 'Update Alias' : 'Add Alias'}
                   </Button>
-                  {editingId && <Button variant="default" onClick={() => { setEditingId(null); setAliasName(''); setCommandName(''); }}>Cancel</Button>}
+                  {editingId && <Button variant="default" onClick={() => { sessionSeqRef.current += 1; setEditingId(null); setAliasName(''); setCommandName(''); }}>Cancel</Button>}
                 </Group>
               </Stack>
             </Card>

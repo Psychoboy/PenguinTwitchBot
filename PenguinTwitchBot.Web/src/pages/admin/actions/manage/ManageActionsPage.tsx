@@ -39,7 +39,8 @@ import {
   Upload,
   Zap,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   createAction,
   createActionTrigger,
@@ -73,9 +74,12 @@ export function ManageActionsPage() {
 
 function ManageActionsContent() {
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const actionIdParam = searchParams.get('actionId');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<SaveActionPayload | null>(null);
+  const [draftRev, setDraftRev] = useState(0);
   const [newActionOpen, setNewActionOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newGroup, setNewGroup] = useState('');
@@ -105,7 +109,18 @@ function ManageActionsContent() {
     );
   }, [actions, search]);
 
-  const activeAction = actions.find((a) => a.id === selectedId) ?? actions[0] ?? null;
+  const activeAction =
+    actions.find((a) => a.id === selectedId) ??
+    (actionIdParam ? actions.find((a) => a.id.toLowerCase() === actionIdParam.toLowerCase()) : undefined) ??
+    actions[0] ??
+    null;
+
+  const activeActionIdRef = useRef<string | null>(null);
+  const draftRevRef = useRef(0);
+  useEffect(() => {
+    activeActionIdRef.current = activeAction?.id ?? null;
+    draftRevRef.current = draftRev;
+  }, [activeAction?.id, draftRev]);
 
   const currentDraft: SaveActionPayload | null = useMemo(() => {
     if (draft) return draft;
@@ -124,6 +139,7 @@ function ManageActionsContent() {
         subActionType: s.subActionType,
         text: s.text,
         enabled: s.enabled,
+        properties: s.properties ?? null,
       })),
       catchSubActions: activeAction.catchSubActions.map((s, idx) => ({
         id: s.id,
@@ -131,12 +147,14 @@ function ManageActionsContent() {
         subActionType: s.subActionType,
         text: s.text,
         enabled: s.enabled,
+        properties: s.properties ?? null,
       })),
     };
   }, [draft, activeAction]);
 
   const patchDraft = (updater: (prev: SaveActionPayload) => SaveActionPayload) => {
     if (!currentDraft) return;
+    setDraftRev((r) => r + 1);
     setDraft(updater(currentDraft));
   };
 
@@ -161,9 +179,13 @@ function ManageActionsContent() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: () => updateAction(activeAction!.id, currentDraft!),
-    onSuccess: (saved) => {
-      setDraft(null);
+    mutationFn: (vars: { actionId: string; rev: number; payload: SaveActionPayload }) =>
+      updateAction(vars.actionId, vars.payload),
+    onSuccess: (saved, vars) => {
+      if (activeActionIdRef.current === vars.actionId && draftRevRef.current === vars.rev) {
+        setDraft(null);
+        setDraftRev(0);
+      }
       notifications.show({ title: 'Saved', message: `Saved action '${saved.name}'.`, color: 'ptbSuccess' });
       invalidate();
     },
@@ -333,7 +355,14 @@ function ManageActionsContent() {
                       <Button size="xs" variant="outline" leftSection={<Copy size={14} />} loading={dupMutation.isPending} onClick={() => dupMutation.mutate(activeAction.id)}>
                         Duplicate
                       </Button>
-                      <Button size="xs" leftSection={<Save size={14} />} loading={saveMutation.isPending} onClick={() => saveMutation.mutate()}>
+                      <Button
+                        size="xs"
+                        leftSection={<Save size={14} />}
+                        loading={saveMutation.isPending}
+                        onClick={() =>
+                          saveMutation.mutate({ actionId: activeAction.id, rev: draftRev, payload: currentDraft })
+                        }
+                      >
                         Save Changes
                       </Button>
                       <ActionIcon variant="subtle" color="ptbError" onClick={() => setConfirmDelete(activeAction)} aria-label="Delete action">
@@ -413,7 +442,9 @@ function ManageActionsContent() {
                             <Paper key={sa.id ?? `sa-${idx}`} withBorder p="xs" className="ptb-drag-item" {...subDrag.getItemProps(idx)}>
                               <Group justify="space-between" wrap="nowrap" gap="xs">
                                 <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
-                                  <GripVertical size={14} className="ptb-drag-handle" />
+                                  <span {...subDrag.getHandleProps(idx)} style={{ display: 'inline-flex', alignItems: 'center' }}>
+                                    <GripVertical size={14} className="ptb-drag-handle" />
+                                  </span>
                                   <Badge size="xs" color={sa.enabled ? 'ptbInfo' : 'gray'}>{sa.subActionType}</Badge>
                                   <Text size="xs" truncate>{sa.text || '(no payload)'}</Text>
                                 </Group>

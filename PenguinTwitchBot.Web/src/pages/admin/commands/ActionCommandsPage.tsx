@@ -20,7 +20,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Pencil, Plus, Search, Terminal, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   createActionCommand,
   deleteActionCommand,
@@ -57,19 +57,24 @@ export function ActionCommandsPage() {
 function ActionCommandsContent() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
-  const [editing, setEditing] = useState<(Omit<ActionCommandAdminDto, 'id'> & { id?: string }) | null>(null);
+  const [editing, setEditing] = useState<(Omit<ActionCommandAdminDto, 'id'> & { id?: string; sessionId: number }) | null>(null);
+  const sessionSeqRef = useRef(0);
+  const openEditor = (draft: Omit<ActionCommandAdminDto, 'id'> & { id?: string }) => {
+    sessionSeqRef.current += 1;
+    setEditing({ ...draft, sessionId: sessionSeqRef.current });
+  };
 
   const query = useQuery({ queryKey: ['admin-action-commands'], queryFn: ({ signal }) => fetchActionCommandsAdmin(signal) });
   const pointTypesQuery = useQuery({ queryKey: ['admin-command-point-types'], queryFn: ({ signal }) => fetchCommandPointTypes(signal) });
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['admin-action-commands'] });
 
   const saveMutation = useMutation({
-    mutationFn: async (cmd: Omit<ActionCommandAdminDto, 'id'> & { id?: string }) => {
+    mutationFn: async (cmd: Omit<ActionCommandAdminDto, 'id'> & { id?: string; sessionId: number }) => {
       if (cmd.id) await updateActionCommand(cmd.id, cmd);
       else await createActionCommand(cmd);
     },
-    onSuccess: () => {
-      setEditing(null);
+    onSuccess: (_data, vars) => {
+      setEditing((prev) => (prev && prev.sessionId === vars.sessionId ? null : prev));
       notifications.show({ title: 'Saved', message: 'Action command saved.', color: 'ptbSuccess' });
       invalidate();
     },
@@ -104,7 +109,7 @@ function ActionCommandsContent() {
           </Group>
           <Group gap="xs">
             <TextInput size="xs" placeholder="Search..." leftSection={<Search size={14} />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} />
-            <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setEditing({ ...EMPTY_CMD })}>New Action Command</Button>
+            <Button size="xs" leftSection={<Plus size={14} />} onClick={() => openEditor({ ...EMPTY_CMD })}>New Action Command</Button>
           </Group>
         </Group>
 
@@ -134,7 +139,7 @@ function ActionCommandsContent() {
                     <Table.Td><Badge size="xs" color={c.disabled ? 'gray' : 'ptbSuccess'}>{c.disabled ? 'Disabled' : 'Enabled'}</Badge></Table.Td>
                     <Table.Td ta="right">
                       <Group gap={4} justify="flex-end">
-                        <ActionIcon size="sm" variant="subtle" onClick={() => setEditing({ ...c })} aria-label={`Edit ${c.commandName}`}><Pencil size={14} /></ActionIcon>
+                        <ActionIcon size="sm" variant="subtle" onClick={() => openEditor({ ...c })} aria-label={`Edit ${c.commandName}`}><Pencil size={14} /></ActionIcon>
                         <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => deleteMutation.mutate(c.id)} aria-label={`Delete ${c.commandName}`}><Trash2 size={14} /></ActionIcon>
                       </Group>
                     </Table.Td>

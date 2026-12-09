@@ -72,6 +72,7 @@ export interface GiveawayWinnerAdminDto {
 export interface GiveawayDrawStateDto {
   prize: string;
   imageUrl?: string | null;
+  pointTypeName?: string | null;
   pastWinners: GiveawayWinnerAdminDto[];
 }
 

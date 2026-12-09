@@ -278,7 +278,8 @@ function GiveawayDrawContent() {
       <Modal opened={confirmResetOpen} onClose={() => setConfirmResetOpen(false)} title="Reset Giveaway" centered>
         <Stack gap="md">
           <Text size="sm">
-            Are you sure you want to reset the giveaway and clear all giveaway ticket entries?
+            Are you sure you want to reset the giveaway? This clears all giveaway ticket entries and deletes all viewer balances for{' '}
+            <strong>{query.data.pointTypeName || 'the selected giveaway currency'}</strong>, including balances shared with other games.
           </Text>
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setConfirmResetOpen(false)}>Cancel</Button>

@@ -183,7 +183,7 @@ public sealed class OverlayAdminController(
         layout.CanvasHeight = Math.Clamp(request.CanvasHeight, 240, 4320);
         uow.OverlayLayouts.Update(layout);
 
-        var existing = await uow.OverlayWidgets.GetByLayoutIdAsync(id);
+        var existing = layout.Widgets.ToList();
         var existingById = existing.ToDictionary(w => w.Id);
         var incoming = request.Widgets ?? [];
         var retainedIds = incoming
@@ -238,9 +238,21 @@ public sealed class OverlayAdminController(
             return Problem(title: "Not found", detail: "Overlay layout not found.", statusCode: StatusCodes.Status404NotFound);
         }
 
+        var existingNames = (await uow.OverlayLayouts.GetAllWithWidgetsAsync())
+            .Select(l => l.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var candidateName = $"{source.Name} (Copy)";
+        var suffix = 2;
+        while (existingNames.Contains(candidateName))
+        {
+            candidateName = $"{source.Name} (Copy {suffix})";
+            suffix += 1;
+        }
+
         var copy = new OverlayLayout
         {
-            Name = $"{source.Name} (Copy)",
+            Name = candidateName,
             IsDefault = false,
             CanvasWidth = source.CanvasWidth,
             CanvasHeight = source.CanvasHeight,
@@ -316,7 +328,7 @@ public sealed class OverlayAdminController(
     {
         await webSocketMessenger.AddToQueue(new WsEvent
         {
-            Event = new WsEventType { Source = "Overlay", Type = "FireworksShow" },
+            Event = new WsEventType { Source = "Overlay", Type = "Fireworks" },
             Data = new Dictionary<string, object>
             {
                 ["widgetId"] = widgetId.ToString("D"),

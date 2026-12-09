@@ -16,7 +16,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, History, Pause, Play, RefreshCw, Search, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { clearActionHistory, fetchActionHistory } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
@@ -43,9 +43,39 @@ function ActionHistoryContent() {
     queryFn: ({ signal }) => fetchActionHistory(250, signal),
   });
 
+  const throttleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingInvalidationRef = useRef(false);
+  const lastInvalidatedAtRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      if (throttleTimerRef.current !== null) {
+        clearTimeout(throttleTimerRef.current);
+      }
+    };
+  }, []);
+
   useHubEvent('ActionLogUpdated', () => {
-    if (!paused) {
+    if (paused) return;
+    const now = Date.now();
+    const elapsed = now - lastInvalidatedAtRef.current;
+    if (elapsed >= 750) {
+      lastInvalidatedAtRef.current = now;
+      pendingInvalidationRef.current = false;
       void queryClient.invalidateQueries({ queryKey: ['admin-action-history'] });
+      return;
+    }
+
+    pendingInvalidationRef.current = true;
+    if (throttleTimerRef.current === null) {
+      throttleTimerRef.current = setTimeout(() => {
+        throttleTimerRef.current = null;
+        if (pendingInvalidationRef.current) {
+          pendingInvalidationRef.current = false;
+          lastInvalidatedAtRef.current = Date.now();
+          void queryClient.invalidateQueries({ queryKey: ['admin-action-history'] });
+        }
+      }, 750 - elapsed);
     }
   });
 

@@ -121,7 +121,7 @@ function GiveawayExclusionsContent() {
                     <Table.Thead>
                       <Table.Tr>
                         <Table.Th>Name</Table.Th>
-                        <Table.Th>Expiration</Table.Th>
+                        <Table.Th>Expiration (UTC)</Table.Th>
                         <Table.Th>Reason</Table.Th>
                         <Table.Th ta="right">Actions</Table.Th>
                       </Table.Tr>
@@ -136,7 +136,7 @@ function GiveawayExclusionsContent() {
                           </Table.Td>
                           <Table.Td>
                             <Text size="xs">
-                              {item.expireDateTimeUtc ? new Date(item.expireDateTimeUtc).toLocaleDateString() : 'Never'}
+                              {item.expireDateTimeUtc ? item.expireDateTimeUtc.slice(0, 10) : 'Never'}
                             </Text>
                           </Table.Td>
                           <Table.Td><Text size="xs">{item.reason || '-'}</Text></Table.Td>
@@ -167,7 +167,7 @@ function GiveawayExclusionsContent() {
                   onChange={(e) => setUsername(e.currentTarget.value)}
                 />
                 <TextInput
-                  label="Expiration Date (optional)"
+                  label="Expiration Date (UTC, optional)"
                   type="date"
                   value={expireDate}
                   onChange={(e) => setExpireDate(e.currentTarget.value)}

@@ -72,8 +72,8 @@ function CreditsContent() {
   const queryClient = useQueryClient();
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
   const [selectedThemeId, setSelectedThemeId] = useState<string | null>(null);
-  const [profileJsonDraft, setProfileJsonDraft] = useState<string | null>(null);
-  const [themeJsonDraft, setThemeJsonDraft] = useState<string | null>(null);
+  const [profileJsonDraft, setProfileJsonDraft] = useState<{ id: string; rev: number; value: string } | null>(null);
+  const [themeJsonDraft, setThemeJsonDraft] = useState<{ id: string; rev: number; value: string } | null>(null);
   const [retentionDraft, setRetentionDraft] = useState<number | null>(null);
   const [eventHours, setEventHours] = useState(24);
   const [manualUser, setManualUser] = useState('');
@@ -115,10 +115,10 @@ function CreditsContent() {
   });
 
   const saveProfileMutation = useMutation({
-    mutationFn: ({ id, name, themeId, isDefault, json }: { id: string; name: string; themeId?: string | null; isDefault: boolean; json: string }) =>
+    mutationFn: ({ id, name, themeId, isDefault, json }: { id: string; rev?: number; name: string; themeId?: string | null; isDefault: boolean; json: string }) =>
       saveCreditProfile(id, { name, themeId, isDefault, config: JSON.parse(json) as Record<string, unknown> }),
-    onSuccess: () => {
-      setProfileJsonDraft(null);
+    onSuccess: (_saved, vars) => {
+      setProfileJsonDraft((prev) => (prev && prev.id === vars.id && prev.rev === vars.rev ? null : prev));
       notifications.show({ title: 'Saved', message: 'Credits profile saved.', color: 'ptbSuccess' });
       invalidateState();
     },
@@ -126,10 +126,10 @@ function CreditsContent() {
   });
 
   const saveThemeMutation = useMutation({
-    mutationFn: ({ id, name, description, json }: { id: string; name: string; description?: string | null; json: string }) =>
+    mutationFn: ({ id, name, description, json }: { id: string; rev?: number; name: string; description?: string | null; json: string }) =>
       saveCreditTheme(id, { name, description, config: JSON.parse(json) as Record<string, unknown> }),
-    onSuccess: () => {
-      setThemeJsonDraft(null);
+    onSuccess: (_saved, vars) => {
+      setThemeJsonDraft((prev) => (prev && prev.id === vars.id && prev.rev === vars.rev ? null : prev));
       notifications.show({ title: 'Saved', message: 'Credits theme saved.', color: 'ptbSuccess' });
       invalidateState();
     },
@@ -211,7 +211,7 @@ function CreditsContent() {
                 <Button size="xs" color="ptbSuccess" leftSection={<Play size={14} />} onClick={() => controlMutation.mutate({ action: 'play', profileName: activeProfile.name })}>
                   Roll Credits
                 </Button>
-                <Button size="xs" variant="outline" leftSection={<Play size={14} />} onClick={() => controlMutation.mutate({ action: 'play', profileName: activeProfile.name, sampleMode: 'sample' })}>
+                <Button size="xs" variant="outline" leftSection={<Play size={14} />} onClick={() => controlMutation.mutate({ action: 'play', profileName: activeProfile.name, sampleMode: 'fake' })}>
                   Test Sample Roll
                 </Button>
                 <Button size="xs" variant="outline" leftSection={<Pause size={14} />} onClick={() => controlMutation.mutate({ action: 'toggle-pause', profileName: activeProfile.name })}>
@@ -293,12 +293,34 @@ function CreditsContent() {
                         {!activeProfile.isDefault && (
                           <Button
                             size="xs"
+                            variant="outline"
+                            color="ptbWarning"
+                            loading={saveProfileMutation.isPending}
+                            onClick={() => {
+                              const currentDraft = profileJsonDraft?.id === activeProfile.id ? profileJsonDraft : null;
+                              saveProfileMutation.mutate({
+                                id: activeProfile.id,
+                                rev: currentDraft?.rev,
+                                name: activeProfile.name,
+                                themeId: activeProfile.themeId,
+                                isDefault: true,
+                                json: currentDraft?.value ?? JSON.stringify(activeProfile.config, null, 2),
+                              });
+                            }}
+                          >
+                            Set Default
+                          </Button>
+                        )}
+                        {!activeProfile.isDefault && (
+                          <Button
+                            size="xs"
                             color="ptbError"
                             variant="outline"
                             onClick={() =>
                               void runSafe('Delete Failed', async () => {
                                 await deleteCreditProfile(activeProfile.id);
                                 setSelectedProfileId(null);
+                                setProfileJsonDraft(null);
                                 invalidateState();
                               })
                             }
@@ -316,15 +338,17 @@ function CreditsContent() {
                         label="Assigned Theme"
                         data={data.themes.map((t) => ({ value: t.id, label: t.name }))}
                         value={activeProfile.themeId ?? null}
-                        onChange={(themeId) =>
+                        onChange={(themeId) => {
+                          const currentDraft = profileJsonDraft?.id === activeProfile.id ? profileJsonDraft : null;
                           saveProfileMutation.mutate({
                             id: activeProfile.id,
+                            rev: currentDraft?.rev,
                             name: activeProfile.name,
                             themeId,
                             isDefault: activeProfile.isDefault,
-                            json: profileJsonDraft ?? JSON.stringify(activeProfile.config, null, 2),
-                          })
-                        }
+                            json: currentDraft?.value ?? JSON.stringify(activeProfile.config, null, 2),
+                          });
+                        }}
                         w={260}
                       />
                       <Textarea
@@ -333,22 +357,35 @@ function CreditsContent() {
                         autosize
                         maxRows={24}
                         styles={{ input: { fontFamily: 'monospace', fontSize: 12 } }}
-                        value={profileJsonDraft ?? JSON.stringify(activeProfile.config, null, 2)}
-                        onChange={(e) => setProfileJsonDraft(e.currentTarget.value)}
+                        value={
+                          profileJsonDraft?.id === activeProfile.id
+                            ? profileJsonDraft.value
+                            : JSON.stringify(activeProfile.config, null, 2)
+                        }
+                        onChange={(e) => {
+                          const nextVal = e.currentTarget.value;
+                          setProfileJsonDraft((prev) => ({
+                            id: activeProfile.id,
+                            rev: prev && prev.id === activeProfile.id ? prev.rev + 1 : 1,
+                            value: nextVal,
+                          }));
+                        }}
                       />
                       <Group>
                         <Button
                           leftSection={<Save size={14} />}
                           loading={saveProfileMutation.isPending}
-                          onClick={() =>
+                          onClick={() => {
+                            const currentDraft = profileJsonDraft?.id === activeProfile.id ? profileJsonDraft : null;
                             saveProfileMutation.mutate({
                               id: activeProfile.id,
+                              rev: currentDraft?.rev,
                               name: activeProfile.name,
                               themeId: activeProfile.themeId,
                               isDefault: activeProfile.isDefault,
-                              json: profileJsonDraft ?? JSON.stringify(activeProfile.config, null, 2),
-                            })
-                          }
+                              json: currentDraft?.value ?? JSON.stringify(activeProfile.config, null, 2),
+                            });
+                          }}
                         >
                           Save Profile
                         </Button>
@@ -433,21 +470,34 @@ function CreditsContent() {
                       autosize
                       maxRows={24}
                       styles={{ input: { fontFamily: 'monospace', fontSize: 12 } }}
-                      value={themeJsonDraft ?? JSON.stringify(activeTheme.config, null, 2)}
-                      onChange={(e) => setThemeJsonDraft(e.currentTarget.value)}
+                      value={
+                        themeJsonDraft?.id === activeTheme.id
+                          ? themeJsonDraft.value
+                          : JSON.stringify(activeTheme.config, null, 2)
+                      }
+                      onChange={(e) => {
+                        const nextVal = e.currentTarget.value;
+                        setThemeJsonDraft((prev) => ({
+                          id: activeTheme.id,
+                          rev: prev && prev.id === activeTheme.id ? prev.rev + 1 : 1,
+                          value: nextVal,
+                        }));
+                      }}
                     />
                     <Group>
                       <Button
                         leftSection={<Save size={14} />}
                         loading={saveThemeMutation.isPending}
-                        onClick={() =>
+                        onClick={() => {
+                          const currentDraft = themeJsonDraft?.id === activeTheme.id ? themeJsonDraft : null;
                           saveThemeMutation.mutate({
                             id: activeTheme.id,
+                            rev: currentDraft?.rev,
                             name: activeTheme.name,
                             description: activeTheme.description,
-                            json: themeJsonDraft ?? JSON.stringify(activeTheme.config, null, 2),
-                          })
-                        }
+                            json: currentDraft?.value ?? JSON.stringify(activeTheme.config, null, 2),
+                          });
+                        }}
                       >
                         Save Theme
                       </Button>
@@ -493,6 +543,17 @@ function CreditsContent() {
 
                   {eventsQuery.isLoading ? (
                     <Skeleton height={160} />
+                  ) : eventsQuery.isError ? (
+                    <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load credit events">
+                      <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                        <Text size="xs">
+                          {eventsQuery.error instanceof Error ? eventsQuery.error.message : 'Unexpected error'}
+                        </Text>
+                        <Button size="compact-xs" variant="outline" onClick={() => void eventsQuery.refetch()}>
+                          Retry
+                        </Button>
+                      </Group>
+                    </Alert>
                   ) : (eventsQuery.data ?? []).length === 0 ? (
                     <Text size="sm" c="dimmed">No credit events in this time window.</Text>
                   ) : (

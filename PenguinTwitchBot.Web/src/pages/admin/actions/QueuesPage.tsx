@@ -20,7 +20,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Eraser, Layers, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   clearQueue,
   createQueue,
@@ -48,7 +48,12 @@ export function QueuesPage() {
 
 function QueuesContent() {
   const queryClient = useQueryClient();
-  const [editing, setEditing] = useState<QueueDraft | null>(null);
+  const [editing, setEditing] = useState<(QueueDraft & { sessionId: number }) | null>(null);
+  const sessionSeqRef = useRef(0);
+  const openEditor = (draft: QueueDraft) => {
+    sessionSeqRef.current += 1;
+    setEditing({ ...draft, sessionId: sessionSeqRef.current });
+  };
 
   const query = useQuery({
     queryKey: ['admin-queues'],
@@ -58,12 +63,12 @@ function QueuesContent() {
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['admin-queues'] });
 
   const saveMutation = useMutation({
-    mutationFn: async (q: QueueDraft) => {
+    mutationFn: async (q: QueueDraft & { sessionId: number }) => {
       if (q.isEdit) await updateQueue(q.name, q);
       else await createQueue(q);
     },
-    onSuccess: () => {
-      setEditing(null);
+    onSuccess: (_data, vars) => {
+      setEditing((prev) => (prev && prev.sessionId === vars.sessionId ? null : prev));
       notifications.show({ title: 'Saved', message: 'Queue configuration saved.', color: 'ptbSuccess' });
       invalidate();
     },
@@ -100,7 +105,7 @@ function QueuesContent() {
             <Title order={2}>Action Queues</Title>
             <Badge color="ptbInfo" variant="light">{queues.length}</Badge>
           </Group>
-          <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setEditing({ isEdit: false, name: '', isBlocking: true, enabled: true, maxConcurrentActions: 50 })}>
+          <Button size="xs" leftSection={<Plus size={14} />} onClick={() => openEditor({ isEdit: false, name: '', isBlocking: true, enabled: true, maxConcurrentActions: 50 })}>
             New Queue
           </Button>
         </Group>
@@ -127,7 +132,7 @@ function QueuesContent() {
                     <Table.Td ta="right">
                       <Group gap={4} justify="flex-end">
                         <Tooltip label="Clear pending items"><ActionIcon size="sm" variant="subtle" color="ptbWarning" onClick={() => clearMutation.mutate(q.name)} aria-label={`Clear ${q.name}`}><Eraser size={14} /></ActionIcon></Tooltip>
-                        <ActionIcon size="sm" variant="subtle" onClick={() => setEditing({ isEdit: true, name: q.name, isBlocking: q.isBlocking, enabled: q.enabled, maxConcurrentActions: q.maxConcurrentActions })} aria-label={`Edit ${q.name}`}><Pencil size={14} /></ActionIcon>
+                        <ActionIcon size="sm" variant="subtle" onClick={() => openEditor({ isEdit: true, name: q.name, isBlocking: q.isBlocking, enabled: q.enabled, maxConcurrentActions: q.maxConcurrentActions })} aria-label={`Edit ${q.name}`}><Pencil size={14} /></ActionIcon>
                         {q.name.toLowerCase() !== 'default' && (
                           <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => deleteMutation.mutate(q.name)} aria-label={`Delete ${q.name}`}><Trash2 size={14} /></ActionIcon>
                         )}
@@ -147,7 +152,7 @@ function QueuesContent() {
             <TextInput label="Queue Name" required disabled={editing.isEdit} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.currentTarget.value })} />
             <Switch label="Blocking (FIFO sequential)" checked={editing.isBlocking} onChange={(e) => setEditing({ ...editing, isBlocking: e.currentTarget.checked })} />
             {!editing.isBlocking && (
-              <NumberInput label="Max Concurrent Actions" min={1} max={500} value={editing.maxConcurrentActions} onChange={(v) => setEditing({ ...editing, maxConcurrentActions: typeof v === 'number' ? v : 50 })} />
+              <NumberInput label="Max Concurrent Actions" min={1} max={500} allowDecimal={false} value={editing.maxConcurrentActions} onChange={(v) => setEditing({ ...editing, maxConcurrentActions: typeof v === 'number' ? Math.trunc(v) : 50 })} />
             )}
             <Switch label="Enabled" checked={editing.enabled} onChange={(e) => setEditing({ ...editing, enabled: e.currentTarget.checked })} />
             <Group justify="flex-end">

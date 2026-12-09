@@ -1,7 +1,7 @@
 import { Box, Loader, Paper, Stack, Tabs, Text, Textarea } from '@mantine/core';
 import { useMutation } from '@tanstack/react-query';
 import { Eye, PenLine } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { previewMarkdown } from '../api/liveToolsApi';
 import { MarkdownContent } from './MarkdownContent';
 
@@ -30,15 +30,29 @@ export function MarkdownEditor({
   const [previewHtml, setPreviewHtml] = useState<string>('');
 
   const previewMutation = useMutation({
-    mutationFn: () => previewMarkdown(value, { safe, pointTypeId, pointsPerEntry }),
+    mutationFn: (vars: {
+      markdown: string;
+      safe: boolean;
+      pointTypeId?: string | null;
+      pointsPerEntry?: number;
+    }) =>
+      previewMarkdown(vars.markdown, {
+        safe: vars.safe,
+        pointTypeId: vars.pointTypeId,
+        pointsPerEntry: vars.pointsPerEntry,
+      }),
     onSuccess: (res) => setPreviewHtml(res.html),
   });
 
+  const { mutate: runPreview } = previewMutation;
+
+  useEffect(() => {
+    if (tab !== 'preview') return;
+    runPreview({ markdown: value, safe, pointTypeId, pointsPerEntry });
+  }, [tab, value, safe, pointTypeId, pointsPerEntry, runPreview]);
+
   const handleTabChange = (next: string | null) => {
     setTab(next);
-    if (next === 'preview') {
-      previewMutation.mutate();
-    }
   };
 
   return (

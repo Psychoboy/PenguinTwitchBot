@@ -35,7 +35,13 @@ export function ActionRecipeWizardModal({
         ? [{ index: 0, subActionType: 'SendMessage', text: messageText, enabled: true }]
         : recipe === 'sound-alert'
           ? [
-              { index: 0, subActionType: 'PlaySound', text: audioFile ?? '', enabled: true },
+              {
+                index: 0,
+                subActionType: 'PlaySound',
+                text: audioFile ?? '',
+                enabled: true,
+                properties: { File: audioFile ?? '', Enabled: true },
+              },
               { index: 1, subActionType: 'SendMessage', text: messageText, enabled: true },
             ]
           : recipe === 'fireworks-celebration'

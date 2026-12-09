@@ -56,12 +56,20 @@ export function SubActionEditorModal({
   const selectData = Array.from(grouped.entries()).map(([group, items]) => ({ group, items }));
 
   const handleSubmit = () => {
+    const nextProperties =
+      subActionType === 'PlaySound'
+        ? { ...(initial?.properties ?? {}), File: text.trim(), Enabled: enabled }
+        : initial?.subActionType === subActionType
+          ? (initial.properties ?? null)
+          : null;
+
     onSave({
       id: initial?.id ?? null,
       index: initial?.index ?? 0,
       subActionType,
       text,
       enabled,
+      properties: nextProperties,
     });
   };
 

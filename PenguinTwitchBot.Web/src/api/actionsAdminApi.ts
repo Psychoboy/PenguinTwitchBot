@@ -18,6 +18,7 @@ export interface ActionSubActionDto {
   subActionType: string;
   text: string;
   enabled: boolean;
+  properties?: Record<string, unknown> | null;
 }
 
 export interface ActionDetailDto {
@@ -59,6 +60,7 @@ export interface SaveSubActionPayload {
   subActionType: string;
   text: string;
   enabled: boolean;
+  properties?: Record<string, unknown> | null;
 }
 
 export interface SaveActionPayload {

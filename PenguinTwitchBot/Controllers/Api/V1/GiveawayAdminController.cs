@@ -20,6 +20,7 @@ public sealed record GiveawayWinnerAdminDto(
 public sealed record GiveawayDrawStateDto(
     string Prize,
     string? ImageUrl,
+    string? PointTypeName,
     IReadOnlyList<GiveawayWinnerAdminDto> PastWinners);
 
 public sealed record GiveawayPointTypeOptionDto(Guid Id, string Name);
@@ -100,9 +101,11 @@ public sealed class GiveawayAdminController(
         var pastWinners = await giveawayFeature.PastWinners();
         var prize = await giveawayFeature.GetPrize();
         var imageUrl = await giveawayFeature.GetImageUrl();
+        var pointType = await pointsSystem.GetPointTypeForGame("GiveawayFeature");
         return Ok(new GiveawayDrawStateDto(
             prize ?? string.Empty,
             imageUrl,
+            pointType?.Name,
             pastWinners.Select(MapWinner).ToList()));
     }
 
@@ -110,8 +113,25 @@ public sealed class GiveawayAdminController(
     [ProducesResponseType(typeof(GiveawayDrawStateDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<GiveawayDrawStateDto>> Draw()
     {
+        var beforeIds = (await giveawayFeature.PastWinners()).Select(w => w.Id).ToHashSet();
         await giveawayFeature.Draw();
-        return await GetDrawState();
+        var afterWinners = await giveawayFeature.PastWinners();
+        if (!afterWinners.Any(w => !beforeIds.Contains(w.Id)))
+        {
+            return Problem(
+                title: "No eligible entries",
+                detail: "No eligible entries were available for the giveaway draw.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        var prize = await giveawayFeature.GetPrize();
+        var imageUrl = await giveawayFeature.GetImageUrl();
+        var pointType = await pointsSystem.GetPointTypeForGame("GiveawayFeature");
+        return Ok(new GiveawayDrawStateDto(
+            prize ?? string.Empty,
+            imageUrl,
+            pointType?.Name,
+            afterWinners.Select(MapWinner).ToList()));
     }
 
     [HttpPost("close")]

@@ -52,7 +52,10 @@ export function TriggerEditorModal({
     ...(extraTypes.length > 0 ? [{ group: 'Other', items: extraTypes }] : []),
   ];
 
+  const commandMissing = type === 'Command' && !commandId;
+
   const handleSubmit = () => {
+    if (commandMissing) return;
     onSave(
       {
         name: name.trim() || type,
@@ -89,8 +92,10 @@ export function TriggerEditorModal({
         {type === 'Command' && (
           <Select
             label="Action Command"
+            required
             searchable
             clearable
+            error={commandMissing ? 'Select an Action Command before saving.' : undefined}
             data={bootstrap.actionCommands.map((c) => ({ value: c.id, label: c.name }))}
             value={commandId}
             onChange={(v) => {
@@ -166,7 +171,7 @@ export function TriggerEditorModal({
 
         <Group justify="flex-end" pt="xs">
           <Button variant="default" onClick={onClose}>Cancel</Button>
-          <Button loading={saving} onClick={handleSubmit}>
+          <Button loading={saving} disabled={commandMissing} onClick={handleSubmit}>
             {initial ? 'Save Trigger' : 'Add Trigger'}
           </Button>
         </Group>

@@ -138,6 +138,14 @@ public sealed class CreditsAdminController(
             request.Config,
             request.IsDefault,
             cancellationToken);
+        try
+        {
+            await creditsService.NotifyReloadAsync(saved.Name);
+        }
+        catch
+        {
+            // Keep overlay reload notification failures separate from persistence success
+        }
         return Ok(MapProfile(saved));
     }
 
@@ -212,6 +220,18 @@ public sealed class CreditsAdminController(
             request.Description,
             request.Config,
             cancellationToken);
+        try
+        {
+            var profiles = await creditsService.GetProfilesAsync(cancellationToken);
+            foreach (var profile in profiles.Where(p => p.ThemeId == id))
+            {
+                await creditsService.NotifyReloadAsync(profile.Name);
+            }
+        }
+        catch
+        {
+            // Keep overlay reload notification failures separate from persistence success
+        }
         return Ok(MapTheme(saved));
     }
 

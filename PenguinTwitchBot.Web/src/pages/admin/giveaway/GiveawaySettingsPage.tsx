@@ -226,14 +226,29 @@ function GiveawaySettingsContent() {
         <Card withBorder className="ptb-surface" padding="md">
           <Stack gap="sm">
             <Title order={5}>Current Giveaway</Title>
-            <TextInput label="Prize" required value={prize} onChange={(e) => setDraft((d) => ({ ...d, prize: e.currentTarget.value }))} />
+            <TextInput
+              label="Prize"
+              required
+              value={prize}
+              onChange={(e) => {
+                const next = e.currentTarget.value;
+                setDraft((d) => ({ ...d, prize: next }));
+              }}
+            />
             <MediaUrlPicker
               label="Prize Image URL"
               value={imageUrl}
               onChange={(val) => setDraft((d) => ({ ...d, imageUrl: val }))}
               helperText="Direct image URL or upload prize artwork/photo."
             />
-            <TextInput label="Prize Tier" value={prizeTier} onChange={(e) => setDraft((d) => ({ ...d, prizeTier: e.currentTarget.value }))} />
+            <TextInput
+              label="Prize Tier"
+              value={prizeTier}
+              onChange={(e) => {
+                const next = e.currentTarget.value;
+                setDraft((d) => ({ ...d, prizeTier: next }));
+              }}
+            />
             <MarkdownEditor
               label="Additional Details"
               value={prizeAdditionalDetails}
@@ -358,7 +373,10 @@ function GiveawaySettingsContent() {
             <Title order={5}>Fairness Diagnostics</Title>
             <Switch
               checked={monteCarloEnabled}
-              onChange={(e) => setDraft((d) => ({ ...d, monteCarloEnabled: e.currentTarget.checked }))}
+              onChange={(e) => {
+                const checked = e.currentTarget.checked;
+                setDraft((d) => ({ ...d, monteCarloEnabled: checked }));
+              }}
               label="Enable Monte Carlo report generation on Close"
             />
             <NumberInput
@@ -443,7 +461,11 @@ function GiveawaySettingsContent() {
       <Modal opened={confirmResetOpen} onClose={() => setConfirmResetOpen(false)} title="Backup & Reset Giveaway" centered>
         <Stack gap="md">
           <Text size="sm">
-            This will create a database backup, reset the current giveaway, and clear all giveaway ticket entries.
+            This will create a database backup, reset the current giveaway, clear all giveaway ticket entries, and delete all viewer balances for{' '}
+            <strong>
+              {s.availablePointTypes.find((pt) => pt.id === selectedPointTypeId)?.name ?? 'the selected giveaway currency'}
+            </strong>
+            , including balances shared with other games.
           </Text>
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setConfirmResetOpen(false)}>Cancel</Button>

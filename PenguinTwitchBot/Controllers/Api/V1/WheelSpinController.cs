@@ -174,7 +174,7 @@ public sealed class WheelSpinController(
             WinningMessage = request.WinningMessage?.Trim() ?? string.Empty,
             Properties = (request.Properties ?? [])
                 .Where(p => !string.IsNullOrWhiteSpace(p.Label))
-                .Select(p => new WheelProperty { Label = p.Label.Trim(), Weight = Math.Max(0.1f, p.Weight) })
+                .Select((p, index) => new WheelProperty { Label = p.Label.Trim(), Weight = Math.Max(0.1f, p.Weight), Order = index + 1 })
                 .ToList()
         };
 
