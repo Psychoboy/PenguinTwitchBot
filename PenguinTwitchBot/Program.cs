@@ -173,6 +173,9 @@ internal partial class Program
 
         // Add services to the container.
         builder.Services.AddControllersWithViews();
+        builder.Services.AddProblemDetails();
+        builder.Services.AddSingleton<IThemeCssGenerator, ThemeCssGenerator>();
+        builder.Services.AddScoped<IThemePreferenceResolver, ThemePreferenceResolver>();
         builder.Services.AddSingleton<SettingsFileManager>();
         builder.Services.AddSingleton<ILanguage, Language>();
 
@@ -208,6 +211,26 @@ internal partial class Program
                     }
                 }
             }
+        };
+        options.Events.OnRedirectToLogin = context =>
+        {
+            if (context.Request.Path.StartsWithSegments("/api/v1"))
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            }
+            context.Response.Redirect(context.RedirectUri);
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            if (context.Request.Path.StartsWithSegments("/api/v1"))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Task.CompletedTask;
+            }
+            context.Response.Redirect(context.RedirectUri);
+            return Task.CompletedTask;
         };
     });
 
@@ -448,13 +471,23 @@ internal partial class Program
 
         }
 
-        app.UseStatusCodePagesWithReExecute("/NotFoundItem", "?statusCode={0}");
+        app.UseWhen(
+            ctx => !ctx.Request.Path.StartsWithSegments("/api/v1"),
+            nonApiApp => nonApiApp.UseStatusCodePagesWithReExecute("/NotFoundItem", "?statusCode={0}"));
+
+        app.UseWhen(
+            ctx => ctx.Request.Path.StartsWithSegments("/api/v1"),
+            apiApp => apiApp.UseStatusCodePages());
 
         app.UseStaticFiles(new StaticFileOptions
         {
             OnPrepareResponse = ctx =>
             {
                 var path = ctx.Context.Request.Path.Value ?? string.Empty;
+                if (path.StartsWith("/app/assets/", StringComparison.OrdinalIgnoreCase))
+                {
+                    ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+                }
                 if (path.StartsWith("/extension", StringComparison.OrdinalIgnoreCase) ||
                     path.EndsWith(".html", StringComparison.OrdinalIgnoreCase) ||
                     path.EndsWith(".js", StringComparison.OrdinalIgnoreCase) ||
@@ -611,6 +644,7 @@ internal partial class Program
         app.MapHub<PenguinTwitchBot.Bot.Commands.Music.YtHub>("/ythub");
         app.MapHub<PenguinTwitchBot.Bot.Hubs.MainHub>("/mainhub");
         app.MapBlazorHub();
+        app.MapSpaPreviewEndpoints();
         app.MapFallbackToPage("/_Host");
 
 try

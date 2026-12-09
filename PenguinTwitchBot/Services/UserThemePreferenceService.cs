@@ -45,9 +45,9 @@ public sealed class UserThemePreferenceService(
         }
     }
 
-    public async Task SavePreferenceAsync(string userId, string themeId, bool isDarkMode)
+    public async Task<bool> SavePreferenceAsync(string userId, string themeId, bool isDarkMode)
     {
-        if (string.IsNullOrWhiteSpace(userId)) return;
+        if (string.IsNullOrWhiteSpace(userId)) return false;
 
         try
         {
@@ -63,11 +63,13 @@ public sealed class UserThemePreferenceService(
                 UpdatedAt = DateTime.UtcNow
             };
             cache.Set(GetCacheKey(userId), updatedPref, CacheDuration);
+            return true;
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Error saving user theme preference for {UserId} (Theme: {ThemeId}, IsDarkMode: {IsDarkMode})",
                 userId, themeId, isDarkMode);
+            return false;
         }
     }
 
