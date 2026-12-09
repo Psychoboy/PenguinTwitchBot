@@ -452,8 +452,13 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 }
             }
 
+            var eventNoticeType = eventVariables.TryGetValue("NoticeType", out var rawNoticeType)
+                ? rawNoticeType
+                : string.Empty;
+
             // Check watch streak range (for ChannelChatNotification watch_streak)
-            if (MinWatchStreak.HasValue || MaxWatchStreak.HasValue)
+            if ((MinWatchStreak.HasValue || MaxWatchStreak.HasValue) &&
+                eventNoticeType.Equals("watch_streak", StringComparison.OrdinalIgnoreCase))
             {
                 if (!eventVariables.TryGetValue("WatchStreak.StreakCount", out var streakStr) ||
                     !int.TryParse(streakStr, out var streakCount))
@@ -473,7 +478,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
             }
 
             // Check raid viewer count range (for ChannelChatNotification raid)
-            if (MinRaidViewers.HasValue || MaxRaidViewers.HasValue)
+            if ((MinRaidViewers.HasValue || MaxRaidViewers.HasValue) &&
+                eventNoticeType.Equals("raid", StringComparison.OrdinalIgnoreCase))
             {
                 if (!eventVariables.TryGetValue("Raid.ViewerCount", out var viewerStr) ||
                     !int.TryParse(viewerStr, out var viewerCount))
@@ -495,7 +501,7 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
             // Check sub tier filter (for sub/resub/sub_gift/community_sub_gift/prime_paid_upgrade)
             if (SubTiers.Count > 0)
             {
-                var noticeType = (eventVariables.TryGetValue("NoticeType", out var nt) ? nt : string.Empty).ToLowerInvariant();
+                var noticeType = eventNoticeType.ToLowerInvariant();
                 var subTierKey = noticeType switch
                 {
                     "sub" => "Sub.SubTier",
@@ -516,7 +522,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
             }
 
             // Check cumulative months range (for resub)
-            if (MinCumulativeMonths.HasValue || MaxCumulativeMonths.HasValue)
+            if ((MinCumulativeMonths.HasValue || MaxCumulativeMonths.HasValue) &&
+                eventNoticeType.Equals("resub", StringComparison.OrdinalIgnoreCase))
             {
                 if (!eventVariables.TryGetValue("Resub.CumulativeMonths", out var monthsStr) ||
                     !int.TryParse(monthsStr, out var months))
@@ -532,7 +539,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
             }
 
             // Check community gift count range (for community_sub_gift)
-            if (MinCommunityGiftCount.HasValue || MaxCommunityGiftCount.HasValue)
+            if ((MinCommunityGiftCount.HasValue || MaxCommunityGiftCount.HasValue) &&
+                eventNoticeType.Equals("community_sub_gift", StringComparison.OrdinalIgnoreCase))
             {
                 if (!eventVariables.TryGetValue("CommunitySubGift.Total", out var totalStr) ||
                     !int.TryParse(totalStr, out var total))
@@ -548,7 +556,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
             }
 
             // Check charity donation amount range (for charity_donation, amount in minor units)
-            if (MinCharityAmount.HasValue || MaxCharityAmount.HasValue)
+            if ((MinCharityAmount.HasValue || MaxCharityAmount.HasValue) &&
+                eventNoticeType.Equals("charity_donation", StringComparison.OrdinalIgnoreCase))
             {
                 if (!eventVariables.TryGetValue("CharityDonation.AmountValue", out var amountStr) ||
                     !int.TryParse(amountStr, out var amount))
@@ -564,7 +573,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
             }
 
             // Check bits badge tier range (for bits_badge_tier)
-            if (MinBitsBadgeTier.HasValue || MaxBitsBadgeTier.HasValue)
+            if ((MinBitsBadgeTier.HasValue || MaxBitsBadgeTier.HasValue) &&
+                eventNoticeType.Equals("bits_badge_tier", StringComparison.OrdinalIgnoreCase))
             {
                 if (!eventVariables.TryGetValue("BitsBadgeTier.Tier", out var tierStr) ||
                     !int.TryParse(tierStr, out var tier))
@@ -580,7 +590,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
             }
 
             // Check announcement color filter (for announcement)
-            if (AnnouncementColors.Count > 0)
+            if (AnnouncementColors.Count > 0 &&
+                eventNoticeType.Equals("announcement", StringComparison.OrdinalIgnoreCase))
             {
                 if (!eventVariables.TryGetValue("Announcement.Color", out var color) ||
                     string.IsNullOrEmpty(color) ||

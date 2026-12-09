@@ -95,11 +95,11 @@ public class ActionVariableResolver(
 
         // 7. Math Helper
         variables.SetVariable(
-            "$math",
-            "Evaluate arithmetic expressions: $math(expression), e.g. $math(%points% + 10)",
+            "$math()$",
+            "Evaluate arithmetic expressions: $math(expression)$, e.g. $math(%points% + 10)$",
             "System Helper",
             "Special",
-            "$math(2 + 2)");
+            "$math(2 + 2)$");
 
         return variables.Values
             .OrderBy(v => GetCategoryOrder(v.Category))

@@ -273,6 +273,14 @@ body,
   opacity: 0.55;
 }
 
+.ptb-hover-row {
+  transition: background-color 120ms ease;
+}
+
+.ptb-hover-row:hover {
+  background-color: var(--ptb-table-hover, rgba(255, 255, 255, 0.06));
+}
+
 .ptb-drag-item[data-drag-over='true'] {
   border-color: var(--ptb-primary, #776be7) !important;
   box-shadow: 0 0 0 1px var(--ptb-primary, #776be7);

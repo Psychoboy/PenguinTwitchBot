@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Actions.Recipes;
 using PenguinTwitchBot.Bot.Actions.SubActions;
+using PenguinTwitchBot.Bot.Ai;
 using PenguinTwitchBot.Bot.Commands;
 using PenguinTwitchBot.Bot.Commands.Misc;
 using PenguinTwitchBot.Bot.Core.Points;
@@ -37,7 +38,9 @@ public sealed record ActionSubActionDto(
     string SubActionType,
     string Text,
     bool Enabled,
-    Dictionary<string, object?>? Properties = null);
+    Dictionary<string, object?>? Properties = null,
+    IReadOnlyList<ActionSubActionDto>? TrueSubActions = null,
+    IReadOnlyList<ActionSubActionDto>? FalseSubActions = null);
 
 public sealed record ActionDetailDto(
     Guid Id,
@@ -52,7 +55,7 @@ public sealed record ActionDetailDto(
     IReadOnlyList<ActionSubActionDto> SubActions,
     IReadOnlyList<ActionSubActionDto> CatchSubActions);
 
-public sealed record ActionRefOptionDto(Guid Id, string Name);
+public sealed record ActionRefOptionDto(Guid Id, string Name, string? CanonicalName = null);
 
 public sealed record ActionsWorkspaceBootstrapDto(
     IReadOnlyList<ActionDetailDto> Actions,
@@ -73,7 +76,9 @@ public sealed record SaveSubActionRequest(
     string SubActionType,
     string Text,
     bool Enabled,
-    Dictionary<string, JsonElement>? Properties = null);
+    Dictionary<string, JsonElement>? Properties = null,
+    List<SaveSubActionRequest>? TrueSubActions = null,
+    List<SaveSubActionRequest>? FalseSubActions = null);
 
 public sealed record SaveActionRequest(
     string Name,
@@ -84,7 +89,8 @@ public sealed record SaveActionRequest(
     bool OnlineOnly,
     string QueueName,
     List<SaveSubActionRequest>? SubActions = null,
-    List<SaveSubActionRequest>? CatchSubActions = null);
+    List<SaveSubActionRequest>? CatchSubActions = null,
+    List<SaveTriggerRequest>? Triggers = null);
 
 public sealed record SaveTriggerRequest(
     string Name,
@@ -128,7 +134,21 @@ public sealed record SubActionUIFieldDto(
 public sealed record SubActionSchemaResponse(
     string SubActionType,
     IReadOnlyList<SubActionUIFieldDto> Fields,
-    Dictionary<string, object?> Values);
+    Dictionary<string, object?> Values,
+    string? ValidationError = null,
+    string? DisplayName = null,
+    string? Description = null);
+
+public sealed record ActionMediaAssetsResponse(
+    IReadOnlyList<string> AudioFiles,
+    Dictionary<string, string> AudioFilePreviewUrls,
+    IReadOnlyList<string> AlertMediaFiles,
+    Dictionary<string, string> CompanionAudioMap,
+    Dictionary<string, string> CompanionAudioPreviewUrls);
+
+public sealed record UploadedMediaFileResponse(
+    string FileName,
+    string? PreviewUrl = null);
 
 public sealed record ActionRecipeParameterDto(
     string Key,
@@ -215,7 +235,7 @@ public sealed class ActionsAdminController(
             Enum.GetNames<TriggerTypes>(),
             Enum.GetNames<SubActionTypes>().Where(n => n != nameof(SubActionTypes.None)).ToList(),
             actionCmds.OrderBy(c => c.CommandName).Select(c => new ActionRefOptionDto(c.Id, $"!{c.CommandName}")).ToList(),
-            defaultCmds.OrderBy(c => c.CustomCommandName).Select(c => new ActionRefOptionDto(c.Id, $"!{c.CustomCommandName}")).ToList(),
+            defaultCmds.OrderBy(c => c.CustomCommandName).Select(c => new ActionRefOptionDto(c.Id, $"!{c.CustomCommandName}", c.CommandName)).ToList(),
             keywords.OrderBy(k => k.CommandName).Select(k => new ActionRefOptionDto(k.Id, k.CommandName)).ToList(),
             timers.OrderBy(t => t.Name).Select(t => new ActionRefOptionDto(t.Id, t.Name)).ToList(),
             pointTypes.OrderBy(p => p.Name).Select(p => new ActionRefOptionDto(p.Id, p.Name)).ToList(),
@@ -241,6 +261,33 @@ public sealed class ActionsAdminController(
             return Problem(title: "Name required", detail: "Action name is required.", statusCode: StatusCodes.Status400BadRequest);
         }
 
+        var triggerList = new List<TriggerType>();
+        var incomingTriggers = request.Triggers ?? [];
+        for (var i = 0; i < incomingTriggers.Count; i++)
+        {
+            var t = incomingTriggers[i];
+            if (!Enum.TryParse<TriggerTypes>(t.Type, true, out var triggerType))
+            {
+                return Problem(
+                    title: "Invalid trigger type",
+                    detail: $"Trigger #{i + 1} ('{t.Name}') has unknown trigger type '{t.Type}'.",
+                    statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            triggerList.Add(new TriggerType
+            {
+                Id = Guid.Empty,
+                Name = string.IsNullOrWhiteSpace(t.Name) ? triggerType.ToString() : t.Name.Trim(),
+                Type = triggerType,
+                Configuration = t.Configuration ?? string.Empty,
+                Enabled = t.Enabled,
+                TimerGroupId = t.TimerGroupId,
+                CommandId = t.CommandId,
+                DefaultCommandId = t.DefaultCommandId,
+                KeywordId = t.KeywordId,
+            });
+        }
+
         var action = new ActionType
         {
             Name = request.Name.Trim(),
@@ -252,6 +299,7 @@ public sealed class ActionsAdminController(
             QueueName = string.IsNullOrWhiteSpace(request.QueueName) ? "default" : request.QueueName.Trim(),
             SubActions = MapIncomingSubActions(request.SubActions),
             CatchSubActions = MapIncomingSubActions(request.CatchSubActions),
+            Triggers = triggerList,
         };
 
         var created = await actionService.CreateActionAsync(action);
@@ -445,9 +493,36 @@ public sealed class ActionsAdminController(
             return Problem(title: "Invalid sub-action type", detail: $"Unknown sub-action type '{request.SubActionType}'.", statusCode: StatusCodes.Status400BadRequest);
         }
 
-        var instance = CreateConcreteSubAction(subType, 0, string.Empty, true, properties: ConvertJsonElementDictionary(request.Values));
+        var instance = CreateConcreteSubAction(
+            subType,
+            0,
+            string.Empty,
+            true,
+            properties: ConvertJsonElementDictionary(request.Values),
+            overrideEnabledFromOuter: false);
+        instance = MinigameSubActionMigrationHelper.UpgradeLegacySubAction(instance);
+        var effectiveType = instance.SubActionTypes;
+
+        if (instance is OpenAiType)
+        {
+            var openAiModelService = HttpContext?.RequestServices.GetService<IOpenAiModelService>();
+            if (openAiModelService != null && (openAiModelService.CachedModels == null || openAiModelService.CachedModels.Count == 0))
+            {
+                try
+                {
+                    await openAiModelService.GetAvailableTextModelsAsync();
+                }
+                catch
+                {
+                    // Fall back to default model options when OpenAI model lookup fails
+                }
+            }
+        }
+
         var fields = await SubActionUIFieldEnhancer.GetEnhancedFieldsAsync(instance, HttpContext?.RequestServices);
         var values = instance is ISubActionUIProvider provider ? provider.GetValues() : new Dictionary<string, object?>();
+        var validationError = instance is ISubActionUIProvider validator ? validator.Validate(values) : null;
+        var metadata = SubActionRegistry.GetMetadata(effectiveType);
 
         var fieldDtos = fields.Select(f => new SubActionUIFieldDto(
             f.PropertyName,
@@ -469,7 +544,98 @@ public sealed class ActionsAdminController(
             f.Severity,
             f.DependsOn)).ToList();
 
-        return Ok(new SubActionSchemaResponse(subType.ToString(), fieldDtos, values));
+        return Ok(new SubActionSchemaResponse(
+            effectiveType.ToString(),
+            fieldDtos,
+            values,
+            string.IsNullOrWhiteSpace(validationError) ? null : validationError,
+            metadata?.DisplayName ?? effectiveType.ToString(),
+            metadata?.Description));
+    }
+
+    [HttpGet("media-assets")]
+    [ProducesResponseType(typeof(ActionMediaAssetsResponse), StatusCodes.Status200OK)]
+    public ActionResult<ActionMediaAssetsResponse> GetMediaAssets()
+    {
+        var audioFiles = mediaUploadService.GetAudioFiles();
+        var audioPreviewUrls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in audioFiles)
+        {
+            var url = mediaUploadService.ResolveAudioUrl(file);
+            if (!string.IsNullOrEmpty(url))
+            {
+                audioPreviewUrls[file] = url;
+            }
+        }
+
+        var alertMediaFiles = mediaUploadService.GetAlertMediaFiles();
+        var companionAudioMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var companionAudioPreviewUrls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var media in alertMediaFiles)
+        {
+            var companion = mediaUploadService.GetCompanionAudioFileName(media);
+            if (!string.IsNullOrEmpty(companion))
+            {
+                companionAudioMap[media] = companion;
+                var url = mediaUploadService.ResolveAlertSoundUrl(companion);
+                if (!string.IsNullOrEmpty(url))
+                {
+                    companionAudioPreviewUrls[companion] = url;
+                }
+            }
+        }
+
+        return Ok(new ActionMediaAssetsResponse(
+            audioFiles,
+            audioPreviewUrls,
+            alertMediaFiles,
+            companionAudioMap,
+            companionAudioPreviewUrls));
+    }
+
+    [HttpPost("alert-media/upload")]
+    [RequestSizeLimit(55 * 1024 * 1024)]
+    [ProducesResponseType(typeof(UploadedMediaFileResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<UploadedMediaFileResponse>> UploadAlertMedia(IFormFile? file)
+    {
+        if (file == null || file.Length == 0)
+        {
+            return Problem(title: "No file uploaded", detail: "Please choose an image or video file to upload.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        await using var stream = file.OpenReadStream();
+        var result = await mediaUploadService.UploadAlertMediaAsync(stream, file.FileName);
+        if (!result.Success || string.IsNullOrWhiteSpace(result.FileName))
+        {
+            return Problem(title: "Upload failed", detail: result.ErrorMessage ?? "Failed to upload media file.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        return Ok(new UploadedMediaFileResponse(result.FileName));
+    }
+
+    [HttpPost("alert-media/upload-companion")]
+    [RequestSizeLimit(30 * 1024 * 1024)]
+    [ProducesResponseType(typeof(UploadedMediaFileResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<UploadedMediaFileResponse>> UploadAlertCompanionAudio([FromForm] string? mediaFileName, IFormFile? file)
+    {
+        if (string.IsNullOrWhiteSpace(mediaFileName))
+        {
+            return Problem(title: "Media file required", detail: "Select or upload an image/video file first.", statusCode: StatusCodes.Status400BadRequest);
+        }
+        if (file == null || file.Length == 0)
+        {
+            return Problem(title: "No file uploaded", detail: "Please choose an audio file to upload.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        await using var stream = file.OpenReadStream();
+        var result = await mediaUploadService.UploadAlertCompanionAudioAsync(stream, mediaFileName, file.FileName);
+        if (!result.Success || string.IsNullOrWhiteSpace(result.FileName))
+        {
+            return Problem(title: "Upload failed", detail: result.ErrorMessage ?? "Failed to upload companion audio.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var previewUrl = mediaUploadService.ResolveAlertSoundUrl(result.FileName);
+        return Ok(new UploadedMediaFileResponse(result.FileName, previewUrl));
     }
 
     [HttpGet("recipes")]
@@ -673,22 +839,8 @@ public sealed class ActionsAdminController(
                 ConcurrentAction = dto.ConcurrentAction,
                 OnlineOnly = dto.OnlineOnly,
                 QueueName = string.IsNullOrWhiteSpace(dto.QueueName) ? "default" : dto.QueueName.Trim(),
-                SubActions = (dto.SubActions ?? []).OrderBy(s => s.Index)
-                    .Select((s, idx) => CreateConcreteSubAction(
-                        Enum.TryParse<SubActionTypes>(s.SubActionType, true, out var st) ? st : SubActionTypes.SendMessage,
-                        idx,
-                        s.Text ?? string.Empty,
-                        s.Enabled,
-                        properties: ConvertObjectDictionary(s.Properties)))
-                    .ToList(),
-                CatchSubActions = (dto.CatchSubActions ?? []).OrderBy(s => s.Index)
-                    .Select((s, idx) => CreateConcreteSubAction(
-                        Enum.TryParse<SubActionTypes>(s.SubActionType, true, out var st) ? st : SubActionTypes.SendMessage,
-                        idx,
-                        s.Text ?? string.Empty,
-                        s.Enabled,
-                        properties: ConvertObjectDictionary(s.Properties)))
-                    .ToList(),
+                SubActions = MapImportedSubActionDtos(dto.SubActions),
+                CatchSubActions = MapImportedSubActionDtos(dto.CatchSubActions),
             });
 
             foreach (var tr in dto.Triggers ?? [])
@@ -713,7 +865,7 @@ public sealed class ActionsAdminController(
         return Ok(new ImportActionsResponse(count));
     }
 
-    private static List<SubActionType> MapIncomingSubActions(
+    internal static List<SubActionType> MapIncomingSubActions(
         List<SaveSubActionRequest>? incoming,
         List<SubActionType>? existingList = null)
     {
@@ -746,15 +898,64 @@ public sealed class ActionsAdminController(
                 }
             }
 
-            return CreateConcreteSubAction(targetType, idx, s.Text ?? string.Empty, s.Enabled, s.Id, baseValues);
+            var instance = CreateConcreteSubAction(targetType, idx, s.Text ?? string.Empty, s.Enabled, s.Id, baseValues);
+            if (instance is LogicIfElseType ifElse)
+            {
+                var existingIfElse = existing as LogicIfElseType;
+                if (s.TrueSubActions != null)
+                {
+                    ifElse.TrueSubActions = MapIncomingSubActions(s.TrueSubActions, existingIfElse?.TrueSubActions);
+                }
+                else if (existingIfElse != null)
+                {
+                    ifElse.TrueSubActions = existingIfElse.TrueSubActions.Select((child, ci) => CloneConcreteSubAction(child, ci)).ToList();
+                }
+
+                if (s.FalseSubActions != null)
+                {
+                    ifElse.FalseSubActions = MapIncomingSubActions(s.FalseSubActions, existingIfElse?.FalseSubActions);
+                }
+                else if (existingIfElse != null)
+                {
+                    ifElse.FalseSubActions = existingIfElse.FalseSubActions.Select((child, ci) => CloneConcreteSubAction(child, ci)).ToList();
+                }
+            }
+            return instance;
         }).ToList();
     }
 
     private static SubActionType CloneConcreteSubAction(SubActionType source, int index)
     {
         var values = source is ISubActionUIProvider provider ? provider.GetValues() : null;
-        return CreateConcreteSubAction(source.SubActionTypes, index, source.Text, source.Enabled, id: null, properties: values);
+        var clone = CreateConcreteSubAction(source.SubActionTypes, index, source.Text, source.Enabled, id: null, properties: values);
+        if (source is LogicIfElseType srcIfElse && clone is LogicIfElseType cloneIfElse)
+        {
+            cloneIfElse.TrueSubActions = (srcIfElse.TrueSubActions ?? []).Select((c, ci) => CloneConcreteSubAction(c, ci)).ToList();
+            cloneIfElse.FalseSubActions = (srcIfElse.FalseSubActions ?? []).Select((c, ci) => CloneConcreteSubAction(c, ci)).ToList();
+        }
+        return clone;
     }
+
+    private static List<SubActionType> MapImportedSubActionDtos(IReadOnlyList<ActionSubActionDto>? dtos) =>
+        (dtos ?? [])
+            .OrderBy(s => s.Index)
+            .Select((s, idx) =>
+            {
+                var st = Enum.TryParse<SubActionTypes>(s.SubActionType, true, out var parsed) ? parsed : SubActionTypes.SendMessage;
+                var instance = CreateConcreteSubAction(
+                    st,
+                    idx,
+                    s.Text ?? string.Empty,
+                    s.Enabled,
+                    properties: ConvertObjectDictionary(s.Properties));
+                if (instance is LogicIfElseType ifElse)
+                {
+                    ifElse.TrueSubActions = MapImportedSubActionDtos(s.TrueSubActions);
+                    ifElse.FalseSubActions = MapImportedSubActionDtos(s.FalseSubActions);
+                }
+                return instance;
+            })
+            .ToList();
 
     private static SubActionType CreateConcreteSubAction(
         SubActionTypes type,
@@ -762,7 +963,8 @@ public sealed class ActionsAdminController(
         string text,
         bool enabled,
         Guid? id = null,
-        Dictionary<string, object?>? properties = null)
+        Dictionary<string, object?>? properties = null,
+        bool overrideEnabledFromOuter = true)
     {
         var clrType = SubActionRegistry.GetSubActionType(type) ?? typeof(SendMessageType);
         var instance = (SubActionType)Activator.CreateInstance(clrType)!;
@@ -771,15 +973,23 @@ public sealed class ActionsAdminController(
             instance.Id = id.Value;
         }
 
-        if (properties != null && instance is ISubActionUIProvider uiProvider)
-        {
-            uiProvider.SetValues(properties);
-        }
-
         instance.Index = index;
         instance.SubActionTypes = type;
         instance.Text = text;
         instance.Enabled = enabled;
+
+        if (properties != null && instance is ISubActionUIProvider uiProvider)
+        {
+            var coerced = CoercePropertiesForInstance(instance, properties);
+            uiProvider.SetValues(coerced);
+        }
+
+        instance.Index = index;
+        instance.SubActionTypes = type;
+        if (overrideEnabledFromOuter)
+        {
+            instance.Enabled = enabled;
+        }
 
         if (instance is PlaySoundType playSound && string.IsNullOrWhiteSpace(playSound.File) && !string.IsNullOrWhiteSpace(text))
         {
@@ -787,6 +997,77 @@ public sealed class ActionsAdminController(
         }
 
         return instance;
+    }
+
+    private static Dictionary<string, object?> CoercePropertiesForInstance(
+        SubActionType instance,
+        Dictionary<string, object?> properties)
+    {
+        var clrType = instance.GetType();
+        var result = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (key, rawVal) in properties)
+        {
+            var prop = clrType.GetProperty(key, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase);
+            var targetKey = prop?.Name ?? key;
+            if (rawVal == null || prop == null)
+            {
+                result[targetKey] = rawVal;
+                continue;
+            }
+
+            var targetType = Nullable.GetUnderlyingType(prop.PropertyType) ?? prop.PropertyType;
+            result[targetKey] = CoerceValueToType(rawVal, targetType);
+        }
+
+        return result;
+    }
+
+    private static object? CoerceValueToType(object rawVal, Type targetType)
+    {
+        if (targetType.IsInstanceOfType(rawVal))
+            return rawVal;
+
+        try
+        {
+            if (targetType == typeof(float))
+            {
+                if (rawVal is int or long or double or decimal)
+                    return Convert.ToSingle(rawVal);
+                if (rawVal is string s && float.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var f))
+                    return f;
+            }
+            else if (targetType == typeof(double))
+            {
+                if (rawVal is int or long or float or decimal)
+                    return Convert.ToDouble(rawVal);
+                if (rawVal is string s && double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d))
+                    return d;
+            }
+            else if (targetType == typeof(int))
+            {
+                if (rawVal is long or float or double or decimal)
+                    return Convert.ToInt32(rawVal);
+                if (rawVal is string s && int.TryParse(s, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var i))
+                    return i;
+            }
+            else if (targetType == typeof(bool))
+            {
+                if (rawVal is string s && bool.TryParse(s, out var b))
+                    return b;
+            }
+            else if (targetType == typeof(Guid))
+            {
+                if (rawVal is string s && Guid.TryParse(s, out var g))
+                    return g;
+            }
+        }
+        catch
+        {
+            // Leave raw value for provider's own SetValues / Validate to handle
+        }
+
+        return rawVal;
     }
 
     private static Dictionary<string, object?>? ConvertJsonElementDictionary(Dictionary<string, JsonElement>? raw)
@@ -825,7 +1106,14 @@ public sealed class ActionsAdminController(
     {
         var props = s is ISubActionUIProvider uiProvider ? uiProvider.GetValues() : null;
         var displayText = string.IsNullOrEmpty(s.Text) && s is PlaySoundType ps ? ps.File : s.Text;
-        return new ActionSubActionDto(s.Id, s.Index, s.SubActionTypes.ToString(), displayText, s.Enabled, props);
+        IReadOnlyList<ActionSubActionDto>? trueSubs = null;
+        IReadOnlyList<ActionSubActionDto>? falseSubs = null;
+        if (s is LogicIfElseType ifElse)
+        {
+            trueSubs = (ifElse.TrueSubActions ?? []).OrderBy(c => c.Index).Select(MapSubAction).ToList();
+            falseSubs = (ifElse.FalseSubActions ?? []).OrderBy(c => c.Index).Select(MapSubAction).ToList();
+        }
+        return new ActionSubActionDto(s.Id, s.Index, s.SubActionTypes.ToString(), displayText, s.Enabled, props, trueSubs, falseSubs);
     }
 
     private static ActionTriggerDto MapTrigger(TriggerType t) =>
