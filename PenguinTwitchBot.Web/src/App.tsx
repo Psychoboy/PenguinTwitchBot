@@ -117,6 +117,9 @@ const ActionHistoryPage = lazy(() =>
 const ManageActionsPage = lazy(() =>
   import('./pages/admin/actions/manage/ManageActionsPage').then((m) => ({ default: m.ManageActionsPage }))
 );
+const MediaManagerPage = lazy(() =>
+  import('./pages/admin/tools/MediaManagerPage').then((m) => ({ default: m.MediaManagerPage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -199,6 +202,7 @@ export function App() {
                   <Route path="/actions/queues" element={<QueuesPage />} />
                   <Route path="/actions/history" element={<ActionHistoryPage />} />
                   <Route path="/actions/manage" element={<ManageActionsPage />} />
+                  <Route path="/tools/media" element={<MediaManagerPage />} />
                   <Route path="*" element={<Navigate to="/commands" replace />} />
                 </Route>
               </Routes>

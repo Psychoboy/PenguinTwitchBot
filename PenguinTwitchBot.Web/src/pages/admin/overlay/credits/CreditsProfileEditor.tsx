@@ -20,6 +20,7 @@ import { ArrowDown, ArrowUp, Copy, GripVertical, Pencil, Plus, Trash2 } from 'lu
 import { useState } from 'react';
 import type { CreditSessionDto } from '../../../../api/overlayApi';
 import { reorderList, useDragReorder } from '../../../../hooks/useDragReorder';
+import { MediaUrlPicker } from '../../../../components/MediaUrlPicker';
 import { CreditsSectionEditorModal } from './CreditsSectionEditorModal';
 import type { CreditsProfileConfig, CreditsSectionConfig } from './creditsTypes';
 
@@ -229,7 +230,12 @@ export function CreditsProfileEditor({
               <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
                 <TextInput size="xs" label="Title" value={config.header.title} onChange={(e) => onChange({ ...config, header: { ...config.header, title: e.currentTarget.value } })} />
                 <TextInput size="xs" label="Subtitle" value={config.header.subtitle} onChange={(e) => onChange({ ...config, header: { ...config.header, subtitle: e.currentTarget.value } })} />
-                <TextInput size="xs" label="Header Image URL" value={config.header.imageUrl ?? ''} onChange={(e) => onChange({ ...config, header: { ...config.header, imageUrl: e.currentTarget.value || null } })} />
+                <MediaUrlPicker
+                  label="Header Image URL"
+                  kind="image"
+                  value={config.header.imageUrl ?? ''}
+                  onChange={(v) => onChange({ ...config, header: { ...config.header, imageUrl: v || null } })}
+                />
                 <NumberInput size="xs" label="Image Max Height (px)" min={24} max={600} allowDecimal={false} value={config.header.imageMaxHeightPx} onChange={(v) => onChange({ ...config, header: { ...config.header, imageMaxHeightPx: typeof v === 'number' ? v : 160 } })} />
                 <NumberInput size="xs" label="Intro Delay (sec)" min={0} max={30} step={0.5} value={config.header.introDelaySeconds} onChange={(v) => onChange({ ...config, header: { ...config.header, introDelaySeconds: typeof v === 'number' ? v : 0.5 } })} />
               </SimpleGrid>
@@ -256,7 +262,12 @@ export function CreditsProfileEditor({
               <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
                 <TextInput size="xs" label="Footer Title" value={config.footer.title} onChange={(e) => onChange({ ...config, footer: { ...config.footer, title: e.currentTarget.value } })} />
                 <NumberInput size="xs" label="Hold Duration (sec)" min={0} max={60} step={0.5} value={config.footer.holdSeconds} onChange={(v) => onChange({ ...config, footer: { ...config.footer, holdSeconds: typeof v === 'number' ? v : 4 } })} />
-                <TextInput size="xs" label="Footer Image URL" value={config.footer.imageUrl ?? ''} onChange={(e) => onChange({ ...config, footer: { ...config.footer, imageUrl: e.currentTarget.value || null } })} />
+                <MediaUrlPicker
+                  label="Footer Image URL"
+                  kind="image"
+                  value={config.footer.imageUrl ?? ''}
+                  onChange={(v) => onChange({ ...config, footer: { ...config.footer, imageUrl: v || null } })}
+                />
                 <NumberInput size="xs" label="Image Max Height (px)" min={24} max={600} allowDecimal={false} value={config.footer.imageMaxHeightPx} onChange={(v) => onChange({ ...config, footer: { ...config.footer, imageMaxHeightPx: typeof v === 'number' ? v : 140 } })} />
               </SimpleGrid>
               <Textarea
@@ -456,7 +467,21 @@ export function CreditsProfileEditor({
                   value={config.media.backgroundTypeOverride}
                   onChange={(v) => v && onChange({ ...config, media: { ...config.media, backgroundTypeOverride: v } })}
                 />
-                <TextInput size="xs" label="Background Audio URL" value={config.media.backgroundAudioUrl ?? ''} onChange={(e) => onChange({ ...config, media: { ...config.media, backgroundAudioUrl: e.currentTarget.value || null } })} />
+                {config.media.backgroundTypeOverride === 'Image' && (
+                  <MediaUrlPicker
+                    label="Background Image Override"
+                    kind="image"
+                    value={config.media.backgroundImageUrlOverride ?? ''}
+                    onChange={(v) => onChange({ ...config, media: { ...config.media, backgroundImageUrlOverride: v || null } })}
+                  />
+                )}
+                <MediaUrlPicker
+                  label="Background Audio URL"
+                  kind="audio"
+                  showPreview={false}
+                  value={config.media.backgroundAudioUrl ?? ''}
+                  onChange={(v) => onChange({ ...config, media: { ...config.media, backgroundAudioUrl: v || null } })}
+                />
                 <NumberInput size="xs" label="Audio Volume (0-1)" min={0} max={1} step={0.05} value={config.media.audioVolume} onChange={(v) => onChange({ ...config, media: { ...config.media, audioVolume: typeof v === 'number' ? v : 0.5 } })} />
                 <Switch size="xs" label="Loop Audio" mt="md" checked={config.media.audioLoop} onChange={(e) => onChange({ ...config, media: { ...config.media, audioLoop: e.currentTarget.checked } })} />
               </SimpleGrid>

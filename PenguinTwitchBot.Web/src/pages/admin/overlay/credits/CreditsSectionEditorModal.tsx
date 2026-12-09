@@ -18,6 +18,7 @@ import {
 } from '@mantine/core';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { MediaUrlPicker } from '../../../../components/MediaUrlPicker';
 import { CREDIT_SECTION_SOURCES, type CreditsSectionConfig } from './creditsTypes';
 
 interface CreditsSectionEditorModalProps {
@@ -94,7 +95,12 @@ export function CreditsSectionEditorModal({
             <TextInput label="Section Header Title" required value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.currentTarget.value })} />
             <TextInput label="Section Subtitle (optional)" value={edit.subtitle ?? ''} onChange={(e) => setEdit({ ...edit, subtitle: e.currentTarget.value || null })} />
           </SimpleGrid>
-          <TextInput label="Header Image URL (optional)" value={edit.headerImageUrl ?? ''} onChange={(e) => setEdit({ ...edit, headerImageUrl: e.currentTarget.value || null })} />
+          <MediaUrlPicker
+            label="Header Image URL (optional)"
+            kind="image"
+            value={edit.headerImageUrl ?? ''}
+            onChange={(v) => setEdit({ ...edit, headerImageUrl: v || null })}
+          />
 
           <Paper withBorder p="sm">
             <Group justify="space-between" mb="xs">

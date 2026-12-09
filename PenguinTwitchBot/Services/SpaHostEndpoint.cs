@@ -65,7 +65,8 @@ public static class SpaHostEndpoint
         "/actions/globalvariables",
         "/actions/queues",
         "/actions/history",
-        "/actions/manage"
+        "/actions/manage",
+        "/tools/media"
     ];
 
     public static readonly string[] SpaRoutePrefixes =

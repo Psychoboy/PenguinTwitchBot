@@ -167,9 +167,16 @@ export function previewMarkdown(
   });
 }
 
-export function fetchMediaFiles(kind?: 'image' | 'video' | 'audio', signal?: AbortSignal): Promise<MediaFileDto[]> {
+export function fetchMediaFiles(
+  kind?: 'image' | 'video' | 'audio' | 'image-video',
+  signal?: AbortSignal,
+): Promise<MediaFileDto[]> {
   const qs = kind ? `?kind=${encodeURIComponent(kind)}` : '';
   return apiFetch<MediaFileDto[]>(`/api/v1/media${qs}`, { signal });
+}
+
+export function fetchMediaEmotes(signal?: AbortSignal): Promise<Record<string, string>> {
+  return apiFetch<Record<string, string>>('/api/v1/media/emotes', { signal });
 }
 
 export function uploadMediaFile(file: File): Promise<MediaUploadResponseDto> {

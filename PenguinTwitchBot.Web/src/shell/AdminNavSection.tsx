@@ -312,7 +312,14 @@ export function AdminNavSection({
             </NavLink>
           )}
 
-          <NavLink component="button" type="button" label="Configuration" leftSection={<Settings size={16} />} className="ptb-nav-link">
+          <NavLink
+            component="button"
+            type="button"
+            label="Configuration"
+            leftSection={<Settings size={16} />}
+            defaultOpened={location.pathname === '/tools/media'}
+            className="ptb-nav-link"
+          >
             <NavLink component="a" href="/settings/bot-auth" label="Bot Authentication" className="ptb-nav-link" />
             <NavLink component="a" href="/settings/app" label="Bot Settings" className="ptb-nav-link" />
             {isStreamer && (
@@ -324,7 +331,7 @@ export function AdminNavSection({
             {isFeatureEnabled('TTS', true) && (
               <NavLink component="a" href="/voices" label="Voices" className="ptb-nav-link" />
             )}
-            <NavLink component="a" href="/tools/media" label="Media Library" className="ptb-nav-link" />
+            <NavLink component={Link} to="/tools/media" label="Media Library" active={location.pathname === '/tools/media'} className="ptb-nav-link" />
             <NavLink component="a" href="/tools/followers" label="Follower Sync" className="ptb-nav-link" />
             <NavLink component="a" href="/settings/updates" label="Updates & Logs" className="ptb-nav-link" />
             <NavLink component="a" href="/backups" label="Backups" className="ptb-nav-link" />

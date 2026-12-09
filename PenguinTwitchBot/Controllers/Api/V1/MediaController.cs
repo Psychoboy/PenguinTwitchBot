@@ -36,6 +36,7 @@ public sealed class MediaController(MediaUploadService mediaUploadService) : Con
             "image" => files.Where(f => f.IsImage),
             "video" => files.Where(f => f.IsVideo),
             "audio" => files.Where(f => f.IsAudio),
+            "image-video" => files.Where(f => f.IsImage || f.IsVideo),
             _ => files
         };
 
@@ -92,5 +93,26 @@ public sealed class MediaController(MediaUploadService mediaUploadService) : Con
         }
 
         return NoContent();
+    }
+
+    [HttpGet("emotes")]
+    [ProducesResponseType(typeof(Dictionary<string, string>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<Dictionary<string, string>>> GetEmotes()
+    {
+        var emoteService = HttpContext?.RequestServices.GetService<IEmoteService>();
+        if (emoteService == null)
+        {
+            return Ok(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+        }
+
+        try
+        {
+            var emotes = await emoteService.GetEmotesAsync();
+            return Ok(emotes ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+        }
+        catch
+        {
+            return Ok(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+        }
     }
 }

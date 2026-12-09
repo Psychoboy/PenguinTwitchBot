@@ -1,9 +1,11 @@
-import { Box, Loader, Paper, Stack, Tabs, Text, Textarea } from '@mantine/core';
-import { useMutation } from '@tanstack/react-query';
-import { Eye, PenLine } from 'lucide-react';
+import { Box, Button, Group, Loader, Paper, Stack, Tabs, Text, Textarea } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Eye, Images, PenLine } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { previewMarkdown } from '../api/liveToolsApi';
+import { previewMarkdown, uploadMediaFile } from '../api/liveToolsApi';
 import { MarkdownContent } from './MarkdownContent';
+import { MediaBrowserModal } from './MediaBrowserModal';
 
 interface MarkdownEditorProps {
   label: string;
@@ -26,8 +28,10 @@ export function MarkdownEditor({
   pointTypeId,
   pointsPerEntry,
 }: MarkdownEditorProps) {
+  const queryClient = useQueryClient();
   const [tab, setTab] = useState<string | null>('write');
   const [previewHtml, setPreviewHtml] = useState<string>('');
+  const [mediaOpen, setMediaOpen] = useState(false);
 
   const previewMutation = useMutation({
     mutationFn: (vars: {
@@ -44,6 +48,23 @@ export function MarkdownEditor({
     onSuccess: (res) => setPreviewHtml(res.html),
   });
 
+  const uploadMutation = useMutation({
+    mutationFn: (file: File) => uploadMediaFile(file),
+    onSuccess: (res) => {
+      const snippet = `![${res.baseName}](${res.relativeUrl})`;
+      onChange(value ? `${value}\n${snippet}` : snippet);
+      notifications.show({ message: `Uploaded and inserted '${res.fileName}'.`, color: 'ptbSuccess' });
+      void queryClient.invalidateQueries({ queryKey: ['media-files'] });
+    },
+    onError: (err) => {
+      notifications.show({
+        title: 'Upload Failed',
+        message: err instanceof Error ? err.message : 'Unable to upload dropped image.',
+        color: 'ptbError',
+      });
+    },
+  });
+
   const { mutate: runPreview } = previewMutation;
 
   useEffect(() => {
@@ -51,16 +72,31 @@ export function MarkdownEditor({
     runPreview({ markdown: value, safe, pointTypeId, pointsPerEntry });
   }, [tab, value, safe, pointTypeId, pointsPerEntry, runPreview]);
 
-  const handleTabChange = (next: string | null) => {
-    setTab(next);
+  const handleDrop = (e: React.DragEvent<HTMLTextAreaElement>) => {
+    const file = e.dataTransfer?.files?.[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    e.preventDefault();
+    uploadMutation.mutate(file);
   };
 
   return (
     <Stack gap={6}>
-      <Text size="sm" fw={500}>
-        {label}
-      </Text>
-      <Tabs value={tab} onChange={handleTabChange} variant="outline">
+      <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+        <Text size="sm" fw={500}>
+          {label}
+        </Text>
+        <Button
+          size="xs"
+          variant="subtle"
+          leftSection={<Images size={13} />}
+          loading={uploadMutation.isPending}
+          onClick={() => setMediaOpen(true)}
+        >
+          Insert Media
+        </Button>
+      </Group>
+
+      <Tabs value={tab} onChange={setTab} variant="outline">
         <Tabs.List>
           <Tabs.Tab value="write" leftSection={<PenLine size={13} />}>
             Write
@@ -74,10 +110,16 @@ export function MarkdownEditor({
           <Textarea
             value={value}
             onChange={(e) => onChange(e.currentTarget.value)}
+            onDrop={handleDrop}
+            onDragOver={(e) => {
+              if (e.dataTransfer?.types?.includes('Files')) {
+                e.preventDefault();
+              }
+            }}
             minRows={minRows}
             autosize
             maxRows={16}
-            description={helperText}
+            description={helperText ?? 'Supports Markdown. Drop an image here or click Insert Media.'}
             aria-label={label}
           />
         </Tabs.Panel>
@@ -102,6 +144,20 @@ export function MarkdownEditor({
           </Paper>
         </Tabs.Panel>
       </Tabs>
+
+      <MediaBrowserModal
+        opened={mediaOpen}
+        title="Insert Media"
+        selectionMode
+        imageVideoOnly
+        onSelect={(file) => {
+          const snippet = file.isImage
+            ? `![${file.baseName}](${file.relativeUrl})`
+            : `[${file.fileName}](${file.relativeUrl})`;
+          onChange(value ? `${value}\n${snippet}` : snippet);
+        }}
+        onClose={() => setMediaOpen(false)}
+      />
     </Stack>
   );
 }
