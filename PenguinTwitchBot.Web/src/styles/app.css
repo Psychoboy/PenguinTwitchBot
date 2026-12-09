@@ -65,16 +65,115 @@ body,
 .ptb-nav-link {
   color: var(--ptb-drawer-text, inherit) !important;
   border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .ptb-nav-link:hover {
-  background-color: var(--ptb-table-hover, rgba(255, 255, 255, 0.06)) !important;
+  background-color: var(--ptb-table-hover, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--ptb-text-primary, inherit) !important;
 }
 
 .ptb-nav-link[data-active='true'] {
   background-color: color-mix(in srgb, var(--ptb-primary, #776be7) 18%, transparent) !important;
   color: var(--ptb-primary, #776be7) !important;
   font-weight: 600;
+}
+
+/* Global pointer cursor & crisp hover feedback across all Mantine controls */
+.mantine-Button-root,
+.mantine-ActionIcon-root,
+.mantine-CloseButton-root,
+.mantine-Tabs-tab,
+.mantine-Accordion-control,
+.mantine-Menu-item,
+.mantine-Select-option,
+.mantine-Pagination-control,
+.mantine-Checkbox-input,
+.mantine-Checkbox-label,
+.mantine-Switch-track,
+.mantine-Switch-label,
+.mantine-SegmentedControl-label,
+.mantine-Burger-root,
+.mantine-Anchor-root,
+[role='button'] {
+  cursor: pointer;
+}
+
+.mantine-Button-root:disabled,
+.mantine-Button-root[data-disabled='true'],
+.mantine-ActionIcon-root:disabled,
+.mantine-ActionIcon-root[data-disabled='true'],
+.mantine-Checkbox-input:disabled,
+.mantine-Switch-input:disabled + .mantine-Switch-track,
+.mantine-Pagination-control[data-disabled='true'],
+.mantine-Tabs-tab:disabled {
+  cursor: not-allowed;
+}
+
+.mantine-Button-root:not(:disabled):not([data-disabled='true']) {
+  transition: filter 120ms ease, background-color 120ms ease, border-color 120ms ease, transform 80ms ease;
+}
+
+.mantine-Button-root:not(:disabled):not([data-disabled='true']):hover {
+  filter: brightness(1.12);
+}
+
+.mantine-Button-root:not(:disabled):not([data-disabled='true']):active {
+  transform: translateY(1px);
+}
+
+.mantine-ActionIcon-root:not(:disabled):not([data-disabled='true']) {
+  transition: background-color 120ms ease, filter 120ms ease, transform 100ms ease;
+}
+
+.mantine-ActionIcon-root:not(:disabled):not([data-disabled='true']):hover {
+  filter: brightness(1.12);
+  transform: scale(1.06);
+}
+
+.mantine-ActionIcon-root[data-variant='subtle']:not(:disabled):not([data-disabled='true']):hover,
+.mantine-ActionIcon-root[data-variant='transparent']:not(:disabled):not([data-disabled='true']):hover {
+  background-color: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.mantine-Tabs-tab {
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.mantine-Tabs-tab:not(:disabled):not([data-active='true']):hover {
+  background-color: var(--ptb-table-hover, rgba(255, 255, 255, 0.06)) !important;
+  color: var(--ptb-text-primary, inherit) !important;
+}
+
+.mantine-Accordion-control {
+  transition: background-color 120ms ease;
+}
+
+.mantine-Accordion-control:hover {
+  background-color: var(--ptb-table-hover, rgba(255, 255, 255, 0.06)) !important;
+}
+
+.mantine-Menu-item {
+  transition: background-color 120ms ease;
+}
+
+.mantine-Menu-item:hover:not(:disabled) {
+  background-color: var(--ptb-table-hover, rgba(255, 255, 255, 0.08)) !important;
+}
+
+.mantine-Checkbox-input:not(:disabled):hover,
+.mantine-Switch-track:hover {
+  border-color: var(--ptb-primary, #776be7) !important;
+}
+
+.mantine-Anchor-root {
+  transition: filter 120ms ease, opacity 120ms ease;
+}
+
+.mantine-Anchor-root:hover {
+  text-decoration: underline;
+  filter: brightness(1.15);
 }
 
 /* Theme-aware Mantine inputs, dropdowns, checkboxes, and pagination */

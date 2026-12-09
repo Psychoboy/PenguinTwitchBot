@@ -146,6 +146,7 @@ export function buildMantineTheme(theme: ThemeSummaryDto | null, isDarkMode: boo
   const palette = theme ? (isDarkMode ? theme.darkPalette : theme.lightPalette) : null;
 
   return createTheme({
+    cursorType: 'pointer',
     fontFamily: 'Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
     headings: {
       fontFamily: 'Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',

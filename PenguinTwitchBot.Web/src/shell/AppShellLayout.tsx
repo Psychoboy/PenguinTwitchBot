@@ -6,7 +6,6 @@ import {
   Avatar,
   Badge,
   Button,
-  Divider,
   Group,
   Menu,
   NavLink,
@@ -16,13 +15,11 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Check,
   CloudOff,
   Code2,
-  ExternalLink,
   Fish,
   Gamepad2,
   Gift,
@@ -36,7 +33,6 @@ import {
   Quote,
   Radio,
   Rocket,
-  Settings,
   Sun,
   Terminal,
   Trophy,
@@ -45,9 +41,10 @@ import {
 } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { fetchAppBootstrap } from '../api/client';
+import { useAppBootstrap } from '../hooks/useAppBootstrap';
 import { useSignalR } from '../realtime/SignalRProvider';
 import { usePtbTheme } from '../theme/ThemeProvider';
+import { AdminNavSection } from './AdminNavSection';
 import { AnnouncementBanners } from './AnnouncementBanners';
 
 export function AppShellLayout() {
@@ -57,13 +54,7 @@ export function AppShellLayout() {
   const { themes, activeThemeId, isDarkMode, selectTheme, toggleDarkMode } = usePtbTheme();
   const { status: signalRStatus, streamOnlineOverride, twitchServiceStatusOverride } = useSignalR();
 
-  const bootstrapQuery = useQuery({
-    queryKey: ['app-bootstrap'],
-    queryFn: ({ signal }) => fetchAppBootstrap(signal),
-    staleTime: 60 * 1000,
-  });
-
-  const bootstrap = bootstrapQuery.data;
+  const { bootstrap, user, isStreamer, isEditorOrStreamer, isModeratorOrStreamer } = useAppBootstrap();
 
   useEffect(() => {
     if (bootstrap?.sessionRevoked) {
@@ -74,11 +65,7 @@ export function AppShellLayout() {
   const appTitle = bootstrap?.applicationTitle ?? 'Penguin Twitch Bot';
   const streamOnline = streamOnlineOverride ?? bootstrap?.streamOnline ?? false;
   const twitchStatus = twitchServiceStatusOverride ?? bootstrap?.twitchServiceStatus ?? 'Connected';
-  const user = bootstrap?.user;
   const features = bootstrap?.features ?? {};
-  const isStreamer = user?.roles.some((r) => r.toLowerCase() === 'streamer') ?? false;
-  const isEditorOrStreamer =
-    isStreamer || (user?.roles.some((r) => r.toLowerCase() === 'editor') ?? false);
   const returnUrl = encodeURIComponent(`${location.pathname}${location.search}`);
 
   const isFeatureEnabled = (key: string, defaultValue = true): boolean => {
@@ -345,6 +332,8 @@ export function AppShellLayout() {
 
           {isFeatureEnabled('Fishing', false) && (
             <NavLink
+              component="button"
+              type="button"
               label="Fishing"
               leftSection={<Fish size={16} />}
               defaultOpened={location.pathname.startsWith('/fishing/')}
@@ -392,30 +381,12 @@ export function AppShellLayout() {
             </NavLink>
           )}
 
-          {isEditorOrStreamer && (
-            <>
-              <Divider my="sm" color="var(--ptb-divider)" />
-              <Text size="xs" tt="uppercase" fw={700} c="dimmed" px="sm" py={6}>
-                Admin
-              </Text>
-              <NavLink
-                component="a"
-                href="/settings/themes"
-                label="Theme Settings"
-                leftSection={<Palette size={16} />}
-                rightSection={<ExternalLink size={12} />}
-                className="ptb-nav-link"
-              />
-              <NavLink
-                component="a"
-                href="/settings/app"
-                label="App Settings"
-                leftSection={<Settings size={16} />}
-                rightSection={<ExternalLink size={12} />}
-                className="ptb-nav-link"
-              />
-            </>
-          )}
+          <AdminNavSection
+            isStreamer={isStreamer}
+            isEditorOrStreamer={isEditorOrStreamer}
+            isModeratorOrStreamer={isModeratorOrStreamer}
+            isFeatureEnabled={isFeatureEnabled}
+          />
         </AppShell.Section>
 
         <AppShell.Section pt="xs" style={{ borderTop: '1px solid var(--ptb-divider)' }}>

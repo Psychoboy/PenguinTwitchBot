@@ -716,6 +716,89 @@ export interface FishingActionResultDto {
   goldCharged?: number | null;
 }
 
+export interface QuickSearchItemDto {
+  title: string;
+  href: string;
+  category: string;
+  resultType: string;
+  subtitle?: string | null;
+}
+
+export interface QuickSearchResponseDto {
+  results: QuickSearchItemDto[];
+}
+
+export interface MusicPlaylistSummaryDto {
+  id: string;
+  name: string;
+  songCount: number;
+}
+
+export interface MusicPlaylistDetailDto {
+  id: string;
+  name: string;
+  songs: SongItemDto[];
+}
+
+export interface RecentlyPlayedSongDto extends SongItemDto {
+  isInBackupPlaylist: boolean;
+}
+
+export interface MusicPlaylistRefDto {
+  id: string;
+  name: string;
+}
+
+export interface MusicManagerStateDto {
+  currentSong?: SongItemDto | null;
+  isCurrentSongInBackupPlaylist: boolean;
+  songRequests: SongItemDto[];
+  recentlyPlayed: RecentlyPlayedSongDto[];
+  playlists: MusicPlaylistSummaryDto[];
+  defaultPlaylistId?: string | null;
+  additionalPlaylistIds: string[];
+  currentPlaylist?: MusicPlaylistDetailDto | null;
+}
+
+export interface BannedSongDto {
+  id: string;
+  songId: string;
+  title: string;
+  reason: string;
+  bannedBy: string;
+  bannedAtUtc: string;
+}
+
+export interface SongCooldownSettingsDto {
+  enabled: boolean;
+  cooldownMinutes: number;
+  messageEnabled: boolean;
+  message: string;
+  exemptSkippedVetoed: boolean;
+}
+
+export interface SongCooldownItemDto {
+  id: string;
+  songId: string;
+  title: string;
+  cooldownExpiresAtUtc: string;
+  addedBy: string;
+}
+
+export interface SongCooldownsStateDto {
+  settings: SongCooldownSettingsDto;
+  activeCooldowns: SongCooldownItemDto[];
+}
+
+export interface MusicActionMessageDto {
+  message: string;
+  count?: number | null;
+}
+
+export interface NextSongIdDto {
+  songId: string;
+}
+
 export interface ProblemDetails {
   type?: string;
   title?: string;

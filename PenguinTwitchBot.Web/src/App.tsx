@@ -1,8 +1,8 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Center, Loader } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { SignalRProvider } from './realtime/SignalRProvider';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { SignalRProvider, useSignalR } from './realtime/SignalRProvider';
 import { AppShellLayout } from './shell/AppShellLayout';
 import { PtbThemeProvider } from './theme/ThemeProvider';
 
@@ -42,6 +42,15 @@ const FishingShopPage = lazy(() =>
 const FishingInventoryPage = lazy(() =>
   import('./pages/fishing/FishingInventoryPage').then((m) => ({ default: m.FishingInventoryPage }))
 );
+const MusicManagerPage = lazy(() =>
+  import('./pages/admin/music/MusicManagerPage').then((m) => ({ default: m.MusicManagerPage }))
+);
+const ViewPlaylistPage = lazy(() =>
+  import('./pages/admin/music/ViewPlaylistPage').then((m) => ({ default: m.ViewPlaylistPage }))
+);
+const MusicPlayerPage = lazy(() =>
+  import('./pages/admin/music/MusicPlayerPage').then((m) => ({ default: m.MusicPlayerPage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -60,14 +69,29 @@ function PageLoader() {
   );
 }
 
+function PresenceReporter() {
+  const location = useLocation();
+  const { status, reportLocation } = useSignalR();
+
+  useEffect(() => {
+    if (status === 'connected') {
+      reportLocation(`${location.pathname}${location.search}`);
+    }
+  }, [status, location.pathname, location.search, reportLocation]);
+
+  return null;
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <PtbThemeProvider>
         <SignalRProvider>
           <BrowserRouter>
+            <PresenceReporter />
             <Suspense fallback={<PageLoader />}>
               <Routes>
+                <Route path="/musicplayer" element={<MusicPlayerPage />} />
                 <Route element={<AppShellLayout />}>
                   <Route path="/commands" element={<CommandsPage />} />
                   <Route path="/acommands" element={<AudioCommandsPage />} />
@@ -81,6 +105,11 @@ export function App() {
                   <Route path="/fishing/help" element={<FishingHelpPage />} />
                   <Route path="/fishing/shop" element={<FishingShopPage />} />
                   <Route path="/fishing/inventory" element={<FishingInventoryPage />} />
+                  <Route path="/music" element={<MusicManagerPage />} />
+                  <Route path="/playlists" element={<MusicManagerPage />} />
+                  <Route path="/bannedsongs" element={<MusicManagerPage />} />
+                  <Route path="/songcooldowns" element={<MusicManagerPage />} />
+                  <Route path="/viewplaylist/:id" element={<ViewPlaylistPage />} />
                   <Route path="*" element={<Navigate to="/commands" replace />} />
                 </Route>
               </Routes>

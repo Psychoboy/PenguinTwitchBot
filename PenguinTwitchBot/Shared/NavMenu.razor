@@ -75,7 +75,7 @@
             <MudNavGroup Icon="@Icons.Material.Filled.LiveTv" Title="Stream Tools" Expanded="@GetGroupExpanded("streamTools", "raidhistory", "musicplayer", "music", "playlists", "bannedsongs", "songcooldowns", "overlay/editor", "overlay/timer", "overlay/credits", "overlay/fireworks-queue")">
                 <MudNavLink Icon="@Icons.Material.Filled.Groups" Href="/raidhistory" Match="NavLinkMatch.Prefix">Raid History</MudNavLink>
                 <MudNavLink Icon="@Icons.Material.Filled.PlayCircle" Href="/musicplayer" Match="NavLinkMatch.Prefix" Target="_blank">Music Player</MudNavLink>
-                <MudNavLink Icon="@Icons.Material.Filled.LibraryMusic" Href="/music" Match="NavLinkMatch.Prefix">Music Manager</MudNavLink>
+                <MudNavLink Icon="@Icons.Material.Filled.LibraryMusic" Href="/music" OnClick="@(() => NavigateToSpa("/music"))" @onkeydown="@(e => HandleSpaKeyDown(e, "/music"))" Match="NavLinkMatch.Prefix">Music Manager</MudNavLink>
                 <MudNavLink Icon="@Icons.Material.Filled.Layers" Href="/overlay/editor" Match="NavLinkMatch.Prefix">Overlay Editor</MudNavLink>
                 <MudNavLink Icon="@Icons.Material.Filled.Queue" Href="/overlay/fireworks-queue" Match="NavLinkMatch.Prefix">Fireworks Queue</MudNavLink>
                 <MudNavLink Icon="@Icons.Material.Filled.Timer" Href="/overlay/timer" Match="NavLinkMatch.Prefix">Stream Timer</MudNavLink>
