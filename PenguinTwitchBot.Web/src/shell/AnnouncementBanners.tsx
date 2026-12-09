@@ -1,4 +1,4 @@
-import { Alert, Stack, Text } from '@mantine/core';
+import { Alert, Stack } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import { useState } from 'react';
@@ -36,6 +36,7 @@ export function AnnouncementBanners() {
     queryKey: ['announcements'],
     queryFn: ({ signal }) => fetchAnnouncements(signal),
     staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
   });
 
   const data = query.data;
@@ -77,9 +78,11 @@ export function AnnouncementBanners() {
             closeButtonLabel="Dismiss announcement"
             onClose={() => handleDismiss(announcement.revision)}
           >
-            <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-              {announcement.message}
-            </Text>
+            <div
+              className="github-markdown announcement-message"
+              style={{ minWidth: 0, overflowWrap: 'anywhere' }}
+              dangerouslySetInnerHTML={{ __html: announcement.messageHtml }}
+            />
           </Alert>
         );
       })}

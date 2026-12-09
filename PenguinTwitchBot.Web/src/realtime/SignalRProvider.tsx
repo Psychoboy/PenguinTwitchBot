@@ -32,6 +32,7 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
     let active = true;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let retryAttempt = 0;
+    let twitchStatusGen = 0;
 
     const connection = new HubConnectionBuilder()
       .withUrl('/mainhub')
@@ -53,6 +54,7 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
 
     const handleTwitchServiceStatusChanged = (nextStatus: string) => {
       if (!active) return;
+      twitchStatusGen += 1;
       setTwitchServiceStatusOverride(nextStatus);
     };
 
@@ -68,6 +70,7 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
 
     const refreshBootstrapState = async () => {
       const previous = queryClient.getQueryData<AppBootstrapDto>(['app-bootstrap']);
+      const statusGenAtStart = twitchStatusGen;
       try {
         const fresh = await queryClient.fetchQuery({
           queryKey: ['app-bootstrap'],
@@ -76,7 +79,9 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
         });
         if (!active) return;
         setStreamOnlineOverride(fresh.streamOnline);
-        setTwitchServiceStatusOverride(fresh.twitchServiceStatus);
+        if (twitchStatusGen === statusGenAtStart) {
+          setTwitchServiceStatusOverride(fresh.twitchServiceStatus);
+        }
         if (fresh.sessionRevoked || (previous?.user.isAuthenticated && !fresh.user.isAuthenticated)) {
           window.location.assign('/session-ended');
         }

@@ -4,6 +4,7 @@ public sealed record AnnouncementDto(
     Guid Id,
     Guid Revision,
     string Message,
+    string MessageHtml,
     string Severity,
     DateTime? StartDate,
     DateTime? EndDate);

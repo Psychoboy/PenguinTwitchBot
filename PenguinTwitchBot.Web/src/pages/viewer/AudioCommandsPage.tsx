@@ -158,6 +158,31 @@ export function AudioCommandsPage() {
             </Group>
           </Group>
 
+          {playingCommand && (
+            <Alert color="ptbPrimary" variant="light" mb="md" py="xs">
+              <Group justify="space-between" align="center" gap="sm">
+                <Text size="sm">
+                  Playing preview for <strong>{playingCommand}</strong>
+                </Text>
+                <ActionIcon
+                  variant="filled"
+                  color="ptbPrimary"
+                  size="sm"
+                  aria-label="Stop active audio preview"
+                  onClick={() => {
+                    if (audioRef.current) {
+                      audioRef.current.pause();
+                      audioRef.current.currentTime = 0;
+                    }
+                    setPlayingCommand(null);
+                  }}
+                >
+                  <Pause size={14} />
+                </ActionIcon>
+              </Group>
+            </Alert>
+          )}
+
           {query.isError && (
             <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load audio commands">
               {query.error instanceof Error ? query.error.message : 'Unexpected error'}

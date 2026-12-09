@@ -206,7 +206,7 @@ function StandardLeaderboardCard({
 
   const resolvedTitle = (() => {
     if (widget.title && widget.title.trim()) return widget.title.trim();
-    if (widget.type.toLowerCase() === 'pointleaderboard') {
+    if (widget.type.toLowerCase() === 'point-leaderboard') {
       const match = pointTypes.find((p) => p.id === (widget.pointTypeId ?? pointTypes[0]?.id));
       return match?.name ?? 'Point Leaderboard';
     }
@@ -217,7 +217,7 @@ function StandardLeaderboardCard({
   const icon = (() => {
     const t = widget.type.toLowerCase();
     if (t === 'loudest') return <Volume2 size={18} />;
-    if (t === 'watchedtime') return <Clock size={18} />;
+    if (t === 'watched-time') return <Clock size={18} />;
     return <Trophy size={18} />;
   })();
 
@@ -319,7 +319,7 @@ export function LeaderboardsPage() {
   const queryClient = useQueryClient();
   const [isEditing, setIsEditing] = useState(false);
   const [draftWidgets, setDraftWidgets] = useState<LeaderboardWidgetDto[]>([]);
-  const [newWidgetType, setNewWidgetType] = useState<string>('PointLeaderboard');
+  const [newWidgetType, setNewWidgetType] = useState<string>('point-leaderboard');
 
   const bootstrapQuery = useQuery({
     queryKey: ['app-bootstrap'],
@@ -362,26 +362,33 @@ export function LeaderboardsPage() {
   });
 
   const layout = layoutQuery.data;
+  const isMutating = saveMutation.isPending || resetMutation.isPending;
 
   const enterEditMode = () => {
     setDraftWidgets(layout?.widgets.map((w) => ({ ...w })) ?? []);
+    if (layout && !layout.catalog.some((d) => d.type === newWidgetType) && layout.catalog.length > 0) {
+      setNewWidgetType(layout.catalog[0].type);
+    }
     setIsEditing(true);
   };
 
   const addWidget = () => {
-    const def = layout?.catalog.find((d) => d.type === newWidgetType);
+    if (isMutating || !layout) return;
+    const def = layout.catalog.find((d) => d.type === newWidgetType);
+    if (!def) return;
     setDraftWidgets((prev) => [
       ...prev,
       {
         id: crypto.randomUUID(),
-        type: newWidgetType,
+        type: def.type,
         title: '',
-        pointTypeId: def?.supportsPointType ? layout?.pointTypes[0]?.id ?? null : null,
+        pointTypeId: def.supportsPointType ? layout.pointTypes[0]?.id ?? null : null,
       },
     ]);
   };
 
   const moveWidget = (index: number, delta: number) => {
+    if (isMutating) return;
     const target = index + delta;
     if (target < 0 || target >= draftWidgets.length) return;
     setDraftWidgets((prev) => {
@@ -392,7 +399,7 @@ export function LeaderboardsPage() {
     });
   };
 
-  const dragReorder = useDragReorder(draftWidgets, setDraftWidgets, saveMutation.isPending);
+  const dragReorder = useDragReorder(draftWidgets, setDraftWidgets, isMutating);
 
   return (
     <Container size="xl" py="sm">
@@ -422,17 +429,22 @@ export function LeaderboardsPage() {
                   </Text>
                 </div>
                 <Group gap="xs">
-                  <Button variant="outline" onClick={() => setIsEditing(false)} disabled={saveMutation.isPending}>
+                  <Button variant="outline" onClick={() => setIsEditing(false)} disabled={isMutating}>
                     Cancel
                   </Button>
                   <Button
                     variant="outline"
                     onClick={() => resetMutation.mutate()}
                     loading={resetMutation.isPending}
+                    disabled={isMutating}
                   >
                     Reset to Default
                   </Button>
-                  <Button onClick={() => saveMutation.mutate(draftWidgets)} loading={saveMutation.isPending}>
+                  <Button
+                    onClick={() => saveMutation.mutate(draftWidgets)}
+                    loading={saveMutation.isPending}
+                    disabled={isMutating}
+                  >
                     Save Layout
                   </Button>
                 </Group>
@@ -444,9 +456,10 @@ export function LeaderboardsPage() {
                   data={layout.catalog.map((d) => ({ value: d.type, label: d.displayName }))}
                   value={newWidgetType}
                   onChange={(val) => val && setNewWidgetType(val)}
+                  disabled={isMutating}
                   w={260}
                 />
-                <Button variant="light" leftSection={<Plus size={16} />} onClick={addWidget}>
+                <Button variant="light" leftSection={<Plus size={16} />} onClick={addWidget} disabled={isMutating}>
                   Add Widget
                 </Button>
               </Group>
@@ -475,7 +488,7 @@ export function LeaderboardsPage() {
                           <Group gap={4}>
                             <ActionIcon
                               variant="subtle"
-                              disabled={index === 0}
+                              disabled={index === 0 || isMutating}
                               onClick={() => moveWidget(index, -1)}
                               aria-label="Move up"
                             >
@@ -483,7 +496,7 @@ export function LeaderboardsPage() {
                             </ActionIcon>
                             <ActionIcon
                               variant="subtle"
-                              disabled={index === draftWidgets.length - 1}
+                              disabled={index === draftWidgets.length - 1 || isMutating}
                               onClick={() => moveWidget(index, 1)}
                               aria-label="Move down"
                             >
@@ -492,6 +505,7 @@ export function LeaderboardsPage() {
                             <ActionIcon
                               variant="subtle"
                               color="ptbError"
+                              disabled={isMutating}
                               onClick={() => setDraftWidgets((prev) => prev.filter((_, i) => i !== index))}
                               aria-label="Remove widget"
                             >
@@ -504,6 +518,7 @@ export function LeaderboardsPage() {
                             <TextInput
                               size="xs"
                               label="Custom Title"
+                              disabled={isMutating}
                               value={widget.title ?? ''}
                               onChange={(e) => {
                                 const val = e.currentTarget.value;
@@ -517,6 +532,7 @@ export function LeaderboardsPage() {
                             <Select
                               size="xs"
                               label="Point Type"
+                              disabled={isMutating}
                               data={layout.pointTypes.map((p) => ({ value: p.id, label: p.name }))}
                               value={widget.pointTypeId ?? null}
                               onChange={(val) =>
@@ -551,7 +567,7 @@ export function LeaderboardsPage() {
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
             {(layout?.widgets ?? []).map((widget) => {
               const lowerType = widget.type.toLowerCase();
-              if (lowerType === 'topsubscriberstotal') {
+              if (lowerType === 'top-subscribers-total') {
                 return (
                   <TopSubscribersCard
                     key={widget.id}
@@ -560,7 +576,7 @@ export function LeaderboardsPage() {
                   />
                 );
               }
-              if (lowerType === 'topsubscribersstreak') {
+              if (lowerType === 'top-subscribers-streak') {
                 return (
                   <TopSubscribersCard
                     key={widget.id}
@@ -569,7 +585,7 @@ export function LeaderboardsPage() {
                   />
                 );
               }
-              if (lowerType === 'topsubscribers') {
+              if (lowerType === 'top-subscribers') {
                 return (
                   <TopSubscribersCard
                     key={widget.id}

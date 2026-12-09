@@ -36,13 +36,13 @@ describe('LeaderboardsPage', () => {
           new Response(
             JSON.stringify({
               widgets: [
-                { id: '00000000-0000-0000-0000-000000000001', type: 'Loudest', title: 'Top Chatters', pointTypeId: null },
-                { id: '00000000-0000-0000-0000-000000000002', type: 'TopSubscribers', title: 'Top Subs', pointTypeId: null },
+                { id: '00000000-0000-0000-0000-000000000001', type: 'loudest', title: 'Top Chatters', pointTypeId: null },
+                { id: '00000000-0000-0000-0000-000000000002', type: 'top-subscribers', title: 'Top Subs', pointTypeId: null },
               ],
               pointTypes: [],
               catalog: [
-                { type: 'Loudest', displayName: 'Loudest', description: 'Most messages', supportsTitle: true, supportsPointType: false },
-                { type: 'TopSubscribers', displayName: 'Top Subscribers', description: 'Sub months', supportsTitle: true, supportsPointType: false },
+                { type: 'loudest', displayName: 'Loudest', description: 'Most messages', supportsTitle: true, supportsPointType: false },
+                { type: 'top-subscribers', displayName: 'Top Subscribers', description: 'Sub months', supportsTitle: true, supportsPointType: false },
               ],
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } }

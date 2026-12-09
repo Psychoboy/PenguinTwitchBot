@@ -90,6 +90,7 @@ export interface AnnouncementDto {
   id: string;
   revision: string;
   message: string;
+  messageHtml: string;
   severity: string;
   startDate?: string | null;
   endDate?: string | null;

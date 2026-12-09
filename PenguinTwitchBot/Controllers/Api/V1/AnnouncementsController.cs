@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Models.Api.V1;
 using PenguinTwitchBot.Services;
 
@@ -27,6 +28,7 @@ public sealed class AnnouncementsController(
                 Id: a.Id,
                 Revision: a.Revision,
                 Message: a.Message,
+                MessageHtml: GitHubMarkdownRenderer.RenderToHtml(a.Message, safe: true),
                 Severity: a.Severity.ToString(),
                 StartDate: a.StartDate,
                 EndDate: a.EndDate))

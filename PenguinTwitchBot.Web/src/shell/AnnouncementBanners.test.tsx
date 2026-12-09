@@ -25,7 +25,8 @@ describe('AnnouncementBanners', () => {
               {
                 id: '22222222-2222-2222-2222-222222222222',
                 revision,
-                message: 'Stream starts at 7pm!',
+                message: 'Stream starts at **7pm**! [Schedule](https://example.com/schedule)',
+                messageHtml: '<p>Stream starts at <strong>7pm</strong>! <a href="https://example.com/schedule" target="_blank" rel="noopener noreferrer">Schedule</a></p>',
                 severity: 'Info',
               },
             ],
@@ -49,14 +50,17 @@ describe('AnnouncementBanners', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Stream starts at 7pm!')).toBeInTheDocument();
+      expect(screen.getByText('7pm')).toBeInTheDocument();
     });
+
+    const scheduleLink = screen.getByRole('link', { name: 'Schedule' });
+    expect(scheduleLink).toHaveAttribute('href', 'https://example.com/schedule');
 
     const dismissButton = screen.getByRole('button', { name: /dismiss announcement/i });
     await userEvent.click(dismissButton);
 
     await waitFor(() => {
-      expect(screen.queryByText('Stream starts at 7pm!')).not.toBeInTheDocument();
+      expect(screen.queryByText('7pm')).not.toBeInTheDocument();
     });
 
     expect(window.localStorage.getItem(`penguin.announcement.user-99.${revision}`)).toBe('dismissed');
