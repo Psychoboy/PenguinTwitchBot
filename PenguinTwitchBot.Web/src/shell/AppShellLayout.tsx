@@ -169,8 +169,21 @@ export function AppShellLayout() {
                 color={streamOnline ? 'ptbSuccess' : 'ptbError'}
                 variant="filled"
                 leftSection={<Radio size={12} />}
+                visibleFrom="sm"
+                style={{ flexShrink: 0 }}
               >
                 {streamOnline ? 'Stream is Online' : 'Stream is Offline'}
+              </Badge>
+            </Tooltip>
+            <Tooltip label={`${streamOnline ? 'Stream is Online' : 'Stream is Offline'} (${signalRStatus})`}>
+              <Badge
+                color={streamOnline ? 'ptbSuccess' : 'ptbError'}
+                variant="filled"
+                leftSection={<Radio size={12} />}
+                hiddenFrom="sm"
+                style={{ flexShrink: 0 }}
+              >
+                {streamOnline ? 'Live' : 'Offline'}
               </Badge>
             </Tooltip>
 
@@ -334,17 +347,48 @@ export function AppShellLayout() {
             <NavLink
               label="Fishing"
               leftSection={<Fish size={16} />}
+              defaultOpened={location.pathname.startsWith('/fishing/')}
               className="ptb-nav-link"
             >
-              <NavLink component="a" href="/fishing/leaderboard" label="Leaderboard" className="ptb-nav-link" />
-              <NavLink component="a" href="/fishing/tournaments" label="Tournaments" className="ptb-nav-link" />
+              <NavLink
+                component={Link}
+                to="/fishing/leaderboard"
+                label="Leaderboard"
+                active={location.pathname === '/fishing/leaderboard'}
+                className="ptb-nav-link"
+              />
+              <NavLink
+                component={Link}
+                to="/fishing/tournaments"
+                label="Tournaments"
+                active={location.pathname === '/fishing/tournaments'}
+                className="ptb-nav-link"
+              />
               {user?.isAuthenticated && (
                 <>
-                  <NavLink component="a" href="/fishing/shop" label="Shop" className="ptb-nav-link" />
-                  <NavLink component="a" href="/fishing/inventory" label="My Inventory" className="ptb-nav-link" />
+                  <NavLink
+                    component={Link}
+                    to="/fishing/shop"
+                    label="Shop"
+                    active={location.pathname === '/fishing/shop'}
+                    className="ptb-nav-link"
+                  />
+                  <NavLink
+                    component={Link}
+                    to="/fishing/inventory"
+                    label="My Inventory"
+                    active={location.pathname === '/fishing/inventory'}
+                    className="ptb-nav-link"
+                  />
                 </>
               )}
-              <NavLink component="a" href="/fishing/help" label="Help Guide" className="ptb-nav-link" />
+              <NavLink
+                component={Link}
+                to="/fishing/help"
+                label="Help Guide"
+                active={location.pathname === '/fishing/help'}
+                className="ptb-nav-link"
+              />
             </NavLink>
           )}
 

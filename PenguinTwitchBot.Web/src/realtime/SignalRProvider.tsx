@@ -78,6 +78,12 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
       void queryClient.invalidateQueries({ queryKey: ['giveaway'] });
     };
 
+    const handleFishCaught = () => {
+      if (!active) return;
+      void queryClient.invalidateQueries({ queryKey: ['fishing-leaderboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['fishing-status'] });
+    };
+
     const refreshBootstrapState = async () => {
       const previous = queryClient.getQueryData<AppBootstrapDto>(['app-bootstrap']);
       const statusGenAtStart = twitchStatusGen;
@@ -113,6 +119,7 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
     connection.on('GiveawayIsClosed', handleGiveawayChanged);
     connection.on('Prize', handleGiveawayChanged);
     connection.on('UpdateTickets', handleGiveawayChanged);
+    connection.on('ReceiveFishCatch', handleFishCaught);
     connection.onreconnecting(() => active && setStatus('reconnecting'));
     connection.onreconnected(() => {
       if (!active) return;

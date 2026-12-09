@@ -27,6 +27,21 @@ const GiveawayPage = lazy(() =>
 const LiveGamesPage = lazy(() =>
   import('./pages/viewer/LiveGamesPage').then((m) => ({ default: m.LiveGamesPage }))
 );
+const FishingLeaderboardPage = lazy(() =>
+  import('./pages/fishing/FishingLeaderboardPage').then((m) => ({ default: m.FishingLeaderboardPage }))
+);
+const FishingTournamentsPage = lazy(() =>
+  import('./pages/fishing/FishingTournamentsPage').then((m) => ({ default: m.FishingTournamentsPage }))
+);
+const FishingHelpPage = lazy(() =>
+  import('./pages/fishing/FishingHelpPage').then((m) => ({ default: m.FishingHelpPage }))
+);
+const FishingShopPage = lazy(() =>
+  import('./pages/fishing/FishingShopPage').then((m) => ({ default: m.FishingShopPage }))
+);
+const FishingInventoryPage = lazy(() =>
+  import('./pages/fishing/FishingInventoryPage').then((m) => ({ default: m.FishingInventoryPage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -61,6 +76,11 @@ export function App() {
                   <Route path="/songrequests" element={<SongRequestsPage />} />
                   <Route path="/giveaway" element={<GiveawayPage />} />
                   <Route path="/play" element={<LiveGamesPage />} />
+                  <Route path="/fishing/leaderboard" element={<FishingLeaderboardPage />} />
+                  <Route path="/fishing/tournaments" element={<FishingTournamentsPage />} />
+                  <Route path="/fishing/help" element={<FishingHelpPage />} />
+                  <Route path="/fishing/shop" element={<FishingShopPage />} />
+                  <Route path="/fishing/inventory" element={<FishingInventoryPage />} />
                   <Route path="*" element={<Navigate to="/commands" replace />} />
                 </Route>
               </Routes>
