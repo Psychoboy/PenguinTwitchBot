@@ -42,6 +42,15 @@ const FishingShopPage = lazy(() =>
 const FishingInventoryPage = lazy(() =>
   import('./pages/fishing/FishingInventoryPage').then((m) => ({ default: m.FishingInventoryPage }))
 );
+const MusicManagerPage = lazy(() =>
+  import('./pages/admin/music/MusicManagerPage').then((m) => ({ default: m.MusicManagerPage }))
+);
+const ViewPlaylistPage = lazy(() =>
+  import('./pages/admin/music/ViewPlaylistPage').then((m) => ({ default: m.ViewPlaylistPage }))
+);
+const MusicPlayerPage = lazy(() =>
+  import('./pages/admin/music/MusicPlayerPage').then((m) => ({ default: m.MusicPlayerPage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -68,6 +77,7 @@ export function App() {
           <BrowserRouter>
             <Suspense fallback={<PageLoader />}>
               <Routes>
+                <Route path="/musicplayer" element={<MusicPlayerPage />} />
                 <Route element={<AppShellLayout />}>
                   <Route path="/commands" element={<CommandsPage />} />
                   <Route path="/acommands" element={<AudioCommandsPage />} />
@@ -81,6 +91,11 @@ export function App() {
                   <Route path="/fishing/help" element={<FishingHelpPage />} />
                   <Route path="/fishing/shop" element={<FishingShopPage />} />
                   <Route path="/fishing/inventory" element={<FishingInventoryPage />} />
+                  <Route path="/music" element={<MusicManagerPage />} />
+                  <Route path="/playlists" element={<MusicManagerPage />} />
+                  <Route path="/bannedsongs" element={<MusicManagerPage />} />
+                  <Route path="/songcooldowns" element={<MusicManagerPage />} />
+                  <Route path="/viewplaylist/:id" element={<ViewPlaylistPage />} />
                   <Route path="*" element={<Navigate to="/commands" replace />} />
                 </Route>
               </Routes>

@@ -1,9 +1,10 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchAppBootstrap } from '../api/client';
 import type { AppBootstrapDto } from '../api/types';
+import { APP_BOOTSTRAP_STALE_TIME_MS } from '../hooks/useAppBootstrap';
 import { createInfiniteReconnectPolicy, INITIAL_RETRY_DELAYS_MS } from './reconnectPolicy';
 
 export type SignalRStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
@@ -12,12 +13,14 @@ interface SignalRContextValue {
   status: SignalRStatus;
   streamOnlineOverride: boolean | null;
   twitchServiceStatusOverride: string | null;
+  reportLocation: (path: string) => void;
 }
 
 const SignalRContext = createContext<SignalRContextValue>({
   status: 'disconnected',
   streamOnlineOverride: null,
   twitchServiceStatusOverride: null,
+  reportLocation: () => {},
 });
 
 export function SignalRProvider({ children }: { children: ReactNode }) {
@@ -32,6 +35,7 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let retryAttempt = 0;
     let twitchStatusGen = 0;
+    let lastBootstrapSyncAt = Date.now();
 
     const connection = new HubConnectionBuilder()
       .withUrl('/mainhub')
@@ -94,6 +98,7 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
           staleTime: 0,
         });
         if (!active) return;
+        lastBootstrapSyncAt = Date.now();
         setStreamOnlineOverride(fresh.streamOnline);
         if (twitchStatusGen === statusGenAtStart) {
           setTwitchServiceStatusOverride(fresh.twitchServiceStatus);
@@ -108,7 +113,11 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
 
     const handleWindowFocus = () => {
       if (!active) return;
-      void refreshBootstrapState();
+      const isConnected = connection.state === HubConnectionState.Connected;
+      const isStale = Date.now() - lastBootstrapSyncAt >= APP_BOOTSTRAP_STALE_TIME_MS;
+      if (!isConnected || isStale) {
+        void refreshBootstrapState();
+      }
     };
 
     connection.on('StreamChanged', handleStreamChanged);
@@ -175,9 +184,18 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
     };
   }, [queryClient]);
 
+  const reportLocation = useCallback((path: string) => {
+    const conn = connectionRef.current;
+    if (conn && conn.state === HubConnectionState.Connected && path) {
+      void conn.invoke('ReportLocation', path).catch(() => {
+        // Ignore transient presence update errors
+      });
+    }
+  }, []);
+
   const value = useMemo(
-    () => ({ status, streamOnlineOverride, twitchServiceStatusOverride }),
-    [status, streamOnlineOverride, twitchServiceStatusOverride]
+    () => ({ status, streamOnlineOverride, twitchServiceStatusOverride, reportLocation }),
+    [status, streamOnlineOverride, twitchServiceStatusOverride, reportLocation]
   );
 
   return <SignalRContext.Provider value={value}>{children}</SignalRContext.Provider>;
