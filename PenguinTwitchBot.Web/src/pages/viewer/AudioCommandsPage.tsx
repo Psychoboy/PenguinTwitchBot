@@ -244,6 +244,7 @@ export function AudioCommandsPage() {
                 <TablePaginationFooter
                   page={data.page}
                   pageSize={pageSize}
+                  displayedPageSize={data.pageSize}
                   totalCount={data.totalCount}
                   onPageChange={setRequestedPage}
                   onPageSizeChange={(next) => {

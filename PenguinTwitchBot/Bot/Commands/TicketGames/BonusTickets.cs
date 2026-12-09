@@ -43,11 +43,11 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             }
         }
 
-        public async Task RedeemBonus(string userId)
+        public async Task<bool> RedeemBonus(string userId)
         {
             if (string.IsNullOrWhiteSpace(userId))
             {
-                return;
+                return false;
             }
 
             await _semaphoreSlim.WaitAsync();
@@ -57,7 +57,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                 if (viewer == null)
                 {
                     logger.LogWarning("Could not find viewer {userId} when trying to redeem bonus points.", userId);
-                    return;
+                    return false;
                 }
 
                 var displayName = string.IsNullOrWhiteSpace(viewer.DisplayName) ? viewer.Username : viewer.DisplayName;
@@ -65,12 +65,12 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                 if (ClaimedBonuses.Contains(userId))
                 {
                     logger.LogWarning("{displayName} ({userId}) tried to claim bonus points twice.", displayName, userId);
-                    return;
+                    return false;
                 }
                 if (serviceBackbone.IsOnline == false)
                 {
                     logger.LogWarning("{displayName} ({userId}) tried to claim bonus points while stream offline.", displayName, userId);
-                    return;
+                    return false;
                 }
                 ClaimedBonuses.Add(userId);
                 var pointType = await gameSettingsService.GetPointTypeForGame(GAMENAME);
@@ -87,7 +87,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                         .Replace("{Name}", displayName, StringComparison.OrdinalIgnoreCase)
                         .Replace(GameSettingsService.POINTS_NAME, pointsName, StringComparison.OrdinalIgnoreCase);
                     await dispatcher.Publish(new SendBotMessage(errorMsg, true));
-                    return;
+                    return false;
                 }
                 logger.LogInformation("Gave {displayName} ({userId}) {points} {pointType} via website.", displayName, userId, ticketsWon, pointsName);
                 var announceInChat = await gameSettingsService.GetBoolSetting(GAMENAME, ANNOUNCEINCHAT, true);
@@ -104,6 +104,7 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                         await dispatcher.Publish(new SendBotMessage(winMessage, true));
                     }
                 }
+                return true;
             }
             finally
             {

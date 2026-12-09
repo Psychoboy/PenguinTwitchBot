@@ -32,7 +32,7 @@ import {
   TrendingUp,
   User,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   addSongToCooldown,
@@ -41,6 +41,8 @@ import {
   fetchTopRequestedSongs,
 } from '../../api/client';
 import type { SongItemDto, SongRequestsStateDto } from '../../api/types';
+
+const INITIAL_RETRY_DELAYS_MS = [2000, 4000, 8000, 15000, 30000];
 
 const MONTHS_OPTIONS = [
   { value: '1', label: '1 Month' },
@@ -75,9 +77,31 @@ export function SongRequestsPage() {
       return lower === 'streamer' || lower === 'editor';
     }) ?? false;
 
+  const hubBufferRef = useRef<{
+    currentSong?: { gen: number; value: SongItemDto | null };
+    queue?: { gen: number; value: SongItemDto[] };
+    recentlyPlayed?: { gen: number; value: SongItemDto[] };
+    generation: number;
+  }>({ generation: 0 });
+
   const stateQuery = useQuery({
     queryKey: ['song-requests-state'],
-    queryFn: ({ signal }) => fetchSongRequestsState(signal),
+    queryFn: async ({ signal }) => {
+      const genAtStart = hubBufferRef.current.generation;
+      const fresh = await fetchSongRequestsState(signal);
+      const buf = hubBufferRef.current;
+      const merged: SongRequestsStateDto = { ...fresh };
+      if (buf.currentSong && buf.currentSong.gen > genAtStart) {
+        merged.currentSong = buf.currentSong.value;
+      }
+      if (buf.queue && buf.queue.gen > genAtStart) {
+        merged.queue = buf.queue.value;
+      }
+      if (buf.recentlyPlayed && buf.recentlyPlayed.gen > genAtStart) {
+        merged.recentlyPlayed = buf.recentlyPlayed.value;
+      }
+      return merged;
+    },
   });
 
   const page = knownTotalPages !== null ? Math.min(requestedPage, knownTotalPages) : requestedPage;
@@ -98,6 +122,9 @@ export function SongRequestsPage() {
 
   useEffect(() => {
     let active = true;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let retryAttempt = 0;
+
     const connection = new HubConnectionBuilder()
       .withUrl('/ythub')
       .withAutomaticReconnect()
@@ -106,6 +133,8 @@ export function SongRequestsPage() {
 
     const onCurrentSong = (song: SongItemDto | null) => {
       if (!active) return;
+      const gen = ++hubBufferRef.current.generation;
+      hubBufferRef.current.currentSong = { gen, value: song };
       queryClient.setQueryData<SongRequestsStateDto>(['song-requests-state'], (prev) =>
         prev ? { ...prev, currentSong: song } : prev
       );
@@ -113,6 +142,8 @@ export function SongRequestsPage() {
 
     const onQueue = (songs: SongItemDto[]) => {
       if (!active) return;
+      const gen = ++hubBufferRef.current.generation;
+      hubBufferRef.current.queue = { gen, value: songs };
       queryClient.setQueryData<SongRequestsStateDto>(['song-requests-state'], (prev) =>
         prev ? { ...prev, queue: songs } : prev
       );
@@ -120,8 +151,11 @@ export function SongRequestsPage() {
 
     const onLastPlayed = (songs: SongItemDto[]) => {
       if (!active) return;
+      const reversed = [...songs].reverse();
+      const gen = ++hubBufferRef.current.generation;
+      hubBufferRef.current.recentlyPlayed = { gen, value: reversed };
       queryClient.setQueryData<SongRequestsStateDto>(['song-requests-state'], (prev) =>
-        prev ? { ...prev, recentlyPlayed: [...songs].reverse() } : prev
+        prev ? { ...prev, recentlyPlayed: reversed } : prev
       );
     };
 
@@ -134,12 +168,35 @@ export function SongRequestsPage() {
       }
     });
 
-    void connection.start().catch(() => {
-      // Ignore transient YtHub connection failures
-    });
+    const startWithRetry = async () => {
+      if (!active) return;
+      try {
+        await connection.start();
+        if (!active) return;
+        const hadRetried = retryAttempt > 0;
+        retryAttempt = 0;
+        if (hadRetried) {
+          void queryClient.invalidateQueries({ queryKey: ['song-requests-state'] });
+        }
+      } catch {
+        if (!active) return;
+        const delay = INITIAL_RETRY_DELAYS_MS[Math.min(retryAttempt, INITIAL_RETRY_DELAYS_MS.length - 1)];
+        retryAttempt += 1;
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          void startWithRetry();
+        }, delay);
+      }
+    };
+
+    void startWithRetry();
 
     return () => {
       active = false;
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
       connection.off('CurrentSongUpdate', onCurrentSong);
       connection.off('CurrentSongRequests', onQueue);
       connection.off('LastPlayedSongs', onLastPlayed);
@@ -409,6 +466,17 @@ export function SongRequestsPage() {
             <Divider color="var(--ptb-divider)" />
             {topQuery.isLoading ? (
               <Skeleton height={160} />
+            ) : topQuery.isError ? (
+              <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load top requested songs">
+                <Group justify="space-between" align="center" gap="sm" wrap="wrap">
+                  <Text size="sm">
+                    {topQuery.error instanceof Error ? topQuery.error.message : 'Unexpected error'}
+                  </Text>
+                  <Button size="xs" variant="light" color="ptbError" onClick={() => void topQuery.refetch()}>
+                    Retry
+                  </Button>
+                </Group>
+              </Alert>
             ) : topData && topData.items.length > 0 ? (
               <>
                 <Table highlightOnHover verticalSpacing="xs" className="ptb-table">

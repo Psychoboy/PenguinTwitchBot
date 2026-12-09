@@ -46,7 +46,7 @@ import { useSignalR } from '../../realtime/SignalRProvider';
 
 export function GiveawayPage() {
   const queryClient = useQueryClient();
-  const { streamOnlineOverride } = useSignalR();
+  const { status: signalRStatus, streamOnlineOverride } = useSignalR();
   const [enterAmount, setEnterAmount] = useState<number>(1);
   const [entryMessage, setEntryMessage] = useState<{ text: string; isError: boolean } | null>(null);
 
@@ -59,7 +59,10 @@ export function GiveawayPage() {
   });
 
   const data = giveawayQuery.data;
-  const streamOnline = streamOnlineOverride ?? data?.bonus.streamOnline ?? false;
+  const streamOnline =
+    signalRStatus === 'connected'
+      ? (streamOnlineOverride ?? data?.bonus.streamOnline ?? false)
+      : (data?.bonus.streamOnline ?? false);
 
   useEffect(() => {
     if (data?.viewerEntry?.staleSession) {
@@ -250,8 +253,15 @@ export function GiveawayPage() {
                           }
                           min={1}
                           max={Math.max(1, maxEntries)}
+                          allowDecimal={false}
                           value={enterAmount}
-                          onChange={(v) => setEnterAmount(typeof v === 'number' ? v : 1)}
+                          onChange={(v) => {
+                            if (typeof v === 'number' && Number.isFinite(v)) {
+                              setEnterAmount(Math.trunc(v));
+                            } else {
+                              setEnterAmount(1);
+                            }
+                          }}
                           disabled={enterMutation.isPending || maxEntries <= 0}
                         />
                         {maxEntries > 0 ? (
@@ -287,8 +297,14 @@ export function GiveawayPage() {
                           fullWidth
                           leftSection={<Send size={16} />}
                           loading={enterMutation.isPending}
-                          disabled={maxEntries <= 0}
-                          onClick={() => enterMutation.mutate(enterAmount)}
+                          disabled={maxEntries <= 0 || !Number.isInteger(enterAmount) || enterAmount < 1}
+                          onClick={() => {
+                            if (!Number.isInteger(enterAmount) || enterAmount < 1) {
+                              setEntryMessage({ text: 'Please enter a valid whole number of entries.', isError: true });
+                              return;
+                            }
+                            enterMutation.mutate(enterAmount);
+                          }}
                         >
                           Enter Giveaway
                         </Button>

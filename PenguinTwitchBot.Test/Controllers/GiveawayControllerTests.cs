@@ -55,6 +55,7 @@ public class GiveawayControllerTests
     {
         var bonusTickets = Substitute.For<IBonusTickets>();
         bonusTickets.DidUserRedeemBonus("user-77").Returns(false);
+        bonusTickets.RedeemBonus("user-77").Returns(true);
 
         var controller = CreateController(
             giveawayEnabled: true,
@@ -67,6 +68,25 @@ public class GiveawayControllerTests
         Assert.IsType<NoContentResult>(result);
         await bonusTickets.Received(1).DidUserRedeemBonus("user-77");
         await bonusTickets.Received(1).RedeemBonus("user-77");
+    }
+
+    [Fact]
+    public async Task ClaimBonus_ReturnsConflictWhenRedeemRejected()
+    {
+        var bonusTickets = Substitute.For<IBonusTickets>();
+        bonusTickets.DidUserRedeemBonus("user-77").Returns(false);
+        bonusTickets.RedeemBonus("user-77").Returns(false);
+
+        var controller = CreateController(
+            giveawayEnabled: true,
+            bonusTicketsOverride: bonusTickets,
+            streamOnline: true,
+            authenticatedUserId: "user-77");
+
+        var result = await controller.ClaimBonus();
+
+        var obj = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status409Conflict, obj.StatusCode);
     }
 
     private static GiveawayController CreateController(

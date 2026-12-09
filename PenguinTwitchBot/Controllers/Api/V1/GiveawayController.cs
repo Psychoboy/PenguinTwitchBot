@@ -212,7 +212,15 @@ public sealed class GiveawayController(
                 statusCode: StatusCodes.Status409Conflict);
         }
 
-        await bonusTickets.RedeemBonus(userId);
+        var awarded = await bonusTickets.RedeemBonus(userId);
+        if (!awarded)
+        {
+            return Problem(
+                title: "Bonus claim failed",
+                detail: "Unable to award bonus points right now. You may have already claimed or your viewer account could not be found.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
         return NoContent();
     }
 

@@ -5,6 +5,7 @@ const DEFAULT_PAGE_SIZE_OPTIONS = ['10', '25', '50', '100'];
 interface TablePaginationFooterProps {
   page: number;
   pageSize: number;
+  displayedPageSize?: number;
   totalCount: number;
   onPageChange: (nextPage: number) => void;
   onPageSizeChange: (nextPageSize: number) => void;
@@ -15,6 +16,7 @@ interface TablePaginationFooterProps {
 export function TablePaginationFooter({
   page,
   pageSize,
+  displayedPageSize,
   totalCount,
   onPageChange,
   onPageSizeChange,
@@ -25,10 +27,11 @@ export function TablePaginationFooter({
     return null;
   }
 
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const effectivePageSize = Math.max(1, displayedPageSize ?? pageSize);
+  const totalPages = Math.max(1, Math.ceil(totalCount / effectivePageSize));
   const displayPage = Math.min(page, totalPages);
-  const rangeStart = (displayPage - 1) * pageSize + 1;
-  const rangeEnd = Math.min(displayPage * pageSize, totalCount);
+  const rangeStart = (displayPage - 1) * effectivePageSize + 1;
+  const rangeEnd = Math.min(displayPage * effectivePageSize, totalCount);
   const textSize = compact ? 'xs' : 'sm';
 
   return (

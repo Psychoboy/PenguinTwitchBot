@@ -265,6 +265,13 @@ export function LiveGamesPage() {
       });
       void queryClient.invalidateQueries({ queryKey: ['live-games'] });
     },
+    onError: (err) => {
+      notifications.show({
+        title: 'Game Entry Error',
+        message: err instanceof Error ? err.message : 'Unable to join game.',
+        color: 'ptbError',
+      });
+    },
   });
 
   const enterRaffleMutation = useMutation({
@@ -277,6 +284,13 @@ export function LiveGamesPage() {
       });
       void queryClient.invalidateQueries({ queryKey: ['live-games'] });
     },
+    onError: (err) => {
+      notifications.show({
+        title: 'Raffle Error',
+        message: err instanceof Error ? err.message : 'Unable to enter raffle.',
+        color: 'ptbError',
+      });
+    },
   });
 
   const joinStarshipMutation = useMutation({
@@ -288,6 +302,13 @@ export function LiveGamesPage() {
         color: res.success ? 'ptbSuccess' : 'ptbWarning',
       });
       void queryClient.invalidateQueries({ queryKey: ['live-games'] });
+    },
+    onError: (err) => {
+      notifications.show({
+        title: 'Starship Error',
+        message: err instanceof Error ? err.message : 'Unable to board Starship.',
+        color: 'ptbError',
+      });
     },
   });
 
@@ -306,6 +327,13 @@ export function LiveGamesPage() {
         color: res.success ? 'ptbSuccess' : 'ptbWarning',
       });
       void queryClient.invalidateQueries({ queryKey: ['live-games'] });
+    },
+    onError: (err) => {
+      notifications.show({
+        title: 'Starship Vote Error',
+        message: err instanceof Error ? err.message : 'Unable to submit vote.',
+        color: 'ptbError',
+      });
     },
   });
 
@@ -469,13 +497,30 @@ export function LiveGamesPage() {
                             key={choice.choiceId}
                             variant={snapshot.starship?.votedChoiceId === choice.choiceId ? 'filled' : 'outline'}
                             color={choice.isRisky ? 'ptbWarning' : 'ptbPrimary'}
-                            disabled={!isAuthenticated || isBusy || !snapshot.starship?.hasJoined}
+                            disabled={!isAuthenticated || isBusy}
                             onClick={() => voteStarshipMutation.mutate({ choiceId: choice.choiceId })}
                             justify="space-between"
                             fullWidth
+                            h="auto"
+                            py="xs"
                           >
-                            <span>{choice.label}</span>
-                            <Badge size="xs" variant="light">
+                            <Stack gap={2} align="flex-start" style={{ textAlign: 'left', whiteSpace: 'normal' }}>
+                              <span>
+                                <strong>[{choice.choiceId}]</strong> {choice.label}
+                                {choice.isRisky ? ' (Risky)' : ''}
+                              </span>
+                              {choice.hint && (
+                                <Text size="xs" c="dimmed" fw={400}>
+                                  {choice.hint}
+                                </Text>
+                              )}
+                              {choice.shipEffectSummary && (
+                                <Text size="xs" c="dimmed" fw={400}>
+                                  {choice.shipEffectSummary}
+                                </Text>
+                              )}
+                            </Stack>
+                            <Badge size="xs" variant="light" ml="xs" style={{ flexShrink: 0 }}>
                               {choice.voteCount}
                             </Badge>
                           </Button>

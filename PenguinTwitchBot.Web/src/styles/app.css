@@ -242,7 +242,7 @@ body,
   font-size: 85%;
   padding: 0.2em 0.4em;
   border-radius: 6px;
-  background-color: var(--ptb-background-grey, rgba(255, 255, 255, 0.08));
+  background-color: var(--ptb-background-gray, rgba(255, 255, 255, 0.08));
   color: var(--ptb-text-primary, inherit);
 }
 
@@ -254,7 +254,7 @@ body,
   font-size: 85%;
   line-height: 1.45;
   border-radius: 6px;
-  background-color: var(--ptb-background-grey, rgba(255, 255, 255, 0.06));
+  background-color: var(--ptb-background-gray, rgba(255, 255, 255, 0.06));
   border: 1px solid var(--ptb-lines-default, rgba(255, 255, 255, 0.12));
 }
 
@@ -317,7 +317,7 @@ body,
 
 .github-markdown table th {
   font-weight: 600;
-  background-color: var(--ptb-background-grey, rgba(255, 255, 255, 0.06));
+  background-color: var(--ptb-background-gray, rgba(255, 255, 255, 0.06));
 }
 
 .github-markdown table tr:nth-child(2n) {
