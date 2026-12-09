@@ -14,6 +14,7 @@ public sealed class MainHubEventBridge(
     ISessionRevocationService sessionRevocationService,
     ITwitchService twitchService,
     AnnouncementService announcementService,
+    ILiveGamesNotifier liveGamesNotifier,
     ILogger<MainHubEventBridge> logger) : IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken)
@@ -21,6 +22,7 @@ public sealed class MainHubEventBridge(
         sessionRevocationService.SessionRevoked += HandleSessionRevoked;
         twitchService.ServiceStatusChanged += HandleTwitchServiceStatusChanged;
         announcementService.Changed += HandleAnnouncementsChanged;
+        liveGamesNotifier.StateChanged += HandleLiveGamesChanged;
         return Task.CompletedTask;
     }
 
@@ -29,6 +31,7 @@ public sealed class MainHubEventBridge(
         sessionRevocationService.SessionRevoked -= HandleSessionRevoked;
         twitchService.ServiceStatusChanged -= HandleTwitchServiceStatusChanged;
         announcementService.Changed -= HandleAnnouncementsChanged;
+        liveGamesNotifier.StateChanged -= HandleLiveGamesChanged;
         return Task.CompletedTask;
     }
 
@@ -52,6 +55,13 @@ public sealed class MainHubEventBridge(
         _ = SendSafeAsync(
             () => hubContext.Clients.All.SendAsync("AnnouncementsChanged"),
             "AnnouncementsChanged");
+    }
+
+    private void HandleLiveGamesChanged()
+    {
+        _ = SendSafeAsync(
+            () => hubContext.Clients.All.SendAsync("LiveGamesChanged"),
+            "LiveGamesChanged");
     }
 
     private async Task SendSafeAsync(Func<Task> send, string eventName)

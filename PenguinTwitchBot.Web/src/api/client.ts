@@ -1,16 +1,26 @@
 import type {
+  AddSongCooldownResponseDto,
   AnnouncementsResponseDto,
   AppBootstrapDto,
   AudioCommandsResponseDto,
+  EnterGiveawayResponseDto,
+  GiveawayStateDto,
   LeaderboardEntriesResponseDto,
   LeaderboardsLayoutResponseDto,
   LeaderboardWidgetDto,
+  LiveGameEmotesResponseDto,
+  LiveGamesSnapshotDto,
   ProblemDetails,
   QuotesResponseDto,
+  SongRequestsStateDto,
   SubscriberLeaderboardResponseDto,
+  SyncEmotesResponseDto,
   ThemePreferenceDto,
   ThemesResponseDto,
+  TopRequestedSongsResponseDto,
   ViewerCommandsResponseDto,
+  ViewerFishingCastResultDto,
+  ViewerGameActionResultDto,
 } from './types';
 
 export class ApiError extends Error {
@@ -189,4 +199,94 @@ export function fetchSubscriberLeaderboard(
   return apiFetch<SubscriberLeaderboardResponseDto>(`/api/v1/leaderboards/subscribers?${params.toString()}`, {
     signal,
   });
+}
+
+export function fetchSongRequestsState(signal?: AbortSignal): Promise<SongRequestsStateDto> {
+  return apiFetch<SongRequestsStateDto>('/api/v1/song-requests', { signal });
+}
+
+export function fetchTopRequestedSongs(
+  months: number,
+  page: number,
+  pageSize: number,
+  signal?: AbortSignal
+): Promise<TopRequestedSongsResponseDto> {
+  const params = new URLSearchParams({
+    months: String(months),
+    page: String(page),
+    pageSize: String(pageSize),
+  });
+  return apiFetch<TopRequestedSongsResponseDto>(`/api/v1/song-requests/top?${params.toString()}`, { signal });
+}
+
+export function addSongToCooldown(songId: string, title: string, source: string): Promise<AddSongCooldownResponseDto> {
+  return apiFetch<AddSongCooldownResponseDto>('/api/v1/song-requests/cooldowns', {
+    method: 'POST',
+    body: JSON.stringify({ songId, title, source }),
+  });
+}
+
+export function fetchGiveawayState(signal?: AbortSignal): Promise<GiveawayStateDto> {
+  return apiFetch<GiveawayStateDto>('/api/v1/giveaway', { signal });
+}
+
+export function enterGiveaway(amount: number): Promise<EnterGiveawayResponseDto> {
+  return apiFetch<EnterGiveawayResponseDto>('/api/v1/giveaway/entries', {
+    method: 'POST',
+    body: JSON.stringify({ amount }),
+  });
+}
+
+export function claimGiveawayBonus(): Promise<void> {
+  return apiFetch<void>('/api/v1/giveaway/bonus-claim', { method: 'POST' });
+}
+
+export function fetchLiveGamesSnapshot(signal?: AbortSignal): Promise<LiveGamesSnapshotDto> {
+  return apiFetch<LiveGamesSnapshotDto>('/api/v1/live-games', { signal });
+}
+
+export function castFishingLine(): Promise<ViewerFishingCastResultDto> {
+  return apiFetch<ViewerFishingCastResultDto>('/api/v1/live-games/fishing/cast', { method: 'POST' });
+}
+
+export function joinDropGame(gameType: string, inputParam?: string): Promise<ViewerGameActionResultDto> {
+  return apiFetch<ViewerGameActionResultDto>(
+    `/api/v1/live-games/drop-games/${encodeURIComponent(gameType)}/join`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ inputParam: inputParam?.trim() || null }),
+    }
+  );
+}
+
+export function enterRaffle(raffleKey: string): Promise<ViewerGameActionResultDto> {
+  return apiFetch<ViewerGameActionResultDto>(
+    `/api/v1/live-games/raffles/${encodeURIComponent(raffleKey)}/enter`,
+    { method: 'POST' }
+  );
+}
+
+export function joinStarship(): Promise<ViewerGameActionResultDto> {
+  return apiFetch<ViewerGameActionResultDto>('/api/v1/live-games/starship/join', { method: 'POST' });
+}
+
+export function voteStarship(choiceId: string, confirmRisk = false): Promise<ViewerGameActionResultDto> {
+  return apiFetch<ViewerGameActionResultDto>('/api/v1/live-games/starship/vote', {
+    method: 'POST',
+    body: JSON.stringify({ choiceId, confirmRisk }),
+  });
+}
+
+export function fetchLiveGameEmotes(
+  search?: string,
+  limit = 100,
+  signal?: AbortSignal
+): Promise<LiveGameEmotesResponseDto> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (search?.trim()) params.set('search', search.trim());
+  return apiFetch<LiveGameEmotesResponseDto>(`/api/v1/live-games/emotes?${params.toString()}`, { signal });
+}
+
+export function syncLiveGameEmotes(): Promise<SyncEmotesResponseDto> {
+  return apiFetch<SyncEmotesResponseDto>('/api/v1/live-games/emotes/sync', { method: 'POST' });
 }

@@ -126,7 +126,6 @@ public class ThemesControllerTests
 
         var prefService = Substitute.For<IUserThemePreferenceService>();
         var resolver = Substitute.For<IThemePreferenceResolver>();
-        resolver.GetUserId(Arg.Any<ClaimsPrincipal?>()).Returns(authenticatedUserId);
 
         var httpContext = new DefaultHttpContext();
         if (!string.IsNullOrWhiteSpace(authenticatedUserId))

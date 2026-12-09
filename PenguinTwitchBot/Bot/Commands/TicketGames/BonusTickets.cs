@@ -23,14 +23,19 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
         public static readonly string WINMESSAGE = "WinMessage";
         public static readonly string ERRORMESSAGE = "ErrorMessage";
 
-        private static readonly List<string> ClaimedBonuses = [];
+        private static readonly HashSet<string> ClaimedBonuses = new(StringComparer.OrdinalIgnoreCase);
         private static readonly SemaphoreSlim _semaphoreSlim = new(1);
-        public async Task<bool> DidUserRedeemBonus(string username)
+        public async Task<bool> DidUserRedeemBonus(string userId)
         {
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                return false;
+            }
+
             await _semaphoreSlim.WaitAsync();
             try
             {
-                return ClaimedBonuses.Contains(username);
+                return ClaimedBonuses.Contains(userId);
             }
             finally
             {
@@ -38,46 +43,53 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
             }
         }
 
-        public async Task RedeemBonus(string username)
+        public async Task<bool> RedeemBonus(string userId)
         {
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                return false;
+            }
+
             await _semaphoreSlim.WaitAsync();
             try
             {
-                var viewer = viewerFeature.GetViewerByUserName(username);
+                var viewer = await viewerFeature.GetViewerByUserId(userId);
                 if (viewer == null)
                 {
-                    logger.LogWarning("Could not find viewer {username} when trying to redeem bonus points.", username);
-                    return;
+                    logger.LogWarning("Could not find viewer {userId} when trying to redeem bonus points.", userId);
+                    return false;
                 }
 
-                if (ClaimedBonuses.Contains(username))
+                var displayName = string.IsNullOrWhiteSpace(viewer.DisplayName) ? viewer.Username : viewer.DisplayName;
+
+                if (ClaimedBonuses.Contains(userId))
                 {
-                    logger.LogWarning("{username} tried to claim bonus points twice.", username);
-                    return;
+                    logger.LogWarning("{displayName} ({userId}) tried to claim bonus points twice.", displayName, userId);
+                    return false;
                 }
-                if(serviceBackbone.IsOnline == false)
+                if (serviceBackbone.IsOnline == false)
                 {
-                    logger.LogWarning("{username} tried to claim bonus points while stream offline.", username);
-                    return;
+                    logger.LogWarning("{displayName} ({userId}) tried to claim bonus points while stream offline.", displayName, userId);
+                    return false;
                 }
-                ClaimedBonuses.Add(username);
+                ClaimedBonuses.Add(userId);
                 var pointType = await gameSettingsService.GetPointTypeForGame(GAMENAME);
                 var pointsName = string.IsNullOrWhiteSpace(pointType.Name) ? "points" : pointType.Name;
                 var minAmount = Math.Clamp(await gameSettingsService.GetIntSetting(GAMENAME, MINAMOUNT, 25), 1, int.MaxValue - 1);
                 var maxAmount = Math.Clamp(await gameSettingsService.GetIntSetting(GAMENAME, MAXAMOUNT, 50), minAmount, int.MaxValue - 1);
                 var ticketsWon = RandomNumberGenerator.GetInt32(minAmount, maxAmount + 1);
-                var amount = await pointSystem.AddPointsByUsernameAndGame(username, GAMENAME, ticketsWon);
-                if(amount == 0)
+                var amount = await pointSystem.AddPointsByUserIdAndGame(userId, GAMENAME, ticketsWon);
+                if (amount == 0)
                 {
-                    logger.LogWarning("Failed to add {ticketsWon} bonus points to {username}.", ticketsWon, username);
+                    logger.LogWarning("Failed to add {ticketsWon} bonus points to {displayName} ({userId}).", ticketsWon, displayName, userId);
                     var errorMsg = (await gameSettingsService.GetStringSetting(GAMENAME, ERRORMESSAGE, "{Name}, something went wrong when trying to give you bonus {PointsName}. Please contact a moderator.")) ?? string.Empty;
                     errorMsg = errorMsg
-                        .Replace("{Name}", username, StringComparison.OrdinalIgnoreCase)
+                        .Replace("{Name}", displayName, StringComparison.OrdinalIgnoreCase)
                         .Replace(GameSettingsService.POINTS_NAME, pointsName, StringComparison.OrdinalIgnoreCase);
                     await dispatcher.Publish(new SendBotMessage(errorMsg, true));
-                    return;
+                    return false;
                 }
-                logger.LogInformation("Gave {username} {points} {pointType} via website.", username, ticketsWon, pointsName);
+                logger.LogInformation("Gave {displayName} ({userId}) {points} {pointType} via website.", displayName, userId, ticketsWon, pointsName);
                 var announceInChat = await gameSettingsService.GetBoolSetting(GAMENAME, ANNOUNCEINCHAT, true);
                 if (announceInChat)
                 {
@@ -85,13 +97,14 @@ namespace PenguinTwitchBot.Bot.Commands.TicketGames
                     if (!string.IsNullOrWhiteSpace(winMessage))
                     {
                         winMessage = winMessage
-                            .Replace("{Name}", username, StringComparison.OrdinalIgnoreCase)
+                            .Replace("{Name}", displayName, StringComparison.OrdinalIgnoreCase)
                             .Replace("{Amount}", ticketsWon.ToString("N0"), StringComparison.OrdinalIgnoreCase)
                             .Replace(GameSettingsService.POINTS_NAME, pointsName, StringComparison.OrdinalIgnoreCase)
                             .Replace("{Total}", amount.ToString("N0"), StringComparison.OrdinalIgnoreCase);
                         await dispatcher.Publish(new SendBotMessage(winMessage, true));
                     }
                 }
+                return true;
             }
             finally
             {

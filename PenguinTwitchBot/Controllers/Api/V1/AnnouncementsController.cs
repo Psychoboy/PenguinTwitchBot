@@ -10,8 +10,7 @@ namespace PenguinTwitchBot.Controllers.Api.V1;
 [Route("api/v1/announcements")]
 [Produces("application/json")]
 public sealed class AnnouncementsController(
-    AnnouncementService announcementService,
-    IThemePreferenceResolver themePreferenceResolver) : ControllerBase
+    AnnouncementService announcementService) : ControllerBase
 {
     [HttpGet]
     [AllowAnonymous]
@@ -34,7 +33,7 @@ public sealed class AnnouncementsController(
                 EndDate: a.EndDate))
             .ToList();
 
-        var userId = themePreferenceResolver.GetUserId(User);
+        var userId = User.GetTwitchUserId();
         var browserScope = string.IsNullOrWhiteSpace(userId) ? "anonymous" : userId;
 
         return Ok(new AnnouncementsResponseDto(visible, browserScope));

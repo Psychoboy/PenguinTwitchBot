@@ -5,6 +5,7 @@ using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Bot.TwitchServices;
 using PenguinTwitchBot.Circuit;
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Models.Api.V1;
 using PenguinTwitchBot.Services;
 
@@ -38,7 +39,7 @@ public sealed class AppBootstrapController(
         }
 
         var isAuthenticated = User.Identity?.IsAuthenticated == true;
-        var userId = themePreferenceResolver.GetUserId(User);
+        var userId = User.GetTwitchUserId();
         var username = isAuthenticated
             ? User.FindFirst("DisplayName")?.Value
               ?? User.Identity?.Name

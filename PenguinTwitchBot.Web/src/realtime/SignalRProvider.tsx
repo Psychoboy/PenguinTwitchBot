@@ -68,6 +68,16 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
       void queryClient.invalidateQueries({ queryKey: ['announcements'] });
     };
 
+    const handleLiveGamesChanged = () => {
+      if (!active) return;
+      void queryClient.invalidateQueries({ queryKey: ['live-games'] });
+    };
+
+    const handleGiveawayChanged = () => {
+      if (!active) return;
+      void queryClient.invalidateQueries({ queryKey: ['giveaway'] });
+    };
+
     const refreshBootstrapState = async () => {
       const previous = queryClient.getQueryData<AppBootstrapDto>(['app-bootstrap']);
       const statusGenAtStart = twitchStatusGen;
@@ -99,6 +109,10 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
     connection.on('TwitchServiceStatusChanged', handleTwitchServiceStatusChanged);
     connection.on('SessionRevoked', handleSessionRevoked);
     connection.on('AnnouncementsChanged', handleAnnouncementsChanged);
+    connection.on('LiveGamesChanged', handleLiveGamesChanged);
+    connection.on('GiveawayIsClosed', handleGiveawayChanged);
+    connection.on('Prize', handleGiveawayChanged);
+    connection.on('UpdateTickets', handleGiveawayChanged);
     connection.onreconnecting(() => active && setStatus('reconnecting'));
     connection.onreconnected(() => {
       if (!active) return;
@@ -146,6 +160,10 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
       connection.off('TwitchServiceStatusChanged', handleTwitchServiceStatusChanged);
       connection.off('SessionRevoked', handleSessionRevoked);
       connection.off('AnnouncementsChanged', handleAnnouncementsChanged);
+      connection.off('LiveGamesChanged', handleLiveGamesChanged);
+      connection.off('GiveawayIsClosed', handleGiveawayChanged);
+      connection.off('Prize', handleGiveawayChanged);
+      connection.off('UpdateTickets', handleGiveawayChanged);
       void connection.stop();
     };
   }, [queryClient]);

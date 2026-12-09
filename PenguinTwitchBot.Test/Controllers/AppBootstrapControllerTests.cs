@@ -44,7 +44,6 @@ public class AppBootstrapControllerTests
         var resolver = Substitute.For<IThemePreferenceResolver>();
         resolver.ResolveAsync(Arg.Any<HttpContext>(), Arg.Any<CancellationToken>())
             .Returns(new ResolvedThemeState(theme, true, [theme]));
-        resolver.GetUserId(Arg.Any<ClaimsPrincipal?>()).Returns("12345");
 
         var revocation = Substitute.For<ISessionRevocationService>();
         revocation.IsRevoked("12345", Arg.Any<DateTimeOffset?>()).Returns(false);
@@ -106,7 +105,6 @@ public class AppBootstrapControllerTests
         var resolver = Substitute.For<IThemePreferenceResolver>();
         resolver.ResolveAsync(Arg.Any<HttpContext>(), Arg.Any<CancellationToken>())
             .Returns(new ResolvedThemeState(theme, false, [theme]));
-        resolver.GetUserId(Arg.Any<ClaimsPrincipal?>()).Returns((string?)null);
 
         var revocation = Substitute.For<ISessionRevocationService>();
         var versionCheck = Substitute.For<IVersionCheckService>();

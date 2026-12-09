@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.SignalR;
+using PenguinTwitchBot.Helpers;
 
 namespace PenguinTwitchBot.Bot.Hubs
 {
@@ -14,14 +15,10 @@ namespace PenguinTwitchBot.Bot.Hubs
 
         public override async Task OnConnectedAsync()
         {
-            var user = Context.User;
-            if (user?.Identity?.IsAuthenticated == true)
+            var userId = Context.User.GetTwitchUserId();
+            if (!string.IsNullOrWhiteSpace(userId))
             {
-                var userId = user.FindFirst("UserId")?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                if (!string.IsNullOrWhiteSpace(userId))
-                {
-                    await Groups.AddToGroupAsync(Context.ConnectionId, GetUserGroupName(userId));
-                }
+                await Groups.AddToGroupAsync(Context.ConnectionId, GetUserGroupName(userId));
             }
 
             await base.OnConnectedAsync();

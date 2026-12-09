@@ -203,20 +203,20 @@
     </AuthorizeView>
     @if (FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.Fishing) || FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.DropGames))
     {
-        <MudNavLink Href="/play" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.SportsEsports">Live Games</MudNavLink>
+        <MudNavLink OnClick="@(() => NavigateToSpa("/play"))" @onkeydown="@(e => HandleSpaKeyDown(e, "/play"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.SportsEsports">Live Games</MudNavLink>
     }
-    <MudNavLink OnClick="@(() => NavigateToSpa("/commands"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.ChatBubble">Commands</MudNavLink>
-    <MudNavLink OnClick="@(() => NavigateToSpa("/acommands"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AudioFile">Audio Commands</MudNavLink>
+    <MudNavLink OnClick="@(() => NavigateToSpa("/commands"))" @onkeydown="@(e => HandleSpaKeyDown(e, "/commands"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.ChatBubble">Commands</MudNavLink>
+    <MudNavLink OnClick="@(() => NavigateToSpa("/acommands"))" @onkeydown="@(e => HandleSpaKeyDown(e, "/acommands"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AudioFile">Audio Commands</MudNavLink>
     @if (FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.GiveawayFeature))
     {
-        <MudNavLink Href="/giveaway" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.CardGiftcard">Giveaway</MudNavLink>
+        <MudNavLink OnClick="@(() => NavigateToSpa("/giveaway"))" @onkeydown="@(e => HandleSpaKeyDown(e, "/giveaway"))" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.CardGiftcard">Giveaway</MudNavLink>
     }
     @if (FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.QuoteSystem))
     {
-        <MudNavLink OnClick="@(() => NavigateToSpa("/quotes"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.FormatQuote">Quotes</MudNavLink>
+        <MudNavLink OnClick="@(() => NavigateToSpa("/quotes"))" @onkeydown="@(e => HandleSpaKeyDown(e, "/quotes"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.FormatQuote">Quotes</MudNavLink>
     }
-    <MudNavLink Href="/songrequests" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.QueueMusic">Song Requests</MudNavLink>
-    <MudNavLink OnClick="@(() => NavigateToSpa("/leaderboards"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Leaderboard">Leaderboards</MudNavLink>
+    <MudNavLink OnClick="@(() => NavigateToSpa("/songrequests"))" @onkeydown="@(e => HandleSpaKeyDown(e, "/songrequests"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.QueueMusic">Song Requests</MudNavLink>
+    <MudNavLink OnClick="@(() => NavigateToSpa("/leaderboards"))" @onkeydown="@(e => HandleSpaKeyDown(e, "/leaderboards"))" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Leaderboard">Leaderboards</MudNavLink>
     
     @if( FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.Fishing))
     {
@@ -291,6 +291,14 @@
     private void NavigateToSpa(string path)
     {
         Navigation.NavigateTo(path, forceLoad: true);
+    }
+
+    private void HandleSpaKeyDown(KeyboardEventArgs e, string path)
+    {
+        if (e.Key is "Enter" or " ")
+        {
+            NavigateToSpa(path);
+        }
     }
     private CancellationTokenSource? _searchCts;
     private List<QuickSearchResult> _searchResults = [];

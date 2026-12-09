@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using PenguinTwitchBot.Database.Bot.Models;
 using PenguinTwitchBot.Database.Repository;
+using PenguinTwitchBot.Helpers;
 
 namespace PenguinTwitchBot.Services;
 
@@ -30,9 +31,7 @@ public sealed class AnnouncementService(IServiceScopeFactory scopeFactory)
     public event Action? Changed;
 
     /// <summary>Returns the authenticated account identifier used for dismissal storage.</summary>
-    private static string? UserId(ClaimsPrincipal user) => user.Identity?.IsAuthenticated == true
-        ? user.FindFirst("UserId")?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value
-        : null;
+    private static string? UserId(ClaimsPrincipal user) => user.GetTwitchUserId();
 
     /// <summary>Loads all announcements, including scheduled and expired entries.</summary>
     public async Task<List<Announcement>> GetAnnouncementsAsync()
