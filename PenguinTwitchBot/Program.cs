@@ -176,6 +176,7 @@ internal partial class Program
         builder.Services.AddProblemDetails();
         builder.Services.AddSingleton<IThemeCssGenerator, ThemeCssGenerator>();
         builder.Services.AddScoped<IThemePreferenceResolver, ThemePreferenceResolver>();
+        builder.Services.AddHostedService<PenguinTwitchBot.Bot.Hubs.MainHubEventBridge>();
         builder.Services.AddSingleton<SettingsFileManager>();
         builder.Services.AddSingleton<ILanguage, Language>();
 
@@ -644,7 +645,7 @@ internal partial class Program
         app.MapHub<PenguinTwitchBot.Bot.Commands.Music.YtHub>("/ythub");
         app.MapHub<PenguinTwitchBot.Bot.Hubs.MainHub>("/mainhub");
         app.MapBlazorHub();
-        app.MapSpaPreviewEndpoints();
+        app.MapSpaEndpoints();
         app.MapFallbackToPage("/_Host");
 
 try

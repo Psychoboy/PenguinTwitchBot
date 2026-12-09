@@ -6,11 +6,17 @@ import { SignalRProvider } from './realtime/SignalRProvider';
 import { AppShellLayout } from './shell/AppShellLayout';
 import { PtbThemeProvider } from './theme/ThemeProvider';
 
-const PreviewSandboxPage = lazy(() =>
-  import('./pages/preview/PreviewSandboxPage').then((m) => ({ default: m.PreviewSandboxPage }))
+const CommandsPage = lazy(() =>
+  import('./pages/viewer/CommandsPage').then((m) => ({ default: m.CommandsPage }))
 );
-const PreviewCommandsPage = lazy(() =>
-  import('./pages/preview/PreviewCommandsPage').then((m) => ({ default: m.PreviewCommandsPage }))
+const AudioCommandsPage = lazy(() =>
+  import('./pages/viewer/AudioCommandsPage').then((m) => ({ default: m.AudioCommandsPage }))
+);
+const QuotesPage = lazy(() =>
+  import('./pages/viewer/QuotesPage').then((m) => ({ default: m.QuotesPage }))
+);
+const LeaderboardsPage = lazy(() =>
+  import('./pages/viewer/LeaderboardsPage').then((m) => ({ default: m.LeaderboardsPage }))
 );
 
 const queryClient = new QueryClient({
@@ -39,9 +45,11 @@ export function App() {
             <Suspense fallback={<PageLoader />}>
               <Routes>
                 <Route element={<AppShellLayout />}>
-                  <Route path="/preview" element={<PreviewSandboxPage />} />
-                  <Route path="/preview/commands" element={<PreviewCommandsPage />} />
-                  <Route path="*" element={<Navigate to="/preview" replace />} />
+                  <Route path="/commands" element={<CommandsPage />} />
+                  <Route path="/acommands" element={<AudioCommandsPage />} />
+                  <Route path="/quotes" element={<QuotesPage />} />
+                  <Route path="/leaderboards" element={<LeaderboardsPage />} />
+                  <Route path="*" element={<Navigate to="/commands" replace />} />
                 </Route>
               </Routes>
             </Suspense>

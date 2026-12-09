@@ -4,12 +4,21 @@ public sealed record BootstrapUserDto(
     bool IsAuthenticated,
     string? UserId,
     string? Username,
+    string? AvatarUrl,
     IReadOnlyList<string> Roles);
+
+public sealed record SupportLinksDto(
+    string GitHubUrl,
+    string StarCitizenReferralUrl);
 
 public sealed record AppBootstrapDto(
     string ApplicationTitle,
     bool StreamOnline,
     string TwitchServiceStatus,
+    bool SessionRevoked,
+    string CurrentVersion,
+    bool UpgradeAvailable,
+    SupportLinksDto SupportLinks,
     BootstrapUserDto User,
     IReadOnlyDictionary<string, bool> Features,
     ThemePreferenceDto ThemePreference);

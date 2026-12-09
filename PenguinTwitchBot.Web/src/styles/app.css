@@ -131,3 +131,21 @@ body,
   border-color: var(--ptb-primary, #776be7) !important;
   color: var(--ptb-primary-contrast, #ffffff) !important;
 }
+
+/* Reusable drag-and-drop reorder feedback */
+.ptb-drag-item[data-dragging='true'] {
+  opacity: 0.55;
+}
+
+.ptb-drag-item[data-drag-over='true'] {
+  border-color: var(--ptb-primary, #776be7) !important;
+  box-shadow: 0 0 0 1px var(--ptb-primary, #776be7);
+}
+
+.ptb-drag-handle {
+  color: var(--ptb-text-secondary, rgba(255, 255, 255, 0.6));
+}
+
+.ptb-drag-handle:hover {
+  color: var(--ptb-primary, #776be7);
+}

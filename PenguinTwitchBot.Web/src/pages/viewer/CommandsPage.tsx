@@ -1,7 +1,6 @@
 import {
   Alert,
   Badge,
-  Button,
   Card,
   Checkbox,
   Container,
@@ -17,7 +16,7 @@ import {
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ExternalLink, Search, Terminal } from 'lucide-react';
+import { AlertCircle, Search, Terminal } from 'lucide-react';
 import { useState } from 'react';
 import { fetchViewerCommands } from '../../api/client';
 
@@ -40,7 +39,7 @@ function getRankBadgeColor(rank: string): string {
   }
 }
 
-export function PreviewCommandsPage() {
+export function CommandsPage() {
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebouncedValue(search, 200);
   const [category, setCategory] = useState<string | null>(null);
@@ -83,19 +82,9 @@ export function PreviewCommandsPage() {
   return (
     <Container size="xl" py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <div>
-            <Group gap="xs">
-              <Terminal size={22} />
-              <Title order={2}>Chat Commands</Title>
-            </Group>
-            <Text c="dimmed" size="sm" mt={4}>
-              Powered by GET /api/v1/commands with zero Blazor Server circuit.
-            </Text>
-          </div>
-          <Button component="a" href="/commands" variant="outline" size="sm" rightSection={<ExternalLink size={14} />}>
-            Compare with Blazor /commands
-          </Button>
+        <Group gap="xs">
+          <Terminal size={24} />
+          <Title order={2}>Chat Commands</Title>
         </Group>
 
         <Card withBorder className="ptb-surface" padding="md">
@@ -197,7 +186,7 @@ export function PreviewCommandsPage() {
                               {cmd.rank}
                             </Badge>
                           </Table.Td>
-                          <Table.Td>{cmd.cost > 0 ? cmd.cost : '-'}</Table.Td>
+                          <Table.Td>{cmd.cost > 0 ? cmd.cost : 'Free'}</Table.Td>
                           <Table.Td>{cmd.userCooldown > 0 ? `${cmd.userCooldown}s` : '-'}</Table.Td>
                           <Table.Td>{cmd.globalCooldown > 0 ? `${cmd.globalCooldown}s` : '-'}</Table.Td>
                         </Table.Tr>

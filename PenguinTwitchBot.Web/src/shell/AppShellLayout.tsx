@@ -1,15 +1,17 @@
 import {
   ActionIcon,
   Alert,
+  Anchor,
   AppShell,
+  Avatar,
   Badge,
-  Burger,
   Button,
   Divider,
   Group,
   Menu,
   NavLink,
   ScrollArea,
+  Stack,
   Text,
   Tooltip,
 } from '@mantine/core';
@@ -18,31 +20,42 @@ import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Check,
+  CloudOff,
+  Code2,
   ExternalLink,
+  Fish,
+  Gamepad2,
+  Gift,
   Home,
   LogIn,
   LogOut,
+  Menu as MenuIcon,
   Moon,
+  Music,
   Palette,
+  Quote,
   Radio,
+  Rocket,
   Settings,
-  Sparkles,
   Sun,
   Terminal,
   Trophy,
   User,
+  Volume2,
 } from 'lucide-react';
+import { useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { fetchAppBootstrap } from '../api/client';
 import { useSignalR } from '../realtime/SignalRProvider';
 import { usePtbTheme } from '../theme/ThemeProvider';
+import { AnnouncementBanners } from './AnnouncementBanners';
 
 export function AppShellLayout() {
   const [mobileOpened, { toggle: toggleMobile }] = useDisclosure();
   const [desktopOpened, { toggle: toggleDesktop }] = useDisclosure(true);
   const location = useLocation();
   const { themes, activeThemeId, isDarkMode, selectTheme, toggleDarkMode } = usePtbTheme();
-  const { status: signalRStatus, streamOnlineOverride } = useSignalR();
+  const { status: signalRStatus, streamOnlineOverride, twitchServiceStatusOverride } = useSignalR();
 
   const bootstrapQuery = useQuery({
     queryKey: ['app-bootstrap'],
@@ -51,19 +64,34 @@ export function AppShellLayout() {
   });
 
   const bootstrap = bootstrapQuery.data;
+
+  useEffect(() => {
+    if (bootstrap?.sessionRevoked) {
+      window.location.assign('/session-ended');
+    }
+  }, [bootstrap?.sessionRevoked]);
+
   const appTitle = bootstrap?.applicationTitle ?? 'Penguin Twitch Bot';
   const streamOnline = streamOnlineOverride ?? bootstrap?.streamOnline ?? false;
+  const twitchStatus = twitchServiceStatusOverride ?? bootstrap?.twitchServiceStatus ?? 'Connected';
   const user = bootstrap?.user;
+  const features = bootstrap?.features ?? {};
   const isStreamer = user?.roles.some((r) => r.toLowerCase() === 'streamer') ?? false;
   const isEditorOrStreamer =
     isStreamer || (user?.roles.some((r) => r.toLowerCase() === 'editor') ?? false);
+  const returnUrl = encodeURIComponent(`${location.pathname}${location.search}`);
+
+  const isFeatureEnabled = (key: string, defaultValue = true): boolean => {
+    const entry = Object.entries(features).find(([k]) => k.toLowerCase() === key.toLowerCase());
+    return entry ? entry[1] : defaultValue;
+  };
 
   return (
     <AppShell
       header={{ height: 60 }}
       navbar={{
         width: 260,
-        breakpoint: 'sm',
+        breakpoint: 'md',
         collapsed: { mobile: !mobileOpened, desktop: !desktopOpened },
       }}
       padding="md"
@@ -71,18 +99,31 @@ export function AppShellLayout() {
       <AppShell.Header className="ptb-header">
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap">
-            <Burger opened={mobileOpened} onClick={toggleMobile} hiddenFrom="sm" size="sm" color="currentColor" />
-            <Burger opened={desktopOpened} onClick={toggleDesktop} visibleFrom="sm" size="sm" color="currentColor" />
+            <ActionIcon
+              variant="subtle"
+              color="currentColor"
+              onClick={toggleMobile}
+              hiddenFrom="md"
+              aria-label="Toggle navigation menu"
+            >
+              <MenuIcon size={20} />
+            </ActionIcon>
+            <ActionIcon
+              variant="subtle"
+              color="currentColor"
+              onClick={toggleDesktop}
+              visibleFrom="md"
+              aria-label="Toggle navigation menu"
+            >
+              <MenuIcon size={20} />
+            </ActionIcon>
             <Text fw={600} size="lg" truncate>
               {appTitle}
             </Text>
-            <Badge size="xs" variant="light" color="ptbPrimary">
-              SPA Preview
-            </Badge>
           </Group>
 
           <Group gap="sm" wrap="nowrap">
-            {isStreamer && bootstrap?.twitchServiceStatus === 'AuthenticationDisconnected' && (
+            {isStreamer && twitchStatus === 'AuthenticationDisconnected' && (
               <Alert
                 color="ptbError"
                 variant="filled"
@@ -100,6 +141,27 @@ export function AppShellLayout() {
                   </Button>
                 </Group>
               </Alert>
+            )}
+
+            {isStreamer && twitchStatus === 'Unavailable' && (
+              <Alert
+                color="ptbWarning"
+                variant="filled"
+                py={4}
+                px="xs"
+                icon={<CloudOff size={16} />}
+                visibleFrom="md"
+              >
+                <Text size="xs" fw={700}>
+                  TWITCH SERVICE UNAVAILABLE
+                </Text>
+              </Alert>
+            )}
+
+            {signalRStatus === 'reconnecting' && (
+              <Badge color="ptbWarning" variant="light" size="sm">
+                Reconnecting...
+              </Badge>
             )}
 
             <Tooltip label={`Realtime hub: ${signalRStatus}`}>
@@ -131,7 +193,7 @@ export function AppShellLayout() {
                         leftSection={selected ? <Check size={14} /> : <span style={{ width: 14, display: 'inline-block' }} />}
                         onClick={() => selectTheme(theme.id)}
                       >
-                        {theme.name}
+                        {theme.name} {theme.isDefault ? '(Default)' : ''}
                       </Menu.Item>
                     );
                   })}
@@ -153,7 +215,18 @@ export function AppShellLayout() {
             {user?.isAuthenticated ? (
               <Menu shadow="md" width={180} position="bottom-end">
                 <Menu.Target>
-                  <Button variant="subtle" color="currentColor" size="compact-sm" leftSection={<User size={16} />}>
+                  <Button
+                    variant="subtle"
+                    color="currentColor"
+                    size="compact-sm"
+                    leftSection={
+                      user.avatarUrl ? (
+                        <Avatar src={user.avatarUrl} size={24} radius="xl" alt={user.username ?? 'User'} />
+                      ) : (
+                        <User size={16} />
+                      )
+                    }
+                  >
                     {user.username ?? 'Account'}
                   </Button>
                 </Menu.Target>
@@ -165,8 +238,15 @@ export function AppShellLayout() {
                 </Menu.Dropdown>
               </Menu>
             ) : (
-              <Button component="a" href="/signin" variant="subtle" color="currentColor" size="compact-sm" leftSection={<LogIn size={16} />}>
-                Login
+              <Button
+                component="a"
+                href={`/signin?r=${returnUrl}`}
+                variant="subtle"
+                color="currentColor"
+                size="compact-sm"
+                leftSection={<LogIn size={16} />}
+              >
+                Sign In
               </Button>
             )}
           </Group>
@@ -175,66 +255,106 @@ export function AppShellLayout() {
 
       <AppShell.Navbar className="ptb-navbar" p="xs">
         <AppShell.Section grow component={ScrollArea}>
-          <Text size="xs" tt="uppercase" fw={700} c="dimmed" px="sm" py={6}>
-            SPA Preview
-          </Text>
-          <NavLink
-            component={Link}
-            to="/preview"
-            label="Theme & UI Sandbox"
-            leftSection={<Sparkles size={16} />}
-            active={location.pathname === '/preview'}
-            className="ptb-nav-link"
-          />
-          <NavLink
-            component={Link}
-            to="/preview/commands"
-            label="Viewer Commands (Preview)"
-            leftSection={<Terminal size={16} />}
-            active={location.pathname === '/preview/commands'}
-            className="ptb-nav-link"
-          />
-
-          <Divider my="sm" color="var(--ptb-divider)" />
-
-          <Text size="xs" tt="uppercase" fw={700} c="dimmed" px="sm" py={6}>
-            Blazor App (Same Origin)
-          </Text>
           <NavLink
             component="a"
             href="/"
             label="Home"
             leftSection={<Home size={16} />}
-            rightSection={<ExternalLink size={12} />}
             className="ptb-nav-link"
           />
+
           <NavLink
             component="a"
-            href="/commands"
-            label="Commands (Blazor)"
+            href="/play"
+            label="Live Games"
+            leftSection={<Gamepad2 size={16} />}
+            className="ptb-nav-link"
+          />
+
+          <NavLink
+            component={Link}
+            to="/commands"
+            label="Commands"
             leftSection={<Terminal size={16} />}
-            rightSection={<ExternalLink size={12} />}
+            active={location.pathname === '/commands'}
             className="ptb-nav-link"
           />
+
+          <NavLink
+            component={Link}
+            to="/acommands"
+            label="Audio Commands"
+            leftSection={<Volume2 size={16} />}
+            active={location.pathname === '/acommands'}
+            className="ptb-nav-link"
+          />
+
+          {isFeatureEnabled('GiveawayFeature', true) && (
+            <NavLink
+              component="a"
+              href="/giveaway"
+              label="Giveaway"
+              leftSection={<Gift size={16} />}
+              className="ptb-nav-link"
+            />
+          )}
+
+          {isFeatureEnabled('QuoteSystem', true) && (
+            <NavLink
+              component={Link}
+              to="/quotes"
+              label="Quotes"
+              leftSection={<Quote size={16} />}
+              active={location.pathname === '/quotes'}
+              className="ptb-nav-link"
+            />
+          )}
+
           <NavLink
             component="a"
-            href="/leaderboards"
-            label="Leaderboards (Blazor)"
-            leftSection={<Trophy size={16} />}
-            rightSection={<ExternalLink size={12} />}
+            href="/songrequests"
+            label="Song Requests"
+            leftSection={<Music size={16} />}
             className="ptb-nav-link"
           />
+
+          <NavLink
+            component={Link}
+            to="/leaderboards"
+            label="Leaderboards"
+            leftSection={<Trophy size={16} />}
+            active={location.pathname === '/leaderboards'}
+            className="ptb-nav-link"
+          />
+
+          {isFeatureEnabled('Fishing', false) && (
+            <NavLink
+              label="Fishing"
+              leftSection={<Fish size={16} />}
+              className="ptb-nav-link"
+            >
+              <NavLink component="a" href="/fishing/leaderboard" label="Leaderboard" className="ptb-nav-link" />
+              <NavLink component="a" href="/fishing/tournaments" label="Tournaments" className="ptb-nav-link" />
+              {user?.isAuthenticated && (
+                <>
+                  <NavLink component="a" href="/fishing/shop" label="Shop" className="ptb-nav-link" />
+                  <NavLink component="a" href="/fishing/inventory" label="My Inventory" className="ptb-nav-link" />
+                </>
+              )}
+              <NavLink component="a" href="/fishing/help" label="Help Guide" className="ptb-nav-link" />
+            </NavLink>
+          )}
 
           {isEditorOrStreamer && (
             <>
               <Divider my="sm" color="var(--ptb-divider)" />
               <Text size="xs" tt="uppercase" fw={700} c="dimmed" px="sm" py={6}>
-                Admin Shortcuts
+                Admin
               </Text>
               <NavLink
                 component="a"
                 href="/settings/themes"
-                label="Theme Settings (Blazor)"
+                label="Theme Settings"
                 leftSection={<Palette size={16} />}
                 rightSection={<ExternalLink size={12} />}
                 className="ptb-nav-link"
@@ -242,7 +362,7 @@ export function AppShellLayout() {
               <NavLink
                 component="a"
                 href="/settings/app"
-                label="App Settings (Blazor)"
+                label="App Settings"
                 leftSection={<Settings size={16} />}
                 rightSection={<ExternalLink size={12} />}
                 className="ptb-nav-link"
@@ -250,9 +370,50 @@ export function AppShellLayout() {
             </>
           )}
         </AppShell.Section>
+
+        <AppShell.Section pt="xs" style={{ borderTop: '1px solid var(--ptb-divider)' }}>
+          <Stack gap={4} px="xs">
+            <Anchor
+              href={bootstrap?.supportLinks.gitHubUrl ?? 'https://github.com/Psychoboy/PenguinTwitchBot'}
+              target="_blank"
+              rel="noreferrer"
+              size="xs"
+            >
+              <Group gap={6}>
+                <Code2 size={14} />
+                <span>GitHub</span>
+              </Group>
+            </Anchor>
+            <Anchor
+              href={bootstrap?.supportLinks.starCitizenReferralUrl ?? 'https://www.robertsspaceindustries.com/enlist?referral=STAR-6564-JQ7N'}
+              target="_blank"
+              rel="noreferrer"
+              size="xs"
+            >
+              <Group gap={6}>
+                <Rocket size={14} />
+                <span>Star Citizen Referral</span>
+              </Group>
+            </Anchor>
+            {bootstrap?.upgradeAvailable ? (
+              <Anchor href="/settings/updates" size="xs">
+                v{bootstrap.currentVersion} - <strong>Upgrade available</strong>
+              </Anchor>
+            ) : isStreamer ? (
+              <Anchor href="/settings/updates" size="xs" c="dimmed">
+                v{bootstrap?.currentVersion ?? '0.0.0'}
+              </Anchor>
+            ) : (
+              <Text size="xs" c="dimmed">
+                v{bootstrap?.currentVersion ?? '0.0.0'}
+              </Text>
+            )}
+          </Stack>
+        </AppShell.Section>
       </AppShell.Navbar>
 
       <AppShell.Main className="ptb-main">
+        <AnnouncementBanners />
         <Outlet />
       </AppShell.Main>
     </AppShell>

@@ -3,17 +3,20 @@ import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } fro
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchAppBootstrap } from '../api/client';
+import type { AppBootstrapDto } from '../api/types';
 
 export type SignalRStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
 interface SignalRContextValue {
   status: SignalRStatus;
   streamOnlineOverride: boolean | null;
+  twitchServiceStatusOverride: string | null;
 }
 
 const SignalRContext = createContext<SignalRContextValue>({
   status: 'disconnected',
   streamOnlineOverride: null,
+  twitchServiceStatusOverride: null,
 });
 
 const INITIAL_RETRY_DELAYS_MS = [2000, 4000, 8000, 15000, 30000];
@@ -22,6 +25,7 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<SignalRStatus>('connecting');
   const [streamOnlineOverride, setStreamOnlineOverride] = useState<boolean | null>(null);
+  const [twitchServiceStatusOverride, setTwitchServiceStatusOverride] = useState<string | null>(null);
   const connectionRef = useRef<HubConnection | null>(null);
 
   useEffect(() => {
@@ -47,22 +51,49 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
       });
     };
 
+    const handleTwitchServiceStatusChanged = (nextStatus: string) => {
+      if (!active) return;
+      setTwitchServiceStatusOverride(nextStatus);
+    };
+
+    const handleSessionRevoked = () => {
+      if (!active) return;
+      window.location.assign('/session-ended');
+    };
+
+    const handleAnnouncementsChanged = () => {
+      if (!active) return;
+      void queryClient.invalidateQueries({ queryKey: ['announcements'] });
+    };
+
     const refreshBootstrapState = async () => {
+      const previous = queryClient.getQueryData<AppBootstrapDto>(['app-bootstrap']);
       try {
         const fresh = await queryClient.fetchQuery({
           queryKey: ['app-bootstrap'],
           queryFn: ({ signal }) => fetchAppBootstrap(signal),
           staleTime: 0,
         });
-        if (active) {
-          setStreamOnlineOverride(fresh.streamOnline);
+        if (!active) return;
+        setStreamOnlineOverride(fresh.streamOnline);
+        setTwitchServiceStatusOverride(fresh.twitchServiceStatus);
+        if (fresh.sessionRevoked || (previous?.user.isAuthenticated && !fresh.user.isAuthenticated)) {
+          window.location.assign('/session-ended');
         }
       } catch {
         // Ignore transient bootstrap refresh error; next event or query will reconcile
       }
     };
 
+    const handleWindowFocus = () => {
+      if (!active) return;
+      void refreshBootstrapState();
+    };
+
     connection.on('StreamChanged', handleStreamChanged);
+    connection.on('TwitchServiceStatusChanged', handleTwitchServiceStatusChanged);
+    connection.on('SessionRevoked', handleSessionRevoked);
+    connection.on('AnnouncementsChanged', handleAnnouncementsChanged);
     connection.onreconnecting(() => active && setStatus('reconnecting'));
     connection.onreconnected(() => {
       if (!active) return;
@@ -70,6 +101,8 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
       void refreshBootstrapState();
     });
     connection.onclose(() => active && setStatus('disconnected'));
+
+    window.addEventListener('focus', handleWindowFocus);
 
     const startWithRetry = async () => {
       if (!active) return;
@@ -103,14 +136,18 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
       if (retryTimer !== null) {
         clearTimeout(retryTimer);
       }
+      window.removeEventListener('focus', handleWindowFocus);
       connection.off('StreamChanged', handleStreamChanged);
+      connection.off('TwitchServiceStatusChanged', handleTwitchServiceStatusChanged);
+      connection.off('SessionRevoked', handleSessionRevoked);
+      connection.off('AnnouncementsChanged', handleAnnouncementsChanged);
       void connection.stop();
     };
   }, [queryClient]);
 
   const value = useMemo(
-    () => ({ status, streamOnlineOverride }),
-    [status, streamOnlineOverride]
+    () => ({ status, streamOnlineOverride, twitchServiceStatusOverride }),
+    [status, streamOnlineOverride, twitchServiceStatusOverride]
   );
 
   return <SignalRContext.Provider value={value}>{children}</SignalRContext.Provider>;
