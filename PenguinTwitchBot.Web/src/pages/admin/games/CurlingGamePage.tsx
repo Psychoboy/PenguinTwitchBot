@@ -102,7 +102,7 @@ export function CurlingGamePage() {
         emoteHelperText="Leave blank for theme default stone, or enter emote code / image URL."
         gameEnabled={s.gameEnabled}
         defaultDurationSeconds={s.defaultSessionDurationSeconds}
-        busy={editor.testing}
+        busy={editor.busy}
         onStartRound={() => editor.triggerTest({ action: 'start-session' })}
         onStopRound={() => editor.triggerTest({ action: 'stop-session' })}
         extraInputs={
@@ -118,10 +118,10 @@ export function CurlingGamePage() {
           />
         }
       >
-        <Button size="xs" leftSection={<Disc size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'slide', power: testPower })}>
+        <Button size="xs" leftSection={<Disc size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'slide', power: testPower })}>
           Launch Test Stone Slide
         </Button>
-        <Button size="xs" variant="outline" color="ptbSuccess" leftSection={<Crosshair size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'bullseye', power: testPower })}>
+        <Button size="xs" variant="outline" color="ptbSuccess" leftSection={<Crosshair size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'bullseye', power: testPower })}>
           Launch Guaranteed Button (100 pts) Slide
         </Button>
       </DropGameLiveTesterCard>
@@ -139,7 +139,7 @@ export function CurlingGamePage() {
       overlayUrl={overlayUrl}
       onSave={editor.saveNow}
       saving={editor.saving}
-      saveDisabled={!s}
+      saveDisabled={!s || editor.busy}
       saveLabel="Save All Settings"
       headerActions={
         s && (

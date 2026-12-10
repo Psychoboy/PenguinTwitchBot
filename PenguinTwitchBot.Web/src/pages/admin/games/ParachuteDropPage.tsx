@@ -118,26 +118,26 @@ export function ParachuteDropPage() {
         onEmoteInputChange={editor.setTestEmoteInput}
         gameEnabled={s.gameEnabled}
         defaultDurationSeconds={s.defaultSessionDurationSeconds}
-        busy={editor.testing}
+        busy={editor.busy}
         onStartRound={() => editor.triggerTest({ action: 'start-session' })}
         onStopRound={() => editor.triggerTest({ action: 'stop-session' })}
       >
-        <Button size="xs" color="ptbInfo" leftSection={<Wind size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'drop' })}>
+        <Button size="xs" color="ptbInfo" leftSection={<Wind size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'drop' })}>
           Launch Test Parachute Drop
         </Button>
-        <Button size="xs" variant="outline" color="ptbSuccess" leftSection={<Crosshair size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'bullseye' })}>
+        <Button size="xs" variant="outline" color="ptbSuccess" leftSection={<Crosshair size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'bullseye' })}>
           Launch Guaranteed Center (100 pts) Drop
         </Button>
-        <Button size="xs" color="ptbSecondary" leftSection={<Droplets size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'combo-droplets' })}>
+        <Button size="xs" color="ptbSecondary" leftSection={<Droplets size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'combo-droplets' })}>
           Combo Test: Drop + Mid-Air Droplets Collision
         </Button>
-        <Button size="xs" color="ptbError" leftSection={<Rocket size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'combo-rocket' })}>
+        <Button size="xs" color="ptbError" leftSection={<Rocket size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'combo-rocket' })}>
           Combo Test: Drop + Rocket Intercept
         </Button>
-        <Button size="xs" leftSection={<Swords size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'head-on-bounce' })}>
+        <Button size="xs" leftSection={<Swords size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'head-on-bounce' })}>
           Test: Mid-Air 2-Player Head-On Collision Bounce
         </Button>
-        <Button size="xs" variant="outline" color="ptbSecondary" leftSection={<Waves size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'upward-fountain' })}>
+        <Button size="xs" variant="outline" color="ptbSecondary" leftSection={<Waves size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'upward-fountain' })}>
           Test: Drop + Upward Fountain Knockup
         </Button>
       </DropGameLiveTesterCard>
@@ -155,7 +155,7 @@ export function ParachuteDropPage() {
       overlayUrl={overlayUrl}
       onSave={editor.saveNow}
       saving={editor.saving}
-      saveDisabled={!s}
+      saveDisabled={!s || editor.busy}
       saveLabel="Save All Settings"
       headerActions={
         s && (
@@ -329,7 +329,7 @@ export function ParachuteDropPage() {
                 <Paper withBorder p="md" radius="sm" className="ptb-surface">
                   <Stack gap="xs">
                     <Text fw={700} size="sm">Live Droplet Barrage Tester</Text>
-                    <Button size="xs" leftSection={<Droplets size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'droplets-default' })}>
+                    <Button size="xs" leftSection={<Droplets size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'droplets-default' })}>
                       Fire Droplets Now (Uses Default Settings)
                     </Button>
                     <Button
@@ -338,6 +338,7 @@ export function ParachuteDropPage() {
                       color="ptbWarning"
                       leftSection={<Zap size={14} />}
                       loading={editor.testing}
+                      disabled={editor.busy}
                       onClick={() => editor.triggerTest({ action: 'droplets-custom', size: 'Giant', speed: 'Hyper', pattern: 'Targeted', count: 4 })}
                     >
                       Fire Giant Hyper Targeted Barrage (4x)
@@ -348,6 +349,7 @@ export function ParachuteDropPage() {
                       color="ptbInfo"
                       leftSection={<Sparkles size={14} />}
                       loading={editor.testing}
+                      disabled={editor.busy}
                       onClick={() => editor.triggerTest({ action: 'droplets-custom', size: 'Random', speed: 'Random', pattern: 'SideWind', count: 12 })}
                     >
                       Fire Random Side-Wind Storm (12x)
@@ -422,13 +424,13 @@ export function ParachuteDropPage() {
                 <Paper withBorder p="md" radius="sm" className="ptb-surface">
                   <Stack gap="xs">
                     <Text fw={700} size="sm">Live Rocket &amp; Sabotage Tester</Text>
-                    <Button size="xs" leftSection={<Rocket size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'rocket-single' })}>
+                    <Button size="xs" leftSection={<Rocket size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'rocket-single' })}>
                       Fire Single Test Rocket
                     </Button>
-                    <Button size="xs" color="ptbSecondary" leftSection={<Flame size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'rocket-barrage' })}>
+                    <Button size="xs" color="ptbSecondary" leftSection={<Flame size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'rocket-barrage' })}>
                       Fire Rocket Barrage (6 Rockets)
                     </Button>
-                    <Button size="xs" color="ptbError" leftSection={<Rocket size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'combo-rocket' })}>
+                    <Button size="xs" color="ptbError" leftSection={<Rocket size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'combo-rocket' })}>
                       Combo Test: Drop + Rocket Intercept
                     </Button>
                     <Alert color="ptbInfo" variant="light" icon={<Info size={15} />}>

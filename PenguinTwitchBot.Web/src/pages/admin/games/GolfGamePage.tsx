@@ -94,7 +94,7 @@ export function GolfGamePage() {
         emoteHelperText="Leave blank for theme default golf ball, or enter emote code / image URL."
         gameEnabled={s.gameEnabled}
         defaultDurationSeconds={s.defaultSessionDurationSeconds}
-        busy={editor.testing}
+        busy={editor.busy}
         onStartRound={() => editor.triggerTest({ action: 'start-session' })}
         onStopRound={() => editor.triggerTest({ action: 'stop-session' })}
         extraInputs={
@@ -110,10 +110,10 @@ export function GolfGamePage() {
           />
         }
       >
-        <Button size="xs" leftSection={<Flag size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'shot', power: testPower })}>
+        <Button size="xs" leftSection={<Flag size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'shot', power: testPower })}>
           Launch Test Golf Shot
         </Button>
-        <Button size="xs" variant="outline" color="ptbSuccess" leftSection={<Trophy size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'hole-in-one', power: testPower })}>
+        <Button size="xs" variant="outline" color="ptbSuccess" leftSection={<Trophy size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'hole-in-one', power: testPower })}>
           Launch Guaranteed Hole-in-One (100 pts)
         </Button>
       </DropGameLiveTesterCard>
@@ -131,7 +131,7 @@ export function GolfGamePage() {
       overlayUrl={overlayUrl}
       onSave={editor.saveNow}
       saving={editor.saving}
-      saveDisabled={!s}
+      saveDisabled={!s || editor.busy}
       saveLabel="Save All Settings"
       headerActions={
         s && (

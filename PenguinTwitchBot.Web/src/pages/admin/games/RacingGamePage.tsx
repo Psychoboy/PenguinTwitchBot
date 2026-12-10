@@ -139,7 +139,7 @@ export function RacingGamePage() {
               color="ptbSuccess"
               leftSection={<Flag size={14} />}
               loading={editor.testing}
-              disabled={!s.gameEnabled}
+              disabled={!s.gameEnabled || editor.busy}
               onClick={() => editor.triggerTest({ action: 'start-lobby' })}
             >
               Open {s.lobbyDurationSeconds}s Race Lobby
@@ -150,7 +150,7 @@ export function RacingGamePage() {
                 color="ptbInfo"
                 leftSection={<UserPlus size={14} />}
                 loading={editor.testing}
-                disabled={!s.gameEnabled}
+                disabled={!s.gameEnabled || editor.busy}
                 onClick={() => editor.triggerTest({ action: 'join-racer' })}
               >
                 +1 Test Racer
@@ -160,7 +160,7 @@ export function RacingGamePage() {
                 color="ptbWarning"
                 leftSection={<Timer size={14} />}
                 loading={editor.testing}
-                disabled={!s.gameEnabled}
+                disabled={!s.gameEnabled || editor.busy}
                 onClick={() => editor.triggerTest({ action: 'solo-timetrial' })}
               >
                 Solo Time Trial
@@ -172,6 +172,7 @@ export function RacingGamePage() {
               color="ptbError"
               leftSection={<Square size={14} />}
               loading={editor.testing}
+              disabled={editor.busy}
               onClick={() => editor.triggerTest({ action: 'stop-session' })}
             >
               Stop Active Race
@@ -196,7 +197,7 @@ export function RacingGamePage() {
               color="ptbPrimary"
               leftSection={<Users size={14} />}
               loading={editor.testing}
-              disabled={!s.gameEnabled}
+              disabled={!s.gameEnabled || editor.busy}
               style={{ flex: 1 }}
               onClick={() =>
                 editor.triggerTest({
@@ -216,7 +217,7 @@ export function RacingGamePage() {
               color="ptbSecondary"
               leftSection={<Gauge size={14} />}
               loading={editor.testing}
-              disabled={!s.gameEnabled}
+              disabled={!s.gameEnabled || editor.busy}
               onClick={() => editor.triggerTest({ action: 'quick-heats' })}
             >
               Quick Launch Multi-Heat (14+ Racers)
@@ -227,7 +228,7 @@ export function RacingGamePage() {
               color="ptbPrimary"
               leftSection={<Play size={14} />}
               loading={editor.testing}
-              disabled={!s.gameEnabled}
+              disabled={!s.gameEnabled || editor.busy}
               onClick={() => editor.triggerTest({ action: 'quick-single' })}
             >
               Quick Launch Single Race (6 Racers)
@@ -237,7 +238,7 @@ export function RacingGamePage() {
               color="ptbError"
               leftSection={<Flame size={14} />}
               loading={editor.testing}
-              disabled={!s.gameEnabled}
+              disabled={!s.gameEnabled || editor.busy}
               onClick={() => editor.triggerTest({ action: 'quick-derby' })}
             >
               Quick Launch Demolition Derby (8 Racers)
@@ -265,7 +266,7 @@ export function RacingGamePage() {
       overlayUrl={overlayUrl}
       onSave={editor.saveNow}
       saving={editor.saving}
-      saveDisabled={!s}
+      saveDisabled={!s || editor.busy}
       saveLabel="Save All Settings"
       headerActions={
         s && (

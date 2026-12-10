@@ -395,7 +395,7 @@ describe('CP-3.5B Drop Games (Parachute, Plinko, Balloon)', () => {
     await waitFor(() => {
       expect(screen.getByText('Parachute Drop')).toBeInTheDocument();
       expect(screen.getByText('Gameplay & Target Configuration')).toBeInTheDocument();
-      expect(screen.getByText('Test Parachute Drop Live')).toBeInTheDocument();
+      expect(screen.getAllByText('Test Parachute Drop Live').length).toBeGreaterThan(0);
     });
   });
 
@@ -404,7 +404,7 @@ describe('CP-3.5B Drop Games (Parachute, Plinko, Balloon)', () => {
     await waitFor(() => {
       expect(screen.getByText('Plinko Bounce')).toBeInTheDocument();
       expect(screen.getByText('Prize Buckets (2)')).toBeInTheDocument();
-      expect(screen.getByText('Test Plinko Bounce Live')).toBeInTheDocument();
+      expect(screen.getAllByText('Test Plinko Bounce Live').length).toBeGreaterThan(0);
     });
   });
 
@@ -413,7 +413,7 @@ describe('CP-3.5B Drop Games (Parachute, Plinko, Balloon)', () => {
     await waitFor(() => {
       expect(screen.getByText('Balloon Ascent')).toBeInTheDocument();
       expect(screen.getByText('Cloud Platform & Flight Settings')).toBeInTheDocument();
-      expect(screen.getByText('Live Balloon Ascent Tester')).toBeInTheDocument();
+      expect(screen.getAllByText('Live Balloon Ascent Tester').length).toBeGreaterThan(0);
     });
   });
 });
@@ -424,7 +424,7 @@ describe('CP-3.5C Drop Games (Curling, Golf, Racing)', () => {
     await waitFor(() => {
       expect(screen.getByText('Curling / Shuffleboard')).toBeInTheDocument();
       expect(screen.getByText('Sheet Track & Screen Placement')).toBeInTheDocument();
-      expect(screen.getByText('Live Curling Tester')).toBeInTheDocument();
+      expect(screen.getAllByText('Live Curling Tester').length).toBeGreaterThan(0);
     });
   });
 
@@ -433,7 +433,7 @@ describe('CP-3.5C Drop Games (Curling, Golf, Racing)', () => {
     await waitFor(() => {
       expect(screen.getByText('Golf (Chip & Putt)')).toBeInTheDocument();
       expect(screen.getByText('Putting Green & Non-Intrusive Strip Layout')).toBeInTheDocument();
-      expect(screen.getByText('Live Golf Tester')).toBeInTheDocument();
+      expect(screen.getAllByText('Live Golf Tester').length).toBeGreaterThan(0);
     });
   });
 

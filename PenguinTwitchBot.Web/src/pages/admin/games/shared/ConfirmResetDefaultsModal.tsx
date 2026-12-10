@@ -18,7 +18,16 @@ export function ConfirmResetDefaultsModal({
   onConfirm,
 }: ConfirmResetDefaultsModalProps) {
   return (
-    <Modal opened={opened} onClose={onCancel} title={title} centered size="sm">
+    <Modal
+      opened={opened}
+      onClose={loading ? () => {} : onCancel}
+      closeOnClickOutside={!loading}
+      closeOnEscape={!loading}
+      withCloseButton={!loading}
+      title={title}
+      centered
+      size="sm"
+    >
       <Stack gap="md">
         <Text size="sm">{message}</Text>
         <Group justify="flex-end" gap="xs">

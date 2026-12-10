@@ -26,7 +26,7 @@ import {
   Volume2,
   Zap,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   fetchDefaultPlinkoBuckets,
   fetchPlinkoState,
@@ -57,6 +57,7 @@ const PLINKO_SOUNDS: DropGameSoundItemSpec[] = [
 export function PlinkoBouncePage() {
   const [activeTab, setActiveTab] = useState<string | null>('gameplay');
   const [resettingBuckets, setResettingBuckets] = useState(false);
+  const bucketEditRevRef = useRef(0);
 
   const editor = useDropGameEditorState<PlinkoGameSettingsDto>({
     queryKey: 'admin-drop-plinko',
@@ -75,12 +76,14 @@ export function PlinkoBouncePage() {
 
   const updateBucket = (idx: number, patch: Partial<PlinkoBucketDto>) => {
     if (!s) return;
+    bucketEditRevRef.current += 1;
     const next = s.buckets.map((b, i) => (i === idx ? { ...b, ...patch } : b));
     editor.patchSettings({ buckets: next });
   };
 
   const addBucket = () => {
     if (!s) return;
+    bucketEditRevRef.current += 1;
     editor.patchSettings({
       buckets: [
         ...s.buckets,
@@ -91,14 +94,18 @@ export function PlinkoBouncePage() {
 
   const removeBucket = (idx: number) => {
     if (!s || s.buckets.length <= 2) return;
+    bucketEditRevRef.current += 1;
     editor.patchSettings({ buckets: s.buckets.filter((_, i) => i !== idx) });
   };
 
   const resetBuckets = async () => {
+    const startRev = bucketEditRevRef.current;
     setResettingBuckets(true);
     try {
       const defaults = await fetchDefaultPlinkoBuckets();
-      editor.patchSettings({ buckets: defaults });
+      if (bucketEditRevRef.current === startRev) {
+        editor.patchSettings({ buckets: defaults });
+      }
     } catch (err) {
       notifications.show({
         color: 'ptbError',
@@ -123,14 +130,14 @@ export function PlinkoBouncePage() {
         onEmoteInputChange={editor.setTestEmoteInput}
         gameEnabled={s.gameEnabled}
         defaultDurationSeconds={s.defaultSessionDurationSeconds}
-        busy={editor.testing}
+        busy={editor.busy}
         onStartRound={() => editor.triggerTest({ action: 'start-session' })}
         onStopRound={() => editor.triggerTest({ action: 'stop-session' })}
       >
-        <Button size="xs" color="ptbSecondary" leftSection={<Grid3x3 size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'drop' })}>
+        <Button size="xs" color="ptbSecondary" leftSection={<Grid3x3 size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'drop' })}>
           Launch Test Plinko Token (Weighted Random)
         </Button>
-        <Button size="xs" variant="outline" color="ptbSuccess" leftSection={<Trophy size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'jackpot' })}>
+        <Button size="xs" variant="outline" color="ptbSuccess" leftSection={<Trophy size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'jackpot' })}>
           Launch Guaranteed Winning Bucket Token
         </Button>
       </DropGameLiveTesterCard>
@@ -148,7 +155,7 @@ export function PlinkoBouncePage() {
       overlayUrl={overlayUrl}
       onSave={editor.saveNow}
       saving={editor.saving}
-      saveDisabled={!s}
+      saveDisabled={!s || editor.busy}
       saveLabel="Save All Settings"
       headerActions={
         s && (

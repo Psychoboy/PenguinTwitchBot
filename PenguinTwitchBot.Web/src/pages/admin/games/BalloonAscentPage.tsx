@@ -80,20 +80,20 @@ export function BalloonAscentPage() {
         onEmoteInputChange={editor.setTestEmoteInput}
         gameEnabled={s.gameEnabled}
         defaultDurationSeconds={s.defaultSessionDurationSeconds}
-        busy={editor.testing}
+        busy={editor.busy}
         onStartRound={() => editor.triggerTest({ action: 'start-session' })}
         onStopRound={() => editor.triggerTest({ action: 'stop-session' })}
       >
-        <Button size="xs" leftSection={<Cloud size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'ascent' })}>
+        <Button size="xs" leftSection={<Cloud size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'ascent' })}>
           Launch Test Balloon Ascent
         </Button>
-        <Button size="xs" variant="outline" color="ptbSuccess" leftSection={<Crosshair size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'bullseye' })}>
+        <Button size="xs" variant="outline" color="ptbSuccess" leftSection={<Crosshair size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'bullseye' })}>
           Launch Guaranteed Center (100 pts) Ascent
         </Button>
-        <Button size="xs" color="ptbWarning" leftSection={<AlertTriangle size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'hazard-wave' })}>
+        <Button size="xs" color="ptbWarning" leftSection={<AlertTriangle size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'hazard-wave' })}>
           Spawn Random Hazard Wave (6 Debris)
         </Button>
-        <Button size="xs" color="ptbError" leftSection={<Flame size={14} />} loading={editor.testing} onClick={() => editor.triggerTest({ action: 'combo-dart' })}>
+        <Button size="xs" color="ptbError" leftSection={<Flame size={14} />} loading={editor.testing} disabled={editor.busy} onClick={() => editor.triggerTest({ action: 'combo-dart' })}>
           Combo Test: Balloon Ascent + Dart Intercept
         </Button>
       </DropGameLiveTesterCard>
@@ -111,7 +111,7 @@ export function BalloonAscentPage() {
       overlayUrl={overlayUrl}
       onSave={editor.saveNow}
       saving={editor.saving}
-      saveDisabled={!s}
+      saveDisabled={!s || editor.busy}
       saveLabel="Save All Settings"
       headerActions={
         s && (

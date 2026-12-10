@@ -1,6 +1,6 @@
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type {
   DropGameStateDto,
   DropGameTestActionRequest,
@@ -44,6 +44,8 @@ export function useDropGameEditorState<TSettings, TState extends DropGameStateDt
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [testUsername, setTestUsername] = useState('PenguinViewer');
   const [testEmoteInput, setTestEmoteInput] = useState(initialEmoteInput);
+  const nextRevRef = useRef(0);
+  const mutationSeqRef = useRef(0);
 
   const query = useQuery({
     queryKey: [queryKey],
@@ -57,17 +59,21 @@ export function useDropGameEditorState<TSettings, TState extends DropGameStateDt
     setDraft((prev) => {
       const base = prev?.settings ?? query.data?.settings;
       if (!base) return prev;
+      nextRevRef.current += 1;
       return {
         settings: { ...base, ...patch },
-        rev: (prev?.rev ?? 0) + 1,
+        rev: nextRevRef.current,
       };
     });
   };
 
   const saveMutation = useMutation({
-    mutationFn: (vars: { settings: TSettings; rev: number | null; silent?: boolean }) =>
+    mutationFn: (vars: { settings: TSettings; rev: number | null; seq: number; silent?: boolean }) =>
       saveSettings(vars.settings),
     onSuccess: (updated, vars) => {
+      if (vars.seq !== mutationSeqRef.current) {
+        return;
+      }
       queryClient.setQueryData([queryKey], updated);
       setDraft((prev) => {
         if (!prev || (vars.rev !== null && prev.rev === vars.rev)) return null;
@@ -86,8 +92,14 @@ export function useDropGameEditorState<TSettings, TState extends DropGameStateDt
   });
 
   const resetMutation = useMutation({
-    mutationFn: resetSettings,
-    onSuccess: (updated) => {
+    mutationFn: (vars: { seq: number }) => {
+      void vars.seq;
+      return resetSettings();
+    },
+    onSuccess: (updated, vars) => {
+      if (vars.seq !== mutationSeqRef.current) {
+        return;
+      }
       setDraft(null);
       setResetConfirmOpen(false);
       queryClient.setQueryData([queryKey], updated);
@@ -107,7 +119,13 @@ export function useDropGameEditorState<TSettings, TState extends DropGameStateDt
   const testMutation = useMutation({
     mutationFn: async (req: DropGameTestActionRequest) => {
       if (draft) {
-        await saveMutation.mutateAsync({ settings: draft.settings, rev: draft.rev, silent: true });
+        mutationSeqRef.current += 1;
+        await saveMutation.mutateAsync({
+          settings: draft.settings,
+          rev: draft.rev,
+          seq: mutationSeqRef.current,
+          silent: true,
+        });
       }
       return runTest({
         ...req,
@@ -129,9 +147,27 @@ export function useDropGameEditorState<TSettings, TState extends DropGameStateDt
     },
   });
 
+  const busy = saveMutation.isPending || resetMutation.isPending || testMutation.isPending;
+
   const saveNow = () => {
-    if (!currentSettings) return;
-    saveMutation.mutate({ settings: currentSettings, rev: draft?.rev ?? null });
+    if (!currentSettings || busy) return;
+    mutationSeqRef.current += 1;
+    saveMutation.mutate({
+      settings: currentSettings,
+      rev: draft?.rev ?? null,
+      seq: mutationSeqRef.current,
+    });
+  };
+
+  const resetNow = () => {
+    if (busy) return;
+    mutationSeqRef.current += 1;
+    resetMutation.mutate({ seq: mutationSeqRef.current });
+  };
+
+  const triggerTest = (req: DropGameTestActionRequest) => {
+    if (busy) return;
+    testMutation.mutate(req);
   };
 
   return {
@@ -143,13 +179,14 @@ export function useDropGameEditorState<TSettings, TState extends DropGameStateDt
     saving: saveMutation.isPending,
     resetConfirmOpen,
     setResetConfirmOpen,
-    resetNow: () => resetMutation.mutate(),
+    resetNow,
     resetting: resetMutation.isPending,
     testUsername,
     setTestUsername,
     testEmoteInput,
     setTestEmoteInput,
-    triggerTest: (req: DropGameTestActionRequest) => testMutation.mutate(req),
+    triggerTest,
     testing: testMutation.isPending,
+    busy,
   };
 }

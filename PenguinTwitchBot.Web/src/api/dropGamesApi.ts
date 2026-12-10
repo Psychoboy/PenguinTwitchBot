@@ -443,7 +443,10 @@ export const fetchRacingState = (signal?: AbortSignal) =>
 export const saveRacingSettings = (settings: RacingGameSettingsDto) =>
   apiFetch<RacingGameStateDto>('/api/v1/admin/games/drop/racing', {
     method: 'PUT',
-    body: JSON.stringify(settings),
+    body: JSON.stringify({
+      ...settings,
+      defaultSessionDurationSeconds: settings.lobbyDurationSeconds,
+    }),
   });
 
 export const resetRacingSettings = () =>
