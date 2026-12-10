@@ -82,7 +82,7 @@
                 <MudNavLink Icon="@Icons.Material.Filled.MovieFilter" Href="/overlay/credits" Match="NavLinkMatch.Prefix">Stream Credits</MudNavLink>
             </MudNavGroup>
             <MudNavGroup Icon="@Icons.Material.Filled.SportsEsports" Title="Games" Expanded="@GetGroupExpanded("games", GetGamesNavRoutes())">
-                <MudNavLink Icon="@Icons.Material.Filled.Dashboard" Href="/games" Match="NavLinkMatch.All">All Games</MudNavLink>
+                <MudNavLink Icon="@Icons.Material.Filled.Dashboard" Href="/games" ForceLoad="true" Match="NavLinkMatch.All">All Games</MudNavLink>
                 <MudNavGroup Icon="@Icons.Material.Filled.Layers" Title="Overlay Games" Expanded="@GetGroupExpanded("overlayGames", GetGameRoutes(GameKind.Overlay))">
                     @foreach (var game in GetVisibleGames(GameKind.Overlay))
                     {
@@ -92,13 +92,13 @@
                 <MudNavGroup Icon="@Icons.Material.Filled.Chat" Title="Chat Games" Expanded="@GetGroupExpanded("chatGames", GetChatGameNavRoutes())">
                     @foreach (var game in GetVisibleGames(GameKind.Chat))
                     {
-                        <MudNavLink Icon="@game.Icon" Href="@game.SettingsHref" Match="NavLinkMatch.Prefix">@game.Title</MudNavLink>
+                        <MudNavLink Icon="@game.Icon" Href="@game.SettingsHref" ForceLoad="true" Match="NavLinkMatch.Prefix">@game.Title</MudNavLink>
                     }
-                    <MudNavLink Icon="@Icons.Material.Filled.ConfirmationNumber" Href="/games/raffles" Match="NavLinkMatch.Prefix">Raffle Defaults</MudNavLink>
+                    <MudNavLink Icon="@Icons.Material.Filled.ConfirmationNumber" Href="/games/raffles" ForceLoad="true" Match="NavLinkMatch.Prefix">Raffle Defaults</MudNavLink>
                 </MudNavGroup>
                 @if (FeatureRuntimeCoordinator.IsEnabled(FeatureKeys.DropGames))
                 {
-                    <MudNavLink Icon="@Icons.Material.Filled.Palette" Href="/games/themes" Match="NavLinkMatch.Prefix">Themes &amp; Assets</MudNavLink>
+                    <MudNavLink Icon="@Icons.Material.Filled.Palette" Href="/games/themes" ForceLoad="true" Match="NavLinkMatch.Prefix">Themes &amp; Assets</MudNavLink>
                 }
             </MudNavGroup>
             <MudNavGroup Icon="@Icons.Material.Filled.Code" Title="Commands" Expanded="@GetGroupExpanded("commands", "commands/default", "commands/aliases", "commands/cooldowns", "commands/external", "actions/commands", "actions/keywords", "actions/audiocommands")">

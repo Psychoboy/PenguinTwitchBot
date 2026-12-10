@@ -2,13 +2,9 @@ import {
   ActionIcon,
   Alert,
   Badge,
-  Button,
   Card,
   Container,
-  Divider,
   Group,
-  Modal,
-  SimpleGrid,
   Skeleton,
   Stack,
   Table,
@@ -17,20 +13,17 @@ import {
   Title,
   Tooltip,
 } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Code, Pencil, Search } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
-  fetchCommandPointTypes,
   fetchDefaultCommandsAdmin,
-  updateDefaultCommand,
   type DefaultCommandAdminDto,
 } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { RankBadge } from '../../../components/RankBadge';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
-import { BaseCommandFields } from './BaseCommandFields';
+import { DefaultCommandEditorModal } from './DefaultCommandEditorModal';
 
 export function DefaultCommandsPage() {
   return (
@@ -41,54 +34,14 @@ export function DefaultCommandsPage() {
 }
 
 function DefaultCommandsContent() {
-  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [editing, setEditing] = useState<(DefaultCommandAdminDto & { sessionId: number }) | null>(null);
-  const sessionSeqRef = useRef(0);
-  const openEditor = (cmd: DefaultCommandAdminDto) => {
-    sessionSeqRef.current += 1;
-    setEditing({ ...cmd, sessionId: sessionSeqRef.current });
-  };
+  const [editingCommand, setEditingCommand] = useState<DefaultCommandAdminDto | null>(null);
 
   const query = useQuery({
     queryKey: ['admin-default-commands'],
     queryFn: ({ signal }) => fetchDefaultCommandsAdmin(signal),
-  });
-  const pointTypesQuery = useQuery({
-    queryKey: ['admin-command-point-types'],
-    queryFn: ({ signal }) => fetchCommandPointTypes(signal),
-  });
-
-  const saveMutation = useMutation({
-    mutationFn: (cmd: DefaultCommandAdminDto & { sessionId: number }) =>
-      updateDefaultCommand(cmd.id, {
-        customCommandName: cmd.customCommandName,
-        category: cmd.category,
-        description: cmd.description,
-        minimumRank: cmd.minimumRank,
-        specificRanks: cmd.specificRanks,
-        specificUserOnly: cmd.specificUserOnly ?? null,
-        specificUsersOnly: cmd.specificUsersOnly,
-        cost: cmd.cost,
-        pointTypeId: cmd.pointTypeId ?? null,
-        userCooldown: cmd.userCooldown,
-        userCooldownMax: cmd.userCooldownMax,
-        globalCooldown: cmd.globalCooldown,
-        globalCooldownMax: cmd.globalCooldownMax,
-        disabled: cmd.disabled,
-        sayCooldown: cmd.sayCooldown,
-        sayRankRequirement: cmd.sayRankRequirement,
-        excludeFromUi: cmd.excludeFromUi,
-        sourceOnly: cmd.sourceOnly,
-      }),
-    onSuccess: (_data, vars) => {
-      setEditing((prev) => (prev && prev.sessionId === vars.sessionId ? null : prev));
-      notifications.show({ title: 'Saved', message: 'Default command updated.', color: 'ptbSuccess' });
-      void queryClient.invalidateQueries({ queryKey: ['admin-default-commands'] });
-    },
-    onError: (err) => notifications.show({ title: 'Save Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
   const raw = query.data;
@@ -164,7 +117,7 @@ function DefaultCommandsContent() {
                     </Table.Td>
                     <Table.Td ta="right">
                       <Tooltip label="Edit command">
-                        <ActionIcon size="sm" variant="subtle" onClick={() => openEditor(c)} aria-label={`Edit ${c.customCommandName}`}>
+                        <ActionIcon size="sm" variant="subtle" onClick={() => setEditingCommand(c)} aria-label={`Edit ${c.customCommandName}`}>
                           <Pencil size={14} />
                         </ActionIcon>
                       </Tooltip>
@@ -185,63 +138,10 @@ function DefaultCommandsContent() {
         </Card>
       </Stack>
 
-      <Modal opened={Boolean(editing)} onClose={() => setEditing(null)} title={`Edit Default Command: !${editing?.commandName ?? ''}`} centered size="xl">
-        {editing && (
-          <Stack gap="md">
-            <Stack gap="xs">
-              <Text fw={700} size="sm" c="var(--ptb-primary)">
-                Command Identity
-              </Text>
-              <Divider />
-              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-                <TextInput
-                  label="Custom Command Trigger"
-                  required
-                  description="The chat trigger viewers type (without prefix !)"
-                  inputWrapperOrder={['label', 'input', 'description', 'error']}
-                  value={editing.customCommandName}
-                  onChange={(e) => setEditing({ ...editing, customCommandName: e.currentTarget.value })}
-                />
-                <TextInput
-                  label="Original System Command"
-                  description={`Provided by module: ${editing.moduleName}`}
-                  inputWrapperOrder={['label', 'input', 'description', 'error']}
-                  value={editing.commandName}
-                  readOnly
-                  disabled
-                />
-                <TextInput
-                  label="Category"
-                  value={editing.category}
-                  onChange={(e) => setEditing({ ...editing, category: e.currentTarget.value })}
-                />
-                <TextInput
-                  label="Description"
-                  value={editing.description}
-                  onChange={(e) => setEditing({ ...editing, description: e.currentTarget.value })}
-                />
-              </SimpleGrid>
-            </Stack>
-
-            <BaseCommandFields
-              value={editing}
-              onChange={(patch) => setEditing((prev) => (prev ? { ...prev, ...patch } : prev))}
-              pointTypes={pointTypesQuery.data ?? []}
-            />
-
-            <Group justify="flex-end" pt="xs">
-              <Button variant="default" onClick={() => setEditing(null)}>Cancel</Button>
-              <Button
-                loading={saveMutation.isPending}
-                disabled={!editing.customCommandName.trim()}
-                onClick={() => saveMutation.mutate(editing)}
-              >
-                Save Changes
-              </Button>
-            </Group>
-          </Stack>
-        )}
-      </Modal>
+      <DefaultCommandEditorModal
+        command={editingCommand}
+        onClose={() => setEditingCommand(null)}
+      />
     </Container>
   );
 }

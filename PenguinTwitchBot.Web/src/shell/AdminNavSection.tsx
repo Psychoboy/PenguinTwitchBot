@@ -71,6 +71,43 @@ const SPA_ROUTE_PREFIXES = [
   '/actions/queues',
   '/actions/history',
   '/actions/manage',
+  '/tools/media',
+  '/games',
+  '/games/chat-settings',
+  '/games/raffles',
+  '/games/themes',
+];
+
+interface NavGameItem {
+  label: string;
+  href: string;
+  featureKey: string;
+}
+
+const OVERLAY_GAME_NAV_ITEMS: NavGameItem[] = [
+  { label: 'Parachute Drop', href: '/games/parachute', featureKey: 'DropGames' },
+  { label: 'Plinko Bounce', href: '/games/plinko', featureKey: 'DropGames' },
+  { label: 'Balloon Ascent', href: '/games/balloon', featureKey: 'DropGames' },
+  { label: 'Curling / Shuffleboard', href: '/games/curling', featureKey: 'DropGames' },
+  { label: 'Golf (Chip & Putt)', href: '/games/golf', featureKey: 'DropGames' },
+  { label: 'Racing', href: '/games/racing', featureKey: 'DropGames' },
+  { label: 'Starship Expedition', href: '/games/starship', featureKey: 'DropGames' },
+  { label: 'UFO Claw', href: '/games/ufoclaw', featureKey: 'DropGames' },
+  { label: 'Wheel Spin', href: '/wheelspin', featureKey: 'WheeledGame' },
+  { label: 'Fishing', href: '/fishing/admin', featureKey: 'Fishing' },
+];
+
+const CHAT_GAME_NAV_ITEMS: NavGameItem[] = [
+  { label: 'Defuse', href: '/games/chat-settings?game=defuse', featureKey: 'Defuse' },
+  { label: 'Heist', href: '/games/chat-settings?game=heist', featureKey: 'Heist' },
+  { label: 'Gamble', href: '/games/chat-settings?game=gamble', featureKey: 'Gamble' },
+  { label: 'Slots', href: '/games/chat-settings?game=slots', featureKey: 'Slots' },
+  { label: 'Roulette', href: '/games/chat-settings?game=roulette', featureKey: 'Roulette' },
+  { label: 'FFA', href: '/games/chat-settings?game=ffa', featureKey: 'FFA' },
+  { label: 'Duel', href: '/games/chat-settings?game=duelgame', featureKey: 'DuelGame' },
+  { label: 'Dice Roll', href: '/games/chat-settings?game=roll', featureKey: 'Roll' },
+  { label: 'Steal', href: '/games/chat-settings?game=steal', featureKey: 'Steal' },
+  { label: 'First', href: '/games/chat-settings?game=first', featureKey: 'First' },
 ];
 
 function isSpaHref(href: string): boolean {
@@ -233,16 +270,73 @@ export function AdminNavSection({
             type="button"
             label="Games"
             leftSection={<Gamepad2 size={16} />}
-            defaultOpened={location.pathname === '/wheelspin'}
+            defaultOpened={location.pathname.startsWith('/games') || location.pathname === '/wheelspin'}
             className="ptb-nav-link"
           >
-            <NavLink component="a" href="/games" label="All Games" className="ptb-nav-link" />
-            {isFeatureEnabled('WheeledGame', true) && (
-              <NavLink component={Link} to="/wheelspin" label="Wheel Spins" active={location.pathname === '/wheelspin'} className="ptb-nav-link" />
-            )}
-            <NavLink component="a" href="/games/raffles" label="Raffle Defaults" className="ptb-nav-link" />
+            <NavLink component={Link} to="/games" label="All Games" active={location.pathname === '/games'} className="ptb-nav-link" />
+            <NavLink
+              component="button"
+              type="button"
+              label="Overlay Games"
+              defaultOpened={
+                location.pathname === '/wheelspin' ||
+                OVERLAY_GAME_NAV_ITEMS.some((g) => location.pathname === g.href)
+              }
+              className="ptb-nav-link"
+            >
+              {OVERLAY_GAME_NAV_ITEMS.filter((g) => isFeatureEnabled(g.featureKey, true)).map((g) =>
+                isSpaHref(g.href) ? (
+                  <NavLink
+                    key={g.href}
+                    component={Link}
+                    to={g.href}
+                    label={g.label}
+                    active={location.pathname === g.href}
+                    className="ptb-nav-link"
+                  />
+                ) : (
+                  <NavLink
+                    key={g.href}
+                    component="a"
+                    href={g.href}
+                    label={g.label}
+                    className="ptb-nav-link"
+                  />
+                ),
+              )}
+            </NavLink>
+            <NavLink
+              component="button"
+              type="button"
+              label="Chat Games"
+              defaultOpened={
+                location.pathname === '/games/chat-settings' || location.pathname === '/games/raffles'
+              }
+              className="ptb-nav-link"
+            >
+              {CHAT_GAME_NAV_ITEMS.filter((g) => isFeatureEnabled(g.featureKey, true)).map((g) => {
+                const currentFull = `${location.pathname}${location.search}`;
+                return (
+                  <NavLink
+                    key={g.href}
+                    component={Link}
+                    to={g.href}
+                    label={g.label}
+                    active={currentFull.toLowerCase() === g.href.toLowerCase()}
+                    className="ptb-nav-link"
+                  />
+                );
+              })}
+              <NavLink
+                component={Link}
+                to="/games/raffles"
+                label="Raffle Defaults"
+                active={location.pathname === '/games/raffles'}
+                className="ptb-nav-link"
+              />
+            </NavLink>
             {isFeatureEnabled('DropGames', true) && (
-              <NavLink component="a" href="/games/themes" label="Themes & Assets" className="ptb-nav-link" />
+              <NavLink component={Link} to="/games/themes" label="Themes & Assets" active={location.pathname === '/games/themes'} className="ptb-nav-link" />
             )}
           </NavLink>
 
