@@ -83,6 +83,7 @@ const SPA_ROUTE_PREFIXES = [
   '/games/golf',
   '/games/racing',
   '/games/ufoclaw',
+  '/games/starship',
 ];
 
 interface NavGameItem {
