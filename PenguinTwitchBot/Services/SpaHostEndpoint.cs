@@ -81,12 +81,18 @@ public static class SpaHostEndpoint
         "/games/golf",
         "/games/racing",
         "/games/ufoclaw",
-        "/games/starship"
+        "/games/starship",
+        "/raidhistory",
+        "/community/auto-shoutouts",
+        "/blacklist",
+        "/settings/channel-points",
+        "/voices"
     ];
 
-    public static readonly string[] SpaRoutePrefixes =
+    public static readonly string[] SpaGuidRoutePrefixes =
     [
-        "/viewplaylist/"
+        "/viewplaylist/",
+        "/blacklist/"
     ];
 
     public static bool IsSpaRoute(string? path)
@@ -105,7 +111,9 @@ public static class SpaHostEndpoint
 
         var normalized = "/" + trimmed.Trim('/');
         return SpaRoutes.Any(r => string.Equals(r, normalized, StringComparison.OrdinalIgnoreCase))
-            || SpaRoutePrefixes.Any(p => normalized.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+            || SpaGuidRoutePrefixes.Any(p =>
+                normalized.StartsWith(p, StringComparison.OrdinalIgnoreCase)
+                && Guid.TryParse(normalized[p.Length..], out _));
     }
 
     public static IEndpointRouteBuilder MapSpaEndpoints(this IEndpointRouteBuilder endpoints)
@@ -114,7 +122,10 @@ public static class SpaHostEndpoint
         {
             endpoints.MapGet(route, ServeSpaAsync).AllowAnonymous();
         }
-        endpoints.MapGet("/viewplaylist/{id:guid}", ServeSpaAsync).AllowAnonymous();
+        foreach (var prefix in SpaGuidRoutePrefixes)
+        {
+            endpoints.MapGet(prefix + "{id:guid}", ServeSpaAsync).AllowAnonymous();
+        }
         return endpoints;
     }
 

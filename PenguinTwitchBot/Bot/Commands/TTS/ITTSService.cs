@@ -24,6 +24,8 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
         Task<List<UserRegisteredVoice>> GetUserRegisteredVoices();
         Task SayMessage(BaseVoice? voice, string message);
         Task<string> PreviewVoice(BaseVoice voice);
+        Task<string> PreviewVoice(BaseVoice voice, string? text);
+        Task<List<RegisteredVoice>> FetchGoogleVoicesAsync();
         void DeleteTTSFile(string fileNameOrRelativeUrl);
         Task<BaseVoice?> GetRandomVoice();
         Task<BaseVoice?> GetRandomVoice(string name);

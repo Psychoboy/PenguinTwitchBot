@@ -292,6 +292,7 @@ namespace PenguinTwitchBot.CustomMiddleware
                 description: "Quote commands and viewer quotes page."
                 );
             services.AddHostedApiService<Bot.Commands.Misc.RaidTracker>();
+            services.AddSingleton<Bot.Commands.Misc.IRaidTracker>(p => p.GetRequiredService<Bot.Commands.Misc.RaidTracker>());
             services.AddRuntimeFeatureService<Bot.Commands.Misc.Weather>(
                 FeatureKeys.Weather,
                 "Weather",
@@ -300,6 +301,7 @@ namespace PenguinTwitchBot.CustomMiddleware
                 description: "Weather lookup command."
             );
             services.AddHostedApiService<Bot.Commands.Misc.ShoutoutSystem>();
+            services.AddSingleton<Bot.Commands.Misc.IAutoShoutoutService>(p => p.GetRequiredService<Bot.Commands.Misc.ShoutoutSystem>());
             services.AddRuntimeFeatureService<IAutoTimers, AutoTimers>(
                 FeatureKeys.AutoTimer,
                 "Auto Timer",
@@ -379,6 +381,7 @@ namespace PenguinTwitchBot.CustomMiddleware
                 description: "YouTube music player, requests queue, and playback controls."
             );
             services.AddHostedApiService<Bot.Commands.Moderation.Blacklist>();
+            services.AddSingleton<Bot.Commands.Moderation.IBlacklistService>(p => p.GetRequiredService<Bot.Commands.Moderation.Blacklist>());
             services.AddSingleton<Bot.Commands.Moderation.IModeratorFilterService, Bot.Commands.Moderation.ModeratorFilterService>();
             services.AddHostedApiService<Bot.Commands.Moderation.Admin>();
             services.AddHostedApiService<Bot.Commands.Metrics.SongRequests>();

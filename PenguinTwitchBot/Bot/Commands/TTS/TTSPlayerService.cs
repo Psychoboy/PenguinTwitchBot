@@ -316,6 +316,11 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
                 logger.LogInformation("Saved Piper TTS file: {Filename}", fileName);
                 return fileName;
             }
+            catch (PiperVoiceIncompatibleException ex)
+            {
+                logger.LogWarning("Skipped Piper TTS message: {Reason}", ex.Message);
+                return string.Empty;
+            }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Failed to create Piper TTS message for voice '{ModelKey}'.", modelKey);

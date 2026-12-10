@@ -14,7 +14,7 @@ namespace PenguinTwitchBot.Bot.Commands.Moderation
         ICommandHandler commandHandler,
         Application.Notifications.IPenguinDispatcher dispatcher,
         ILogger<Blacklist> logger
-            ) : BaseCommandService(serviceBackbone, commandHandler, "Blacklist", dispatcher), IHostedService
+            ) : BaseCommandService(serviceBackbone, commandHandler, "Blacklist", dispatcher), IHostedService, IBlacklistService
     {
         private sealed record CompiledWordFilter(WordFilter Filter, Regex? CompiledRegex, bool HasInvalidRegex);
         private volatile List<CompiledWordFilter> _blackList = [];
