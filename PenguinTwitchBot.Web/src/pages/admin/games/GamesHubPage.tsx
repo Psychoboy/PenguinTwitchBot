@@ -30,7 +30,7 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   fetchGamesHub,
@@ -57,12 +57,16 @@ function isSpaRoute(route: string): boolean {
 export function GamesHubPage() {
   const queryClient = useQueryClient();
   const [countdownOffset, setCountdownOffset] = useState(0);
+  const desiredPacingRef = useRef<Omit<GamePacingDto, 'remainingGapSeconds'> | null>(null);
+  const pacingInFlightRef = useRef(false);
+  const pacingNeedsFlushRef = useRef(false);
+  const modeChangedNoticeRef = useRef<string | null>(null);
 
   const hubQuery = useQuery({
     queryKey: ['admin-games-hub'],
     queryFn: ({ signal }) => fetchGamesHub(signal),
     refetchInterval: (query) =>
-      (query.state.data?.pacing.remainingGapSeconds ?? 0) > 0 ? 5000 : false,
+      (query.state.data?.pacing.remainingGapSeconds ?? 0) > 0 ? 5000 : 15000,
   });
 
   const data = hubQuery.data;
@@ -87,22 +91,39 @@ export function GamesHubPage() {
 
   const pacingMutation = useMutation({
     mutationFn: (next: Omit<GamePacingDto, 'remainingGapSeconds'>) => updateGamePacing(next),
-    onSuccess: (updated, vars) => {
-      queryClient.setQueryData(['admin-games-hub'], (prev: typeof data) =>
-        prev ? { ...prev, pacing: updated } : prev,
-      );
-      if (data && updated.pacingMode !== data.pacing.pacingMode) {
+    onSuccess: (updated) => {
+      if (!pacingNeedsFlushRef.current) {
+        desiredPacingRef.current = null;
+        queryClient.setQueryData(['admin-games-hub'], (prev: typeof data) =>
+          prev ? { ...prev, pacing: updated } : prev,
+        );
+      }
+      if (modeChangedNoticeRef.current) {
+        const modeLabel = modeChangedNoticeRef.current;
+        modeChangedNoticeRef.current = null;
         notifications.show({
           color: 'ptbSuccess',
-          message: `Stream Chat Mode set to ${vars.pacingMode}.`,
+          message: `Stream Chat Mode set to ${modeLabel}.`,
         });
       }
     },
     onError: (err) => {
+      desiredPacingRef.current = null;
+      pacingNeedsFlushRef.current = false;
+      modeChangedNoticeRef.current = null;
+      void queryClient.invalidateQueries({ queryKey: ['admin-games-hub'] });
       notifications.show({
         color: 'ptbError',
         message: err instanceof Error ? err.message : 'Failed to update pacing settings.',
       });
+    },
+    onSettled: () => {
+      pacingInFlightRef.current = false;
+      if (pacingNeedsFlushRef.current && desiredPacingRef.current) {
+        pacingNeedsFlushRef.current = false;
+        pacingInFlightRef.current = true;
+        pacingMutation.mutate(desiredPacingRef.current);
+      }
     },
   });
 
@@ -124,15 +145,33 @@ export function GamesHubPage() {
 
   const applyPacingPatch = (patch: Partial<Omit<GamePacingDto, 'remainingGapSeconds'>>) => {
     if (!data) return;
-    pacingMutation.mutate({
-      pacingMode: patch.pacingMode ?? data.pacing.pacingMode,
-      globalMinigameGapSeconds: patch.globalMinigameGapSeconds ?? data.pacing.globalMinigameGapSeconds,
+    const base = desiredPacingRef.current ?? {
+      pacingMode: data.pacing.pacingMode,
+      globalMinigameGapSeconds: data.pacing.globalMinigameGapSeconds,
+      suppressCooldownChatMessages: data.pacing.suppressCooldownChatMessages,
+      suppressAutomatedPointAddChatMessages: data.pacing.suppressAutomatedPointAddChatMessages,
+    };
+    const next: Omit<GamePacingDto, 'remainingGapSeconds'> = {
+      pacingMode: patch.pacingMode ?? base.pacingMode,
+      globalMinigameGapSeconds: patch.globalMinigameGapSeconds ?? base.globalMinigameGapSeconds,
       suppressCooldownChatMessages:
-        patch.suppressCooldownChatMessages ?? data.pacing.suppressCooldownChatMessages,
+        patch.suppressCooldownChatMessages ?? base.suppressCooldownChatMessages,
       suppressAutomatedPointAddChatMessages:
-        patch.suppressAutomatedPointAddChatMessages ??
-        data.pacing.suppressAutomatedPointAddChatMessages,
-    });
+        patch.suppressAutomatedPointAddChatMessages ?? base.suppressAutomatedPointAddChatMessages,
+    };
+    if (patch.pacingMode && patch.pacingMode !== base.pacingMode) {
+      modeChangedNoticeRef.current = patch.pacingMode;
+    }
+    desiredPacingRef.current = next;
+    queryClient.setQueryData(['admin-games-hub'], (prev: typeof data) =>
+      prev ? { ...prev, pacing: { ...prev.pacing, ...next } } : prev,
+    );
+    if (pacingInFlightRef.current) {
+      pacingNeedsFlushRef.current = true;
+    } else {
+      pacingInFlightRef.current = true;
+      pacingMutation.mutate(next);
+    }
   };
 
   const renderGameCard = (game: GameHubItemDto, buttonLabel: string) => {

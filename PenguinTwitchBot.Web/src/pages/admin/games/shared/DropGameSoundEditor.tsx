@@ -38,6 +38,7 @@ interface DropGameSoundEditorProps {
   customLabel?: string;
   muteLabel?: string;
   fallbackInfo?: string;
+  entityKey?: string;
 }
 
 function getOverrideMode(ov?: DropGameSoundOverrideDto): OverrideMode {
@@ -74,6 +75,7 @@ export function DropGameSoundEditor({
   customLabel = 'Custom Sound',
   muteLabel = 'Mute for Theme',
   fallbackInfo,
+  entityKey,
 }: DropGameSoundEditorProps) {
   const queryClient = useQueryClient();
   const [browserOpen, setBrowserOpen] = useState(false);
@@ -81,6 +83,19 @@ export function DropGameSoundEditor({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const seqRef = useRef(0);
   const resetFileRef = useRef<() => void>(null);
+  const entityKeyRef = useRef(entityKey);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    entityKeyRef.current = entityKey;
+  }, [entityKey]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const overrideMode = getOverrideMode(soundOverride);
   const isActive = isThemeOverride ? overrideMode === 'Custom' : Boolean(soundConfig?.enabled);
@@ -131,12 +146,19 @@ export function DropGameSoundEditor({
   };
 
   const uploadMutation = useMutation({
-    mutationFn: (file: File) => uploadMediaFile(file),
-    onSuccess: (res) => {
+    mutationFn: (vars: { file: File; targetEntityKey?: string }) => uploadMediaFile(vars.file),
+    onSuccess: (res, vars) => {
       resetFileRef.current?.();
+      void queryClient.invalidateQueries({ queryKey: ['media-files'] });
+      if (!mountedRef.current || vars.targetEntityKey !== entityKeyRef.current) {
+        notifications.show({
+          color: 'ptbInfo',
+          message: `Uploaded '${res.fileName}' to Media Library.`,
+        });
+        return;
+      }
       updateFile(res.relativeUrl);
       notifications.show({ color: 'ptbSuccess', message: `Uploaded '${res.fileName}'.` });
-      void queryClient.invalidateQueries({ queryKey: ['media-files'] });
     },
     onError: (err) => {
       resetFileRef.current?.();
@@ -315,7 +337,7 @@ export function DropGameSoundEditor({
                     resetRef={resetFileRef}
                     accept={MEDIA_ACCEPT_AUDIO}
                     onChange={(file) => {
-                      if (file) uploadMutation.mutate(file);
+                      if (file) uploadMutation.mutate({ file, targetEntityKey: entityKey });
                     }}
                   >
                     {(props) => (

@@ -54,6 +54,7 @@ export function ChatGameSettingsPage() {
   const [activeTab, setActiveTab] = useState<string | null>('settings');
   const [draftState, setDraftState] = useState<{
     gameId: string;
+    rev: number;
     values: Record<string, unknown>;
     pointTypeId: string | null;
   } | null>(null);
@@ -111,20 +112,22 @@ export function ChatGameSettingsPage() {
 
   const updateField = (key: string, value: unknown) => {
     setValidationError(null);
-    setDraftState({
+    setDraftState((prev) => ({
       gameId,
-      values: { ...currentValues, [key]: value },
-      pointTypeId: currentPointTypeId,
-    });
+      rev: prev?.gameId === gameId ? prev.rev + 1 : 1,
+      values: { ...(prev?.gameId === gameId ? prev.values : (data?.values ?? {})), [key]: value },
+      pointTypeId: prev?.gameId === gameId ? prev.pointTypeId : (data?.selectedPointTypeId ?? null),
+    }));
   };
 
   const updatePointType = (nextId: string | null) => {
     setValidationError(null);
-    setDraftState({
+    setDraftState((prev) => ({
       gameId,
-      values: { ...currentValues },
+      rev: prev?.gameId === gameId ? prev.rev + 1 : 1,
+      values: { ...(prev?.gameId === gameId ? prev.values : (data?.values ?? {})) },
       pointTypeId: nextId,
-    });
+    }));
   };
 
   const toggleFeatureMutation = useMutation({
@@ -147,11 +150,21 @@ export function ChatGameSettingsPage() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: () => saveChatGameSettings(gameId, currentValues, currentPointTypeId),
-    onSuccess: () => {
+    mutationFn: (vars: {
+      gameId: string;
+      rev: number | null;
+      values: Record<string, unknown>;
+      pointTypeId: string | null;
+    }) => saveChatGameSettings(vars.gameId, vars.values, vars.pointTypeId),
+    onSuccess: (_, vars) => {
       setValidationError(null);
-      setDraftState(null);
-      void queryClient.invalidateQueries({ queryKey: ['admin-chat-game', gameId] });
+      setDraftState((prev) => {
+        if (!prev || (prev.gameId === vars.gameId && vars.rev !== null && prev.rev === vars.rev)) {
+          return null;
+        }
+        return prev;
+      });
+      void queryClient.invalidateQueries({ queryKey: ['admin-chat-game', vars.gameId] });
       notifications.show({
         color: 'ptbSuccess',
         message: `${data?.title ?? 'Game'} settings saved.`,
@@ -484,7 +497,14 @@ export function ChatGameSettingsPage() {
                       <Button
                         leftSection={<Save size={15} />}
                         loading={saveMutation.isPending}
-                        onClick={() => saveMutation.mutate()}
+                        onClick={() =>
+                          saveMutation.mutate({
+                            gameId,
+                            rev: draftState?.gameId === gameId ? draftState.rev : null,
+                            values: currentValues,
+                            pointTypeId: currentPointTypeId,
+                          })
+                        }
                       >
                         Save Settings
                       </Button>

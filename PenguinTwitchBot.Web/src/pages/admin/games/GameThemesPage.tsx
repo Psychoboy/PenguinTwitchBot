@@ -209,7 +209,7 @@ function createNewCustomTheme(existingCount: number): DropGameThemeDto {
 
 export function GameThemesPage() {
   const queryClient = useQueryClient();
-  const [draftThemes, setDraftThemes] = useState<DropGameThemeDto[] | null>(null);
+  const [draftState, setDraftState] = useState<{ themes: DropGameThemeDto[]; rev: number } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const query = useQuery({
@@ -217,22 +217,36 @@ export function GameThemesPage() {
     queryFn: ({ signal }) => fetchGameThemes(signal),
   });
 
-  const themes = draftThemes ?? query.data?.themes ?? [];
+  const themes = draftState?.themes ?? query.data?.themes ?? [];
   const fallbacks = query.data?.soundFallbacks ?? {};
   const selectedTheme =
     themes.find((t) => t.id === selectedId) ?? themes[0] ?? null;
 
+  const setDraftThemes = (nextThemes: DropGameThemeDto[]) => {
+    setDraftState((prev) => ({ themes: nextThemes, rev: (prev?.rev ?? 0) + 1 }));
+  };
+
   const updateSelectedTheme = (updater: (theme: DropGameThemeDto) => DropGameThemeDto) => {
     if (!selectedTheme) return;
-    const base = draftThemes ?? query.data?.themes ?? [];
-    setDraftThemes(base.map((t) => (t.id === selectedTheme.id ? updater(t) : t)));
+    setDraftState((prev) => {
+      const base = prev?.themes ?? query.data?.themes ?? [];
+      return {
+        themes: base.map((t) => (t.id === selectedTheme.id ? updater(t) : t)),
+        rev: (prev?.rev ?? 0) + 1,
+      };
+    });
   };
 
   const saveMutation = useMutation({
-    mutationFn: () => saveGameThemes(themes),
-    onSuccess: (updated) => {
-      setDraftThemes(null);
+    mutationFn: (vars: { themes: DropGameThemeDto[]; rev: number | null }) => saveGameThemes(vars.themes),
+    onSuccess: (updated, vars) => {
       queryClient.setQueryData(['admin-game-themes'], updated);
+      setDraftState((prev) => {
+        if (!prev || (vars.rev !== null && prev.rev === vars.rev)) {
+          return null;
+        }
+        return prev;
+      });
       notifications.show({ color: 'ptbSuccess', message: 'Theme settings saved!' });
     },
     onError: (err) => {
@@ -246,9 +260,21 @@ export function GameThemesPage() {
   const restoreMutation = useMutation({
     mutationFn: restoreStockGameThemes,
     onSuccess: (updated) => {
-      setDraftThemes(null);
       queryClient.setQueryData(['admin-game-themes'], updated);
-      setSelectedId(updated.themes[0]?.id ?? null);
+      setDraftState((prev) => {
+        if (!prev) return null;
+        const stockThemes = updated.themes.filter((t) => t.isStock);
+        const merged = [...prev.themes];
+        for (const stock of stockThemes) {
+          const idx = merged.findIndex((t) => t.id.toLowerCase() === stock.id.toLowerCase());
+          if (idx >= 0) {
+            merged[idx] = stock;
+          } else {
+            merged.unshift(stock);
+          }
+        }
+        return { themes: merged, rev: prev.rev + 1 };
+      });
       notifications.show({
         color: 'ptbInfo',
         message: 'Restored stock seasonal and holiday themes (Spring, Summer, Fall, Winter, Halloween, Christmas).',
@@ -310,7 +336,7 @@ export function GameThemesPage() {
                 leftSection={<Save size={15} />}
                 loading={saveMutation.isPending}
                 disabled={themes.length === 0}
-                onClick={() => saveMutation.mutate()}
+                onClick={() => saveMutation.mutate({ themes, rev: draftState?.rev ?? null })}
               >
                 Save All Themes
               </Button>
@@ -689,7 +715,8 @@ export function GameThemesPage() {
                                   const soundOverride = rawOverride ?? createDefaultSoundOverride();
                                   return (
                                     <DropGameSoundEditor
-                                      key={item.key}
+                                      key={`${selectedTheme.id}:${item.key}`}
+                                      entityKey={selectedTheme.id}
                                       title={item.title}
                                       isThemeOverride
                                       soundOverride={soundOverride}

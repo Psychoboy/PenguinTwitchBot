@@ -42,6 +42,11 @@ public sealed class GameThemesController(
             return Problem(title: "Invalid themes", detail: "At least one theme is required.", statusCode: StatusCodes.Status400BadRequest);
         }
 
+        if (request.Themes.Any(t => t is null))
+        {
+            return Problem(title: "Invalid themes", detail: "Theme entries cannot be null.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
         var settings = await settingsService.GetSettingsAsync();
         settings.Themes = request.Themes;
 

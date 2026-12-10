@@ -20,7 +20,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Plus, RefreshCw } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   createGameAutomation,
@@ -68,7 +68,8 @@ export function GameOutcomeAutomationPanel({
   const [messageTemplate, setMessageTemplate] = useState('');
   const [existingActionId, setExistingActionId] = useState<string | null>(null);
   const [wizardError, setWizardError] = useState<string | null>(null);
-  const [amountPreview, setAmountPreview] = useState<{ valid: boolean; message: string } | null>(null);
+  const [amountPreview, setAmountPreview] = useState<{ key: string; valid: boolean; message: string } | null>(null);
+  const wizardSessionRef = useRef(0);
 
   const automationsQuery = useQuery({
     queryKey: ['admin-game-automations', defaultCommandName],
@@ -105,15 +106,24 @@ export function GameOutcomeAutomationPanel({
 
   const openWizard = (initialEventType?: string) => {
     if (!data) return;
+    wizardSessionRef.current += 1;
     const chosen =
       data.outcomes.find((o) => o.eventType === initialEventType) ??
       data.outcomes.find((o) => o.eventType.toLowerCase().endsWith('.win')) ??
       data.outcomes[0];
     setCreateNewAction(true);
     setExistingActionId(null);
+    setAmountPreview(null);
     applyOutcomeDefaults(chosen, '');
     setWizardOpen(true);
   };
+
+  const closeWizard = () => {
+    wizardSessionRef.current += 1;
+    setWizardOpen(false);
+  };
+
+  const currentPreviewKey = `${defaultCommandName}|${selectedEventType}|${operation}|${pointTypeName}|${amountExpression}`;
 
   // Live server-backed amount preview
   useEffect(() => {
@@ -121,6 +131,7 @@ export function GameOutcomeAutomationPanel({
       return;
     }
     let cancelled = false;
+    const keyAtRequest = currentPreviewKey;
     const handle = window.setTimeout(() => {
       void previewAutomationAmount({
         defaultCommandName,
@@ -130,7 +141,7 @@ export function GameOutcomeAutomationPanel({
         amountExpression,
       })
         .then((res) => {
-          if (!cancelled) setAmountPreview(res);
+          if (!cancelled) setAmountPreview({ key: keyAtRequest, ...res });
         })
         .catch(() => {
           if (!cancelled) setAmountPreview(null);
@@ -141,20 +152,30 @@ export function GameOutcomeAutomationPanel({
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [wizardOpen, createNewAction, addPointsSubAction, defaultCommandName, selectedEventType, operation, pointTypeName, amountExpression]);
+  }, [wizardOpen, createNewAction, addPointsSubAction, defaultCommandName, selectedEventType, operation, pointTypeName, amountExpression, currentPreviewKey]);
+
+  const activeAmountPreview =
+    amountPreview && amountPreview.key === currentPreviewKey ? amountPreview : null;
 
   const createMutation = useMutation({
-    mutationFn: createGameAutomation,
-    onSuccess: (res) => {
-      setWizardOpen(false);
+    mutationFn: (vars: {
+      payload: Parameters<typeof createGameAutomation>[0];
+      sessionId: number;
+    }) => createGameAutomation(vars.payload),
+    onSuccess: (res, vars) => {
+      if (wizardSessionRef.current === vars.sessionId) {
+        setWizardOpen(false);
+      }
       void queryClient.invalidateQueries({ queryKey: ['admin-game-automations', defaultCommandName] });
       notifications.show({
         color: 'ptbSuccess',
         message: `Automation linked to '${res.actionName}'. Select the action link to add or edit sub-actions.`,
       });
     },
-    onError: (err) => {
-      setWizardError(err instanceof Error ? err.message : 'Failed to create automation.');
+    onError: (err, vars) => {
+      if (wizardSessionRef.current === vars.sessionId) {
+        setWizardError(err instanceof Error ? err.message : 'Failed to create automation.');
+      }
     },
   });
 
@@ -168,7 +189,7 @@ export function GameOutcomeAutomationPanel({
     Boolean(selectedOutcome) &&
     (createNewAction
       ? Boolean(newActionName.trim()) &&
-        (!addPointsSubAction || (Boolean(pointTypeName) && (amountPreview?.valid ?? true))) &&
+        (!addPointsSubAction || (Boolean(pointTypeName) && Boolean(activeAmountPreview?.valid))) &&
         (!addMessageSubAction || Boolean(messageTemplate.trim()))
       : Boolean(existingActionId));
 
@@ -266,7 +287,7 @@ export function GameOutcomeAutomationPanel({
 
       <Modal
         opened={wizardOpen}
-        onClose={() => setWizardOpen(false)}
+        onClose={closeWizard}
         title={`Set Up ${gameTitle} Automation`}
         size="lg"
         centered
@@ -378,9 +399,9 @@ export function GameOutcomeAutomationPanel({
                       value={amountExpression}
                       onChange={(e) => setAmountExpression(e.currentTarget.value)}
                     />
-                    {amountPreview && (
-                      <Text size="xs" c={amountPreview.valid ? 'dimmed' : 'ptbError'}>
-                        {amountPreview.message}
+                    {activeAmountPreview && (
+                      <Text size="xs" c={activeAmountPreview.valid ? 'dimmed' : 'ptbError'}>
+                        {activeAmountPreview.message}
                       </Text>
                     )}
                   </Stack>
@@ -453,7 +474,7 @@ export function GameOutcomeAutomationPanel({
             </Alert>
 
             <Group justify="flex-end" gap="xs">
-              <Button variant="default" onClick={() => setWizardOpen(false)}>
+              <Button variant="default" onClick={closeWizard}>
                 Cancel
               </Button>
               <Button
@@ -461,20 +482,23 @@ export function GameOutcomeAutomationPanel({
                 loading={createMutation.isPending}
                 onClick={() =>
                   createMutation.mutate({
-                    defaultCommandName,
-                    gameTitle,
-                    eventType: selectedEventType,
-                    prizeLabel: selectedOutcome?.supportsPrizeFilter ? prizeLabel.trim() || null : null,
-                    createNewAction,
-                    newActionName: newActionName.trim(),
-                    addPointsSubAction,
-                    pointTypeName,
-                    operation,
-                    targetUser,
-                    amountExpression: amountExpression.trim(),
-                    addMessageSubAction,
-                    messageTemplate: messageTemplate.trim(),
-                    existingActionId,
+                    sessionId: wizardSessionRef.current,
+                    payload: {
+                      defaultCommandName,
+                      gameTitle,
+                      eventType: selectedEventType,
+                      prizeLabel: selectedOutcome?.supportsPrizeFilter ? prizeLabel.trim() || null : null,
+                      createNewAction,
+                      newActionName: newActionName.trim(),
+                      addPointsSubAction,
+                      pointTypeName,
+                      operation,
+                      targetUser,
+                      amountExpression: amountExpression.trim(),
+                      addMessageSubAction,
+                      messageTemplate: messageTemplate.trim(),
+                      existingActionId,
+                    },
                   })
                 }
               >

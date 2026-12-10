@@ -26,6 +26,7 @@ import { AlertCircle, ArrowLeft, Plus, Save, Sparkles, Ticket } from 'lucide-rea
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createActionFromRecipe } from '../../../api/actionsAdminApi';
+import { fetchQueuesAdmin } from '../../../api/commandsAdminApi';
 import { fetchRaffleDefaults, saveRaffleDefault } from '../../../api/gamesAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 
@@ -59,7 +60,7 @@ function slugifyRaffleKey(name: string): string {
     .slice(0, 40);
 }
 
-function createInitialWizardDraft(): RaffleWizardDraft {
+function createInitialWizardDraft(defaultQueueName = 'Default'): RaffleWizardDraft {
   return {
     raffleName: 'Timed Raffle',
     raffleKey: 'timedraffle',
@@ -79,17 +80,23 @@ function createInitialWizardDraft(): RaffleWizardDraft {
     announcement2: '',
     announcement3: '',
     groupName: 'Raffles',
-    queueName: 'Raffles',
+    queueName: defaultQueueName,
   };
 }
 
 export function RaffleDefaultsPage() {
   const queryClient = useQueryClient();
   const [selectedMap, setSelectedMap] = useState<Record<string, string | null>>({});
-  const [savingGame, setSavingGame] = useState<string | null>(null);
+  const [savingGames, setSavingGames] = useState<Set<string>>(() => new Set());
   const [wizardOpen, setWizardOpen] = useState(false);
-  const [wizardDraft, setWizardDraft] = useState<RaffleWizardDraft>(createInitialWizardDraft);
-  const [keyTouched, setKeyTouched] = useState(false);
+  const [wizardDraft, setWizardDraft] = useState<RaffleWizardDraft>(() => createInitialWizardDraft());
+  const [touchedFields, setTouchedFields] = useState({
+    key: false,
+    join: false,
+    start: false,
+    end: false,
+    queue: false,
+  });
   const [wizardError, setWizardError] = useState<string | null>(null);
 
   const query = useQuery({
@@ -97,10 +104,35 @@ export function RaffleDefaultsPage() {
     queryFn: ({ signal }) => fetchRaffleDefaults(signal),
   });
 
+  const queuesQuery = useQuery({
+    queryKey: ['admin-queues'],
+    queryFn: ({ signal }) => fetchQueuesAdmin(signal),
+    enabled: wizardOpen,
+  });
+
+  const queueNames = (queuesQuery.data ?? []).map((q) => q.name).filter(Boolean);
+  const defaultQueueName =
+    queueNames.find((n) => n.toLowerCase() === 'raffles') ??
+    queueNames.find((n) => n.toLowerCase() === 'default') ??
+    queueNames[0] ??
+    'Default';
+  const effectiveQueueName = touchedFields.queue
+    ? wizardDraft.queueName
+    : queueNames.includes(wizardDraft.queueName)
+      ? wizardDraft.queueName
+      : defaultQueueName;
+  const queueOptions = Array.from(new Set([...queueNames, defaultQueueName]));
+
   const saveMutation = useMutation({
     mutationFn: ({ pointGameName, pointTypeId }: { pointGameName: string; pointTypeId: string }) =>
       saveRaffleDefault(pointGameName, pointTypeId),
-    onMutate: ({ pointGameName }) => setSavingGame(pointGameName),
+    onMutate: ({ pointGameName }) => {
+      setSavingGames((prev) => {
+        const next = new Set(prev);
+        next.add(pointGameName);
+        return next;
+      });
+    },
     onSuccess: (_, vars) => {
       void queryClient.invalidateQueries({ queryKey: ['admin-raffle-defaults'] });
       notifications.show({
@@ -114,7 +146,13 @@ export function RaffleDefaultsPage() {
         message: err instanceof Error ? err.message : 'Could not save raffle default.',
       });
     },
-    onSettled: () => setSavingGame(null),
+    onSettled: (_data, _err, vars) => {
+      setSavingGames((prev) => {
+        const next = new Set(prev);
+        next.delete(vars.pointGameName);
+        return next;
+      });
+    },
   });
 
   const createRaffleMutation = useMutation({
@@ -122,7 +160,7 @@ export function RaffleDefaultsPage() {
       createActionFromRecipe('timed-raffle', {
         actionName: wizardDraft.raffleName.trim() || 'Timed Raffle',
         groupName: wizardDraft.groupName.trim() || 'Raffles',
-        queueName: wizardDraft.queueName.trim() || 'Raffles',
+        queueName: effectiveQueueName.trim() || defaultQueueName,
         commandName: '',
         parameters: {
           RaffleName: wizardDraft.raffleName.trim(),
@@ -160,8 +198,8 @@ export function RaffleDefaultsPage() {
   });
 
   const openWizard = () => {
-    setWizardDraft(createInitialWizardDraft());
-    setKeyTouched(false);
+    setWizardDraft(createInitialWizardDraft(defaultQueueName));
+    setTouchedFields({ key: false, join: false, start: false, end: false, queue: false });
     setWizardError(null);
     setWizardOpen(true);
   };
@@ -247,7 +285,7 @@ export function RaffleDefaultsPage() {
                         ? selectedMap[entry.pointGameName]
                         : entry.pointTypeId;
                     const readOnly = entry.isDynamic || entry.isOwnedByOtherSettingsSurface;
-                    const isSaving = savingGame === entry.pointGameName;
+                    const isSaving = savingGames.has(entry.pointGameName);
 
                     return (
                       <Table.Tr key={entry.pointGameName}>
@@ -345,18 +383,15 @@ export function RaffleDefaultsPage() {
                 value={wizardDraft.raffleName}
                 onChange={(e) => {
                   const name = e.currentTarget.value;
-                  setWizardDraft((prev) => {
-                    if (keyTouched) return { ...prev, raffleName: name };
-                    const slug = slugifyRaffleKey(name) || 'timedraffle';
-                    return {
-                      ...prev,
-                      raffleName: name,
-                      raffleKey: slug,
-                      joinCommandName: `join${slug}`,
-                      startCommandName: `start${slug}`,
-                      endCommandName: `end${slug}`,
-                    };
-                  });
+                  const slug = slugifyRaffleKey(name) || 'timedraffle';
+                  setWizardDraft((prev) => ({
+                    ...prev,
+                    raffleName: name,
+                    raffleKey: touchedFields.key ? prev.raffleKey : slug,
+                    joinCommandName: touchedFields.join ? prev.joinCommandName : `join${slug}`,
+                    startCommandName: touchedFields.start ? prev.startCommandName : `start${slug}`,
+                    endCommandName: touchedFields.end ? prev.endCommandName : `end${slug}`,
+                  }));
                 }}
               />
               <TextInput
@@ -365,7 +400,7 @@ export function RaffleDefaultsPage() {
                 required
                 value={wizardDraft.raffleKey}
                 onChange={(e) => {
-                  setKeyTouched(true);
+                  setTouchedFields((prev) => ({ ...prev, key: true }));
                   const val = e.currentTarget.value;
                   setWizardDraft((prev) => ({ ...prev, raffleKey: val }));
                 }}
@@ -380,6 +415,7 @@ export function RaffleDefaultsPage() {
                 required
                 value={wizardDraft.joinCommandName}
                 onChange={(e) => {
+                  setTouchedFields((prev) => ({ ...prev, join: true }));
                   const val = e.currentTarget.value;
                   setWizardDraft((prev) => ({ ...prev, joinCommandName: val }));
                 }}
@@ -390,6 +426,7 @@ export function RaffleDefaultsPage() {
                 required
                 value={wizardDraft.startCommandName}
                 onChange={(e) => {
+                  setTouchedFields((prev) => ({ ...prev, start: true }));
                   const val = e.currentTarget.value;
                   setWizardDraft((prev) => ({ ...prev, startCommandName: val }));
                 }}
@@ -400,6 +437,7 @@ export function RaffleDefaultsPage() {
                 required
                 value={wizardDraft.endCommandName}
                 onChange={(e) => {
+                  setTouchedFields((prev) => ({ ...prev, end: true }));
                   const val = e.currentTarget.value;
                   setWizardDraft((prev) => ({ ...prev, endCommandName: val }));
                 }}
@@ -564,11 +602,13 @@ export function RaffleDefaultsPage() {
                   setWizardDraft((prev) => ({ ...prev, groupName: val }));
                 }}
               />
-              <TextInput
+              <Select
                 label="Execution Queue"
-                value={wizardDraft.queueName}
-                onChange={(e) => {
-                  const val = e.currentTarget.value;
+                data={queueOptions}
+                value={effectiveQueueName}
+                onChange={(val) => {
+                  if (!val) return;
+                  setTouchedFields((prev) => ({ ...prev, queue: true }));
                   setWizardDraft((prev) => ({ ...prev, queueName: val }));
                 }}
               />
