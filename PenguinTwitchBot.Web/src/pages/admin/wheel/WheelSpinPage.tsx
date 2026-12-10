@@ -1,43 +1,40 @@
 import {
   Accordion,
   ActionIcon,
-  Alert,
   Badge,
   Button,
-  Card,
-  Container,
   Divider,
-  Grid,
   Group,
   Modal,
   NumberInput,
-  Skeleton,
+  Paper,
+  Select,
   Stack,
   Table,
+  Tabs,
   Text,
   Textarea,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
+  ArrowDown,
+  ArrowUp,
   Copy,
   Disc3,
-  ExternalLink,
   Eye,
   EyeOff,
+  GripVertical,
   Lock,
-  Pencil,
   Play,
   Plus,
   RotateCw,
-  Save,
   Shuffle,
   Trash2,
   Users,
+  Zap,
 } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -50,27 +47,69 @@ import {
   spinOverlayWheel,
   triggerViewerWheelAction,
   updateWheel,
-  type SaveWheelSlicePayload,
   type WheelDto,
 } from '../../../api/liveToolsApi';
-import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { useDragReorder } from '../../../hooks/useDragReorder';
+import { GameOutcomeAutomationPanel } from '../games/shared/GameOutcomeAutomationPanel';
+import { OverlayGameLayout } from '../games/shared/OverlayGameLayout';
 
-export function WheelSpinPage() {
-  return (
-    <AdminAccessGuard>
-      <WheelSpinContent />
-    </AdminAccessGuard>
-  );
+interface EditableSlice {
+  _key: string;
+  id?: string;
+  label: string;
+  weight: number | string;
 }
 
-function WheelSpinContent() {
+interface WheelDraft {
+  id: string | null;
+  name: string;
+  winningMessage: string;
+  slices: EditableSlice[];
+}
+
+function makeSliceKey(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function wheelToDraft(w: WheelDto): WheelDraft {
+  return {
+    id: w.id,
+    name: w.name,
+    winningMessage: w.winningMessage,
+    slices: w.properties.map((p) => ({
+      _key: p.id || makeSliceKey(),
+      id: p.id,
+      label: p.label,
+      weight: p.weight,
+    })),
+  };
+}
+
+function parseWeight(val: number | string): number {
+  const num = typeof val === 'number' ? val : Number.parseFloat(val);
+  return Number.isFinite(num) ? Math.max(0.1, num) : 1;
+}
+
+function formatSliceChance(slices: EditableSlice[], weight: number | string): string {
+  const numericWeight = typeof weight === 'number' ? weight : Number.parseFloat(weight);
+  const w = Number.isFinite(numericWeight) ? Math.max(0, numericWeight) : 0;
+  const total = slices.reduce((sum, s) => {
+    const sw = typeof s.weight === 'number' ? s.weight : Number.parseFloat(s.weight);
+    return sum + (Number.isFinite(sw) ? Math.max(0, sw) : 0);
+  }, 0);
+  const pct = total > 0 ? (w / total) * 100 : 0;
+  return `${pct.toFixed(1)}%`;
+}
+
+export function WheelSpinPage() {
   const queryClient = useQueryClient();
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [name, setName] = useState('');
-  const [winningMessage, setWinningMessage] = useState('');
-  const [slices, setSlices] = useState<SaveWheelSlicePayload[]>([]);
+  const [activeTab, setActiveTab] = useState<string | null>('wheels');
+  const [mode, setMode] = useState<string>('wheels');
+  const [selectedWheelId, setSelectedWheelId] = useState<string | null>(null);
+  const [creatingNew, setCreatingNew] = useState(false);
+  const [draft, setDraft] = useState<WheelDraft | null>(null);
   const [sliceLabel, setSliceLabel] = useState('');
-  const [sliceWeight, setSliceWeight] = useState<number>(1);
+  const [sliceWeight, setSliceWeight] = useState<number | string>(1);
   const [bulkText, setBulkText] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<WheelDto | null>(null);
 
@@ -79,436 +118,734 @@ function WheelSpinContent() {
     queryFn: ({ signal }) => fetchWheelsState(signal),
   });
 
-  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['wheels-state'] });
+  const data = query.data;
+  const wheels = data?.wheels ?? [];
+  const effectiveSelectedWheel = creatingNew
+    ? null
+    : wheels.find((w) => w.id === selectedWheelId) ?? wheels[0] ?? null;
 
-  const resetForm = () => {
-    setEditingId(null);
-    setName('');
-    setWinningMessage('');
-    setSlices([]);
+  const currentDraft: WheelDraft =
+    draft ??
+    (effectiveSelectedWheel
+      ? wheelToDraft(effectiveSelectedWheel)
+      : { id: null, name: '', winningMessage: '', slices: [] });
+
+  const patchDraft = (updater: (cur: WheelDraft) => WheelDraft) => {
+    setDraft((prev) => updater(prev ?? currentDraft));
+  };
+
+  const selectWheel = (id: string | null) => {
+    setCreatingNew(false);
+    setSelectedWheelId(id);
+    setDraft(null);
     setSliceLabel('');
     setSliceWeight(1);
     setBulkText('');
   };
 
+  const startNewWheel = () => {
+    setCreatingNew(true);
+    setSelectedWheelId(null);
+    setDraft({ id: null, name: '', winningMessage: '', slices: [] });
+    setSliceLabel('');
+    setSliceWeight(1);
+    setBulkText('');
+  };
+
+  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['wheels-state'] });
+
   const saveMutation = useMutation({
-    mutationFn: () => {
-      const payload = { name: name.trim(), winningMessage: winningMessage.trim(), properties: slices };
-      return editingId ? updateWheel(editingId, payload) : createWheel(payload);
+    mutationFn: (toSave: WheelDraft) => {
+      const payload = {
+        name: toSave.name.trim(),
+        winningMessage: toSave.winningMessage.trim(),
+        properties: toSave.slices.map(({ id, label, weight }) => ({
+          id,
+          label,
+          weight: parseWeight(weight),
+        })),
+      };
+      return toSave.id ? updateWheel(toSave.id, payload) : createWheel(payload);
     },
-    onSuccess: () => {
-      notifications.show({ title: 'Wheel Saved', message: `Saved wheel '${name.trim()}'.`, color: 'ptbSuccess' });
-      resetForm();
+    onSuccess: (saved) => {
+      notifications.show({
+        title: 'Wheel Saved',
+        message: `Saved wheel '${saved.name}'.`,
+        color: 'ptbSuccess',
+      });
+      setCreatingNew(false);
+      setSelectedWheelId(saved.id);
+      setDraft(null);
       invalidate();
     },
     onError: (err) => {
-      notifications.show({ title: 'Save Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' });
+      notifications.show({
+        title: 'Save Failed',
+        message: err instanceof Error ? err.message : 'Error saving wheel.',
+        color: 'ptbError',
+      });
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteWheel(id),
-    onSuccess: () => {
+    onSuccess: (_, deletedId) => {
       setConfirmDelete(null);
+      if (effectiveSelectedWheel?.id === deletedId) {
+        setSelectedWheelId(null);
+        setDraft(null);
+      }
       notifications.show({ title: 'Wheel Deleted', message: 'Wheel removed.', color: 'ptbInfo' });
       invalidate();
     },
     onError: (err) => {
-      notifications.show({ title: 'Delete Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' });
+      notifications.show({
+        title: 'Delete Failed',
+        message: err instanceof Error ? err.message : 'Error deleting wheel.',
+        color: 'ptbError',
+      });
     },
   });
 
   const overlayMutation = useMutation({
     mutationFn: async (fn: () => Promise<void>) => fn(),
     onError: (err) => {
-      notifications.show({ title: 'Overlay Action Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' });
+      notifications.show({
+        title: 'Overlay Action Failed',
+        message: err instanceof Error ? err.message : 'Overlay action failed.',
+        color: 'ptbError',
+      });
     },
   });
 
-  if (query.isLoading) {
-    return (
-      <Container fluid py="md">
-        <Skeleton height={320} />
-      </Container>
-    );
-  }
-
-  if (query.isError || !query.data) {
-    return (
-      <Container fluid py="md">
-        <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load Wheel Spins">
-          {query.error instanceof Error ? query.error.message : 'Unexpected error'}
-        </Alert>
-      </Container>
-    );
-  }
-
-  const data = query.data;
-  const enabled = data.featureEnabled;
-  const fullOverlayUrl = `${window.location.origin}${data.overlayUrl}`;
+  const sliceDrag = useDragReorder(currentDraft.slices, (reordered) => {
+    patchDraft((cur) => ({ ...cur, slices: reordered }));
+  });
 
   const addSingleSlice = () => {
     if (!sliceLabel.trim()) return;
-    setSlices((prev) => [...prev, { label: sliceLabel.trim(), weight: Math.max(0.1, sliceWeight || 1) }]);
+    const nextSlice: EditableSlice = {
+      _key: makeSliceKey(),
+      label: sliceLabel.trim(),
+      weight: parseWeight(sliceWeight),
+    };
+    patchDraft((cur) => ({ ...cur, slices: [...cur.slices, nextSlice] }));
     setSliceLabel('');
     setSliceWeight(1);
   };
 
   const addBulkSlices = () => {
-    const added = bulkText
+    const added: EditableSlice[] = bulkText
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean)
-      .map((label) => ({ label, weight: 1 }));
+      .map((label) => ({ _key: makeSliceKey(), label, weight: 1 }));
     if (added.length > 0) {
-      setSlices((prev) => [...prev, ...added]);
+      patchDraft((cur) => ({ ...cur, slices: [...cur.slices, ...added] }));
       setBulkText('');
     }
   };
 
   const shuffleSlices = () => {
-    setSlices((prev) => {
-      const next = [...prev];
+    patchDraft((cur) => {
+      const next = [...cur.slices];
       for (let i = next.length - 1; i > 0; i -= 1) {
         const j = Math.floor(Math.random() * (i + 1));
         [next[i], next[j]] = [next[j], next[i]];
       }
-      return next;
+      return { ...cur, slices: next };
     });
   };
 
-  const loadForEdit = (w: WheelDto) => {
-    setEditingId(w.id);
-    setName(w.name);
-    setWinningMessage(w.winningMessage);
-    setSlices(w.properties.map((p) => ({ id: p.id, label: p.label, weight: p.weight })));
+  const moveSlice = (index: number, direction: -1 | 1) => {
+    patchDraft((cur) => {
+      const dest = index + direction;
+      if (dest < 0 || dest >= cur.slices.length) return cur;
+      const next = [...cur.slices];
+      const [moved] = next.splice(index, 1);
+      next.splice(dest, 0, moved);
+      return { ...cur, slices: next };
+    });
   };
 
+  const enabled = data?.featureEnabled ?? true;
+  const fullOverlayUrl = data ? `${window.location.origin}${data.overlayUrl}` : '';
+  const canSave = Boolean(currentDraft.name.trim() && currentDraft.winningMessage.trim());
+
   return (
-    <Container fluid py="sm">
-      <Stack gap="md">
-        <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <Disc3 size={26} color="var(--ptb-primary)" />
-              <Title order={2}>Wheel Spins</Title>
-              <Badge color="ptbPrimary" variant="light">
-                {data.wheels.length} {data.wheels.length === 1 ? 'Wheel' : 'Wheels'}
-              </Badge>
-            </Group>
-            <Text size="xs" c="dimmed">
-              Manage interactive prize wheels and live viewer name wheels displayed on your stream overlay.
-            </Text>
-          </Stack>
-          <Group gap="xs" wrap="wrap">
-            <Button
-              component="a"
-              href={data.overlayUrl}
-              target="_blank"
-              rel="noreferrer"
-              size="xs"
-              variant="outline"
-              leftSection={<ExternalLink size={14} />}
-            >
-              Open Overlay
-            </Button>
-            <Button
-              size="xs"
-              variant="outline"
-              leftSection={<Copy size={14} />}
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(fullOverlayUrl);
-                  notifications.show({ title: 'Copied', message: 'OBS URL copied to clipboard.', color: 'ptbInfo' });
-                } catch {
-                  notifications.show({ title: 'OBS URL', message: fullOverlayUrl, color: 'ptbInfo' });
-                }
-              }}
-            >
-              Copy OBS URL
-            </Button>
-          </Group>
-        </Group>
+    <OverlayGameLayout
+      title="Wheel Spins"
+      description="Manage interactive weighted prize wheels and live viewer name wheels displayed on your stream overlay."
+      icon={<Disc3 size={26} color="var(--ptb-primary)" />}
+      featureEnabled={enabled}
+      disabledMessage="Wheel Spin is currently disabled. Controls are inactive until the feature is enabled in Bot Settings."
+      isLoading={query.isLoading}
+      error={
+        query.isError
+          ? query.error instanceof Error
+            ? query.error.message
+            : 'Could not load Wheel Spins.'
+          : null
+      }
+      onRetry={() => void query.refetch()}
+      overlayUrl={data?.overlayUrl}
+      onSave={() => saveMutation.mutate(currentDraft)}
+      saving={saveMutation.isPending}
+      saveDisabled={!canSave || saveMutation.isPending}
+      saveLabel="Save Wheel"
+      headerActions={
+        data && (
+          <Button
+            size="sm"
+            variant="outline"
+            leftSection={<Copy size={14} />}
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(fullOverlayUrl);
+                notifications.show({
+                  title: 'Copied',
+                  message: 'OBS URL copied to clipboard.',
+                  color: 'ptbInfo',
+                });
+              } catch {
+                notifications.show({
+                  title: 'OBS URL',
+                  message: fullOverlayUrl,
+                  color: 'ptbInfo',
+                });
+              }
+            }}
+          >
+            Copy OBS URL
+          </Button>
+        )
+      }
+    >
+      {data && (
+        <Stack gap="md">
+          {/* Live Control Bar (aligned with UFO Claw) */}
+          <Paper withBorder p="md" radius="sm" className="ptb-surface">
+            <Group gap="sm" align="flex-end" wrap="wrap">
+              <Select
+                size="xs"
+                label="Mode"
+                data={[
+                  { value: 'wheels', label: 'Prize Wheels' },
+                  { value: 'viewers', label: 'Viewer Name Wheel' },
+                ]}
+                value={mode}
+                onChange={(v) => {
+                  if (!v) return;
+                  setMode(v);
+                  if (v === 'viewers') setActiveTab('viewers');
+                  else if (activeTab === 'viewers') setActiveTab('wheels');
+                }}
+                style={{ minWidth: 160, maxWidth: 220 }}
+              />
 
-        {!enabled && (
-          <Alert color="ptbWarning">
-            Wheel Spin is currently disabled. Controls are inactive until the feature is enabled in Bot Settings.
-          </Alert>
-        )}
-
-        <Card withBorder className="ptb-surface" padding="md">
-          <Stack gap="xs">
-            <Group gap="xs">
-              <Users size={18} color="var(--ptb-primary)" />
-              <Title order={5}>Viewer Name Wheel Controls</Title>
-            </Group>
-            <Text size="xs" c="dimmed">
-              Allows viewers to enter in chat while open, then displays and spins the viewer roster live on stream.
-            </Text>
-            <Group gap="xs" wrap="wrap" pt={4}>
-              <Button size="xs" disabled={!enabled} onClick={() => overlayMutation.mutate(() => triggerViewerWheelAction('open'))}>
-                Open Viewer Wheel
-              </Button>
-              <Button size="xs" color="ptbSuccess" leftSection={<Eye size={14} />} disabled={!enabled} onClick={() => overlayMutation.mutate(() => triggerViewerWheelAction('show'))}>
-                Show Viewer Wheel
-              </Button>
-              <Button size="xs" color="ptbInfo" leftSection={<RotateCw size={14} />} disabled={!enabled} onClick={() => overlayMutation.mutate(() => triggerViewerWheelAction('spin'))}>
-                Spin Viewer Wheel
-              </Button>
-              <Button size="xs" color="ptbWarning" leftSection={<Lock size={14} />} disabled={!enabled} onClick={() => overlayMutation.mutate(() => triggerViewerWheelAction('close'))}>
-                Close Viewer Wheel
-              </Button>
-              <Button size="xs" color="ptbError" leftSection={<EyeOff size={14} />} disabled={!enabled} onClick={() => overlayMutation.mutate(hideOverlayWheel)}>
-                Hide Overlay Wheel
-              </Button>
-            </Group>
-          </Stack>
-        </Card>
-
-        <Grid gap="md">
-          <Grid.Col span={{ base: 12, lg: 7 }}>
-            <Card withBorder className="ptb-surface" padding="md">
-              <Stack gap="sm">
-                <Title order={5}>Saved Wheels</Title>
-                {data.wheels.length === 0 ? (
-                  <Text size="sm" c="dimmed">
-                    No wheels yet. Create one on the right with a name, winning message, and slices.
-                  </Text>
-                ) : (
-                  <Table.ScrollContainer minWidth={480}>
-                    <Table highlightOnHover striped verticalSpacing="xs" className="ptb-table">
-                      <Table.Thead>
-                        <Table.Tr>
-                          <Table.Th>ID</Table.Th>
-                          <Table.Th>Name</Table.Th>
-                          <Table.Th>Slices</Table.Th>
-                          <Table.Th ta="right">Actions</Table.Th>
-                        </Table.Tr>
-                      </Table.Thead>
-                      <Table.Tbody>
-                        {data.wheels.map((w) => (
-                          <Table.Tr key={w.id}>
-                            <Table.Td>
-                              <Text size="10px" ff="monospace" c="dimmed">{w.id}</Text>
-                            </Table.Td>
-                            <Table.Td>
-                              <Text size="xs" fw={600}>{w.name}</Text>
-                              {w.winningMessage && <Text size="10px" c="dimmed">{w.winningMessage}</Text>}
-                            </Table.Td>
-                            <Table.Td>
-                              <Badge size="xs" variant="light">
-                                {w.properties.length} {w.properties.length === 1 ? 'slice' : 'slices'}
-                              </Badge>
-                            </Table.Td>
-                            <Table.Td>
-                              <Group gap={4} justify="flex-end" wrap="nowrap">
-                                <Tooltip label="Show on Overlay">
-                                  <ActionIcon
-                                    size="sm"
-                                    variant="subtle"
-                                    color="ptbPrimary"
-                                    disabled={!enabled}
-                                    onClick={() => overlayMutation.mutate(() => showSavedWheel(w.id))}
-                                    aria-label={`Show ${w.name}`}
-                                  >
-                                    <Eye size={14} />
-                                  </ActionIcon>
-                                </Tooltip>
-                                <Tooltip label="Spin on Overlay">
-                                  <ActionIcon
-                                    size="sm"
-                                    variant="subtle"
-                                    color="ptbSuccess"
-                                    disabled={!enabled}
-                                    onClick={() => overlayMutation.mutate(spinOverlayWheel)}
-                                    aria-label={`Spin ${w.name}`}
-                                  >
-                                    <Play size={14} />
-                                  </ActionIcon>
-                                </Tooltip>
-                                <Tooltip label="Edit Wheel">
-                                  <ActionIcon size="sm" variant="subtle" onClick={() => loadForEdit(w)} aria-label={`Edit ${w.name}`}>
-                                    <Pencil size={14} />
-                                  </ActionIcon>
-                                </Tooltip>
-                                <Tooltip label="Delete Wheel">
-                                  <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => setConfirmDelete(w)} aria-label={`Delete ${w.name}`}>
-                                    <Trash2 size={14} />
-                                  </ActionIcon>
-                                </Tooltip>
-                              </Group>
-                            </Table.Td>
-                          </Table.Tr>
-                        ))}
-                      </Table.Tbody>
-                    </Table>
-                  </Table.ScrollContainer>
-                )}
-              </Stack>
-            </Card>
-          </Grid.Col>
-
-          <Grid.Col span={{ base: 12, lg: 5 }}>
-            <Card withBorder className="ptb-surface" padding="md">
-              <Stack gap="sm">
-                <Group justify="space-between" align="center">
-                  <Title order={5}>{editingId ? `Editing: ${name}` : 'Create Wheel'}</Title>
-                  {editingId && (
-                    <Button size="compact-xs" variant="subtle" onClick={resetForm}>
-                      New Wheel
-                    </Button>
-                  )}
-                </Group>
-
-                <TextInput label="Wheel Name" required value={name} onChange={(e) => setName(e.currentTarget.value)} />
-                <TextInput
-                  label="Winning Message"
-                  required
-                  description="Supports {WheelSpinResult} placeholder."
-                  value={winningMessage}
-                  onChange={(e) => setWinningMessage(e.currentTarget.value)}
+              {mode === 'wheels' && (
+                <Select
+                  size="xs"
+                  label="Active Wheel"
+                  placeholder="Select a saved wheel..."
+                  data={wheels.map((w) => ({
+                    value: w.id,
+                    label: `${w.name} (${w.properties.length})`,
+                  }))}
+                  value={effectiveSelectedWheel?.id ?? null}
+                  onChange={(v) => selectWheel(v)}
+                  style={{ minWidth: 200, maxWidth: 300 }}
                 />
+              )}
 
-                <Group gap="xs" wrap="wrap">
+              {mode === 'wheels' ? (
+                <>
                   <Button
-                    size="compact-xs"
-                    variant="outline"
-                    leftSection={<Eye size={12} />}
-                    disabled={!enabled}
+                    size="xs"
+                    variant="default"
+                    leftSection={<Eye size={14} />}
+                    disabled={!enabled || !effectiveSelectedWheel}
+                    loading={overlayMutation.isPending}
                     onClick={() =>
-                      overlayMutation.mutate(() =>
-                        showPreviewWheel({ name, winningMessage, properties: slices })
-                      )
+                      effectiveSelectedWheel &&
+                      overlayMutation.mutate(() => showSavedWheel(effectiveSelectedWheel.id))
                     }
                   >
                     Show
                   </Button>
-                  <Button size="compact-xs" variant="outline" color="ptbSuccess" leftSection={<Play size={12} />} disabled={!enabled} onClick={() => overlayMutation.mutate(spinOverlayWheel)}>
+                  <Button
+                    size="xs"
+                    color="ptbPrimary"
+                    leftSection={<Play size={14} />}
+                    disabled={!enabled}
+                    loading={overlayMutation.isPending}
+                    onClick={() => overlayMutation.mutate(spinOverlayWheel)}
+                  >
                     Spin
                   </Button>
-                  <Button size="compact-xs" variant="outline" leftSection={<Shuffle size={12} />} onClick={shuffleSlices}>
-                    Shuffle
-                  </Button>
-                  <Button size="compact-xs" variant="outline" color="ptbError" leftSection={<EyeOff size={12} />} disabled={!enabled} onClick={() => overlayMutation.mutate(hideOverlayWheel)}>
+                  <Button
+                    size="xs"
+                    variant="default"
+                    leftSection={<EyeOff size={14} />}
+                    disabled={!enabled}
+                    loading={overlayMutation.isPending}
+                    onClick={() => overlayMutation.mutate(hideOverlayWheel)}
+                  >
                     Hide
                   </Button>
-                </Group>
-
-                <Divider color="var(--ptb-divider)" />
-                <Text size="xs" fw={600}>Wheel Slices ({slices.length})</Text>
-
-                <Group align="flex-end" gap="xs" wrap="nowrap">
-                  <TextInput
+                </>
+              ) : (
+                <>
+                  <Button
                     size="xs"
-                    style={{ flex: 1 }}
-                    label="Slice Label"
-                    value={sliceLabel}
-                    onChange={(e) => setSliceLabel(e.currentTarget.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        addSingleSlice();
-                      }
-                    }}
-                  />
-                  <NumberInput
+                    disabled={!enabled}
+                    loading={overlayMutation.isPending}
+                    onClick={() => overlayMutation.mutate(() => triggerViewerWheelAction('open'))}
+                  >
+                    Open Viewer Wheel
+                  </Button>
+                  <Button
                     size="xs"
-                    label="Weight"
-                    min={1}
-                    value={sliceWeight}
-                    onChange={(v) => setSliceWeight(typeof v === 'number' ? v : 1)}
-                    w={80}
-                  />
-                  <ActionIcon variant="filled" size="md" onClick={addSingleSlice} aria-label="Add slice">
-                    <Plus size={14} />
-                  </ActionIcon>
-                </Group>
+                    color="ptbSuccess"
+                    leftSection={<Eye size={14} />}
+                    disabled={!enabled}
+                    loading={overlayMutation.isPending}
+                    onClick={() => overlayMutation.mutate(() => triggerViewerWheelAction('show'))}
+                  >
+                    Show Viewer Wheel
+                  </Button>
+                  <Button
+                    size="xs"
+                    color="ptbInfo"
+                    leftSection={<RotateCw size={14} />}
+                    disabled={!enabled}
+                    loading={overlayMutation.isPending}
+                    onClick={() => overlayMutation.mutate(() => triggerViewerWheelAction('spin'))}
+                  >
+                    Spin Viewer Wheel
+                  </Button>
+                  <Button
+                    size="xs"
+                    color="ptbWarning"
+                    leftSection={<Lock size={14} />}
+                    disabled={!enabled}
+                    loading={overlayMutation.isPending}
+                    onClick={() => overlayMutation.mutate(() => triggerViewerWheelAction('close'))}
+                  >
+                    Close Viewer Wheel
+                  </Button>
+                  <Button
+                    size="xs"
+                    color="ptbError"
+                    variant="outline"
+                    leftSection={<EyeOff size={14} />}
+                    disabled={!enabled}
+                    loading={overlayMutation.isPending}
+                    onClick={() => overlayMutation.mutate(hideOverlayWheel)}
+                  >
+                    Hide
+                  </Button>
+                </>
+              )}
 
-                <Accordion variant="contained">
-                  <Accordion.Item value="bulk">
-                    <Accordion.Control>
-                      <Text size="xs">Bulk Add Slices</Text>
-                    </Accordion.Control>
-                    <Accordion.Panel>
-                      <Stack gap="xs">
-                        <Textarea
+              <Badge color="ptbPrimary" variant="light">
+                {wheels.length} {wheels.length === 1 ? 'Wheel' : 'Wheels'}
+              </Badge>
+            </Group>
+          </Paper>
+
+          {/* Main Tabs */}
+          <Tabs value={activeTab} onChange={setActiveTab} keepMounted={false}>
+            <Tabs.List mb="md">
+              <Tabs.Tab value="wheels" leftSection={<Disc3 size={14} />}>
+                Prize Wheels ({wheels.length})
+              </Tabs.Tab>
+              <Tabs.Tab value="viewers" leftSection={<Users size={14} />}>
+                Viewer Name Wheel
+              </Tabs.Tab>
+              <Tabs.Tab value="automation" leftSection={<Zap size={14} />}>
+                Automation
+              </Tabs.Tab>
+            </Tabs.List>
+
+            {/* TAB 1: PRIZE WHEELS */}
+            <Tabs.Panel value="wheels">
+              <Paper withBorder p="md" radius="sm" className="ptb-surface">
+                <Stack gap="md">
+                  <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                    <Group gap="xs" wrap="wrap">
+                      <Button size="xs" leftSection={<Plus size={14} />} onClick={startNewWheel}>
+                        New Wheel
+                      </Button>
+                      {effectiveSelectedWheel && (
+                        <Button
                           size="xs"
-                          minRows={3}
-                          placeholder="One slice label per line"
-                          value={bulkText}
-                          onChange={(e) => setBulkText(e.currentTarget.value)}
-                        />
-                        <Button size="xs" onClick={addBulkSlices} disabled={!bulkText.trim()}>
-                          Add Slices
+                          variant="outline"
+                          color="ptbError"
+                          leftSection={<Trash2 size={14} />}
+                          onClick={() => setConfirmDelete(effectiveSelectedWheel)}
+                        >
+                          Delete Wheel
                         </Button>
-                      </Stack>
-                    </Accordion.Panel>
-                  </Accordion.Item>
-                </Accordion>
+                      )}
+                    </Group>
 
-                {slices.length > 0 && (
-                  <Table.ScrollContainer minWidth={260} mah={220} style={{ overflowY: 'auto' }}>
-                    <Table striped verticalSpacing={4} className="ptb-table">
-                      <Table.Thead>
-                        <Table.Tr>
-                          <Table.Th>Label</Table.Th>
-                          <Table.Th>Weight</Table.Th>
-                          <Table.Th ta="right" />
-                        </Table.Tr>
-                      </Table.Thead>
-                      <Table.Tbody>
-                        {slices.map((s, idx) => (
-                          <Table.Tr key={`${s.label}-${idx}`}>
-                            <Table.Td><Text size="xs">{s.label}</Text></Table.Td>
-                            <Table.Td><Text size="xs">{s.weight}</Text></Table.Td>
-                            <Table.Td ta="right">
-                              <ActionIcon
-                                size="xs"
-                                variant="subtle"
-                                color="ptbError"
-                                onClick={() => setSlices((prev) => prev.filter((_, i) => i !== idx))}
-                                aria-label={`Remove slice ${s.label}`}
-                              >
-                                <Trash2 size={12} />
-                              </ActionIcon>
-                            </Table.Td>
+                    <Group gap="xs" wrap="wrap">
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        leftSection={<Eye size={13} />}
+                        disabled={!enabled || currentDraft.slices.length === 0}
+                        onClick={() =>
+                          overlayMutation.mutate(() =>
+                            showPreviewWheel({
+                              name: currentDraft.name,
+                              winningMessage: currentDraft.winningMessage,
+                              properties: currentDraft.slices.map(({ id, label, weight }) => ({
+                                id,
+                                label,
+                                weight: parseWeight(weight),
+                              })),
+                            }),
+                          )
+                        }
+                      >
+                        Preview Draft
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        leftSection={<Shuffle size={13} />}
+                        disabled={currentDraft.slices.length < 2}
+                        onClick={shuffleSlices}
+                      >
+                        Shuffle Slices
+                      </Button>
+                    </Group>
+                  </Group>
+
+                  <Group align="flex-start" gap="md" wrap="wrap">
+                    <TextInput
+                      label="Wheel Name"
+                      required
+                      value={currentDraft.name}
+                      onChange={(e) => {
+                        const value = e.currentTarget.value;
+                        patchDraft((cur) => ({ ...cur, name: value }));
+                      }}
+                      style={{ flex: 1, minWidth: 220 }}
+                    />
+                    <TextInput
+                      label="Winning Message"
+                      required
+                      description="Supports {WheelSpinResult} placeholder."
+                      value={currentDraft.winningMessage}
+                      onChange={(e) => {
+                        const value = e.currentTarget.value;
+                        patchDraft((cur) => ({ ...cur, winningMessage: value }));
+                      }}
+                      style={{ flex: 2, minWidth: 280 }}
+                    />
+                  </Group>
+
+                  {currentDraft.id && (
+                    <Text size="xs" c="dimmed" ff="monospace">
+                      Wheel ID: {currentDraft.id}
+                    </Text>
+                  )}
+
+                  <Divider label={`Wheel Slices (${currentDraft.slices.length})`} labelPosition="left" />
+
+                  <Group align="flex-end" gap="xs" wrap="wrap">
+                    <TextInput
+                      size="xs"
+                      label="Slice Label"
+                      value={sliceLabel}
+                      onChange={(e) => setSliceLabel(e.currentTarget.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addSingleSlice();
+                        }
+                      }}
+                      style={{ flex: 1, minWidth: 200 }}
+                    />
+                    <NumberInput
+                      size="xs"
+                      label="Weight"
+                      min={0.1}
+                      step={0.25}
+                      value={sliceWeight}
+                      onChange={setSliceWeight}
+                      w={100}
+                    />
+                    <Button size="xs" leftSection={<Plus size={14} />} onClick={addSingleSlice}>
+                      Add Slice
+                    </Button>
+                  </Group>
+
+                  {currentDraft.slices.length > 0 ? (
+                    <Table.ScrollContainer minWidth={560}>
+                      <Table striped highlightOnHover verticalSpacing="xs" className="ptb-table">
+                        <Table.Thead>
+                          <Table.Tr>
+                            <Table.Th w={32} />
+                            <Table.Th>Label</Table.Th>
+                            <Table.Th w={110}>Weight</Table.Th>
+                            <Table.Th w={80}>Chance</Table.Th>
+                            <Table.Th w={110} />
                           </Table.Tr>
-                        ))}
-                      </Table.Tbody>
-                    </Table>
-                  </Table.ScrollContainer>
-                )}
+                        </Table.Thead>
+                        <Table.Tbody>
+                          {currentDraft.slices.map((slice, idx) => (
+                            <Table.Tr key={slice._key} {...sliceDrag.getItemProps(idx)}>
+                              <Table.Td>
+                                <span
+                                  {...sliceDrag.getHandleProps(idx)}
+                                  title="Drag to reorder"
+                                  style={{ cursor: 'grab', display: 'inline-flex', alignItems: 'center' }}
+                                >
+                                  <GripVertical size={15} />
+                                </span>
+                              </Table.Td>
+                              <Table.Td>
+                                <TextInput
+                                  size="xs"
+                                  aria-label="Slice label"
+                                  value={slice.label}
+                                  onChange={(e) => {
+                                    const label = e.currentTarget.value;
+                                    patchDraft((cur) => ({
+                                      ...cur,
+                                      slices: cur.slices.map((item, i) =>
+                                        i === idx ? { ...item, label } : item,
+                                      ),
+                                    }));
+                                  }}
+                                />
+                              </Table.Td>
+                              <Table.Td>
+                                <NumberInput
+                                  size="xs"
+                                  aria-label="Slice weight"
+                                  min={0.1}
+                                  step={0.25}
+                                  value={slice.weight}
+                                  onChange={(v) => {
+                                    patchDraft((cur) => ({
+                                      ...cur,
+                                      slices: cur.slices.map((item, i) =>
+                                        i === idx ? { ...item, weight: v } : item,
+                                      ),
+                                    }));
+                                  }}
+                                />
+                              </Table.Td>
+                              <Table.Td>
+                                <Text size="xs" fw={600}>
+                                  {formatSliceChance(currentDraft.slices, slice.weight)}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td>
+                                <Group gap={4} wrap="nowrap">
+                                  <Tooltip label="Move up">
+                                    <ActionIcon
+                                      size="sm"
+                                      variant="subtle"
+                                      disabled={idx === 0}
+                                      aria-label="Move slice up"
+                                      onClick={() => moveSlice(idx, -1)}
+                                    >
+                                      <ArrowUp size={14} />
+                                    </ActionIcon>
+                                  </Tooltip>
+                                  <Tooltip label="Move down">
+                                    <ActionIcon
+                                      size="sm"
+                                      variant="subtle"
+                                      disabled={idx === currentDraft.slices.length - 1}
+                                      aria-label="Move slice down"
+                                      onClick={() => moveSlice(idx, 1)}
+                                    >
+                                      <ArrowDown size={14} />
+                                    </ActionIcon>
+                                  </Tooltip>
+                                  <Tooltip label="Remove slice">
+                                    <ActionIcon
+                                      size="sm"
+                                      variant="subtle"
+                                      color="ptbError"
+                                      aria-label={`Remove slice ${slice.label}`}
+                                      onClick={() =>
+                                        patchDraft((cur) => ({
+                                          ...cur,
+                                          slices: cur.slices.filter((_, i) => i !== idx),
+                                        }))
+                                      }
+                                    >
+                                      <Trash2 size={14} />
+                                    </ActionIcon>
+                                  </Tooltip>
+                                </Group>
+                              </Table.Td>
+                            </Table.Tr>
+                          ))}
+                        </Table.Tbody>
+                      </Table>
+                    </Table.ScrollContainer>
+                  ) : (
+                    <Text size="sm" c="dimmed">
+                      No slices yet. Add slices above or use Bulk Add Slices below.
+                    </Text>
+                  )}
 
-                <Button
-                  fullWidth
-                  leftSection={<Save size={14} />}
-                  loading={saveMutation.isPending}
-                  disabled={!name.trim() || !winningMessage.trim()}
-                  onClick={() => saveMutation.mutate()}
-                >
-                  Save Wheel
-                </Button>
-              </Stack>
-            </Card>
-          </Grid.Col>
-        </Grid>
-      </Stack>
+                  <Accordion variant="contained">
+                    <Accordion.Item value="bulk">
+                      <Accordion.Control>
+                        <Text size="xs" fw={600}>
+                          Bulk Add Slices
+                        </Text>
+                      </Accordion.Control>
+                      <Accordion.Panel>
+                        <Stack gap="xs">
+                          <Textarea
+                            size="xs"
+                            minRows={3}
+                            placeholder="One slice label per line"
+                            value={bulkText}
+                            onChange={(e) => setBulkText(e.currentTarget.value)}
+                          />
+                          <Group>
+                            <Button size="xs" onClick={addBulkSlices} disabled={!bulkText.trim()}>
+                              Add Slices
+                            </Button>
+                          </Group>
+                        </Stack>
+                      </Accordion.Panel>
+                    </Accordion.Item>
+                  </Accordion>
+                </Stack>
+              </Paper>
+            </Tabs.Panel>
 
-      <Modal opened={Boolean(confirmDelete)} onClose={() => setConfirmDelete(null)} title="Delete Wheel" centered>
+            {/* TAB 2: VIEWER NAME WHEEL */}
+            <Tabs.Panel value="viewers">
+              <Paper withBorder p="md" radius="sm" className="ptb-surface">
+                <Stack gap="sm">
+                  <Group gap="xs">
+                    <Users size={18} color="var(--ptb-primary)" />
+                    <Text fw={700} size="sm">
+                      Viewer Name Wheel Controls
+                    </Text>
+                  </Group>
+                  <Text size="sm" c="dimmed">
+                    Allows viewers to enter in chat while open, then displays and spins the viewer roster live on stream.
+                  </Text>
+                  <Group gap="xs" wrap="wrap" pt={4}>
+                    <Button
+                      size="xs"
+                      disabled={!enabled}
+                      loading={overlayMutation.isPending}
+                      onClick={() => overlayMutation.mutate(() => triggerViewerWheelAction('open'))}
+                    >
+                      Open Viewer Wheel
+                    </Button>
+                    <Button
+                      size="xs"
+                      color="ptbSuccess"
+                      leftSection={<Eye size={14} />}
+                      disabled={!enabled}
+                      loading={overlayMutation.isPending}
+                      onClick={() => overlayMutation.mutate(() => triggerViewerWheelAction('show'))}
+                    >
+                      Show Viewer Wheel
+                    </Button>
+                    <Button
+                      size="xs"
+                      color="ptbInfo"
+                      leftSection={<RotateCw size={14} />}
+                      disabled={!enabled}
+                      loading={overlayMutation.isPending}
+                      onClick={() => overlayMutation.mutate(() => triggerViewerWheelAction('spin'))}
+                    >
+                      Spin Viewer Wheel
+                    </Button>
+                    <Button
+                      size="xs"
+                      color="ptbWarning"
+                      leftSection={<Lock size={14} />}
+                      disabled={!enabled}
+                      loading={overlayMutation.isPending}
+                      onClick={() => overlayMutation.mutate(() => triggerViewerWheelAction('close'))}
+                    >
+                      Close Viewer Wheel
+                    </Button>
+                    <Button
+                      size="xs"
+                      color="ptbError"
+                      variant="outline"
+                      leftSection={<EyeOff size={14} />}
+                      disabled={!enabled}
+                      loading={overlayMutation.isPending}
+                      onClick={() => overlayMutation.mutate(hideOverlayWheel)}
+                    >
+                      Hide Overlay Wheel
+                    </Button>
+                  </Group>
+                </Stack>
+              </Paper>
+            </Tabs.Panel>
+
+            {/* TAB 3: AUTOMATION */}
+            <Tabs.Panel value="automation">
+              <Paper withBorder p="md" radius="sm" className="ptb-surface">
+                <GameOutcomeAutomationPanel
+                  defaultCommandName="spinwheel"
+                  gameTitle="Wheel Spin"
+                  enabled={activeTab === 'automation'}
+                />
+              </Paper>
+            </Tabs.Panel>
+          </Tabs>
+        </Stack>
+      )}
+
+      <Modal
+        opened={Boolean(confirmDelete)}
+        onClose={() => {
+          if (!deleteMutation.isPending) setConfirmDelete(null);
+        }}
+        closeOnClickOutside={!deleteMutation.isPending}
+        closeOnEscape={!deleteMutation.isPending}
+        withCloseButton={!deleteMutation.isPending}
+        title="Delete Wheel"
+        centered
+        size="sm"
+      >
         {confirmDelete && (
           <Stack gap="md">
             <Text size="sm">
               Delete <strong>{confirmDelete.name}</strong>? Deleting cannot be undone.
             </Text>
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setConfirmDelete(null)}>Cancel</Button>
-              <Button color="ptbError" loading={deleteMutation.isPending} onClick={() => deleteMutation.mutate(confirmDelete.id)}>
+            <Group justify="flex-end" gap="xs">
+              <Button
+                variant="default"
+                disabled={deleteMutation.isPending}
+                onClick={() => setConfirmDelete(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                color="ptbError"
+                loading={deleteMutation.isPending}
+                onClick={() => deleteMutation.mutate(confirmDelete.id)}
+              >
                 Delete
               </Button>
             </Group>
           </Stack>
         )}
       </Modal>
-    </Container>
+    </OverlayGameLayout>
   );
 }
