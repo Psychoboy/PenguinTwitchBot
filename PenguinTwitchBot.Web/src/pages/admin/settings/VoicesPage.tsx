@@ -15,6 +15,7 @@ import {
   SimpleGrid,
   Skeleton,
   Stack,
+  Switch,
   Table,
   Tabs,
   Text,
@@ -484,6 +485,12 @@ function InUseTab({
   const [pageSize, setPageSize] = useState(25);
 
   const googleInUse = [...state.registeredVoices, ...state.userVoices].filter((v) => v.type === 'Google').length;
+  const piperInUse = [...state.registeredVoices, ...state.userVoices].some((v) => v.type === 'Piper');
+  const piperQuery = useQuery({ queryKey: PIPER_KEY, queryFn: ({ signal }) => fetchPiperVoices(signal), enabled: piperInUse });
+  const incompatibleInUse = useMemo(() => {
+    const incompatible = new Set((piperQuery.data ?? []).filter((v) => !v.isCompatible).map((v) => v.name));
+    return [...new Set([...state.registeredVoices, ...state.userVoices].filter((v) => v.type === 'Piper' && incompatible.has(v.name)).map((v) => v.name))];
+  }, [piperQuery.data, state.registeredVoices, state.userVoices]);
   const enginesInPool = new Set(state.registeredVoices.map((v) => v.type));
   const cachedBytes = state.piperCachedModels.reduce((sum, m) => sum + m.sizeBytes, 0);
 
@@ -523,6 +530,12 @@ function InUseTab({
       {googleInUse > 0 && !state.google.configured && (
         <Alert color="ptbWarning" icon={<AlertTriangle size={16} />} title="Google voices are in use without credentials">
           {googleInUse} {googleInUse === 1 ? 'voice relies' : 'voices rely'} on Google Cloud, which is not configured. They cannot be spoken until credentials are added.
+        </Alert>
+      )}
+
+      {incompatibleInUse.length > 0 && (
+        <Alert color="ptbWarning" icon={<AlertTriangle size={16} />} title="Some Piper voices in use cannot be spoken">
+          {incompatibleInUse.join(', ')} {incompatibleInUse.length === 1 ? 'is' : 'are'} not compatible with the Piper engine, so messages using {incompatibleInUse.length === 1 ? 'it' : 'them'} are skipped. Remove {incompatibleInUse.length === 1 ? 'it' : 'them'} from the pool and viewers.
         </Alert>
       )}
 
@@ -757,7 +770,16 @@ function EngineProfile({ id }: { id: EngineId }) {
 function PiperPanel({ state, actions, onChanged }: { state: VoicesStateDto; actions: VoiceActions; onChanged: () => void }) {
   const queryClient = useQueryClient();
   const [confirmModel, setConfirmModel] = useState<PiperCachedModelDto | null>(null);
+  const [showIncompatible, setShowIncompatible] = useState(false);
   const query = useQuery({ queryKey: PIPER_KEY, queryFn: ({ signal }) => fetchPiperVoices(signal) });
+  const incompatibleKeys = useMemo(
+    () => new Set((query.data ?? []).filter((v) => !v.isCompatible).map((v) => v.name)),
+    [query.data]
+  );
+  const visibleQuery = {
+    ...query,
+    data: showIncompatible ? query.data : query.data?.filter((v) => v.isCompatible),
+  };
 
   const deleteMutation = useMutation({
     mutationFn: (model: PiperCachedModelDto) => deletePiperModel(model.key),
@@ -801,7 +823,16 @@ function PiperPanel({ state, actions, onChanged }: { state: VoicesStateDto; acti
                 <Table.Tbody>
                   {state.piperCachedModels.map((m) => (
                     <Table.Tr key={m.key}>
-                      <Table.Td><Text size="sm" fw={600}>{m.key}</Text></Table.Td>
+                      <Table.Td>
+                        <Group gap={6} wrap="nowrap">
+                          <Text size="sm" fw={600}>{m.key}</Text>
+                          {incompatibleKeys.has(m.key) && (
+                            <Tooltip label="This model cannot be used by the Piper engine. Delete it to free the space.">
+                              <Badge size="xs" variant="light" color="ptbError">Incompatible</Badge>
+                            </Tooltip>
+                          )}
+                        </Group>
+                      </Table.Td>
                       <Table.Td><Text size="sm">{formatBytes(m.sizeBytes)}</Text></Table.Td>
                       <Table.Td><UsageBadges usage={actions.usage.get(`Piper|${m.key}`)} /></Table.Td>
                       <Table.Td>
@@ -824,9 +855,19 @@ function PiperPanel({ state, actions, onChanged }: { state: VoicesStateDto; acti
 
       <LibraryCard
         title="Piper Voices"
-        description="Every Piper voice available to download. Incompatible models cannot be used."
-        query={query}
+        description="Every Piper voice available to download. Voices the engine cannot use are hidden unless you choose to show them."
+        query={visibleQuery}
         actions={actions}
+        toolbar={
+          incompatibleKeys.size > 0 && (
+            <Switch
+              size="xs"
+              label={`Show incompatible (${incompatibleKeys.size})`}
+              checked={showIncompatible}
+              onChange={(e) => setShowIncompatible(e.currentTarget.checked)}
+            />
+          )
+        }
         extraColumn={{ header: 'Status', render: (v) => <PiperStatus voice={v as PiperVoiceDto} /> }}
       />
 
@@ -1034,13 +1075,14 @@ interface LibraryCardProps<T extends VoiceDto> {
   extraColumn?: { header: string; render: (voice: T) => ReactNode };
   emptyText?: string;
   tierOf?: (name: string) => string;
+  toolbar?: ReactNode;
 }
 
 function distinct(values: string[]): string[] {
   return [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
 }
 
-function LibraryCard<T extends VoiceDto>({ title, description, query, actions, extraColumn, emptyText, tierOf }: LibraryCardProps<T>) {
+function LibraryCard<T extends VoiceDto>({ title, description, query, actions, extraColumn, emptyText, tierOf, toolbar }: LibraryCardProps<T>) {
   const [search, setSearch] = useState('');
   const [language, setLanguage] = useState(ALL);
   const [sex, setSex] = useState(ALL);
@@ -1128,6 +1170,7 @@ function LibraryCard<T extends VoiceDto>({ title, description, query, actions, e
                 aria-label={`${title} tier`}
               />
             )}
+            {toolbar}
           </Group>
         )}
         {query.isLoading ? (

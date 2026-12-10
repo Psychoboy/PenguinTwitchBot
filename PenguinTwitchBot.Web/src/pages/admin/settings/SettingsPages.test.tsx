@@ -291,6 +291,36 @@ describe('CP-3.7 Settings pages', () => {
     });
   });
 
+  it('VoicesPage hides incompatible Piper voices and flags them where they are used', async () => {
+    mockFetch((url) => {
+      if (url.endsWith('/api/v1/voices/library/piper')) {
+        return json([
+          { type: 'Piper', name: 'en_US-lessac-medium', languageCode: 'en-US', sex: 'None', isCompatible: true, isDownloaded: false },
+          { type: 'Piper', name: 'de_DE-kerstin-medium', languageCode: 'de-DE', sex: 'None', isCompatible: false, isDownloaded: true },
+        ]);
+      }
+      if (url.endsWith('/api/v1/voices')) {
+        return json(voicesState({
+          piperCachedModels: [{ key: 'de_DE-kerstin-medium', sizeBytes: 60 * 1024 * 1024 }],
+          registeredVoices: [{ id: 'v1', type: 'Piper', name: 'de_DE-kerstin-medium', languageCode: 'de-DE', sex: 'None' }],
+        }));
+      }
+      return undefined;
+    });
+
+    renderWithProviders(<VoicesPage />);
+
+    expect(await screen.findByText('Some Piper voices in use cannot be spoken')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Engines' }));
+    expect(await screen.findByText('en_US-lessac-medium')).toBeInTheDocument();
+    expect(screen.getByText('Incompatible')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Preview de_DE-kerstin-medium' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('Show incompatible (1)'));
+    expect(await screen.findByRole('button', { name: 'Preview de_DE-kerstin-medium' })).toBeDisabled();
+  });
+
   it('VoicesPage keeps the cached Google list when a refresh fails', async () => {
     mockFetch((url, init) => {
       if (url.endsWith('/api/v1/voices/library/google/refresh') && init?.method === 'POST') {

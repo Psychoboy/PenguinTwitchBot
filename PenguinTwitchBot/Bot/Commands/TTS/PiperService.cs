@@ -11,11 +11,31 @@ using PiperSharp.Models;
 
 namespace PenguinTwitchBot.Bot.Commands.TTS;
 
-public class PiperService(ILogger<PiperService> logger) : IPiperService
+public sealed class PiperVoiceIncompatibleException(string modelKey)
+    : InvalidOperationException($"Piper voice model '{modelKey}' is incompatible with the Piper native engine: it contains multi-codepoint phonemes in phoneme_id_map.")
 {
+    public string ModelKey { get; } = modelKey;
+}
+
+public class PiperService(
+    ILogger<PiperService> logger,
+    Func<string, CancellationToken, Task<Stream>>? remoteFileFetcher = null,
+    string? compatibilityCachePath = null) : IPiperService
+{
+    private const string HuggingFaceFileUrl = "https://huggingface.co/rhasspy/piper-voices/resolve/main/{0}?download=true";
+    private const int CompatibilityScanParallelism = 4;
+    private static readonly HttpClient RemoteClient = new() { Timeout = TimeSpan.FromSeconds(30) };
+
     private readonly SemaphoreSlim _execLock = new(1, 1);
     private readonly SemaphoreSlim _modelLock = new(1, 1);
+    private readonly SemaphoreSlim _compatibilityWriteLock = new(1, 1);
     private readonly ConcurrentDictionary<string, VoiceModel> _loadedModels = new();
+    private readonly string _compatibilityCachePath = compatibilityCachePath ?? Path.Combine(PiperDirectory, "compatibility_cache.json");
+    private readonly Lazy<ConcurrentDictionary<string, bool>> _knownCompatibility =
+        new(() => LoadCompatibilityCache(compatibilityCachePath ?? Path.Combine(PiperDirectory, "compatibility_cache.json")));
+    private readonly Func<string, CancellationToken, Task<Stream>> _fetchRemoteFile =
+        remoteFileFetcher ?? ((path, ct) => RemoteClient.GetStreamAsync(string.Format(HuggingFaceFileUrl, path), ct));
+    private int _scanRunning;
 
     private const string PinnedPiperReleaseVersion = "2023.11.14-2";
     private static readonly TimeSpan CatalogCacheTtl = TimeSpan.FromDays(7);
@@ -260,7 +280,8 @@ public class PiperService(ILogger<PiperService> logger) : IPiperService
         // Config not found: if model is downloaded it should have a config — treat as incompatible to be safe
         if (configPath == null)
         {
-            return !IsModelDownloaded(modelKey); // unknown (not downloaded) → allow; downloaded but no config → block
+            if (IsModelDownloaded(modelKey)) return false;
+            return !_knownCompatibility.Value.TryGetValue(modelKey, out var compatible) || compatible;
         }
 
         return !HasMultiCodepointPhonemes(configPath);
@@ -274,24 +295,120 @@ public class PiperService(ILogger<PiperService> logger) : IPiperService
         {
             using var stream = File.OpenRead(onnxJsonPath);
             using var doc = JsonDocument.Parse(stream);
-            if (doc.RootElement.TryGetProperty("phoneme_id_map", out var map) &&
-                map.ValueKind == JsonValueKind.Object)
+            return HasMultiCodepointPhonemes(doc);
+        }
+        catch (Exception ex) when (ex is JsonException or IOException)
+        {
+            return false;
+        }
+    }
+
+    internal static bool HasMultiCodepointPhonemes(JsonDocument config) =>
+        config.RootElement.TryGetProperty("phoneme_id_map", out var map)
+        && map.ValueKind == JsonValueKind.Object
+        && map.EnumerateObject().Any(prop => prop.Name.EnumerateRunes().Count() > 1);
+
+    internal async Task<bool?> CheckRemoteCompatibilityAsync(VoiceModel model, CancellationToken cancellationToken = default)
+    {
+        if (_knownCompatibility.Value.TryGetValue(model.Key, out var known)) return known;
+
+        var configPath = model.Files?.Keys.FirstOrDefault(k => k.EndsWith(".onnx.json", StringComparison.OrdinalIgnoreCase));
+        if (configPath is null) return null;
+
+        await using var stream = await _fetchRemoteFile(configPath, cancellationToken);
+        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        var compatible = !HasMultiCodepointPhonemes(doc);
+        await RecordCompatibilityAsync(model.Key, compatible);
+        return compatible;
+    }
+
+    internal async Task ScanCatalogCompatibilityAsync(IReadOnlyDictionary<string, VoiceModel> catalog, CancellationToken cancellationToken = default)
+    {
+        var pending = catalog.Values
+            .Where(m => !_knownCompatibility.Value.ContainsKey(m.Key) && GetModelConfigPath(m.Key) is null)
+            .ToList();
+        if (pending.Count == 0) return;
+
+        logger.LogInformation("Checking {Count} Piper voices for engine compatibility...", pending.Count);
+        await Parallel.ForEachAsync(
+            pending,
+            new ParallelOptions { MaxDegreeOfParallelism = CompatibilityScanParallelism, CancellationToken = cancellationToken },
+            async (model, ct) =>
             {
-                foreach (var prop in map.EnumerateObject())
+                try
                 {
-                    if (prop.Name.EnumerateRunes().Count() > 1)
-                    {
-                        return true;
-                    }
+                    await CheckRemoteCompatibilityAsync(model, ct);
                 }
+                catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
+                {
+                    logger.LogDebug(ex, "Could not check Piper voice '{ModelKey}' for compatibility.", model.Key);
+                }
+            });
+
+        var incompatible = pending.Count(m => _knownCompatibility.Value.TryGetValue(m.Key, out var ok) && !ok);
+        logger.LogInformation("Piper compatibility check finished: {Incompatible} of {Count} voices cannot be used.", incompatible, pending.Count);
+    }
+
+    private void StartCatalogCompatibilityScan(IReadOnlyDictionary<string, VoiceModel>? catalog)
+    {
+        if (Interlocked.CompareExchange(ref _scanRunning, 1, 0) != 0) return;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                catalog ??= await PiperDownloader.GetHuggingFaceModelList();
+                if (catalog is { Count: > 0 }) await ScanCatalogCompatibilityAsync(catalog);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Checking Piper voices for compatibility failed.");
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _scanRunning, 0);
+            }
+        });
+    }
+
+    private bool HasUncheckedVoices(IEnumerable<PiperVoiceInfo> voices) =>
+        voices.Any(v => !_knownCompatibility.Value.ContainsKey(v.Key) && GetModelConfigPath(v.Key) is null);
+
+    private async Task RecordCompatibilityAsync(string modelKey, bool compatible)
+    {
+        _knownCompatibility.Value[modelKey] = compatible;
+        await _compatibilityWriteLock.WaitAsync();
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_compatibilityCachePath)!);
+            var snapshot = new SortedDictionary<string, bool>(_knownCompatibility.Value, StringComparer.OrdinalIgnoreCase);
+            await File.WriteAllTextAsync(_compatibilityCachePath, JsonSerializer.Serialize(snapshot, IndentedJsonOptions));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Could not save the Piper compatibility cache.");
+        }
+        finally
+        {
+            _compatibilityWriteLock.Release();
+        }
+    }
+
+    private static ConcurrentDictionary<string, bool> LoadCompatibilityCache(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                var stored = JsonSerializer.Deserialize<Dictionary<string, bool>>(File.ReadAllText(path));
+                if (stored is not null) return new ConcurrentDictionary<string, bool>(stored, StringComparer.OrdinalIgnoreCase);
             }
         }
-        catch
+        catch (Exception ex) when (ex is JsonException or IOException)
         {
-            // Ignore parse errors here so caller can handle missing or invalid files
         }
 
-        return false;
+        return new ConcurrentDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
     }
 
     private static bool IsValidModelBundle(string directory, string modelKey)
@@ -383,6 +500,13 @@ public class PiperService(ILogger<PiperService> logger) : IPiperService
                 logger.LogError("Piper voice model '{ModelKey}' not found.", modelKey);
                 return false;
             }
+
+            if (await TryCheckRemoteCompatibilityAsync(model) == false)
+            {
+                logger.LogWarning("Skipped downloading Piper voice model '{ModelKey}' because it is not compatible with the Piper engine.", modelKey);
+                return false;
+            }
+
             model = await model.DownloadModel(PiperModelsDirectory);
             _loadedModels[modelKey] = model;
             logger.LogInformation("Successfully downloaded Piper voice model '{ModelKey}'.", modelKey);
@@ -396,6 +520,19 @@ public class PiperService(ILogger<PiperService> logger) : IPiperService
         finally
         {
             _modelLock.Release();
+        }
+    }
+
+    private async Task<bool?> TryCheckRemoteCompatibilityAsync(VoiceModel model)
+    {
+        try
+        {
+            return await CheckRemoteCompatibilityAsync(model);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
+        {
+            logger.LogDebug(ex, "Could not pre-check Piper voice '{ModelKey}'; downloading it to check locally.", model.Key);
+            return null;
         }
     }
 
@@ -420,6 +557,7 @@ public class PiperService(ILogger<PiperService> logger) : IPiperService
                         {
                             v.IsDownloaded = IsModelDownloaded(v.Key);
                         }
+                        if (HasUncheckedVoices(cached)) StartCatalogCompatibilityScan(null);
                         return cached;
                     }
 
@@ -450,6 +588,7 @@ public class PiperService(ILogger<PiperService> logger) : IPiperService
                 Directory.CreateDirectory(PiperDirectory);
                 var serialized = JsonSerializer.Serialize(voices, IndentedJsonOptions);
                 await File.WriteAllTextAsync(CatalogCachePath, serialized);
+                if (HasUncheckedVoices(voices)) StartCatalogCompatibilityScan(hfModels);
                 return voices;
             }
         }
@@ -519,8 +658,14 @@ public class PiperService(ILogger<PiperService> logger) : IPiperService
         if (!await EnsurePiperExecutableAsync())
             throw new InvalidOperationException("Piper executable could not be initialized.");
 
+        if (!IsModelCompatible(modelKey))
+            throw new PiperVoiceIncompatibleException(modelKey);
+
         if (!await DownloadVoiceAsync(modelKey))
+        {
+            if (!IsModelCompatible(modelKey)) throw new PiperVoiceIncompatibleException(modelKey);
             throw new InvalidOperationException($"Piper voice model '{modelKey}' is not available.");
+        }
 
         var modelDir = GetModelDirectory(modelKey);
         var onnxPath = Path.Combine(modelDir, $"{modelKey}.onnx");
@@ -530,7 +675,7 @@ public class PiperService(ILogger<PiperService> logger) : IPiperService
             throw new FileNotFoundException($"Piper ONNX model file not found at '{onnxPath}'.", onnxPath);
 
         if (File.Exists(configPath) && HasMultiCodepointPhonemes(configPath))
-            throw new InvalidOperationException($"Piper voice model '{modelKey}' is incompatible with the Piper native engine: it contains multi-codepoint phonemes in phoneme_id_map.");
+            throw new PiperVoiceIncompatibleException(modelKey);
 
         logger.LogInformation("Inferring Piper speech for voice '{ModelKey}'...", modelKey);
 
