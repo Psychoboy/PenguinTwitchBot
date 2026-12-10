@@ -105,7 +105,6 @@ const OVERLAY_GAME_NAV_ITEMS: NavGameItem[] = [
   { label: 'Starship Expedition', href: '/games/starship', featureKey: 'DropGames' },
   { label: 'UFO Claw', href: '/games/ufoclaw', featureKey: 'DropGames' },
   { label: 'Wheel Spin', href: '/wheelspin', featureKey: 'WheeledGame' },
-  { label: 'Fishing', href: '/fishing/admin', featureKey: 'Fishing' },
 ];
 
 const CHAT_GAME_NAV_ITEMS: NavGameItem[] = [
@@ -284,11 +283,7 @@ export function AdminNavSection({
             type="button"
             label="Games"
             leftSection={<Gamepad2 size={16} />}
-            defaultOpened={
-              location.pathname.startsWith('/games') ||
-              location.pathname === '/wheelspin' ||
-              location.pathname === '/fishing/admin'
-            }
+            defaultOpened={location.pathname.startsWith('/games') || location.pathname === '/wheelspin'}
             className="ptb-nav-link"
           >
             <NavLink component={Link} to="/games" label="All Games" active={location.pathname === '/games'} className="ptb-nav-link" />
