@@ -98,7 +98,15 @@ function previewRulePayout(
   if (isNewDex && rule.newDexBonusPercent > 0) {
     base *= 1 + rule.newDexBonusPercent / 100;
   }
-  return Math.round(base);
+  return roundHalfEven(base);
+}
+
+// Must match C# Math.Round (banker's rounding) in FishingCatchRewardCalculator.
+export function roundHalfEven(value: number): number {
+  const floor = Math.floor(value);
+  const diff = value - floor;
+  if (Math.abs(diff - 0.5) < 1e-9) return floor % 2 === 0 ? floor : floor + 1;
+  return Math.round(value);
 }
 
 export function FishingRewardsMessagesTab({

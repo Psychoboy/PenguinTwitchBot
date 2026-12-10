@@ -15,7 +15,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
 import { ExternalLink, Flame, Play, Save, Square } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { DropGameSoundConfigDto } from '../../../api/gamesAdminApi';
 import {
   saveFishingOverlaySettings,
@@ -55,6 +55,21 @@ export function FishingOverlayFrenzyTab({
   fishTypes,
   onRefresh,
 }: FishingOverlayFrenzyTabProps) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const frenzyEndsMs = activeFrenzy ? Date.parse(activeFrenzy.endsAtUtc) : Number.NaN;
+  useEffect(() => {
+    if (!Number.isFinite(frenzyEndsMs)) return undefined;
+    const delay = frenzyEndsMs - Date.now();
+    if (delay <= 0) return undefined;
+    const timer = window.setTimeout(() => {
+      setNowMs(Date.now());
+      onRefresh();
+    }, delay + 250);
+    return () => window.clearTimeout(timer);
+  }, [frenzyEndsMs, onRefresh]);
+  const liveFrenzy =
+    activeFrenzy && (!Number.isFinite(frenzyEndsMs) || frenzyEndsMs > nowMs) ? activeFrenzy : null;
+
   const [frenzyName, setFrenzyName] = useState('Golden Hour Frenzy');
   const [frenzyMinutes, setFrenzyMinutes] = useState<number | string>(10);
   const [frenzyMultiplier, setFrenzyMultiplier] = useState<number | string>(2.0);
@@ -84,7 +99,7 @@ export function FishingOverlayFrenzyTab({
     onSuccess: (_, preset) =>
       notifications.show({
         color: 'ptbInfo',
-        message: `Sent '${preset}' test event to Fishing overlay.`,
+        message: `Queued '${preset}' test event for the Fishing overlay.`,
       }),
     onError: (err) =>
       notifications.show({
@@ -252,11 +267,11 @@ export function FishingOverlayFrenzyTab({
 
           <Divider label="Fishing Frenzy" labelPosition="left" />
 
-          {activeFrenzy && (
+          {liveFrenzy && (
             <Group justify="space-between" align="center" wrap="wrap">
               <Badge size="md" color="ptbWarning" variant="light" leftSection={<Flame size={13} />}>
-                ACTIVE: {activeFrenzy.name} ({activeFrenzy.rarityMultiplier}x Rarity
-                {activeFrenzy.targetCategory ? ` · ${activeFrenzy.targetCategory}` : ''})
+                ACTIVE: {liveFrenzy.name} ({liveFrenzy.rarityMultiplier}x Rarity
+                {liveFrenzy.targetCategory ? ` · ${liveFrenzy.targetCategory}` : ''})
               </Badge>
               <Button
                 size="xs"

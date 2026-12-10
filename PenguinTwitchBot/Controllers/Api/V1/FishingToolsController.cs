@@ -103,12 +103,12 @@ public sealed class FishingToolsController(
 
         var normalized = new BalanceSimulationScenario
         {
-            LineSnapChance = Math.Clamp(scenario.LineSnapChance, 0.0, 0.5),
-            RodSnapChance = Math.Clamp(scenario.RodSnapChance, 0.0, 0.5),
-            ReelJamChance = Math.Clamp(scenario.ReelJamChance, 0.0, 0.5),
-            TackleBoxLostChance = Math.Clamp(scenario.TackleBoxLostChance, 0.0, 0.5),
-            NetBreakChance = Math.Clamp(scenario.NetBreakChance, 0.0, 0.5),
-            RepairCostMultiplier = Math.Clamp(scenario.RepairCostMultiplier, 0.0, 5.0),
+            LineSnapChance = Math.Clamp(scenario.LineSnapChance, 0.0, 1.0),
+            RodSnapChance = Math.Clamp(scenario.RodSnapChance, 0.0, 1.0),
+            ReelJamChance = Math.Clamp(scenario.ReelJamChance, 0.0, 1.0),
+            TackleBoxLostChance = Math.Clamp(scenario.TackleBoxLostChance, 0.0, 1.0),
+            NetBreakChance = Math.Clamp(scenario.NetBreakChance, 0.0, 1.0),
+            RepairCostMultiplier = Math.Clamp(scenario.RepairCostMultiplier, 0.0, 10.0),
             AttemptsPerSession = Math.Clamp(scenario.AttemptsPerSession, 1.0, 500.0),
             StreamsPerWeek = Math.Clamp(scenario.StreamsPerWeek, 0.5, 28.0),
             SelectedLoadoutTier = string.IsNullOrWhiteSpace(scenario.SelectedLoadoutTier) ? "Mid" : scenario.SelectedLoadoutTier.Trim(),
@@ -147,7 +147,7 @@ public sealed class FishingToolsController(
             })
             .ToList();
 
-        return Ok(new PricingPreviewResponseDto(weeks, recommended, previewRows));
+        return Ok(new PricingPreviewResponseDto(weeks, previewRows.ToDictionary(r => r.ItemName, r => r.RecommendedPrice, StringComparer.OrdinalIgnoreCase), previewRows));
     }
 
     [HttpPost("pricing/apply")]

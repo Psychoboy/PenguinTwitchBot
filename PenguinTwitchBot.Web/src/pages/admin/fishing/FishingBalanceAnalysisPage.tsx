@@ -1,4 +1,5 @@
 import {
+  UnstyledButton,
   Alert,
   Badge,
   Button,
@@ -71,6 +72,30 @@ function diagnosticColor(severity: number): string {
   if (severity === 1) return 'ptbWarning';
   if (severity === 3) return 'ptbSuccess';
   return 'ptbInfo';
+}
+
+function SortableTh({
+  label,
+  column,
+  sortKey,
+  sortAsc,
+  onSort,
+}: {
+  label: string;
+  column: SortKey;
+  sortKey: SortKey;
+  sortAsc: boolean;
+  onSort: (key: SortKey) => void;
+}) {
+  const active = sortKey === column;
+  return (
+    <Table.Th aria-sort={active ? (sortAsc ? 'ascending' : 'descending') : 'none'}>
+      <UnstyledButton onClick={() => onSort(column)} fz="inherit" fw="inherit">
+        {label}
+        {active ? (sortAsc ? ' \u25B2' : ' \u25BC') : ''}
+      </UnstyledButton>
+    </Table.Th>
+  );
 }
 
 export function FishingBalanceAnalysisPage() {
@@ -718,14 +743,14 @@ export function FishingBalanceAnalysisPage() {
                   <Table striped highlightOnHover verticalSpacing="xs" className="ptb-table">
                     <Table.Thead>
                       <Table.Tr>
-                        <Table.Th onClick={() => toggleSort('itemName')} style={{ cursor: 'pointer' }}>Item</Table.Th>
-                        <Table.Th onClick={() => toggleSort('equipmentSlot')} style={{ cursor: 'pointer' }}>Slot</Table.Th>
-                        <Table.Th onClick={() => toggleSort('cost')} style={{ cursor: 'pointer' }}>Cost</Table.Th>
+                        <SortableTh label="Item" column="itemName" sortKey={sortKey} sortAsc={sortAsc} onSort={toggleSort} />
+                        <SortableTh label="Slot" column="equipmentSlot" sortKey={sortKey} sortAsc={sortAsc} onSort={toggleSort} />
+                        <SortableTh label="Cost" column="cost" sortKey={sortKey} sortAsc={sortAsc} onSort={toggleSort} />
                         <Table.Th>Life</Table.Th>
-                        <Table.Th onClick={() => toggleSort('totalOperatingCostPerAttempt')} style={{ cursor: 'pointer' }}>Op Cost/Cast</Table.Th>
-                        <Table.Th onClick={() => toggleSort('expectedGrossGoldBoostPerAttempt')} style={{ cursor: 'pointer' }}>Bonus Gold/Cast</Table.Th>
-                        <Table.Th onClick={() => toggleSort('netValuePerAttempt')} style={{ cursor: 'pointer' }}>Net/Cast</Table.Th>
-                        <Table.Th onClick={() => toggleSort('paybackAttempts')} style={{ cursor: 'pointer' }}>Payback</Table.Th>
+                        <SortableTh label="Op Cost/Cast" column="totalOperatingCostPerAttempt" sortKey={sortKey} sortAsc={sortAsc} onSort={toggleSort} />
+                        <SortableTh label="Bonus Gold/Cast" column="expectedGrossGoldBoostPerAttempt" sortKey={sortKey} sortAsc={sortAsc} onSort={toggleSort} />
+                        <SortableTh label="Net/Cast" column="netValuePerAttempt" sortKey={sortKey} sortAsc={sortAsc} onSort={toggleSort} />
+                        <SortableTh label="Payback" column="paybackAttempts" sortKey={sortKey} sortAsc={sortAsc} onSort={toggleSort} />
                         <Table.Th>Rating</Table.Th>
                         <Table.Th>Affordability</Table.Th>
                       </Table.Tr>

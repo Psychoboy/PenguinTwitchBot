@@ -7,7 +7,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         int DurationMinutes = 10,
         string? CustomName = null,
         List<QuickTournamentRewardEntry>? RewardOverrides = null,
-        FishingTournamentScoreCategory? ScoreCategoryOverride = null);
+        FishingTournamentScoreCategory? ScoreCategoryOverride = null,
+        bool ThemeIsCategory = false);
 
     /// <summary>
     /// Core fishing service for fish types, catches, gold, and settings management.
@@ -55,8 +56,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
         // Gold Management
         Task<FishingGold?> GetUserGold(string userId);
-        Task AddGoldToUser(string userId, string username, int amount);
-        Task RemoveGoldFromUser(string userId, int amount);
+        Task<bool> AddGoldToUser(string userId, string username, int amount);
+        Task<bool> RemoveGoldFromUser(string userId, int amount);
         Task SetUserGold(string userId, string username, int amount);
         Task<List<FishingGold>> GetAllPlayersWithGold();
 

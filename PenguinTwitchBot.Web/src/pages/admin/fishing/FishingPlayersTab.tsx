@@ -103,7 +103,7 @@ export function FishingPlayersTab({
   const projectedGold = () => {
     if (!selectedPlayer || !pendingGoldAction) return 0;
     if (pendingGoldAction === 'add') return selectedPlayer.totalGold + parsedAmount;
-    if (pendingGoldAction === 'remove') return Math.max(0, selectedPlayer.totalGold - parsedAmount);
+    if (pendingGoldAction === 'remove') return selectedPlayer.totalGold - parsedAmount;
     return parsedAmount;
   };
 
@@ -156,7 +156,11 @@ export function FishingPlayersTab({
                   size="xs"
                   color="ptbSuccess"
                   leftSection={<Plus size={13} />}
-                  disabled={parsedAmount <= 0 || goldMutation.isPending}
+                  disabled={
+                    parsedAmount <= 0 ||
+                    goldMutation.isPending ||
+                    (selectedPlayer != null && selectedPlayer.totalGold + parsedAmount > 2147483647)
+                  }
                   onClick={() => setPendingGoldAction('add')}
                 >
                   Add Gold
@@ -165,7 +169,16 @@ export function FishingPlayersTab({
                   size="xs"
                   color="ptbWarning"
                   leftSection={<Minus size={13} />}
-                  disabled={parsedAmount <= 0 || goldMutation.isPending}
+                  disabled={
+                    parsedAmount <= 0 ||
+                    goldMutation.isPending ||
+                    (selectedPlayer != null && parsedAmount > selectedPlayer.totalGold)
+                  }
+                  title={
+                    selectedPlayer != null && parsedAmount > selectedPlayer.totalGold
+                      ? 'Amount exceeds the player\'s current balance.'
+                      : undefined
+                  }
                   onClick={() => setPendingGoldAction('remove')}
                 >
                   Remove Gold

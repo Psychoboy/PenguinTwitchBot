@@ -36,6 +36,12 @@ export function FishingSettingsTab({
   onRefresh,
 }: FishingSettingsTabProps) {
   const [draft, setDraft] = useState<FishingSettingsDto>(settings);
+  // Adopt refreshed settings only while the draft has no local edits.
+  const [baseline, setBaseline] = useState<FishingSettingsDto>(settings);
+  if (settings !== baseline) {
+    setBaseline(settings);
+    if (draft === baseline) setDraft(settings);
+  }
   const [resetOpen, setResetOpen] = useState(false);
 
   const thresholdsValid =
@@ -392,7 +398,7 @@ export function FishingSettingsTab({
           <div>
             <Text fw={700} size="sm" c="ptbError">Danger Zone</Text>
             <Text size="xs" c="dimmed">
-              Permanently deletes all player catches, gold balances, inventories, and loadouts. Fish types and shop items remain intact.
+              Permanently deletes all player catches, gold balances, purchased items, and snap history. Fish types, shop items, tournament history, and saved loadout slots remain intact.
             </Text>
           </div>
           <Button

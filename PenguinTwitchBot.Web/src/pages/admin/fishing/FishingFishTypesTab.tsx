@@ -73,6 +73,22 @@ interface FishDraft {
   customSoundVolumeDb: number;
 }
 
+interface CompletedMediaSteps {
+  image: boolean;
+  removeSound: boolean;
+  sound: boolean;
+}
+
+class PartialFishSaveError extends Error {
+  constructor(
+    readonly persisted: FishTypeAdminDto,
+    readonly completed: CompletedMediaSteps,
+    cause: unknown,
+  ) {
+    super(cause instanceof Error ? cause.message : 'Media upload failed.');
+  }
+}
+
 export function FishingFishTypesTab({
   fishTypes,
   settings,
@@ -217,18 +233,26 @@ export function FishingFishTypesTab({
         ? await updateFishType(vars.snapshot.id, payload)
         : await createFishType(payload);
 
-      if (vars.imageFile) {
-        saved = await uploadFishImage(saved.id, vars.imageFile);
+      const completed: CompletedMediaSteps = { image: false, removeSound: false, sound: false };
+      try {
+        if (vars.imageFile) {
+          saved = await uploadFishImage(saved.id, vars.imageFile);
+          completed.image = true;
+        }
+        if (vars.removeSound && !vars.soundFile && vars.snapshot.customSoundUrl) {
+          saved = await deleteFishSound(saved.id);
+          completed.removeSound = true;
+        }
+        if (vars.soundFile) {
+          saved = await uploadFishSound(saved.id, vars.soundFile, vars.snapshot.customSoundVolumeDb);
+          completed.sound = true;
+        }
+      } catch (err) {
+        throw new PartialFishSaveError(saved, completed, err);
       }
-      if (vars.removeSound && !vars.soundFile && vars.snapshot.customSoundUrl) {
-        saved = await deleteFishSound(saved.id);
-      }
-      if (vars.soundFile) {
-        saved = await uploadFishSound(saved.id, vars.soundFile, vars.snapshot.customSoundVolumeDb);
-      }
-      return saved;
+      return { saved, completed };
     },
-    onSuccess: (saved, vars) => {
+    onSuccess: ({ saved, completed }, vars) => {
       notifications.show({
         color: 'ptbSuccess',
         message: `Fish type '${saved.name}' saved.`,
@@ -238,16 +262,49 @@ export function FishingFishTypesTab({
         if (vars.draftRev === draftRevRef.current) {
           closeModal();
         } else {
-          setDraft((prev) => (prev ? { ...prev, id: saved.id } : prev));
+          adoptPersistedFish(saved, completed, vars);
         }
       }
     },
-    onError: (err) =>
+    onError: (err, vars) => {
+      if (err instanceof PartialFishSaveError) {
+        notifications.show({
+          color: 'ptbWarning',
+          message: `Fish '${err.persisted.name}' was saved, but a media step failed: ${err.message}`,
+        });
+        onRefresh();
+        if (vars.sessionId === editorSessionRef.current) {
+          adoptPersistedFish(err.persisted, err.completed, vars);
+        }
+        return;
+      }
       notifications.show({
         color: 'ptbError',
         message: err instanceof Error ? err.message : 'Failed to save fish type.',
-      }),
+      });
+    },
   });
+
+  function adoptPersistedFish(
+    saved: FishTypeAdminDto,
+    completed: CompletedMediaSteps,
+    vars: { imageFile: File | null; soundFile: File | null; removeSound: boolean },
+  ) {
+    setDraft((prev) =>
+      prev
+        ? {
+            ...prev,
+            id: saved.id,
+            imageFileName: saved.imageFileName,
+            largeImageUrl: saved.largeImageUrl,
+            customSoundUrl: saved.customSoundUrl,
+          }
+        : prev,
+    );
+    if (completed.image) setPendingImageFile((cur) => (cur === vars.imageFile ? null : cur));
+    if (completed.sound) setPendingSoundFile((cur) => (cur === vars.soundFile ? null : cur));
+    if (completed.removeSound || completed.sound) setRemoveExistingSound(false);
+  }
 
   const deleteMutation = useMutation({
     mutationFn: (fish: FishTypeAdminDto) => deleteFishType(fish.id),
@@ -268,7 +325,7 @@ export function FishingFishTypesTab({
     onSuccess: (_, vars) =>
       notifications.show({
         color: 'ptbInfo',
-        message: `Sent test catch for '${vars.name}' to overlay!`,
+        message: `Queued test catch for '${vars.name}' on the overlay.`,
       }),
     onError: (err) =>
       notifications.show({

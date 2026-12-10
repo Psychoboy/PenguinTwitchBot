@@ -33,8 +33,11 @@ export function ImageProcessingPage() {
 
   const processMutation = useMutation({
     mutationFn: processAllFishingImages,
-    onSuccess: (res) => {
+    onMutate: () => setResult(null),
+    onSuccess: async (res) => {
       setResult(res);
+      // An in-flight stats GET could otherwise land after this and overwrite it with older counts.
+      await queryClient.cancelQueries({ queryKey: ['admin-fishing-image-stats'] });
       queryClient.setQueryData(['admin-fishing-image-stats'], res.stats);
       notifications.show({
         color: res.failedCount === 0 ? 'ptbSuccess' : 'ptbWarning',

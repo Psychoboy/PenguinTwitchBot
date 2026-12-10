@@ -799,7 +799,16 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             FishingTournamentScoreCategory scoreCategory;
             string? eligibleCategory = null;
 
-            if (rawTheme.Equals("Random", StringComparison.OrdinalIgnoreCase))
+            if (request.ThemeIsCategory)
+            {
+                // A category may be named like a launcher mode (e.g. "All").
+                var matchedCategory = dbCategories.FirstOrDefault(c => c.Equals(rawTheme, StringComparison.OrdinalIgnoreCase)) ?? rawTheme;
+                eligibleCategory = matchedCategory;
+                scoreCategory = request.ScoreCategoryOverride
+                    ?? randomScorePool[System.Security.Cryptography.RandomNumberGenerator.GetInt32(randomScorePool.Length)];
+                titlePrefix = $"{matchedCategory} {FormatScoreLabel(scoreCategory)} {eventTypeLabel}";
+            }
+            else if (rawTheme.Equals("Random", StringComparison.OrdinalIgnoreCase))
             {
                 // Pick randomly between "All Fish" and categories with at least 5 enabled fish
                 // AND at least 2 accessible (Common/Uncommon/Rare) fish so ultra-rare categories
@@ -868,12 +877,11 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             }
 
             var settings = await GetSettings();
-            var rewardEntries = request.RewardOverrides != null && request.RewardOverrides.Count > 0
-                ? request.RewardOverrides
-                : FishingCatchRewardCalculator.ParseQuickTournamentRewards(settings?.QuickTournamentRewardsJson);
+            var rewardEntries = request.RewardOverrides
+                ?? FishingCatchRewardCalculator.ParseQuickTournamentRewards(settings?.QuickTournamentRewardsJson);
 
             var rewardRules = rewardEntries
-                .Where(e => e.Placement >= 1 && e.PointTypeId != Guid.Empty && (e.Points > 0 || (e.GoldAmount ?? 0) > 0))
+                .Where(e => e != null && e.Placement >= 1 && e.Placement <= 10 && e.PointTypeId != Guid.Empty && (e.Points > 0 || (e.GoldAmount ?? 0) > 0))
                 .GroupBy(e => (e.Placement, e.PointTypeId))
                 .Select(g =>
                 {
@@ -1558,34 +1566,44 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             return await db.FishingGolds.Find(g => g.UserId == userId).FirstOrDefaultAsync();
         }
 
-        public async Task AddGoldToUser(string userId, string username, int amount)
+        public async Task<bool> AddGoldToUser(string userId, string username, int amount)
         {
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             var gold = await db.FishingGolds.Find(g => g.UserId == userId).FirstOrDefaultAsync();
+            var current = gold?.TotalGold ?? 0;
+            var next = (long)current + amount;
+            if (next < 0 || next > int.MaxValue)
+            {
+                return false;
+            }
+
             if (gold == null)
             {
-                gold = new FishingGold { UserId = userId, Username = username, TotalGold = amount };
+                gold = new FishingGold { UserId = userId, Username = username, TotalGold = (int)next };
                 db.FishingGolds.Add(gold);
             }
             else
             {
-                gold.TotalGold += amount;
+                gold.TotalGold = (int)next;
                 gold.Username = username;
             }
             await db.SaveChangesAsync();
+            return true;
         }
 
-        public async Task RemoveGoldFromUser(string userId, int amount)
+        public async Task<bool> RemoveGoldFromUser(string userId, int amount)
         {
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             var gold = await db.FishingGolds.Find(g => g.UserId == userId).FirstOrDefaultAsync();
-            if (gold != null && gold.TotalGold >= amount)
+            if (gold != null && amount >= 0 && gold.TotalGold >= amount)
             {
                 gold.TotalGold -= amount;
                 await db.SaveChangesAsync();
+                return true;
             }
+            return false;
         }
 
         public async Task SetUserGold(string userId, string username, int amount)

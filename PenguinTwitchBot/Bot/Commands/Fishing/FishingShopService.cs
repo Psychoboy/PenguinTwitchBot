@@ -121,8 +121,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
             foreach (var item in items)
             {
-                var newPrice = (int)Math.Round(item.Cost * multiplier);
-                if (newPrice != item.Cost && newPrice > 0)
+                var newPrice = (int)Math.Clamp(Math.Round(item.Cost * multiplier), 1, int.MaxValue);
+                if (newPrice != item.Cost)
                 {
                     item.Cost = newPrice;
                     updatedCount++;

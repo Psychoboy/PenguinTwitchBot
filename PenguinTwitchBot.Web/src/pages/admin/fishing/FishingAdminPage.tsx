@@ -54,7 +54,7 @@ export function FishingAdminPage() {
     );
   }
 
-  if (query.isError || !query.data) {
+  if (!query.data) {
     return (
       <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Failed to load Fishing Admin">
         <Stack gap="xs">
@@ -97,6 +97,20 @@ export function FishingAdminPage() {
           Refresh
         </Button>
       </Group>
+
+      {query.isError && (
+        <Alert color="ptbWarning" icon={<AlertCircle size={16} />} title="Refresh failed">
+          <Group justify="space-between" gap="xs">
+            <Text size="sm">
+              {query.error instanceof Error ? query.error.message : 'Could not refresh fishing administration settings.'}{' '}
+              Showing the last loaded data.
+            </Text>
+            <Button size="xs" variant="light" onClick={() => void query.refetch()}>
+              Retry
+            </Button>
+          </Group>
+        </Alert>
+      )}
 
       <Tabs value={activeTab} onChange={setActiveTab} keepMounted={false}>
         <Tabs.List mb="md">

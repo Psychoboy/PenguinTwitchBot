@@ -90,6 +90,11 @@ export function FishingShopItemsTab({
   const [priceMode, setPriceMode] = useState<'recommended' | 'multiplier'>('recommended');
   const [targetWeeks, setTargetWeeks] = useState<number | string>(26);
   const [recommendedPrices, setRecommendedPrices] = useState<Record<string, number> | null>(null);
+  const pricingSeqRef = useRef(0);
+  const invalidateRecommendations = () => {
+    pricingSeqRef.current += 1;
+    setRecommendedPrices(null);
+  };
   const [multiplier, setMultiplier] = useState<number | string>(2.0);
   const [permanentOnly, setPermanentOnly] = useState(true);
   const [specificSlot, setSpecificSlot] = useState<string>('');
@@ -238,7 +243,7 @@ export function FishingShopItemsTab({
         maxUses: s.hasMaxUses ? Math.max(1, Math.round(parseNum(s.maxUses, 10))) : null,
         disableBreaking: s.disableBreaking,
         maxDurability: s.hasDurability ? Math.max(1, Math.round(parseNum(s.maxDurability, 100))) : null,
-        durabilityLossPerUse: s.hasDurability ? Math.max(0.1, parseNum(s.durabilityLossPerUse, 1.0)) : null,
+        durabilityLossPerUse: s.hasDurability ? Math.max(0.01, parseNum(s.durabilityLossPerUse, 1.0)) : null,
         isAdminOnly: s.isAdminOnly,
         enabled: s.enabled,
       };
@@ -293,8 +298,10 @@ export function FishingShopItemsTab({
   });
 
   const calcPricesMutation = useMutation({
-    mutationFn: (weeks: number) => calculateRecommendedPrices(weeks),
-    onSuccess: (res) => setRecommendedPrices(res),
+    mutationFn: (vars: { weeks: number; seq: number }) => calculateRecommendedPrices(vars.weeks),
+    onSuccess: (res, vars) => {
+      if (vars.seq === pricingSeqRef.current) setRecommendedPrices(res);
+    },
     onError: (err) =>
       notifications.show({
         color: 'ptbError',
@@ -323,7 +330,7 @@ export function FishingShopItemsTab({
         message: `Updated prices for ${res.updatedCount} shop item(s).`,
       });
       setPriceModalOpen(false);
-      setRecommendedPrices(null);
+      invalidateRecommendations();
       onRefresh();
     },
     onError: (err) =>
@@ -364,7 +371,7 @@ export function FishingShopItemsTab({
               variant="light"
               leftSection={<DollarSign size={13} />}
               onClick={() => {
-                setRecommendedPrices(null);
+                invalidateRecommendations();
                 setPriceModalOpen(true);
               }}
             >
@@ -728,7 +735,7 @@ export function FishingShopItemsTab({
                     <NumberInput
                       size="xs"
                       label="Loss / Use"
-                      min={0.1}
+                      min={0.01}
                       step={0.5}
                       decimalScale={2}
                       value={draft.durabilityLossPerUse}
@@ -822,16 +829,23 @@ export function FishingShopItemsTab({
                   max={52}
                   allowDecimal={false}
                   value={targetWeeks}
-                  onChange={setTargetWeeks}
+                  onChange={(v) => {
+                    setTargetWeeks(v);
+                    invalidateRecommendations();
+                  }}
                   w={220}
                 />
                 <Button
                   size="xs"
                   variant="light"
                   loading={calcPricesMutation.isPending}
-                  onClick={() =>
-                    calcPricesMutation.mutate(Math.round(parseNum(targetWeeks, 26)))
-                  }
+                  onClick={() => {
+                    invalidateRecommendations();
+                    calcPricesMutation.mutate({
+                      weeks: Math.round(parseNum(targetWeeks, 26)),
+                      seq: pricingSeqRef.current,
+                    });
+                  }}
                 >
                   Calculate Pricing from Current Data
                 </Button>
@@ -889,7 +903,7 @@ export function FishingShopItemsTab({
               loading={applyPricesMutation.isPending}
               disabled={
                 applyPricesMutation.isPending ||
-                (priceMode === 'recommended' && !recommendedPrices)
+                (priceMode === 'recommended' && (!recommendedPrices || calcPricesMutation.isPending))
               }
               onClick={() => applyPricesMutation.mutate()}
             >

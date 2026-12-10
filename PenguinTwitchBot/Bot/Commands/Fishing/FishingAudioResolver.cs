@@ -54,7 +54,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             var (frenzyUrl, frenzyVol) = ResolveConfiguredSound(overlay?.FrenzySound, settings?.FrenzySoundPath, DefaultFrenzySoundUrl, soundVolume);
 
             var sanitizedFishName = SanitizeFishName(fishName);
-            var customFishAudio = FindCustomFishAudioUrl(fishImageFileName) ?? FindCustomFishAudioUrl(sanitizedFishName);
+            var customFishAudio = FindCustomFishAudioUrl(fishImageFileName) ?? FindCustomFishAudioUrlByStem(sanitizedFishName);
             string catchUrl;
             double catchVol;
             if (!string.IsNullOrWhiteSpace(customFishAudio))
@@ -62,7 +62,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 catchUrl = customFishAudio;
                 var customVolumeKey = ExtractBaseFileName(Uri.UnescapeDataString(customFishAudio));
                 var imageBaseName = string.IsNullOrWhiteSpace(fishImageFileName) ? string.Empty : ExtractBaseFileName(fishImageFileName);
-                var nameBaseName = string.IsNullOrWhiteSpace(sanitizedFishName) ? string.Empty : ExtractBaseFileName(sanitizedFishName);
+                var nameBaseName = string.IsNullOrWhiteSpace(sanitizedFishName) ? string.Empty : sanitizedFishName;
                 if (overlay?.CustomFishSoundVolumesDb != null &&
                     ((!string.IsNullOrWhiteSpace(customVolumeKey) && overlay.CustomFishSoundVolumesDb.TryGetValue(customVolumeKey, out var customDb)) ||
                      (!string.IsNullOrWhiteSpace(imageBaseName) && overlay.CustomFishSoundVolumesDb.TryGetValue(imageBaseName, out customDb)) ||
@@ -180,7 +180,27 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             return _customAudioCache.GetOrAdd(baseName, LookupOnDisk);
         }
 
+        public string? FindCustomFishAudioUrlByStem(string? stem)
+        {
+            if (string.IsNullOrWhiteSpace(stem))
+            {
+                return null;
+            }
+
+            return _customAudioCache.GetOrAdd(stem.Trim(), LookupOnDisk);
+        }
+
         public void InvalidateCache() => _customAudioCache.Clear();
+
+        internal static HashSet<string> GetCandidateStems(string baseName)
+        {
+            return new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                baseName,
+                baseName.Replace(' ', '_'),
+                baseName.Replace('_', ' ')
+            };
+        }
 
         private string? LookupOnDisk(string baseName)
         {
@@ -189,17 +209,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 return null;
             }
 
-            var candidateNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { baseName };
-            var underscored = baseName.Replace(' ', '_');
-            if (!string.Equals(underscored, baseName, StringComparison.OrdinalIgnoreCase))
-            {
-                candidateNames.Add(underscored);
-            }
-            var spaced = baseName.Replace('_', ' ');
-            if (!string.Equals(spaced, baseName, StringComparison.OrdinalIgnoreCase))
-            {
-                candidateNames.Add(spaced);
-            }
+            var candidateNames = GetCandidateStems(baseName);
 
             // Fast path: exact filename match
             foreach (var name in candidateNames)

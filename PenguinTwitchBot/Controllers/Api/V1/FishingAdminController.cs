@@ -208,23 +208,13 @@ public sealed record LaunchQuickTournamentApiRequest(
     int? ScoreCategoryOverride = null,
     bool PairWithFrenzy = true,
     double FrenzyMultiplier = 1.75,
-    List<QuickTournamentRewardEntry>? RewardOverrides = null);
+    List<QuickTournamentRewardEntry>? RewardOverrides = null,
+    bool ThemeIsCategory = false);
 
-public sealed record SaveFishingTournamentRequest(
-    Guid? Id,
-    string Name,
-    string? Description,
-    int Status,
-    int PrimaryScoreCategory,
-    int RunDurationMinutes,
-    DateTime? StartsAtUtc,
-    bool StartImmediately,
-    bool Enabled,
-    long? EntryFeeAmount,
-    Guid? EntryFeePointTypeId,
-    List<Guid>? EligibleFishTypeIds,
-    List<string>? EligibleCategories,
-    List<FishingTournamentAdminRewardRuleDto>? RewardRules);
+public sealed record QuickTournamentLaunchResultDto(
+    FishingTournamentAdminDto Tournament,
+    bool FrenzyActivated,
+    string? Warning);
 
 public sealed record CloneStartTournamentRequest(int? DurationOverrideMinutes = 10);
 
@@ -333,8 +323,8 @@ public sealed class FishingAdminController(
         };
 
         await fishingService.AddFishType(fish);
-        await UpdateCustomFishSoundVolumeSafeAsync(fish, request.CustomSoundVolumeDb);
         helpDataService.InvalidateCache();
+        await UpdateCustomFishSoundVolumeSafeAsync(fish, request.CustomSoundVolumeDb);
 
         var overlayDisplay = await overlayDisplaySettingsService.GetAsync();
         return Ok(MapFishDto(fish, overlayDisplay));
@@ -366,8 +356,8 @@ public sealed class FishingAdminController(
             .ToList();
 
         await fishingService.UpdateFishType(existing);
-        await UpdateCustomFishSoundVolumeSafeAsync(existing, request.CustomSoundVolumeDb);
         helpDataService.InvalidateCache();
+        await UpdateCustomFishSoundVolumeSafeAsync(existing, request.CustomSoundVolumeDb);
 
         var overlayDisplay = await overlayDisplaySettingsService.GetAsync();
         return Ok(MapFishDto(existing, overlayDisplay));
@@ -417,21 +407,38 @@ public sealed class FishingAdminController(
 
         var fishesPath = GetFishesDirectory();
         Directory.CreateDirectory(fishesPath);
-        var baseFileName = SanitizeFileName(fish.Name);
-        if (string.IsNullOrWhiteSpace(baseFileName))
+        var otherFishKeys = await GetOtherFishMediaKeysAsync(fish.Id);
+
+        // Custom audio and its volume override are keyed by the image stem, so keep it unless another fish shares it.
+        var oldBase = string.IsNullOrEmpty(fish.ImageFileName) ? null : FishImageHelper.GetBaseName(fish.ImageFileName);
+        var baseFileName = !string.IsNullOrWhiteSpace(oldBase) && !otherFishKeys.Contains(oldBase)
+            ? oldBase
+            : BuildUniqueMediaKey(fish, otherFishKeys);
+
+        var stagingPath = Path.Combine(fishesPath, $".staging-{Guid.NewGuid():N}");
+        ImageProcessingResult processed;
+        try
         {
-            baseFileName = fish.Id.ToString("N");
+            await using (var stream = file.OpenReadStream())
+            {
+                processed = await imageProcessor.ProcessImageAsync(stream, stagingPath, baseFileName);
+            }
+
+            foreach (var stagedName in processed.ProcessedFiles.Values.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                System.IO.File.Move(Path.Combine(stagingPath, stagedName), Path.Combine(fishesPath, stagedName), overwrite: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Fish image upload for {FishId} could not be processed.", fish.Id);
+            return Problem(title: "Invalid image", detail: "The image could not be processed. Make sure it is a valid image file.", statusCode: StatusCodes.Status400BadRequest);
+        }
+        finally
+        {
+            TryDeleteDirectory(stagingPath);
         }
 
-        if (!string.IsNullOrEmpty(fish.ImageFileName))
-        {
-            var oldBase = FishImageHelper.GetBaseName(fish.ImageFileName);
-            imageProcessor.DeleteImageAndVariants(fishesPath, oldBase);
-        }
-        imageProcessor.DeleteImageAndVariants(fishesPath, baseFileName);
-
-        await using var stream = file.OpenReadStream();
-        var processed = await imageProcessor.ProcessImageAsync(stream, fishesPath, baseFileName);
         fish.ImageFileName = processed.ProcessedFiles.TryGetValue("original", out var orig)
             ? orig
             : processed.ProcessedFiles.TryGetValue("medium", out var med)
@@ -440,6 +447,13 @@ public sealed class FishingAdminController(
 
         await fishingService.UpdateFishType(fish);
         helpDataService.InvalidateCache();
+
+        if (!string.IsNullOrWhiteSpace(oldBase) &&
+            !string.Equals(oldBase, baseFileName, StringComparison.OrdinalIgnoreCase) &&
+            !otherFishKeys.Contains(oldBase))
+        {
+            imageProcessor.DeleteImageAndVariants(fishesPath, oldBase);
+        }
 
         var overlayDisplay = await overlayDisplaySettingsService.GetAsync();
         return Ok(MapFishDto(fish, overlayDisplay));
@@ -472,15 +486,41 @@ public sealed class FishingAdminController(
             return Problem(title: "Not found", detail: "Fish type not found.", statusCode: StatusCodes.Status404NotFound);
         }
 
+        var soundKey = GetFishSoundKey(fish);
+        if (string.IsNullOrWhiteSpace(soundKey))
+        {
+            return Problem(title: "Invalid fish name", detail: "This fish's name does not produce a usable file name. Rename it or upload an image first.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var otherFishKeys = await GetOtherFishMediaKeysAsync(fish.Id);
+        if (otherFishKeys.Contains(soundKey))
+        {
+            return Problem(
+                title: "File name in use",
+                detail: "Another fish uses the same media file name. Upload an image for this fish (which assigns a unique file name) or rename it before adding a sound.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
         var fishesPath = GetFishesDirectory();
         Directory.CreateDirectory(fishesPath);
-        var soundKey = GetFishSoundKey(fish);
-        DeleteExistingSoundFiles(fishesPath, soundKey);
 
-        var targetPath = Path.Combine(fishesPath, $"{soundKey}{ext}");
-        await using (var fs = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        var tempPath = Path.Combine(fishesPath, $".{Guid.NewGuid():N}.upload.tmp");
+        try
         {
-            await file.CopyToAsync(fs);
+            await using (var fs = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                await file.CopyToAsync(fs);
+            }
+
+            DeleteExistingSoundFiles(fishesPath, soundKey);
+            System.IO.File.Move(tempPath, Path.Combine(fishesPath, $"{soundKey}{ext}"), overwrite: true);
+        }
+        finally
+        {
+            if (System.IO.File.Exists(tempPath))
+            {
+                System.IO.File.Delete(tempPath);
+            }
         }
 
         if (volumeDb.HasValue && double.IsFinite(volumeDb.Value))
@@ -512,11 +552,20 @@ public sealed class FishingAdminController(
             DeleteExistingSoundFiles(fishesPath, sanitized);
         }
 
-        var overlayDisplay = await overlayDisplaySettingsService.GetAsync();
-        if (overlayDisplay.CustomFishSoundVolumesDb.Remove(soundKey) |
-            (!string.IsNullOrWhiteSpace(sanitized) && overlayDisplay.CustomFishSoundVolumesDb.Remove(sanitized)))
+        FishingOverlayDisplaySettings overlayDisplay;
+        await SettingsWriteLock.WaitAsync();
+        try
         {
-            await overlayDisplaySettingsService.SaveAsync(overlayDisplay);
+            overlayDisplay = await overlayDisplaySettingsService.GetAsync();
+            if (overlayDisplay.CustomFishSoundVolumesDb.Remove(soundKey) |
+                (!string.IsNullOrWhiteSpace(sanitized) && overlayDisplay.CustomFishSoundVolumesDb.Remove(sanitized)))
+            {
+                await overlayDisplaySettingsService.SaveAsync(overlayDisplay);
+            }
+        }
+        finally
+        {
+            SettingsWriteLock.Release();
         }
         audioResolver.InvalidateCache();
 
@@ -569,6 +618,8 @@ public sealed class FishingAdminController(
         {
             return Problem(title: "Invalid shop item", detail: error ?? "Invalid shop item.", statusCode: StatusCodes.Status400BadRequest);
         }
+
+        item.IsConsumable = existing.IsConsumable;
 
         await shopService.UpdateShopItem(item);
         helpDataService.InvalidateCache();
@@ -744,6 +795,7 @@ public sealed class FishingAdminController(
 
         FishingSettings currentSettings;
         FishingOverlayDisplaySettings nextDisplay;
+        var settingsCommitted = false;
         await SettingsWriteLock.WaitAsync(cancellationToken);
         try
         {
@@ -771,7 +823,18 @@ public sealed class FishingAdminController(
             currentSettings.FrenzySoundPath = nextDisplay.FrenzySound?.AudioFile;
 
             await fishingService.UpdateSettings(currentSettings);
+            settingsCommitted = true;
             await overlayDisplaySettingsService.SaveAsync(nextDisplay);
+        }
+        catch (Exception ex) when (settingsCommitted)
+        {
+            logger.LogError(ex, "Fishing overlay core settings saved, but the overlay display document failed to save.");
+            audioResolver.InvalidateCache();
+            helpDataService.InvalidateCache();
+            return Problem(
+                title: "Overlay settings partially saved",
+                detail: "Display duration, cast animation, and sound settings were saved, but the overlay display layout (banner modes, per-sound settings) failed to save. Refresh and try again.",
+                statusCode: StatusCodes.Status500InternalServerError);
         }
         finally
         {
@@ -838,7 +901,10 @@ public sealed class FishingAdminController(
             }
         };
 
-        await webSocketMessenger.AddToQueue(WsTopics.Fishing, JsonSerializer.Serialize(payload));
+        if (!await webSocketMessenger.TryAddToQueue(WsTopics.Fishing, JsonSerializer.Serialize(payload)))
+        {
+            return PreviewNotQueued();
+        }
         return NoContent();
     }
 
@@ -856,7 +922,7 @@ public sealed class FishingAdminController(
             case "common":
             {
                 var audio = audioResolver.ResolveForCatch(currentSettings, FishRarity.Common, sampleFish?.ImageFileName);
-                await QueueOverlayCatchAsync(currentSettings, audio, new
+                var queued = await QueueOverlayCatchAsync(currentSettings, audio, new
                 {
                     username = "TestAngler",
                     fishName = sampleFish?.Name ?? "Bluegill",
@@ -866,13 +932,13 @@ public sealed class FishingAdminController(
                     gold = sampleFish?.BaseGold ?? 15,
                     imageFileName = sampleFish?.ImageFileName ?? string.Empty,
                 });
-                return NoContent();
+                return queued ? NoContent() : PreviewNotQueued();
             }
             case "legendary":
             {
                 var legFish = allFish.FirstOrDefault(f => f.Rarity >= FishRarity.Legendary) ?? sampleFish;
                 var audio = audioResolver.ResolveForCatch(currentSettings, FishRarity.Legendary, legFish?.ImageFileName);
-                await QueueOverlayCatchAsync(currentSettings, audio, new
+                var queued = await QueueOverlayCatchAsync(currentSettings, audio, new
                 {
                     username = "TestAngler",
                     fishName = legFish?.Name ?? "Golden Leviathan",
@@ -888,17 +954,18 @@ public sealed class FishingAdminController(
                     tournamentMatches = new[] { "Quick Blitz: 1st Place!" },
                     pointRewards = new[] { "+500 Channel Points" },
                 });
-                return NoContent();
+                return queued ? NoContent() : PreviewNotQueued();
             }
             case "multicast":
             {
                 var picks = allFish.Where(f => f.Enabled).Take(3).ToList();
+                var queuedCount = 0;
                 for (var i = 0; i < 3; i++)
                 {
                     var pick = i < picks.Count ? picks[i] : sampleFish;
                     var rarity = pick?.Rarity ?? (i == 2 ? FishRarity.Rare : FishRarity.Common);
                     var audio = audioResolver.ResolveForCatch(currentSettings, rarity, pick?.ImageFileName);
-                    await QueueOverlayCatchAsync(currentSettings, audio, new
+                    if (await QueueOverlayCatchAsync(currentSettings, audio, new
                     {
                         username = "TestAngler",
                         fishName = pick?.Name ?? $"Combo Fish #{i + 1}",
@@ -909,9 +976,12 @@ public sealed class FishingAdminController(
                         imageFileName = pick?.ImageFileName ?? string.Empty,
                         batchIndex = i + 1,
                         batchTotal = 3,
-                    });
+                    }))
+                    {
+                        queuedCount++;
+                    }
                 }
-                return NoContent();
+                return queuedCount == 3 ? NoContent() : PreviewNotQueued();
             }
             case "rodsnap":
             {
@@ -941,8 +1011,9 @@ public sealed class FishingAdminController(
                         duration = currentSettings.DisplayDurationMs
                     }
                 };
-                await webSocketMessenger.AddToQueue(WsTopics.Fishing, JsonSerializer.Serialize(payload));
-                return NoContent();
+                return await webSocketMessenger.TryAddToQueue(WsTopics.Fishing, JsonSerializer.Serialize(payload))
+                    ? NoContent()
+                    : PreviewNotQueued();
             }
             default:
                 return Problem(title: "Unknown preset", detail: $"Unknown overlay test preset '{preset}'.", statusCode: StatusCodes.Status400BadRequest);
@@ -1010,6 +1081,15 @@ public sealed class FishingAdminController(
             {
                 return Problem(title: "Invalid catch reward rule", detail: "Reward amounts and multipliers cannot be negative.", statusCode: StatusCodes.Status400BadRequest);
             }
+            if ((rule.MinRarity.HasValue && !Enum.IsDefined(rule.MinRarity.Value)) ||
+                (rule.MaxRarity.HasValue && !Enum.IsDefined(rule.MaxRarity.Value)))
+            {
+                return Problem(title: "Invalid catch reward rule", detail: "Unknown rarity bound.", statusCode: StatusCodes.Status400BadRequest);
+            }
+            if (rule.MinRarity.HasValue && rule.MaxRarity.HasValue && rule.MinRarity.Value > rule.MaxRarity.Value)
+            {
+                return Problem(title: "Invalid catch reward rule", detail: "Minimum rarity cannot be higher than maximum rarity.", statusCode: StatusCodes.Status400BadRequest);
+            }
         }
 
         await SettingsWriteLock.WaitAsync(cancellationToken);
@@ -1067,17 +1147,15 @@ public sealed class FishingAdminController(
         [FromBody] SaveQuickTournamentTemplateRequest? request,
         CancellationToken cancellationToken)
     {
-        if (request?.Entries == null || request.Entries.Any(e => e == null))
+        if (request?.Entries == null)
         {
-            return Problem(title: "Invalid template", detail: "Entries cannot be null or contain null rows.", statusCode: StatusCodes.Status400BadRequest);
+            return Problem(title: "Invalid template", detail: "Entries cannot be null.", statusCode: StatusCodes.Status400BadRequest);
         }
 
-        foreach (var entry in request.Entries)
+        var templateError = ValidateQuickRewardEntries(request.Entries);
+        if (templateError != null)
         {
-            if (entry.PointTypeId == Guid.Empty || entry.Placement < 1 || entry.Placement > 10 || entry.Points < 0 || (entry.GoldAmount.HasValue && entry.GoldAmount.Value < 0))
-            {
-                return Problem(title: "Invalid template entry", detail: "Each payout row must specify a valid placement (1-10), point type, and non-negative amounts.", statusCode: StatusCodes.Status400BadRequest);
-            }
+            return Problem(title: "Invalid template entry", detail: templateError, statusCode: StatusCodes.Status400BadRequest);
         }
 
         await SettingsWriteLock.WaitAsync(cancellationToken);
@@ -1096,12 +1174,21 @@ public sealed class FishingAdminController(
     }
 
     [HttpPost("tournaments/quick")]
-    [ProducesResponseType(typeof(FishingTournamentAdminDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<FishingTournamentAdminDto>> LaunchQuickTournament([FromBody] LaunchQuickTournamentApiRequest? request)
+    [ProducesResponseType(typeof(QuickTournamentLaunchResultDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<QuickTournamentLaunchResultDto>> LaunchQuickTournament([FromBody] LaunchQuickTournamentApiRequest? request)
     {
         if (request == null)
         {
             return Problem(title: "Invalid request", detail: "Quick tournament payload is required.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        if (request.RewardOverrides != null)
+        {
+            var overrideError = ValidateQuickRewardEntries(request.RewardOverrides);
+            if (overrideError != null)
+            {
+                return Problem(title: "Invalid payout override", detail: overrideError, statusCode: StatusCodes.Status400BadRequest);
+            }
         }
 
         FishingTournamentScoreCategory? scoreOverride = null;
@@ -1120,24 +1207,43 @@ public sealed class FishingAdminController(
             duration,
             string.IsNullOrWhiteSpace(request.CustomName) ? null : request.CustomName.Trim(),
             request.RewardOverrides,
-            scoreOverride);
+            scoreOverride,
+            request.ThemeIsCategory && !string.IsNullOrWhiteSpace(request.Theme));
 
         var tournament = await fishingService.StartQuickTournamentAsync(req);
 
+        string? warning = null;
+        var frenzyActivated = false;
         var frenzyNote = string.Empty;
         if (request.PairWithFrenzy)
         {
-            var mult = double.IsFinite(request.FrenzyMultiplier) ? Math.Clamp(request.FrenzyMultiplier, 1.1, 10.0) : 1.75;
-            var targetCat = tournament.EligibleCategories?.FirstOrDefault()?.Category;
-            await frenzyService.StartFrenzyAsync(
-                $"{tournament.Name} Frenzy",
-                tournament.RunDurationMinutes > 0 ? tournament.RunDurationMinutes : duration,
-                mult,
-                targetCat,
-                string.IsNullOrWhiteSpace(targetCat) ? 0.0 : 0.45,
-                announceInChat: false,
-                linkedTournamentId: tournament.Id);
-            frenzyNote = $" Paired with {mult:0.##}x Frenzy!";
+            try
+            {
+                var mult = double.IsFinite(request.FrenzyMultiplier) ? Math.Clamp(request.FrenzyMultiplier, 1.1, 10.0) : 1.75;
+                var targetCat = tournament.EligibleCategories?.FirstOrDefault()?.Category;
+                var frenzyState = await frenzyService.StartFrenzyAsync(
+                    $"{tournament.Name} Frenzy",
+                    tournament.RunDurationMinutes > 0 ? tournament.RunDurationMinutes : duration,
+                    mult,
+                    targetCat,
+                    string.IsNullOrWhiteSpace(targetCat) ? 0.0 : 0.45,
+                    announceInChat: false,
+                    linkedTournamentId: tournament.Id);
+                frenzyActivated = frenzyState.IsActiveAt(DateTime.UtcNow);
+                if (frenzyActivated)
+                {
+                    frenzyNote = $" Paired with {mult:0.##}x Frenzy!";
+                }
+                else
+                {
+                    warning = "Tournament launched, but the paired Frenzy was skipped because the tournament had already ended.";
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Quick tournament {TournamentId} launched, but the paired Frenzy failed to start.", tournament.Id);
+                warning = "Tournament launched, but the paired Frenzy failed to start.";
+            }
         }
 
         try
@@ -1157,102 +1263,11 @@ public sealed class FishingAdminController(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Quick tournament launched, but sending chat announcement failed.");
+            warning ??= "Tournament launched, but the chat announcement failed to send.";
         }
 
         var fishTypes = await fishingService.GetAllFishTypes();
-        return Ok(MapTournamentDto(tournament, fishTypes));
-    }
-
-    [HttpPost("tournaments")]
-    [ProducesResponseType(typeof(FishingTournamentAdminDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<FishingTournamentAdminDto>> SaveTournament([FromBody] SaveFishingTournamentRequest? request)
-    {
-        if (request == null || string.IsNullOrWhiteSpace(request.Name))
-        {
-            return Problem(title: "Invalid tournament", detail: "Tournament name is required.", statusCode: StatusCodes.Status400BadRequest);
-        }
-
-        if (!Enum.IsDefined(typeof(FishingTournamentStatus), request.Status) ||
-            !Enum.IsDefined(typeof(FishingTournamentScoreCategory), request.PrimaryScoreCategory))
-        {
-            return Problem(title: "Invalid tournament", detail: "Invalid tournament status or scoring category.", statusCode: StatusCodes.Status400BadRequest);
-        }
-
-        if (request.RewardRules == null || request.RewardRules.Count == 0 || request.RewardRules.Any(r => r == null))
-        {
-            return Problem(title: "Invalid tournament", detail: "At least one reward rule is required.", statusCode: StatusCodes.Status400BadRequest);
-        }
-
-        if (request.EntryFeeAmount.HasValue && (request.EntryFeeAmount.Value < 0 || !request.EntryFeePointTypeId.HasValue))
-        {
-            return Problem(title: "Invalid entry fee", detail: "Entry fee must be non-negative and include a point type.", statusCode: StatusCodes.Status400BadRequest);
-        }
-
-        var selectedFishSet = new HashSet<Guid>(request.EligibleFishTypeIds ?? []);
-        foreach (var rule in request.RewardRules)
-        {
-            if (!Enum.IsDefined(typeof(FishingTournamentScoreCategory), rule.ScoreCategory) ||
-                !Enum.IsDefined(typeof(FishingTournamentRewardKind), rule.RewardKind))
-            {
-                return Problem(title: "Invalid reward rule", detail: "Unknown score category or reward kind.", statusCode: StatusCodes.Status400BadRequest);
-            }
-            if (rule.Placement < 1 || rule.Placement > 10 || rule.PointTypeId == Guid.Empty)
-            {
-                return Problem(title: "Invalid reward rule", detail: "Each rule requires placement 1-10 and a point type.", statusCode: StatusCodes.Status400BadRequest);
-            }
-            if (rule.ScoreCategory == (int)FishingTournamentScoreCategory.SpecificFish &&
-                (!rule.TargetFishTypeId.HasValue || (selectedFishSet.Count > 0 && !selectedFishSet.Contains(rule.TargetFishTypeId.Value))))
-            {
-                return Problem(title: "Invalid reward rule", detail: "SpecificFish rules must select an eligible target fish.", statusCode: StatusCodes.Status400BadRequest);
-            }
-            if (rule.Points < 0 || (rule.GoldAmount.HasValue && rule.GoldAmount.Value < 0) || (rule.EntryFeePercentage.HasValue && rule.EntryFeePercentage.Value < 0))
-            {
-                return Problem(title: "Invalid reward rule", detail: "Reward values cannot be negative.", statusCode: StatusCodes.Status400BadRequest);
-            }
-        }
-
-        var tournamentId = request.Id ?? Guid.NewGuid();
-        var startsAtUtc = request.StartImmediately ? DateTime.UtcNow : request.StartsAtUtc;
-        var runDurationMinutes = Math.Max(1, request.RunDurationMinutes);
-        var tournament = new FishingTournament
-        {
-            Id = tournamentId,
-            Name = request.Name.Trim(),
-            Description = (request.Description ?? string.Empty).Trim(),
-            Status = request.StartImmediately ? FishingTournamentStatus.Active : (FishingTournamentStatus)request.Status,
-            PrimaryScoreCategory = (FishingTournamentScoreCategory)request.PrimaryScoreCategory,
-            RunDurationMinutes = runDurationMinutes,
-            StartsAtUtc = startsAtUtc,
-            EndsAtUtc = startsAtUtc?.AddMinutes(runDurationMinutes),
-            Enabled = request.StartImmediately || request.Enabled,
-            EntryFeeAmount = request.EntryFeeAmount,
-            EntryFeePointTypeId = request.EntryFeeAmount.HasValue ? request.EntryFeePointTypeId : null,
-            EligibleFish = (request.EligibleFishTypeIds ?? [])
-                .Distinct()
-                .Select(fid => new FishingTournamentFishType { Id = Guid.NewGuid(), FishingTournamentId = tournamentId, FishTypeId = fid })
-                .ToList(),
-            EligibleCategories = NormalizeCategories(request.EligibleCategories)
-                .Select(cat => new FishingTournamentEligibleCategory { Id = Guid.NewGuid(), FishingTournamentId = tournamentId, Category = cat })
-                .ToList(),
-            RewardRules = request.RewardRules.Select(r => new FishingTournamentRewardRule
-            {
-                Id = r.Id == Guid.Empty ? Guid.NewGuid() : r.Id,
-                FishingTournamentId = tournamentId,
-                ScoreCategory = (FishingTournamentScoreCategory)r.ScoreCategory,
-                TargetFishTypeId = r.ScoreCategory == (int)FishingTournamentScoreCategory.SpecificFish ? r.TargetFishTypeId : null,
-                Placement = r.Placement,
-                RewardKind = (FishingTournamentRewardKind)r.RewardKind,
-                Points = r.RewardKind == (int)FishingTournamentRewardKind.Points ? r.Points : 0,
-                EntryFeePercentage = r.RewardKind == (int)FishingTournamentRewardKind.EntryFeePercentage ? r.EntryFeePercentage : null,
-                PointTypeId = r.PointTypeId,
-                GoldAmount = r.GoldAmount,
-                Enabled = r.Enabled
-            }).ToList()
-        };
-
-        var saved = await fishingService.SaveFishingTournament(tournament);
-        var fishTypes = await fishingService.GetAllFishTypes();
-        return Ok(MapTournamentDto(saved, fishTypes));
+        return Ok(new QuickTournamentLaunchResultDto(MapTournamentDto(tournament, fishTypes), frenzyActivated, warning));
     }
 
     [HttpPost("tournaments/{id:guid}/clone-start")]
@@ -1329,7 +1344,14 @@ public sealed class FishingAdminController(
         var started = await fishingService.StartFishingTournament(id);
         if (started == null)
         {
-            return Problem(title: "Not found", detail: "Tournament not found or could not be started.", statusCode: StatusCodes.Status404NotFound);
+            return Problem(title: "Not found", detail: "Tournament not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+        if (started.Status != FishingTournamentStatus.Active)
+        {
+            return Problem(
+                title: "Tournament not started",
+                detail: $"This tournament is {started.Status} and cannot be started. Reopen it first.",
+                statusCode: StatusCodes.Status409Conflict);
         }
         var fishTypes = await fishingService.GetAllFishTypes();
         return Ok(MapTournamentDto(started, fishTypes));
@@ -1445,12 +1467,14 @@ public sealed class FishingAdminController(
             case "add":
                 if (request.Amount <= 0)
                     return Problem(title: "Invalid amount", detail: "Amount to add must be greater than 0.", statusCode: StatusCodes.Status400BadRequest);
-                await fishingService.AddGoldToUser(userId, username, request.Amount);
+                if (!await fishingService.AddGoldToUser(userId, username, request.Amount))
+                    return Problem(title: "Balance limit exceeded", detail: $"Adding this amount would exceed the maximum gold balance of {int.MaxValue:N0}g.", statusCode: StatusCodes.Status400BadRequest);
                 break;
             case "remove":
                 if (request.Amount <= 0)
                     return Problem(title: "Invalid amount", detail: "Amount to remove must be greater than 0.", statusCode: StatusCodes.Status400BadRequest);
-                await fishingService.RemoveGoldFromUser(userId, request.Amount);
+                if (!await fishingService.RemoveGoldFromUser(userId, request.Amount))
+                    return Problem(title: "Insufficient gold", detail: "The player does not have enough gold to remove that amount.", statusCode: StatusCodes.Status409Conflict);
                 break;
             case "set":
                 if (request.Amount < 0)
@@ -1577,7 +1601,7 @@ public sealed class FishingAdminController(
     {
         var sanitized = SanitizeFileName(fish.Name);
         var customSoundUrl = audioResolver.FindCustomFishAudioUrl(fish.ImageFileName)
-            ?? (string.IsNullOrWhiteSpace(sanitized) ? null : audioResolver.FindCustomFishAudioUrl(sanitized));
+            ?? (string.IsNullOrWhiteSpace(sanitized) ? null : audioResolver.FindCustomFishAudioUrlByStem(sanitized));
         var soundKey = GetFishSoundKey(fish);
         double? customVolDb = null;
         if (overlayDisplay.CustomFishSoundVolumesDb.TryGetValue(soundKey, out var v1))
@@ -1634,16 +1658,7 @@ public sealed class FishingAdminController(
     {
         var explicitIds = (t.EligibleFish ?? []).Select(f => f.FishTypeId).Distinct().ToList();
         var categories = (t.EligibleCategories ?? []).Select(c => c.Category).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var catSet = new HashSet<string>(categories, StringComparer.OrdinalIgnoreCase);
-
-        var unionIds = new HashSet<Guid>(explicitIds);
-        foreach (var fish in allFish)
-        {
-            if ((fish.Categories ?? []).Any(c => catSet.Contains(c.Category)))
-            {
-                unionIds.Add(fish.Id);
-            }
-        }
+        var unionIds = ComputeEligibleFishIds(explicitIds, categories, allFish);
 
         return new FishingTournamentAdminDto(
             t.Id,
@@ -1749,13 +1764,99 @@ public sealed class FishingAdminController(
         if (!volumeDb.HasValue || !double.IsFinite(volumeDb.Value)) return;
         var soundKey = GetFishSoundKey(fish);
         if (string.IsNullOrWhiteSpace(soundKey)) return;
-        var overlayDisplay = await overlayDisplaySettingsService.GetAsync();
-        overlayDisplay.CustomFishSoundVolumesDb[soundKey] = Math.Clamp(volumeDb.Value, -100.0, 0.0);
-        await overlayDisplaySettingsService.SaveAsync(overlayDisplay);
+        await SettingsWriteLock.WaitAsync();
+        try
+        {
+            var overlayDisplay = await overlayDisplaySettingsService.GetAsync();
+            overlayDisplay.CustomFishSoundVolumesDb[soundKey] = Math.Clamp(volumeDb.Value, -100.0, 0.0);
+            await overlayDisplaySettingsService.SaveAsync(overlayDisplay);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Saving custom sound volume for fish {FishId} failed.", fish.Id);
+        }
+        finally
+        {
+            SettingsWriteLock.Release();
+        }
         audioResolver.InvalidateCache();
     }
 
-    private async Task QueueOverlayCatchAsync(FishingSettings settings, ResolvedFishingAudioUrls audio, object catchFields)
+    private ObjectResult PreviewNotQueued() => Problem(
+        title: "Preview not sent",
+        detail: "The preview was not queued: no fishing overlay is connected, or the overlay messenger is paused or full.",
+        statusCode: StatusCodes.Status409Conflict);
+
+    internal static HashSet<Guid> ComputeEligibleFishIds(IEnumerable<Guid>? explicitIds, IEnumerable<string>? categories, List<FishType> allFish)
+    {
+        var ids = new HashSet<Guid>(explicitIds ?? []);
+        var catSet = new HashSet<string>(
+            (categories ?? []).Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()),
+            StringComparer.OrdinalIgnoreCase);
+        if (ids.Count == 0 && catSet.Count == 0)
+        {
+            return allFish.Where(f => f.Enabled).Select(f => f.Id).ToHashSet();
+        }
+
+        foreach (var fish in allFish)
+        {
+            if ((fish.Categories ?? []).Any(c => c.Category != null && catSet.Contains(c.Category.Trim())))
+            {
+                ids.Add(fish.Id);
+            }
+        }
+        return ids;
+    }
+
+    internal static string? ValidateQuickRewardEntries(List<QuickTournamentRewardEntry> entries)
+    {
+        if (entries.Any(e => e == null))
+            return "Payout rows cannot be null.";
+        if (entries.Any(e => e.PointTypeId == Guid.Empty || e.Placement < 1 || e.Placement > 10 || e.Points < 0 || (e.GoldAmount.HasValue && e.GoldAmount.Value < 0)))
+            return "Each payout row must specify a valid placement (1-10), point type, and non-negative amounts.";
+        var duplicate = entries.GroupBy(e => (e.Placement, e.PointTypeId)).FirstOrDefault(g => g.Count() > 1);
+        if (duplicate != null)
+            return $"Placement #{duplicate.Key.Placement} has more than one row for the same point type. Combine them into one row.";
+        return null;
+    }
+
+    private async Task<HashSet<string>> GetOtherFishMediaKeysAsync(Guid fishId)
+    {
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var other in await fishingService.GetAllFishTypes())
+        {
+            if (other.Id == fishId) continue;
+            var key = GetFishSoundKey(other);
+            if (!string.IsNullOrWhiteSpace(key)) keys.Add(key);
+            var nameKey = SanitizeFileName(other.Name);
+            if (!string.IsNullOrWhiteSpace(nameKey)) keys.Add(nameKey);
+        }
+        return keys;
+    }
+
+    private static string BuildUniqueMediaKey(FishType fish, HashSet<string> otherFishKeys)
+    {
+        var baseKey = SanitizeFileName(fish.Name);
+        if (string.IsNullOrWhiteSpace(baseKey))
+        {
+            return fish.Id.ToString("N");
+        }
+        return otherFishKeys.Contains(baseKey) ? $"{baseKey}_{fish.Id.ToString("N")[..8]}" : baseKey;
+    }
+
+    private void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not remove staging directory {Path}.", path);
+        }
+    }
+
+    private async Task<bool> QueueOverlayCatchAsync(FishingSettings settings, ResolvedFishingAudioUrls audio, object catchFields)
     {
         var dict = JsonSerializer.Deserialize<Dictionary<string, object?>>(JsonSerializer.Serialize(catchFields)) ?? [];
         dict["enableCastAnimation"] = settings.EnableCastAnimation;
@@ -1772,7 +1873,7 @@ public sealed class FishingAdminController(
         dict["accidentSoundVolume"] = audio.AccidentSoundVolume ?? audio.SoundVolume;
         dict["duration"] = settings.DisplayDurationMs;
 
-        await webSocketMessenger.AddToQueue(WsTopics.Fishing, JsonSerializer.Serialize(new { fishing = dict }));
+        return await webSocketMessenger.TryAddToQueue(WsTopics.Fishing, JsonSerializer.Serialize(new { fishing = dict }));
     }
 
     private string GetFishesDirectory() => Path.Combine(webHostEnvironment.WebRootPath, "fishes");
@@ -1785,12 +1886,15 @@ public sealed class FishingAdminController(
     private static void DeleteExistingSoundFiles(string fishesPath, string soundKey)
     {
         if (string.IsNullOrWhiteSpace(soundKey) || !Directory.Exists(fishesPath)) return;
-        foreach (var ext in AllowedSoundExtensions)
+        // Must match the resolver's lookup variants, or a sound it finds would survive deletion.
+        var stems = FishingAudioResolver.GetCandidateStems(soundKey);
+        foreach (var filePath in Directory.EnumerateFiles(fishesPath))
         {
-            var path = Path.Combine(fishesPath, $"{soundKey}{ext}");
-            if (System.IO.File.Exists(path))
+            var ext = Path.GetExtension(filePath);
+            if (AllowedSoundExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase) &&
+                stems.Contains(Path.GetFileNameWithoutExtension(filePath)))
             {
-                System.IO.File.Delete(path);
+                System.IO.File.Delete(filePath);
             }
         }
     }

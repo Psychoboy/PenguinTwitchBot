@@ -114,8 +114,14 @@ export interface QuickTournamentRewardEntryDto {
   goldAmount?: number | null;
 }
 
+export interface QuickTournamentLaunchResultDto {
+  tournament: FishingTournamentAdminDto;
+  frenzyActivated: boolean;
+  warning?: string | null;
+}
+
 export interface FishingSettingsDto {
-  id?: number;
+  id?: string;
   enabled: boolean;
   onlineOnly: boolean;
   boostMode: boolean;
@@ -566,29 +572,9 @@ export const launchQuickTournament = (payload: {
   pairWithFrenzy: boolean;
   frenzyMultiplier: number;
   rewardOverrides?: QuickTournamentRewardEntryDto[] | null;
+  themeIsCategory?: boolean;
 }) =>
-  apiFetch<FishingTournamentAdminDto>('/api/v1/admin/fishing/tournaments/quick', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-
-export const saveFishingTournament = (payload: {
-  id?: string | null;
-  name: string;
-  description: string;
-  status: number;
-  primaryScoreCategory: number;
-  runDurationMinutes: number;
-  startsAtUtc?: string | null;
-  startImmediately: boolean;
-  enabled: boolean;
-  entryFeeAmount?: number | null;
-  entryFeePointTypeId?: string | null;
-  eligibleFishTypeIds: string[];
-  eligibleCategories: string[];
-  rewardRules: FishingTournamentRewardRuleDto[];
-}) =>
-  apiFetch<FishingTournamentAdminDto>('/api/v1/admin/fishing/tournaments', {
+  apiFetch<QuickTournamentLaunchResultDto>('/api/v1/admin/fishing/tournaments/quick', {
     method: 'POST',
     body: JSON.stringify(payload),
   });

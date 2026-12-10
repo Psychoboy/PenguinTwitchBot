@@ -62,7 +62,11 @@ export function FishingSimulatorTab({ shopItems }: FishingSimulatorTabProps) {
         ? Math.min(10000, Math.max(1, Math.round(iterations)))
         : Math.min(10000, Math.max(1, Number.parseInt(String(iterations), 10) || 100));
     simSeqRef.current += 1;
-    simMutation.mutate({ count, items: [...selectedItemIds], seq: simSeqRef.current });
+    setResult(null);
+    // MultiSelect keeps values whose option was removed (item disabled after selection).
+    const enabledIds = new Set(enabledItems.map((i) => i.id));
+    const items = selectedItemIds.filter((id) => enabledIds.has(id));
+    simMutation.mutate({ count, items, seq: simSeqRef.current });
   };
 
   return (
@@ -115,7 +119,7 @@ export function FishingSimulatorTab({ shopItems }: FishingSimulatorTabProps) {
               Completed <b>{result.totalIterations.toLocaleString()}</b> casts: <b>{result.successfulCatches.toLocaleString()}</b> successful catches, <b>{result.failedAttempts.toLocaleString()}</b> failed attempts.
             </Alert>
             <Alert color="ptbInfo" py="xs">
-              Line snaps: <b>{result.lineSnapCount}</b> ({(result.appliedLineSnapChance * 100).toFixed(2)}%) · Rod snaps: <b>{result.rodSnapCount}</b> ({(result.appliedRodSnapChance * 100).toFixed(2)}%) · Snap rate: <b>{result.snapFailureRatePercent.toFixed(2)}%</b>
+              Line snaps: <b>{result.lineSnapCount}</b> ({(result.appliedLineSnapChance * 100).toFixed(2)}%) · Rod snaps: <b>{result.rodSnapCount}</b> ({(result.appliedRodSnapChance * 100).toFixed(2)}%) · Cast failure rate (all accidents): <b>{result.snapFailureRatePercent.toFixed(2)}%</b>
             </Alert>
           </SimpleGrid>
 
@@ -238,7 +242,7 @@ export function FishingSimulatorTab({ shopItems }: FishingSimulatorTabProps) {
                       <Text fw={700} size="sm" c="ptbSuccess">{Math.round(result.netGoldAfterSnapCosts).toLocaleString()}g</Text>
                     </Paper>
                     <Paper withBorder p="xs" radius="sm" ta="center">
-                      <Text size="xs" c="dimmed">Avg Gold / Catch</Text>
+                      <Text size="xs" c="dimmed">Gross Gold / Cast</Text>
                       <Text fw={700} size="sm">{result.averageGold.toFixed(1)}g</Text>
                     </Paper>
                     <Paper withBorder p="xs" radius="sm" ta="center">

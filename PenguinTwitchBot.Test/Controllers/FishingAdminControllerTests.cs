@@ -55,6 +55,8 @@ public sealed class FishingAdminControllerTests
         pointsSystem.GetPointTypes().Returns(new List<PointType>());
         overlaySecurity.GetOverlayKeyAsync().Returns("fishing-key");
         frenzyService.GetActiveFrenzy().Returns((FishingFrenzyState?)null);
+        audioResolver.ResolveForCatch(Arg.Any<FishingSettings?>(), Arg.Any<FishRarity>(), Arg.Any<string?>())
+            .Returns(new ResolvedFishingAudioUrls(true, 0.8, "/cast.mp3", "/bite.mp3", "/catch.mp3", "/accident.mp3", "/frenzy.mp3"));
 
         var controller = new FishingAdminController(
             fishingService,
@@ -167,39 +169,133 @@ public sealed class FishingAdminControllerTests
         Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsType<ObjectResult>(badAmount.Result).StatusCode);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task SaveTournament_SetsEndTimeFromStartAndDuration(bool startImmediately)
+    [Fact]
+    public async Task StartTournament_ReturnsConflictForSettledTournament()
     {
         var (controller, fishingService, _, _) = CreateController();
-        fishingService.SaveFishingTournament(Arg.Any<FishingTournament>())
-            .Returns(call => call.Arg<FishingTournament>());
-        var scheduledStart = new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc);
-        var rule = new FishingTournamentAdminRewardRuleDto(
-            Guid.NewGuid(), (int)FishingTournamentScoreCategory.Largest, null, 1,
-            (int)FishingTournamentRewardKind.Points, 100, null, Guid.NewGuid(), null, true);
-        var request = new SaveFishingTournamentRequest(
-            null, "Tournament", "", (int)FishingTournamentStatus.Scheduled,
-            (int)FishingTournamentScoreCategory.Largest, 15, scheduledStart, startImmediately,
-            false, null, null, [], [], [rule]);
-        var before = DateTime.UtcNow;
+        var id = Guid.NewGuid();
+        fishingService.StartFishingTournament(id).Returns(new FishingTournament { Id = id, Status = FishingTournamentStatus.Completed });
 
-        var response = await controller.SaveTournament(request);
+        var response = await controller.StartTournament(id);
 
-        var saved = Assert.IsType<FishingTournamentAdminDto>(Assert.IsType<OkObjectResult>(response.Result).Value);
-        Assert.NotNull(saved.StartsAtUtc);
-        Assert.Equal(saved.StartsAtUtc.Value.AddMinutes(15), saved.EndsAtUtc);
-        if (startImmediately)
-        {
-            Assert.Equal((int)FishingTournamentStatus.Active, saved.Status);
-            Assert.True(saved.Enabled);
-            Assert.InRange(saved.StartsAtUtc.Value, before, DateTime.UtcNow);
-        }
-        else
-        {
-            Assert.Equal(scheduledStart, saved.StartsAtUtc);
-            Assert.False(saved.Enabled);
-        }
+        Assert.Equal(StatusCodes.Status409Conflict, Assert.IsType<ObjectResult>(response.Result).StatusCode);
+    }
+
+    [Fact]
+    public async Task ManagePlayerGold_RejectsOverflowAndInsufficientDebit()
+    {
+        var (controller, fishingService, _, _) = CreateController();
+        fishingService.AddGoldToUser("u1", "user1", 1).Returns(false);
+        fishingService.RemoveGoldFromUser("u1", 10).Returns(false);
+
+        var add = await controller.ManagePlayerGold(new ManagePlayerGoldRequest("u1", "user1", "add", 1));
+        Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsType<ObjectResult>(add.Result).StatusCode);
+
+        var remove = await controller.ManagePlayerGold(new ManagePlayerGoldRequest("u1", "user1", "remove", 10));
+        Assert.Equal(StatusCodes.Status409Conflict, Assert.IsType<ObjectResult>(remove.Result).StatusCode);
+    }
+
+    [Fact]
+    public async Task SaveCatchRewards_RejectsReversedRarityBounds()
+    {
+        var (controller, fishingService, _, _) = CreateController();
+        var rule = new FishingCatchRewardRule { PointTypeId = Guid.NewGuid(), MinRarity = FishRarity.Rare, MaxRarity = FishRarity.Common };
+
+        var response = await controller.SaveCatchRewards(new SaveCatchRewardsRequest([rule]), CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsType<ObjectResult>(response.Result).StatusCode);
+        await fishingService.DidNotReceive().UpdateSettings(Arg.Any<FishingSettings>());
+    }
+
+    [Fact]
+    public async Task QuickTemplateAndLaunch_RejectDuplicatePlacementPointTypeRows()
+    {
+        var (controller, fishingService, _, _) = CreateController();
+        var pointType = Guid.NewGuid();
+        List<QuickTournamentRewardEntry> rows =
+        [
+            new() { Placement = 1, PointTypeId = pointType, Points = 100 },
+            new() { Placement = 1, PointTypeId = pointType, Points = 200 },
+        ];
+
+        var save = await controller.SaveQuickTournamentTemplate(new SaveQuickTournamentTemplateRequest(rows), CancellationToken.None);
+        Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsType<ObjectResult>(save.Result).StatusCode);
+
+        var launch = await controller.LaunchQuickTournament(new LaunchQuickTournamentApiRequest(RewardOverrides: rows));
+        Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsType<ObjectResult>(launch.Result).StatusCode);
+        await fishingService.DidNotReceive().StartQuickTournamentAsync(Arg.Any<QuickTournamentRequest>());
+
+        Assert.Null(FishingAdminController.ValidateQuickRewardEntries(
+        [
+            new() { Placement = 1, PointTypeId = pointType, Points = 100 },
+            new() { Placement = 1, PointTypeId = Guid.NewGuid(), Points = 100 },
+        ]));
+    }
+
+    [Fact]
+    public async Task LaunchQuickTournament_ReportsLaunchedTournamentWhenFrenzyFails()
+    {
+        var (controller, fishingService, _, frenzyService) = CreateController();
+        var tournament = new FishingTournament { Id = Guid.NewGuid(), Name = "Blitz", Status = FishingTournamentStatus.Active, RunDurationMinutes = 10 };
+        fishingService.StartQuickTournamentAsync(Arg.Any<QuickTournamentRequest>()).Returns(tournament);
+        frenzyService.StartFrenzyAsync(
+                Arg.Any<string>(), Arg.Any<int>(), Arg.Any<double>(), Arg.Any<string?>(), Arg.Any<double>(),
+                Arg.Any<bool>(), Arg.Any<Guid?>())
+            .Returns<FishingFrenzyState>(_ => throw new InvalidOperationException("boom"));
+
+        var response = await controller.LaunchQuickTournament(new LaunchQuickTournamentApiRequest(PairWithFrenzy: true));
+
+        var result = Assert.IsType<QuickTournamentLaunchResultDto>(Assert.IsType<OkObjectResult>(response.Result).Value);
+        Assert.Equal(tournament.Id, result.Tournament.Id);
+        Assert.False(result.FrenzyActivated);
+        Assert.NotNull(result.Warning);
+    }
+
+    [Fact]
+    public async Task LaunchQuickTournament_PassesExplicitCategoryMode()
+    {
+        var (controller, fishingService, _, _) = CreateController();
+        fishingService.StartQuickTournamentAsync(Arg.Any<QuickTournamentRequest>())
+            .Returns(new FishingTournament { Id = Guid.NewGuid(), Name = "All Blitz", Status = FishingTournamentStatus.Active });
+
+        await controller.LaunchQuickTournament(new LaunchQuickTournamentApiRequest(Theme: "All", PairWithFrenzy: false, ThemeIsCategory: true));
+
+        await fishingService.Received(1).StartQuickTournamentAsync(Arg.Is<QuickTournamentRequest>(r => r.Theme == "All" && r.ThemeIsCategory));
+    }
+
+    [Fact]
+    public async Task UpdateShopItem_PreservesIsConsumable()
+    {
+        var (controller, _, shopService, _) = CreateController();
+        var id = Guid.NewGuid();
+        shopService.GetShopItemById(id).Returns(new FishingShopItem { Id = id, Name = "Worms", IsConsumable = true, MaxUses = 5 });
+
+        await controller.UpdateShopItem(id, new SaveShopItemRequest(
+            "Worms", "", 3, (int)FishingBoostType.GeneralRarityBoost, 0.05, null, null, null, null, null, null,
+            null, 5, false, null, null, false, true));
+
+        await shopService.Received(1).UpdateShopItem(Arg.Is<FishingShopItem>(i => i.IsConsumable));
+    }
+
+    [Fact]
+    public async Task TestCatchOnOverlay_ReturnsConflictWhenPreviewNotQueued()
+    {
+        var (controller, _, _, _) = CreateController();
+        var response = await controller.TestCatchOnOverlay(new TestCatchRequest("Fish", (int)FishRarity.Common, 1, 1, null, null));
+
+        Assert.Equal(StatusCodes.Status409Conflict, Assert.IsType<ObjectResult>(response).StatusCode);
+    }
+
+    [Fact]
+    public void ComputeEligibleFishIds_NoFiltersMeansAllEnabledFish()
+    {
+        List<FishType> fish =
+        [
+            new() { Id = Guid.NewGuid(), Enabled = true, Categories = [] },
+            new() { Id = Guid.NewGuid(), Enabled = true, Categories = [] },
+            new() { Id = Guid.NewGuid(), Enabled = false, Categories = [] },
+        ];
+
+        Assert.Equal(2, FishingAdminController.ComputeEligibleFishIds([], [], fish).Count);
     }
 }

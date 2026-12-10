@@ -3,11 +3,8 @@ import {
   ActionIcon,
   Badge,
   Button,
-  Checkbox,
-  Divider,
   Group,
   Modal,
-  MultiSelect,
   NumberInput,
   Paper,
   Select,
@@ -16,7 +13,6 @@ import {
   Switch,
   Table,
   Text,
-  Textarea,
   TextInput,
   Tooltip,
 } from '@mantine/core';
@@ -24,7 +20,6 @@ import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
 import {
   Copy,
-  Edit,
   ExternalLink,
   Play,
   Plus,
@@ -36,7 +31,7 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   cleanOrphanedTournamentCategories,
   cloneAndStartTournament,
@@ -47,13 +42,11 @@ import {
   getTournamentStatusLabel,
   launchQuickTournament,
   reopenFishingTournament,
-  saveFishingTournament,
   saveQuickTournamentTemplate,
   startFishingTournament,
   TOURNAMENT_SCORE_CATEGORY_OPTIONS,
   type FishingOptionDto,
   type FishingTournamentAdminDto,
-  type FishingTournamentRewardRuleDto,
   type FishTypeAdminDto,
   type QuickTournamentRewardEntryDto,
 } from '../../../api/fishingAdminApi';
@@ -66,7 +59,18 @@ interface FishingTournamentsTabProps {
   onRefresh: () => void;
 }
 
-const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
+const CATEGORY_THEME_PREFIX = 'cat:';
+
+export function findDuplicatePayoutRows(rows: QuickTournamentRewardEntryDto[]): Set<number> {
+  const seen = new Set<string>();
+  const dupes = new Set<number>();
+  rows.forEach((r, i) => {
+    const key = `${r.placement}|${r.pointTypeId}`;
+    if (seen.has(key)) dupes.add(i);
+    else seen.add(key);
+  });
+  return dupes;
+}
 
 export function FishingTournamentsTab({
   tournaments,
@@ -82,33 +86,22 @@ export function FishingTournamentsTab({
   const [pairWithFrenzy, setPairWithFrenzy] = useState(true);
   const [frenzyMultiplier, setFrenzyMultiplier] = useState<number | string>(1.75);
   const [customName, setCustomName] = useState('');
-  const [payoutTemplate, setPayoutTemplate] =
+  const [payoutTemplate, setPayoutTemplateState] =
     useState<QuickTournamentRewardEntryDto[]>(quickTournamentRewards);
+  const templateRevRef = useRef(0);
+  const updatePayoutTemplate = (
+    updater: (prev: QuickTournamentRewardEntryDto[]) => QuickTournamentRewardEntryDto[],
+  ) => {
+    templateRevRef.current += 1;
+    setPayoutTemplateState(updater);
+  };
+  const duplicateTemplateRows = useMemo(() => findDuplicatePayoutRows(payoutTemplate), [payoutTemplate]);
 
   // Confirm modal state
   const [confirmAction, setConfirmAction] = useState<{
     kind: 'duplicate' | 'end' | 'reopen' | 'delete';
     tournament: FishingTournamentAdminDto;
   } | null>(null);
-
-  // Legacy manual editor state
-  const [legacyOpen, setLegacyOpen] = useState<string | null>(null);
-  const [editId, setEditId] = useState<string | null>(null);
-  const [edName, setEdName] = useState('');
-  const [edDesc, setEdDesc] = useState('');
-  const [edStatus, setEdStatus] = useState<number>(0);
-  const [edScoreCat, setEdScoreCat] = useState<number>(1);
-  const [edDuration, setEdDuration] = useState<number>(60);
-  const [edStartsAtUtc, setEdStartsAtUtc] = useState<string | null>(null);
-  const [edStartImmediately, setEdStartImmediately] = useState(false);
-  const [edEnabled, setEdEnabled] = useState(true);
-  const [edEntryFee, setEdEntryFee] = useState<number | string>('');
-  const [edEntryFeePointTypeId, setEdEntryFeePointTypeId] = useState<string | null>(
-    pointTypes[0]?.id ?? null,
-  );
-  const [edCategories, setEdCategories] = useState<string[]>([]);
-  const [edFishIds, setEdFishIds] = useState<string[]>([]);
-  const [edRules, setEdRules] = useState<FishingTournamentRewardRuleDto[]>([]);
 
   const enabledCategories = useMemo(() => {
     const set = new Set<string>();
@@ -121,88 +114,13 @@ export function FishingTournamentsTab({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [fishTypes]);
 
-  const allCategories = useMemo(() => {
-    const set = new Set<string>();
-    for (const f of fishTypes) {
-      for (const c of f.categories) {
-        if (c.trim()) set.add(c.trim());
-      }
-    }
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [fishTypes]);
-
   const defaultPointTypeId = pointTypes[0]?.id ?? '';
-
-  const beginNewLegacy = () => {
-    setEditId(null);
-    setEdName('');
-    setEdDesc('');
-    setEdStatus(0);
-    setEdScoreCat(1);
-    setEdDuration(60);
-    setEdStartsAtUtc(null);
-    setEdStartImmediately(false);
-    setEdEnabled(true);
-    setEdEntryFee('');
-    setEdEntryFeePointTypeId(defaultPointTypeId || null);
-    setEdCategories([]);
-    setEdFishIds([]);
-    setEdRules([
-      {
-        id: EMPTY_GUID,
-        scoreCategory: 1,
-        targetFishTypeId: null,
-        placement: 1,
-        rewardKind: 0,
-        points: 1000,
-        entryFeePercentage: null,
-        pointTypeId: defaultPointTypeId,
-        goldAmount: null,
-        enabled: true,
-      },
-    ]);
-    setLegacyOpen('legacy');
-  };
-
-  const beginEditLegacy = (t: FishingTournamentAdminDto) => {
-    setEditId(t.id);
-    setEdName(t.name);
-    setEdDesc(t.description);
-    setEdStatus(t.status);
-    setEdScoreCat(t.primaryScoreCategory);
-    setEdDuration(t.runDurationMinutes || 60);
-    setEdStartsAtUtc(t.startsAtUtc ?? null);
-    setEdStartImmediately(false);
-    setEdEnabled(t.enabled);
-    setEdEntryFee(t.entryFeeAmount ?? '');
-    setEdEntryFeePointTypeId(t.entryFeePointTypeId ?? defaultPointTypeId ?? null);
-    setEdCategories([...t.eligibleCategories]);
-    setEdFishIds([...t.eligibleFishTypeIds]);
-    setEdRules(
-      t.rewardRules.length > 0
-        ? t.rewardRules.map((r) => ({ ...r }))
-        : [
-            {
-              id: EMPTY_GUID,
-              scoreCategory: 1,
-              targetFishTypeId: null,
-              placement: 1,
-              rewardKind: 0,
-              points: 1000,
-              entryFeePercentage: null,
-              pointTypeId: defaultPointTypeId,
-              goldAmount: null,
-              enabled: true,
-            },
-          ],
-    );
-    setLegacyOpen('legacy');
-  };
 
   const quickLaunchMutation = useMutation({
     mutationFn: () =>
       launchQuickTournament({
-        theme,
+        theme: theme.startsWith(CATEGORY_THEME_PREFIX) ? theme.slice(CATEGORY_THEME_PREFIX.length) : theme,
+        themeIsCategory: theme.startsWith(CATEGORY_THEME_PREFIX),
         durationMinutes,
         customName: customName.trim() || null,
         scoreCategoryOverride: scoreOverride ? Number.parseInt(scoreOverride, 10) : null,
@@ -211,13 +129,15 @@ export function FishingTournamentsTab({
           typeof frenzyMultiplier === 'number'
             ? frenzyMultiplier
             : Number.parseFloat(String(frenzyMultiplier)) || 1.75,
-        rewardOverrides: payoutTemplate.length > 0 ? payoutTemplate : null,
+        // An empty list means no payouts; null would fall back to the saved template.
+        rewardOverrides: payoutTemplate,
       }),
-    onSuccess: (started) => {
-      notifications.show({
-        color: 'ptbSuccess',
-        message: `Launched tournament '${started.name}'!`,
-      });
+    onSuccess: (result) => {
+      notifications.show(
+        result.warning
+          ? { color: 'ptbWarning', message: `Launched '${result.tournament.name}'. ${result.warning}` }
+          : { color: 'ptbSuccess', message: `Launched tournament '${result.tournament.name}'!` },
+      );
       setCustomName('');
       onRefresh();
     },
@@ -229,9 +149,10 @@ export function FishingTournamentsTab({
   });
 
   const saveTemplateMutation = useMutation({
-    mutationFn: () => saveQuickTournamentTemplate(payoutTemplate),
-    onSuccess: (saved) => {
-      setPayoutTemplate(saved);
+    mutationFn: (vars: { rows: QuickTournamentRewardEntryDto[]; rev: number }) =>
+      saveQuickTournamentTemplate(vars.rows),
+    onSuccess: (saved, vars) => {
+      if (templateRevRef.current === vars.rev) setPayoutTemplateState(saved);
       notifications.show({ color: 'ptbSuccess', message: 'Saved default payout template.' });
       onRefresh();
     },
@@ -294,43 +215,6 @@ export function FishingTournamentsTab({
       }),
   });
 
-  const saveLegacyMutation = useMutation({
-    mutationFn: () => {
-      const feeNum =
-        edEntryFee === ''
-          ? null
-          : typeof edEntryFee === 'number'
-            ? edEntryFee
-            : Number.parseInt(String(edEntryFee), 10);
-      return saveFishingTournament({
-        id: editId,
-        name: edName.trim(),
-        description: edDesc.trim(),
-        status: edStatus,
-        primaryScoreCategory: edScoreCat,
-        runDurationMinutes: edDuration,
-        startsAtUtc: edStartsAtUtc,
-        startImmediately: edStartImmediately,
-        enabled: edEnabled,
-        entryFeeAmount: feeNum != null && Number.isFinite(feeNum) ? feeNum : null,
-        entryFeePointTypeId: feeNum != null ? edEntryFeePointTypeId : null,
-        eligibleFishTypeIds: edFishIds,
-        eligibleCategories: edCategories,
-        rewardRules: edRules,
-      });
-    },
-    onSuccess: (saved) => {
-      notifications.show({ color: 'ptbSuccess', message: `Saved tournament '${saved.name}'.` });
-      setEditId(saved.id);
-      onRefresh();
-    },
-    onError: (err) =>
-      notifications.show({
-        color: 'ptbError',
-        message: err instanceof Error ? err.message : 'Failed to save tournament.',
-      }),
-  });
-
   const quickLabel =
     durationMinutes <= 15 ? 'Blitz' : durationMinutes <= 45 ? 'Derby' : 'Tournament';
 
@@ -362,7 +246,7 @@ export function FishingTournamentsTab({
                 size="xs"
                 leftSection={<Zap size={13} />}
                 loading={quickLaunchMutation.isPending}
-                disabled={quickLaunchMutation.isPending}
+                disabled={quickLaunchMutation.isPending || duplicateTemplateRows.size > 0}
                 onClick={() => quickLaunchMutation.mutate()}
               >
                 Launch {durationMinutes}m {quickLabel}
@@ -378,7 +262,7 @@ export function FishingTournamentsTab({
               data={[
                 { value: 'Random', label: 'Random Category' },
                 { value: 'AllFish', label: 'All Fish' },
-                ...enabledCategories.map((c) => ({ value: c, label: c })),
+                ...enabledCategories.map((c) => ({ value: `${CATEGORY_THEME_PREFIX}${c}`, label: c })),
               ]}
               value={theme}
               onChange={(v) => v && setTheme(v)}
@@ -467,9 +351,10 @@ export function FishingTournamentsTab({
                         allowDeselect={false}
                         data={['1', '2', '3', '4', '5'].map((p) => ({ value: p, label: `#${p}` }))}
                         value={String(row.placement)}
+                        error={duplicateTemplateRows.has(idx) ? 'Duplicate' : undefined}
                         onChange={(v) =>
                           v &&
-                          setPayoutTemplate((prev) =>
+                          updatePayoutTemplate((prev) =>
                             prev.map((r, i) =>
                               i === idx ? { ...r, placement: Number.parseInt(v, 10) } : r,
                             ),
@@ -485,7 +370,7 @@ export function FishingTournamentsTab({
                         value={row.pointTypeId || null}
                         onChange={(v) =>
                           v &&
-                          setPayoutTemplate((prev) =>
+                          updatePayoutTemplate((prev) =>
                             prev.map((r, i) => (i === idx ? { ...r, pointTypeId: v } : r)),
                           )
                         }
@@ -499,7 +384,7 @@ export function FishingTournamentsTab({
                         value={row.points}
                         onChange={(v) =>
                           typeof v === 'number' &&
-                          setPayoutTemplate((prev) =>
+                          updatePayoutTemplate((prev) =>
                             prev.map((r, i) => (i === idx ? { ...r, points: v } : r)),
                           )
                         }
@@ -513,7 +398,7 @@ export function FishingTournamentsTab({
                         allowDecimal={false}
                         value={row.goldAmount ?? ''}
                         onChange={(v) =>
-                          setPayoutTemplate((prev) =>
+                          updatePayoutTemplate((prev) =>
                             prev.map((r, i) =>
                               i === idx ? { ...r, goldAmount: typeof v === 'number' ? v : null } : r,
                             ),
@@ -527,13 +412,25 @@ export function FishingTournamentsTab({
                         color="ptbError"
                         aria-label="Remove payout row"
                         onClick={() =>
-                          setPayoutTemplate((prev) => prev.filter((_, i) => i !== idx))
+                          updatePayoutTemplate((prev) => prev.filter((_, i) => i !== idx))
                         }
                       >
                         <Trash2 size={14} />
                       </ActionIcon>
                     </Group>
                   ))}
+                  {duplicateTemplateRows.size > 0 && (
+                    <Text size="xs" c="red">
+                      Some placements have more than one row for the same point type. Combine them into one row
+                      before saving or launching.
+                    </Text>
+                  )}
+                  {payoutTemplate.length === 0 && (
+                    <Text size="xs" c="dimmed">
+                      No payout rows: a launch now awards no points. Add rows (or reload the page to restore the
+                      saved template) to pay winners.
+                    </Text>
+                  )}
                   <Group gap="xs">
                     <Button
                       size="compact-xs"
@@ -541,7 +438,7 @@ export function FishingTournamentsTab({
                       leftSection={<Plus size={12} />}
                       disabled={pointTypes.length === 0}
                       onClick={() =>
-                        setPayoutTemplate((prev) => [
+                        updatePayoutTemplate((prev) => [
                           ...prev,
                           {
                             placement: Math.min(5, prev.length + 1),
@@ -558,8 +455,10 @@ export function FishingTournamentsTab({
                       size="compact-xs"
                       leftSection={<Save size={12} />}
                       loading={saveTemplateMutation.isPending}
-                      disabled={saveTemplateMutation.isPending}
-                      onClick={() => saveTemplateMutation.mutate()}
+                      disabled={saveTemplateMutation.isPending || duplicateTemplateRows.size > 0}
+                      onClick={() =>
+                        saveTemplateMutation.mutate({ rows: payoutTemplate, rev: templateRevRef.current })
+                      }
                     >
                       Save Default Template
                     </Button>
@@ -610,7 +509,7 @@ export function FishingTournamentsTab({
                   <Table.Tr>
                     <Table.Td colSpan={7}>
                       <Text size="sm" c="dimmed" ta="center" py="md">
-                        No fishing tournaments yet. Launch a Quick Blitz above or create one below.
+                        No fishing tournaments yet. Launch a Quick Blitz above.
                       </Text>
                     </Table.Td>
                   </Table.Tr>
@@ -654,11 +553,6 @@ export function FishingTournamentsTab({
                       </Table.Td>
                       <Table.Td ta="right">
                         <Group gap={4} justify="flex-end" wrap="nowrap">
-                          <Tooltip label="Edit in Legacy Editor">
-                            <ActionIcon size="sm" variant="subtle" onClick={() => beginEditLegacy(t)}>
-                              <Edit size={13} />
-                            </ActionIcon>
-                          </Tooltip>
                           <Tooltip label="Clone & Launch 10m Quick Blitz">
                             <ActionIcon
                               size="sm"
@@ -740,324 +634,6 @@ export function FishingTournamentsTab({
           </Table.ScrollContainer>
         </Stack>
       </Paper>
-
-      {/* Legacy Manual Tournament Editor */}
-      <Accordion variant="separated" value={legacyOpen} onChange={setLegacyOpen}>
-        <Accordion.Item value="legacy">
-          <Accordion.Control>
-            <Group justify="space-between" pr="sm">
-              <Text size="sm" fw={600}>
-                Legacy Manual Tournament Editor {editId ? `(Editing: ${edName})` : '(Deprecated)'}
-              </Text>
-              <Button
-                size="compact-xs"
-                variant="light"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  beginNewLegacy();
-                }}
-              >
-                New Legacy Draft
-              </Button>
-            </Group>
-          </Accordion.Control>
-          <Accordion.Panel>
-            <Stack gap="sm">
-              <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
-                <TextInput
-                  size="xs"
-                  label="Tournament Name"
-                  required
-                  value={edName}
-                  onChange={(e) => setEdName(e.currentTarget.value)}
-                />
-                <Select
-                  size="xs"
-                  label="Status"
-                  allowDeselect={false}
-                  data={[
-                    { value: '0', label: 'Draft' },
-                    { value: '1', label: 'Scheduled' },
-                    ...(edStatus === 2 ? [{ value: '2', label: 'Active' }] : []),
-                    ...(edStatus === 3 ? [{ value: '3', label: 'Completed' }] : []),
-                    { value: '4', label: 'Cancelled' },
-                  ]}
-                  value={String(edStatus)}
-                  onChange={(v) => v !== null && setEdStatus(Number.parseInt(v, 10))}
-                />
-                <Select
-                  size="xs"
-                  label="Primary Scoring"
-                  allowDeselect={false}
-                  data={[...TOURNAMENT_SCORE_CATEGORY_OPTIONS]}
-                  value={String(edScoreCat)}
-                  onChange={(v) => v !== null && setEdScoreCat(Number.parseInt(v, 10))}
-                />
-              </SimpleGrid>
-
-              <Textarea
-                size="xs"
-                label="Description"
-                minRows={2}
-                value={edDesc}
-                onChange={(e) => setEdDesc(e.currentTarget.value)}
-              />
-
-              <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
-                <NumberInput
-                  size="xs"
-                  label="Run Duration (min)"
-                  min={1}
-                  allowDecimal={false}
-                  value={edDuration}
-                  onChange={(v) => typeof v === 'number' && setEdDuration(v)}
-                />
-                <NumberInput
-                  size="xs"
-                  label="Entry Fee (optional)"
-                  min={0}
-                  allowDecimal={false}
-                  value={edEntryFee}
-                  onChange={setEdEntryFee}
-                />
-                <Select
-                  size="xs"
-                  label="Entry Fee Point Type"
-                  clearable
-                  data={pointTypes.map((p) => ({ value: p.id, label: p.name }))}
-                  value={edEntryFeePointTypeId}
-                  onChange={setEdEntryFeePointTypeId}
-                />
-              </SimpleGrid>
-
-              <Group gap="md">
-                <Switch
-                  size="xs"
-                  label="Start Immediately on Save"
-                  checked={edStartImmediately}
-                  onChange={(e) => setEdStartImmediately(e.currentTarget.checked)}
-                />
-                <Switch
-                  size="xs"
-                  label="Enabled"
-                  checked={edEnabled}
-                  onChange={(e) => setEdEnabled(e.currentTarget.checked)}
-                />
-              </Group>
-
-              <MultiSelect
-                size="xs"
-                label="Eligible Categories"
-                data={allCategories}
-                value={edCategories}
-                onChange={setEdCategories}
-              />
-
-              <MultiSelect
-                size="xs"
-                label="Explicit Eligible Fish"
-                searchable
-                data={fishTypes.map((f) => ({ value: f.id, label: f.name }))}
-                value={edFishIds}
-                onChange={setEdFishIds}
-              />
-
-              <Divider label="Reward Rules" labelPosition="left" />
-              {edRules.map((rule, idx) => (
-                <Group key={`ed-rule-${idx}`} gap="xs" align="flex-end" wrap="wrap">
-                  <Select
-                    size="xs"
-                    label="Scoring"
-                    allowDeselect={false}
-                    data={[...TOURNAMENT_SCORE_CATEGORY_OPTIONS]}
-                    value={String(rule.scoreCategory)}
-                    onChange={(v) =>
-                      v !== null &&
-                      setEdRules((prev) =>
-                        prev.map((r, i) =>
-                          i === idx ? { ...r, scoreCategory: Number.parseInt(v, 10) } : r,
-                        ),
-                      )
-                    }
-                    w={140}
-                  />
-                  {rule.scoreCategory === 0 && (
-                    <Select
-                      size="xs"
-                      label="Target Fish"
-                      clearable
-                      data={fishTypes
-                        .filter((f) => edFishIds.length === 0 || edFishIds.includes(f.id))
-                        .map((f) => ({ value: f.id, label: f.name }))}
-                      value={rule.targetFishTypeId ?? null}
-                      onChange={(v) =>
-                        setEdRules((prev) =>
-                          prev.map((r, i) => (i === idx ? { ...r, targetFishTypeId: v } : r)),
-                        )
-                      }
-                      w={150}
-                    />
-                  )}
-                  <NumberInput
-                    size="xs"
-                    label="Place"
-                    min={1}
-                    max={10}
-                    allowDecimal={false}
-                    value={rule.placement}
-                    onChange={(v) =>
-                      typeof v === 'number' &&
-                      setEdRules((prev) =>
-                        prev.map((r, i) => (i === idx ? { ...r, placement: v } : r)),
-                      )
-                    }
-                    w={75}
-                  />
-                  <Select
-                    size="xs"
-                    label="Kind"
-                    allowDeselect={false}
-                    data={[
-                      { value: '0', label: 'Points' },
-                      { value: '1', label: 'Entry Fee %' },
-                    ]}
-                    value={String(rule.rewardKind)}
-                    onChange={(v) =>
-                      v !== null &&
-                      setEdRules((prev) =>
-                        prev.map((r, i) =>
-                          i === idx ? { ...r, rewardKind: Number.parseInt(v, 10) } : r,
-                        ),
-                      )
-                    }
-                    w={120}
-                  />
-                  {rule.rewardKind === 0 ? (
-                    <NumberInput
-                      size="xs"
-                      label="Points"
-                      min={0}
-                      allowDecimal={false}
-                      value={rule.points}
-                      onChange={(v) =>
-                        typeof v === 'number' &&
-                        setEdRules((prev) =>
-                          prev.map((r, i) => (i === idx ? { ...r, points: v } : r)),
-                        )
-                      }
-                      w={110}
-                    />
-                  ) : (
-                    <NumberInput
-                      size="xs"
-                      label="Fee %"
-                      min={0}
-                      suffix="%"
-                      allowDecimal={false}
-                      value={rule.entryFeePercentage ?? 0}
-                      onChange={(v) =>
-                        typeof v === 'number' &&
-                        setEdRules((prev) =>
-                          prev.map((r, i) =>
-                            i === idx ? { ...r, entryFeePercentage: v } : r,
-                          ),
-                        )
-                      }
-                      w={95}
-                    />
-                  )}
-                  <Select
-                    size="xs"
-                    label="Point Type"
-                    allowDeselect={false}
-                    data={pointTypes.map((p) => ({ value: p.id, label: p.name }))}
-                    value={rule.pointTypeId || null}
-                    onChange={(v) =>
-                      v &&
-                      setEdRules((prev) =>
-                        prev.map((r, i) => (i === idx ? { ...r, pointTypeId: v } : r)),
-                      )
-                    }
-                    w={150}
-                  />
-                  <NumberInput
-                    size="xs"
-                    label="Bonus Gold"
-                    min={0}
-                    allowDecimal={false}
-                    value={rule.goldAmount ?? ''}
-                    onChange={(v) =>
-                      setEdRules((prev) =>
-                        prev.map((r, i) =>
-                          i === idx ? { ...r, goldAmount: typeof v === 'number' ? v : null } : r,
-                        ),
-                      )
-                    }
-                    w={105}
-                  />
-                  <Checkbox
-                    size="xs"
-                    label="On"
-                    checked={rule.enabled}
-                    onChange={(e) => {
-                      const checked = e.currentTarget.checked;
-                      setEdRules((prev) =>
-                        prev.map((r, i) => (i === idx ? { ...r, enabled: checked } : r)),
-                      );
-                    }}
-                  />
-                  <ActionIcon
-                    size="sm"
-                    variant="subtle"
-                    color="ptbError"
-                    disabled={edRules.length <= 1}
-                    aria-label="Remove rule"
-                    onClick={() => setEdRules((prev) => prev.filter((_, i) => i !== idx))}
-                  >
-                    <Trash2 size={14} />
-                  </ActionIcon>
-                </Group>
-              ))}
-
-              <Group justify="space-between" pt="xs">
-                <Button
-                  size="compact-xs"
-                  variant="light"
-                  leftSection={<Plus size={12} />}
-                  onClick={() =>
-                    setEdRules((prev) => [
-                      ...prev,
-                      {
-                        id: EMPTY_GUID,
-                        scoreCategory: edScoreCat,
-                        targetFishTypeId: null,
-                        placement: Math.min(10, prev.length + 1),
-                        rewardKind: 0,
-                        points: 500,
-                        entryFeePercentage: null,
-                        pointTypeId: defaultPointTypeId,
-                        goldAmount: null,
-                        enabled: true,
-                      },
-                    ])
-                  }
-                >
-                  Add Reward Rule
-                </Button>
-                <Button
-                  size="xs"
-                  leftSection={<Save size={13} />}
-                  loading={saveLegacyMutation.isPending}
-                  disabled={!edName.trim() || edRules.length === 0 || saveLegacyMutation.isPending}
-                  onClick={() => saveLegacyMutation.mutate()}
-                >
-                  Save Tournament
-                </Button>
-              </Group>
-            </Stack>
-          </Accordion.Panel>
-        </Accordion.Item>
-      </Accordion>
 
       {/* Confirm Action Modal */}
       <Modal

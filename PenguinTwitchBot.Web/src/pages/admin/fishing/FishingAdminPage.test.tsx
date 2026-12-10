@@ -8,7 +8,7 @@ import {
   saveFishingCatchRewards,
   saveFishingCoreSettings,
   saveFishingMessages,
-  saveFishingTournament,
+  startFishingTournament,
 } from '../../../api/fishingAdminApi';
 import { FishingAdminPage } from './FishingAdminPage';
 
@@ -19,7 +19,7 @@ vi.mock('../../../api/fishingAdminApi', async (importOriginal) => {
     saveFishingCoreSettings: vi.fn(),
     saveFishingCatchRewards: vi.fn(),
     saveFishingMessages: vi.fn(),
-    saveFishingTournament: vi.fn(),
+    startFishingTournament: vi.fn(),
     fetchFishingAdminState: vi.fn(async () => ({
       activeFishCommandName: 'fish',
       hasConflictingFishActionCommand: false,
@@ -228,10 +228,10 @@ describe('CP-3.6A FishingAdminPage', () => {
     expect(screen.getByText('Sample Payouts:')).toBeInTheDocument();
   });
 
-  it.each([2, 3])('retains tournament status %s when editing', async (status) => {
+  it('shows only the new tournament system and starts a draft from the table', async () => {
     const initial = await fetchFishingAdminState();
     const tournament = {
-      id: 't1', name: 'Test Tournament', description: '', status, primaryScoreCategory: 1,
+      id: 't1', name: 'Test Tournament', description: '', status: 0, primaryScoreCategory: 1,
       runDurationMinutes: 60, startsAtUtc: null, endsAtUtc: null, enabled: true,
       entryFeeAmount: null, entryFeePointTypeId: null, eligibleFishTypeIds: [],
       eligibleCategories: [], effectiveEligibleFishCount: 0,
@@ -239,7 +239,7 @@ describe('CP-3.6A FishingAdminPage', () => {
         rewardKind: 0, points: 100, entryFeePercentage: null, pointTypeId: 'pt1', goldAmount: null, enabled: true }],
     };
     vi.mocked(fetchFishingAdminState).mockResolvedValueOnce({ ...initial, tournaments: [tournament] });
-    vi.mocked(saveFishingTournament).mockResolvedValueOnce(tournament);
+    vi.mocked(startFishingTournament).mockResolvedValueOnce({ ...tournament, status: 2 });
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
@@ -247,8 +247,11 @@ describe('CP-3.6A FishingAdminPage', () => {
       </QueryClientProvider>,
     );
     fireEvent.click(await screen.findByText('Tournaments (1)'));
-    fireEvent.click(within(screen.getByText('Test Tournament').closest('tr')!).getAllByRole('button')[0]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Save Tournament' }));
-    await waitFor(() => expect(saveFishingTournament).toHaveBeenCalledWith(expect.objectContaining({ status })));
+    expect(screen.queryByText(/Legacy Manual Tournament Editor/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New Legacy Draft' })).not.toBeInTheDocument();
+    const row = screen.getByText('Test Tournament').closest('tr')!;
+    // Clone & Launch, Duplicate, Start, Delete
+    fireEvent.click(within(row).getAllByRole('button')[2]);
+    await waitFor(() => expect(startFishingTournament).toHaveBeenCalledWith('t1'));
   });
 });
