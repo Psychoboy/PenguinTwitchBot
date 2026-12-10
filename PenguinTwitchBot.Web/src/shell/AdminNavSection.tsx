@@ -89,6 +89,12 @@ const SPA_ROUTE_PREFIXES = [
   '/games/starship',
   '/raidhistory',
   '/community/auto-shoutouts',
+  '/community/viewers',
+  '/community/viewers/edit',
+  '/community/subscribers',
+  '/community/connected-viewers',
+  '/community/known-bots',
+  '/community/quotes',
   '/blacklist',
   '/settings/channel-points',
   '/voices',
@@ -400,16 +406,22 @@ export function AdminNavSection({
             type="button"
             label="Community"
             leftSection={<Users size={16} />}
-            defaultOpened={location.pathname === '/community/auto-shoutouts' || location.pathname.startsWith('/blacklist')}
+            defaultOpened={location.pathname.startsWith('/community/') || location.pathname.startsWith('/blacklist')}
             className="ptb-nav-link"
           >
-            <NavLink component="a" href="/community/viewers" label="Viewers" className="ptb-nav-link" />
-            <NavLink component="a" href="/community/subscribers" label="Subscribers" className="ptb-nav-link" />
-            <NavLink component="a" href="/community/connected-viewers" label="Connected Viewers" className="ptb-nav-link" />
+            {isModeratorOrStreamer && (
+              <NavLink component={Link} to="/community/viewers" label="Viewers" active={location.pathname.startsWith('/community/viewers')} className="ptb-nav-link" />
+            )}
+            <NavLink component={Link} to="/community/subscribers" label="Subscribers" active={location.pathname === '/community/subscribers'} className="ptb-nav-link" />
+            {isModeratorOrStreamer && (
+              <NavLink component={Link} to="/community/connected-viewers" label="Connected Viewers" active={location.pathname === '/community/connected-viewers'} className="ptb-nav-link" />
+            )}
             <NavLink component={Link} to="/community/auto-shoutouts" label="Auto Shoutouts" active={location.pathname === '/community/auto-shoutouts'} className="ptb-nav-link" />
-            <NavLink component="a" href="/community/known-bots" label="Known Bots" className="ptb-nav-link" />
+            {isModeratorOrStreamer && (
+              <NavLink component={Link} to="/community/known-bots" label="Known Bots" active={location.pathname === '/community/known-bots'} className="ptb-nav-link" />
+            )}
             {isFeatureEnabled('QuoteSystem', true) && (
-              <NavLink component="a" href="/community/quotes" label="Manage Quotes" className="ptb-nav-link" />
+              <NavLink component={Link} to="/community/quotes" label="Manage Quotes" active={location.pathname === '/community/quotes'} className="ptb-nav-link" />
             )}
             <NavLink component={Link} to="/blacklist" label="Blacklist" active={location.pathname.startsWith('/blacklist')} className="ptb-nav-link" />
           </NavLink>
@@ -503,9 +515,12 @@ export function AdminNavSection({
 
       {isModeratorOrStreamer && (
         <NavLink component="button" type="button" label="Moderator" leftSection={<Shield size={16} />} className="ptb-nav-link">
-          <NavLink component="a" href="/community/viewers" label="Viewers" className="ptb-nav-link" />
-          <NavLink component="a" href="/community/known-bots" label="Known Bots" className="ptb-nav-link" />
-          <NavLink component="a" href="/community/connected-viewers" label="Connected Viewers" className="ptb-nav-link" />
+          <NavLink component={Link} to="/community/viewers" label="Viewers" active={location.pathname.startsWith('/community/viewers')} className="ptb-nav-link" />
+          <NavLink component={Link} to="/community/known-bots" label="Known Bots" active={location.pathname === '/community/known-bots'} className="ptb-nav-link" />
+          <NavLink component={Link} to="/community/connected-viewers" label="Connected Viewers" active={location.pathname === '/community/connected-viewers'} className="ptb-nav-link" />
+          {isFeatureEnabled('QuoteSystem', true) && (
+            <NavLink component={Link} to="/community/quotes" label="Manage Quotes" active={location.pathname === '/community/quotes'} className="ptb-nav-link" />
+          )}
         </NavLink>
       )}
     </>

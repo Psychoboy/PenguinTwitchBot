@@ -18,12 +18,11 @@ import {
   TextInput,
   Title,
   Tooltip,
-  UnstyledButton,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, ArrowUpDown, Brush, History, Megaphone, Search, Trash2, Users } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { Brush, History, Megaphone, Search, Trash2, Users } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import {
   createAutoShoutout,
   fetchAutoShoutouts,
@@ -39,6 +38,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
+import { SortableTh, type SortState as SortStateOf } from '../../../components/SortableTh';
 import { StatTile } from '../../../components/StatTile';
 
 const QUERY_KEY = ['admin-raid-history'];
@@ -54,10 +54,7 @@ const PRUNE_OPTIONS = [
 type SortKey = 'name' | 'game' | 'incoming' | 'avgIn' | 'lastIn' | 'outgoing' | 'avgOut' | 'lastOut';
 type FilterKey = 'online' | 'owed' | 'team';
 
-interface SortState {
-  key: SortKey;
-  direction: 'asc' | 'desc';
-}
+type SortState = SortStateOf<SortKey>;
 
 const numberFormat = new Intl.NumberFormat();
 
@@ -450,27 +447,5 @@ function RaidHistoryContent() {
         onClose={() => setConfirmRaid(null)}
       />
     </Container>
-  );
-}
-
-interface SortableThProps {
-  sortKey: SortKey;
-  sort: SortState;
-  onSort: (key: SortKey) => void;
-  children: ReactNode;
-}
-
-function SortableTh({ sortKey, sort, onSort, children }: SortableThProps) {
-  const active = sort.key === sortKey;
-  const Icon = !active ? ArrowUpDown : sort.direction === 'asc' ? ArrowUp : ArrowDown;
-  return (
-    <Table.Th aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'}>
-      <UnstyledButton onClick={() => onSort(sortKey)}>
-        <Group gap={4} wrap="nowrap">
-          <Text size="sm" fw={700}>{children}</Text>
-          <Icon size={12} opacity={active ? 1 : 0.4} />
-        </Group>
-      </UnstyledButton>
-    </Table.Th>
   );
 }

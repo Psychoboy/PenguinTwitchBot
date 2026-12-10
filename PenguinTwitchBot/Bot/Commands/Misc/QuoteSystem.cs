@@ -6,7 +6,7 @@ using PenguinTwitchBot.Database.Repository;
 
 namespace PenguinTwitchBot.Bot.Commands.Misc
 {
-    public class QuoteSystem : BaseCommandService, IHostedService
+    public class QuoteSystem : BaseCommandService, IHostedService, IQuoteManagementService
     {
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<QuoteSystem> _logger;

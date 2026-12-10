@@ -40,7 +40,9 @@ namespace PenguinTwitchBot.Bot.Core
                 offset: (validFilter.Page) * filter.Count,
                 limit: filter.Count
             );
-            var totalRecords = await unitOfWork.ViewerChatHistories.Find(x => x.Username.Equals(filter.Filter)).CountAsync();
+            var totalRecords = includeCommands
+                ? await unitOfWork.ViewerChatHistories.Find(x => x.Username.Equals(filter.Filter)).CountAsync()
+                : await unitOfWork.ViewerChatHistories.Find(x => x.Username.Equals(filter.Filter) && x.Message.StartsWith("!") == false).CountAsync();
 
             return new PagedDataResponse<ViewerChatHistory>
             {

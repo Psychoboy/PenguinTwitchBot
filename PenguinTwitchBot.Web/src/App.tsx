@@ -184,6 +184,24 @@ const ChannelPointsPage = lazy(() =>
 const VoicesPage = lazy(() =>
   import('./pages/admin/settings/VoicesPage').then((m) => ({ default: m.VoicesPage }))
 );
+const ViewersPage = lazy(() =>
+  import('./pages/admin/community/ViewersPage').then((m) => ({ default: m.ViewersPage }))
+);
+const ViewerProfilePage = lazy(() =>
+  import('./pages/admin/community/ViewerProfilePage').then((m) => ({ default: m.ViewerProfilePage }))
+);
+const SubscribersPage = lazy(() =>
+  import('./pages/admin/community/SubscribersPage').then((m) => ({ default: m.SubscribersPage }))
+);
+const ConnectedViewersPage = lazy(() =>
+  import('./pages/admin/community/ConnectedViewersPage').then((m) => ({ default: m.ConnectedViewersPage }))
+);
+const KnownBotsPage = lazy(() =>
+  import('./pages/admin/community/KnownBotsPage').then((m) => ({ default: m.KnownBotsPage }))
+);
+const ManageQuotesPage = lazy(() =>
+  import('./pages/admin/community/ManageQuotesPage').then((m) => ({ default: m.ManageQuotesPage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -288,6 +306,12 @@ export function App() {
                   <Route path="/blacklist/:id" element={<BlacklistPage />} />
                   <Route path="/settings/channel-points" element={<ChannelPointsPage />} />
                   <Route path="/voices" element={<VoicesPage />} />
+                  <Route path="/community/viewers" element={<ViewersPage />} />
+                  <Route path="/community/viewers/edit" element={<ViewerProfilePage />} />
+                  <Route path="/community/subscribers" element={<SubscribersPage />} />
+                  <Route path="/community/connected-viewers" element={<ConnectedViewersPage />} />
+                  <Route path="/community/known-bots" element={<KnownBotsPage />} />
+                  <Route path="/community/quotes" element={<ManageQuotesPage />} />
                   <Route path="*" element={<Navigate to="/commands" replace />} />
                 </Route>
               </Routes>
