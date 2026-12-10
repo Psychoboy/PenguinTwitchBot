@@ -3,6 +3,7 @@ import { Notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { notifications } from '@mantine/notifications';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConnectedViewersPage } from './ConnectedViewersPage';
 import { KnownBotsPage } from './KnownBotsPage';
@@ -121,6 +122,8 @@ function subscribersPage(items: unknown[]) {
 describe('CP-3.7B Community viewer pages', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    notifications.clean();
+    notifications.cleanQueue();
   });
 
   it('KnownBotsPage validates input client-side and adds a normalized bot', async () => {
@@ -584,5 +587,136 @@ describe('CP-3.7B Community viewer pages', () => {
     expect(within(dialog).getByText('Are you sure you want to delete quote #1 ("First quote")?')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(findCall(spy, (u, i) => u.endsWith('/quotes/manage/q1') && i?.method === 'DELETE')).toBeDefined());
+  });
+
+  it('KnownBotsPage treats a 404 on remove as already removed and refreshes the list', async () => {
+    let listCalls = 0;
+    mockFetch((url, init) => {
+      if (url.endsWith('/api/v1/known-bots/b1') && init?.method === 'DELETE') return json({ title: 'Not found', detail: 'Gone' }, 404);
+      if (url.endsWith('/api/v1/known-bots')) {
+        listCalls += 1;
+        return json(listCalls === 1 ? [{ id: 'b1', username: 'nightbot' }] : []);
+      }
+      return undefined;
+    });
+
+    renderAt('/community/known-bots', <KnownBotsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove nightbot' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+
+    expect(await screen.findByText('No known bots configured yet.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByText('Remove Failed')).not.toBeInTheDocument();
+  });
+
+  it('ManageQuotesPage filters by game, including a game literally named like the no-game option', async () => {
+    mockFetch((url) =>
+      url.endsWith('/api/v1/quotes/manage')
+        ? json({
+            featureEnabled: true,
+            items: [
+              { id: 'q2', number: 2, quote: 'Odd game quote', game: 'none', createdBy: 'mod', createdOn: '2026-11-02T00:00:00Z' },
+              { id: 'q1', number: 1, quote: 'Gameless quote', game: '', createdBy: 'mod', createdOn: '2026-11-01T00:00:00Z' },
+            ],
+          })
+        : undefined
+    );
+
+    renderAt('/community/quotes', <ManageQuotesPage />);
+
+    const table = await screen.findByRole('table');
+    const gameFilter = screen.getByPlaceholderText('All games');
+    fireEvent.change(gameFilter, { target: { value: 'No game' } });
+    fireEvent.click(await screen.findByRole('option', { name: 'No game', hidden: true }));
+    expect(within(table).getByText('Gameless quote')).toBeInTheDocument();
+    expect(within(table).queryByText('Odd game quote')).not.toBeInTheDocument();
+
+    fireEvent.change(gameFilter, { target: { value: 'none' } });
+    fireEvent.click(await screen.findByRole('option', { name: 'none', hidden: true }));
+    expect(within(table).getByText('Odd game quote')).toBeInTheDocument();
+    expect(within(table).queryByText('Gameless quote')).not.toBeInTheDocument();
+  });
+
+  it('SubscribersPage returns to the last valid page when results shrink', async () => {
+    const spy = mockFetch((url) => {
+      if (url.endsWith('/api/v1/subscribers/sync')) return json(idleSync);
+      if (url.includes('/api/v1/subscribers?')) {
+        if (url.includes('page=2')) return json({ ...subscribersPage([]), totalCount: 1, page: 2 });
+        return json({ ...subscribersPage([subscriber()]), totalCount: 30 });
+      }
+      return undefined;
+    });
+
+    renderAt('/community/subscribers', <SubscribersPage />);
+
+    await screen.findByText('Tier 3');
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+
+    await waitFor(() => expect(findCall(spy, (u) => u.includes('page=2'))).toBeDefined());
+    expect(await screen.findByText('Tier 3')).toBeInTheDocument();
+    expect(screen.queryByText(/No current subscribers tracked yet/)).not.toBeInTheDocument();
+  });
+
+  it('SubscribersPage refreshes sync status when starting a sync conflicts', async () => {
+    let syncPolls = 0;
+    mockFetch((url, init) => {
+      if (url.endsWith('/api/v1/subscribers/sync') && init?.method === 'POST') {
+        return json({ title: 'Sync in progress', detail: 'A subscriber sync is already running.' }, 409);
+      }
+      if (url.endsWith('/api/v1/subscribers/sync')) {
+        syncPolls += 1;
+        return json(syncPolls === 1 ? idleSync : { ...idleSync, isRunning: true });
+      }
+      if (url.includes('/api/v1/subscribers?')) return json(subscribersPage([subscriber()]));
+      return undefined;
+    });
+
+    renderAt('/community/subscribers', <SubscribersPage />);
+
+    await screen.findByText('Tier 3');
+    fireEvent.click(screen.getByRole('button', { name: 'Sync from Twitch' }));
+    expect(await screen.findByText('A subscriber sync is already running.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Sync from Twitch' })).toBeDisabled());
+  });
+
+  it('SubscribersPage refreshes stale idle status when the list reports a running sync', async () => {
+    let syncPolls = 0;
+    mockFetch((url) => {
+      if (url.endsWith('/api/v1/subscribers/sync')) {
+        syncPolls += 1;
+        return json(syncPolls === 1 ? idleSync : { ...idleSync, isRunning: true });
+      }
+      if (url.includes('/api/v1/subscribers?')) {
+        return json({ ...subscribersPage([subscriber()]), sync: { ...idleSync, isRunning: true } });
+      }
+      return undefined;
+    });
+
+    renderAt('/community/subscribers', <SubscribersPage />);
+
+    await screen.findByText('Tier 3');
+    await waitFor(() => expect(syncPolls).toBeGreaterThan(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Sync from Twitch' })).toBeDisabled());
+  });
+
+  it('ViewerProfilePage resets tabs when navigating to another viewer', async () => {
+    mockFetch((url) => {
+      if (url.endsWith('/api/v1/viewers/v1')) return json(profile);
+      if (url.endsWith('/api/v1/viewers/by-name/bravo')) return json({ ...profile, id: 'v2', username: 'bravo', displayName: 'Bravo' });
+      if (url.endsWith('/api/v1/viewers/v1/ip-logs')) {
+        return json({ connections: [], sharedAccounts: [{ username: 'bravo', ip: '10.0.0.1', count: 1, lastUsedUtc: '2026-12-01T00:00:00Z' }] });
+      }
+      return undefined;
+    });
+
+    renderAt('/community/viewers/edit?id=v1', <ViewerProfilePage />);
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'IP & Security' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'bravo' }));
+
+    expect(await screen.findByRole('heading', { name: 'Bravo' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Profile' })).toHaveAttribute('aria-selected', 'true');
   });
 });

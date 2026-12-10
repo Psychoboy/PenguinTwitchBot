@@ -30,7 +30,29 @@ public sealed class SubscriberSyncRunner(ISubscriptionTracker subscriptionTracke
         }
     }
 
-    public string? LastError { get; private set; }
+    private string? _lastError;
+    private DateTime _lastErrorUtc;
+
+    public string? LastError
+    {
+        get
+        {
+            lock (_gate)
+            {
+                var lastSuccess = subscriptionTracker.LastSyncResult?.CompletedAtUtc ?? DateTime.MinValue;
+                return _lastError is not null && _lastErrorUtc > lastSuccess ? _lastError : null;
+            }
+        }
+    }
+
+    private void RecordError(string message)
+    {
+        lock (_gate)
+        {
+            _lastError = message;
+            _lastErrorUtc = DateTime.UtcNow;
+        }
+    }
 
     public bool TryStart()
     {
@@ -38,7 +60,7 @@ public sealed class SubscriberSyncRunner(ISubscriptionTracker subscriptionTracke
         {
             if (IsRunning) return false;
 
-            LastError = null;
+            _lastError = null;
             var cts = new CancellationTokenSource();
             _cts = cts;
             _running = Task.Run(() => RunAsync(cts));
@@ -64,12 +86,12 @@ public sealed class SubscriberSyncRunner(ISubscriptionTracker subscriptionTracke
         }
         catch (OperationCanceledException)
         {
-            LastError = "The subscriber sync was cancelled.";
+            RecordError("The subscriber sync was cancelled.");
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Subscriber sync failed");
-            LastError = $"Subscriber sync failed: {ex.Message}";
+            RecordError($"Subscriber sync failed: {ex.Message}");
         }
         finally
         {

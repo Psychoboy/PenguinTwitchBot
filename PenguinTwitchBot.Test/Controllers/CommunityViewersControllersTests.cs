@@ -477,6 +477,38 @@ public class CommunityViewersControllersTests
         Assert.Null(runner.LastError);
     }
 
+    [Fact]
+    public async Task SubscriberSyncRunner_HidesErrorOnceALaterSyncSucceeds()
+    {
+        var tracker = Substitute.For<ISubscriptionTracker>();
+        tracker.SyncSubscribersFromTwitchAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<SubscriberSyncResult>(new InvalidOperationException("twitch down")));
+        var runner = new SubscriberSyncRunner(tracker, NullLogger<SubscriberSyncRunner>.Instance);
+
+        Assert.True(runner.TryStart());
+        await WaitUntilAsync(() => !runner.IsRunning);
+        Assert.NotNull(runner.LastError);
+
+        tracker.LastSyncResult.Returns(new SubscriberSyncResult(1, 1, 0, 0, 0, 1, 0, DateTime.UtcNow.AddSeconds(1)));
+
+        Assert.Null(runner.LastError);
+    }
+
+    [Fact]
+    public void Subscribers_SyncStatus_ReadsRunningStateBeforeResult()
+    {
+        var tracker = Substitute.For<ISubscriptionTracker>();
+        var runner = Substitute.For<ISubscriberSyncRunner>();
+
+        new SubscribersController(tracker, runner).GetSyncStatus();
+
+        Received.InOrder(() =>
+        {
+            _ = runner.IsRunning;
+            _ = tracker.LastSyncResult;
+        });
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow.AddSeconds(5);

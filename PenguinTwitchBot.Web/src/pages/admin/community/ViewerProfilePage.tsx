@@ -114,7 +114,7 @@ function ViewerProfileContent() {
         ) : query.isError ? (
           <QueryErrorAlert title="Could not load viewer" error={query.error} onRetry={() => void query.refetch()} />
         ) : query.data ? (
-          <ProfileView viewer={query.data} />
+          <ProfileView key={query.data.id} viewer={query.data} />
         ) : null}
       </Stack>
     </Container>

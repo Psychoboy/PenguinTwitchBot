@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, Plus, Search, Trash2, UserRound } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { ApiError } from '../../../api/client';
 import { addKnownBot, fetchKnownBots, removeKnownBot, type KnownBotDto } from '../../../api/communityAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
@@ -55,8 +56,15 @@ function KnownBotsContent() {
       notifications.show({ title: 'Bot Removed', message: `'${bot.username}' removed from known bots.`, color: 'ptbInfo' });
       invalidate();
     },
-    onError: (err) =>
-      notifications.show({ title: 'Remove Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
+    onError: (err) => {
+      if (err instanceof ApiError && err.status === 404) {
+        setConfirmRemove(null);
+        notifications.show({ title: 'Already Removed', message: 'That bot was already removed.', color: 'ptbInfo' });
+        invalidate();
+        return;
+      }
+      notifications.show({ title: 'Remove Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' });
+    },
   });
 
   const normalized = normalizeBotName(newName);
@@ -92,7 +100,7 @@ function KnownBotsContent() {
             {query.data && <Badge variant="light">{bots.length}</Badge>}
           </Group>
           <Text size="xs" c="dimmed">
-            Accounts listed here are treated as bots and excluded from viewer activity such as watch time, points, and leaderboards.
+            Accounts listed here are treated as bots and stop accruing viewer activity such as watch time and points.
           </Text>
         </Stack>
 

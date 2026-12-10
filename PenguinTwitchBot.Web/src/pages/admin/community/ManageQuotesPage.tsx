@@ -42,7 +42,8 @@ import { TablePaginationFooter } from '../../../components/TablePaginationFooter
 import { useAppBootstrap } from '../../../hooks/useAppBootstrap';
 
 const QUERY_KEY = ['admin-quotes-manage'];
-const NO_GAME = '__none__';
+const NO_GAME = 'none';
+const GAME_PREFIX = 'game:';
 
 type SortKey = 'number' | 'quote' | 'game' | 'createdBy' | 'createdOn';
 
@@ -131,7 +132,7 @@ function ManageQuotesContent() {
     const numberTerm = term.replace(/^#/, '');
     const rows = quotes.filter((q) => {
       if (gameFilter === NO_GAME && q.game.trim()) return false;
-      if (gameFilter && gameFilter !== NO_GAME && q.game.trim() !== gameFilter) return false;
+      if (gameFilter?.startsWith(GAME_PREFIX) && q.game.trim() !== gameFilter.slice(GAME_PREFIX.length)) return false;
       if (!term) return true;
       return (
         q.quote.toLowerCase().includes(term) ||
@@ -228,12 +229,13 @@ function ManageQuotesContent() {
                     placeholder="All games"
                     clearable
                     searchable
+                    allowDeselect={false}
                     value={gameFilter}
                     onChange={(v) => {
                       setGameFilter(v);
                       setPage(1);
                     }}
-                    data={[{ value: NO_GAME, label: 'No game' }, ...games.map((g) => ({ value: g, label: g }))]}
+                    data={[{ value: NO_GAME, label: 'No game' }, ...games.map((g) => ({ value: `${GAME_PREFIX}${g}`, label: g }))]}
                     aria-label="Filter by game"
                   />
                   <TextInput

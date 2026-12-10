@@ -23,6 +23,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { BadgeCheck, Gift, Pencil, RefreshCw, Search, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ApiError } from '../../../api/client';
 import {
   cancelSubscriberSync,
   fetchSubscribers,
@@ -97,6 +98,13 @@ function SubscribersContent() {
   const sync: SubscriberSyncStatusDto | undefined = syncQuery.data ?? listQuery.data?.sync;
   const syncing = sync?.isRunning ?? false;
 
+  const listReportsRunning = listQuery.data?.sync.isRunning ?? false;
+  useEffect(() => {
+    if (listReportsRunning && syncQuery.data && !syncQuery.data.isRunning) {
+      void queryClient.invalidateQueries({ queryKey: SYNC_KEY });
+    }
+  }, [listReportsRunning, syncQuery.data, queryClient]);
+
   const wasRunning = useRef(false);
   useEffect(() => {
     const status = syncQuery.data;
@@ -124,8 +132,13 @@ function SubscribersContent() {
       queryClient.setQueryData(SYNC_KEY, status);
       void queryClient.invalidateQueries({ queryKey: SYNC_KEY });
     },
-    onError: (err) =>
-      notifications.show({ title: 'Sync Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
+    onError: (err) => {
+      notifications.show({ title: 'Sync Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' });
+      if (err instanceof ApiError && err.status === 409) {
+        wasRunning.current = true;
+        void queryClient.invalidateQueries({ queryKey: SYNC_KEY });
+      }
+    },
   });
 
   const cancelMutation = useMutation({
@@ -143,6 +156,10 @@ function SubscribersContent() {
   };
 
   const data = listQuery.data;
+  const lastPage = data ? Math.max(1, Math.ceil(data.totalCount / pageSize)) : 1;
+  if (data && !listQuery.isPlaceholderData && data.items.length === 0 && data.totalCount > 0 && page > lastPage) {
+    setPage(lastPage);
+  }
   const lastResult = sync?.lastResult ?? null;
 
   return (

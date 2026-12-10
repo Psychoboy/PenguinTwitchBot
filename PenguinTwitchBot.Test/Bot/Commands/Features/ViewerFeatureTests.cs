@@ -97,6 +97,20 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
         }
 
         [Fact]
+        public async Task SearchForViewer_MatchesUsernameOrDisplayName()
+        {
+            System.Linq.Expressions.Expression<Func<Viewer, bool>>? predicate = null;
+            dbContext.Viewers.Find(Arg.Do<System.Linq.Expressions.Expression<Func<Viewer, bool>>>(e => predicate = e)).Returns(viewerQueryable);
+
+            await viewerFeature.SearchForViewer("Cool");
+
+            var matches = predicate!.Compile();
+            Assert.True(matches(new Viewer { Username = "somecooluser", DisplayName = "" }));
+            Assert.True(matches(new Viewer { Username = "user123", DisplayName = "TheCoolOne" }));
+            Assert.False(matches(new Viewer { Username = "user123", DisplayName = "Other" }));
+        }
+
+        [Fact]
         public async Task GetDisplayName_ShouldReturn()
         {
             //Arrange

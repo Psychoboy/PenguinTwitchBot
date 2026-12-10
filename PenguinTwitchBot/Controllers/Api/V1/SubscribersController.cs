@@ -161,10 +161,14 @@ public sealed class SubscribersController(
 
     private SubscriberSyncStatusDto SyncStatus()
     {
+        // Read the running state first: the tracker publishes its result before clearing the flag.
+        var isRunning = syncRunner.IsRunning;
+        var canCancel = syncRunner.CanCancel;
+        var lastError = syncRunner.LastError;
         var last = subscriptionTracker.LastSyncResult;
         return new SubscriberSyncStatusDto(
-            syncRunner.IsRunning,
-            syncRunner.CanCancel,
+            isRunning,
+            canCancel,
             last is null
                 ? null
                 : new SubscriberSyncResultDto(
@@ -174,7 +178,7 @@ public sealed class SubscribersController(
                     last.UpdatedCount,
                     last.MarkedPastCount,
                     DateTime.SpecifyKind(last.CompletedAtUtc, DateTimeKind.Utc)),
-            syncRunner.LastError);
+            lastError);
     }
 
     private static SubscriberDto MapSubscriber(SubscriberListItem s) => new(
