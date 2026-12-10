@@ -36,7 +36,7 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   createWheel,
   deleteWheel,
@@ -48,6 +48,7 @@ import {
   triggerViewerWheelAction,
   updateWheel,
   type WheelDto,
+  type WheelsStateDto,
 } from '../../../api/liveToolsApi';
 import { useDragReorder } from '../../../hooks/useDragReorder';
 import { GameOutcomeAutomationPanel } from '../games/shared/GameOutcomeAutomationPanel';
@@ -107,11 +108,15 @@ export function WheelSpinPage() {
   const [mode, setMode] = useState<string>('wheels');
   const [selectedWheelId, setSelectedWheelId] = useState<string | null>(null);
   const [creatingNew, setCreatingNew] = useState(false);
-  const [draft, setDraft] = useState<WheelDraft | null>(null);
+  const [draftState, setDraftState] = useState<{ draft: WheelDraft; rev: number; session: number } | null>(null);
   const [sliceLabel, setSliceLabel] = useState('');
   const [sliceWeight, setSliceWeight] = useState<number | string>(1);
   const [bulkText, setBulkText] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<WheelDto | null>(null);
+
+  const nextRevRef = useRef(0);
+  const sessionRef = useRef(1);
+  const saveSeqRef = useRef(0);
 
   const query = useQuery({
     queryKey: ['wheels-state'],
@@ -125,28 +130,43 @@ export function WheelSpinPage() {
     : wheels.find((w) => w.id === selectedWheelId) ?? wheels[0] ?? null;
 
   const currentDraft: WheelDraft =
-    draft ??
+    draftState?.draft ??
     (effectiveSelectedWheel
       ? wheelToDraft(effectiveSelectedWheel)
       : { id: null, name: '', winningMessage: '', slices: [] });
 
   const patchDraft = (updater: (cur: WheelDraft) => WheelDraft) => {
-    setDraft((prev) => updater(prev ?? currentDraft));
+    setDraftState((prev) => {
+      const base = prev?.draft ?? currentDraft;
+      nextRevRef.current += 1;
+      return {
+        draft: updater(base),
+        rev: nextRevRef.current,
+        session: sessionRef.current,
+      };
+    });
   };
 
   const selectWheel = (id: string | null) => {
+    sessionRef.current += 1;
     setCreatingNew(false);
     setSelectedWheelId(id);
-    setDraft(null);
+    setDraftState(null);
     setSliceLabel('');
     setSliceWeight(1);
     setBulkText('');
   };
 
   const startNewWheel = () => {
+    sessionRef.current += 1;
+    nextRevRef.current += 1;
     setCreatingNew(true);
     setSelectedWheelId(null);
-    setDraft({ id: null, name: '', winningMessage: '', slices: [] });
+    setDraftState({
+      draft: { id: null, name: '', winningMessage: '', slices: [] },
+      rev: nextRevRef.current,
+      session: sessionRef.current,
+    });
     setSliceLabel('');
     setSliceWeight(1);
     setBulkText('');
@@ -155,27 +175,49 @@ export function WheelSpinPage() {
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['wheels-state'] });
 
   const saveMutation = useMutation({
-    mutationFn: (toSave: WheelDraft) => {
+    mutationFn: (vars: { toSave: WheelDraft; rev: number | null; session: number; seq: number }) => {
       const payload = {
-        name: toSave.name.trim(),
-        winningMessage: toSave.winningMessage.trim(),
-        properties: toSave.slices.map(({ id, label, weight }) => ({
+        name: vars.toSave.name.trim(),
+        winningMessage: vars.toSave.winningMessage.trim(),
+        properties: vars.toSave.slices.map(({ id, label, weight }) => ({
           id,
           label,
           weight: parseWeight(weight),
         })),
       };
-      return toSave.id ? updateWheel(toSave.id, payload) : createWheel(payload);
+      return vars.toSave.id ? updateWheel(vars.toSave.id, payload) : createWheel(payload);
     },
-    onSuccess: (saved) => {
+    onSuccess: (saved, vars) => {
+      queryClient.setQueryData<WheelsStateDto>(['wheels-state'], (prev) => {
+        if (!prev) return prev;
+        const exists = prev.wheels.some((w) => w.id === saved.id);
+        return {
+          ...prev,
+          wheels: exists
+            ? prev.wheels.map((w) => (w.id === saved.id ? saved : w))
+            : [...prev.wheels, saved],
+        };
+      });
+
       notifications.show({
         title: 'Wheel Saved',
         message: `Saved wheel '${saved.name}'.`,
         color: 'ptbSuccess',
       });
-      setCreatingNew(false);
-      setSelectedWheelId(saved.id);
-      setDraft(null);
+
+      if (vars.seq === saveSeqRef.current && vars.session === sessionRef.current) {
+        setCreatingNew(false);
+        setSelectedWheelId(saved.id);
+        setDraftState((prev) => {
+          if (!prev || (vars.rev !== null && prev.rev === vars.rev && prev.session === vars.session)) {
+            return null;
+          }
+          return {
+            ...prev,
+            draft: { ...prev.draft, id: saved.id },
+          };
+        });
+      }
       invalidate();
     },
     onError: (err) => {
@@ -191,10 +233,12 @@ export function WheelSpinPage() {
     mutationFn: (id: string) => deleteWheel(id),
     onSuccess: (_, deletedId) => {
       setConfirmDelete(null);
-      if (effectiveSelectedWheel?.id === deletedId) {
-        setSelectedWheelId(null);
-        setDraft(null);
-      }
+      queryClient.setQueryData<WheelsStateDto>(['wheels-state'], (prev) => {
+        if (!prev) return prev;
+        return { ...prev, wheels: prev.wheels.filter((w) => w.id !== deletedId) };
+      });
+      setSelectedWheelId((cur) => (cur === deletedId ? null : cur));
+      setDraftState((prev) => (prev && prev.draft.id === deletedId ? null : prev));
       notifications.show({ title: 'Wheel Deleted', message: 'Wheel removed.', color: 'ptbInfo' });
       invalidate();
     },
@@ -289,7 +333,16 @@ export function WheelSpinPage() {
       }
       onRetry={() => void query.refetch()}
       overlayUrl={data?.overlayUrl}
-      onSave={() => saveMutation.mutate(currentDraft)}
+      onSave={() => {
+        if (!canSave || saveMutation.isPending) return;
+        saveSeqRef.current += 1;
+        saveMutation.mutate({
+          toSave: currentDraft,
+          rev: draftState?.rev ?? null,
+          session: sessionRef.current,
+          seq: saveSeqRef.current,
+        });
+      }}
       saving={saveMutation.isPending}
       saveDisabled={!canSave || saveMutation.isPending}
       saveLabel="Save Wheel"
@@ -300,20 +353,30 @@ export function WheelSpinPage() {
             variant="outline"
             leftSection={<Copy size={14} />}
             onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(fullOverlayUrl);
-                notifications.show({
-                  title: 'Copied',
-                  message: 'OBS URL copied to clipboard.',
-                  color: 'ptbInfo',
-                });
-              } catch {
-                notifications.show({
-                  title: 'OBS URL',
-                  message: fullOverlayUrl,
-                  color: 'ptbInfo',
-                });
+              let copied = false;
+              if (navigator.clipboard?.writeText) {
+                try {
+                  await navigator.clipboard.writeText(fullOverlayUrl);
+                  copied = true;
+                } catch {
+                  copied = false;
+                }
               }
+              if (!copied) {
+                const legacyCopy = (window as unknown as { copyToClipboard?: (text: string) => Promise<boolean> | boolean }).copyToClipboard;
+                if (typeof legacyCopy === 'function') {
+                  try {
+                    copied = Boolean(await legacyCopy(fullOverlayUrl));
+                  } catch {
+                    copied = false;
+                  }
+                }
+              }
+              notifications.show({
+                title: copied ? 'Copied' : 'OBS URL',
+                message: copied ? 'OBS URL copied to clipboard.' : fullOverlayUrl,
+                color: 'ptbInfo',
+              });
             }}
           >
             Copy OBS URL
@@ -329,6 +392,7 @@ export function WheelSpinPage() {
               <Select
                 size="xs"
                 label="Mode"
+                allowDeselect={false}
                 data={[
                   { value: 'wheels', label: 'Prize Wheels' },
                   { value: 'viewers', label: 'Viewer Name Wheel' },
@@ -347,13 +411,14 @@ export function WheelSpinPage() {
                 <Select
                   size="xs"
                   label="Active Wheel"
+                  allowDeselect={false}
                   placeholder="Select a saved wheel..."
                   data={wheels.map((w) => ({
                     value: w.id,
                     label: `${w.name} (${w.properties.length})`,
                   }))}
                   value={effectiveSelectedWheel?.id ?? null}
-                  onChange={(v) => selectWheel(v)}
+                  onChange={(v) => v && selectWheel(v)}
                   style={{ minWidth: 200, maxWidth: 300 }}
                 />
               )}

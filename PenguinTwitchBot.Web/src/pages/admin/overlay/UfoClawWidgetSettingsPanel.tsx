@@ -1,7 +1,7 @@
-import { Button, Divider, NumberInput, Skeleton, Slider, Stack, Switch, Text } from '@mantine/core';
+import { Alert, Button, Divider, NumberInput, Skeleton, Slider, Stack, Switch, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Maximize2, Save, Sliders } from 'lucide-react';
+import { AlertCircle, Maximize2, Save, Sliders } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -18,6 +18,7 @@ export function UfoClawWidgetSettingsPanel({ onFitFullScreen }: UfoClawWidgetSet
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<{ values: UfoClawWidgetSettingsPatchRequest; rev: number } | null>(null);
   const nextRevRef = useRef(0);
+  const saveSeqRef = useRef(0);
 
   const query = useQuery({
     queryKey: ['admin-ufoclaw-state'],
@@ -50,9 +51,10 @@ export function UfoClawWidgetSettingsPanel({ onFitFullScreen }: UfoClawWidgetSet
   };
 
   const saveMutation = useMutation({
-    mutationFn: (vars: { values: UfoClawWidgetSettingsPatchRequest; rev: number | null }) =>
+    mutationFn: (vars: { values: UfoClawWidgetSettingsPatchRequest; rev: number | null; seq: number }) =>
       patchUfoClawWidgetSettings(vars.values),
     onSuccess: (updated, vars) => {
+      if (vars.seq !== saveSeqRef.current) return;
       queryClient.setQueryData(['admin-ufoclaw-state'], updated);
       setDraft((prev) => {
         if (!prev || (vars.rev !== null && prev.rev === vars.rev)) return null;
@@ -68,6 +70,12 @@ export function UfoClawWidgetSettingsPanel({ onFitFullScreen }: UfoClawWidgetSet
     },
   });
 
+  const handleSave = () => {
+    if (!current || saveMutation.isPending) return;
+    saveSeqRef.current += 1;
+    saveMutation.mutate({ values: current, rev: draft?.rev ?? null, seq: saveSeqRef.current });
+  };
+
   return (
     <Stack gap="xs">
       <Divider />
@@ -79,6 +87,17 @@ export function UfoClawWidgetSettingsPanel({ onFitFullScreen }: UfoClawWidgetSet
       </Button>
 
       {query.isLoading && <Skeleton height={160} />}
+
+      {query.isError && (
+        <Alert color="ptbError" variant="light" icon={<AlertCircle size={14} />} p="xs">
+          <Stack gap={6}>
+            <Text size="xs">Failed to load UFO Claw settings.</Text>
+            <Button size="compact-xs" variant="light" onClick={() => void query.refetch()}>
+              Retry
+            </Button>
+          </Stack>
+        </Alert>
+      )}
 
       {current && (
         <>
@@ -163,7 +182,8 @@ export function UfoClawWidgetSettingsPanel({ onFitFullScreen }: UfoClawWidgetSet
             size="xs"
             leftSection={<Save size={13} />}
             loading={saveMutation.isPending}
-            onClick={() => saveMutation.mutate({ values: current, rev: draft?.rev ?? null })}
+            disabled={saveMutation.isPending}
+            onClick={handleSave}
             fullWidth
           >
             Save Claw Settings

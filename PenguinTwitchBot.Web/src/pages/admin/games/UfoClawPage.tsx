@@ -213,10 +213,17 @@ export function UfoClawPage() {
     updateSelectedSet((set) => ({ ...set, entries: [...set.entries, newEntry] }));
   };
 
-  const handleUpdateEntry = (entryId: string, patch: Partial<UfoClawEntryDto>) => {
-    updateSelectedSet((set) => ({
-      ...set,
-      entries: set.entries.map((item) => (item.id === entryId ? { ...item, ...patch } : item)),
+  const handleUpdateEntry = (setId: string, entryId: string, patch: Partial<UfoClawEntryDto>) => {
+    updateSettings((cur) => ({
+      ...cur,
+      prizeSets: cur.prizeSets.map((set) =>
+        set.id === setId
+          ? {
+              ...set,
+              entries: set.entries.map((item) => (item.id === entryId ? { ...item, ...patch } : item)),
+            }
+          : set,
+      ),
     }));
   };
 
@@ -279,6 +286,7 @@ export function UfoClawPage() {
               <Select
                 size="xs"
                 label="Mode"
+                allowDeselect={false}
                 data={[
                   { value: 'prizes', label: 'Prizes' },
                   { value: 'viewers', label: 'Viewers' },
@@ -291,6 +299,7 @@ export function UfoClawPage() {
                 <Select
                   size="xs"
                   label="Prize Set"
+                  allowDeselect={false}
                   data={settings.prizeSets.map((set) => ({ value: set.id, label: set.name || '(Unnamed Set)' }))}
                   value={selectedSetId || null}
                   onChange={(v) => v !== null && setSetIdOverride(v)}
@@ -445,7 +454,7 @@ export function UfoClawPage() {
                                     aria-label="Enable prize"
                                     checked={entry.enabled}
                                     onChange={(e) =>
-                                      handleUpdateEntry(entry.id, { enabled: e.currentTarget.checked })
+                                      handleUpdateEntry(selectedSet.id, entry.id, { enabled: e.currentTarget.checked })
                                     }
                                   />
                                 </Table.Td>
@@ -456,7 +465,7 @@ export function UfoClawPage() {
                                     aria-label="Prize label"
                                     value={entry.label}
                                     onChange={(e) =>
-                                      handleUpdateEntry(entry.id, { label: e.currentTarget.value })
+                                      handleUpdateEntry(selectedSet.id, entry.id, { label: e.currentTarget.value })
                                     }
                                   />
                                 </Table.Td>
@@ -466,7 +475,7 @@ export function UfoClawPage() {
                                     aria-label="Prize value"
                                     value={entry.value}
                                     onChange={(e) =>
-                                      handleUpdateEntry(entry.id, { value: e.currentTarget.value })
+                                      handleUpdateEntry(selectedSet.id, entry.id, { value: e.currentTarget.value })
                                     }
                                   />
                                 </Table.Td>
@@ -480,7 +489,7 @@ export function UfoClawPage() {
                                     value={entry.weight}
                                     onChange={(v) => {
                                       if (typeof v === 'number') {
-                                        handleUpdateEntry(entry.id, { weight: v });
+                                        handleUpdateEntry(selectedSet.id, entry.id, { weight: v });
                                       }
                                     }}
                                   />
@@ -496,7 +505,7 @@ export function UfoClawPage() {
                                     aria-label="Prize color"
                                     value={entry.color || '#2ec4b6'}
                                     onChange={(e) =>
-                                      handleUpdateEntry(entry.id, { color: e.currentTarget.value })
+                                      handleUpdateEntry(selectedSet.id, entry.id, { color: e.currentTarget.value })
                                     }
                                     style={{ width: 38, height: 30, border: 'none', background: 'transparent', cursor: 'pointer' }}
                                   />
@@ -546,7 +555,7 @@ export function UfoClawPage() {
                                     kind="image"
                                     value={entry.imageUrl ?? ''}
                                     entityKey={`ufoclaw-entry-${selectedSet.id}-${entry.id}`}
-                                    onChange={(url) => handleUpdateEntry(entry.id, { imageUrl: url })}
+                                    onChange={(url) => handleUpdateEntry(selectedSet.id, entry.id, { imageUrl: url })}
                                   />
                                 </Table.Td>
                               </Table.Tr>

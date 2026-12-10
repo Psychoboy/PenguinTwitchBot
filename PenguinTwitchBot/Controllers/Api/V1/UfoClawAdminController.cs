@@ -201,13 +201,14 @@ public sealed class UfoClawAdminController(
     {
         if (doc.Grab is not { } grab) return false;
         var now = DateTimeOffset.UtcNow;
+        var animationEnd = grab.StartedAtUtc.AddSeconds(grab.Rules.DurationSeconds);
         if (grab.Completed)
         {
-            return now < (grab.CompletedAtUtc ?? grab.StartedAtUtc).AddSeconds(grab.Rules.RevealSeconds);
+            return now < (grab.CompletedAtUtc ?? animationEnd).AddSeconds(grab.Rules.RevealSeconds);
         }
 
         return grab.OverlayAnimationAcknowledged &&
-            now < (grab.OverlayAnimationAcknowledgedAtUtc ?? grab.StartedAtUtc).AddSeconds(grab.Rules.RevealSeconds);
+            now < (grab.OverlayAnimationAcknowledgedAtUtc ?? animationEnd).AddSeconds(grab.Rules.RevealSeconds);
     }
 
     private async Task<string> GetOverlayKeySafeAsync()
