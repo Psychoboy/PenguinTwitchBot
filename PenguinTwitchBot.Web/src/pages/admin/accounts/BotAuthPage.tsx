@@ -38,6 +38,7 @@ import {
 } from '../../../api/accountsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
+import { savedSecretPlaceholder } from '../../../utils/secrets';
 
 const QUERY_KEY = ['admin-bot-auth'];
 
@@ -407,6 +408,7 @@ function AppConfigCard({ status }: { status: BotAuthStatusDto }) {
             }
             maxLength={SECRET_MAX}
             autoComplete="new-password"
+            placeholder={savedSecretPlaceholder(status.hasClientSecret)}
             value={values.clientSecret}
             disabled={saveMutation.isPending}
             onChange={(e) => edit({ clientSecret: e.currentTarget.value })}
@@ -422,6 +424,7 @@ function AppConfigCard({ status }: { status: BotAuthStatusDto }) {
             }
             maxLength={SECRET_MAX}
             autoComplete="new-password"
+            placeholder={values.clearExtensionSecret ? undefined : savedSecretPlaceholder(status.hasExtensionSecret)}
             value={values.extensionSecret}
             disabled={saveMutation.isPending || values.clearExtensionSecret}
             error={!values.clearExtensionSecret ? extensionSecretError(values.extensionSecret) : null}

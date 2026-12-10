@@ -22,7 +22,10 @@ import {
   Search,
   Settings,
   Shield,
+  SlidersHorizontal,
+  Trophy,
   Users,
+  Wrench,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -144,6 +147,19 @@ const CHAT_GAME_NAV_ITEMS: NavGameItem[] = [
   { label: 'Steal', href: '/games/chat-settings?game=steal', featureKey: 'Steal' },
   { label: 'First', href: '/games/chat-settings?game=first', featureKey: 'First' },
 ];
+
+const CONFIG_SETTINGS_PATHS = [
+  '/settings/bot-auth',
+  '/settings/app',
+  '/settings/announcements',
+  '/settings/themes',
+  '/settings/websockets',
+  '/settings/integrations',
+  '/voices',
+];
+const CONFIG_TOOLS_PATHS = ['/tools/media', '/tools/followers', '/settings/updates', '/backups', '/validation-status'];
+const CONFIG_POINTS_PATHS = ['/settings/channel-points', '/settings/loyalty-bonuses', '/settings/points', '/settings/raidrewards'];
+const CONFIG_PATHS = [...CONFIG_SETTINGS_PATHS, ...CONFIG_TOOLS_PATHS, ...CONFIG_POINTS_PATHS, '/obs/connections'];
 
 function isSpaHref(href: string): boolean {
   const clean = href.split(/[?#]/)[0].toLowerCase();
@@ -462,59 +478,70 @@ export function AdminNavSection({
             type="button"
             label="Configuration"
             leftSection={<Settings size={16} />}
-            defaultOpened={[
-              '/tools/media',
-              '/voices',
-              '/settings/channel-points',
-              '/settings/announcements',
-              '/settings/loyalty-bonuses',
-              '/settings/points',
-              '/settings/raidrewards',
-              '/obs/connections',
-              '/tools/followers',
-              '/settings/websockets',
-              '/validation-status',
-              '/backups',
-              '/settings/updates',
-              '/settings/bot-auth',
-              '/settings/integrations',
-              '/settings/app',
-              '/settings/themes',
-            ].includes(location.pathname)}
+            defaultOpened={CONFIG_PATHS.includes(location.pathname)}
             className="ptb-nav-link"
           >
-            {isStreamer && (
-              <NavLink component={Link} to="/settings/bot-auth" label="Bot Authentication" active={location.pathname === '/settings/bot-auth'} className="ptb-nav-link" />
+            {(isStreamer || isFeatureEnabled('TTS', true)) && (
+              <NavLink
+                component="button"
+                type="button"
+                label="Settings"
+                leftSection={<SlidersHorizontal size={16} />}
+                defaultOpened={CONFIG_SETTINGS_PATHS.includes(location.pathname)}
+                className="ptb-nav-link"
+              >
+                {isStreamer && (
+                  <NavLink component={Link} to="/settings/bot-auth" label="Bot Authentication" active={location.pathname === '/settings/bot-auth'} className="ptb-nav-link" />
+                )}
+                {isStreamer && (
+                  <NavLink component={Link} to="/settings/app" label="Bot Settings" active={location.pathname === '/settings/app'} className="ptb-nav-link" />
+                )}
+                {isStreamer && (
+                  <NavLink component={Link} to="/settings/announcements" label="Announcements" active={location.pathname === '/settings/announcements'} className="ptb-nav-link" />
+                )}
+                {isStreamer && (
+                  <NavLink component={Link} to="/settings/themes" label="Themes" active={location.pathname === '/settings/themes'} className="ptb-nav-link" />
+                )}
+                {isStreamer && (
+                  <NavLink component={Link} to="/settings/websockets" label="Websocket Queues" active={location.pathname === '/settings/websockets'} className="ptb-nav-link" />
+                )}
+                {isStreamer && (
+                  <NavLink component={Link} to="/settings/integrations" label="Integrations" active={location.pathname === '/settings/integrations'} className="ptb-nav-link" />
+                )}
+                {isFeatureEnabled('TTS', true) && (
+                  <NavLink component={Link} to="/voices" label="Voices" active={location.pathname === '/voices'} className="ptb-nav-link" />
+                )}
+              </NavLink>
             )}
-            {isStreamer && (
-              <NavLink component={Link} to="/settings/app" label="Bot Settings" active={location.pathname === '/settings/app'} className="ptb-nav-link" />
-            )}
-            {isStreamer && (
-              <NavLink component={Link} to="/settings/announcements" label="Announcements" active={location.pathname === '/settings/announcements'} className="ptb-nav-link" />
-            )}
-            {isStreamer && (
-              <NavLink component={Link} to="/settings/themes" label="Themes" active={location.pathname === '/settings/themes'} className="ptb-nav-link" />
-            )}
-            {isStreamer && (
-              <NavLink component={Link} to="/settings/websockets" label="Websocket Queues" active={location.pathname === '/settings/websockets'} className="ptb-nav-link" />
-            )}
-            {isStreamer && (
-              <NavLink component={Link} to="/settings/integrations" label="Integrations" active={location.pathname === '/settings/integrations'} className="ptb-nav-link" />
-            )}
-            {isFeatureEnabled('TTS', true) && (
-              <NavLink component={Link} to="/voices" label="Voices" active={location.pathname === '/voices'} className="ptb-nav-link" />
-            )}
-            <NavLink component={Link} to="/tools/media" label="Media Library" active={location.pathname === '/tools/media'} className="ptb-nav-link" />
-            <NavLink component={Link} to="/tools/followers" label="Follower Sync" active={location.pathname === '/tools/followers'} className="ptb-nav-link" />
-            <NavLink component={Link} to="/settings/updates" label="Updates & Logs" active={location.pathname === '/settings/updates'} className="ptb-nav-link" />
-            {isStreamer && (
-              <NavLink component={Link} to="/backups" label="Backups" active={location.pathname === '/backups'} className="ptb-nav-link" />
-            )}
-            <NavLink component={Link} to="/validation-status" label="Validation Status" active={location.pathname === '/validation-status'} className="ptb-nav-link" />
-            <NavLink component={Link} to="/settings/channel-points" label="Channel Points" active={location.pathname === '/settings/channel-points'} className="ptb-nav-link" />
-            <NavLink component={Link} to="/settings/loyalty-bonuses" label="Loyalty Bonuses" active={location.pathname === '/settings/loyalty-bonuses'} className="ptb-nav-link" />
-            <NavLink component={Link} to="/settings/points" label="Point Settings" active={location.pathname === '/settings/points'} className="ptb-nav-link" />
-            <NavLink component={Link} to="/settings/raidrewards" label="Raid Rewards" active={location.pathname === '/settings/raidrewards'} className="ptb-nav-link" />
+            <NavLink
+              component="button"
+              type="button"
+              label="Tools"
+              leftSection={<Wrench size={16} />}
+              defaultOpened={CONFIG_TOOLS_PATHS.includes(location.pathname)}
+              className="ptb-nav-link"
+            >
+              <NavLink component={Link} to="/tools/media" label="Media Library" active={location.pathname === '/tools/media'} className="ptb-nav-link" />
+              <NavLink component={Link} to="/tools/followers" label="Follower Sync" active={location.pathname === '/tools/followers'} className="ptb-nav-link" />
+              <NavLink component={Link} to="/settings/updates" label="Updates & Logs" active={location.pathname === '/settings/updates'} className="ptb-nav-link" />
+              {isStreamer && (
+                <NavLink component={Link} to="/backups" label="Backups" active={location.pathname === '/backups'} className="ptb-nav-link" />
+              )}
+              <NavLink component={Link} to="/validation-status" label="Validation Status" active={location.pathname === '/validation-status'} className="ptb-nav-link" />
+            </NavLink>
+            <NavLink
+              component="button"
+              type="button"
+              label="Points & Rewards"
+              leftSection={<Trophy size={16} />}
+              defaultOpened={CONFIG_POINTS_PATHS.includes(location.pathname)}
+              className="ptb-nav-link"
+            >
+              <NavLink component={Link} to="/settings/channel-points" label="Channel Points" active={location.pathname === '/settings/channel-points'} className="ptb-nav-link" />
+              <NavLink component={Link} to="/settings/loyalty-bonuses" label="Loyalty Bonuses" active={location.pathname === '/settings/loyalty-bonuses'} className="ptb-nav-link" />
+              <NavLink component={Link} to="/settings/points" label="Point Settings" active={location.pathname === '/settings/points'} className="ptb-nav-link" />
+              <NavLink component={Link} to="/settings/raidrewards" label="Raid Rewards" active={location.pathname === '/settings/raidrewards'} className="ptb-nav-link" />
+            </NavLink>
             <NavLink component={Link} to="/obs/connections" label="OBS Connections" active={location.pathname === '/obs/connections'} className="ptb-nav-link" />
           </NavLink>
 

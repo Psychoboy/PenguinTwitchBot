@@ -38,6 +38,7 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
+import { savedSecretPlaceholder } from '../../../utils/secrets';
 
 const QUERY_KEY = ['admin-obs-connections'];
 
@@ -360,6 +361,7 @@ function ConnectionFields({ editing, hasPassword, draft, onChange }: ConnectionF
         }
         maxLength={OBS_PASSWORD_MAX}
         autoComplete="new-password"
+        placeholder={draft.clearPassword ? undefined : savedSecretPlaceholder(editing && hasPassword)}
         disabled={draft.clearPassword}
         value={draft.password}
         onChange={(e) => set({ password: e.currentTarget.value })}

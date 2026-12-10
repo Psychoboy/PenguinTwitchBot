@@ -2,6 +2,7 @@ import { Alert, Badge, Checkbox, Group, PasswordInput, Stack, Text } from '@mant
 import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { savedSecretPlaceholder } from '../../../../utils/secrets';
 import { SECRET_MAX, testIntegration, type IntegrationProvider, type IntegrationTestResultDto } from '../../../../api/accountsAdminApi';
 
 export const SETTINGS_KEY = ['admin-integrations'];
@@ -37,6 +38,7 @@ export function SecretField({ label, description, hasSaved, value, clear = false
         description={hasSaved ? `${description} A value is saved; leave blank to keep it.` : description}
         maxLength={SECRET_MAX}
         autoComplete="new-password"
+        placeholder={clear ? undefined : savedSecretPlaceholder(hasSaved)}
         value={value}
         disabled={disabled || clear}
         onChange={(e) => onChange(e.currentTarget.value)}

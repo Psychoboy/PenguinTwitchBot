@@ -149,12 +149,17 @@ describe('BotAuthPage', () => {
     );
 
     renderWithProviders(<BotAuthPage />);
-    fireEvent.change(await screen.findByLabelText('Twitch Extension Shared Secret'), { target: { value: 'not base64!' } });
+    const extension = await screen.findByLabelText('Twitch Extension Shared Secret');
+    expect(extension).toHaveValue('');
+    expect(extension).toHaveAttribute('placeholder', '••••••••••••');
+    expect(screen.getByLabelText('Twitch Application Client Secret')).toHaveAttribute('placeholder', '••••••••••••');
+    fireEvent.change(extension, { target: { value: 'not base64!' } });
     expect(await screen.findByText('Extension secret must be a valid Base64 string.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
     expect(findCall(spy, 'PUT', '/app-config')).toBeUndefined();
 
     fireEvent.click(screen.getByLabelText('Remove the saved extension secret'));
+    expect(screen.getByLabelText('Twitch Extension Shared Secret')).not.toHaveAttribute('placeholder');
     fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
 
     await waitFor(() => expect(findCall(spy, 'PUT', '/app-config')).toBeDefined());
@@ -207,6 +212,7 @@ describe('IntegrationSettingsPage', () => {
 
     renderWithProviders(<IntegrationSettingsPage />);
     const url = await screen.findByLabelText('Song Search Lookup URL');
+    expect(screen.getByLabelText('YouTube API Key')).toHaveAttribute('placeholder', '••••••••••••');
     fireEvent.change(url, { target: { value: 'https://example.com/search' } });
     expect(await screen.findByText('Lookup URL must be an http(s) URL containing {0}.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save YouTube Settings' })).toBeDisabled();
@@ -303,6 +309,7 @@ describe('IntegrationSettingsPage', () => {
 
     expect(await screen.findByText('Enter an API key or turn the integration off.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save OpenAI Settings' })).toBeDisabled();
+    expect(screen.getByLabelText('OpenAI API Key')).not.toHaveAttribute('placeholder');
     fireEvent.change(screen.getByLabelText('OpenAI API Key'), { target: { value: 'sk-test' } });
     expect(screen.getByRole('button', { name: 'Save OpenAI Settings' })).toBeEnabled();
   });

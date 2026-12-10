@@ -71,7 +71,8 @@ describe('AdminNavSection', () => {
     expect(await screen.findByRole('link', { name: 'Point Settings' })).toHaveAttribute('href', '/settings/points');
     expect(screen.getByRole('link', { name: 'Loyalty Bonuses' })).toHaveAttribute('href', '/settings/loyalty-bonuses');
     expect(screen.getByRole('link', { name: 'Raid Rewards' })).toHaveAttribute('href', '/settings/raidrewards');
-    expect(screen.getByRole('link', { name: 'Announcements' })).toHaveAttribute('href', '/settings/announcements');
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(await screen.findByRole('link', { name: 'Announcements' })).toHaveAttribute('href', '/settings/announcements');
   });
 
   it('hides streamer-only configuration pages from editors', async () => {
@@ -86,7 +87,8 @@ describe('AdminNavSection', () => {
     expect(screen.queryByRole('link', { name: 'Integrations' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Bot Settings' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Themes' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Updates & Logs' })).toHaveAttribute('href', '/settings/updates');
+    fireEvent.click(screen.getByRole('button', { name: 'Tools' }));
+    expect(await screen.findByRole('link', { name: 'Updates & Logs' })).toHaveAttribute('href', '/settings/updates');
   });
 
   it('opens configuration for CP-4.1 account pages', async () => {
@@ -115,8 +117,30 @@ describe('AdminNavSection', () => {
 
     expect(await screen.findByRole('link', { name: 'Validation Status' })).toHaveAttribute('href', '/validation-status');
     expect(screen.getByRole('link', { name: 'Follower Sync' })).toHaveAttribute('href', '/tools/followers');
-    expect(screen.getByRole('link', { name: 'Websocket Queues' })).toHaveAttribute('href', '/settings/websockets');
     expect(screen.getByRole('link', { name: 'OBS Connections' })).toHaveAttribute('href', '/obs/connections');
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(await screen.findByRole('link', { name: 'Websocket Queues' })).toHaveAttribute('href', '/settings/websockets');
+  });
+
+  it('groups configuration into Settings, Tools, and Points & Rewards like the Blazor menu', async () => {
+    renderNav('/settings/app');
+
+    expect(await screen.findByRole('link', { name: 'Bot Settings' })).toHaveAttribute('href', '/settings/app');
+    expect(screen.queryByRole('link', { name: 'Backups' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Point Settings' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'OBS Connections' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tools' }));
+    expect(await screen.findByRole('link', { name: 'Backups' })).toHaveAttribute('href', '/backups');
+    fireEvent.click(screen.getByRole('button', { name: 'Points & Rewards' }));
+    expect(await screen.findByRole('link', { name: 'Point Settings' })).toHaveAttribute('href', '/settings/points');
+  });
+
+  it('hides the Settings group when none of its pages are available', async () => {
+    renderNav('/tools/media', (key) => key !== 'TTS', { isStreamer: false, isEditorOrStreamer: true, isModeratorOrStreamer: false });
+
+    expect(await screen.findByRole('link', { name: 'Media Library' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
   });
 
   it('gives moderators the CP-3.7B viewer tools without editor pages', async () => {

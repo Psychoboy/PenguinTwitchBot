@@ -197,6 +197,7 @@ describe('CP-4.1 Operations pages', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit Main OBS' }));
     let dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByLabelText('Password')).toHaveValue('');
+    expect(within(dialog).getByLabelText('Password')).toHaveAttribute('placeholder', '••••••••••••');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(findCall(spy, 'PUT', '/obs-connections/obs-1')).toBeTruthy());
     expect(bodyOf(findCall(spy, 'PUT', '/obs-connections/obs-1'))).toEqual({
