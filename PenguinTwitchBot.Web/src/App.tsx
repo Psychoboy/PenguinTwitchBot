@@ -169,6 +169,21 @@ const ImageProcessingPage = lazy(() =>
     default: m.ImageProcessingPage,
   }))
 );
+const RaidHistoryPage = lazy(() =>
+  import('./pages/admin/community/RaidHistoryPage').then((m) => ({ default: m.RaidHistoryPage }))
+);
+const AutoShoutoutsPage = lazy(() =>
+  import('./pages/admin/community/AutoShoutoutsPage').then((m) => ({ default: m.AutoShoutoutsPage }))
+);
+const BlacklistPage = lazy(() =>
+  import('./pages/admin/community/BlacklistPage').then((m) => ({ default: m.BlacklistPage }))
+);
+const ChannelPointsPage = lazy(() =>
+  import('./pages/admin/settings/ChannelPointsPage').then((m) => ({ default: m.ChannelPointsPage }))
+);
+const VoicesPage = lazy(() =>
+  import('./pages/admin/settings/VoicesPage').then((m) => ({ default: m.VoicesPage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -267,6 +282,12 @@ export function App() {
                   <Route path="/fishing/admin" element={<FishingAdminPage />} />
                   <Route path="/fishing/balance-analysis" element={<FishingBalanceAnalysisPage />} />
                   <Route path="/fishing/imageprocessing" element={<ImageProcessingPage />} />
+                  <Route path="/raidhistory" element={<RaidHistoryPage />} />
+                  <Route path="/community/auto-shoutouts" element={<AutoShoutoutsPage />} />
+                  <Route path="/blacklist" element={<BlacklistPage />} />
+                  <Route path="/blacklist/:id" element={<BlacklistPage />} />
+                  <Route path="/settings/channel-points" element={<ChannelPointsPage />} />
+                  <Route path="/voices" element={<VoicesPage />} />
                   <Route path="*" element={<Navigate to="/commands" replace />} />
                 </Route>
               </Routes>

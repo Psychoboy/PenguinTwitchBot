@@ -1,0 +1,58 @@
+import { Button, Group, Modal, Stack, Text, Tooltip, type ModalProps } from '@mantine/core';
+import type { ReactNode } from 'react';
+
+interface EditorModalProps {
+  opened: boolean;
+  title: ReactNode;
+  pending: boolean;
+  submitLabel: string;
+  validationError?: string | null;
+  size?: ModalProps['size'];
+  onClose: () => void;
+  onSubmit: () => void;
+  children: ReactNode;
+}
+
+export function EditorModal({
+  opened,
+  title,
+  pending,
+  submitLabel,
+  validationError,
+  size = 'lg',
+  onClose,
+  onSubmit,
+  children,
+}: EditorModalProps) {
+  return (
+    <Modal
+      opened={opened}
+      onClose={() => !pending && onClose()}
+      title={title}
+      size={size}
+      centered
+      closeOnClickOutside={!pending}
+      closeOnEscape={!pending}
+      withCloseButton={!pending}
+    >
+      <Stack gap="sm">
+        {children}
+        <Group justify="space-between" mt="xs" wrap="nowrap" gap="sm">
+          <Text size="xs" c="dimmed" role={validationError ? 'status' : undefined}>
+            {validationError}
+          </Text>
+          <Group gap="sm" wrap="nowrap">
+            <Button variant="default" disabled={pending} onClick={onClose}>
+              Cancel
+            </Button>
+            <Tooltip label={validationError ?? ''} disabled={!validationError}>
+              <Button loading={pending} disabled={Boolean(validationError)} onClick={onSubmit}>
+                {submitLabel}
+              </Button>
+            </Tooltip>
+          </Group>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}

@@ -12,8 +12,20 @@ public class PiperVoiceInfo
     public bool IsDownloaded { get; set; }
 }
 
+public sealed record PiperCachedModel(string Key, long SizeBytes);
+
+public enum PiperModelDeleteResult
+{
+    Deleted,
+    NotFound,
+    InUse,
+    InvalidKey
+}
+
 public interface IPiperService
 {
+    IReadOnlyList<PiperCachedModel> GetCachedModels();
+    PiperModelDeleteResult DeleteModel(string modelKey);
     Task<bool> EnsurePiperExecutableAsync();
     Task<IReadOnlyList<PiperVoiceInfo>> GetVoicesAsync();
     bool IsModelDownloaded(string modelKey);

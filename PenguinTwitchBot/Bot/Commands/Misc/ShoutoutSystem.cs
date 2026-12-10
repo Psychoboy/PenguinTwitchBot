@@ -7,7 +7,7 @@ using PenguinTwitchBot.Database.Repository;
 
 namespace PenguinTwitchBot.Bot.Commands.Misc
 {
-    public class ShoutoutSystem : BaseCommandService, IHostedService
+    public class ShoutoutSystem : BaseCommandService, IHostedService, IAutoShoutoutService
     {
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ITwitchService _twitchService;

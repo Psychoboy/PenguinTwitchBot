@@ -337,5 +337,64 @@ namespace PenguinTwitchBot.Test.Services
                 }
             }
         }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("../secrets")]
+        [InlineData("en_US/../../x")]
+        [InlineData(".hidden")]
+        [InlineData("model name")]
+        public void DeleteModel_RejectsUnsafeKeys(string key)
+        {
+            var service = new PiperService(Substitute.For<ILogger<PiperService>>());
+
+            Assert.Equal(PiperModelDeleteResult.InvalidKey, service.DeleteModel(key));
+        }
+
+        [Fact]
+        public void DeleteModel_ReturnsNotFound_WhenModelIsNotCached()
+        {
+            var service = new PiperService(Substitute.For<ILogger<PiperService>>());
+
+            Assert.Equal(PiperModelDeleteResult.NotFound, service.DeleteModel("test_voice-never-downloaded"));
+        }
+
+        [Fact]
+        public void CachedModels_ListsAndDeletesNestedAndFlatLayouts()
+        {
+            var service = new PiperService(Substitute.For<ILogger<PiperService>>());
+            var modelsDir = GetTestModelsDirectory();
+            var nestedKey = "test_voice-cache-nested";
+            var flatKey = "test_voice-cache-flat";
+            var nestedDir = Path.Combine(modelsDir, nestedKey);
+            var flatOnnx = Path.Combine(modelsDir, $"{flatKey}.onnx");
+            var flatJson = Path.Combine(modelsDir, $"{flatKey}.onnx.json");
+
+            Directory.CreateDirectory(nestedDir);
+            File.WriteAllText(Path.Combine(nestedDir, $"{nestedKey}.onnx"), "12345");
+            File.WriteAllText(Path.Combine(nestedDir, "model.json"), "{}");
+            File.WriteAllText(flatOnnx, "123");
+            File.WriteAllText(flatJson, "{}");
+
+            try
+            {
+                var cached = service.GetCachedModels();
+                Assert.Equal(7, Assert.Single(cached, m => m.Key == nestedKey).SizeBytes);
+                Assert.Equal(5, Assert.Single(cached, m => m.Key == flatKey).SizeBytes);
+
+                Assert.Equal(PiperModelDeleteResult.Deleted, service.DeleteModel(nestedKey));
+                Assert.Equal(PiperModelDeleteResult.Deleted, service.DeleteModel(flatKey));
+                Assert.False(Directory.Exists(nestedDir));
+                Assert.False(File.Exists(flatOnnx));
+                Assert.False(File.Exists(flatJson));
+                Assert.DoesNotContain(service.GetCachedModels(), m => m.Key == nestedKey || m.Key == flatKey);
+            }
+            finally
+            {
+                if (Directory.Exists(nestedDir)) Directory.Delete(nestedDir, true);
+                if (File.Exists(flatOnnx)) File.Delete(flatOnnx);
+                if (File.Exists(flatJson)) File.Delete(flatJson);
+            }
+        }
     }
 }

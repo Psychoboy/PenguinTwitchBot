@@ -7,7 +7,7 @@ using Timer = System.Timers.Timer;
 
 namespace PenguinTwitchBot.Bot.Commands.Misc
 {
-    public class RaidTracker : BaseCommandService, IHostedService
+    public class RaidTracker : BaseCommandService, IHostedService, IRaidTracker
     {
         private readonly ILogger<RaidTracker> _logger;
         private readonly ITwitchService _twitchService;

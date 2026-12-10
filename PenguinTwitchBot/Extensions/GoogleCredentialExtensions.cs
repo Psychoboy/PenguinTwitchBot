@@ -8,6 +8,9 @@ namespace PenguinTwitchBot.Extensions
     {
         private const string GttsJsonFileName = "gtts.json";
 
+        public static bool HasGoogleCredentials(this IWebHostEnvironment environment) =>
+            File.Exists(Path.Combine(environment.ContentRootPath, GttsJsonFileName));
+
         /// <summary>
         /// Load Google credentials from gtts.json file in the content root directory.
         /// Uses CredentialFactory pattern recommended by Google Cloud libraries.

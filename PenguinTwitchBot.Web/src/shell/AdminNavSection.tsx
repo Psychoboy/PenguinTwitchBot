@@ -87,6 +87,11 @@ const SPA_ROUTE_PREFIXES = [
   '/games/racing',
   '/games/ufoclaw',
   '/games/starship',
+  '/raidhistory',
+  '/community/auto-shoutouts',
+  '/blacklist',
+  '/settings/channel-points',
+  '/voices',
 ];
 
 interface NavGameItem {
@@ -247,12 +252,12 @@ export function AdminNavSection({
             type="button"
             label="Stream Tools"
             leftSection={<Radio size={16} />}
-            defaultOpened={['/music', '/playlists', '/bannedsongs', '/songcooldowns', '/viewplaylist', '/overlay/'].some((p) =>
+            defaultOpened={['/raidhistory', '/music', '/playlists', '/bannedsongs', '/songcooldowns', '/viewplaylist', '/overlay/'].some((p) =>
               location.pathname.startsWith(p)
             )}
             className="ptb-nav-link"
           >
-            <NavLink component="a" href="/raidhistory" label="Raid History" className="ptb-nav-link" />
+            <NavLink component={Link} to="/raidhistory" label="Raid History" active={location.pathname === '/raidhistory'} className="ptb-nav-link" />
             <NavLink
               component="a"
               href="/musicplayer"
@@ -390,16 +395,23 @@ export function AdminNavSection({
             <NavLink component={Link} to="/actions/history" label="History" active={location.pathname === '/actions/history'} className="ptb-nav-link" />
           </NavLink>
 
-          <NavLink component="button" type="button" label="Community" leftSection={<Users size={16} />} className="ptb-nav-link">
+          <NavLink
+            component="button"
+            type="button"
+            label="Community"
+            leftSection={<Users size={16} />}
+            defaultOpened={location.pathname === '/community/auto-shoutouts' || location.pathname.startsWith('/blacklist')}
+            className="ptb-nav-link"
+          >
             <NavLink component="a" href="/community/viewers" label="Viewers" className="ptb-nav-link" />
             <NavLink component="a" href="/community/subscribers" label="Subscribers" className="ptb-nav-link" />
             <NavLink component="a" href="/community/connected-viewers" label="Connected Viewers" className="ptb-nav-link" />
-            <NavLink component="a" href="/community/auto-shoutouts" label="Auto Shoutouts" className="ptb-nav-link" />
+            <NavLink component={Link} to="/community/auto-shoutouts" label="Auto Shoutouts" active={location.pathname === '/community/auto-shoutouts'} className="ptb-nav-link" />
             <NavLink component="a" href="/community/known-bots" label="Known Bots" className="ptb-nav-link" />
             {isFeatureEnabled('QuoteSystem', true) && (
               <NavLink component="a" href="/community/quotes" label="Manage Quotes" className="ptb-nav-link" />
             )}
-            <NavLink component="a" href="/blacklist" label="Blacklist" className="ptb-nav-link" />
+            <NavLink component={Link} to="/blacklist" label="Blacklist" active={location.pathname.startsWith('/blacklist')} className="ptb-nav-link" />
           </NavLink>
 
           {isFeatureEnabled('GiveawayFeature', true) && (
@@ -424,7 +436,7 @@ export function AdminNavSection({
             type="button"
             label="Configuration"
             leftSection={<Settings size={16} />}
-            defaultOpened={location.pathname === '/tools/media'}
+            defaultOpened={['/tools/media', '/voices', '/settings/channel-points'].includes(location.pathname)}
             className="ptb-nav-link"
           >
             <NavLink component="a" href="/settings/bot-auth" label="Bot Authentication" className="ptb-nav-link" />
@@ -436,14 +448,14 @@ export function AdminNavSection({
             <NavLink component="a" href="/settings/websockets" label="Websocket Queues" className="ptb-nav-link" />
             <NavLink component="a" href="/settings/integrations" label="Integrations" className="ptb-nav-link" />
             {isFeatureEnabled('TTS', true) && (
-              <NavLink component="a" href="/voices" label="Voices" className="ptb-nav-link" />
+              <NavLink component={Link} to="/voices" label="Voices" active={location.pathname === '/voices'} className="ptb-nav-link" />
             )}
             <NavLink component={Link} to="/tools/media" label="Media Library" active={location.pathname === '/tools/media'} className="ptb-nav-link" />
             <NavLink component="a" href="/tools/followers" label="Follower Sync" className="ptb-nav-link" />
             <NavLink component="a" href="/settings/updates" label="Updates & Logs" className="ptb-nav-link" />
             <NavLink component="a" href="/backups" label="Backups" className="ptb-nav-link" />
             <NavLink component="a" href="/validation-status" label="Validation Status" className="ptb-nav-link" />
-            <NavLink component="a" href="/settings/channel-points" label="Channel Points" className="ptb-nav-link" />
+            <NavLink component={Link} to="/settings/channel-points" label="Channel Points" active={location.pathname === '/settings/channel-points'} className="ptb-nav-link" />
             <NavLink component="a" href="/settings/loyalty-bonuses" label="Loyalty Bonuses" className="ptb-nav-link" />
             <NavLink component="a" href="/settings/points" label="Point Settings" className="ptb-nav-link" />
             <NavLink component="a" href="/settings/raidrewards" label="Raid Rewards" className="ptb-nav-link" />

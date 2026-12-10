@@ -305,6 +305,67 @@ public class PiperService(ILogger<PiperService> logger) : IPiperService
         return File.Exists(onnxPath) && File.Exists(onnxJsonPath) && File.Exists(modelJsonPath);
     }
 
+    public IReadOnlyList<PiperCachedModel> GetCachedModels()
+    {
+        if (!Directory.Exists(PiperModelsDirectory)) return [];
+
+        var models = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        foreach (var dir in Directory.EnumerateDirectories(PiperModelsDirectory))
+        {
+            var key = Path.GetFileName(dir);
+            if (!File.Exists(Path.Combine(dir, $"{key}.onnx"))) continue;
+            models[key] = Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+        }
+
+        foreach (var onnx in Directory.EnumerateFiles(PiperModelsDirectory, "*.onnx"))
+        {
+            var key = Path.GetFileNameWithoutExtension(onnx);
+            if (models.ContainsKey(key)) continue;
+            var config = onnx + ".json";
+            models[key] = new FileInfo(onnx).Length + (File.Exists(config) ? new FileInfo(config).Length : 0);
+        }
+
+        return models.Select(m => new PiperCachedModel(m.Key, m.Value)).OrderBy(m => m.Key, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public PiperModelDeleteResult DeleteModel(string modelKey)
+    {
+        if (!IsSafeModelKey(modelKey)) return PiperModelDeleteResult.InvalidKey;
+
+        _modelLock.Wait();
+        try
+        {
+            var nestedDir = Path.Combine(PiperModelsDirectory, modelKey);
+            var flatFiles = new[] { $"{modelKey}.onnx", $"{modelKey}.onnx.json" }
+                .Select(f => Path.Combine(PiperModelsDirectory, f))
+                .Where(File.Exists)
+                .ToList();
+
+            if (!Directory.Exists(nestedDir) && flatFiles.Count == 0) return PiperModelDeleteResult.NotFound;
+
+            if (Directory.Exists(nestedDir)) Directory.Delete(nestedDir, recursive: true);
+            foreach (var file in flatFiles) File.Delete(file);
+            _loadedModels.TryRemove(modelKey, out _);
+            logger.LogInformation("Deleted cached Piper model {ModelKey}", modelKey);
+            return PiperModelDeleteResult.Deleted;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Could not delete Piper model {ModelKey}; it may be in use.", modelKey);
+            return PiperModelDeleteResult.InUse;
+        }
+        finally
+        {
+            _modelLock.Release();
+        }
+    }
+
+    private static bool IsSafeModelKey(string modelKey) =>
+        !string.IsNullOrWhiteSpace(modelKey)
+        && !modelKey.Contains("..", StringComparison.Ordinal)
+        && modelKey.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.')
+        && char.IsAsciiLetterOrDigit(modelKey[0]);
+
     public async Task<bool> DownloadVoiceAsync(string modelKey)
     {
         if (IsModelDownloaded(modelKey)) return true;
