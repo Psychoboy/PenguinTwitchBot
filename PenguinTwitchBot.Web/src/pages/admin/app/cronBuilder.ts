@@ -54,7 +54,7 @@ const isInt = (value: string) => /^\d+$/.test(value);
 /** Reads a Quartz cron into builder state; shapes the builder cannot represent keep the previous state. */
 export function parseCron(cron: string, previous: CronBuilderState): CronBuilderState {
   const parts = cron.trim().split(/\s+/);
-  if (parts.length !== 6) return previous;
+  if (parts.length !== 6 || parts[0] !== '0') return previous;
   const [, min, hr, dom, mon, dow] = parts;
   const minute = () => clampCronField('minute', Number(min));
   const hour = () => clampCronField('hour', Number(hr));

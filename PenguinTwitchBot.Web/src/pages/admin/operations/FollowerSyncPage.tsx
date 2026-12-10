@@ -49,6 +49,7 @@ const SYNC_KEY = ['admin-followers-sync'];
 const LOOKUP_KEY = ['admin-followers-lookup'];
 const SCHEDULE_KEY = ['admin-followers-schedule'];
 const SYNC_POLL_MS = 2000;
+const SYNC_IDLE_POLL_MS = 30000;
 const numberFormat = new Intl.NumberFormat();
 
 const INTERVAL_OPTIONS = [
@@ -97,14 +98,22 @@ function FollowerSyncContent() {
   const syncQuery = useQuery({
     queryKey: SYNC_KEY,
     queryFn: ({ signal }) => fetchFollowerSyncStatus(signal),
-    refetchInterval: (q) => (q.state.data?.isRunning ? SYNC_POLL_MS : false),
+    refetchInterval: (q) => (q.state.data?.isRunning ? SYNC_POLL_MS : SYNC_IDLE_POLL_MS),
   });
   const sync: FollowerSyncStatusDto | undefined = syncQuery.data;
   const syncing = sync?.isRunning ?? false;
 
   const wasRunning = useRef(false);
+  const lastCompletedAt = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     if (!sync) return;
+    const completedAt = sync.lastResult?.completedAtUtc ?? null;
+    const finishedElsewhere = lastCompletedAt.current !== undefined && completedAt !== lastCompletedAt.current;
+    lastCompletedAt.current = completedAt;
+    if (finishedElsewhere && !wasRunning.current) {
+      void queryClient.invalidateQueries({ queryKey: [LIST_KEY] });
+      void queryClient.invalidateQueries({ queryKey: SCHEDULE_KEY });
+    }
     if (wasRunning.current && !sync.isRunning) {
       if (sync.lastError) {
         notifications.show({

@@ -288,6 +288,73 @@ describe('IntegrationSettingsPage', () => {
     });
   });
 
+  it('resets channel and role ids when switching servers', async () => {
+    const settings = integrationSettings({
+      discord: { ...integrationSettings().discord, connected: true, broadcastChannelId: '2234567890123456789' },
+    });
+    const spy = mockFetch(
+      handler(settings, (url, init) => {
+        if (url.endsWith('/discord') && init?.method === 'PUT') return json({ restarted: false, settings });
+        if (!url.endsWith('/discord/lookup')) return undefined;
+        const other = JSON.parse(String(init?.body ?? '{}')).serverId === '9234567890123456789';
+        return json({
+          guilds: [
+            { id: '1234567890123456789', name: 'Penguin Guild' },
+            { id: '9234567890123456789', name: 'Other Guild' },
+          ],
+          channels: [other ? { id: '8234567890123456789', name: 'other-chat' } : { id: '2234567890123456789', name: 'announcements' }],
+          roles: [],
+        });
+      })
+    );
+
+    renderWithProviders(<IntegrationSettingsPage />, '/settings/integrations?tab=discord');
+
+    const server = (await screen.findAllByLabelText('Server', { selector: 'input' }))[0];
+    await waitFor(() => expect(server).toHaveValue('Penguin Guild'));
+    fireEvent.change(server, { target: { value: 'Other' } });
+    fireEvent.click(await screen.findByRole('option', { name: 'Other Guild', hidden: true }));
+    await screen.findByText('#other-chat');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Discord Settings' }));
+    await waitFor(() => expect(findCall(spy, 'PUT', '/discord')).toBeDefined());
+    expect(bodyOf(findCall(spy, 'PUT', '/discord'))).toMatchObject({ serverId: '9234567890123456789', broadcastChannelId: '0' });
+  });
+
+  it('reloads the saved server channels when discarding a server switch', async () => {
+    const settings = integrationSettings({ discord: { ...integrationSettings().discord, connected: true } });
+    const spy = mockFetch(
+      handler(settings, (url) =>
+        url.endsWith('/discord/lookup')
+          ? json({
+              guilds: [
+                { id: '1234567890123456789', name: 'Penguin Guild' },
+                { id: '9234567890123456789', name: 'Other Guild' },
+              ],
+              channels: [],
+              roles: [],
+            })
+          : undefined
+      )
+    );
+
+    renderWithProviders(<IntegrationSettingsPage />, '/settings/integrations?tab=discord');
+
+    const server = (await screen.findAllByLabelText('Server', { selector: 'input' }))[0];
+    await waitFor(() => expect(server).toHaveValue('Penguin Guild'));
+    fireEvent.change(server, { target: { value: 'Other' } });
+    fireEvent.click(await screen.findByRole('option', { name: 'Other Guild', hidden: true }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard Changes' }));
+
+    await waitFor(() => expect(server).toHaveValue('Penguin Guild'));
+    const lookups = spy.mock.calls.filter(([url]) => String(url).endsWith('/discord/lookup'));
+    expect(lookups.map((call) => JSON.parse(String((call[1] as RequestInit).body)).serverId)).toEqual([
+      '1234567890123456789',
+      '9234567890123456789',
+      '1234567890123456789',
+    ]);
+  });
+
   it('clears the weather key when the integration is turned off', async () => {
     const spy = mockFetch(
       handler(integrationSettings(), (url, init) => (url.endsWith('/weather') && init?.method === 'PUT' ? json(integrationSettings()) : undefined))

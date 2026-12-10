@@ -76,6 +76,23 @@ public sealed class MaintenanceAdminControllersTests : IDisposable
         Assert.Equal(expected, BackupsController.SanitizeUploadName(raw));
     }
 
+    [Fact]
+    public void Backups_UniqueDestinationNeverReusesExistingFiles()
+    {
+        Assert.Equal(Path.Combine(_dir, "fresh.zip"), BackupsController.UniqueDestination(_dir, "fresh.zip"));
+
+        WriteFile("taken.zip");
+        var second = BackupsController.UniqueDestination(_dir, "taken.zip");
+        Assert.StartsWith(Path.Combine(_dir, "taken_"), second);
+        Assert.EndsWith(".zip", second);
+        Assert.False(File.Exists(second));
+
+        File.WriteAllText(second, "zip");
+        var third = BackupsController.UniqueDestination(_dir, "taken.zip");
+        Assert.NotEqual(second, third);
+        Assert.False(File.Exists(third));
+    }
+
     [Theory]
     [InlineData("../outside.zip")]
     [InlineData("..\\outside.zip")]

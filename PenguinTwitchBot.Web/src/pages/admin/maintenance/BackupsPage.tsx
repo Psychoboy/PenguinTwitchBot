@@ -41,6 +41,7 @@ import { RelativeTime } from '../../../components/RelativeTime';
 
 const LIST_KEY = ['admin-backups'];
 const RETENTION_KEY = ['admin-backups', 'retention'];
+const BUSY_POLL_MS = 3000;
 const numberFormat = new Intl.NumberFormat();
 
 type RetentionField = keyof BackupRetentionDto;
@@ -75,7 +76,11 @@ function BackupsContent() {
   const queryClient = useQueryClient();
   const [restoreTarget, setRestoreTarget] = useState<BackupFileDto | null>(null);
 
-  const listQuery = useQuery({ queryKey: LIST_KEY, queryFn: ({ signal }) => fetchBackups(signal) });
+  const listQuery = useQuery({
+    queryKey: LIST_KEY,
+    queryFn: ({ signal }) => fetchBackups(signal),
+    refetchInterval: (query) => (query.state.data?.isBusy ? BUSY_POLL_MS : false),
+  });
   const list = listQuery.data;
 
   const notifyBusy = () =>
@@ -294,7 +299,7 @@ function BackupsContent() {
               {restoreTarget?.name}
             </Text>
             <Text size="xs" c="dimmed">
-              A safety backup of the current data is created automatically before the restore runs.
+              A safety backup of the current data is attempted first, but the restore continues even if it fails. Download a backup first if you need a guaranteed copy.
             </Text>
           </Stack>
         }

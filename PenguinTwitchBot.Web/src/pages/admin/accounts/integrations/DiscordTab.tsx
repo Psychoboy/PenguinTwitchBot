@@ -71,9 +71,21 @@ export function DiscordTab({ settings }: { settings: IntegrationSettingsDto }) {
       if (vars.id === lookupSeq.current) setLookupError(errorMessage(err));
     },
   });
-  const runLookup = (serverId: string | null) => {
+  const runLookup = (serverId: string | null, token = secretRequestValue(values.token, false)) => {
     lookupSeq.current += 1;
-    lookupMutation.mutate({ id: lookupSeq.current, token: secretRequestValue(values.token, false), serverId });
+    lookupMutation.mutate({ id: lookupSeq.current, token, serverId });
+  };
+  const discard = () => {
+    const serverChanged = values.serverId !== discord.serverId;
+    setDraft(null);
+    if (!serverChanged || !lookup) return;
+    if (discord.hasToken) {
+      setLookup({ ...lookup, channels: [], roles: [] });
+      runLookup(discord.serverId !== '0' ? discord.serverId : null, null);
+    } else {
+      lookupSeq.current += 1;
+      setLookup(null);
+    }
   };
 
   const autoLoaded = useRef(false);
@@ -209,8 +221,8 @@ export function DiscordTab({ settings }: { settings: IntegrationSettingsDto }) {
                 allowDeselect={false}
                 disabled={busy}
                 onChange={(serverId) => {
-                  if (!serverId) return;
-                  edit({ serverId });
+                  if (!serverId || serverId === values.serverId) return;
+                  edit({ serverId, broadcastChannelId: '0', pingRoleId: '0', memberRoleId: '0' });
                   setLookup((current) => (current ? { ...current, channels: [], roles: [] } : current));
                   runLookup(serverId);
                 }}
@@ -303,7 +315,7 @@ export function DiscordTab({ settings }: { settings: IntegrationSettingsDto }) {
           Restart Discord Service
         </Button>
         {draft && (
-          <Button variant="subtle" color="gray" disabled={busy} onClick={() => setDraft(null)}>
+          <Button variant="subtle" color="gray" disabled={busy} onClick={discard}>
             Discard Changes
           </Button>
         )}

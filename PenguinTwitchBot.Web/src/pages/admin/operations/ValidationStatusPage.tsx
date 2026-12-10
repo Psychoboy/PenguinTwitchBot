@@ -39,6 +39,7 @@ import { RelativeTime } from '../../../components/RelativeTime';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
 
 const QUERY_KEY = ['admin-validation'];
+const RUNNING_POLL_MS = 2000;
 
 const CATEGORY_LABELS: Record<string, string> = {
   Action: 'Actions',
@@ -101,7 +102,11 @@ export function ValidationStatusPage() {
 
 function ValidationStatusContent() {
   const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: QUERY_KEY, queryFn: ({ signal }) => fetchValidationState(signal) });
+  const query = useQuery({
+    queryKey: QUERY_KEY,
+    queryFn: ({ signal }) => fetchValidationState(signal),
+    refetchInterval: (q) => (q.state.data?.isRunning ? RUNNING_POLL_MS : false),
+  });
   const result = query.data?.result ?? null;
 
   const runMutation = useMutation({

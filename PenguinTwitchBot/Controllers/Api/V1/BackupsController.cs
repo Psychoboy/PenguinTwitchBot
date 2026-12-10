@@ -117,11 +117,7 @@ public sealed class BackupsController(
             {
                 var directory = backupTools.BackupDirectory;
                 Directory.CreateDirectory(directory);
-                destination = Path.Combine(directory, fileName);
-                if (System.IO.File.Exists(destination))
-                {
-                    destination = Path.Combine(directory, $"{Path.GetFileNameWithoutExtension(fileName)}_{DateTime.UtcNow:yyyyMMddHHmmss}.zip");
-                }
+                destination = UniqueDestination(directory, fileName);
                 System.IO.File.Move(tempFile, destination, overwrite: false);
             }
             finally
@@ -226,6 +222,19 @@ public sealed class BackupsController(
             WriteLock.Release();
         }
         return Ok(await ReadRetention());
+    }
+
+    internal static string UniqueDestination(string directory, string fileName)
+    {
+        var destination = Path.Combine(directory, fileName);
+        if (!System.IO.File.Exists(destination)) return destination;
+        var stem = $"{Path.GetFileNameWithoutExtension(fileName)}_{DateTime.UtcNow:yyyyMMddHHmmss}";
+        destination = Path.Combine(directory, $"{stem}.zip");
+        for (var attempt = 2; System.IO.File.Exists(destination); attempt++)
+        {
+            destination = Path.Combine(directory, $"{stem}_{attempt}.zip");
+        }
+        return destination;
     }
 
     internal static string? SanitizeUploadName(string? rawName)

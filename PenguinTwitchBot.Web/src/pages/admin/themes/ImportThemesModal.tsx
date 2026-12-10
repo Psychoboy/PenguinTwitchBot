@@ -128,6 +128,8 @@ function ImportThemesForm({ onClose, onLockChange }: { onClose: () => void; onLo
         onChange={(e) => {
           setJson(e.currentTarget.value);
           setFileName(null);
+          setParsed([]);
+          parseMutation.reset();
         }}
       />
       <Group>

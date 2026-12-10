@@ -17,6 +17,7 @@ describe('cronBuilder', () => {
   it('keeps previous state for unsupported expressions', () => {
     expect(parseCron('0 0 12 1W * ?', DEFAULT_CRON_BUILDER)).toEqual(DEFAULT_CRON_BUILDER);
     expect(parseCron('bad', DEFAULT_CRON_BUILDER)).toEqual(DEFAULT_CRON_BUILDER);
+    expect(parseCron('30 15 3 * * ?', DEFAULT_CRON_BUILDER)).toEqual(DEFAULT_CRON_BUILDER);
   });
 
   it('clamps out-of-range values when building', () => {

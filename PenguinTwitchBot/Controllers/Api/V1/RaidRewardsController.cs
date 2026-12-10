@@ -74,6 +74,7 @@ public sealed partial class RaidRewardsController(
         if (request is null) return BadRequestProblem("A request body is required.");
         if (request.PointTypeId is not { } pointTypeId || pointTypeId == Guid.Empty) return BadRequestProblem("Select a point type.");
         if (request.PointsToAward < 1) return BadRequestProblem("Points to award must be at least 1.");
+        if (request.PointsToAward > PointSettingsController.MaxSafeAmount) return BadRequestProblem($"Points to award cannot exceed {PointSettingsController.MaxSafeAmount}.");
         if (request.TimeWindowMinutes is < MinTimeWindowMinutes or > MaxTimeWindowMinutes)
         {
             return BadRequestProblem($"Time window must be between {MinTimeWindowMinutes} and {MaxTimeWindowMinutes} minutes.");

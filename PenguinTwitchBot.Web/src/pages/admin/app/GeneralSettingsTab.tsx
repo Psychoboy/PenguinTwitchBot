@@ -33,6 +33,7 @@ export function GeneralSettingsTab() {
           description="This title is displayed as the application name in browser window titles and the navigation header."
           label="Application Title"
           helper={`Leave blank to use the default: ${settings.defaultApplicationTitle}`}
+          field="applicationTitle"
           saved={settings.applicationTitle}
           maxLength={APP_TEXT_LIMITS.title}
           saveLabel="Save Application Title"
@@ -49,6 +50,7 @@ export function GeneralSettingsTab() {
           }
           label="Default Location"
           helper="Postal code or city name. Leave blank for no default."
+          field="weatherDefaultLocation"
           saved={settings.weatherDefaultLocation}
           maxLength={APP_TEXT_LIMITS.location}
           saveLabel="Save Default Location"
@@ -61,6 +63,7 @@ export function GeneralSettingsTab() {
         description="The Star Citizen referral URL shown in the navigation Support section. Keep the default to support the developer, or use your own referral code."
         label="Star Citizen Referral URL"
         helper="Full http or https URL. Leave blank to restore the default."
+        field="starCitizenReferralUrl"
         saved={settings.starCitizenReferralUrl}
         maxLength={APP_TEXT_LIMITS.url}
         saveLabel="Save Support Link"
@@ -77,6 +80,7 @@ interface TextSettingCardProps {
   description: ReactNode;
   label: string;
   helper: string;
+  field: 'applicationTitle' | 'weatherDefaultLocation' | 'starCitizenReferralUrl';
   saved: string;
   maxLength: number;
   saveLabel: string;
@@ -90,6 +94,7 @@ function TextSettingCard({
   description,
   label,
   helper,
+  field,
   saved,
   maxLength,
   saveLabel,
@@ -104,7 +109,7 @@ function TextSettingCard({
   const mutation = useMutation({
     mutationFn: (vars: { value: string; rev: number }) => save(vars.value),
     onSuccess: (next, vars) => {
-      queryClient.setQueryData<AppGeneralSettingsDto>(GENERAL_KEY, next);
+      queryClient.setQueryData<AppGeneralSettingsDto>(GENERAL_KEY, (current) => (current ? { ...current, [field]: next[field] } : next));
       setDraft((current) => (current && current.rev === vars.rev ? null : current));
       if (invalidateBootstrap) void queryClient.invalidateQueries({ queryKey: ['app-bootstrap'] });
       notifications.show({ title: 'Settings Saved', message: successMessage, color: 'ptbSuccess' });

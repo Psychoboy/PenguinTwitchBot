@@ -392,6 +392,7 @@ public sealed class CustomThemeService(IServiceScopeFactory scopeFactory) : ICus
             throw new JsonException("Invalid theme JSON structure. Expected an object or array.");
         }
 
+        result.RemoveAll(t => t is null);
         if (result.Count == 0)
         {
             throw new JsonException("No valid themes found in the provided JSON.");

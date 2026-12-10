@@ -201,9 +201,9 @@ public sealed partial class BotAuthController(
         string? broadcasterUserId = null;
         try
         {
+            broadcasterUserId = await twitchService.GetBroadcasterUserId();
             streamerUp = twitchService.IsServiceUp();
             streamerStatus = twitchService.GetStatus();
-            broadcasterUserId = await twitchService.GetBroadcasterUserId();
         }
         catch (Exception ex)
         {

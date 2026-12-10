@@ -138,6 +138,21 @@ describe('AppSettingsPage', () => {
     expect(await screen.findByText('Application title saved.')).toBeInTheDocument();
   });
 
+  it('keeps other cards untouched when a save response carries stale values', async () => {
+    mockFetch(
+      defaults((url, init) =>
+        url.endsWith('/general/title') && init?.method === 'PUT' ? json({ ...general, applicationTitle: 'New Bot', weatherDefaultLocation: 'Stale' }) : undefined
+      )
+    );
+    renderWithProviders(<AppSettingsPage />);
+
+    fireEvent.change(await screen.findByLabelText('Application Title'), { target: { value: 'New Bot' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Application Title' }));
+
+    expect(await screen.findByText('Application title saved.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Default Location')).toHaveValue('Seattle');
+  });
+
   it('shows the server error when a support link is rejected', async () => {
     mockFetch(defaults((url) => (url.endsWith('/general/support-links') ? problem(400, 'Star Citizen referral URL must be a full http or https URL.') : undefined)));
     renderWithProviders(<AppSettingsPage />);

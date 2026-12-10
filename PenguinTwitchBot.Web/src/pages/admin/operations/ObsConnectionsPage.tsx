@@ -120,6 +120,7 @@ function ObsConnectionsContent() {
     },
     onSuccess: (saved, vars) => {
       closeIfCurrent(vars);
+      setEditor((cur) => (cur && cur.session === vars.session ? { ...cur, id: saved.id, hasPassword: saved.hasPassword } : cur));
       notifications.show({
         title: vars.id ? 'Connection Updated' : 'Connection Added',
         message: `Connection '${saved.name}' ${vars.id ? 'updated' : 'added'} successfully.`,

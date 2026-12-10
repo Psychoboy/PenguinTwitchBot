@@ -149,7 +149,7 @@ public sealed class SettingsProvidersController(
 
         var provider = registration.Create();
         var coerced = GamesHubController.CoerceProviderValues(provider, request.Values);
-        var validationError = provider.Validate(coerced);
+        var validationError = GamesHubController.ValidateProviderRanges(provider, coerced) ?? provider.Validate(coerced);
         if (!string.IsNullOrWhiteSpace(validationError))
         {
             return Problem(title: "Validation failed", detail: validationError, statusCode: StatusCodes.Status400BadRequest);

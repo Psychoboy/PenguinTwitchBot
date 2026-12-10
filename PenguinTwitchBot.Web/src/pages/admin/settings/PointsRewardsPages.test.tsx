@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AnnouncementsPage } from './AnnouncementsPage';
 import { LoyaltyBonusesPage } from './LoyaltyBonusesPage';
-import { RaidRewardsPage } from './RaidRewardsPage';
+import { buildRaidRewardPreview, RaidRewardsPage } from './RaidRewardsPage';
 import { PointSettingsPage } from './points/PointSettingsPage';
 
 function renderWithProviders(ui: React.ReactElement, route = '/') {
@@ -84,7 +84,7 @@ function pointType(id: string, name: string, overrides: Record<string, unknown> 
 function announcement(overrides: Record<string, unknown> = {}) {
   return {
     id: 'a1',
-    revision: 'rev-1',
+    revision: '0b5f6f6e-0000-4000-8000-000000000001',
     message: 'Stream moved to **Friday**',
     messageHtml: '<p>Stream moved to <strong>Friday</strong></p>',
     severity: 'Warning',
@@ -142,7 +142,7 @@ describe('CP-4.1 Points & Rewards pages', () => {
     let putStatus = 409;
     const spy = mockFetch((url, init) => {
       if (url.includes('/admin/announcements/a1') && init?.method === 'PUT') {
-        return putStatus === 409 ? problem(409, 'changed') : json(announcement({ revision: 'rev-2' }));
+        return putStatus === 409 ? problem(409, 'changed') : json(announcement({ revision: '0b5f6f6e-0000-4000-8000-000000000002' }));
       }
       if (url.includes('/admin/announcements')) return json([announcement()]);
       return undefined;
@@ -166,12 +166,43 @@ describe('CP-4.1 Points & Rewards pages', () => {
       severity: 'Warning',
       startDate: null,
       endDate: '2026-12-20',
-      expectedRevision: 'rev-1',
+      expectedRevision: '0b5f6f6e-0000-4000-8000-000000000001',
     });
 
     putStatus = 200;
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save Changes' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('AnnouncementsPage keeps editing the created announcement when the form changed mid-save', async () => {
+    let finishCreate: (response: Response) => void = () => {};
+    const spy = mockFetch((url, init) => {
+      if (url.endsWith('/admin/announcements') && init?.method === 'POST') {
+        return new Promise<Response>((resolve) => {
+          finishCreate = resolve;
+        });
+      }
+      if (url.includes('/admin/announcements/a1') && init?.method === 'PUT') return json(announcement({ revision: '0b5f6f6e-0000-4000-8000-000000000002' }));
+      if (url.includes('/admin/announcements')) return json([]);
+      return undefined;
+    });
+    renderWithProviders(<AnnouncementsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Announcement' }));
+    const dialog = await screen.findByRole('dialog');
+    const message = within(dialog).getByLabelText('Message');
+    fireEvent.change(message, { target: { value: 'First draft' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add Announcement' }));
+    await waitFor(() => expect(findCall(spy, 'POST', '/admin/announcements')).toBeTruthy());
+    fireEvent.change(message, { target: { value: 'Second draft' } });
+
+    finishCreate(new Response(JSON.stringify(announcement()), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    const save = await within(dialog).findByRole('button', { name: 'Save Changes' });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+
+    await waitFor(() => expect(findCall(spy, 'PUT', '/admin/announcements/a1')).toBeTruthy());
+    expect(bodyOf(findCall(spy, 'PUT', '/admin/announcements/a1'))).toMatchObject({ message: 'Second draft', expectedRevision: '0b5f6f6e-0000-4000-8000-000000000001' });
   });
 
   it('AnnouncementsPage blocks an end date before the start date', async () => {
@@ -183,6 +214,11 @@ describe('CP-4.1 Points & Rewards pages', () => {
     fireEvent.change(within(dialog).getByLabelText('Start date (optional, bot local time)'), { target: { value: '2026-12-10' } });
     fireEvent.change(within(dialog).getByLabelText('End date (optional, bot local time)'), { target: { value: '2026-12-01' } });
     expect(await within(dialog).findByText('End date must be on or after the start date.')).toBeInTheDocument();
+  });
+
+  it('RaidRewardsPage preview inserts user text literally', () => {
+    const settings = { ...raidState.settings, message: "raid $& $' $1", subscriberMessage: 'sub $&' };
+    expect(buildRaidRewardPreview(settings, 'Pts $&')).toBe("Raid SomeStreamer with raid $& $' $1 for 100 Pts $& Subs: sub $&");
   });
 
   it('RaidRewardsPage saves the edited settings and renders emotes in the preview', async () => {
@@ -293,6 +329,38 @@ describe('CP-4.1 Points & Rewards pages', () => {
       description: '',
       commands: { add: 'addgems', remove: 'removegems', get: 'gems', set: 'setgems', addActive: 'addactivegems' },
     });
+  });
+
+  it('PointSettingsPage edits the created point type when the form changed mid-save', async () => {
+    let finishCreate: (response: Response) => void = () => {};
+    const spy = mockFetch((url, init) => {
+      if (url.endsWith('/point-settings/point-types') && init?.method === 'POST') {
+        return new Promise<Response>((resolve) => {
+          finishCreate = resolve;
+        });
+      }
+      if (url.includes('/point-types/new') && init?.method === 'PUT') return Promise.resolve(new Response(null, { status: 204 }));
+      if (url.endsWith('/point-settings/point-types')) return json([pointType(POINTS_ID, 'Points')]);
+      return undefined;
+    });
+    renderWithProviders(<PointSettingsPage />, '/settings/points');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Create Point Type' }));
+    const dialog = await screen.findByRole('dialog');
+    const name = within(dialog).getByLabelText(/^Name/);
+    fireEvent.change(name, { target: { value: 'Gems' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Auto-Generate Commands' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create Point Type' }));
+    await waitFor(() => expect(findCall(spy, 'POST', '/point-settings/point-types')).toBeTruthy());
+    fireEvent.change(name, { target: { value: 'Gems 2' } });
+
+    finishCreate(new Response(JSON.stringify(pointType('new', 'Gems')), { status: 201, headers: { 'Content-Type': 'application/json' } }));
+    const save = await within(dialog).findByRole('button', { name: 'Save Changes' });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+
+    await waitFor(() => expect(findCall(spy, 'PUT', '/point-types/new')).toBeTruthy());
+    expect(bodyOf(findCall(spy, 'PUT', '/point-types/new'))).toMatchObject({ name: 'Gems 2' });
   });
 
   it('PointSettingsPage shows the conflict message when deleting is refused', async () => {

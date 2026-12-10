@@ -163,6 +163,9 @@ function UpdatesLogsContent() {
           <QueryErrorAlert title="Could not load update status" error={statusQuery.error} onRetry={() => void statusQuery.refetch()} />
         ) : (
           <>
+            {progressQuery.isError && (
+              <QueryErrorAlert title="Could not load update progress" error={progressQuery.error} onRetry={() => void progressQuery.refetch()} />
+            )}
             <Card withBorder className="ptb-surface" padding="md">
               <Stack gap="md">
                 <Group justify="space-between" align="flex-start" wrap="wrap">
@@ -224,7 +227,7 @@ function UpdatesLogsContent() {
                   <Switch
                     label="Include pre-releases (Beta / Preview builds)"
                     checked={channelMutation.isPending ? (channelMutation.variables ?? status.includePreviewReleases) : status.includePreviewReleases}
-                    disabled={channelMutation.isPending}
+                    disabled={channelMutation.isPending || actionBusy}
                     onChange={(e) => channelMutation.mutate(e.currentTarget.checked)}
                   />
                   <Text size="xs" c="dimmed">

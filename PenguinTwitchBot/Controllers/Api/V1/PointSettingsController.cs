@@ -70,6 +70,7 @@ public sealed class PointSettingsController(
     public const int MaxDescriptionLength = 250;
     public const int MaxCommandLength = 50;
     public const int MinPassiveInterval = 1;
+    public const long MaxSafeAmount = 9007199254740991;
     public const int MaxPassiveInterval = 1440;
     public const int MaxInactiveDays = 3650;
 
@@ -232,6 +233,10 @@ public sealed class PointSettingsController(
         {
             return BadRequestProblem("Passive point amounts cannot be negative.");
         }
+        if (request.AllViewers > MaxSafeAmount || request.ActiveViewers > MaxSafeAmount || request.Subscribers > MaxSafeAmount)
+        {
+            return BadRequestProblem($"Passive point amounts cannot exceed {MaxSafeAmount}.");
+        }
 
         await WriteLock.WaitAsync();
         try
@@ -356,6 +361,7 @@ public sealed class PointSettingsController(
             return BadRequestProblem($"Inactive days must be between 1 and {MaxInactiveDays}.");
         }
         if (request.MinimumBalance < 0 || request.MaximumDeduction < 0) return BadRequestProblem("Tax amounts cannot be negative.");
+        if (request.MinimumBalance > MaxSafeAmount || request.MaximumDeduction > MaxSafeAmount) return BadRequestProblem($"Tax amounts cannot exceed {MaxSafeAmount}.");
         if (request.Percentage is < 0 or > 100) return BadRequestProblem("Tax percentage must be between 0 and 100.");
         if (await pointsSystem.GetPointTypeById(pointTypeId) is null) return NotFoundProblem();
 

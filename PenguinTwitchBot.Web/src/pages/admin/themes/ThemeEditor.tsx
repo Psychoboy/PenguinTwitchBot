@@ -137,7 +137,7 @@ export function ThemeEditor({ initial, onClose }: ThemeEditorProps) {
               variant={liveAppPreview ? 'filled' : 'outline'}
               color="ptbSecondary"
               leftSection={liveAppPreview ? <EyeOff size={15} /> : <Eye size={15} />}
-              disabled={!resolved}
+              disabled={!resolved && !liveAppPreview}
               onClick={() => setLiveAppPreview((v) => !v)}
             >
               {liveAppPreview ? 'Stop Previewing App' : 'Preview Across App'}
@@ -153,7 +153,7 @@ export function ThemeEditor({ initial, onClose }: ThemeEditorProps) {
           </Group>
         </Group>
 
-        {liveAppPreview && (
+        {liveAppPreview && resolved && (
           <Alert color="ptbInfo" variant="light" icon={<Eye size={16} />}>
             The whole app is showing this draft for you only. Nothing is saved until you click Save Theme.
           </Alert>

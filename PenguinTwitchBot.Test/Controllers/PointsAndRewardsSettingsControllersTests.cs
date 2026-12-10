@@ -188,6 +188,8 @@ public class PointsAndRewardsSettingsControllersTests
     [InlineData(1441, 1, 1, 1)]
     [InlineData(5, -1, 1, 1)]
     [InlineData(5, 1, 1, -1)]
+    [InlineData(5, PointSettingsController.MaxSafeAmount + 1, 1, 1)]
+    [InlineData(5, 1, 1, PointSettingsController.MaxSafeAmount + 1)]
     public async Task Passive_RejectsOutOfRangeValues(int interval, long all, long active, long subs)
     {
         var points = StandardPointType("Points");
@@ -256,6 +258,8 @@ public class PointsAndRewardsSettingsControllersTests
     [InlineData(1, 0, 100.5, 0)]
     [InlineData(1, 0, -0.1, 0)]
     [InlineData(1, 0, 1, -1)]
+    [InlineData(1, PointSettingsController.MaxSafeAmount + 1, 1, 0)]
+    [InlineData(1, 0, 1, PointSettingsController.MaxSafeAmount + 1)]
     public async Task Tax_RejectsOutOfRangeValues(int days, long minimum, double percentage, long maximum)
     {
         var points = StandardPointType("Points");
@@ -342,6 +346,7 @@ public class PointsAndRewardsSettingsControllersTests
             valid with { PointTypeId = null },
             valid with { PointTypeId = Guid.CreateVersion7() },
             valid with { PointsToAward = 0 },
+            valid with { PointsToAward = PointSettingsController.MaxSafeAmount + 1 },
             valid with { TimeWindowMinutes = 0 },
             valid with { TimeWindowMinutes = 121 },
             valid with { Message = "   " },
@@ -491,6 +496,29 @@ public class PointsAndRewardsSettingsControllersTests
         Assert.Equal(StatusCodes.Status404NotFound, StatusOf(await controller.Save("nope", new SaveSettingsProviderRequest([], null))));
         Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.Save("add-active", new SaveSettingsProviderRequest(null, null))));
         Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.Save("add-active", null)));
+    }
+
+    [Theory]
+    [InlineData(0, "Must Beat must be at least 1.")]
+    [InlineData(100, "Must Beat must be at most 99.")]
+    [InlineData(50, null)]
+    public void SettingsProviders_ValidateRangesUsesFieldBounds(int value, string? expected)
+    {
+        var provider = Substitute.For<PenguinTwitchBot.Pages.PointGameSettings.IGameSettingsFormProvider>();
+        provider.GetSections().Returns([
+            new PenguinTwitchBot.Pages.PointGameSettings.GameSettingSection
+            {
+                Fields =
+                [
+                    new() { Key = "beat", Label = "Must Beat", FieldType = PenguinTwitchBot.Pages.PointGameSettings.GameSettingFieldType.Int, Min = 1, Max = 99 },
+                    new() { Key = "rate", Label = "Rate", FieldType = PenguinTwitchBot.Pages.PointGameSettings.GameSettingFieldType.Double, Min = 0.5 },
+                ]
+            }
+        ]);
+        var values = new Dictionary<string, object?> { ["beat"] = value, ["rate"] = 1.0 };
+
+        Assert.Equal(expected, GamesHubController.ValidateProviderRanges(provider, values));
+        Assert.Equal("Rate must be at least 0.5.", GamesHubController.ValidateProviderRanges(provider, new Dictionary<string, object?> { ["beat"] = 50, ["rate"] = 0.1 }));
     }
 
     #endregion

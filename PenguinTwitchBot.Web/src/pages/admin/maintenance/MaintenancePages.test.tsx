@@ -183,6 +183,37 @@ describe('BackupsPage', () => {
     expect(await screen.findByText('Another backup or restore is already running.')).toBeInTheDocument();
   });
 
+  it('polls the backup list while the server reports a running operation', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let busy = true;
+      mockFetch((url, init) => {
+        if (url.endsWith('/api/v1/admin/backups') && (init?.method ?? 'GET') === 'GET') {
+          const list = { backups: [], isBusy: busy };
+          busy = false;
+          return json(list);
+        }
+        return backupsHandler({ backups: [], isBusy: false })(url, init);
+      });
+
+      renderWithProviders(<BackupsPage />);
+      expect(await screen.findByText('A backup or restore is currently running.')).toBeInTheDocument();
+
+      await vi.advanceTimersByTimeAsync(3000);
+      await waitFor(() => expect(screen.queryByText('A backup or restore is currently running.')).not.toBeInTheDocument());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('warns that the pre-restore safety backup is best-effort', async () => {
+    mockFetch(backupsHandler({ backups: [backup()], isBusy: false }));
+    renderWithProviders(<BackupsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: `Restore ${backup().name}` }));
+    expect(await screen.findByText(/restore continues even if it fails/)).toBeInTheDocument();
+  });
+
   it('uploads zip archives and rejects other files before sending', async () => {
     const spy = mockFetch(
       backupsHandler({ backups: [], isBusy: false }, (url, init) =>
@@ -319,6 +350,28 @@ describe('UpdatesLogsPage', () => {
     expect(await screen.findByText('Downloading update package...')).toBeInTheDocument();
     expect(await screen.findByText('Downloaded update package failed verification.', {}, { timeout: 3000 })).toBeInTheDocument();
     expect(polls).toBeGreaterThan(0);
+  });
+
+  it('reports progress failures and locks the channel switch while an update runs', async () => {
+    let progressFails = true;
+    mockFetch(
+      updatesHandler(updateStatus(), (url) => {
+        if (!url.endsWith('/api/v1/admin/updates/progress')) return undefined;
+        if (progressFails) return problem(500, 'progress down');
+        return json({ isRunning: true, message: 'Downloading', percent: 10, lastOutcome: null });
+      })
+    );
+
+    renderWithProviders(<UpdatesLogsPage />);
+
+    expect(await screen.findByText('Could not load update progress')).toBeInTheDocument();
+    expect(screen.getByRole('switch')).toBeEnabled();
+
+    progressFails = false;
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+
+    await waitFor(() => expect(screen.queryByText('Could not load update progress')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('switch')).toBeDisabled());
   });
 
   it('disables update and recovery actions when unavailable', async () => {

@@ -224,10 +224,11 @@ public sealed class IntegrationsController(
             }
 
             var apiGuilds = (await discordLookup.GetGuildsAsync(token)).Select(g => new DiscordOptionDto(g.Id, g.Name)).ToList();
-            if (guildId == 0 || apiGuilds.All(g => g.Id != serverId)) return Ok(new DiscordLookupDto(apiGuilds, [], []));
+            var normalizedServerId = guildId.ToString();
+            if (guildId == 0 || apiGuilds.All(g => g.Id != normalizedServerId)) return Ok(new DiscordLookupDto(apiGuilds, [], []));
 
-            var channelsTask = discordLookup.GetTextChannelsAsync(token, serverId!);
-            var rolesTask = discordLookup.GetRolesAsync(token, serverId!);
+            var channelsTask = discordLookup.GetTextChannelsAsync(token, normalizedServerId);
+            var rolesTask = discordLookup.GetRolesAsync(token, normalizedServerId);
             await Task.WhenAll(channelsTask, rolesTask);
             return Ok(new DiscordLookupDto(
                 apiGuilds,

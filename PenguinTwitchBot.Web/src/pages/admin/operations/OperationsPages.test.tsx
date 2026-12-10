@@ -235,6 +235,37 @@ describe('CP-4.1 Operations pages', () => {
     expect(await within(dialog).findByText('WebSocket URL must start with ws:// or wss://.')).toBeInTheDocument();
   });
 
+  it('ObsConnectionsPage switches to editing the created connection when the form changed mid-save', async () => {
+    let finishCreate: (response: Response) => void = () => {};
+    const spy = mockFetch((url, init) => {
+      if (url.endsWith('/obs-connections') && init?.method === 'POST') {
+        return new Promise<Response>((resolve) => {
+          finishCreate = resolve;
+        });
+      }
+      if (url.includes('/obs-connections/obs-2') && init?.method === 'PUT') return json(obsConnection({ id: 'obs-2', name: 'Stream PC 2' }));
+      if (url.includes('/obs-connections')) return json([obsConnection()]);
+      return undefined;
+    });
+    renderWithProviders(<ObsConnectionsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Connection' }));
+    const dialog = await screen.findByRole('dialog');
+    const name = within(dialog).getByLabelText(/Connection Name/);
+    fireEvent.change(name, { target: { value: 'Stream PC' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(findCall(spy, 'POST', '/obs-connections')).toBeTruthy());
+    fireEvent.change(name, { target: { value: 'Stream PC 2' } });
+
+    finishCreate(new Response(JSON.stringify(obsConnection({ id: 'obs-2', name: 'Stream PC' })), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    const save = await within(dialog).findByRole('button', { name: 'Save' });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+
+    await waitFor(() => expect(findCall(spy, 'PUT', '/obs-connections/obs-2')).toBeTruthy());
+    expect(spy.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
+  });
+
   it('FollowerSyncPage confirms a full resync, tracks progress, and reports completion', async () => {
     let status = syncStatus();
     const spy = mockFetch(
@@ -275,6 +306,37 @@ describe('CP-4.1 Operations pages', () => {
       },
     });
     expect(await screen.findByText('Full Resync Complete', {}, { timeout: 4000 })).toBeInTheDocument();
+  });
+
+  it('FollowerSyncPage refreshes the follower list when a sync finishes elsewhere', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let status = syncStatus();
+      const spy = mockFetch(followersHandler((url) => (url.endsWith('/admin/followers/sync') ? json(status) : undefined)));
+      const listCalls = () => spy.mock.calls.filter(([input]) => /\/admin\/followers\?/.test(String(input))).length;
+      renderWithProviders(<FollowerSyncPage />);
+
+      expect(await screen.findByText('PenguinFan')).toBeInTheDocument();
+      const before = listCalls();
+      status = syncStatus({
+        lastResult: {
+          totalTwitchFollowers: 200,
+          addedCount: 5,
+          updatedCount: 1,
+          existingCount: 190,
+          totalPersistedFollowers: 196,
+          removedCount: 0,
+          removedUnfollowed: false,
+          completedAtUtc: new Date().toISOString(),
+        },
+      });
+
+      await vi.advanceTimersByTimeAsync(30000);
+      await waitFor(() => expect(listCalls()).toBeGreaterThan(before));
+      expect(screen.queryByText('Sync Complete')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('FollowerSyncPage saves the schedule with the chosen interval and mode', async () => {
@@ -369,6 +431,24 @@ describe('CP-4.1 Operations pages', () => {
     expect(await screen.findByText('Mostly good, a few things to look at')).toBeInTheDocument();
     expect(screen.queryByText('Trigger points at a deleted action')).not.toBeInTheDocument();
     expect(findCall(spy, 'POST', '/admin/validation/run')).toBeUndefined();
+  });
+
+  it('ValidationStatusPage polls while a run started elsewhere is in progress', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let state: { isRunning: boolean; result: unknown } = { isRunning: true, result: null };
+      const spy = mockFetch((url) => (url.includes('/admin/validation') ? json(state) : undefined));
+      renderWithProviders(<ValidationStatusPage />);
+
+      await waitFor(() => expect(findCall(spy, 'GET', '/admin/validation')).toBeTruthy());
+      state = { isRunning: false, result: validationResult() };
+      await vi.advanceTimersByTimeAsync(2000);
+
+      expect(await screen.findByText('Some things need fixing')).toBeInTheDocument();
+      expect(findCall(spy, 'POST', '/admin/validation/run')).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('ValidationStatusPage shows Retry when loading fails', async () => {

@@ -61,6 +61,12 @@ public class AccountsIntegrationsControllersTests
         var status = ValueOf(await BotAuth(config).GetStatus());
 
         Assert.Equal(new BotAuthStatusDto("streamer", "1234", true, "Connected", "helperbot", true, "client123", true, true), status);
+        Received.InOrder(() =>
+        {
+            _twitch.GetBroadcasterUserId();
+            _twitch.IsServiceUp();
+            _twitch.GetStatus();
+        });
     }
 
     [Fact]
@@ -307,6 +313,9 @@ public class AccountsIntegrationsControllersTests
 
         var result = ValueOf(await controller.LookupDiscord(new DiscordLookupRequest("typed", "10")));
         Assert.Equal(("11", "12"), (Assert.Single(result.Channels).Id, Assert.Single(result.Roles).Id));
+
+        var padded = ValueOf(await controller.LookupDiscord(new DiscordLookupRequest("typed", "010")));
+        Assert.Equal(("11", "12"), (Assert.Single(padded.Channels).Id, Assert.Single(padded.Roles).Id));
 
         Assert.Equal(StatusCodes.Status502BadGateway, StatusOf(await controller.LookupDiscord(new DiscordLookupRequest("bad", null))));
         Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.LookupDiscord(new DiscordLookupRequest(null, null))));

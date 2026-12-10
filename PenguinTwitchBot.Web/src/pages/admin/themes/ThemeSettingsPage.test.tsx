@@ -202,6 +202,29 @@ describe('ThemeSettingsPage', () => {
     expect(await screen.findByText('Neon')).toBeInTheDocument();
   });
 
+  it('lets the app preview be turned off after the draft stops resolving', async () => {
+    let previewFails = false;
+    mockFetch((url) => {
+      if (url.endsWith('/admin/themes/preview')) return previewFails ? problem(400, 'Invalid color') : previewResponse();
+      return undefined;
+    });
+    renderWithProviders(<ThemeSettingsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Neon' }));
+    expect(await screen.findByLabelText('Dark palette preview')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Across App' }));
+    expect(screen.getByText(/The whole app is showing this draft/)).toBeInTheDocument();
+
+    previewFails = true;
+    fireEvent.change(screen.getByLabelText(/Theme Name/), { target: { value: 'Neon Broken' } });
+
+    await waitFor(() => expect(screen.queryByText(/The whole app is showing this draft/)).not.toBeInTheDocument());
+    const stop = screen.getByRole('button', { name: 'Stop Previewing App' });
+    expect(stop).toBeEnabled();
+    fireEvent.click(stop);
+    expect(screen.getByRole('button', { name: 'Preview Across App' })).toBeDisabled();
+  });
+
   it('requires a theme name before saving', async () => {
     mockFetch();
     renderWithProviders(<ThemeSettingsPage />);
@@ -252,6 +275,22 @@ describe('ThemeSettingsPage', () => {
     });
     expect(await screen.findByText('Imported 1 theme(s).')).toBeInTheDocument();
     await waitFor(() => expect(findCall(spy, 'PUT', '/theme-preference')).toBeDefined());
+  });
+
+  it('drops parsed themes when the JSON is edited afterwards', async () => {
+    mockFetch((url) => (url.endsWith('/import/parse') ? json([adminTheme('', { name: 'Imported' })]) : undefined));
+    renderWithProviders(<ThemeSettingsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Import' }));
+    const textarea = await screen.findByLabelText('Theme JSON');
+    fireEvent.change(textarea, { target: { value: '{"name":"Imported"}' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Parse JSON' }));
+    expect(await screen.findByText(/Found 1 theme/)).toBeInTheDocument();
+
+    fireEvent.change(textarea, { target: { value: '{"name":"Other"}' } });
+
+    expect(screen.queryByText(/Found 1 theme/)).not.toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Import' })).toBeDisabled();
   });
 
   it('shows parse errors from the server', async () => {

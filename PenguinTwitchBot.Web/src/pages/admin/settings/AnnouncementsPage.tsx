@@ -139,8 +139,9 @@ function AnnouncementsContent() {
       };
       return vars.id ? updateAnnouncement(vars.id, request) : createAnnouncement(request);
     },
-    onSuccess: (_, vars) => {
+    onSuccess: (saved, vars) => {
       closeIfCurrent(vars);
+      setEditor((current) => (current && current.session === vars.session ? { ...current, id: saved.id, revision: saved.revision } : current));
       notifications.show({ title: vars.id ? 'Announcement Updated' : 'Announcement Added', message: 'Saved.', color: 'ptbSuccess' });
       invalidate();
     },

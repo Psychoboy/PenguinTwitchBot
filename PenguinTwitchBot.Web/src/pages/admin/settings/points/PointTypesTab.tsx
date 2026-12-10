@@ -122,7 +122,10 @@ export function PointTypesTab() {
 
   const query = useQuery({ queryKey: pointSettingsKeys.pointTypes, queryFn: ({ signal }) => fetchPointTypes(signal) });
   const pointTypes = query.data ?? [];
-  const invalidateAll = () => void queryClient.invalidateQueries({ queryKey: POINT_SETTINGS_ROOT });
+  const invalidateAll = () => {
+    void queryClient.invalidateQueries({ queryKey: POINT_SETTINGS_ROOT });
+    void queryClient.invalidateQueries({ queryKey: ['admin-settings-provider'] });
+  };
 
   const openEditor = (pointType: PointTypeAdminDto | null) => {
     sessionRef.current += 1;
@@ -145,11 +148,15 @@ export function PointTypesTab() {
   const saveMutation = useMutation({
     mutationFn: async (vars: SaveVars) => {
       const payload = toPayload(vars.draft);
-      if (vars.id) await updatePointType(vars.id, payload);
-      else await createPointType(payload);
+      if (vars.id) {
+        await updatePointType(vars.id, payload);
+        return vars.id;
+      }
+      return (await createPointType(payload)).id;
     },
-    onSuccess: (_, vars) => {
+    onSuccess: (id, vars) => {
       closeIfCurrent(vars);
+      setEditor((current) => (current && current.session === vars.session ? { ...current, id } : current));
       notifications.show({
         title: vars.id ? 'Point Type Updated' : 'Point Type Created',
         message: `'${vars.draft.name.trim()}' saved.`,

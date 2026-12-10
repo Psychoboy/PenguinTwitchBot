@@ -47,13 +47,13 @@ interface Draft {
 export function buildRaidRewardPreview(s: RaidRewardSettingsDto, pointTypeName: string): string {
   let text = s.announcementTemplate
     .replaceAll('{target}', PREVIEW_TARGET)
-    .replaceAll('{message}', s.message)
-    .replaceAll('{submessage}', s.subscriberMessage)
+    .replaceAll('{message}', () => s.message)
+    .replaceAll('{submessage}', () => s.subscriberMessage)
     .replaceAll('{minutes}', String(s.timeWindowMinutes))
     .replaceAll('{points}', String(s.pointsToAward))
-    .replaceAll('{pointtype}', pointTypeName);
+    .replaceAll('{pointtype}', () => pointTypeName);
   if (s.subscriberMessage.trim() && s.subscriberExtendedTemplate.trim()) {
-    text += ' ' + s.subscriberExtendedTemplate.replaceAll('{submessage}', s.subscriberMessage);
+    text += ' ' + s.subscriberExtendedTemplate.replaceAll('{submessage}', () => s.subscriberMessage);
   }
   return text.slice(0, RAID_REWARD_PREVIEW_MAX);
 }
