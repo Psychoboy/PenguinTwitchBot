@@ -672,7 +672,14 @@ export function StarshipRewardProfilesTab({
   const [bulkMin, setBulkMin] = useState<number | string>('');
   const [bulkMax, setBulkMax] = useState<number | string>('');
   const [bulkChance, setBulkChance] = useState<number | string>('');
-  const [bulkPreview, setBulkPreview] = useState<string | null>(null);
+  const [bulkPreview, setBulkPreview] = useState<{
+    message: string;
+    profilesRef: StarshipRewardProfileDto[];
+  } | null>(null);
+  const activeBulkPreview =
+    bulkPreview && bulkPreview.profilesRef === settings.rewardProfiles
+      ? bulkPreview.message
+      : null;
 
   const rarityOptions = useMemo(() => {
     const names = new Set<string>();
@@ -691,6 +698,10 @@ export function StarshipRewardProfilesTab({
 
   const getBinding = (eventType: string) => {
     const lower = eventType.toLowerCase();
+    const catalogEntry = settings.eventCatalog.find((e) => e.eventType.toLowerCase() === lower);
+    if (catalogEntry && catalogEntry.rewardProfileId !== undefined && catalogEntry.rewardProfileId !== null) {
+      return catalogEntry.rewardProfileId;
+    }
     const explicitEntry = Object.entries(settings.eventRewardProfileIds).find(
       ([k]) => k.toLowerCase() === lower,
     );
@@ -701,8 +712,17 @@ export function StarshipRewardProfilesTab({
   };
 
   const setBinding = (eventType: string, profileId: string) => {
+    const lower = eventType.toLowerCase();
+    const nextBindings = { ...settings.eventRewardProfileIds };
+    for (const k of Object.keys(nextBindings)) {
+      if (k.toLowerCase() === lower) delete nextBindings[k];
+    }
+    nextBindings[eventType] = profileId;
     onPatch({
-      eventRewardProfileIds: { ...settings.eventRewardProfileIds, [eventType]: profileId },
+      eventRewardProfileIds: nextBindings,
+      eventCatalog: settings.eventCatalog.map((ev) =>
+        ev.eventType.toLowerCase() === lower ? { ...ev, rewardProfileId: profileId } : ev,
+      ),
     });
   };
 
@@ -763,27 +783,30 @@ export function StarshipRewardProfilesTab({
     let count = 0;
     for (const p of settings.rewardProfiles) {
       if (!bulkProfileIds.includes(p.id)) continue;
-      const tier = p.tiers.find((t) => t.name.toLowerCase() === bulkRarity.toLowerCase());
-      if (!tier) continue;
-      if (bulkAddMode) {
-        if (
-          bulkPointTypeId &&
-          tier.rewards.length < 6 &&
-          !tier.rewards.some((r) => r.pointTypeId === bulkPointTypeId)
-        ) {
-          count += 1;
-        }
-      } else {
-        for (const r of tier.rewards) {
-          if (!bulkPointTypeId || r.pointTypeId === bulkPointTypeId) count += 1;
+      for (const tier of p.tiers) {
+        if (tier.name.toLowerCase() !== bulkRarity.toLowerCase()) continue;
+        if (bulkAddMode) {
+          if (
+            bulkPointTypeId &&
+            tier.rewards.length < 6 &&
+            !tier.rewards.some((r) => r.pointTypeId === bulkPointTypeId)
+          ) {
+            count += 1;
+          }
+        } else {
+          for (const r of tier.rewards) {
+            if (!bulkPointTypeId || r.pointTypeId === bulkPointTypeId) count += 1;
+          }
         }
       }
     }
-    setBulkPreview(
-      count === 0
-        ? 'No matching tiers or reward entries found.'
-        : `Ready to ${bulkAddMode ? 'add payouts to' : 'update'} ${count} ${bulkAddMode ? 'tier(s)' : 'reward entry(s)'} across ${bulkProfileIds.length} profile(s).`,
-    );
+    setBulkPreview({
+      profilesRef: settings.rewardProfiles,
+      message:
+        count === 0
+          ? 'No matching tiers or reward entries found.'
+          : `Ready to ${bulkAddMode ? 'add payouts to' : 'update'} ${count} ${bulkAddMode ? 'tier(s)' : 'reward entry(s)'} across ${bulkProfileIds.length} profile(s).`,
+    });
   };
 
   const applyBulk = () => {
@@ -1038,15 +1061,15 @@ export function StarshipRewardProfilesTab({
                 >
                   Preview Changes
                 </Button>
-                {bulkPreview && (
+                {activeBulkPreview && (
                   <Button size="xs" leftSection={<Check size={13} />} onClick={applyBulk}>
                     Apply to Unsaved Settings
                   </Button>
                 )}
               </Group>
-              {bulkPreview && (
+              {activeBulkPreview && (
                 <Alert color="ptbInfo" variant="light" py="xs">
-                  {bulkPreview}
+                  {activeBulkPreview}
                 </Alert>
               )}
             </Stack>

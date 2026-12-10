@@ -61,7 +61,7 @@ const VOTE_FIELDS: MessageFieldSpec[] = [
   },
   {
     key: 'votePrompt',
-    label: 'Invalid / Missing Choice Prompt',
+    label: 'Missing Choice Prompt',
     description: 'Placeholders: {user}',
   },
 ];
@@ -80,7 +80,8 @@ const BROADCAST_FIELDS: MessageFieldSpec[] = [
   {
     key: 'eventOpened',
     label: 'Event Opened Chat Broadcast',
-    description: 'Placeholders: {title}, {sector}, {description}, {note}, {rarity}, {choices}, {duration}',
+    description:
+      'Placeholders: {title}, {sector}, {description}, {note}, {rarity}, {choices}, {duration}. Applies to regular events; station stops with ship disclosure use the fixed hull-and-supplies message. Clearing disables both.',
   },
   {
     key: 'eventStepAdvanced',
@@ -148,6 +149,7 @@ export function StarshipMessagesTab({
             onChange={onPatch}
             sessionNoun="Voyage"
             requiredStartAnnouncement
+            startMessageHelperText="Available placeholders: {duration}."
             endMessageHelperText="Available placeholders: {count}, {duration}, {result}."
           />
 

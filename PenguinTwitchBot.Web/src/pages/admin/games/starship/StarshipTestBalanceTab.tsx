@@ -174,13 +174,12 @@ export function StarshipTestBalanceTab({ settings, metadata }: StarshipTestBalan
               max={100}
               allowDecimal={false}
               value={balanceSettings.shipSystems.maximumHull}
-              onChange={(v) =>
-                typeof v === 'number' &&
-                patchBalanceShip({
-                  maximumHull: v,
-                  startingHull: Math.min(balanceSettings.shipSystems.startingHull, v),
-                })
-              }
+              onChange={(v) => typeof v === 'number' && patchBalanceShip({ maximumHull: v })}
+              onBlur={() => {
+                if (balanceSettings.shipSystems.startingHull > balanceSettings.shipSystems.maximumHull) {
+                  patchBalanceShip({ startingHull: balanceSettings.shipSystems.maximumHull });
+                }
+              }}
             />
             <NumberInput
               size="xs"

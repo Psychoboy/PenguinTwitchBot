@@ -50,7 +50,6 @@ import { useMemo, useRef, useState } from 'react';
 import {
   deleteStarshipEvent,
   exportStarshipCatalog,
-  exportStarshipEvent,
   importStarshipEvents,
   saveStarshipEvent,
   validatePreviewStarshipEvent,
@@ -84,8 +83,9 @@ interface StarshipEventCatalogTabProps {
   pointTypes: StarshipOptionDto[];
   actions: StarshipOptionDto[];
   disabled?: boolean;
-  onBeginMutation: () => number;
-  onStateUpdated: (next: StarshipAdminStateDto, seq: number) => void;
+  onBeginMutation: () => { seq: number; liveSeq: number };
+  onEndMutation: () => void;
+  onStateUpdated: (next: StarshipAdminStateDto, token: { seq: number; liveSeq: number }) => void;
 }
 
 function downloadJson(filename: string, content: string) {
@@ -123,6 +123,7 @@ export function StarshipEventCatalogTab({
   actions,
   disabled = false,
   onBeginMutation,
+  onEndMutation,
   onStateUpdated,
 }: StarshipEventCatalogTabProps) {
   const [search, setSearch] = useState('');
@@ -147,6 +148,7 @@ export function StarshipEventCatalogTab({
   const [previewResult, setPreviewResult] = useState<StarshipEventPreviewResponse | null>(null);
 
   const editorSessionRef = useRef(0);
+  const editorDraftRevRef = useRef(0);
   const previewSeqRef = useRef(0);
 
   const parseSubjectNames = (raw: string): string[] =>
@@ -217,17 +219,23 @@ export function StarshipEventCatalogTab({
       payload: StarshipEventDefinitionDto;
       origId: string | null;
       profile: StarshipRewardProfileDto | null;
-      seq: number;
+      token: { seq: number; liveSeq: number };
       sessionId: number;
+      draftRev: number;
     }) => saveStarshipEvent(vars.payload, vars.origId, vars.profile),
     onSuccess: (updated, vars) => {
-      onStateUpdated(updated, vars.seq);
+      onStateUpdated(updated, vars.token);
       notifications.show({
         color: 'ptbSuccess',
         message: `Event '${vars.payload.title || vars.payload.eventType}' saved!`,
       });
       if (vars.sessionId === editorSessionRef.current) {
-        closeEditor();
+        if (vars.draftRev === editorDraftRevRef.current) {
+          closeEditor();
+        } else {
+          setOriginalId(vars.payload.eventType);
+          setAutoSlug(false);
+        }
       }
     },
     onError: (err) =>
@@ -235,12 +243,14 @@ export function StarshipEventCatalogTab({
         color: 'ptbError',
         message: err instanceof Error ? err.message : 'Failed to save event.',
       }),
+    onSettled: () => onEndMutation(),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (vars: { eventType: string; seq: number }) => deleteStarshipEvent(vars.eventType),
+    mutationFn: (vars: { eventType: string; token: { seq: number; liveSeq: number } }) =>
+      deleteStarshipEvent(vars.eventType),
     onSuccess: (updated, vars) => {
-      onStateUpdated(updated, vars.seq);
+      onStateUpdated(updated, vars.token);
       setDeleteTarget(null);
       if (originalId === vars.eventType) {
         closeEditor();
@@ -252,6 +262,7 @@ export function StarshipEventCatalogTab({
         color: 'ptbError',
         message: err instanceof Error ? err.message : 'Failed to delete event.',
       }),
+    onSettled: () => onEndMutation(),
   });
 
   const previewMutation = useMutation({
@@ -281,9 +292,10 @@ export function StarshipEventCatalogTab({
   });
 
   const importMutation = useMutation({
-    mutationFn: (vars: { json: string; seq: number }) => importStarshipEvents(vars.json),
+    mutationFn: (vars: { json: string; token: { seq: number; liveSeq: number } }) =>
+      importStarshipEvents(vars.json),
     onSuccess: (res, vars) => {
-      onStateUpdated(res.state, vars.seq);
+      onStateUpdated(res.state, vars.token);
       setImportModalOpen(false);
       setImportJson('');
       notifications.show({
@@ -296,6 +308,7 @@ export function StarshipEventCatalogTab({
         color: 'ptbError',
         message: err instanceof Error ? err.message : 'Event import failed.',
       }),
+    onSettled: () => onEndMutation(),
   });
 
   const catalogBusy =
@@ -336,6 +349,20 @@ export function StarshipEventCatalogTab({
 
   const duplicateEvent = (ev: StarshipEventDefinitionDto) => {
     const copy: StarshipEventDefinitionDto = JSON.parse(JSON.stringify(ev));
+    if (copy.rewardProfileId == null) {
+      const lowerType = ev.eventType.toLowerCase();
+      const boundEntry = Object.entries(settings.eventRewardProfileIds).find(
+        ([k]) => k.toLowerCase() === lowerType,
+      );
+      if (boundEntry !== undefined) {
+        copy.rewardProfileId = boundEntry[1];
+      } else {
+        const legacyProfile = settings.rewardProfiles.find(
+          (p) => p.eventType.toLowerCase() === lowerType,
+        );
+        if (legacyProfile) copy.rewardProfileId = legacyProfile.id;
+      }
+    }
     copy.eventType = makeUniqueEventId(
       `${ev.eventType}-copy`,
       settings.eventCatalog.map((e) => e.eventType),
@@ -346,6 +373,7 @@ export function StarshipEventCatalogTab({
   };
 
   const updateDraft = (updater: (cur: StarshipEventDefinitionDto) => StarshipEventDefinitionDto) => {
+    editorDraftRevRef.current += 1;
     previewSeqRef.current += 1;
     setDraft((prev) => (prev ? updater(prev) : prev));
     setPreviewResult(null);
@@ -362,19 +390,27 @@ export function StarshipEventCatalogTab({
   const triggerSave = () => {
     const payload = buildNormalizedDraft();
     if (!payload || catalogBusy) return;
-    const seq = onBeginMutation();
+    const token = onBeginMutation();
     saveMutation.mutate({
       payload,
       origId: originalId,
       profile: activeOwnedProfile,
-      seq,
+      token,
       sessionId: editorSessionRef.current,
+      draftRev: editorDraftRevRef.current,
     });
   };
 
   const triggerPreview = () => {
     const payload = buildNormalizedDraft();
     if (!payload || previewMutation.isPending) return;
+    if (!Number.isInteger(sampleSeed) || sampleSeed < -2147483648 || sampleSeed > 2147483647) {
+      notifications.show({
+        color: 'ptbError',
+        message: 'Sample seed must be a 32-bit integer (-2147483648 to 2147483647).',
+      });
+      return;
+    }
     previewSeqRef.current += 1;
     previewMutation.mutate({
       payload,
@@ -419,9 +455,15 @@ export function StarshipEventCatalogTab({
 
   const convertToMultiStep = () => {
     if (!draft || draft.steps.length > 0 || isStructural) return;
+    const hadLegacyFlags = draft.choices.some((c) => c.continuesEvent || Boolean(c.grantsFlag));
     const starterChoices: StarshipEventChoiceDto[] =
       draft.choices.length > 0
-        ? draft.choices.map((c) => ({ ...c, nextStepId: c.nextStepId || 'ending' }))
+        ? draft.choices.map((c) => ({
+            ...c,
+            continuesEvent: false,
+            grantsFlag: '',
+            nextStepId: c.nextStepId || 'ending',
+          }))
         : [
             {
               choiceId: 'choice-1',
@@ -483,6 +525,12 @@ export function StarshipEventCatalogTab({
     }));
     setSelectedStepId('approach');
     setSelectedChoiceIdx(0);
+    if (hadLegacyFlags) {
+      notifications.show({
+        color: 'ptbInfo',
+        message: 'Cleared legacy Continues Event / Grants Flag fields; use step edges in the multi-step flow instead.',
+      });
+    }
   };
 
   const addStep = () => {
@@ -673,17 +721,14 @@ export function StarshipEventCatalogTab({
     }
   };
 
-  const handleExportSingle = async () => {
-    if (!originalId) return;
-    try {
-      const res = await exportStarshipEvent(originalId);
-      downloadJson(`starship-event-${originalId}.json`, res.json);
-    } catch (err) {
-      notifications.show({
-        color: 'ptbError',
-        message: err instanceof Error ? err.message : 'Export failed.',
-      });
-    }
+  const handleExportSingle = () => {
+    const payload = buildNormalizedDraft();
+    if (!payload) return;
+    const doc = { schemaVersion: 1, event: payload };
+    downloadJson(
+      `starship-event-${payload.eventType || 'draft'}.json`,
+      JSON.stringify(doc, null, 2),
+    );
   };
 
   const getProfileName = (ev: StarshipEventDefinitionDto) => {
@@ -888,16 +933,14 @@ export function StarshipEventCatalogTab({
                 Work left-to-right across the tabs below. Click Save Event when ready.
               </Text>
               <Group gap="xs" wrap="wrap">
-                {originalId && (
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    leftSection={<Download size={13} />}
-                    onClick={() => void handleExportSingle()}
-                  >
-                    Export JSON
-                  </Button>
-                )}
+                <Button
+                  size="xs"
+                  variant="outline"
+                  leftSection={<Download size={13} />}
+                  onClick={handleExportSingle}
+                >
+                  Export Draft JSON
+                </Button>
                 <Button
                   size="xs"
                   variant="default"
@@ -1145,6 +1188,7 @@ export function StarshipEventCatalogTab({
                     value={subjectNamesText}
                     onChange={(e) => {
                       const raw = e.currentTarget.value;
+                      editorDraftRevRef.current += 1;
                       setSubjectNamesText(raw);
                       previewSeqRef.current += 1;
                       setPreviewResult(null);
@@ -1369,13 +1413,81 @@ export function StarshipEventCatalogTab({
                                     { value: 'End', label: 'End' },
                                   ]}
                                   value={currentStep.type}
-                                  onChange={(v) =>
-                                    v &&
-                                    updateCurrentStep((s) => ({
-                                      ...s,
-                                      type: v as StarshipEventStepType,
-                                    }))
-                                  }
+                                  onChange={(v) => {
+                                    if (!v || v === currentStep.type) return;
+                                    const nextType = v as StarshipEventStepType;
+                                    const fallbackTarget =
+                                      draft.steps.find((st) => st.stepId !== currentStep.stepId && st.type === 'End')?.stepId ??
+                                      draft.steps.find((st) => st.stepId !== currentStep.stepId)?.stepId ??
+                                      '';
+                                    updateCurrentStep((s) => {
+                                      if (nextType === 'Vote') {
+                                        const choices =
+                                          s.choices.length >= 2
+                                            ? s.choices
+                                            : [
+                                                {
+                                                  choiceId: 'choice-1',
+                                                  label: 'Option 1',
+                                                  story: '{crew} takes action.',
+                                                  hint: '',
+                                                  successChanceModifierPercent: 0,
+                                                  rewardMultiplierPercent: 100,
+                                                  riskMultiplierPercent: 100,
+                                                  revealsRarity: false,
+                                                  endsWithoutReward: false,
+                                                  continuesEvent: false,
+                                                  grantsFlag: '',
+                                                  nextStepId: fallbackTarget,
+                                                },
+                                                {
+                                                  choiceId: 'choice-2',
+                                                  label: 'Option 2',
+                                                  story: '{crew} chooses an alternate path.',
+                                                  hint: '',
+                                                  successChanceModifierPercent: 0,
+                                                  rewardMultiplierPercent: 100,
+                                                  riskMultiplierPercent: 100,
+                                                  revealsRarity: false,
+                                                  endsWithoutReward: false,
+                                                  continuesEvent: false,
+                                                  grantsFlag: '',
+                                                  nextStepId: fallbackTarget,
+                                                },
+                                              ];
+                                        return {
+                                          ...s,
+                                          type: 'Vote',
+                                          choices,
+                                          defaultChoiceId: s.defaultChoiceId || choices[0].choiceId,
+                                          nextStepId: null,
+                                          fixedOutcome: null,
+                                          targetRoute: null,
+                                          completesVoyageEarly: false,
+                                        };
+                                      }
+                                      if (nextType === 'Automatic') {
+                                        return {
+                                          ...s,
+                                          type: 'Automatic',
+                                          choices: [],
+                                          defaultChoiceId: '',
+                                          nextStepId: s.nextStepId || fallbackTarget,
+                                          fixedOutcome: null,
+                                          targetRoute: null,
+                                          completesVoyageEarly: false,
+                                        };
+                                      }
+                                      return {
+                                        ...s,
+                                        type: 'End',
+                                        choices: [],
+                                        defaultChoiceId: '',
+                                        nextStepId: null,
+                                      };
+                                    });
+                                    setSelectedChoiceIdx(0);
+                                  }}
                                 />
                                 <NumberInput
                                   size="xs"
@@ -1746,9 +1858,29 @@ export function StarshipEventCatalogTab({
                                 disabled={isStructural}
                                 maxLength={40}
                                 value={selectedChoice.choiceId}
-                                onChange={(e) =>
-                                  updateSelectedChoice({ choiceId: e.currentTarget.value })
-                                }
+                                onChange={(e) => {
+                                  const nextId = e.currentTarget.value;
+                                  const prevId = selectedChoice.choiceId;
+                                  if (isGraph && currentStep) {
+                                    updateCurrentStep((step) => ({
+                                      ...step,
+                                      choices: step.choices.map((c, i) =>
+                                        i === selectedChoiceIdx ? { ...c, choiceId: nextId } : c,
+                                      ),
+                                      defaultChoiceId:
+                                        step.defaultChoiceId === prevId ? nextId : step.defaultChoiceId,
+                                    }));
+                                  } else {
+                                    updateDraft((cur) => ({
+                                      ...cur,
+                                      choices: cur.choices.map((c, i) =>
+                                        i === selectedChoiceIdx ? { ...c, choiceId: nextId } : c,
+                                      ),
+                                      defaultChoiceId:
+                                        cur.defaultChoiceId === prevId ? nextId : cur.defaultChoiceId,
+                                    }));
+                                  }
+                                }}
                               />
                               <TextInput
                                 size="xs"
@@ -2073,9 +2205,16 @@ export function StarshipEventCatalogTab({
                         leftSection={<Plus size={13} />}
                         disabled={Boolean(ownedProfile)}
                         onClick={() => {
+                          const suffix = Date.now().toString(36);
+                          const slugBudget = Math.max(1, 80 - 6 - suffix.length - 1);
+                          const safeSlug = (draft.eventType || 'event')
+                            .slice(0, slugBudget)
+                            .replace(/-+$/, '');
+                          const nameBudget = 80 - ' Rewards'.length;
+                          const safeTitle = (draft.title.trim() || 'Event').slice(0, nameBudget);
                           const created: StarshipRewardProfileDto = {
-                            id: `event-${draft.eventType}-${Date.now().toString(36)}`,
-                            name: `${draft.title || 'Event'} Rewards`,
+                            id: `event-${safeSlug || 'custom'}-${suffix}`,
+                            name: `${safeTitle} Rewards`,
                             eventType: '',
                             enabled: true,
                             successChancePercent: 70,
@@ -2109,6 +2248,7 @@ export function StarshipEventCatalogTab({
                           pointTypes={pointTypes}
                           actions={actions}
                           onChange={(next) => {
+                            editorDraftRevRef.current += 1;
                             previewSeqRef.current += 1;
                             setOwnedProfile(next);
                             setPreviewResult(null);
@@ -2249,9 +2389,17 @@ export function StarshipEventCatalogTab({
                     <NumberInput
                       size="xs"
                       label="Sample Seed"
+                      min={-2147483648}
+                      max={2147483647}
                       allowDecimal={false}
                       value={sampleSeed}
-                      onChange={(v) => typeof v === 'number' && setSampleSeed(v)}
+                      onChange={(v) => {
+                        if (typeof v === 'number') {
+                          previewSeqRef.current += 1;
+                          setSampleSeed(v);
+                          setPreviewResult(null);
+                        }
+                      }}
                       w={140}
                     />
                     <Button
@@ -2449,7 +2597,7 @@ export function StarshipEventCatalogTab({
       >
         <Stack gap="sm">
           <Text size="xs" c="dimmed">
-            Paste exported single-event JSON or a full catalog JSON export below.
+            Paste exported single-event JSON or a catalog JSON export (up to 256 KiB per import; split larger catalogs into batches).
           </Text>
           <Textarea
             minRows={8}
@@ -2472,8 +2620,16 @@ export function StarshipEventCatalogTab({
               disabled={!importJson.trim() || catalogBusy}
               onClick={() => {
                 if (catalogBusy) return;
-                const seq = onBeginMutation();
-                importMutation.mutate({ json: importJson, seq });
+                const byteLength = new TextEncoder().encode(importJson).length;
+                if (byteLength > 262144) {
+                  notifications.show({
+                    color: 'ptbError',
+                    message: `Import payload is ${Math.ceil(byteLength / 1024)} KiB, which exceeds the 256 KiB limit. Split the catalog into smaller batches.`,
+                  });
+                  return;
+                }
+                const token = onBeginMutation();
+                importMutation.mutate({ json: importJson, token });
               }}
             >
               Import Events
@@ -2513,8 +2669,8 @@ export function StarshipEventCatalogTab({
               disabled={catalogBusy}
               onClick={() => {
                 if (!deleteTarget || catalogBusy) return;
-                const seq = onBeginMutation();
-                deleteMutation.mutate({ eventType: deleteTarget, seq });
+                const token = onBeginMutation();
+                deleteMutation.mutate({ eventType: deleteTarget, token });
               }}
             >
               Delete Event

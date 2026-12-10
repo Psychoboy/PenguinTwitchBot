@@ -11,6 +11,7 @@ interface GameSessionMessageSettingsProps {
   onChange: (patch: Partial<GameSessionMessageSettingsValue>) => void;
   sessionNoun?: string;
   requiredStartAnnouncement?: boolean;
+  startMessageHelperText?: string;
   endMessageHelperText?: string;
 }
 
@@ -19,6 +20,7 @@ export function GameSessionMessageSettings({
   onChange,
   sessionNoun = 'Round',
   requiredStartAnnouncement = false,
+  startMessageHelperText = 'Available placeholders include {duration}; some games also support {theme}, {condition}, and {distance}.',
   endMessageHelperText = 'Available placeholders: {count}, {duration}.',
 }: GameSessionMessageSettingsProps) {
   return (
@@ -51,7 +53,7 @@ export function GameSessionMessageSettings({
           <>
             <TextInput
               label={`${sessionNoun} Start Chat Message`}
-              description="Available placeholders include {duration}; some games also support {theme}, {condition}, and {distance}."
+              description={startMessageHelperText}
               value={value.sessionStartChatMessageTemplate}
               onChange={(e) => onChange({ sessionStartChatMessageTemplate: e.currentTarget.value })}
             />

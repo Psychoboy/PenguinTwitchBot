@@ -35,6 +35,27 @@ export function StarshipRoutesSectorsTab({
 }: StarshipRoutesSectorsTabProps) {
   const [newRouteName, setNewRouteName] = useState('');
   const [newSectorName, setNewSectorName] = useState('');
+  const [pendingEventOnlyRows, setPendingEventOnlyRows] = useState<number[]>([]);
+
+  const getRouteDependentEvents = (routeName: string): string[] => {
+    const key = routeName.trim().toLowerCase();
+    if (!key) return [];
+    return settings.eventCatalog
+      .filter(
+        (ev) =>
+          ev.allowedRoutes.some((r) => r.trim().toLowerCase() === key) ||
+          ev.steps.some((st) => st.targetRoute?.trim().toLowerCase() === key),
+      )
+      .map((ev) => ev.title || ev.eventType);
+  };
+
+  const getSectorDependentEvents = (sectorName: string): string[] => {
+    const key = sectorName.trim().toLowerCase();
+    if (!key) return [];
+    return settings.eventCatalog
+      .filter((ev) => ev.allowedSectors.some((s) => s.trim().toLowerCase() === key))
+      .map((ev) => ev.title || ev.eventType);
+  };
 
   const enabledBuiltInRoutes = metadata.builtInRoutes.filter(
     (r) => !settings.disabledBuiltInRoutes.some((d) => d.toLowerCase() === r.toLowerCase()),
@@ -58,12 +79,19 @@ export function StarshipRoutesSectorsTab({
     onPatch({ disabledBuiltInRoutes: next });
   };
 
-  const toggleCustomRouteInitialVote = (route: string, included: boolean) => {
+  const toggleCustomRouteInitialVote = (idx: number, route: string, included: boolean) => {
     const normalized = route.trim();
+    if (!normalized) {
+      setPendingEventOnlyRows((prev) =>
+        included ? prev.filter((i) => i !== idx) : prev.includes(idx) ? prev : [...prev, idx],
+      );
+      return;
+    }
     const next = settings.eventOnlyRoutes.filter(
       (r) => r.trim().toLowerCase() !== normalized.toLowerCase(),
     );
-    if (!included && normalized) next.push(normalized);
+    if (!included) next.push(normalized);
+    setPendingEventOnlyRows((prev) => prev.filter((i) => i !== idx));
     onPatch({ eventOnlyRoutes: next });
   };
 
@@ -79,16 +107,34 @@ export function StarshipRoutesSectorsTab({
     const nextName = val;
     const nextRoutes = settings.customRoutes.map((r, i) => (i === idx ? nextName : r));
     const trimmedNext = nextName.trim();
-    const nextEventOnly = prevName
-      ? settings.eventOnlyRoutes
-          .map((e) => (e.trim().toLowerCase() === prevName.toLowerCase() ? trimmedNext : e))
-          .filter((e) => e.trim().length > 0)
-      : settings.eventOnlyRoutes.filter((e) => e.trim().length > 0);
+    const wasEventOnly =
+      (prevName.length > 0 &&
+        settings.eventOnlyRoutes.some(
+          (e) => e.trim().toLowerCase() === prevName.toLowerCase(),
+        )) ||
+      pendingEventOnlyRows.includes(idx);
+
+    let nextEventOnly = settings.eventOnlyRoutes.filter(
+      (e) => e.trim().length > 0 && (!prevName || e.trim().toLowerCase() !== prevName.toLowerCase()),
+    );
+    if (wasEventOnly) {
+      if (trimmedNext) {
+        if (!nextEventOnly.some((e) => e.trim().toLowerCase() === trimmedNext.toLowerCase())) {
+          nextEventOnly = [...nextEventOnly, trimmedNext];
+        }
+        setPendingEventOnlyRows((prev) => prev.filter((i) => i !== idx));
+      } else {
+        setPendingEventOnlyRows((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
+      }
+    }
     onPatch({ customRoutes: nextRoutes, eventOnlyRoutes: nextEventOnly });
   };
 
   const removeRoute = (idx: number) => {
     const removed = settings.customRoutes[idx]?.trim() ?? '';
+    setPendingEventOnlyRows((prev) =>
+      prev.filter((i) => i !== idx).map((i) => (i > idx ? i - 1 : i)),
+    );
     onPatch({
       customRoutes: settings.customRoutes.filter((_, i) => i !== idx),
       eventOnlyRoutes: settings.eventOnlyRoutes.filter(
@@ -169,9 +215,12 @@ export function StarshipRoutesSectorsTab({
 
             <Stack gap="xs">
               {settings.customRoutes.map((routeName, idx) => {
-                const inInitialVote = !settings.eventOnlyRoutes.some(
-                  (e) => e.trim().toLowerCase() === routeName.trim().toLowerCase(),
-                );
+                const inInitialVote =
+                  !pendingEventOnlyRows.includes(idx) &&
+                  !settings.eventOnlyRoutes.some(
+                    (e) => e.trim().toLowerCase() === routeName.trim().toLowerCase(),
+                  );
+                const deps = getRouteDependentEvents(routeName);
                 return (
                   <Group key={`route-${idx}`} gap="xs" wrap="nowrap">
                     <Tooltip label="Include in Leg 1 Route Choice vote (uncheck for event-only)">
@@ -180,7 +229,7 @@ export function StarshipRoutesSectorsTab({
                         aria-label={`Include ${routeName} in initial route vote`}
                         checked={inInitialVote}
                         onChange={(e) =>
-                          toggleCustomRouteInitialVote(routeName, e.currentTarget.checked)
+                          toggleCustomRouteInitialVote(idx, routeName, e.currentTarget.checked)
                         }
                       />
                     </Tooltip>
@@ -191,6 +240,17 @@ export function StarshipRoutesSectorsTab({
                       onChange={(e) => updateRouteName(idx, e.currentTarget.value)}
                       style={{ flex: 1 }}
                     />
+                    {deps.length > 0 && (
+                      <Tooltip
+                        multiline
+                        w={260}
+                        label={`Referenced by ${deps.length} event(s): ${deps.slice(0, 5).join(', ')}${deps.length > 5 ? '...' : ''}. Update those events before renaming or removing.`}
+                      >
+                        <Badge size="xs" variant="light" color="ptbWarning">
+                          {deps.length} ref{deps.length === 1 ? '' : 's'}
+                        </Badge>
+                      </Tooltip>
+                    )}
                     <Tooltip label="Remove route">
                       <ActionIcon
                         size="sm"
@@ -289,37 +349,51 @@ export function StarshipRoutesSectorsTab({
             </Group>
 
             <Stack gap="xs">
-              {settings.customSectors.map((sectorName, idx) => (
-                <Group key={`sector-${idx}`} gap="xs" wrap="nowrap">
-                  <TextInput
-                    size="xs"
-                    aria-label="Sector Name"
-                    value={sectorName}
-                    onChange={(e) => {
-                      const val = e.currentTarget.value;
-                      onPatch({
-                        customSectors: settings.customSectors.map((s, i) => (i === idx ? val : s)),
-                      });
-                    }}
-                    style={{ flex: 1 }}
-                  />
-                  <Tooltip label="Remove sector">
-                    <ActionIcon
-                      size="sm"
-                      variant="subtle"
-                      color="ptbError"
-                      aria-label="Remove custom sector"
-                      onClick={() =>
+              {settings.customSectors.map((sectorName, idx) => {
+                const deps = getSectorDependentEvents(sectorName);
+                return (
+                  <Group key={`sector-${idx}`} gap="xs" wrap="nowrap">
+                    <TextInput
+                      size="xs"
+                      aria-label="Sector Name"
+                      value={sectorName}
+                      onChange={(e) => {
+                        const val = e.currentTarget.value;
                         onPatch({
-                          customSectors: settings.customSectors.filter((_, i) => i !== idx),
-                        })
-                      }
-                    >
-                      <Trash2 size={14} />
-                    </ActionIcon>
-                  </Tooltip>
-                </Group>
-              ))}
+                          customSectors: settings.customSectors.map((s, i) => (i === idx ? val : s)),
+                        });
+                      }}
+                      style={{ flex: 1 }}
+                    />
+                    {deps.length > 0 && (
+                      <Tooltip
+                        multiline
+                        w={260}
+                        label={`Referenced by ${deps.length} event(s): ${deps.slice(0, 5).join(', ')}${deps.length > 5 ? '...' : ''}. Update those events before renaming or removing.`}
+                      >
+                        <Badge size="xs" variant="light" color="ptbWarning">
+                          {deps.length} ref{deps.length === 1 ? '' : 's'}
+                        </Badge>
+                      </Tooltip>
+                    )}
+                    <Tooltip label="Remove sector">
+                      <ActionIcon
+                        size="sm"
+                        variant="subtle"
+                        color="ptbError"
+                        aria-label="Remove custom sector"
+                        onClick={() =>
+                          onPatch({
+                            customSectors: settings.customSectors.filter((_, i) => i !== idx),
+                          })
+                        }
+                      >
+                        <Trash2 size={14} />
+                      </ActionIcon>
+                    </Tooltip>
+                  </Group>
+                );
+              })}
 
               <Group gap="xs" wrap="nowrap">
                 <TextInput

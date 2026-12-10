@@ -19,7 +19,8 @@ export function slugifyEventId(text: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
+    .slice(0, 60)
+    .replace(/-+$/, '');
   if (!slug || !/^[a-z]/.test(slug)) return 'custom-event';
   return slug;
 }
@@ -382,7 +383,7 @@ export const STARSHIP_EVENT_TEMPLATES: EventTemplateSpec[] = [
           stepId: 'scan-report',
           type: 'Automatic',
           prompt: 'Telemetry confirms a {rarity} signature inside {subject}.',
-          narrative: 'The array locks onto the core, consuming 3 supplies to hold position.',
+          narrative: 'The array locks onto the core while thrusters hold steady on station.',
           suppliesCostOverride: 3,
           defaultChoiceId: '',
           nextStepId: 'commit',
@@ -621,10 +622,15 @@ export const STARSHIP_EVENT_TEMPLATES: EventTemplateSpec[] = [
       const disabledRoutes = new Set(
         (settings.disabledBuiltInRoutes ?? []).map((r) => r.toLowerCase()),
       );
-      const enabledBuiltIn = (metadata?.builtInRoutes ?? []).find(
-        (r) => !disabledRoutes.has(r.toLowerCase()),
-      );
-      const altRoute = settings.customRoutes.find((r) => r.trim()) ?? enabledBuiltIn ?? null;
+      const activeRoutes = [
+        ...(metadata?.builtInRoutes ?? []).filter((r) => !disabledRoutes.has(r.toLowerCase())),
+        ...settings.customRoutes.map((r) => r.trim()).filter(Boolean),
+      ];
+      const uniqueRoutes = Array.from(new Set(activeRoutes));
+      const altRoute = uniqueRoutes.length > 1 ? uniqueRoutes[uniqueRoutes.length - 1] : null;
+      const startingRoutes = altRoute
+        ? uniqueRoutes.filter((r) => r.toLowerCase() !== altRoute.toLowerCase())
+        : [];
       return {
         ...baseEvent(
           settings,
@@ -632,6 +638,7 @@ export const STARSHIP_EVENT_TEMPLATES: EventTemplateSpec[] = [
           'Spatial Rift Transit',
           'A shimmering spatial tear, {subject}, opens ahead in {sector}. Chart its rim, dive in, or hold course.',
         ),
+        allowedRoutes: startingRoutes,
         subjectStyle: 'custom',
         subjectNames: ['the Shear Aperture', 'the Velvet Singularity', 'the Echo Maw'],
         objectKind: 'beacon',
@@ -899,7 +906,7 @@ export const STARSHIP_EVENT_TEMPLATES: EventTemplateSpec[] = [
           type: 'Vote',
           prompt: 'How should the crew approach {subject}?',
           narrative: '',
-          defaultChoiceId: 'probe',
+          defaultChoiceId: 'manual',
           completesVoyageEarly: false,
           choices: [
             {

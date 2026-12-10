@@ -143,9 +143,11 @@ export function StarshipExpeditionPage() {
   } | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [stopConfirmOpen, setStopConfirmOpen] = useState(false);
+  const [catalogPendingCount, setCatalogPendingCount] = useState(0);
 
   const nextRevRef = useRef(0);
   const mutationSeqRef = useRef(0);
+  const liveSeqRef = useRef(0);
 
   const query = useQuery({
     queryKey: ['admin-starship-state'],
@@ -200,6 +202,15 @@ export function StarshipExpeditionPage() {
     patchSection(inferred, patch);
   };
 
+  const setCachedAdminState = (updated: StarshipAdminStateDto, capturedLiveSeq: number) => {
+    queryClient.setQueryData<StarshipAdminStateDto>(['admin-starship-state'], (prev) => {
+      if (prev && liveSeqRef.current > capturedLiveSeq) {
+        return { ...updated, liveSnapshot: prev.liveSnapshot };
+      }
+      return updated;
+    });
+  };
+
   const saveSectionMutation = useMutation({
     mutationFn: (vars: {
       section: StarshipSectionKey;
@@ -207,10 +218,11 @@ export function StarshipExpeditionPage() {
       payload: StarshipExpeditionSettingsDto;
       sectionRev: number | undefined;
       seq: number;
+      liveSeq: number;
     }) => saveStarshipSection(vars.section, vars.payload),
     onSuccess: (updated, vars) => {
       if (vars.seq !== mutationSeqRef.current) return;
-      queryClient.setQueryData(['admin-starship-state'], updated);
+      setCachedAdminState(updated, vars.liveSeq);
       setDraft((prev) => {
         if (!prev) return null;
         const nextRevs = { ...prev.sectionRevs };
@@ -242,15 +254,16 @@ export function StarshipExpeditionPage() {
   });
 
   const resetMutation = useMutation({
-    mutationFn: (vars: { seq: number }) => {
+    mutationFn: (vars: { seq: number; liveSeq: number }) => {
       void vars.seq;
+      void vars.liveSeq;
       return resetStarshipAll();
     },
     onSuccess: (updated, vars) => {
       if (vars.seq !== mutationSeqRef.current) return;
       setDraft(null);
       setResetOpen(false);
-      queryClient.setQueryData(['admin-starship-state'], updated);
+      setCachedAdminState(updated, vars.liveSeq);
       if (updated.warning) {
         notifications.show({ color: 'ptbWarning', message: updated.warning });
       }
@@ -270,6 +283,7 @@ export function StarshipExpeditionPage() {
   const liveControlMutation = useMutation({
     mutationFn: (action: 'start' | 'advance' | 'stop') => triggerStarshipLiveControl(action),
     onSuccess: (snapshot, action) => {
+      liveSeqRef.current += 1;
       queryClient.setQueryData<StarshipAdminStateDto>(['admin-starship-state'], (prev) =>
         prev ? { ...prev, liveSnapshot: snapshot } : prev,
       );
@@ -284,7 +298,11 @@ export function StarshipExpeditionPage() {
               : 'Starship Expedition stopped.',
       });
     },
-    onError: (err) => {
+    onError: (err, action) => {
+      if (action === 'stop') {
+        setStopConfirmOpen(false);
+        void queryClient.invalidateQueries({ queryKey: ['admin-starship-state'] });
+      }
       notifications.show({
         color: 'ptbError',
         message: err instanceof Error ? err.message : 'Live expedition action failed.',
@@ -292,7 +310,7 @@ export function StarshipExpeditionPage() {
     },
   });
 
-  const busy = saveSectionMutation.isPending || resetMutation.isPending;
+  const busy = saveSectionMutation.isPending || resetMutation.isPending || catalogPendingCount > 0;
 
   const saveSection = (section: StarshipSectionKey, label: string) => {
     if (!settings || busy) return;
@@ -303,26 +321,58 @@ export function StarshipExpeditionPage() {
       payload: settings,
       sectionRev: draft?.sectionRevs[section],
       seq: mutationSeqRef.current,
+      liveSeq: liveSeqRef.current,
     });
   };
 
   const beginCatalogMutation = () => {
     mutationSeqRef.current += 1;
-    return mutationSeqRef.current;
+    setCatalogPendingCount((c) => c + 1);
+    return { seq: mutationSeqRef.current, liveSeq: liveSeqRef.current };
   };
 
-  const handleCatalogStateUpdated = (updated: StarshipAdminStateDto, seq: number) => {
-    if (seq !== mutationSeqRef.current) return;
-    queryClient.setQueryData(['admin-starship-state'], updated);
+  const endCatalogMutation = () => {
+    setCatalogPendingCount((c) => Math.max(0, c - 1));
+  };
+
+  const handleCatalogStateUpdated = (
+    updated: StarshipAdminStateDto,
+    token: { seq: number; liveSeq: number },
+  ) => {
+    if (token.seq !== mutationSeqRef.current) return;
+    const prevServerProfileIds = new Set(
+      (queryClient.getQueryData<StarshipAdminStateDto>(['admin-starship-state'])?.settings
+        .rewardProfiles ?? []).map((p) => p.id.toLowerCase()),
+    );
+    setCachedAdminState(updated, token.liveSeq);
     setDraft((prev) => {
       if (!prev) return null;
       const keepDraftRewards = prev.sectionRevs['reward-profiles'] !== undefined;
+      if (!keepDraftRewards) {
+        return {
+          ...prev,
+          settings: {
+            ...prev.settings,
+            eventCatalog: updated.settings.eventCatalog,
+            rewardProfiles: updated.settings.rewardProfiles,
+          },
+        };
+      }
+      // Merge newly persisted reward profiles (e.g. event-owned profiles created on save)
+      // without overwriting local edits or restoring explicitly removed profiles.
+      const draftIds = new Set(prev.settings.rewardProfiles.map((p) => p.id.toLowerCase()));
+      const newlyPersisted = updated.settings.rewardProfiles.filter(
+        (p) => !prevServerProfileIds.has(p.id.toLowerCase()) && !draftIds.has(p.id.toLowerCase()),
+      );
       return {
         ...prev,
         settings: {
           ...prev.settings,
           eventCatalog: updated.settings.eventCatalog,
-          ...(keepDraftRewards ? {} : { rewardProfiles: updated.settings.rewardProfiles }),
+          rewardProfiles:
+            newlyPersisted.length > 0
+              ? [...prev.settings.rewardProfiles, ...newlyPersisted]
+              : prev.settings.rewardProfiles,
         },
       };
     });
@@ -650,6 +700,7 @@ export function StarshipExpeditionPage() {
                 actions={data.actions}
                 disabled={busy}
                 onBeginMutation={beginCatalogMutation}
+                onEndMutation={endCatalogMutation}
                 onStateUpdated={handleCatalogStateUpdated}
               />
             </Tabs.Panel>
@@ -725,7 +776,7 @@ export function StarshipExpeditionPage() {
         onConfirm={() => {
           if (busy) return;
           mutationSeqRef.current += 1;
-          resetMutation.mutate({ seq: mutationSeqRef.current });
+          resetMutation.mutate({ seq: mutationSeqRef.current, liveSeq: liveSeqRef.current });
         }}
       />
 

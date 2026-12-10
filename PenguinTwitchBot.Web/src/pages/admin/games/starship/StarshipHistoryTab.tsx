@@ -117,7 +117,7 @@ export function StarshipHistoryTab() {
     <Stack gap="md">
       <SimpleGrid cols={{ base: 2, md: 4 }} spacing="sm">
         <Paper withBorder p="sm" radius="sm" className="ptb-surface" ta="center">
-          <Text size="xs" c="dimmed">Total Voyages</Text>
+          <Text size="xs" c="dimmed">Recent Voyages (last 200)</Text>
           <Text fw={700} size="xl">{rows.length}</Text>
         </Paper>
         <Paper withBorder p="sm" radius="sm" className="ptb-surface" ta="center">
@@ -129,7 +129,7 @@ export function StarshipHistoryTab() {
           <Text fw={700} size="xl" c="ptbWarning">{lostOrAborted}</Text>
         </Paper>
         <Paper withBorder p="sm" radius="sm" className="ptb-surface" ta="center">
-          <Text size="xs" c="dimmed">Total Points Banked</Text>
+          <Text size="xs" c="dimmed">Points Banked (recent 200)</Text>
           <Text fw={700} size="xl" c="ptbPrimary">{totalBanked.toLocaleString()}</Text>
         </Paper>
       </SimpleGrid>
@@ -357,15 +357,24 @@ export function StarshipHistoryTab() {
                     </Table.Thead>
                     <Table.Tbody>
                       {detail.snapshot.crew.map((member) => {
-                        const grouped = new Map<string, number>();
+                        const paidGrouped = new Map<string, number>();
+                        const pendingGrouped = new Map<string, number>();
                         for (const p of detail.snapshot.bankedPayouts) {
                           if (p.userId.toLowerCase() === member.userId.toLowerCase()) {
-                            grouped.set(p.pointTypeName, (grouped.get(p.pointTypeName) ?? 0) + p.amount);
+                            const target = p.isPaid === false ? pendingGrouped : paidGrouped;
+                            target.set(p.pointTypeName, (target.get(p.pointTypeName) ?? 0) + p.amount);
                           }
                         }
-                        const payoutText = Array.from(grouped.entries())
+                        const paidText = Array.from(paidGrouped.entries())
                           .map(([pt, amt]) => `${amt.toLocaleString()} ${pt}`)
                           .join(', ');
+                        const pendingText = Array.from(pendingGrouped.entries())
+                          .map(([pt, amt]) => `${amt.toLocaleString()} ${pt}`)
+                          .join(', ');
+                        const payoutParts = [
+                          paidText ? paidText : '',
+                          pendingText ? `Pending: ${pendingText}` : '',
+                        ].filter(Boolean);
                         return (
                           <Table.Tr key={member.userId}>
                             <Table.Td>
@@ -375,7 +384,7 @@ export function StarshipHistoryTab() {
                               <Text size="xs">{formatDateTime(member.joinedAtUtc)}</Text>
                             </Table.Td>
                             <Table.Td>
-                              <Text size="xs" fw={600}>{payoutText || '0'}</Text>
+                              <Text size="xs" fw={600}>{payoutParts.join(' · ') || '0'}</Text>
                             </Table.Td>
                           </Table.Tr>
                         );

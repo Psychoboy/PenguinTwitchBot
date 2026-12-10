@@ -140,6 +140,8 @@ public sealed class StarshipAdminController(
     IFeatureRuntimeCoordinator featureRuntimeCoordinator,
     ILogger<StarshipAdminController> logger) : ControllerBase
 {
+    private static readonly SemaphoreSlim SettingsWriteLock = new(1, 1);
+
     [HttpGet]
     [ProducesResponseType(typeof(StarshipAdminStateDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<StarshipAdminStateDto>> GetState(CancellationToken cancellationToken)
@@ -160,10 +162,12 @@ public sealed class StarshipAdminController(
             return Problem(title: "Invalid settings", detail: "Starship settings payload is required.", statusCode: StatusCodes.Status400BadRequest);
         }
 
+        StarshipExpeditionSettings candidate;
+        await SettingsWriteLock.WaitAsync(cancellationToken);
         try
         {
             var persisted = StarshipExpeditionSettings.NormalizeAndValidate(await settingsStore.LoadAsync(cancellationToken));
-            var candidate = StarshipEventEditing.Copy(persisted);
+            candidate = StarshipEventEditing.Copy(persisted);
 
             switch (section.Trim().ToLowerInvariant())
             {
@@ -229,22 +233,37 @@ public sealed class StarshipAdminController(
 
             candidate = StarshipExpeditionSettings.NormalizeAndValidate(candidate);
             await settingsStore.SaveAsync(candidate, cancellationToken);
-            var warning = await RefreshAppearanceSafeAsync(cancellationToken);
-            return Ok(await BuildStateAsync(candidate, warning, cancellationToken));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             return Problem(title: "Invalid Starship settings", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
+        finally
+        {
+            SettingsWriteLock.Release();
+        }
+
+        var warning = await RefreshAppearanceSafeAsync(cancellationToken);
+        return Ok(await BuildStateAfterCommitAsync(candidate, warning, cancellationToken));
     }
 
     [HttpPost("reset")]
     [ProducesResponseType(typeof(StarshipAdminStateDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<StarshipAdminStateDto>> ResetAll(CancellationToken cancellationToken)
     {
-        var reset = await settingsStore.ResetToDefaultsAsync(cancellationToken);
+        StarshipExpeditionSettings reset;
+        await SettingsWriteLock.WaitAsync(cancellationToken);
+        try
+        {
+            reset = await settingsStore.ResetToDefaultsAsync(cancellationToken);
+        }
+        finally
+        {
+            SettingsWriteLock.Release();
+        }
+
         var warning = await RefreshAppearanceSafeAsync(cancellationToken);
-        return Ok(await BuildStateAsync(reset, warning, cancellationToken));
+        return Ok(await BuildStateAfterCommitAsync(reset, warning, cancellationToken));
     }
 
     [HttpPost("events")]
@@ -258,13 +277,20 @@ public sealed class StarshipAdminController(
             return Problem(title: "Invalid event", detail: "Event definition is required.", statusCode: StatusCodes.Status400BadRequest);
         }
 
+        StarshipExpeditionSettings candidate;
+        await SettingsWriteLock.WaitAsync(cancellationToken);
         try
         {
             ValidateDraftCollections(request.Draft);
+            if (request.OwnedProfile != null)
+            {
+                ValidateRewardProfile(request.OwnedProfile, "OwnedProfile");
+            }
+
             var persisted = StarshipExpeditionSettings.NormalizeAndValidate(await settingsStore.LoadAsync(cancellationToken));
             StarshipEventEditing.ValidateDraft(persisted, request.Draft, request.OriginalId, request.OwnedProfile);
 
-            var candidate = StarshipEventEditing.Copy(persisted);
+            candidate = StarshipEventEditing.Copy(persisted);
             if (request.OwnedProfile != null &&
                 candidate.RewardProfiles.All(p => !string.Equals(p.Id, request.OwnedProfile.Id, StringComparison.OrdinalIgnoreCase)))
             {
@@ -285,13 +311,18 @@ public sealed class StarshipAdminController(
 
             candidate = StarshipExpeditionSettings.NormalizeAndValidate(candidate);
             await settingsStore.SaveAsync(candidate, cancellationToken);
-            var warning = await RefreshAppearanceSafeAsync(cancellationToken);
-            return Ok(await BuildStateAsync(candidate, warning, cancellationToken));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             return Problem(title: "Invalid Starship event", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
+        finally
+        {
+            SettingsWriteLock.Release();
+        }
+
+        var warning = await RefreshAppearanceSafeAsync(cancellationToken);
+        return Ok(await BuildStateAfterCommitAsync(candidate, warning, cancellationToken));
     }
 
     [HttpDelete("events/{eventType}")]
@@ -308,10 +339,12 @@ public sealed class StarshipAdminController(
             return Problem(title: "Cannot delete built-in event", detail: $"Built-in event '{eventType}' cannot be deleted. Disable it instead.", statusCode: StatusCodes.Status400BadRequest);
         }
 
+        StarshipExpeditionSettings candidate;
+        await SettingsWriteLock.WaitAsync(cancellationToken);
         try
         {
             var persisted = StarshipExpeditionSettings.NormalizeAndValidate(await settingsStore.LoadAsync(cancellationToken));
-            var candidate = StarshipEventEditing.Copy(persisted);
+            candidate = StarshipEventEditing.Copy(persisted);
             var removed = candidate.EventCatalog.RemoveAll(item => string.Equals(item.EventType, eventType, StringComparison.OrdinalIgnoreCase));
             if (removed == 0)
             {
@@ -320,13 +353,18 @@ public sealed class StarshipAdminController(
 
             candidate = StarshipExpeditionSettings.NormalizeAndValidate(candidate);
             await settingsStore.SaveAsync(candidate, cancellationToken);
-            var warning = await RefreshAppearanceSafeAsync(cancellationToken);
-            return Ok(await BuildStateAsync(candidate, warning, cancellationToken));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             return Problem(title: "Could not delete event", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
+        finally
+        {
+            SettingsWriteLock.Release();
+        }
+
+        var warning = await RefreshAppearanceSafeAsync(cancellationToken);
+        return Ok(await BuildStateAfterCommitAsync(candidate, warning, cancellationToken));
     }
 
     [HttpPost("events/validate-preview")]
@@ -344,6 +382,10 @@ public sealed class StarshipAdminController(
         try
         {
             ValidateDraftCollections(request.Draft);
+            if (request.OwnedProfile != null)
+            {
+                ValidateRewardProfile(request.OwnedProfile, "OwnedProfile");
+            }
             StarshipEventEditing.ValidateDraft(settings, request.Draft, request.OriginalId, request.OwnedProfile);
 
             var candidate = StarshipEventEditing.Copy(settings);
@@ -460,10 +502,12 @@ public sealed class StarshipAdminController(
             var ship = StarshipShipSystems.Create(candidate.ShipSystems);
             if (ship != null)
             {
+                var effectiveRewardProfile = candidate.GetRewardProfile(draft.EventType);
+                previewSnapshot.ShipContext = StarshipShipSystems.CreateEventContext(ship, previewSnapshot, draft, effectiveRewardProfile);
                 var disclosure = StarshipShipEventDisclosure.From(
                     new StarshipExpeditionSnapshot { ShipSystems = ship },
                     previewSnapshot,
-                    candidate.GetRewardProfile(draft.EventType));
+                    effectiveRewardProfile);
                 if (disclosure != null)
                 {
                     shipSummary = $"Hull {disclosure.Hull}/{disclosure.MaximumHull}; Supplies {disclosure.Supplies}/100; resource success modifier {disclosure.ResourceSuccessModifierPercent} pp";
@@ -520,11 +564,14 @@ public sealed class StarshipAdminController(
             return Problem(title: "Invalid import", detail: "JSON content is required.", statusCode: StatusCodes.Status400BadRequest);
         }
 
+        StarshipExpeditionSettings candidate;
+        IReadOnlyList<StarshipEventDefinition> imported;
+        await SettingsWriteLock.WaitAsync(cancellationToken);
         try
         {
             var persisted = StarshipExpeditionSettings.NormalizeAndValidate(await settingsStore.LoadAsync(cancellationToken));
-            var imported = StarshipEventEditing.ImportMany(request.Json, persisted);
-            var candidate = StarshipEventEditing.Copy(persisted);
+            imported = StarshipEventEditing.ImportMany(request.Json, persisted);
+            candidate = StarshipEventEditing.Copy(persisted);
             foreach (var ev in imported)
             {
                 candidate.EventCatalog.Add(ev);
@@ -532,14 +579,19 @@ public sealed class StarshipAdminController(
 
             candidate = StarshipExpeditionSettings.NormalizeAndValidate(candidate);
             await settingsStore.SaveAsync(candidate, cancellationToken);
-            var warning = await RefreshAppearanceSafeAsync(cancellationToken);
-            var state = await BuildStateAsync(candidate, warning, cancellationToken);
-            return Ok(new StarshipImportEventsResponse(imported.Count, imported.Select(e => e.EventType).ToList(), state));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             return Problem(title: "Import failed", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
+        finally
+        {
+            SettingsWriteLock.Release();
+        }
+
+        var warning = await RefreshAppearanceSafeAsync(cancellationToken);
+        var state = await BuildStateAfterCommitAsync(candidate, warning, cancellationToken);
+        return Ok(new StarshipImportEventsResponse(imported.Count, imported.Select(e => e.EventType).ToList(), state));
     }
 
     [HttpPost("live/{action}")]
@@ -550,13 +602,22 @@ public sealed class StarshipAdminController(
         {
             var actor = User?.Identity?.Name;
             var actorName = string.IsNullOrWhiteSpace(actor) ? "Streamer" : actor;
-            return action.Trim().ToLowerInvariant() switch
+            switch (action.Trim().ToLowerInvariant())
             {
-                "start" => Ok(await expeditionService.StartExpeditionAsync(actorName, cancellationToken: cancellationToken)),
-                "advance" => Ok(await expeditionService.AdvanceEventAsync(cancellationToken)),
-                "stop" => Ok(await expeditionService.StopExpeditionAsync(actorName, cancellationToken)),
-                _ => Problem(title: "Unknown live action", detail: $"Unknown live action '{action}'.", statusCode: StatusCodes.Status400BadRequest)
-            };
+                case "start":
+                    return Ok(await expeditionService.StartExpeditionAsync(actorName, cancellationToken: cancellationToken));
+                case "advance":
+                    return Ok(await expeditionService.AdvanceEventAsync(cancellationToken));
+                case "stop":
+                    var stopped = await expeditionService.StopExpeditionAsync(actorName, cancellationToken);
+                    if (stopped == null)
+                    {
+                        return Problem(title: "No active voyage", detail: "No active expedition to stop.", statusCode: StatusCodes.Status409Conflict);
+                    }
+                    return Ok(stopped);
+                default:
+                    return Problem(title: "Unknown live action", detail: $"Unknown live action '{action}'.", statusCode: StatusCodes.Status400BadRequest);
+            }
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
@@ -588,7 +649,9 @@ public sealed class StarshipAdminController(
 
     [HttpPost("balance-test")]
     [ProducesResponseType(typeof(StarshipBalanceTestSummaryDto), StatusCodes.Status200OK)]
-    public ActionResult<StarshipBalanceTestSummaryDto> RunBalanceTest([FromBody] StarshipBalanceTestRequest request)
+    public ActionResult<StarshipBalanceTestSummaryDto> RunBalanceTest(
+        [FromBody] StarshipBalanceTestRequest request,
+        CancellationToken cancellationToken = default)
     {
         if (request?.Settings == null)
         {
@@ -605,6 +668,7 @@ public sealed class StarshipAdminController(
 
             for (var i = 0; i < runCount; i++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var seed = unchecked(request.FirstSeed + i);
                 var preview = expeditionService.BuildPreview(normalized, seed, request.VoterPolicy);
                 foreach (var item in preview)
@@ -621,7 +685,7 @@ public sealed class StarshipAdminController(
                     else if (!StarshipEventCatalog.IsStructural(item.EventType))
                     {
                         randomEvents++;
-                        if (item.OutcomeResult == StarshipExpeditionNarrative.OutcomeFailure)
+                        if (StarshipExpeditionNarrative.IsNegativeOutcome(item.OutcomeResult))
                         {
                             failures++;
                         }
@@ -672,15 +736,84 @@ public sealed class StarshipAdminController(
     [ProducesResponseType(typeof(StarshipHistoryDetailDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<StarshipHistoryDetailDto>> GetHistoryDetail(Guid expeditionId, CancellationToken cancellationToken)
     {
-        var rows = await expeditionService.GetExpeditionHistoryAsync(200, cancellationToken);
-        var row = rows.FirstOrDefault(r => r.ExpeditionId == expeditionId);
         var snapshot = await expeditionService.GetExpeditionHistorySnapshotAsync(expeditionId, cancellationToken);
-        if (row == null || snapshot == null)
+        if (snapshot == null)
         {
             return Problem(title: "Not found", detail: "Expedition history details were not found.", statusCode: StatusCodes.Status404NotFound);
         }
 
-        return Ok(new StarshipHistoryDetailDto(ToHistoryRowDto(row), snapshot));
+        var rows = await expeditionService.GetExpeditionHistoryAsync(200, cancellationToken);
+        var row = rows.FirstOrDefault(r => r.ExpeditionId == expeditionId);
+        var rowDto = row != null ? ToHistoryRowDto(row) : ToHistoryRowDtoFromSnapshot(snapshot);
+        return Ok(new StarshipHistoryDetailDto(rowDto, snapshot));
+    }
+
+    private async Task<StarshipAdminStateDto> BuildStateAfterCommitAsync(
+        StarshipExpeditionSettings settings,
+        string? warning,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await BuildStateAsync(settings, warning, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Starship settings committed, but refreshing admin state failed.");
+            var refreshWarn = "Changes were saved, but refreshing live admin metadata failed. Reload to refresh.";
+            var combinedWarning = string.IsNullOrWhiteSpace(warning) ? refreshWarn : $"{warning} {refreshWarn}";
+            return BuildFallbackState(settings, combinedWarning);
+        }
+    }
+
+    private StarshipAdminStateDto BuildFallbackState(StarshipExpeditionSettings settings, string? warning)
+    {
+        var builtInEventTypes = settings.EventCatalog
+            .Select(e => e.EventType)
+            .Where(StarshipEventCatalog.IsBuiltIn)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var structuralEventTypes = settings.EventCatalog
+            .Select(e => e.EventType)
+            .Where(StarshipEventCatalog.IsStructural)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var defaultFailures = settings.EventCatalog
+            .ToDictionary(
+                e => e.EventType,
+                e => StarshipEventCatalog.GetDefaultShipFailureEffect(e.EventType),
+                StringComparer.OrdinalIgnoreCase);
+
+        var metadata = new StarshipMetadataDto(
+            StarshipExpeditionSettings.BuiltInRoutes,
+            StarshipExpeditionSettings.BuiltInSectors,
+            StarshipExpeditionSettings.RewardEventTypes,
+            StarshipEventCatalog.SubjectStyles,
+            StarshipEventCatalog.ObjectKinds,
+            StarshipAppearanceSettings.FontFamilies,
+            StarshipAppearanceSettings.OverlayDisplayModes,
+            builtInEventTypes,
+            structuralEventTypes,
+            StarshipExpeditionNarrative.AllOutcomes,
+            defaultFailures,
+            StarshipExpeditionSettings.MaximumLegCount,
+            StarshipExpeditionSettings.MaximumEventIntervalLimitMinutes,
+            StarshipExpeditionSettings.MaximumCustomRoutes,
+            StarshipExpeditionSettings.MaximumCustomSectors,
+            StarshipEventCatalog.MaximumChoices,
+            StarshipEventGraphValidator.MaximumTotalSteps,
+            StarshipEventGraphValidator.MaximumPathSteps);
+
+        return new StarshipAdminStateDto(
+            featureRuntimeCoordinator.IsEnabled(FeatureKeys.DropGames),
+            string.Empty,
+            settings,
+            new StarshipMessageSettings(),
+            null,
+            [],
+            [],
+            metadata,
+            warning);
     }
 
     private async Task<StarshipAdminStateDto> BuildStateAsync(
@@ -694,7 +827,7 @@ public sealed class StarshipAdminController(
             .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
             .Select(p => new StarshipOptionDto(p.Id.ToString(), p.Name))
             .ToList();
-        var actions = (await actionManagement.GetAllActionsAsync())
+        var actions = (await actionManagement.GetActionSummariesAsync())
             .OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
             .Select(a => new StarshipOptionDto(a.Id.ToString(), a.Name))
             .ToList();
@@ -794,16 +927,62 @@ public sealed class StarshipAdminController(
         }
     }
 
+    private static StarshipHistoryRowDto ToHistoryRowDtoFromSnapshot(StarshipExpeditionSnapshot snapshot)
+    {
+        var events = snapshot.CompletedEvents ?? [];
+        var succeeded = events.Count(e => StarshipExpeditionNarrative.IsPositiveOutcome(e.OutcomeResult));
+        var failed = events.Count(e => StarshipExpeditionNarrative.IsNegativeOutcome(e.OutcomeResult));
+        var paid = (snapshot.BankedPayouts ?? []).Where(p => p.IsPaid).Sum(p => p.Amount);
+        return new StarshipHistoryRowDto(
+            snapshot.ExpeditionId,
+            snapshot.Ship?.Name ?? "Starship",
+            snapshot.Seed,
+            snapshot.Status.ToString(),
+            snapshot.ReturnReason,
+            snapshot.StartedBy,
+            snapshot.StartedAtUtc,
+            snapshot.UpdatedAtUtc,
+            snapshot.CurrentLeg,
+            snapshot.LegCount,
+            snapshot.Crew?.Count ?? 0,
+            succeeded,
+            failed,
+            snapshot.ShipSystems?.Hull,
+            snapshot.ShipSystems?.Rules.MaximumHull,
+            snapshot.ShipSystems?.Supplies,
+            paid);
+    }
+
+    private static void ValidateRewardProfile(StarshipRewardProfile profile, string label)
+    {
+        if (profile.Tiers == null) throw new ArgumentException($"{label}.Tiers cannot be null.");
+        if (profile.FailureActions == null) throw new ArgumentException($"{label}.FailureActions cannot be null.");
+        if (profile.Caps == null) throw new ArgumentException($"{label}.Caps cannot be null.");
+        if (profile.LossRules == null) throw new ArgumentException($"{label}.LossRules cannot be null.");
+
+        for (var i = 0; i < profile.Tiers.Count; i++)
+        {
+            var tier = profile.Tiers[i] ?? throw new ArgumentException($"{label}.Tiers[{i}] cannot be null.");
+            if (tier.Rewards == null) throw new ArgumentException($"{label}.Tiers[{i}].Rewards cannot be null.");
+            if (tier.Actions == null) throw new ArgumentException($"{label}.Tiers[{i}].Actions cannot be null.");
+            if (tier.Rewards.Any(r => r == null)) throw new ArgumentException($"{label}.Tiers[{i}].Rewards cannot contain null entries.");
+            if (tier.Actions.Any(a => a == null)) throw new ArgumentException($"{label}.Tiers[{i}].Actions cannot contain null entries.");
+        }
+
+        if (profile.FailureActions.Any(a => a == null)) throw new ArgumentException($"{label}.FailureActions cannot contain null entries.");
+        if (profile.Caps.Any(c => c == null)) throw new ArgumentException($"{label}.Caps cannot contain null entries.");
+        if (profile.LossRules.Any(r => r == null)) throw new ArgumentException($"{label}.LossRules cannot contain null entries.");
+    }
+
     private static void ValidateRewardProfilesAndBindings(StarshipExpeditionSettings incoming)
     {
         if (incoming.RewardProfiles != null)
         {
             for (var i = 0; i < incoming.RewardProfiles.Count; i++)
             {
-                if (incoming.RewardProfiles[i] == null)
-                {
-                    throw new ArgumentException($"RewardProfiles contains a null entry at index {i}.");
-                }
+                var profile = incoming.RewardProfiles[i]
+                    ?? throw new ArgumentException($"RewardProfiles contains a null entry at index {i}.");
+                ValidateRewardProfile(profile, $"RewardProfiles[{i}]");
             }
         }
 

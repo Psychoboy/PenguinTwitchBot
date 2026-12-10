@@ -305,6 +305,7 @@ export interface StarshipBankedPayoutDto {
   userId: string;
   pointTypeName: string;
   amount: number;
+  isPaid?: boolean;
 }
 
 export interface StarshipShipIdentityDto {

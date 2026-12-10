@@ -34,7 +34,7 @@ public class StarshipAdminControllerTests
         settingsStore.ResetToDefaultsAsync(Arg.Any<CancellationToken>()).Returns(defaults);
         expeditionService.GetSnapshotAsync(Arg.Any<CancellationToken>()).Returns((StarshipExpeditionSnapshot?)null);
         expeditionService.GetExpeditionHistoryAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([]);
-        actionManagement.GetAllActionsAsync().Returns(new List<ActionType>());
+        actionManagement.GetActionSummariesAsync().Returns(new List<ActionType>());
         pointsSystem.GetPointTypes().Returns(new List<PointType>());
         security.GetOverlayKeyAsync().Returns("starship-key");
         features.IsEnabled(FeatureKeys.DropGames).Returns(true);

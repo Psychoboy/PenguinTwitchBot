@@ -106,7 +106,7 @@ export function StarshipShipUpgradeEditor({ label, value, onChange }: ShipUpgrad
             if (e.currentTarget.checked) {
               onChange(
                 value ?? {
-                  id: 'ship-upgrade',
+                  id: `ship-upgrade-${Date.now().toString(36)}`,
                   name: 'Salvaged Upgrade',
                   successChanceBonusPercent: 0,
                   travelSuppliesDiscount: 0,
@@ -244,13 +244,12 @@ export function StarshipShipSettingsEditor({ settings, onChange }: ShipSettingsE
               max={100}
               allowDecimal={false}
               value={settings.maximumHull}
-              onChange={(v) =>
-                typeof v === 'number' &&
-                onChange({
-                  maximumHull: v,
-                  startingHull: Math.min(settings.startingHull, v),
-                })
-              }
+              onChange={(v) => typeof v === 'number' && onChange({ maximumHull: v })}
+              onBlur={() => {
+                if (settings.startingHull > settings.maximumHull) {
+                  onChange({ startingHull: settings.maximumHull });
+                }
+              }}
             />
             <NumberInput
               label="Starting Hull"
