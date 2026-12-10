@@ -21,6 +21,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         ResolvedFishingAudioUrls ResolveForCatch(FishingSettings? settings, FishRarity rarity, string? fishImageFileName);
         string ResolveFrenzySoundUrl(FishingSettings? settings);
         string? FindCustomFishAudioUrl(string? fishImageFileName);
+
+        string? FindCustomFishAudioUrlByStem(string? stem);
         void InvalidateCache();
     }
 }

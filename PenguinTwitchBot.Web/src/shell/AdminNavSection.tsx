@@ -42,6 +42,9 @@ const SPA_ROUTE_PREFIXES = [
   '/fishing/help',
   '/fishing/shop',
   '/fishing/inventory',
+  '/fishing/admin',
+  '/fishing/balance-analysis',
+  '/fishing/imageprocessing',
   '/music',
   '/playlists',
   '/bannedsongs',
@@ -102,7 +105,6 @@ const OVERLAY_GAME_NAV_ITEMS: NavGameItem[] = [
   { label: 'Starship Expedition', href: '/games/starship', featureKey: 'DropGames' },
   { label: 'UFO Claw', href: '/games/ufoclaw', featureKey: 'DropGames' },
   { label: 'Wheel Spin', href: '/wheelspin', featureKey: 'WheeledGame' },
-  { label: 'Fishing', href: '/fishing/admin', featureKey: 'Fishing' },
 ];
 
 const CHAT_GAME_NAV_ITEMS: NavGameItem[] = [
@@ -264,7 +266,10 @@ export function AdminNavSection({
               component={Link}
               to="/music"
               label="Music Manager"
-              active={['/music', '/playlists', '/bannedsongs', '/songcooldowns'].includes(location.pathname)}
+              active={
+                ['/music', '/playlists', '/bannedsongs', '/songcooldowns'].includes(location.pathname) ||
+                location.pathname.startsWith('/viewplaylist/')
+              }
               className="ptb-nav-link"
             />
             <NavLink component={Link} to="/overlay/editor" label="Overlay Editor" active={location.pathname === '/overlay/editor'} className="ptb-nav-link" />
@@ -446,10 +451,39 @@ export function AdminNavSection({
           </NavLink>
 
           {isFeatureEnabled('Fishing', false) && (
-            <NavLink component="button" type="button" label="Fishing Admin" leftSection={<Fish size={16} />} className="ptb-nav-link">
-              <NavLink component="a" href="/fishing/admin" label="Manage Fish & Shop" className="ptb-nav-link" />
-              <NavLink component="a" href="/fishing/imageprocessing" label="Manage Images" className="ptb-nav-link" />
-              <NavLink component="a" href="/fishing/balance-analysis" label="Balance Analysis" className="ptb-nav-link" />
+            <NavLink
+              component="button"
+              type="button"
+              label="Fishing Admin"
+              leftSection={<Fish size={16} />}
+              defaultOpened={
+                location.pathname === '/fishing/admin' ||
+                location.pathname === '/fishing/imageprocessing' ||
+                location.pathname === '/fishing/balance-analysis'
+              }
+              className="ptb-nav-link"
+            >
+              <NavLink
+                component={Link}
+                to="/fishing/admin"
+                label="Manage Fish & Shop"
+                active={location.pathname === '/fishing/admin'}
+                className="ptb-nav-link"
+              />
+              <NavLink
+                component={Link}
+                to="/fishing/imageprocessing"
+                label="Manage Images"
+                active={location.pathname === '/fishing/imageprocessing'}
+                className="ptb-nav-link"
+              />
+              <NavLink
+                component={Link}
+                to="/fishing/balance-analysis"
+                label="Balance Analysis"
+                active={location.pathname === '/fishing/balance-analysis'}
+                className="ptb-nav-link"
+              />
             </NavLink>
           )}
         </>

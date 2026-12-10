@@ -386,7 +386,7 @@
     }
 
     private IEnumerable<GameDescriptor> GetVisibleGames(GameKind kind) => GameDescriptorRegistry.All
-        .Where(game => game.Kind == kind && FeatureRuntimeCoordinator.IsEnabled(game.FeatureKey));
+        .Where(game => game.Kind == kind && game.Id != "fishing" && FeatureRuntimeCoordinator.IsEnabled(game.FeatureKey));
 
     private string[] GetGameRoutes(GameKind kind) => GetVisibleGames(kind)
         .Select(game => game.Route.TrimStart('/'))

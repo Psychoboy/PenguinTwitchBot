@@ -26,6 +26,8 @@ namespace PenguinTwitchBot.Bot.Notifications
         /// <summary>Sends only to clients subscribed to <paramref name="topic"/>.</summary>
         Task AddToQueue(string topic, string message);
 
+        Task<bool> TryAddToQueue(string topic, string message);
+
         /// <summary>Sends a structured event to clients subscribed to the <see cref="WsTopics.Events"/> topic.</summary>
         Task AddToQueue(WsEvent evt);
 
