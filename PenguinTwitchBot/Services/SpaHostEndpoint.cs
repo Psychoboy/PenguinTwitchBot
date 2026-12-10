@@ -92,7 +92,21 @@ public static class SpaHostEndpoint
         "/community/subscribers",
         "/community/connected-viewers",
         "/community/known-bots",
-        "/community/quotes"
+        "/community/quotes",
+        "/settings/points",
+        "/settings/loyalty-bonuses",
+        "/settings/raidrewards",
+        "/settings/announcements",
+        "/obs/connections",
+        "/tools/followers",
+        "/settings/websockets",
+        "/validation-status",
+        "/backups",
+        "/settings/updates",
+        "/settings/bot-auth",
+        "/settings/integrations",
+        "/settings/app",
+        "/settings/themes"
     ];
 
     public static readonly string[] SpaGuidRoutePrefixes =

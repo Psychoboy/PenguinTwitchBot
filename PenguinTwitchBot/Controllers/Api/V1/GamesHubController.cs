@@ -342,7 +342,7 @@ public sealed class GamesHubController(
         }
 
         var coerced = CoerceProviderValues(provider, request.Values);
-        var validationError = provider.Validate(coerced);
+        var validationError = ValidateProviderRanges(provider, coerced) ?? provider.Validate(coerced);
         if (!string.IsNullOrWhiteSpace(validationError))
         {
             return Problem(title: "Validation failed", detail: validationError, statusCode: StatusCodes.Status400BadRequest);
@@ -396,7 +396,7 @@ public sealed class GamesHubController(
             ? Activator.CreateInstance(game.SettingsProviderType) as IGameSettingsFormProvider
             : null;
 
-    private static Dictionary<string, object?> CoerceProviderValues(
+    internal static Dictionary<string, object?> CoerceProviderValues(
         IGameSettingsFormProvider provider,
         Dictionary<string, JsonElement>? raw)
     {
@@ -453,6 +453,30 @@ public sealed class GamesHubController(
 
         return result;
     }
+
+    internal static string? ValidateProviderRanges(
+        IGameSettingsFormProvider provider,
+        IReadOnlyDictionary<string, object?> values)
+    {
+        foreach (var field in provider.GetSections().SelectMany(s => s.Fields))
+        {
+            if (!values.TryGetValue(field.Key, out var raw)) continue;
+            double? value = raw switch { int i => i, double d => d, _ => null };
+            if (value is not { } v) continue;
+            if (ToDouble(field.Min) is { } min && v < min)
+                return $"{field.Label} must be at least {field.Min}.";
+            if (ToDouble(field.Max) is { } max && v > max)
+                return $"{field.Label} must be at most {field.Max}.";
+        }
+        return null;
+    }
+
+    private static double? ToDouble(object? bound) => bound switch
+    {
+        int i => i,
+        double d => d,
+        _ => null
+    };
 
     private static string DescribeCooldowns(PenguinTwitchBot.Database.Bot.Models.Commands.DefaultCommand command)
     {

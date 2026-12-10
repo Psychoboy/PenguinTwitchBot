@@ -420,4 +420,95 @@ Normal icon outside: [icon:heart #f85149]";
         Assert.Contains(@"target=""_blank""", html);
         Assert.Contains(@"<img src=""/media/ps5_console.png"" alt=""Giveaway Prize""", html);
     }
+
+    [Theory]
+    [InlineData("NOTE")]
+    [InlineData("TIP")]
+    [InlineData("IMPORTANT")]
+    [InlineData("WARNING")]
+    [InlineData("CAUTION")]
+    public void SafeRenderingMatchesFullRenderingForGitHubAlerts(string type)
+    {
+        var markdown = $"> [!{type}]\n> Fishing now has a default command.\n\n## New Features\n\n- One";
+
+        var safe = GitHubMarkdownRenderer.RenderToHtml(markdown, safe: true);
+
+        Assert.Equal(GitHubMarkdownRenderer.RenderToHtml(markdown), safe);
+        Assert.Contains($"markdown-alert-{type.ToLowerInvariant()}", safe);
+        Assert.Contains("markdown-alert-title", safe);
+        Assert.DoesNotContain($"[!{type}]", safe);
+    }
+
+    [Fact]
+    public void SafeRenderingStillEscapesRawHtmlInsideAlerts()
+    {
+        var html = GitHubMarkdownRenderer.RenderToHtml("> [!WARNING]\n> <script>alert(1)</script>", safe: true);
+
+        Assert.Contains("markdown-alert-warning", html);
+        Assert.DoesNotContain("<script>", html, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void SafeRenderingKeepsMarkdownAndGitHubHtmlImages()
+    {
+        const string markdown = "![shot](https://github.com/user-attachments/assets/abc)\n\n" +
+            "<img width=\"600\" alt=\"Screenshot\" src=\"https://github.com/user-attachments/assets/def\" />\n\n" +
+            "Inline <img src='https://example.com/a.png?x=1&y=2' alt=\"a\"> image.";
+
+        var html = GitHubMarkdownRenderer.RenderToHtml(markdown, safe: true);
+
+        Assert.Contains(@"<img src=""https://github.com/user-attachments/assets/abc"" alt=""shot"" />", html);
+        Assert.Contains(@"<img src=""https://github.com/user-attachments/assets/def"" alt=""Screenshot"" width=""600"" />", html);
+        Assert.Contains(@"<img src=""https://example.com/a.png?x=1&amp;y=2"" alt=""a"" />", html);
+        Assert.DoesNotContain("&lt;img", html);
+    }
+
+    [Theory]
+    [InlineData("<img src=\"javascript:alert(1)\">")]
+    [InlineData("<img src=\"//evil.example/a.png\">")]
+    [InlineData("<img alt=\"no source\">")]
+    public void SafeRenderingLeavesUnsafeImageTagsEscaped(string markdown)
+    {
+        var html = GitHubMarkdownRenderer.RenderToHtml(markdown, safe: true);
+
+        Assert.DoesNotContain("<img", html);
+        Assert.Contains("&lt;img", html);
+    }
+
+    [Fact]
+    public void SafeRenderingDropsExtraImageAttributesAndBadDimensions()
+    {
+        var html = GitHubMarkdownRenderer.RenderToHtml("<img src=\"https://example.com/a.png\" onerror=\"alert(1)\" style=\"x\" width=\"100;x\" height=\"50%\">", safe: true);
+
+        Assert.Equal(@"<img src=""https://example.com/a.png"" alt="""" height=""50%"" />", html.Trim().Replace("<p>", "").Replace("</p>", ""));
+    }
+
+    [Fact]
+    public void SafeRenderingKeepsImageTagsInsideCodeEscaped()
+    {
+        var html = GitHubMarkdownRenderer.RenderToHtml("`<img src=\"https://example.com/a.png\">`\n\n```html\n<img src=\"https://example.com/b.png\">\n```", safe: true);
+
+        Assert.DoesNotContain("<img", html);
+    }
+
+    [Theory]
+    [InlineData("[x](/ \"<img src='https://example.com/ onmouseover=alert(1)//'>\")")]
+    [InlineData("[x](/ \"<img src='https://example.com/a.png'>\")")]
+    [InlineData("![<img src='https://example.com/ onmouseover=alert(1)//'>](https://example.com/b.png)")]
+    public void SafeRenderingNeverRestoresImageTagsInsideAttributes(string markdown)
+    {
+        var html = GitHubMarkdownRenderer.RenderToHtml(markdown, safe: true);
+
+        Assert.Contains("&lt;img", html);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "<(a|img) "));
+    }
+
+    [Fact]
+    public void SafeRenderingRejectsImageSourcesWithWhitespace()
+    {
+        var html = GitHubMarkdownRenderer.RenderToHtml("<img src='https://example.com/ onmouseover=alert(1)//'>", safe: true);
+
+        Assert.DoesNotContain("<img", html);
+    }
 }
+

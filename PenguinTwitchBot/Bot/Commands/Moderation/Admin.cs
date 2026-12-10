@@ -17,9 +17,9 @@ namespace PenguinTwitchBot.Bot.Commands.Moderation
         Application.Notifications.IPenguinDispatcher dispatcher,
         IServiceScopeFactory scopeFactory,
         IBackupTools backupTools
-            ) : BaseCommandService(serviceBackbone, commandHandler, "Admin", dispatcher), IHostedService
+            ) : BaseCommandService(serviceBackbone, commandHandler, "Admin", dispatcher), IHostedService, IDatabaseBackupAdmin
     {
-        public async Task BackupDatabase()
+        public async Task<bool> BackupDatabase()
         {
             try
             {
@@ -31,10 +31,12 @@ namespace PenguinTwitchBot.Bot.Commands.Moderation
                 var maxCount = await backupSettings.GetBackupCountToKeepAsync();
                 var maxDays = await backupSettings.GetBackupDaysToKeepAsync();
                 await backupTools.DeleteOldBackupsAsync(backupTools.BackupDirectory, maxCount, maxDays, logger);
+                return true;
             }
             catch (Exception ex)
             {
                 logger.LogCritical(ex, "ERROR ERROR Error backing up database! ERROR ERROR");
+                return false;
             }
         }
 

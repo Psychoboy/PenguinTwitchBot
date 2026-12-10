@@ -2,7 +2,14 @@ using System.Text.Json.Serialization;
 
 namespace PenguinTwitchBot.Services;
 
-public class DiscordLookupService(IHttpClientFactory httpClientFactory)
+public interface IDiscordLookupService
+{
+    Task<List<(string Id, string Name)>> GetGuildsAsync(string token);
+    Task<List<(string Id, string Name)>> GetTextChannelsAsync(string token, string guildId);
+    Task<List<(string Id, string Name)>> GetRolesAsync(string token, string guildId);
+}
+
+public class DiscordLookupService(IHttpClientFactory httpClientFactory) : IDiscordLookupService
 {
     private const string ApiBase = "https://discord.com/api/v10";
 
