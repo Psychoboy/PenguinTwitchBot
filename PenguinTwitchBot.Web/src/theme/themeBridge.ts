@@ -2,6 +2,7 @@ import { generateColors } from '@mantine/colors-generator';
 import {
   Badge,
   createTheme,
+  Input,
   type CSSVariablesResolver,
   type MantineColorsTuple,
   type MantineThemeOverride,
@@ -186,6 +187,16 @@ export function buildMantineTheme(theme: ThemeSummaryDto | null, isDarkMode: boo
       Badge: Badge.extend({
         defaultProps: {
           tt: 'none',
+        },
+      }),
+      InputWrapper: Input.Wrapper.extend({
+        defaultProps: {
+          inputWrapperOrder: ['label', 'input', 'description', 'error'],
+        },
+        styles: {
+          description: {
+            marginTop: 4,
+          },
         },
       }),
     },

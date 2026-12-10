@@ -76,6 +76,12 @@ const SPA_ROUTE_PREFIXES = [
   '/games/chat-settings',
   '/games/raffles',
   '/games/themes',
+  '/games/parachute',
+  '/games/plinko',
+  '/games/balloon',
+  '/games/curling',
+  '/games/golf',
+  '/games/racing',
 ];
 
 interface NavGameItem {

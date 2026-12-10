@@ -132,6 +132,24 @@ const RaffleDefaultsPage = lazy(() =>
 const GameThemesPage = lazy(() =>
   import('./pages/admin/games/GameThemesPage').then((m) => ({ default: m.GameThemesPage }))
 );
+const ParachuteDropPage = lazy(() =>
+  import('./pages/admin/games/ParachuteDropPage').then((m) => ({ default: m.ParachuteDropPage }))
+);
+const PlinkoBouncePage = lazy(() =>
+  import('./pages/admin/games/PlinkoBouncePage').then((m) => ({ default: m.PlinkoBouncePage }))
+);
+const BalloonAscentPage = lazy(() =>
+  import('./pages/admin/games/BalloonAscentPage').then((m) => ({ default: m.BalloonAscentPage }))
+);
+const CurlingGamePage = lazy(() =>
+  import('./pages/admin/games/CurlingGamePage').then((m) => ({ default: m.CurlingGamePage }))
+);
+const GolfGamePage = lazy(() =>
+  import('./pages/admin/games/GolfGamePage').then((m) => ({ default: m.GolfGamePage }))
+);
+const RacingGamePage = lazy(() =>
+  import('./pages/admin/games/RacingGamePage').then((m) => ({ default: m.RacingGamePage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -219,6 +237,12 @@ export function App() {
                   <Route path="/games/chat-settings" element={<ChatGameSettingsPage />} />
                   <Route path="/games/raffles" element={<RaffleDefaultsPage />} />
                   <Route path="/games/themes" element={<GameThemesPage />} />
+                  <Route path="/games/parachute" element={<ParachuteDropPage />} />
+                  <Route path="/games/plinko" element={<PlinkoBouncePage />} />
+                  <Route path="/games/balloon" element={<BalloonAscentPage />} />
+                  <Route path="/games/curling" element={<CurlingGamePage />} />
+                  <Route path="/games/golf" element={<GolfGamePage />} />
+                  <Route path="/games/racing" element={<RacingGamePage />} />
                   <Route path="*" element={<Navigate to="/commands" replace />} />
                 </Route>
               </Routes>
