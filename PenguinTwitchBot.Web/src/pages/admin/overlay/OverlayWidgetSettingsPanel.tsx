@@ -17,10 +17,11 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { Bot, Copy, ExternalLink, Maximize2, Play, Plus, Sliders, Sparkles, Trash2 } from 'lucide-react';
+import { Bot, Copy, ExternalLink, Play, Plus, Sliders, Sparkles, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { clearWidgetFireworksPending } from '../../../api/liveToolsApi';
 import type { OverlayEditorBootstrapDto, OverlayWidgetEditorDto } from '../../../api/overlayApi';
+import { UfoClawWidgetSettingsPanel } from './UfoClawWidgetSettingsPanel';
 import {
   DEFAULT_CHAT_SETTINGS,
   DEFAULT_COUNTER_SETTINGS,
@@ -446,18 +447,7 @@ export function OverlayWidgetSettingsPanel({
   }
 
   if (widget.widgetType === 'ufoclaw') {
-    return (
-      <Stack gap="xs">
-        <Divider />
-        <Text fw={700} size="xs">UFO Claw Settings</Text>
-        <Button size="xs" variant="light" leftSection={<Maximize2 size={13} />} onClick={onFitFullScreen} fullWidth>
-          Fit Full Screen
-        </Button>
-        <Button size="xs" variant="outline" component="a" href="/games/ufoclaw" leftSection={<Sliders size={13} />} fullWidth>
-          Manage UFO Claw Settings
-        </Button>
-      </Stack>
-    );
+    return <UfoClawWidgetSettingsPanel onFitFullScreen={onFitFullScreen} />;
   }
 
   const game = GAME_ROUTES[widget.widgetType];

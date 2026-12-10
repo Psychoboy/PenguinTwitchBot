@@ -52,6 +52,7 @@ const SPA_GAME_ROUTES = new Set([
   '/games/curling',
   '/games/golf',
   '/games/racing',
+  '/games/ufoclaw',
   '/wheelspin',
 ]);
 

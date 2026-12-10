@@ -9,8 +9,64 @@ import { GolfGamePage } from './GolfGamePage';
 import { ParachuteDropPage } from './ParachuteDropPage';
 import { PlinkoBouncePage } from './PlinkoBouncePage';
 import { RacingGamePage } from './RacingGamePage';
+import { UfoClawPage } from './UfoClawPage';
 
 const DEFAULT_SOUND = { enabled: false, audioFile: '', volume: 50, volumeDb: null };
+
+vi.mock('../../../api/ufoClawApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../api/ufoClawApi')>();
+  return {
+    ...actual,
+    fetchUfoClawState: vi.fn(async () => ({
+      dropGamesEnabled: true,
+      overlayKey: 'test-key',
+      busy: false,
+      eligibleCount: 1,
+      mode: 'prizes',
+      prizeSetId: 'set1',
+      visible: false,
+      entriesOpen: false,
+      viewers: [],
+      completedGrab: null,
+      settings: {
+        enabled: true,
+        removeWinners: false,
+        tease: true,
+        slipChancePercent: 20,
+        maxSuspenseDrops: 3,
+        durationSeconds: 20,
+        revealSeconds: 4,
+        movementSpeed: 1,
+        volume: 0.5,
+        soundEnabled: true,
+        autoHide: false,
+        pitBackgroundEnabled: true,
+        leftSafeGapPixels: 0,
+        rightSafeGapPixels: 0,
+        vesselImageUrl: '',
+        grabSoundUrl: '',
+        revealSoundUrl: '',
+        prizeSets: [
+          {
+            id: 'set1',
+            name: 'Default Prizes',
+            entries: [
+              {
+                id: 'e1',
+                label: 'Mystery Box',
+                value: '100',
+                weight: 1,
+                enabled: true,
+                color: '#2ec4b6',
+                imageUrl: '',
+              },
+            ],
+          },
+        ],
+      },
+    })),
+  };
+});
 
 vi.mock('../../../hooks/useAppBootstrap', () => ({
   useAppBootstrap: () => ({
@@ -443,6 +499,17 @@ describe('CP-3.5C Drop Games (Curling, Golf, Racing)', () => {
       expect(screen.getByText('Racing Minigame')).toBeInTheDocument();
       expect(screen.getByText('Circuit Geometry & Screen Placement')).toBeInTheDocument();
       expect(screen.getByText('Live Racing Tester')).toBeInTheDocument();
+    });
+  });
+});
+
+describe('CP-3.5D UFO Claw', () => {
+  it('renders UfoClawPage with control bar and prize set editor', async () => {
+    renderPage(<UfoClawPage />);
+    await waitFor(() => {
+      expect(screen.getByText('UFO Claw')).toBeInTheDocument();
+      expect(screen.getAllByDisplayValue('Default Prizes').length).toBeGreaterThan(0);
+      expect(screen.getByDisplayValue('Mystery Box')).toBeInTheDocument();
     });
   });
 });

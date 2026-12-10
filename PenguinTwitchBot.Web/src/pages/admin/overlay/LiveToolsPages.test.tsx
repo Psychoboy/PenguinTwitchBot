@@ -153,7 +153,7 @@ describe('CP-2.2 Overlays & Live Tools Pages', () => {
     renderWithProviders(<WheelSpinPage />);
     await waitFor(() => {
       expect(screen.getByText('Wheel Spins')).toBeInTheDocument();
-      expect(screen.getByText('Prize Wheel')).toBeInTheDocument();
+      expect(screen.getByDisplayValue('Prize Wheel')).toBeInTheDocument();
     });
   });
 });

@@ -76,7 +76,8 @@ public static class SpaHostEndpoint
         "/games/balloon",
         "/games/curling",
         "/games/golf",
-        "/games/racing"
+        "/games/racing",
+        "/games/ufoclaw"
     ];
 
     public static readonly string[] SpaRoutePrefixes =
