@@ -100,7 +100,7 @@ public static partial class GitHubMarkdownRenderer
 
     /// <summary>
     /// Safe mode escapes raw HTML, which also escapes the img tags GitHub inserts for pasted screenshots.
-    /// Rebuilds those tags outside code with only src, alt, width, and height, and only for safe sources.
+    /// Rebuilds those tags outside code and outside other tags' attributes, keeping only src, alt, width, and height for safe sources.
     /// </summary>
     private static string RestoreSafeImageTags(string html)
     {
@@ -117,7 +117,7 @@ public static partial class GitHubMarkdownRenderer
                 attributes.TryAdd(attr.Groups["name"].Value, value);
             }
 
-            if (!attributes.TryGetValue("src", out var src) || !IsSafeLink(src)) return match.Value;
+            if (!attributes.TryGetValue("src", out var src) || src.Any(char.IsWhiteSpace) || !IsSafeLink(src)) return match.Value;
 
             var sb = new StringBuilder("<img src=\"").Append(WebUtility.HtmlEncode(src)).Append('"');
             sb.Append(" alt=\"").Append(WebUtility.HtmlEncode(attributes.GetValueOrDefault("alt", string.Empty))).Append('"');
@@ -132,7 +132,7 @@ public static partial class GitHubMarkdownRenderer
         });
     }
 
-    [GeneratedRegex(@"(?<code><(?<tag>pre|code)\b[^>]*>[\s\S]*?</\k<tag>>)|(?<img>&lt;img\b(?<attrs>(?:(?!&gt;).)*?)/?&gt;)", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    [GeneratedRegex(@"(?<code><(?<tag>pre|code)\b[^>]*>[\s\S]*?</\k<tag>>)|(?<tag2><[^>]*>)|(?<img>&lt;img\b(?<attrs>(?:(?!&gt;).)*?)/?&gt;)", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex EscapedImageOrCodeRegex();
 
     [GeneratedRegex(@"(?<name>[a-zA-Z-]+)\s*=\s*(?:""(?<dq>[^""]*)""|'(?<sq>[^']*)'|(?<bare>[^\s""'>]+))")]

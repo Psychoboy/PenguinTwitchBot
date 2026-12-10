@@ -490,4 +490,25 @@ Normal icon outside: [icon:heart #f85149]";
 
         Assert.DoesNotContain("<img", html);
     }
+
+    [Theory]
+    [InlineData("[x](/ \"<img src='https://example.com/ onmouseover=alert(1)//'>\")")]
+    [InlineData("[x](/ \"<img src='https://example.com/a.png'>\")")]
+    [InlineData("![<img src='https://example.com/ onmouseover=alert(1)//'>](https://example.com/b.png)")]
+    public void SafeRenderingNeverRestoresImageTagsInsideAttributes(string markdown)
+    {
+        var html = GitHubMarkdownRenderer.RenderToHtml(markdown, safe: true);
+
+        Assert.Contains("&lt;img", html);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "<(a|img) "));
+    }
+
+    [Fact]
+    public void SafeRenderingRejectsImageSourcesWithWhitespace()
+    {
+        var html = GitHubMarkdownRenderer.RenderToHtml("<img src='https://example.com/ onmouseover=alert(1)//'>", safe: true);
+
+        Assert.DoesNotContain("<img", html);
+    }
 }
+

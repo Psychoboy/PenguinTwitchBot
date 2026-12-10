@@ -10,6 +10,7 @@ using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Controllers.Api.V1;
 using PenguinTwitchBot.Database.Bot.Models;
+using PenguinTwitchBot.Database.Bot.Models.Games;
 using PenguinTwitchBot.Database.Bot.Models.Points;
 using PenguinTwitchBot.Services;
 
@@ -159,8 +160,27 @@ public class PointsAndRewardsSettingsControllersTests
 
         var extra = StandardPointType("Tickets");
         var two = new PointsFixture(only, extra);
+        two.Settings.GetAllPointTypes().Returns([]);
         Assert.Equal(StatusCodes.Status204NoContent, StatusOf(await two.Create().DeletePointType(only.Id)));
         await two.Points.Received(1).DeletePointType(only.Id);
+    }
+
+    [Fact]
+    public async Task PointTypes_Delete_RejectsTypesStillAssignedToGames()
+    {
+        var points = StandardPointType("Points");
+        var tickets = StandardPointType("Tickets");
+        var fx = new PointsFixture(points, tickets);
+        fx.Settings.GetAllPointTypes().Returns([
+            new PointGamePair { Setting = new GameSetting { GameName = "addactive" }, PointType = points },
+            new PointGamePair { Setting = new GameSetting { GameName = "roulette" }, PointType = tickets }]);
+
+        var result = await fx.Create().DeletePointType(points.Id);
+
+        Assert.Equal(StatusCodes.Status409Conflict, StatusOf(result));
+        Assert.Contains("addactive", Assert.IsType<ProblemDetails>(Assert.IsAssignableFrom<ObjectResult>(result).Value).Detail);
+        Assert.DoesNotContain("roulette", Assert.IsType<ProblemDetails>(Assert.IsAssignableFrom<ObjectResult>(result).Value).Detail);
+        await fx.Points.DidNotReceiveWithAnyArgs().DeletePointType(default);
     }
 
     [Theory]

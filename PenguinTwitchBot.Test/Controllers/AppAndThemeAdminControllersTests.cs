@@ -156,10 +156,10 @@ public class AppAndThemeAdminControllersTests
         _features.GetFeatures().Returns([Feature("Core", isCore: true), Feature("Tts", enabled: true)]);
         var controller = App();
 
-        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.SetFeatureEnabled("Tts", new SetFeatureEnabledRequest(null), CancellationToken.None)));
-        Assert.Equal(StatusCodes.Status404NotFound, StatusOf(await controller.SetFeatureEnabled("Missing", new SetFeatureEnabledRequest(false), CancellationToken.None)));
-        Assert.Equal(StatusCodes.Status409Conflict, StatusOf(await controller.SetFeatureEnabled("Core", new SetFeatureEnabledRequest(false), CancellationToken.None)));
-        Assert.Equal(StatusCodes.Status409Conflict, StatusOf(await controller.SetFeatureEnabled("Tts", new SetFeatureEnabledRequest(true), CancellationToken.None)));
+        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.SetFeatureEnabled("Tts", new SetFeatureEnabledRequest(null))));
+        Assert.Equal(StatusCodes.Status404NotFound, StatusOf(await controller.SetFeatureEnabled("Missing", new SetFeatureEnabledRequest(false))));
+        Assert.Equal(StatusCodes.Status409Conflict, StatusOf(await controller.SetFeatureEnabled("Core", new SetFeatureEnabledRequest(false))));
+        Assert.Equal(StatusCodes.Status409Conflict, StatusOf(await controller.SetFeatureEnabled("Tts", new SetFeatureEnabledRequest(true))));
         await _features.DidNotReceiveWithAnyArgs().SetEnabledAsync(default!, default, default);
     }
 
@@ -168,7 +168,7 @@ public class AppAndThemeAdminControllersTests
     {
         _features.GetFeatures().Returns([Feature("Tts", enabled: true)]);
 
-        var result = await App().SetFeatureEnabled("tts", new SetFeatureEnabledRequest(false), CancellationToken.None);
+        var result = await App().SetFeatureEnabled("tts", new SetFeatureEnabledRequest(false));
 
         Assert.Equal(StatusCodes.Status200OK, StatusOf(result));
         await _features.Received(1).SetEnabledAsync("Tts", false, Arg.Any<CancellationToken>());
@@ -180,7 +180,7 @@ public class AppAndThemeAdminControllersTests
         _features.GetFeatures().Returns([Feature("Tts", enabled: false, running: false)]);
         _features.SetEnabledAsync("Tts", true, Arg.Any<CancellationToken>()).ThrowsAsync(new IOException("boom"));
 
-        var result = await App().SetFeatureEnabled("Tts", new SetFeatureEnabledRequest(true), CancellationToken.None);
+        var result = await App().SetFeatureEnabled("Tts", new SetFeatureEnabledRequest(true));
 
         Assert.Equal(StatusCodes.Status500InternalServerError, StatusOf(result));
     }
@@ -191,9 +191,9 @@ public class AppAndThemeAdminControllersTests
         _features.GetFeatures().Returns([Feature("Off", enabled: false, running: false), Feature("On")]);
         var controller = App();
 
-        Assert.Equal(StatusCodes.Status409Conflict, StatusOf(await controller.RestartFeature("Off", CancellationToken.None)));
-        Assert.Equal(StatusCodes.Status404NotFound, StatusOf(await controller.RestartFeature("Missing", CancellationToken.None)));
-        Assert.Equal(StatusCodes.Status200OK, StatusOf(await controller.RestartFeature("On", CancellationToken.None)));
+        Assert.Equal(StatusCodes.Status409Conflict, StatusOf(await controller.RestartFeature("Off")));
+        Assert.Equal(StatusCodes.Status404NotFound, StatusOf(await controller.RestartFeature("Missing")));
+        Assert.Equal(StatusCodes.Status200OK, StatusOf(await controller.RestartFeature("On")));
         await _features.Received(1).RestartAsync("On", Arg.Any<CancellationToken>());
     }
 

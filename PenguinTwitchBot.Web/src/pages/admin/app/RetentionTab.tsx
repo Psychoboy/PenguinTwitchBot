@@ -17,8 +17,8 @@ interface RetentionDraft extends AppRetentionDto {
 }
 
 const FIELDS: { key: RetentionField; label: string; description: string }[] = [
-  { key: 'chatHistoryMonths', label: 'Chat History Months To Keep', description: 'Months to keep chat messages in the database (0 = forever).' },
-  { key: 'ipLogMonths', label: 'IP Log Months To Keep', description: 'Months to retain viewer IP connection records (0 = forever).' },
+  { key: 'chatHistoryMonths', label: 'Chat History Months To Keep', description: 'Months to keep chat messages in the database. 0 deletes all chat history at the next cleanup.' },
+  { key: 'ipLogMonths', label: 'IP Log Months To Keep', description: 'Months to retain viewer IP connection records. 0 deletes all IP records at the next cleanup.' },
   { key: 'ttsMaxAgeHours', label: 'TTS Audio Max Age (Hours)', description: 'Hours before cached TTS audio files are deleted.' },
   { key: 'clipsMaxAgeDays', label: 'Clips Cache Max Age (Days)', description: 'Days before cached clip video files are removed.' },
 ];

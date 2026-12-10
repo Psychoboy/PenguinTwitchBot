@@ -164,7 +164,7 @@ public sealed class AppSettingsController(
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<IReadOnlyList<FeatureServiceDto>>> SetFeatureEnabled(string key, [FromBody] SetFeatureEnabledRequest? request, CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<FeatureServiceDto>>> SetFeatureEnabled(string key, [FromBody] SetFeatureEnabledRequest? request)
     {
         if (request?.Enabled is not { } enabled) return BadRequestProblem("enabled is required.");
         var feature = FindFeature(key);
@@ -174,7 +174,7 @@ public sealed class AppSettingsController(
 
         try
         {
-            await featureRuntimeCoordinator.SetEnabledAsync(feature.Key, enabled, cancellationToken);
+            await featureRuntimeCoordinator.SetEnabledAsync(feature.Key, enabled);
         }
         catch (InvalidOperationException ex)
         {
@@ -192,7 +192,7 @@ public sealed class AppSettingsController(
     [ProducesResponseType(typeof(IReadOnlyList<FeatureServiceDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<IReadOnlyList<FeatureServiceDto>>> RestartFeature(string key, CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<FeatureServiceDto>>> RestartFeature(string key)
     {
         var feature = FindFeature(key);
         if (feature is null) return FeatureNotFound();
@@ -200,7 +200,7 @@ public sealed class AppSettingsController(
 
         try
         {
-            await featureRuntimeCoordinator.RestartAsync(feature.Key, cancellationToken);
+            await featureRuntimeCoordinator.RestartAsync(feature.Key);
         }
         catch (InvalidOperationException ex)
         {

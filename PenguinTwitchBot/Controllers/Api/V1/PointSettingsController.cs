@@ -194,6 +194,20 @@ public sealed class PointSettingsController(
                     statusCode: StatusCodes.Status409Conflict);
             }
 
+            var games = (await gameSettingsService.GetAllPointTypes() ?? [])
+                .Where(p => p.PointType.Id == id)
+                .Select(p => p.Setting.GameName)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Order(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (games.Count > 0)
+            {
+                return Problem(
+                    title: "Point type in use",
+                    detail: $"This point type is used by: {string.Join(", ", games)}. Assign those games another point type first.",
+                    statusCode: StatusCodes.Status409Conflict);
+            }
+
             await pointsSystem.DeletePointType(id);
             return NoContent();
         }
