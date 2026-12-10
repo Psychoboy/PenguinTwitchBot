@@ -70,7 +70,13 @@ public static class SpaHostEndpoint
         "/games",
         "/games/chat-settings",
         "/games/raffles",
-        "/games/themes"
+        "/games/themes",
+        "/games/parachute",
+        "/games/plinko",
+        "/games/balloon",
+        "/games/curling",
+        "/games/golf",
+        "/games/racing"
     ];
 
     public static readonly string[] SpaRoutePrefixes =
