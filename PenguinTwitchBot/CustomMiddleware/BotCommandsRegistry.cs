@@ -385,6 +385,7 @@ namespace PenguinTwitchBot.CustomMiddleware
             services.AddSingleton<Bot.Commands.Moderation.IBlacklistService>(p => p.GetRequiredService<Bot.Commands.Moderation.Blacklist>());
             services.AddSingleton<Bot.Commands.Moderation.IModeratorFilterService, Bot.Commands.Moderation.ModeratorFilterService>();
             services.AddHostedApiService<Bot.Commands.Moderation.Admin>();
+            services.AddSingleton<Bot.Commands.Moderation.IDatabaseBackupAdmin>(p => p.GetRequiredService<Bot.Commands.Moderation.Admin>());
             services.AddHostedApiService<Bot.Commands.Metrics.SongRequests>();
             services.AddHostedApiService<Bot.Commands.Moderation.BannedUsers>();
             services.AddRuntimeFeatureService<PenguinTwitchBot.Bot.Core.IDiscordService, PenguinTwitchBot.Bot.Core.DiscordService>(

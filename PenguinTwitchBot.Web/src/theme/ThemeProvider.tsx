@@ -17,6 +17,8 @@ interface PtbThemeContextValue {
   activeThemeId: string;
   isDarkMode: boolean;
   isSaving: boolean;
+  isPreviewing: boolean;
+  setPreviewTheme: (theme: ThemeSummaryDto | null) => void;
   selectTheme: (themeId: string) => void;
   toggleDarkMode: () => void;
 }
@@ -29,6 +31,7 @@ export function PtbThemeProvider({ children }: { children: ReactNode }) {
   const [activeThemeId, setActiveThemeId] = useState<string>(initial?.themeId ?? 'default');
   const [isDarkMode, setIsDarkMode] = useState<boolean>(initial?.isDarkMode ?? true);
   const initialTheme = initial?.theme ?? null;
+  const [previewTheme, setPreviewTheme] = useState<ThemeSummaryDto | null>(null);
 
   const themesQuery = useQuery({
     queryKey: ['themes'],
@@ -50,11 +53,13 @@ export function PtbThemeProvider({ children }: { children: ReactNode }) {
     return initialTheme;
   }, [themes, activeThemeId, initialTheme]);
 
+  const renderedTheme = previewTheme ?? activeTheme;
+
   useEffect(() => {
-    if (activeTheme) {
-      applyThemeCssVariables(activeTheme, isDarkMode);
+    if (renderedTheme) {
+      applyThemeCssVariables(renderedTheme, isDarkMode);
     }
-  }, [activeTheme, isDarkMode]);
+  }, [renderedTheme, isDarkMode]);
 
   const saveMutation = useMutation({
     mutationFn: updateThemePreference,
@@ -85,7 +90,7 @@ export function PtbThemeProvider({ children }: { children: ReactNode }) {
     });
   }, [activeTheme?.id, activeThemeId, persistPreference]);
 
-  const mantineTheme = useMemo(() => buildMantineTheme(activeTheme, isDarkMode), [activeTheme, isDarkMode]);
+  const mantineTheme = useMemo(() => buildMantineTheme(renderedTheme, isDarkMode), [renderedTheme, isDarkMode]);
 
   const contextValue = useMemo<PtbThemeContextValue>(
     () => ({
@@ -94,10 +99,12 @@ export function PtbThemeProvider({ children }: { children: ReactNode }) {
       activeThemeId: activeTheme?.id ?? activeThemeId,
       isDarkMode,
       isSaving: saveMutation.isPending,
+      isPreviewing: previewTheme !== null,
+      setPreviewTheme,
       selectTheme,
       toggleDarkMode,
     }),
-    [themes, activeTheme, activeThemeId, isDarkMode, saveMutation.isPending, selectTheme, toggleDarkMode]
+    [themes, activeTheme, activeThemeId, isDarkMode, saveMutation.isPending, previewTheme, selectTheme, toggleDarkMode]
   );
 
   return (

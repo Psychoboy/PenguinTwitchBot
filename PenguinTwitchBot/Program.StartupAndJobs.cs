@@ -106,21 +106,7 @@ internal partial class Program
         var scopedLogger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
         var scheduler = await schedulerFactory.GetScheduler();
 
-        var defaultCronByJob = new Dictionary<string, string>
-        {
-            [IScheduledJobSettingsService.TriggerBackupJobName] = "0 0 12 * * ?",
-            [IScheduledJobSettingsService.CleanupClipsJobName] = "0 0 12 * * ?",
-            [IScheduledJobSettingsService.CleanupChatLogsJobName] = "0 0 13 * * ?",
-            [IScheduledJobSettingsService.CleanupIpLogsJobName] = "0 30 13 * * ?",
-            [IScheduledJobSettingsService.CleanupCooldownsJobName] = "0 0/30 * * * ?",
-            [IScheduledJobSettingsService.TtsCleanupJobName] = "0 0 * * * ?",
-            [IScheduledJobSettingsService.UpdateDiscordEventsJobName] = "0 0/5 * * * ?",
-            [IScheduledJobSettingsService.PostScheduleJobName] = "0 0 9 ? * MON",
-            [IScheduledJobSettingsService.UpdatePostedScheduleJobName] = "0 0 10 * * ?",
-            [IScheduledJobSettingsService.ValidationSanityCheckJobName] = "0 0 5 * * ?",
-            [IScheduledJobSettingsService.RefreshEmoteCacheJobName] = "0 0 3 * * ?",
-            [IScheduledJobSettingsService.SyncSubscribersJobName] = "0 0 4 * * ?"
-        };
+        var defaultCronByJob = ScheduledJobCatalog.Jobs.ToDictionary(j => j.Name, j => j.DefaultCron);
 
         foreach (var kvp in defaultCronByJob)
         {

@@ -202,6 +202,46 @@ const KnownBotsPage = lazy(() =>
 const ManageQuotesPage = lazy(() =>
   import('./pages/admin/community/ManageQuotesPage').then((m) => ({ default: m.ManageQuotesPage }))
 );
+const AnnouncementsPage = lazy(() =>
+  import('./pages/admin/settings/AnnouncementsPage').then((m) => ({ default: m.AnnouncementsPage }))
+);
+const LoyaltyBonusesPage = lazy(() =>
+  import('./pages/admin/settings/LoyaltyBonusesPage').then((m) => ({ default: m.LoyaltyBonusesPage }))
+);
+const RaidRewardsPage = lazy(() =>
+  import('./pages/admin/settings/RaidRewardsPage').then((m) => ({ default: m.RaidRewardsPage }))
+);
+const PointSettingsPage = lazy(() =>
+  import('./pages/admin/settings/points/PointSettingsPage').then((m) => ({ default: m.PointSettingsPage }))
+);
+const ObsConnectionsPage = lazy(() =>
+  import('./pages/admin/operations/ObsConnectionsPage').then((m) => ({ default: m.ObsConnectionsPage }))
+);
+const FollowerSyncPage = lazy(() =>
+  import('./pages/admin/operations/FollowerSyncPage').then((m) => ({ default: m.FollowerSyncPage }))
+);
+const WebSocketSettingsPage = lazy(() =>
+  import('./pages/admin/operations/WebSocketSettingsPage').then((m) => ({ default: m.WebSocketSettingsPage }))
+);
+const ValidationStatusPage = lazy(() =>
+  import('./pages/admin/operations/ValidationStatusPage').then((m) => ({ default: m.ValidationStatusPage }))
+);
+const BackupsPage = lazy(() =>
+  import('./pages/admin/maintenance/BackupsPage').then((m) => ({ default: m.BackupsPage }))
+);
+const UpdatesLogsPage = lazy(() =>
+  import('./pages/admin/maintenance/UpdatesLogsPage').then((m) => ({ default: m.UpdatesLogsPage }))
+);
+const BotAuthPage = lazy(() =>
+  import('./pages/admin/accounts/BotAuthPage').then((m) => ({ default: m.BotAuthPage }))
+);
+const IntegrationSettingsPage = lazy(() =>
+  import('./pages/admin/accounts/IntegrationSettingsPage').then((m) => ({ default: m.IntegrationSettingsPage }))
+);
+const AppSettingsPage = lazy(() => import('./pages/admin/app/AppSettingsPage').then((m) => ({ default: m.AppSettingsPage })));
+const ThemeSettingsPage = lazy(() =>
+  import('./pages/admin/themes/ThemeSettingsPage').then((m) => ({ default: m.ThemeSettingsPage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -312,6 +352,20 @@ export function App() {
                   <Route path="/community/connected-viewers" element={<ConnectedViewersPage />} />
                   <Route path="/community/known-bots" element={<KnownBotsPage />} />
                   <Route path="/community/quotes" element={<ManageQuotesPage />} />
+                  <Route path="/settings/announcements" element={<AnnouncementsPage />} />
+                  <Route path="/settings/loyalty-bonuses" element={<LoyaltyBonusesPage />} />
+                  <Route path="/settings/raidrewards" element={<RaidRewardsPage />} />
+                  <Route path="/settings/points" element={<PointSettingsPage />} />
+                  <Route path="/obs/connections" element={<ObsConnectionsPage />} />
+                  <Route path="/tools/followers" element={<FollowerSyncPage />} />
+                  <Route path="/settings/websockets" element={<WebSocketSettingsPage />} />
+                  <Route path="/validation-status" element={<ValidationStatusPage />} />
+                  <Route path="/backups" element={<BackupsPage />} />
+                  <Route path="/settings/updates" element={<UpdatesLogsPage />} />
+                  <Route path="/settings/bot-auth" element={<BotAuthPage />} />
+                  <Route path="/settings/integrations" element={<IntegrationSettingsPage />} />
+                  <Route path="/settings/app" element={<AppSettingsPage />} />
+                  <Route path="/settings/themes" element={<ThemeSettingsPage />} />
                   <Route path="*" element={<Navigate to="/commands" replace />} />
                 </Route>
               </Routes>

@@ -414,11 +414,11 @@ export function AppShellLayout() {
               </Group>
             </Anchor>
             {bootstrap?.upgradeAvailable ? (
-              <Anchor href="/settings/updates" size="xs">
+              <Anchor component={Link} to="/settings/updates" size="xs">
                 v{bootstrap.currentVersion} - <strong>Upgrade available</strong>
               </Anchor>
             ) : isStreamer ? (
-              <Anchor href="/settings/updates" size="xs" c="dimmed">
+              <Anchor component={Link} to="/settings/updates" size="xs" c="dimmed">
                 v{bootstrap?.currentVersion ?? '0.0.0'}
               </Anchor>
             ) : (

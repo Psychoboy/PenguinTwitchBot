@@ -178,6 +178,7 @@ internal partial class Program
         builder.Services.AddScoped<IThemePreferenceResolver, ThemePreferenceResolver>();
         builder.Services.AddHostedService<PenguinTwitchBot.Bot.Hubs.MainHubEventBridge>();
         builder.Services.AddSingleton<SettingsFileManager>();
+        builder.Services.AddSingleton<ISettingsFileManager>(p => p.GetRequiredService<SettingsFileManager>());
         builder.Services.AddSingleton<ILanguage, Language>();
 
         builder.Services.AddSingleton<PenguinTwitchBot.Circuit.SessionRevocationService>();
@@ -314,7 +315,7 @@ internal partial class Program
         PenguinTwitchBot.Bot.Hubs.InProcessHubBridgeServiceCollectionExtensions.AddInProcessHubBridge<PenguinTwitchBot.Bot.Hubs.MainHub>(builder.Services);
         PenguinTwitchBot.Bot.Hubs.InProcessHubBridgeServiceCollectionExtensions.AddInProcessHubBridge<PenguinTwitchBot.Bot.Commands.Music.YtHub>(builder.Services);
 
-        // Always register circuit services — MainLayout injects these and Blazor's SSR
+        // Always register circuit services - MainLayout injects these and Blazor's SSR
         // prerender instantiates it even when the page specifies its own layout.
         builder.Services.AddSingleton<PenguinTwitchBot.Circuit.IpLog>();
         builder.Services.AddSingleton<PenguinTwitchBot.Circuit.IIpLog>(sp => sp.GetRequiredService<PenguinTwitchBot.Circuit.IpLog>());
@@ -355,6 +356,7 @@ internal partial class Program
         builder.Services.AddScoped<IUserThemeService, UserThemeService>();
         builder.Services.AddScoped<PenguinTwitchBot.Services.HomepageLayoutService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.AnnouncementService>();
+        builder.Services.AddSingleton<PenguinTwitchBot.Services.IAnnouncementAdminService>(p => p.GetRequiredService<PenguinTwitchBot.Services.AnnouncementService>());
         builder.Services.AddScoped<PenguinTwitchBot.Services.LeaderboardsLayoutService>();
         builder.Services.AddScoped<PenguinTwitchBot.Pages.Components.SubActionReferenceNames>();
         builder.Services.AddScoped<IBackupSettingsService, BackupSettingsService>();
@@ -369,12 +371,15 @@ internal partial class Program
         builder.Services.AddSingleton<ITTSSettingsService, TTSSettingsService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.IGoogleVoiceCatalogService, PenguinTwitchBot.Services.GoogleVoiceCatalogService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.ISubscriberSyncRunner, PenguinTwitchBot.Services.SubscriberSyncRunner>();
+        builder.Services.AddSingleton<PenguinTwitchBot.Services.IFollowerSyncRunner, PenguinTwitchBot.Services.FollowerSyncRunner>();
+        builder.Services.AddSingleton<PenguinTwitchBot.Services.IManualUpdateRunner, PenguinTwitchBot.Services.ManualUpdateRunner>();
         builder.Services.AddSingleton<PenguinTwitchBot.Bot.Commands.TTS.IPiperService, PenguinTwitchBot.Bot.Commands.TTS.PiperService>();
         builder.Services.AddSingleton<ICooldownCleanupService, CooldownCleanupService>();
         builder.Services.AddSingleton<IFileCleanupService, FileCleanupService>();
         builder.Services.AddScoped<PenguinTwitchBot.Services.ImageProcessingService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.MediaUploadService>();
         builder.Services.AddScoped<PenguinTwitchBot.Services.DiscordLookupService>();
+        builder.Services.AddScoped<PenguinTwitchBot.Services.IDiscordLookupService>(p => p.GetRequiredService<PenguinTwitchBot.Services.DiscordLookupService>());
         builder.Services.AddScoped<PenguinTwitchBot.Services.IIntegrationTestService, PenguinTwitchBot.Services.IntegrationTestService>();
         builder.Services.AddScoped<PenguinTwitchBot.Services.IQuickSearchService, PenguinTwitchBot.Services.QuickSearchService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.IHelpContentService, PenguinTwitchBot.Services.HelpContentService>();
@@ -430,7 +435,7 @@ internal partial class Program
         var app = builder.Build();
         app.UseForwardedHeaders();
 
-        // Always migrate — for SQLite this creates the database file and schema on first run.
+        // Always migrate - for SQLite this creates the database file and schema on first run.
         // For PostgreSQL the server must be reachable before starting the app.
         {
             using var scope = app.Services.CreateScope();

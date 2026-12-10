@@ -80,6 +80,28 @@ public sealed class AnnouncementServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ExpectedRevisionGuardsEditsAndDeleteReportsMissing()
+    {
+        var item = new Announcement { Message = "First" };
+        await _service.SaveAsync(Streamer, item);
+        var staleRevision = Guid.CreateVersion7();
+
+        await Assert.ThrowsAsync<AnnouncementConflictException>(() =>
+            _service.SaveAsync(Streamer, new Announcement { Id = item.Id, Message = "Stale" }, staleRevision));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            _service.SaveAsync(Streamer, new Announcement { Id = Guid.CreateVersion7(), Message = "Missing" }, item.Revision));
+        Assert.Equal("First", Assert.Single(await _service.GetAnnouncementsAsync()).Message);
+
+        var edit = new Announcement { Id = item.Id, Message = "Second" };
+        await _service.SaveAsync(Streamer, edit, item.Revision);
+        Assert.NotEqual(item.Revision, edit.Revision);
+        Assert.Equal("Second", Assert.Single(await _service.GetAnnouncementsAsync()).Message);
+
+        Assert.True(await _service.DeleteAsync(Streamer, item.Id));
+        Assert.False(await _service.DeleteAsync(Streamer, item.Id));
+    }
+
+    [Fact]
     public async Task BannerRendersSafeMarkdownAndDismissesLocally()
     {
         await _service.SaveAsync(Streamer, new Announcement { Message = "**Important** <script>alert(1)</script> [bad](javascript:alert)\n\n| A | B |\n| --- | --- |\n| one | two |\n\n![image](/media/picture.png)" });

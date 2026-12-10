@@ -613,3 +613,4 @@ PenguinTwitchBot/extension.zip
 # Frontend SPA dependencies and compiled output
 PenguinTwitchBot.Web/node_modules/
 PenguinTwitchBot/wwwroot/app/
+PenguinTwitchBot.Web/tsconfig.tsbuildinfo

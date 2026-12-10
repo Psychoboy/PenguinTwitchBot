@@ -18,6 +18,20 @@ public class SpaHostEndpointTests
     [InlineData("/community/connected-viewers")]
     [InlineData("/community/known-bots")]
     [InlineData("/community/quotes")]
+    [InlineData("/settings/points")]
+    [InlineData("/settings/loyalty-bonuses")]
+    [InlineData("/settings/raidrewards")]
+    [InlineData("/settings/announcements")]
+    [InlineData("/obs/connections")]
+    [InlineData("/tools/followers")]
+    [InlineData("/settings/websockets")]
+    [InlineData("/validation-status")]
+    [InlineData("/backups")]
+    [InlineData("/settings/updates")]
+    [InlineData("/settings/bot-auth")]
+    [InlineData("/settings/integrations")]
+    [InlineData("/settings/app")]
+    [InlineData("/settings/themes")]
     public void IsSpaRoute_RecognizesMigratedPages(string path)
     {
         Assert.True(SpaHostEndpoint.IsSpaRoute(path));

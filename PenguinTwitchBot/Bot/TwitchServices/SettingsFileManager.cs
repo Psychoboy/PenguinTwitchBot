@@ -3,7 +3,7 @@ using Newtonsoft.Json.Linq;
 
 namespace PenguinTwitchBot.Bot.TwitchServices
 {
-    public class SettingsFileManager
+    public class SettingsFileManager : ISettingsFileManager
     {
         private readonly IConfiguration _configuration;
         private readonly ILogger<SettingsFileManager> _logger;

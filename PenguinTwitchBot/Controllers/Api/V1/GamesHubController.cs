@@ -396,7 +396,7 @@ public sealed class GamesHubController(
             ? Activator.CreateInstance(game.SettingsProviderType) as IGameSettingsFormProvider
             : null;
 
-    private static Dictionary<string, object?> CoerceProviderValues(
+    internal static Dictionary<string, object?> CoerceProviderValues(
         IGameSettingsFormProvider provider,
         Dictionary<string, JsonElement>? raw)
     {

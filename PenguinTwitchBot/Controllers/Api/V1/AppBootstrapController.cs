@@ -24,7 +24,8 @@ public sealed class AppBootstrapController(
     IVersionCheckService versionCheckService) : ControllerBase
 {
     private const string DefaultGitHubUrl = "https://github.com/Psychoboy/PenguinTwitchBot";
-    private const string DefaultStarCitizenReferralUrl = "https://www.robertsspaceindustries.com/enlist?referral=STAR-6564-JQ7N";
+    internal const string DefaultApplicationTitle = "Penguin Twitch Bot";
+    internal const string DefaultStarCitizenReferralUrl = "https://www.robertsspaceindustries.com/enlist?referral=STAR-6564-JQ7N";
 
     [HttpGet("bootstrap")]
     [AllowAnonymous]
@@ -35,7 +36,7 @@ public sealed class AppBootstrapController(
         var applicationTitle = configuration["ApplicationTitle"];
         if (string.IsNullOrWhiteSpace(applicationTitle))
         {
-            applicationTitle = "Penguin Twitch Bot";
+            applicationTitle = DefaultApplicationTitle;
         }
 
         var isAuthenticated = User.Identity?.IsAuthenticated == true;
