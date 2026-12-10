@@ -1,0 +1,161 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+using PenguinTwitchBot.Bot.Actions;
+using PenguinTwitchBot.Bot.Commands.Games.Starship;
+using PenguinTwitchBot.Bot.Core.Points;
+using PenguinTwitchBot.Bot.Features;
+using PenguinTwitchBot.Bot.Overlay;
+using PenguinTwitchBot.Controllers.Api.V1;
+using PenguinTwitchBot.Database.Bot.Actions;
+using PenguinTwitchBot.Database.Bot.Models;
+using PenguinTwitchBot.Database.Bot.Models.Games;
+using PenguinTwitchBot.Database.Bot.Models.Points;
+
+namespace PenguinTwitchBot.Test.Controllers;
+
+public class StarshipAdminControllerTests
+{
+    private static (
+        StarshipAdminController Controller,
+        IStarshipExpeditionSettingsStore SettingsStore,
+        IStarshipExpeditionService ExpeditionService) CreateController()
+    {
+        var settingsStore = Substitute.For<IStarshipExpeditionSettingsStore>();
+        var expeditionService = Substitute.For<IStarshipExpeditionService>();
+        var actionManagement = Substitute.For<IActionManagementService>();
+        var pointsSystem = Substitute.For<IPointsSystem>();
+        var security = Substitute.For<IOverlaySecurityService>();
+        var features = Substitute.For<IFeatureRuntimeCoordinator>();
+
+        var defaults = StarshipExpeditionSettings.NormalizeAndValidate(new StarshipExpeditionSettings());
+        settingsStore.LoadAsync(Arg.Any<CancellationToken>()).Returns(defaults);
+        settingsStore.ResetToDefaultsAsync(Arg.Any<CancellationToken>()).Returns(defaults);
+        expeditionService.GetSnapshotAsync(Arg.Any<CancellationToken>()).Returns((StarshipExpeditionSnapshot?)null);
+        expeditionService.GetExpeditionHistoryAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([]);
+        actionManagement.GetAllActionsAsync().Returns(new List<ActionType>());
+        pointsSystem.GetPointTypes().Returns(new List<PointType>());
+        security.GetOverlayKeyAsync().Returns("starship-key");
+        features.IsEnabled(FeatureKeys.DropGames).Returns(true);
+
+        var controller = new StarshipAdminController(
+            settingsStore,
+            expeditionService,
+            actionManagement,
+            pointsSystem,
+            security,
+            features,
+            NullLogger<StarshipAdminController>.Instance);
+
+        return (controller, settingsStore, expeditionService);
+    }
+
+    [Fact]
+    public async Task GetState_ReturnsNormalizedSettingsAndMetadata()
+    {
+        var (controller, _, _) = CreateController();
+
+        var result = await controller.GetState(CancellationToken.None);
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var state = Assert.IsType<StarshipAdminStateDto>(ok.Value);
+
+        Assert.True(state.DropGamesEnabled);
+        Assert.Equal("starship-key", state.OverlayKey);
+        Assert.NotEmpty(state.Metadata.BuiltInRoutes);
+        Assert.NotEmpty(state.Metadata.BuiltInSectors);
+        Assert.NotEmpty(state.Settings.EventCatalog);
+    }
+
+    [Fact]
+    public async Task SaveSection_RejectsUnknownSection()
+    {
+        var (controller, _, _) = CreateController();
+
+        var result = await controller.SaveSection("unknown-section", new StarshipExpeditionSettings(), CancellationToken.None);
+        var obj = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(StatusCodes.Status400BadRequest, obj.StatusCode);
+    }
+
+    [Fact]
+    public async Task SaveSection_ExpeditionPersistsControlRankAndLegs()
+    {
+        var (controller, settingsStore, _) = CreateController();
+        StarshipExpeditionSettings? saved = null;
+        settingsStore.SaveAsync(Arg.Do<StarshipExpeditionSettings>(s => saved = s), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+
+        var incoming = new StarshipExpeditionSettings
+        {
+            LegCount = 9,
+            ControlCommandMinimumRank = Rank.Vip,
+            GameEnabled = true
+        };
+
+        var result = await controller.SaveSection("expedition", incoming, CancellationToken.None);
+        Assert.IsType<OkObjectResult>(result.Result);
+        Assert.NotNull(saved);
+        Assert.Equal(9, saved!.LegCount);
+        Assert.Equal(Rank.Vip, saved.ControlCommandMinimumRank);
+        Assert.True(saved.GameEnabled);
+    }
+
+    [Fact]
+    public async Task DeleteEvent_RejectsBuiltInEvent()
+    {
+        var (controller, _, _) = CreateController();
+
+        var result = await controller.DeleteEvent("RouteChoice", CancellationToken.None);
+        var obj = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(StatusCodes.Status400BadRequest, obj.StatusCode);
+    }
+
+    [Fact]
+    public async Task LiveControl_RejectsUnknownAction()
+    {
+        var (controller, _, _) = CreateController();
+
+        var result = await controller.LiveControl("warp-drive", CancellationToken.None);
+        var obj = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(StatusCodes.Status400BadRequest, obj.StatusCode);
+    }
+
+    [Fact]
+    public async Task SaveSection_RejectsNullCustomSectorElementWithBadRequest()
+    {
+        var (controller, _, _) = CreateController();
+        var incoming = new StarshipExpeditionSettings
+        {
+            CustomSectors = [null!]
+        };
+
+        var result = await controller.SaveSection("sectors", incoming, CancellationToken.None);
+        var obj = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(StatusCodes.Status400BadRequest, obj.StatusCode);
+    }
+
+    [Fact]
+    public async Task ValidateAndPreviewEvent_HandlesNullCollectionsWithoutThrowing()
+    {
+        var (controller, _, _) = CreateController();
+        var draft = new StarshipEventDefinition(
+            "custom-null-test",
+            "Null Test",
+            "Test",
+            null!,
+            "",
+            "",
+            "")
+        {
+            AllowedSectors = null!,
+            SubjectNames = null!,
+            Steps = null!
+        };
+
+        var result = await controller.ValidateAndPreviewEvent(new StarshipEventPreviewRequest(draft), CancellationToken.None);
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var body = Assert.IsType<StarshipEventPreviewResponse>(ok.Value);
+        Assert.False(body.Valid);
+        Assert.False(string.IsNullOrWhiteSpace(body.ValidationError));
+    }
+}

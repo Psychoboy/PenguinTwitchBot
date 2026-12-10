@@ -153,6 +153,9 @@ const RacingGamePage = lazy(() =>
 const UfoClawPage = lazy(() =>
   import('./pages/admin/games/UfoClawPage').then((m) => ({ default: m.UfoClawPage }))
 );
+const StarshipExpeditionPage = lazy(() =>
+  import('./pages/admin/games/StarshipExpeditionPage').then((m) => ({ default: m.StarshipExpeditionPage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -247,6 +250,7 @@ export function App() {
                   <Route path="/games/golf" element={<GolfGamePage />} />
                   <Route path="/games/racing" element={<RacingGamePage />} />
                   <Route path="/games/ufoclaw" element={<UfoClawPage />} />
+                  <Route path="/games/starship" element={<StarshipExpeditionPage />} />
                   <Route path="*" element={<Navigate to="/commands" replace />} />
                 </Route>
               </Routes>
