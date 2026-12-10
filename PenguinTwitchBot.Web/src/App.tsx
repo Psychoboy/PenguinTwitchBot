@@ -156,6 +156,19 @@ const UfoClawPage = lazy(() =>
 const StarshipExpeditionPage = lazy(() =>
   import('./pages/admin/games/StarshipExpeditionPage').then((m) => ({ default: m.StarshipExpeditionPage }))
 );
+const FishingAdminPage = lazy(() =>
+  import('./pages/admin/fishing/FishingAdminPage').then((m) => ({ default: m.FishingAdminPage }))
+);
+const FishingBalanceAnalysisPage = lazy(() =>
+  import('./pages/admin/fishing/FishingBalanceAnalysisPage').then((m) => ({
+    default: m.FishingBalanceAnalysisPage,
+  }))
+);
+const ImageProcessingPage = lazy(() =>
+  import('./pages/admin/fishing/ImageProcessingPage').then((m) => ({
+    default: m.ImageProcessingPage,
+  }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -251,6 +264,9 @@ export function App() {
                   <Route path="/games/racing" element={<RacingGamePage />} />
                   <Route path="/games/ufoclaw" element={<UfoClawPage />} />
                   <Route path="/games/starship" element={<StarshipExpeditionPage />} />
+                  <Route path="/fishing/admin" element={<FishingAdminPage />} />
+                  <Route path="/fishing/balance-analysis" element={<FishingBalanceAnalysisPage />} />
+                  <Route path="/fishing/imageprocessing" element={<ImageProcessingPage />} />
                   <Route path="*" element={<Navigate to="/commands" replace />} />
                 </Route>
               </Routes>
