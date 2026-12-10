@@ -20,6 +20,7 @@ import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Plus, Trash2, UserX } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   addGiveawayExclusion,
   deleteGiveawayExclusion,
@@ -130,7 +131,7 @@ function GiveawayExclusionsContent() {
                       {exclusions.map((item) => (
                         <Table.Tr key={item.id}>
                           <Table.Td>
-                            <Anchor href={`/viewers/edit?name=${encodeURIComponent(item.username)}`} size="xs">
+                            <Anchor component={Link} to={`/community/viewers/edit?name=${encodeURIComponent(item.username)}`} size="xs">
                               {item.username}
                             </Anchor>
                           </Table.Td>

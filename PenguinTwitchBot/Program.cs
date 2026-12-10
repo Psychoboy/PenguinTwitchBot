@@ -368,6 +368,7 @@ internal partial class Program
         builder.Services.AddSingleton<IViewerGameActionService, ViewerGameActionService>();
         builder.Services.AddSingleton<ITTSSettingsService, TTSSettingsService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.IGoogleVoiceCatalogService, PenguinTwitchBot.Services.GoogleVoiceCatalogService>();
+        builder.Services.AddSingleton<PenguinTwitchBot.Services.ISubscriberSyncRunner, PenguinTwitchBot.Services.SubscriberSyncRunner>();
         builder.Services.AddSingleton<PenguinTwitchBot.Bot.Commands.TTS.IPiperService, PenguinTwitchBot.Bot.Commands.TTS.PiperService>();
         builder.Services.AddSingleton<ICooldownCleanupService, CooldownCleanupService>();
         builder.Services.AddSingleton<IFileCleanupService, FileCleanupService>();

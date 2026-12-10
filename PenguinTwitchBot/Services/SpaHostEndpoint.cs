@@ -86,7 +86,13 @@ public static class SpaHostEndpoint
         "/community/auto-shoutouts",
         "/blacklist",
         "/settings/channel-points",
-        "/voices"
+        "/voices",
+        "/community/viewers",
+        "/community/viewers/edit",
+        "/community/subscribers",
+        "/community/connected-viewers",
+        "/community/known-bots",
+        "/community/quotes"
     ];
 
     public static readonly string[] SpaGuidRoutePrefixes =

@@ -18,6 +18,8 @@ export function useAppBootstrap() {
     isStreamer || (user?.roles.some((r) => r.toLowerCase() === 'editor') ?? false);
   const isModeratorOrStreamer =
     isStreamer || (user?.roles.some((r) => r.toLowerCase() === 'moderator') ?? false);
+  const isStaff = isEditorOrStreamer || isModeratorOrStreamer;
+  const canViewIpData = isEditorOrStreamer && isModeratorOrStreamer;
 
   return {
     ...query,
@@ -27,5 +29,7 @@ export function useAppBootstrap() {
     isStreamer,
     isEditorOrStreamer,
     isModeratorOrStreamer,
+    isStaff,
+    canViewIpData,
   };
 }

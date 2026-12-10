@@ -291,6 +291,7 @@ namespace PenguinTwitchBot.CustomMiddleware
                 isCore: false,
                 description: "Quote commands and viewer quotes page."
                 );
+            services.AddSingleton<Bot.Commands.Misc.IQuoteManagementService>(p => p.GetRequiredService<Bot.Commands.Misc.QuoteSystem>());
             services.AddHostedApiService<Bot.Commands.Misc.RaidTracker>();
             services.AddSingleton<Bot.Commands.Misc.IRaidTracker>(p => p.GetRequiredService<Bot.Commands.Misc.RaidTracker>());
             services.AddRuntimeFeatureService<Bot.Commands.Misc.Weather>(

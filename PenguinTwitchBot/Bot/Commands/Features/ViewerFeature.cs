@@ -138,7 +138,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             await using var scope = _scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             return await db.Viewers.Find(x =>
-                x.Username.Contains(normalizedName)).ToListAsync();
+                x.Username.Contains(normalizedName) || x.DisplayName.ToLower().Contains(normalizedName)).ToListAsync();
         }
 
         private async void OnEditorTimerElapsed(object? sender, ElapsedEventArgs e)

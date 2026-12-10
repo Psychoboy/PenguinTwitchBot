@@ -4,12 +4,12 @@ import type { ReactNode } from 'react';
 import { useAppBootstrap } from '../hooks/useAppBootstrap';
 
 interface AdminAccessGuardProps {
-  role?: 'editor' | 'streamer' | 'moderator';
+  role?: 'editor' | 'streamer' | 'moderator' | 'staff';
   children: ReactNode;
 }
 
 export function AdminAccessGuard({ role = 'editor', children }: AdminAccessGuardProps) {
-  const { isLoading, isStreamer, isEditorOrStreamer, isModeratorOrStreamer } = useAppBootstrap();
+  const { isLoading, isStreamer, isEditorOrStreamer, isModeratorOrStreamer, isStaff } = useAppBootstrap();
 
   if (isLoading) {
     return (
@@ -24,7 +24,9 @@ export function AdminAccessGuard({ role = 'editor', children }: AdminAccessGuard
       ? isStreamer
       : role === 'moderator'
         ? isModeratorOrStreamer
-        : isEditorOrStreamer;
+        : role === 'staff'
+          ? isStaff
+          : isEditorOrStreamer;
 
   if (!allowed) {
     const message =
@@ -32,7 +34,9 @@ export function AdminAccessGuard({ role = 'editor', children }: AdminAccessGuard
         ? 'Only the Streamer can access this page.'
         : role === 'moderator'
           ? 'Only Streamers and Moderators can access this page.'
-          : 'Only Streamers and Editors can access this page.';
+          : role === 'staff'
+            ? 'Only Streamers, Editors, and Moderators can access this page.'
+            : 'Only Streamers and Editors can access this page.';
     return (
       <Container size="sm" py="xl">
         <Alert color="ptbWarning" icon={<Lock size={16} />} title="Access Restricted">
