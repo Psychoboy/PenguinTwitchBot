@@ -5,15 +5,37 @@
 
 version: 2
 updates:
-  - package-ecosystem: "nuget" # See documentation for possible values
-    directory: "/PenguinTwitchBot" # Location of package manifests
+  - package-ecosystem: "nuget"
+    directories:
+      - "/PenguinTwitchBot"
+      - "/PenguinTwitchBot.Test"
+      - "/PenguinTwitchBot.Database"
+      - "/PenguinTwitchBot.Migrations.Postgres"
+      - "/PenguinTwitchBot.Migrations.Sqlite"
+      - "/PenguinTwitchBot.TwitchApi"
+      - "/PenguinTwitchBot.TwitchApi.Test"
+      - "/PenguinTwitchBot.Setup"
+      - "/PenguinTwitchBot.Updater"
+      - "/PenguinTwitchBot.Updater.Bootstrap"
     schedule:
       interval: "weekly"
-  - package-ecosystem: "nuget" # See documentation for possible values
-    directory: "/PenguinTwitchBot.Test" # Location of package manifests
+    groups:
+      nuget-by-package:
+        patterns:
+          - "*"
+        group-by: dependency-name
+  - package-ecosystem: "nuget"
+    directory: "/PenguinTwitchBot.Analyzers"
     schedule:
       interval: "weekly"
+    ignore:
+      # Analyzers must reference a Roslyn version no newer than the compiler in the oldest supported SDK.
+      - dependency-name: "Microsoft.CodeAnalysis.CSharp"
   - package-ecosystem: "npm"
     directory: "/PenguinTwitchBot.Web"
     schedule:
       interval: "weekly"
+    ignore:
+      # typescript-eslint (<6.1) and openapi-typescript (^5) do not support TypeScript 6+ yet.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
