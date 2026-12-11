@@ -41,6 +41,7 @@ import {
   stopStreamTimer,
 } from '../../../api/liveToolsApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUICK_AMOUNTS = [
   { label: '10s', seconds: 10 },
@@ -181,6 +182,7 @@ function StreamTimerContent() {
         <Group gap="xs">
           <Timer size={26} color="var(--ptb-primary)" />
           <Title order={2}>Stream Timer</Title>
+          <HelpButton topic="stream-timer" />
         </Group>
 
         <Alert color="ptbInfo" icon={<Info size={16} />}>

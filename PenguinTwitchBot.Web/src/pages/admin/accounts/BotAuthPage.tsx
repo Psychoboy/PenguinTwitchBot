@@ -39,6 +39,7 @@ import {
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { savedSecretPlaceholder } from '../../../utils/secrets';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-bot-auth'];
 
@@ -129,6 +130,7 @@ function BotAuthContent() {
             <Group gap="xs">
               <ShieldCheck size={26} color="var(--ptb-primary)" />
               <Title order={2}>Bot &amp; Streamer Authentication</Title>
+              <HelpButton topic="bot-auth" />
             </Group>
             <Text size="xs" c="dimmed">
               Manage Twitch OAuth connections, view active status, configure developer credentials, and refresh access tokens.

@@ -45,6 +45,7 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { formatDuration } from '../../../utils/format';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-channel-points'];
 const DEFAULT_COLOR = '#9146FF';
@@ -208,6 +209,7 @@ function ChannelPointsContent() {
             <Group gap="xs">
               <Coins size={26} color="var(--ptb-primary)" />
               <Title order={2}>Channel Points</Title>
+              <HelpButton topic="channel-points" />
             </Group>
             <Text size="xs" c="dimmed">
               Create and manage rewards available in your channel. Rewards created outside the bot are shown read-only.

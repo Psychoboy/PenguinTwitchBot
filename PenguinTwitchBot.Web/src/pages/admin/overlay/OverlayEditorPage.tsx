@@ -64,6 +64,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { reorderList, useDragReorder } from '../../../hooks/useDragReorder';
 import { OverlayWidgetSettingsPanel } from './OverlayWidgetSettingsPanel';
 import { getWidgetTileColor, OverlayWidgetTilePreview } from './OverlayWidgetTilePreview';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 type DragMode =
   | { kind: 'move'; widgetId: string; startX: number; startY: number; origX: number; origY: number }
@@ -411,6 +412,7 @@ function OverlayEditorContent() {
             <Group gap={6}>
               <Layers size={15} color="var(--ptb-primary)" />
               <Text fw={700} size="sm">Layouts</Text>
+              <HelpButton topic="overlay-editor" />
             </Group>
             <Tooltip label="New layout">
               <ActionIcon size="sm" variant="light" onClick={() => setNewLayoutOpen(true)} aria-label="New layout">

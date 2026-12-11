@@ -37,6 +37,7 @@ import {
 } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 type ActionCommandDraft = Omit<ActionCommandAdminDto, 'id'> & { id?: string };
 
@@ -204,6 +205,7 @@ function ActionCommandsContent() {
           <Group gap="xs">
             <Terminal size={24} color="var(--ptb-primary)" />
             <Title order={2}>Action Commands</Title>
+            <HelpButton topic="action-commands" />
             <Badge color="ptbInfo" variant="light">{commands.length}</Badge>
           </Group>
           <Text size="sm" c="dimmed">Manage action commands for the bot.</Text>

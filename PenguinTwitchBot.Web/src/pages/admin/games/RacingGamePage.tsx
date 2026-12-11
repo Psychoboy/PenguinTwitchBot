@@ -250,6 +250,7 @@ export function RacingGamePage() {
 
   return (
     <OverlayGameLayout
+      helpTopic="racing-game"
       title="Racing Minigame"
       description="Non-intrusive stream overlay racing minigame featuring perimeter & edge tracks, mass-start Grand Prix, solo time trials, drafting boosts, and vehicle bumping collisions."
       icon={<Car size={26} color="var(--ptb-primary)" />}

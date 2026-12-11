@@ -36,6 +36,7 @@ import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
 import { useAppBootstrap } from '../../../hooks/useAppBootstrap';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const SHARED_IPS_KEY = ['admin-viewers-shared-ips'];
 
@@ -61,6 +62,7 @@ function ViewersContent() {
           <Group gap="xs">
             <Users size={26} color="var(--ptb-primary)" />
             <Title order={2}>Viewers</Title>
+            <HelpButton topic="viewers" />
           </Group>
           <Text size="xs" c="dimmed">
             Look up viewers to see their profile, chat history, and activity.

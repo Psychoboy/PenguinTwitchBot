@@ -51,6 +51,7 @@ import {
 } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 type AudioCommandDraft = Omit<AudioCommandAdminDto, 'id' | 'previewUrl'> & { id?: string };
 
@@ -350,6 +351,7 @@ function AudioCommandsAdminContent() {
               <Title order={2}>Audio Commands</Title>
               <Text size="xs" c="dimmed">Manage audio commands for the bot.</Text>
             </Stack>
+            <HelpButton topic="audio-commands" />
           </Group>
         </Group>
 

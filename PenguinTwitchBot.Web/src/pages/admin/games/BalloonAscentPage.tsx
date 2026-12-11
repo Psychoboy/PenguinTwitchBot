@@ -101,6 +101,7 @@ export function BalloonAscentPage() {
 
   return (
     <OverlayGameLayout
+      helpTopic="balloon-game"
       title="Balloon Ascent"
       description="Vertical ascent minigame with rising balloons, dynamic mid-air hazards, cloud landing platform, and secure client scoring."
       icon={<Cloud size={26} color="var(--ptb-primary)" />}

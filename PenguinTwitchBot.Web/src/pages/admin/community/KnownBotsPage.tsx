@@ -10,6 +10,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-known-bots'];
 const USERNAME_PATTERN = /^[a-z0-9_]{1,25}$/;
@@ -97,6 +98,7 @@ function KnownBotsContent() {
           <Group gap="xs">
             <Bot size={26} color="var(--ptb-primary)" />
             <Title order={2}>Known Bots</Title>
+            <HelpButton topic="known-bots" />
             {query.data && <Badge variant="light">{bots.length}</Badge>}
           </Group>
           <Text size="xs" c="dimmed">

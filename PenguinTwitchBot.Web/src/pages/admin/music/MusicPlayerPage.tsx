@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { fetchMusicManagerState, requestNextSongForPlayer } from '../../../api/client';
 import { useAppBootstrap } from '../../../hooks/useAppBootstrap';
 import { MusicQueueWorkspace } from './MusicQueueWorkspace';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 declare global {
   interface Window {
@@ -131,6 +132,7 @@ export function MusicPlayerPage() {
         <Group gap="xs">
           <Music size={26} color="var(--ptb-primary)" />
           <Title order={2}>Music Player</Title>
+          <HelpButton topic="music-player" />
         </Group>
 
         <MusicQueueWorkspace

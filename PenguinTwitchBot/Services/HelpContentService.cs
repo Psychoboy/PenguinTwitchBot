@@ -528,6 +528,8 @@ public class HelpContentService(IWebHostEnvironment environment) : IHelpContentS
         )
     };
 
+    public IReadOnlyCollection<string> TopicIds => _topicDefinitions.Keys;
+
     public async Task<HelpTopic?> GetTopicAsync(string topicId)
     {
         if (!_topicDefinitions.TryGetValue(topicId, out var def))

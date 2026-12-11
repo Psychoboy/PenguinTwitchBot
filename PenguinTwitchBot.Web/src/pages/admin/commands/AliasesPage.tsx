@@ -27,6 +27,7 @@ import {
   type AliasAdminDto,
 } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 export function AliasesPage() {
   return (
@@ -100,6 +101,7 @@ function AliasesContent() {
           <Group gap="xs">
             <ArrowRight size={24} color="var(--ptb-primary)" />
             <Title order={2}>Command Aliases</Title>
+            <HelpButton topic="aliases" />
             <Badge color="ptbInfo" variant="light">{aliases.length}</Badge>
           </Group>
           <TextInput size="xs" placeholder="Search aliases..." leftSection={<Search size={14} />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} w={{ base: '100%', sm: 240 }} />

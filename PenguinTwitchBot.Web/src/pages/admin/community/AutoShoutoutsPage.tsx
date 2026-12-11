@@ -42,6 +42,7 @@ import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
 import { StatTile } from '../../../components/StatTile';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-auto-shoutouts'];
 const TEAM_QUERY_KEY = ['admin-auto-shoutouts-team'];
@@ -178,6 +179,7 @@ function AutoShoutoutsContent() {
             <Group gap="xs">
               <Megaphone size={26} color="var(--ptb-primary)" />
               <Title order={2}>Auto Shoutouts</Title>
+              <HelpButton topic="auto-shoutouts" />
             </Group>
             <Text size="xs" c="dimmed">
               Automatically shout out fellow streamers when they chat, with optional clip playback and AI-generated messages.

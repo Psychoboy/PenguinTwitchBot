@@ -39,6 +39,7 @@ import {
 } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 type KeywordDraft = Omit<KeywordAdminDto, 'id'> & { id?: string };
 
@@ -255,6 +256,7 @@ function KeywordsContent() {
               <Title order={2}>Keywords</Title>
               <Text size="xs" c="dimmed">Manage keywords for the bot.</Text>
             </Stack>
+            <HelpButton topic="action-keywords" />
           </Group>
         </Group>
 

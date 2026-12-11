@@ -31,6 +31,7 @@ import {
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { RankBadge } from '../../../components/RankBadge';
 import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const EMPTY_EXT: Omit<ExternalCommandAdminDto, 'id'> = {
   commandName: '',
@@ -96,6 +97,7 @@ function ExternalCommandsContent() {
           <Group gap="xs">
             <Globe size={24} color="var(--ptb-primary)" />
             <Title order={2}>External Commands</Title>
+            <HelpButton topic="external-commands" />
             <Badge color="ptbInfo" variant="light">{filtered.length}</Badge>
           </Group>
           <Group gap="xs">

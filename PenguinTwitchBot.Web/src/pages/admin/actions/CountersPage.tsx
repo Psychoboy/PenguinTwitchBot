@@ -34,6 +34,7 @@ import {
 } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { useHubEvent } from '../../../realtime/SignalRProvider';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 type CounterDraft = Omit<CounterAdminDto, 'id'> & { id?: string };
 
@@ -118,6 +119,7 @@ function CountersContent() {
           <Group gap="xs">
             <Hash size={24} color="var(--ptb-primary)" />
             <Title order={2}>Counters</Title>
+            <HelpButton topic="counters" />
             <Badge color="ptbInfo" variant="light">{counters.length}</Badge>
           </Group>
           <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setEditing({ ...EMPTY_COUNTER })}>

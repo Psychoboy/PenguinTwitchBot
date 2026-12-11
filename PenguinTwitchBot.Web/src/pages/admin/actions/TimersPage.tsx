@@ -40,6 +40,7 @@ import {
   type TimerGroupAdminDto,
 } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 type TimerDraft = Omit<TimerGroupAdminDto, 'id' | 'lastRunUtc' | 'nextRunUtc'> & { id?: string };
 
@@ -258,6 +259,7 @@ function TimersContent() {
             <Group gap="xs">
               <Clock size={24} color="var(--ptb-primary)" />
               <Title order={2}>Timers</Title>
+              <HelpButton topic="manage-timers" />
               <Badge color="ptbInfo" variant="light">{timers.length}</Badge>
             </Group>
             <Text size="xs" c="dimmed">Manage automated timers and their associated actions.</Text>

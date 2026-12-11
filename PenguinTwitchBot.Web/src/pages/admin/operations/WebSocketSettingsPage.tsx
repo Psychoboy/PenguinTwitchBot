@@ -16,6 +16,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { StatTile } from '../../../components/StatTile';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-websockets'];
 const POLL_MS = 5000;
@@ -121,6 +122,7 @@ function WebSocketSettingsContent() {
           <Group gap="xs">
             <Network size={26} color="var(--ptb-primary)" />
             <Title order={2}>Websocket Queue Management</Title>
+            <HelpButton topic="websocket-settings" />
           </Group>
           <Text size="xs" c="dimmed">
             Monitor connected overlays and control the event queues used by websocket clients.

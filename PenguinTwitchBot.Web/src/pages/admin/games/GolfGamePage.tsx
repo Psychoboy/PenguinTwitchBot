@@ -121,6 +121,7 @@ export function GolfGamePage() {
 
   return (
     <OverlayGameLayout
+      helpTopic="golf-game"
       title="Golf (Chip & Putt)"
       description="Non-intrusive edge strip golf minigame featuring an invisible fairway, parabolic chip flight arcs, compact putting green with cup capture, and single or multi-stroke play."
       icon={<Flag size={26} color="var(--ptb-primary)" />}

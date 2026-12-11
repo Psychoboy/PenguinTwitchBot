@@ -36,6 +36,7 @@ import {
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { MarkdownEditor } from '../../../components/MarkdownEditor';
 import { MediaUrlPicker } from '../../../components/MediaUrlPicker';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const PASSIVE_VARIABLES = [
   { token: '{PointType}', desc: "Name of the giveaway's point type" },
@@ -218,6 +219,7 @@ function GiveawaySettingsContent() {
           <Group gap="xs">
             <Gift size={26} color="var(--ptb-primary)" />
             <Title order={2}>Giveaway Settings</Title>
+            <HelpButton topic="giveaway-settings" />
           </Group>
           <Text size="xs" c="dimmed">
             Configure current prize details, entry ticket costs, point currency, rules, and fairness diagnostics.

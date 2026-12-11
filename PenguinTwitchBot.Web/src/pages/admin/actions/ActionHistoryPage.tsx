@@ -36,6 +36,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
 import { useHubEvent } from '../../../realtime/SignalRProvider';
 import { ActionExecutionDetailsModal } from './ActionExecutionDetailsModal';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 function formatDuration(ms?: number | null): string {
   if (ms == null || Number.isNaN(ms)) return '-';
@@ -179,6 +180,7 @@ function ActionHistoryContent() {
               <Title order={2}>Action History</Title>
               <Text size="xs" c="dimmed">View history of executed actions and their results.</Text>
             </Stack>
+            <HelpButton topic="action-history" />
           </Group>
           <Group gap="xs" wrap="wrap">
             <Button

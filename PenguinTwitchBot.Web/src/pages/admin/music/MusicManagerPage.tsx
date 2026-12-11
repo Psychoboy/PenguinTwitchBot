@@ -1,6 +1,7 @@
 import { Alert, Card, Container, Group, Skeleton, Stack, Tabs, Title } from '@mantine/core';
 import { Ban, Clock, ListMusic, Lock, Music } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { HelpButton } from '../../../components/help/HelpButton';
 import { useAppBootstrap } from '../../../hooks/useAppBootstrap';
 import { BannedSongsPanel } from './BannedSongsPanel';
 import { MusicQueueWorkspace } from './MusicQueueWorkspace';
@@ -13,11 +14,14 @@ function resolveTabFromPath(pathname: string): string {
   return 'queue';
 }
 
+const HELP_TOPICS: Record<string, string> = { queue: 'playlists', banned: 'banned-songs', cooldowns: 'song-cooldowns' };
+
 export function MusicManagerPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { isEditorOrStreamer, isLoading } = useAppBootstrap();
   const activeTab = resolveTabFromPath(location.pathname);
+  const helpTopic = HELP_TOPICS[activeTab];
 
   if (isLoading) {
     return (
@@ -43,6 +47,7 @@ export function MusicManagerPage() {
         <Group gap="xs">
           <Music size={26} color="var(--ptb-primary)" />
           <Title order={2}>Music Manager</Title>
+          <HelpButton topic={helpTopic} />
         </Group>
 
         <Card withBorder className="ptb-surface" padding="md">

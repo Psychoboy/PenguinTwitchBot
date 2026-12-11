@@ -31,6 +31,7 @@ import { FishingSettingsTab } from './FishingSettingsTab';
 import { FishingShopItemsTab } from './FishingShopItemsTab';
 import { FishingSimulatorTab } from './FishingSimulatorTab';
 import { FishingTournamentsTab } from './FishingTournamentsTab';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 export function FishingAdminPage() {
   const queryClient = useQueryClient();
@@ -86,6 +87,7 @@ export function FishingAdminPage() {
               Configure fish species, tournaments, shop items, overlay &amp; frenzy, catch rewards, chat messages, and players.
             </Text>
           </div>
+          <HelpButton topic="fishing-admin" />
         </Group>
         <Button
           size="xs"

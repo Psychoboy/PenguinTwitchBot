@@ -21,6 +21,7 @@ import {
   processAllFishingImages,
   type BatchImageProcessResponseDto,
 } from '../../../api/fishingToolsApi';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 export function ImageProcessingPage() {
   const queryClient = useQueryClient();
@@ -61,6 +62,7 @@ export function ImageProcessingPage() {
             Batch-generate optimized WebP fish image variants for overlays, leaderboards, and the Fish Dex.
           </Text>
         </div>
+        <HelpButton topic="image-processing" />
       </Group>
 
       {/* Card 1: Batch Process Existing Images */}

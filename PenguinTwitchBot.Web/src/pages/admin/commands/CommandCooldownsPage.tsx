@@ -16,6 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Clock, RefreshCw, RotateCcw } from 'lucide-react';
 import { fetchActiveCooldowns, resetActiveCooldown } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 export function CommandCooldownsPage() {
   return (
@@ -59,6 +60,7 @@ function CommandCooldownsContent() {
                 Inspect active user and global command cooldown timers, with the ability to reset timers on demand.
               </Text>
             </Stack>
+            <HelpButton topic="command-cooldowns" />
           </Group>
           <Group gap="xs">
             <Badge color="ptbInfo" variant="light" size="md">

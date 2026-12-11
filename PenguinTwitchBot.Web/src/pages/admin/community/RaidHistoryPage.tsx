@@ -40,6 +40,7 @@ import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
 import { SortableTh, type SortState as SortStateOf } from '../../../components/SortableTh';
 import { StatTile } from '../../../components/StatTile';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-raid-history'];
 const SHOUTOUTS_KEY = ['admin-auto-shoutouts'];
@@ -232,6 +233,7 @@ function RaidHistoryContent() {
           <Group gap="xs">
             <History size={26} color="var(--ptb-primary)" />
             <Title order={2}>Raid History</Title>
+            <HelpButton topic="raid-history" />
           </Group>
           <Text size="xs" c="dimmed">
             Incoming and outgoing raid statistics for creators you have raided or been raided by.

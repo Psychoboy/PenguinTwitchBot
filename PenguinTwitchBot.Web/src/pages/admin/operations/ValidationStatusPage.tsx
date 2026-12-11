@@ -37,6 +37,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-validation'];
 const RUNNING_POLL_MS = 2000;
@@ -152,6 +153,7 @@ function ValidationStatusContent() {
             <Group gap="xs">
               <Bug size={26} color="var(--ptb-primary)" />
               <Title order={2}>Validation Status</Title>
+              <HelpButton topic="validation-status" />
             </Group>
             <Text size="xs" c="dimmed">
               Checks your actions, triggers, commands, timers, OBS connections and point settings for things that will not work as
