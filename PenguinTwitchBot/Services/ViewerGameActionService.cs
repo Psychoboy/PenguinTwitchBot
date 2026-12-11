@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Bot.Commands.Games.Common;
 using System.Collections.Concurrent;
 using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Commands;
@@ -44,7 +45,8 @@ public sealed record LiveDropGameItem(
     bool CanEnter = true,
     string? ContextSummary = null,
     bool IsClosed = false,
-    int CloseRemainingSeconds = 0);
+    int CloseRemainingSeconds = 0,
+    string? EntryBlockedReason = null);
 
 public sealed record LiveStarshipChoiceItem(
     string ChoiceId,
@@ -179,7 +181,7 @@ public sealed class ViewerGameActionService(
         bool SupportsEmote,
         bool SupportsPower,
         Func<DropGameSessionDto?> GetSession,
-        Func<string, string, Task<(int UsedEntries, int MaxEntries, bool CanEnter)>> GetEntryStatusAsync,
+        Func<string, string, Task<(int UsedEntries, int MaxEntries, bool CanEnter, string? BlockedReason)>> GetEntryStatusAsync,
         Func<CommandEventArgs, string?, string, Task<string>> TriggerAsync,
         Func<string, string, Task<string?>>? GetLiveContextAsync = null);
 
@@ -861,12 +863,19 @@ public sealed class ViewerGameActionService(
         using (await DropJoinLocks.AcquireAsync(lockKey, ct))
         {
             // Enforce the exact same per-user round entry limit as chat commands
-            var (usedEntries, maxEntries, canEnter) = await adapter.GetEntryStatusAsync(userId, username);
+            var (usedEntries, maxEntries, canEnter, blockedReason) = await adapter.GetEntryStatusAsync(userId, username);
             if (!canEnter)
             {
-                var limitMsg = maxEntries == 1
-                    ? "You have already joined this round."
-                    : $"You have already used all {usedEntries}/{maxEntries} entries for this round.";
+                var limitMsg = blockedReason switch
+                {
+                    DropGameEntryBlock.Closing => "Entries for this round are closing.",
+                    DropGameEntryBlock.LastCall => "Last call has passed for this round.",
+                    DropGameEntryBlock.BallInMotion => "Wait for your ball to stop before your next stroke.",
+                    DropGameEntryBlock.BallSunk => "Your ball is already in the hole.",
+                    _ => maxEntries == 1
+                        ? "You have already joined this round."
+                        : $"You have already used all {usedEntries}/{maxEntries} entries for this round."
+                };
                 return new ViewerGameActionResult(false, limitMsg);
             }
 
@@ -1051,14 +1060,14 @@ public sealed class ViewerGameActionService(
         bool supportsPower,
         string? userId,
         string? username,
-        Func<Task<(int UsedEntries, int MaxEntries, bool CanEnter)>> entryStatusFactory,
+        Func<Task<(int UsedEntries, int MaxEntries, bool CanEnter, string? BlockedReason)>> entryStatusFactory,
         Func<Task<string?>>? contextFactory = null)
     {
         if (session is { IsActive: true } && session.RemainingSeconds > 0)
         {
-            var (used, max, canEnter) = !string.IsNullOrWhiteSpace(userId) || !string.IsNullOrWhiteSpace(username)
+            var (used, max, canEnter, blockedReason) = !string.IsNullOrWhiteSpace(userId) || !string.IsNullOrWhiteSpace(username)
                 ? await entryStatusFactory()
-                : (0, 1, true);
+                : (0, 1, true, null);
             var contextSummary = contextFactory != null ? await contextFactory() : null;
 
             _recentlyClosedDropGames.TryRemove(gameType, out _);
@@ -1083,7 +1092,8 @@ public sealed class ViewerGameActionService(
                 used,
                 max,
                 canEnter,
-                contextSummary));
+                contextSummary,
+                EntryBlockedReason: blockedReason));
             return;
         }
 

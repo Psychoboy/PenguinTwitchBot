@@ -215,7 +215,7 @@ export function FishingLeaderboardPage() {
             <Skeleton height={44} />
             <Skeleton height={280} />
           </Stack>
-        ) : leaderboardQuery.isError ? (
+        ) : leaderboardQuery.isError && !leaderboardQuery.data ? (
           <QueryErrorAlert title="Could not load fishing leaderboard" error={leaderboardQuery.error} onRetry={() => void leaderboardQuery.refetch()} />
         ) : !data?.featureEnabled ? (
           <Alert color="ptbWarning">Fishing is currently disabled by the streamer.</Alert>
@@ -387,7 +387,7 @@ export function FishingLeaderboardPage() {
 
                       {fishTopQuery.isLoading ? (
                         <Skeleton height={180} />
-                      ) : fishTopQuery.isError ? (
+                      ) : fishTopQuery.isError && !fishTopQuery.data ? (
                         <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load fish leaderboard">
                           <Group justify="space-between" align="center" gap="sm" wrap="wrap">
                             <Text size="sm">

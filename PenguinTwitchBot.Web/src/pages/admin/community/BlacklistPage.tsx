@@ -240,7 +240,7 @@ function BlacklistContent({ initialEditing, fromEditRoute }: BlacklistContentPro
 
         {query.isLoading ? (
           <Skeleton height={320} />
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <QueryErrorAlert title="Could not load blacklist" error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <Card withBorder className="ptb-surface" padding="md">

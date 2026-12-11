@@ -252,7 +252,7 @@ export function RaffleDefaultsPage() {
 
           {query.isLoading ? (
             <Skeleton height={220} />
-          ) : query.isError ? (
+          ) : query.isError && !query.data ? (
             <QueryErrorAlert title="Could not load raffle defaults" error={query.error} onRetry={() => void query.refetch()} />
           ) : !data || data.entries.length === 0 ? (
             <Alert color="ptbInfo" variant="outline">

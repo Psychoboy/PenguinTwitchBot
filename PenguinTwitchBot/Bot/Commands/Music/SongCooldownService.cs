@@ -68,32 +68,52 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             await unitOfWork.SaveChangesAsync();
         }
 
-        private static bool IsValidCooldownMessageTemplate(string? template)
+        internal static bool IsValidCooldownMessageTemplate(string? template)
         {
             if (string.IsNullOrWhiteSpace(template)) return false;
 
-            try
+            var i = 0;
+            while (i < template.Length)
             {
-                _ = string.Format(template, "Song title", "5 minutes");
-            }
-            catch (FormatException)
-            {
-                return false;
-            }
-
-            foreach (System.Text.RegularExpressions.Match match in TemplatePlaceholderRegex().Matches(template))
-            {
-                if (!int.TryParse(match.Groups[1].Value, out var argumentIndex) || argumentIndex > 1)
+                var c = template[i];
+                if (c == '}')
                 {
+                    if (i + 1 < template.Length && template[i + 1] == '}') { i += 2; continue; }
                     return false;
                 }
+                if (c != '{') { i++; continue; }
+                if (i + 1 < template.Length && template[i + 1] == '{') { i += 2; continue; }
+
+                i++;
+                var indexStart = i;
+                while (i < template.Length && char.IsAsciiDigit(template[i])) i++;
+                if (i == indexStart || i - indexStart > 1 || template[indexStart] > '1') return false;
+                while (i < template.Length && template[i] == ' ') i++;
+                if (i < template.Length && template[i] == ',')
+                {
+                    i++;
+                    while (i < template.Length && template[i] == ' ') i++;
+                    if (i < template.Length && template[i] == '-') i++;
+                    var alignStart = i;
+                    while (i < template.Length && char.IsAsciiDigit(template[i])) i++;
+                    if (i == alignStart || i - alignStart > 4) return false;
+                    while (i < template.Length && template[i] == ' ') i++;
+                }
+                if (i < template.Length && template[i] == ':')
+                {
+                    i++;
+                    while (i < template.Length && template[i] != '}')
+                    {
+                        if (template[i] == '{') return false;
+                        i++;
+                    }
+                }
+                if (i >= template.Length || template[i] != '}') return false;
+                i++;
             }
 
             return true;
         }
-
-        [System.Text.RegularExpressions.GeneratedRegex(@"(?<!\{)\{(\d+)(?:[^}]*)\}(?!\})")]
-        private static partial System.Text.RegularExpressions.Regex TemplatePlaceholderRegex();
 
         private static async Task SaveIntSetting(IUnitOfWork unitOfWork, string name, int value)
         {

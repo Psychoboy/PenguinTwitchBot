@@ -1,6 +1,6 @@
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GiveawayPage } from './GiveawayPage';
@@ -78,5 +78,70 @@ describe('GiveawayPage', () => {
       expect(screen.getByText('42')).toBeInTheDocument();
       expect(screen.getByText('Winner chosen live!')).toBeInTheDocument();
     });
+  });
+
+  it('keeps the entry form and typed amount when a background refresh fails', async () => {
+    let failGiveaway = false;
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const json = (data: unknown, status = 200) =>
+        Promise.resolve(new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } }));
+      if (url.includes('/api/v1/app/bootstrap')) {
+        return json({
+          applicationTitle: 'Test Bot',
+          streamOnline: true,
+          twitchServiceStatus: 'Connected',
+          sessionRevoked: false,
+          currentVersion: '1.0.0',
+          upgradeAvailable: false,
+          supportLinks: { gitHubUrl: 'https://example.com', starCitizenReferralUrl: 'https://example.com' },
+          user: { isAuthenticated: true, userId: 'u1', username: 'Viewer1', roles: ['Viewer'] },
+          features: {},
+          themePreference: { themeId: 'default', isDarkMode: true },
+        });
+      }
+      if (failGiveaway) return json({ title: 'Server error' }, 500);
+      return json({
+        featureEnabled: true,
+        isClosed: false,
+        pointTypeName: 'Tickets',
+        broadcasterName: 'TestChannel',
+        prize: 'Steam Gift Card',
+        imageUrl: null,
+        prizeAdditionalDetailsHtml: '',
+        entrantsCount: 42,
+        entriesCount: 1500,
+        twitchEventsBonusEnabled: false,
+        ticketsPerSub: 0,
+        bitsPer100: 0,
+        passiveEarningsHtml: '',
+        rulesHtml: '',
+        cooldownsHtml: '',
+        termsHtml: '',
+        bonus: { enabled: false, pointTypeName: 'Tickets', streamOnline: true, alreadyClaimed: false },
+        viewerEntry: { availablePoints: 500, userEntries: 0, pointsPerEntry: 1, maxAffordableEntries: 500, staleSession: false },
+      });
+    });
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MantineProvider>
+          <MemoryRouter>
+            <GiveawayPage />
+          </MemoryRouter>
+        </MantineProvider>
+      </QueryClientProvider>
+    );
+
+    const input = await screen.findByLabelText('Number of Tickets to Enter');
+    fireEvent.change(input, { target: { value: '25' } });
+
+    failGiveaway = true;
+    await act(() => queryClient.refetchQueries({ queryKey: ['giveaway'] }));
+
+    expect(await screen.findByText(/Could not refresh the giveaway/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Number of Tickets to Enter')).toHaveValue('25');
+    expect(screen.queryByText('Could not load giveaway')).not.toBeInTheDocument();
   });
 });

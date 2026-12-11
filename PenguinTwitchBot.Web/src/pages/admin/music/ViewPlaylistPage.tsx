@@ -108,7 +108,7 @@ export function ViewPlaylistPage() {
         <Card withBorder className="ptb-surface" padding="md">
           {query.isLoading ? (
             <Skeleton height={220} />
-          ) : query.isError ? (
+          ) : query.isError && !query.data ? (
             <QueryErrorAlert title="Unable to load playlist" error={query.error} onRetry={() => void query.refetch()} />
           ) : !query.data || songs.length === 0 ? (
             <Text size="sm" c="dimmed">

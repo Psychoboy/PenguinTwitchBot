@@ -33,7 +33,8 @@ public sealed record StarshipAdminStateDto(
     IReadOnlyList<StarshipOptionDto> PointTypes,
     IReadOnlyList<StarshipOptionDto> Actions,
     StarshipMetadataDto Metadata,
-    string? Warning = null);
+    string? Warning = null,
+    string? LiveEventRewardPreview = null);
 
 public sealed record StarshipSaveEventRequest(
     StarshipEventDefinition Draft,

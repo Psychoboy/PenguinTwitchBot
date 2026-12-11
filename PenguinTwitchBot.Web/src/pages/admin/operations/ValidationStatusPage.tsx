@@ -174,7 +174,7 @@ function ValidationStatusContent() {
 
         {query.isLoading ? (
           <Skeleton height={240} />
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <QueryErrorAlert title="Could not load validation results" error={query.error} onRetry={() => void query.refetch()} />
         ) : !result ? (
           <Paper withBorder p="xl" ta="center" className="ptb-surface">

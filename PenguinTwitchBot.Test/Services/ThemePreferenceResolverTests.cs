@@ -80,4 +80,19 @@ public class ThemePreferenceResolverTests
         Assert.Contains($"{ThemePreferenceResolver.PreferenceCookieName}=", setCookie);
         Assert.Contains("samesite=lax", setCookie, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Theory]
+    [InlineData("https", true)]
+    [InlineData("http", false)]
+    public void WritePreferenceCookie_MarksCookieSecureOnlyOverHttps(string scheme, bool expectSecure)
+    {
+        var resolver = new ThemePreferenceResolver(Substitute.For<ICustomThemeService>(), Substitute.For<IUserThemePreferenceService>());
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Scheme = scheme;
+
+        resolver.WritePreferenceCookie(httpContext.Response, "ocean", false);
+
+        var setCookie = httpContext.Response.Headers.SetCookie.ToString();
+        Assert.Equal(expectSecure, setCookie.Contains("secure", StringComparison.OrdinalIgnoreCase));
+    }
 }

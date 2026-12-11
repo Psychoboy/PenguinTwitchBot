@@ -463,7 +463,7 @@ export function SongRequestsPage() {
             <Divider color="var(--ptb-divider)" />
             {topQuery.isLoading ? (
               <Skeleton height={160} />
-            ) : topQuery.isError ? (
+            ) : topQuery.isError && !topQuery.data ? (
               <QueryErrorAlert title="Could not load top requested songs" error={topQuery.error} onRetry={() => void topQuery.refetch()} />
             ) : topData && topData.items.length > 0 ? (
               <>

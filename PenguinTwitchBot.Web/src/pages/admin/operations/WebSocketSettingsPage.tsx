@@ -136,7 +136,7 @@ function WebSocketSettingsContent() {
 
         {query.isLoading ? (
           <Skeleton height={320} />
-        ) : query.isError || !status || !values ? (
+        ) : !status || !values ? (
           <QueryErrorAlert title="Could not load websocket status" error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <>

@@ -123,7 +123,7 @@ export function AvailableVariablesModal({
 
         {query.isLoading ? (
           <Skeleton height={220} />
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <QueryErrorAlert title="Failed to resolve available variables" error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <>

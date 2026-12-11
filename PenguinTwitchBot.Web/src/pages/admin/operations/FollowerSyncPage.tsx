@@ -299,7 +299,7 @@ function FollowerSyncContent() {
 
             {listQuery.isLoading ? (
               <Stack gap="xs">{[0, 1, 2, 3].map((i) => <Skeleton key={i} height={36} />)}</Stack>
-            ) : listQuery.isError ? (
+            ) : listQuery.isError && !listQuery.data ? (
               <QueryErrorAlert title="Could not load followers" error={listQuery.error} onRetry={() => void listQuery.refetch()} />
             ) : !data || data.items.length === 0 ? (
               <Text size="sm" c="dimmed" ta="center" py="lg">
@@ -425,7 +425,7 @@ function LookupSettingCard() {
         </Text>
         {query.isLoading ? (
           <Skeleton height={24} w={260} />
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <QueryErrorAlert title="Could not load the lookup setting" error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <Switch
@@ -488,7 +488,7 @@ function ScheduleCard() {
           Optionally run a periodic follower sync automatically in the background (disabled by default).
         </Text>
         {query.isLoading || !value ? (
-          query.isError ? (
+          query.isError && !query.data ? (
             <QueryErrorAlert title="Could not load the schedule" error={query.error} onRetry={() => void query.refetch()} />
           ) : (
             <Skeleton height={90} />

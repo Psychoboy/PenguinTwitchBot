@@ -60,7 +60,7 @@ function IntegrationSettingsContent() {
 
         {query.isLoading ? (
           <Skeleton height={360} />
-        ) : query.isError || !settings ? (
+        ) : !settings ? (
           <QueryErrorAlert title="Could not load integration settings" error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <Card withBorder className="ptb-surface" padding="md">

@@ -101,7 +101,7 @@ function ManageActionsContent() {
   } = editor;
 
   if (query.isLoading) return <Container fluid py="md"><Skeleton height={360} /></Container>;
-  if (query.isError || !editorBoot) {
+  if (!editorBoot) {
     return (
       <Container fluid py="md">
         <QueryErrorAlert title="Failed to load actions" error={query.error} onRetry={() => void query.refetch()} />

@@ -91,7 +91,7 @@ export function SongRequestsWidget({ title, songLimit }: { title: string | null;
       <Stack gap="sm">
         <WidgetHeader icon={<ListMusic size={20} color="var(--ptb-secondary)" />} title={title?.trim() || 'Next 5 Song Requests'} />
         <Divider color="var(--ptb-divider)" />
-        {query.isError ? (
+        {query.isError && !query.data ? (
           <QueryErrorAlert title="Could not load song requests" error={query.error} onRetry={() => void query.refetch()} />
         ) : query.isLoading ? (
           <Skeleton height={160} />
@@ -168,7 +168,7 @@ export function TopRequestedSongsWidget({ title, months }: { title: string | nul
       <Stack gap="sm">
         <WidgetHeader icon={<TrendingUp size={20} color="var(--ptb-success)" />} title={title?.trim() || 'Top 5 Requested Songs'} />
         <Divider color="var(--ptb-divider)" />
-        {query.isError ? (
+        {query.isError && !query.data ? (
           <QueryErrorAlert title="Could not load top songs" error={query.error} onRetry={() => void query.refetch()} />
         ) : query.isLoading ? (
           <Skeleton height={160} />

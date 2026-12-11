@@ -157,7 +157,7 @@ function ActionHistoryContent() {
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   if (query.isLoading) return <Container fluid py="md"><Skeleton height={280} /></Container>;
-  if (query.isError || !query.data) return <Container fluid py="md"><QueryErrorAlert title="Failed to load action history" error={query.error} onRetry={() => void query.refetch()} /></Container>;
+  if (!query.data) return <Container fluid py="md"><QueryErrorAlert title="Failed to load action history" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   const totalCount = query.data.totalCount;
   const maxLogs = query.data.maxLogs;

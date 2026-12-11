@@ -39,7 +39,7 @@ export function HelpDialog({ topic, opened, onClose }: HelpDialogProps) {
             <Skeleton height={24} width="60%" />
             <Skeleton height={220} />
           </Stack>
-        ) : query.isError || !data ? (
+        ) : !data ? (
           <QueryErrorAlert title="Could not load this help guide" error={query.error} onRetry={() => void query.refetch()} />
         ) : data.tabs.length === 0 ? (
           <Text size="sm" c="dimmed">

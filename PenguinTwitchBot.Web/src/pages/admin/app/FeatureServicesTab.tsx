@@ -45,7 +45,7 @@ export function FeatureServicesTab() {
         </Stack>
         {query.isLoading ? (
           <Skeleton height={240} />
-        ) : query.isError || !query.data ? (
+        ) : !query.data ? (
           <QueryErrorAlert title="Could not load feature services" error={query.error} onRetry={() => void query.refetch()} />
         ) : query.data.length === 0 ? (
           <Text c="dimmed" ta="center" py="lg">

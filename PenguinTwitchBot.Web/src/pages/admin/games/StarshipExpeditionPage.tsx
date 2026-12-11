@@ -48,6 +48,7 @@ import {
   type StarshipExpeditionSettingsDto,
   type StarshipExpeditionSnapshotDto,
   type StarshipSectionKey,
+  type StarshipShipUpgradeDto,
 } from '../../../api/starshipApi';
 import { ConfirmResetDefaultsModal } from './shared/ConfirmResetDefaultsModal';
 import { OverlayGameLayout } from './shared/OverlayGameLayout';
@@ -59,6 +60,16 @@ import { StarshipRewardProfilesTab } from './starship/StarshipRewardProfilesTab'
 import { StarshipRoutesSectorsTab } from './starship/StarshipRoutesSectorsTab';
 import { StarshipShipSettingsEditor } from './starship/StarshipShipControls';
 import { StarshipTestBalanceTab } from './starship/StarshipTestBalanceTab';
+
+export function describeShipUpgrade(upgrade: StarshipShipUpgradeDto): string {
+  const parts: string[] = [];
+  if (upgrade.successChanceBonusPercent > 0) parts.push(`+${upgrade.successChanceBonusPercent}% success`);
+  if (upgrade.travelSuppliesDiscount > 0) parts.push(`-${upgrade.travelSuppliesDiscount} travel supplies`);
+  if (upgrade.hullDamageReductionPercent > 0) parts.push(`-${upgrade.hullDamageReductionPercent}% hull damage`);
+  if (upgrade.pointLossReductionPercent > 0) parts.push(`-${upgrade.pointLossReductionPercent}% point loss`);
+  if (upgrade.rewardBonusPercent > 0) parts.push(`+${upgrade.rewardBonusPercent}% rewards`);
+  return parts.length > 0 ? `${upgrade.name} (${parts.join(', ')})` : upgrade.name;
+}
 
 const STATUS_NAMES: Record<number, string> = {
   0: 'Cruising',
@@ -511,6 +522,34 @@ export function StarshipExpeditionPage() {
               </Group>
             </Group>
 
+            {live && (live.shipSystems?.integrationEnabled || live.voyageOutcome || live.returnReason) && (
+              <Stack gap={4} mt="xs">
+                {live.shipSystems?.integrationEnabled && (
+                  <Text size="xs" c="dimmed">
+                    Pending bonus +{live.shipSystems.pendingSuccessBonusPercent} pp | Active bonus +
+                    {live.shipSystems.activeSuccessBonusPercent} pp
+                  </Text>
+                )}
+                {live.shipSystems?.integrationEnabled && live.shipSystems.activeUpgrades.length > 0 && (
+                  <Text size="xs" c="ptbSuccess">
+                    Upgrades: {live.shipSystems.activeUpgrades.map(describeShipUpgrade).join(', ')}
+                  </Text>
+                )}
+                {live.voyageOutcome && (
+                  <Group gap="xs">
+                    <Badge size="sm" color="ptbInfo" variant="light" tt="none">
+                      Voyage: {live.voyageOutcome}
+                    </Badge>
+                  </Group>
+                )}
+                {live.returnReason && (
+                  <Alert color="ptbWarning" variant="light" py={6}>
+                    <Text size="xs">Return reason: {live.returnReason}</Text>
+                  </Alert>
+                )}
+              </Stack>
+            )}
+
             {live?.currentEvent && (
               <>
                 <Divider my="xs" />
@@ -525,6 +564,11 @@ export function StarshipExpeditionPage() {
                     Votes: {(live.currentEvent.votes ?? []).length} / {live.crew.length}
                   </Badge>
                 </Group>
+                {data.liveEventRewardPreview && (
+                  <Alert color="ptbInfo" variant="light" py={6} mt="xs">
+                    <Text size="xs">{data.liveEventRewardPreview}</Text>
+                  </Alert>
+                )}
               </>
             )}
           </Paper>

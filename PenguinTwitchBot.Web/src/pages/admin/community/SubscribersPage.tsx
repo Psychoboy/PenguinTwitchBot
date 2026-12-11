@@ -255,7 +255,7 @@ function SubscribersContent() {
 
             {listQuery.isLoading ? (
               <Skeleton height={300} />
-            ) : listQuery.isError ? (
+            ) : listQuery.isError && !listQuery.data ? (
               <QueryErrorAlert title="Could not load subscribers" error={listQuery.error} onRetry={() => void listQuery.refetch()} />
             ) : !data || data.items.length === 0 ? (
               <Text size="sm" c="dimmed" ta="center" py="lg">

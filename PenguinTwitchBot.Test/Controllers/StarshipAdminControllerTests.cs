@@ -163,4 +163,33 @@ public class StarshipAdminControllerTests
         Assert.False(body.Valid);
         Assert.False(string.IsNullOrWhiteSpace(body.ValidationError));
     }
+
+    [Fact]
+    public void DescribeLiveEventRewards_UsesTheProfileBoundToTheActiveEvent()
+    {
+        var gold = Guid.NewGuid();
+        var bound = new StarshipRewardProfile
+        {
+            Id = "bound",
+            Enabled = true,
+            SuccessChancePercent = 70,
+            Tiers =
+            [
+                new StarshipRewardTier { Name = "Common", Weight = 3, Rewards = [new StarshipRewardEntry { PointTypeId = gold, PointTypeName = "Gold", Minimum = 5, Maximum = 10 }] },
+                new StarshipRewardTier { Name = "Rare", Weight = 1, Rewards = [new StarshipRewardEntry { PointTypeId = gold, PointTypeName = "Gold", Minimum = 50, Maximum = 80, ChancePercent = 50 }] },
+            ],
+            LossRules = [new StarshipLossRule { PointTypeId = gold, PointTypeName = "Gold", Percent = 25 }],
+        };
+        var snapshot = new StarshipExpeditionSnapshot
+        {
+            RewardProfiles = [new StarshipRewardProfile { Id = "other", Enabled = true, EventType = "Asteroids" }, bound],
+            EventRewardProfileIds = new(StringComparer.OrdinalIgnoreCase) { ["Asteroids"] = "bound" },
+            CurrentEvent = new StarshipExpeditionEventSnapshot { EventType = "Asteroids", Title = "Rocks" },
+        };
+
+        var preview = StarshipAdminStateBuilder.DescribeLiveEventRewards(snapshot);
+
+        Assert.Equal("Success 70% / failure 30%. Common 75%: 5-10 Gold (100%); Rare 25%: 50-80 Gold (50%). Unbanked loss: Gold: up to 25%, maximum Unlimited.", preview);
+        Assert.Null(StarshipAdminStateBuilder.DescribeLiveEventRewards(new StarshipExpeditionSnapshot()));
+    }
 }

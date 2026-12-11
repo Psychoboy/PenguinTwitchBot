@@ -176,7 +176,7 @@ export function ImageProcessingPage() {
 
           {statsQuery.isLoading ? (
             <Skeleton height={90} />
-          ) : statsQuery.isError ? (
+          ) : statsQuery.isError && !statsQuery.data ? (
             <Alert color="ptbError" icon={<AlertCircle size={15} />}>
               <Group justify="space-between">
                 <Text size="xs">

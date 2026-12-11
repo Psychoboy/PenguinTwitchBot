@@ -383,7 +383,7 @@ function KeywordsContent() {
 
                           {linkedActionsQuery.isLoading ? (
                             <Skeleton height={48} />
-                          ) : linkedActionsQuery.isError ? (
+                          ) : linkedActionsQuery.isError && !linkedActionsQuery.data ? (
                             <QueryErrorAlert title="Failed to load triggered actions" error={linkedActionsQuery.error} onRetry={() => void linkedActionsQuery.refetch()} />
                           ) : (linkedActionsQuery.data?.length ?? 0) === 0 ? (
                             <Alert color="ptbInfo" variant="light">

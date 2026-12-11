@@ -156,7 +156,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
 
         public DropGameSessionDto? GetCurrentSession() => _sessionManager.GetCurrentSessionDto("racing");
 
-        public Task<(int UsedEntries, int MaxEntries, bool CanEnter)> GetUserSessionEntryStatusAsync(string userId, string username)
+        public Task<(int UsedEntries, int MaxEntries, bool CanEnter, string? BlockedReason)> GetUserSessionEntryStatusAsync(string userId, string username)
         {
             var userKey = DropGameUserKey.Resolve(userId, username);
             var alreadyJoined = _sessionManager.GetUserDropCount(userKey) > 0;
@@ -171,7 +171,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                 }
             }
 
-            return Task.FromResult((alreadyJoined ? 1 : 0, 1, !alreadyJoined));
+            return Task.FromResult(DropGameEntryBlock.Describe((alreadyJoined ? 1 : 0, 1, !alreadyJoined)));
         }
 
         public Task<string?> GetViewerLiveContextAsync(string userId, string username)

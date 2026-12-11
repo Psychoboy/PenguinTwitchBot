@@ -30860,6 +30860,12 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          },
+          "entryBlockedReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -37234,6 +37240,12 @@
             "$ref": "#/components/schemas/StarshipMetadataDto"
           },
           "warning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "liveEventRewardPreview": {
             "type": [
               "null",
               "string"

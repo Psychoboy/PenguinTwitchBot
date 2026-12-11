@@ -87,7 +87,8 @@ public sealed class ThemePreferenceResolver(
             Path = "/",
             MaxAge = TimeSpan.FromDays(365),
             SameSite = SameSiteMode.Lax,
-            HttpOnly = false
+            HttpOnly = false,
+            Secure = response.HttpContext.Request.IsHttps
         });
     }
 

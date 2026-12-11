@@ -107,7 +107,7 @@ export function RemoveFromPlaylistsModal({
                 Checking saved playlists...
               </Text>
             </Group>
-          ) : playlistsQuery.isError ? (
+          ) : playlistsQuery.isError && !playlistsQuery.data ? (
             <QueryErrorAlert title="Could not load playlists" error={playlistsQuery.error} onRetry={() => void playlistsQuery.refetch()} />
           ) : playlists.length > 0 ? (
             <>

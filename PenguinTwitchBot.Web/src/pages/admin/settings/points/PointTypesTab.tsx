@@ -218,7 +218,7 @@ export function PointTypesTab() {
 
       {query.isLoading ? (
         <Stack gap="xs">{[0, 1, 2].map((i) => <Skeleton key={i} height={36} />)}</Stack>
-      ) : query.isError ? (
+      ) : query.isError && !query.data ? (
         <QueryErrorAlert title="Could not load point types" error={query.error} onRetry={() => void query.refetch()} />
       ) : pointTypes.length === 0 ? (
         <Text size="sm" c="dimmed" ta="center" py="lg">

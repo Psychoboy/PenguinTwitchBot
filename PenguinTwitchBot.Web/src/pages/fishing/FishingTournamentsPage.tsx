@@ -255,7 +255,7 @@ export function FishingTournamentsPage() {
 
             {query.isLoading ? (
               <Skeleton height={220} />
-            ) : query.isError ? (
+            ) : query.isError && !query.data ? (
               <QueryErrorAlert title="Could not load tournaments" error={query.error} onRetry={() => void query.refetch()} />
             ) : !query.data?.featureEnabled ? (
               <Alert color="ptbWarning">Fishing is currently disabled by the streamer.</Alert>

@@ -153,7 +153,7 @@ function BotAuthContent() {
 
         {query.isLoading ? (
           <Skeleton height={420} />
-        ) : query.isError || !status ? (
+        ) : !status ? (
           <QueryErrorAlert title="Could not load authentication status" error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <>

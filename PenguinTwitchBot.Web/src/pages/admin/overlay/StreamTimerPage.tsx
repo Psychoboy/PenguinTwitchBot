@@ -164,7 +164,7 @@ function StreamTimerContent() {
     );
   }
 
-  if (query.isError || !query.data) {
+  if (!query.data) {
     return (
       <Container size="md" py="md">
         <QueryErrorAlert title="Could not load stream timers" error={query.error} onRetry={() => void query.refetch()} />

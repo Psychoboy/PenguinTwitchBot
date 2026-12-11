@@ -107,7 +107,7 @@ export function BalloonAscentPage() {
       icon={<Cloud size={26} color="var(--ptb-primary)" />}
       featureEnabled={editor.data?.dropGamesEnabled ?? true}
       isLoading={editor.query.isLoading}
-      error={editor.query.isError ? (editor.query.error instanceof Error ? editor.query.error.message : 'Failed to load Balloon settings.') : null}
+      error={editor.query.isError && !editor.query.data ? (editor.query.error instanceof Error ? editor.query.error.message : 'Failed to load Balloon settings.') : null}
       onRetry={() => void editor.query.refetch()}
       overlayUrl={overlayUrl}
       onSave={editor.saveNow}

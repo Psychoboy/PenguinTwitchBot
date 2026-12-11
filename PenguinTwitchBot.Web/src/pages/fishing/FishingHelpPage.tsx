@@ -66,7 +66,7 @@ export function FishingHelpPage() {
             <Skeleton height={220} />
             <Skeleton height={220} />
           </Stack>
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <QueryErrorAlert title="Could not load fishing guide" error={query.error} onRetry={() => void query.refetch()} />
         ) : !resp?.featureEnabled || !help ? (
           <Alert color="ptbWarning">Fishing is currently disabled by the streamer.</Alert>

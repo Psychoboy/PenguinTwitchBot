@@ -334,7 +334,7 @@ export function MusicQueueWorkspace({
     );
   }
 
-  if (stateQuery.isError || !stateQuery.data) {
+  if (!stateQuery.data) {
     return (
       <QueryErrorAlert
         title="Could not load music state"

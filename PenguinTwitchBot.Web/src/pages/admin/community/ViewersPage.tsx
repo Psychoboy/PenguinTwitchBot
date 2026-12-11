@@ -124,7 +124,7 @@ function ViewerSearchCard() {
           </Text>
         ) : query.isLoading ? (
           <Skeleton height={200} />
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <QueryErrorAlert title="Could not search viewers" error={query.error} onRetry={() => void query.refetch()} />
         ) : query.data && query.data.items.length === 0 ? (
           <Text size="sm" c="dimmed" ta="center" py="lg">
@@ -261,7 +261,7 @@ function SharedIpCard() {
 
         {query.isLoading ? (
           <Skeleton height={200} />
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <QueryErrorAlert title="Could not load shared IP accounts" error={query.error} onRetry={() => void query.refetch()} />
         ) : filtered.length === 0 ? (
           <Text size="sm" c="dimmed" ta="center" py="lg">

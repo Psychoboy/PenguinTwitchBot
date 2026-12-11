@@ -113,7 +113,7 @@ function VoicesContent() {
 
         {stateQuery.isLoading ? (
           <Skeleton height={320} />
-        ) : stateQuery.isError || !state ? (
+        ) : !state ? (
           <QueryErrorAlert title="Could not load voices" error={stateQuery.error} onRetry={() => void stateQuery.refetch()} />
         ) : (
           <Tabs defaultValue="in-use" keepMounted={false}>
