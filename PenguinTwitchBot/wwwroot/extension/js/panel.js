@@ -1580,6 +1580,9 @@
 
             renderNavigationTabs();
             await loadActiveTabContent();
+        } catch (e) {
+            console.error('[TwitchExt] Failed to refresh extension data:', e);
+            showAlert('error', '⚠️ Failed to refresh: ' + (e.message || 'Unknown error'), 8000);
         } finally {
             isRefreshing = false;
             if (refreshQueued) {
