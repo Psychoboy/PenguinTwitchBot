@@ -2,8 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { fetchThemes, updateThemePreference } from '../api/client';
-import type { ThemeSummaryDto } from '../api/types';
+import { fetchThemes, updateThemePreference, type ThemeSummaryDto } from '../api/themeApi';
 import {
   applyThemeCssVariables,
   buildMantineTheme,

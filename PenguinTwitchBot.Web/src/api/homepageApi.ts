@@ -1,33 +1,14 @@
 import { apiFetch } from './client';
+import type { ApiSchema, ApiSchemaWith } from './generated';
 
 export type HomepageCounterType = 'generic' | 'death';
 export type SubscriberMetricMode = 'toggle' | 'total' | 'consecutive';
 
-export interface HomepageCounterItemDto {
-  counterType: HomepageCounterType;
-  counterName: string;
-  customLabel: string | null;
-}
+export type HomepageCounterItemDto = ApiSchemaWith<'HomepageCounterItemDto', { counterType: HomepageCounterType }>;
 
-export interface HomepageWidgetDto {
-  id: string;
-  type: string;
-  title: string | null;
-  songLimit: number | null;
-  months: number | null;
-  subscriberMetricMode: string | null;
-  counters: HomepageCounterItemDto[];
-}
+export type HomepageWidgetDto = ApiSchema<'HomepageWidgetDto'>;
 
-export interface HomepageWidgetDefinitionDto {
-  type: string;
-  displayName: string;
-  description: string;
-  supportsTitle: boolean;
-  supportsSongLimit: boolean;
-  supportsMonths: boolean;
-  streamerOnly: boolean;
-}
+export type HomepageWidgetDefinitionDto = ApiSchema<'HomepageWidgetDefinitionDto'>;
 
 export interface HomepageLayoutDto {
   widgets: HomepageWidgetDto[];
@@ -35,23 +16,14 @@ export interface HomepageLayoutDto {
   catalog: HomepageWidgetDefinitionDto[];
 }
 
-export interface HomepageCounterValueDto {
-  counterType: HomepageCounterType;
-  counterName: string;
-  label: string;
-  value: number;
-}
+export type HomepageCounterValueDto = ApiSchemaWith<'HomepageCounterValueDto', { counterType: HomepageCounterType }>;
 
 export interface HomepageCountersDto {
   items: HomepageCounterValueDto[];
   currentGame: string;
 }
 
-export interface HomepageScheduledStreamDto {
-  title: string;
-  start: string;
-  end: string;
-}
+export type HomepageScheduledStreamDto = ApiSchema<'HomepageScheduledStreamDto'>;
 
 export type CounterOperation = 'increment' | 'decrement' | 'reset';
 

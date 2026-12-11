@@ -1,15 +1,7 @@
 import { apiFetch } from './client';
+import type { ApiSchema, ApiSchemaWith } from './generated';
 
-export interface ObsConnectionDto {
-  id: string;
-  name: string;
-  url: string;
-  hasPassword: boolean;
-  enabled: boolean;
-  isConnected: boolean;
-  lastConnectedUtc: string | null;
-  lastError: string | null;
-}
+export type ObsConnectionDto = ApiSchema<'ObsConnectionDto'>;
 
 /** A null password on update keeps the stored one; an empty string clears it. */
 export interface SaveObsConnectionRequest {
@@ -52,55 +44,15 @@ export function testObsConnection(id: string): Promise<{ success: boolean }> {
   return apiFetch<{ success: boolean }>(`${OBS}/${encodeURIComponent(id)}/test`, { method: 'POST' });
 }
 
-export interface PersistedFollowerDto {
-  id: string;
-  username: string;
-  displayName: string;
-  followDateUtc: string | null;
-  viewerId: string | null;
-  lastSeenUtc: string | null;
-  isSub: boolean;
-  isVip: boolean;
-  isMod: boolean;
-  isBroadcaster: boolean;
-}
+export type PersistedFollowerDto = ApiSchema<'PersistedFollowerDto'>;
 
-export interface PersistedFollowersPageDto {
-  items: PersistedFollowerDto[];
-  totalCount: number;
-  persistedCount: number;
-  page: number;
-  pageSize: number;
-}
+export type PersistedFollowersPageDto = ApiSchema<'PersistedFollowersPageDto'>;
 
-export interface FollowerSyncResultDto {
-  totalTwitchFollowers: number;
-  addedCount: number;
-  updatedCount: number;
-  existingCount: number;
-  totalPersistedFollowers: number;
-  removedCount: number;
-  removedUnfollowed: boolean;
-  completedAtUtc: string;
-}
+export type FollowerSyncResultDto = ApiSchema<'FollowerSyncResultDto'>;
 
-export interface FollowerSyncStatusDto {
-  isRunning: boolean;
-  canCancel: boolean;
-  startedHere: boolean;
-  removesUnfollowed: boolean | null;
-  progress: { fetchedCount: number; totalExpected: number } | null;
-  lastResult: FollowerSyncResultDto | null;
-  lastError: string | null;
-}
+export type FollowerSyncStatusDto = ApiSchema<'FollowerSyncStatusDto'>;
 
-export interface FollowerScheduleDto {
-  enabled: boolean;
-  intervalDays: number;
-  removeUnfollowed: boolean;
-  lastScheduledRunUtc: string | null;
-  nextScheduledRunUtc: string | null;
-}
+export type FollowerScheduleDto = ApiSchema<'FollowerScheduleDto'>;
 
 export type FollowerSortKey = 'username' | 'followdate';
 
@@ -148,24 +100,9 @@ export function saveFollowerSchedule(request: { enabled: boolean; intervalDays: 
   return apiFetch<FollowerScheduleDto>(`${FOLLOWERS}/schedule`, { method: 'PUT', body: JSON.stringify(request) });
 }
 
-export interface WebSocketClientDto {
-  id: string;
-  displayName: string;
-  state: string;
-  sentMessages: number;
-  droppedMessages: number;
-  peakPendingMessages: number;
-  topics: string[];
-}
+export type WebSocketClientDto = ApiSchema<'WebSocketClientDto'>;
 
-export interface WebSocketStatusDto {
-  globalQueueDepth: number;
-  globalQueueCapacity: number;
-  perSocketQueueCapacity: number;
-  maxGlobalQueueCapacity: number;
-  maxPerSocketQueueCapacity: number;
-  connections: WebSocketClientDto[];
-}
+export type WebSocketStatusDto = ApiSchema<'WebSocketStatusDto'>;
 
 const WEBSOCKETS = '/api/v1/admin/websockets';
 
@@ -190,27 +127,9 @@ export function reconnectWebSocketClient(id: string): Promise<void> {
 
 export type ValidationSeverity = 'Error' | 'Warning' | 'Info';
 
-export interface ValidationStatusIssueDto {
-  key: string;
-  severity: ValidationSeverity;
-  entityType: string;
-  entityName: string;
-  message: string;
-  suggestion: string | null;
-  link: string | null;
-  relatedActionName: string | null;
-  ignored: boolean;
-}
+export type ValidationStatusIssueDto = ApiSchemaWith<'ValidationStatusIssueDto', { severity: ValidationSeverity }>;
 
-export interface ValidationStatusResultDto {
-  validationDateUtc: string;
-  errorCount: number;
-  warningCount: number;
-  infoCount: number;
-  ignoredCount: number;
-  stats: Record<string, number>;
-  issues: ValidationStatusIssueDto[];
-}
+export type ValidationStatusResultDto = ApiSchemaWith<'ValidationStatusResultDto', { issues: ValidationStatusIssueDto[] }>;
 
 const VALIDATION = '/api/v1/admin/validation';
 

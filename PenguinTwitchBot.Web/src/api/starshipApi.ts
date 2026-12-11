@@ -1,12 +1,10 @@
 import { apiFetch } from './client';
 import type { DropGameSoundConfigDto, DropGameSoundOverrideDto } from './gamesAdminApi';
+import type { ApiSchema } from './generated';
 
 export type StarshipEventStepType = 'Vote' | 'Automatic' | 'End';
 
-export interface StarshipOptionDto {
-  id: string;
-  name: string;
-}
+export type StarshipOptionDto = ApiSchema<'StarshipOptionDto'>;
 
 export interface StarshipShipEffectDto {
   hullDelta: number;
@@ -270,28 +268,7 @@ export interface StarshipEventShipContextDto {
   resourceSuccessModifierPercent: number;
 }
 
-export interface StarshipExpeditionEventSnapshotDto {
-  sequence: number;
-  eventType: string;
-  title: string;
-  description: string;
-  sector: string;
-  subject: string;
-  currentStepId?: string | null;
-  defaultChoiceId: string;
-  resolvedChoiceId?: string | null;
-  outcomeResult: string;
-  outcomeRarity?: string | null;
-  outcomeStory?: string | null;
-  successStory?: string | null;
-  failureStory?: string | null;
-  votes: Array<{ userId: string; choiceId: string }>;
-  choices: StarshipEventChoiceDto[];
-  choicePool?: StarshipEventChoiceDto[];
-  stepDefinitions?: StarshipEventStepDefinitionDto[];
-  path?: StarshipEventPathStepDto[];
-  shipContext?: StarshipEventShipContextDto | null;
-}
+export type StarshipExpeditionEventSnapshotDto = ApiSchema<'StarshipExpeditionEventSnapshot'>;
 
 export interface StarshipCrewMemberDto {
   userId: string;
@@ -315,90 +292,17 @@ export interface StarshipShipIdentityDto {
   variant?: string;
 }
 
-export interface StarshipExpeditionSnapshotDto {
-  expeditionId: string;
-  seed: number;
-  startedBy: string;
-  status: number;
-  ship?: StarshipShipIdentityDto | null;
-  currentLeg: number;
-  legCount: number;
-  voyageOutcome?: string | null;
-  returnReason?: string | null;
-  crew: StarshipCrewMemberDto[];
-  currentEvent?: StarshipExpeditionEventSnapshotDto | null;
-  completedEvents: StarshipExpeditionEventSnapshotDto[];
-  bankedPayouts: StarshipBankedPayoutDto[];
-  shipSystems?: StarshipLiveShipSystemsDto | null;
-}
+export type StarshipExpeditionSnapshotDto = ApiSchema<'StarshipExpeditionSnapshot'>;
 
-export interface StarshipMetadataDto {
-  builtInRoutes: string[];
-  builtInSectors: string[];
-  rewardEventTypes: string[];
-  subjectStyles: string[];
-  objectKinds: string[];
-  fontFamilies: string[];
-  overlayDisplayModes: Record<string, string>;
-  builtInEventTypes: string[];
-  structuralEventTypes: string[];
-  allOutcomes: string[];
-  defaultShipFailureEffects: Record<string, StarshipShipEffectDto | null>;
-  maximumLegCount: number;
-  maximumEventIntervalLimitMinutes: number;
-  maximumCustomRoutes: number;
-  maximumCustomSectors: number;
-  maximumChoices: number;
-  maximumTotalSteps: number;
-  maximumPathSteps: number;
-}
+export type StarshipMetadataDto = ApiSchema<'StarshipMetadataDto'>;
 
-export interface StarshipAdminStateDto {
-  dropGamesEnabled: boolean;
-  overlayKey: string;
-  settings: StarshipExpeditionSettingsDto;
-  defaultMessages: StarshipMessageSettingsDto;
-  liveSnapshot?: StarshipExpeditionSnapshotDto | null;
-  pointTypes: StarshipOptionDto[];
-  actions: StarshipOptionDto[];
-  metadata: StarshipMetadataDto;
-  warning?: string | null;
-}
+export type StarshipAdminStateDto = ApiSchema<'StarshipAdminStateDto'>;
 
-export interface StarshipEventPreviewChoiceDto {
-  stepId: string;
-  stepType: string;
-  label: string;
-  effect: string;
-  story: string;
-  nextStepId: string;
-  isDefault: boolean;
-}
+export type StarshipEventPreviewChoiceDto = ApiSchema<'StarshipEventPreviewChoiceDto'>;
 
-export interface StarshipEventPreviewResponse {
-  valid: boolean;
-  validationError?: string | null;
-  renderedTitle?: string | null;
-  renderedDescription?: string | null;
-  sampleSuccessStory?: string | null;
-  sampleFailureStory?: string | null;
-  reachablePaths: string[];
-  shipSummary?: string | null;
-  choices: StarshipEventPreviewChoiceDto[];
-}
+export type StarshipEventPreviewResponse = ApiSchema<'StarshipEventPreviewResponse'>;
 
-export interface StarshipBalanceTestSummaryDto {
-  runs: number;
-  stationVisits: number;
-  repairWindows: number;
-  failures: number;
-  randomEvents: number;
-  earlyReturns: number;
-  failureRatePercent: number;
-  averageHullLost: number;
-  averageEndingHull: number;
-  averageEndingSupplies: number;
-}
+export type StarshipBalanceTestSummaryDto = ApiSchema<'StarshipBalanceTestSummaryDto'>;
 
 export interface StarshipExpeditionHistoryRowDto {
   expeditionId: string;
@@ -420,10 +324,7 @@ export interface StarshipExpeditionHistoryRowDto {
   totalRewardsPaid: number;
 }
 
-export interface StarshipHistoryDetailDto {
-  row: StarshipExpeditionHistoryRowDto;
-  snapshot: StarshipExpeditionSnapshotDto;
-}
+export type StarshipHistoryDetailDto = ApiSchema<'StarshipHistoryDetailDto'>;
 
 export type StarshipSectionKey =
   | 'expedition'

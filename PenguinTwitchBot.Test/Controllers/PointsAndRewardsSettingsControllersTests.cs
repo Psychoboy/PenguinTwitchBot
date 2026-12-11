@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Models.Api.V1;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;

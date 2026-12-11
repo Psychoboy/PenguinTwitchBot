@@ -1,27 +1,10 @@
+using PenguinTwitchBot.Models.Api.V1;
 using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Helpers;
-using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
-
-public sealed record AnnouncementAdminDto(
-    Guid Id,
-    Guid Revision,
-    string Message,
-    string MessageHtml,
-    string Severity,
-    string? StartDate,
-    string? EndDate,
-    string Status);
-
-public sealed record SaveAnnouncementRequest(
-    string? Message,
-    string? Severity,
-    string? StartDate,
-    string? EndDate,
-    Guid? ExpectedRevision);
 
 [ApiController]
 [Route("api/v1/admin/announcements")]

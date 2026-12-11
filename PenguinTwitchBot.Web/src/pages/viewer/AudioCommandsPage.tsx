@@ -18,7 +18,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Pause, Play, Search, Volume2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { fetchAudioCommands } from '../../api/client';
+import { fetchAudioCommands } from '../../api/viewerApi';
 import { RankBadge } from '../../components/RankBadge';
 import { TablePaginationFooter } from '../../components/TablePaginationFooter';
 

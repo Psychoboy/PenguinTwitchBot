@@ -1,11 +1,9 @@
 import { apiFetch } from './client';
+import type { ApiSchema } from './generated';
 
 export const RANK_OPTIONS = ['Viewer', 'Regular', 'Follower', 'Subscriber', 'Vip', 'Moderator', 'Streamer'] as const;
 
-export interface CommandPointTypeDto {
-  id: string;
-  name: string;
-}
+export type CommandPointTypeDto = ApiSchema<'CommandPointTypeDto'>;
 
 export interface BaseCommandAdminFields {
   category: string;
@@ -35,11 +33,7 @@ export interface DefaultCommandAdminDto extends BaseCommandAdminFields {
   disabledByFeature: boolean;
 }
 
-export interface AliasAdminDto {
-  id: string;
-  aliasName: string;
-  commandName: string;
-}
+export type AliasAdminDto = ApiSchema<'AliasAdminDto'>;
 
 export interface ExternalCommandAdminDto extends BaseCommandAdminFields {
   id: string;
@@ -66,140 +60,29 @@ export interface AudioCommandAdminDto extends BaseCommandAdminFields {
   previewUrl?: string | null;
 }
 
-export interface AudioCommandsAdminStateDto {
-  commands: AudioCommandAdminDto[];
-  availableAudioFiles: string[];
-  pointTypes: CommandPointTypeDto[];
-  audioFilePreviewUrls?: Record<string, string>;
-}
+export type AudioCommandsAdminStateDto = ApiSchema<'AudioCommandsAdminStateDto'>;
 
-export interface AudioUploadResultDto {
-  baseName: string;
-  fileName: string;
-  previewUrl?: string | null;
-}
+export type AudioUploadResultDto = ApiSchema<'AudioUploadResultDto'>;
 
-export interface ActiveCooldownDto {
-  id: string;
-  commandName: string;
-  userName: string;
-  isGlobal: boolean;
-  expiresAtUtc: string;
-}
+export type ActiveCooldownDto = ApiSchema<'ActiveCooldownDto'>;
 
-export interface TimerGroupAdminDto {
-  id: string;
-  name: string;
-  active: boolean;
-  repeat: boolean;
-  onlineOnly: boolean;
-  intervalMinimumSeconds: number;
-  intervalMaximumSeconds: number;
-  minimumMessages: number;
-  shuffle: boolean;
-  lastRunUtc: string;
-  nextRunUtc: string;
-}
+export type TimerGroupAdminDto = ApiSchema<'TimerGroupAdminDto'>;
 
-export interface TimerGroupActionDto {
-  id: string;
-  name: string;
-  group?: string | null;
-  enabled: boolean;
-  subActionCount: number;
-}
+export type TimerGroupActionDto = ApiSchema<'TimerGroupActionDto'>;
 
-export interface CounterAdminDto {
-  id: string;
-  counterName: string;
-  displayName?: string | null;
-  amount: number;
-  initialValue: number;
-  step: number;
-  min?: number | null;
-  max?: number | null;
-  incrementRank?: string;
-  decrementRank?: string;
-  resetRank?: string;
-  setRank?: string;
-}
+export type CounterAdminDto = ApiSchema<'CounterAdminDto'>;
 
-export interface GlobalVariableDto {
-  id: string;
-  name: string;
-  value: string;
-}
+export type GlobalVariableDto = ApiSchema<'GlobalVariableDto'>;
 
-export interface QueueAdminDto {
-  id: string;
-  name: string;
-  isBlocking: boolean;
-  enabled: boolean;
-  maxConcurrentActions: number;
-  queuedCount: number;
-  runningCount: number;
-  completedCount: number;
-}
+export type QueueAdminDto = ApiSchema<'QueueAdminDto'>;
 
-export interface ActionHistoryLogDto {
-  id: string;
-  actionId?: string | null;
-  actionName: string;
-  queueName: string;
-  state: string;
-  errorMessage?: string | null;
-  enqueuedAtUtc: string;
-  startedAtUtc?: string | null;
-  completedAtUtc?: string | null;
-  durationMs?: number | null;
-  subActionCount?: number;
-  variablesBeforeCount?: number;
-  variablesAfterCount?: number;
-  parentActionLogId?: string | null;
-  childActionCount?: number;
-}
+export type ActionHistoryLogDto = ApiSchema<'ActionHistoryLogDto'>;
 
-export interface SubActionExecutionLogDto {
-  subActionType: string;
-  description?: string | null;
-  startedAtUtc: string;
-  completedAtUtc?: string | null;
-  isSuccess: boolean;
-  errorMessage?: string | null;
-  messages: string[];
-  depth: number;
-  childActionLogId?: string | null;
-  durationMs?: number | null;
-  childActionName?: string | null;
-  childActionState?: string | null;
-}
+export type SubActionExecutionLogDto = ApiSchema<'SubActionExecutionLogDto'>;
 
-export interface ActionHistoryDetailDto {
-  id: string;
-  actionId?: string | null;
-  actionName: string;
-  queueName: string;
-  state: string;
-  errorMessage?: string | null;
-  enqueuedAtUtc: string;
-  startedAtUtc?: string | null;
-  completedAtUtc?: string | null;
-  waitTimeMs?: number | null;
-  executionTimeMs?: number | null;
-  totalTimeMs?: number | null;
-  parentActionLogId?: string | null;
-  parentActionName?: string | null;
-  childActionLogIds: string[];
-  variablesBefore: Record<string, string>;
-  variablesAfter?: Record<string, string> | null;
-  subActionLogs: SubActionExecutionLogDto[];
-}
+export type ActionHistoryDetailDto = ApiSchema<'ActionHistoryDetailDto'>;
 
-export interface ActionHistoryResponseDto {
-  totalCount: number;
-  maxLogs: number;
-  items: ActionHistoryLogDto[];
-}
+export type ActionHistoryResponseDto = ApiSchema<'ActionHistoryResponseDto'>;
 
 // Commands Admin
 export const fetchCommandPointTypes = (signal?: AbortSignal) =>
@@ -244,13 +127,7 @@ export const createActionCommand = (payload: Omit<ActionCommandAdminDto, 'id'>) 
 export const updateActionCommand = (id: string, payload: Omit<ActionCommandAdminDto, 'id'>) =>
   apiFetch<void>(`/api/v1/admin/commands/action-commands/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) });
 
-export interface LinkedCommandActionDto {
-  id: string;
-  name: string;
-  group?: string | null;
-  enabled: boolean;
-  subActionCount: number;
-}
+export type LinkedCommandActionDto = ApiSchema<'LinkedCommandActionDto'>;
 
 export const fetchActionCommandLinkedActions = (id: string, signal?: AbortSignal) =>
   apiFetch<LinkedCommandActionDto[]>(`/api/v1/admin/commands/action-commands/${encodeURIComponent(id)}/actions`, { signal });

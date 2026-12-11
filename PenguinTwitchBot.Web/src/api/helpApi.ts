@@ -1,37 +1,15 @@
 import { apiFetch } from './client';
+import type { ApiSchema } from './generated';
 
-export interface HelpTabDto {
-  title: string;
-  icon: string;
-  html: string;
-}
+export type HelpTabDto = ApiSchema<'HelpTabDto'>;
 
-export interface HelpTopicDto {
-  id: string;
-  title: string;
-  icon: string;
-  tabs: HelpTabDto[];
-}
+export type HelpTopicDto = ApiSchema<'HelpTopicDto'>;
 
-export interface MarkdownGuideExampleDto {
-  title: string;
-  description: string | null;
-  markdown: string;
-  html: string;
-}
+export type MarkdownGuideExampleDto = ApiSchema<'MarkdownGuideExampleDto'>;
 
-export interface MarkdownGuideSectionDto {
-  title: string;
-  icon: string;
-  intro: string;
-  examples: MarkdownGuideExampleDto[];
-}
+export type MarkdownGuideSectionDto = ApiSchema<'MarkdownGuideSectionDto'>;
 
-export interface MarkdownGuideDto {
-  title: string;
-  icon: string;
-  sections: MarkdownGuideSectionDto[];
-}
+export type MarkdownGuideDto = ApiSchema<'MarkdownGuideDto'>;
 
 export const helpTopicKey = (topic: string) => ['help-topic', topic];
 export const MARKDOWN_GUIDE_KEY = ['help-markdown-guide'];

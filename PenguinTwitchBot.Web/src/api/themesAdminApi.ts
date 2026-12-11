@@ -1,5 +1,5 @@
 import { ApiError, apiFetch } from './client';
-import type { ThemeSummaryDto } from './types';
+import type { ApiSchema } from './generated';
 
 export const PALETTE_KEYS = [
   'primary',
@@ -45,17 +45,7 @@ export type PaletteKey = (typeof PALETTE_KEYS)[number];
 
 export type RawThemePalette = Partial<Record<PaletteKey, string | null>>;
 
-export interface AdminThemeDto {
-  id: string;
-  name: string;
-  description: string;
-  isDefault: boolean;
-  isBuiltIn: boolean;
-  isEnabled: boolean;
-  canDelete: boolean;
-  lightPalette: RawThemePalette;
-  darkPalette: RawThemePalette;
-}
+export type AdminThemeDto = ApiSchema<'AdminThemeDto'>;
 
 export interface SaveThemeRequest {
   name: string;
@@ -66,11 +56,7 @@ export interface SaveThemeRequest {
   darkPalette: RawThemePalette;
 }
 
-export interface ThemePreviewDto {
-  theme: ThemeSummaryDto;
-  darkLowContrast: boolean;
-  lightLowContrast: boolean;
-}
+export type ThemePreviewDto = ApiSchema<'ThemePreviewDto'>;
 
 export const THEME_TEXT_LIMITS = { name: 100, description: 500 } as const;
 export const THEME_IMPORT_MAX_BYTES = 5 * 1024 * 1024;

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchAppBootstrap } from '../api/client';
+import { fetchAppBootstrap } from '../api/appApi';
 
 export const APP_BOOTSTRAP_STALE_TIME_MS = 5 * 60 * 1000;
 

@@ -62,8 +62,10 @@ import {
   setMusicPlaylistSelection,
   stealCurrentSong,
   stealSongById,
-} from '../../../api/client';
-import type { MusicManagerStateDto, MusicPlaylistSummaryDto, SongItemDto } from '../../../api/types';
+  type MusicManagerStateDto,
+  type MusicPlaylistSummaryDto,
+  type SongItemDto,
+} from '../../../api/musicApi';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
 import { useYtHub } from '../../../realtime/useYtHub';
 import { RemoveFromPlaylistsModal } from './RemoveFromPlaylistsModal';
@@ -167,7 +169,7 @@ export function MusicQueueWorkspace({
   });
 
   const banMutation = useMutation({
-    mutationFn: ({ song, removeFromQueue }: { song: SongItemDto; removeFromQueue: boolean }) =>
+    mutationFn: ({ song, removeFromQueue }: { song: Pick<SongItemDto, 'songId' | 'title'>; removeFromQueue: boolean }) =>
       banSong(song.songId, song.title, 'Banned from music UI', removeFromQueue),
     onSuccess: (banned) => {
       notifications.show({

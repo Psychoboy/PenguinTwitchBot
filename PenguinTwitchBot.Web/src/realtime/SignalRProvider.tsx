@@ -1,9 +1,17 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
-import { fetchAppBootstrap } from '../api/client';
-import type { AppBootstrapDto } from '../api/types';
+import { fetchAppBootstrap, type AppBootstrapDto } from '../api/appApi';
 import { APP_BOOTSTRAP_STALE_TIME_MS } from '../hooks/useAppBootstrap';
 import { createInfiniteReconnectPolicy, INITIAL_RETRY_DELAYS_MS } from './reconnectPolicy';
 

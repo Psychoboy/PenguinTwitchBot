@@ -1,4 +1,5 @@
 import { apiFetch } from './client';
+import type { ApiSchema } from './generated';
 
 export interface UfoClawEntryDto {
   id: string;
@@ -39,31 +40,11 @@ export interface UfoClawSettingsDto {
   revealSoundUrl?: string | null;
 }
 
-export interface UfoClawCompletedGrabDto {
-  winnerLabel: string;
-  prizeSetName: string;
-  mode: string;
-}
+export type UfoClawCompletedGrabDto = ApiSchema<'UfoClawCompletedGrabDto'>;
 
-export interface UfoClawViewerRowDto {
-  id: string;
-  label: string;
-  alreadySelected: boolean;
-}
+export type UfoClawViewerRowDto = ApiSchema<'UfoClawViewerRowDto'>;
 
-export interface UfoClawStateDto {
-  dropGamesEnabled: boolean;
-  overlayKey: string;
-  busy: boolean;
-  eligibleCount: number;
-  mode: string;
-  prizeSetId: string;
-  visible: boolean;
-  entriesOpen: boolean;
-  settings: UfoClawSettingsDto;
-  viewers: UfoClawViewerRowDto[];
-  completedGrab?: UfoClawCompletedGrabDto | null;
-}
+export type UfoClawStateDto = ApiSchema<'UfoClawStateDto'>;
 
 export interface UfoClawControlRequest {
   operation: 'show' | 'hide' | 'grab' | 'open' | 'close' | 'reset';

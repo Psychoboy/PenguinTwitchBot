@@ -1,156 +1,25 @@
 import { apiFetch } from './client';
+import type { ApiSchema } from './generated';
 
-export interface BalanceSettingsSnapshotDto {
-  lineSnapChance: number;
-  rodSnapChance: number;
-  reelJamChance: number;
-  tackleBoxLostChance: number;
-  netBreakChance: number;
-  repairCostMultiplier: number;
-  boostMode: boolean;
-  boostModeRarityMultiplier: number;
-  combinedAccidentRatePercent: number;
-  theoreticalSuccessRatePercent: number;
-}
+export type BalanceSettingsSnapshotDto = ApiSchema<'BalanceSettingsSnapshot'>;
 
-export interface TierProjectedEconomicsDto {
-  tierName: string;
-  totalLoadoutCost: number;
-  successRatePercent: number;
-  grossGoldPerCatch: number;
-  grossGoldPerAttempt: number;
-  durabilityUpkeepPerAttempt: number;
-  accidentSinkPerAttempt: number;
-  consumableSinkPerAttempt: number;
-  netGoldPerAttempt: number;
-  profitMarginPercent: number;
-  equippedItems: string[];
-  rarityBoostPercent: number;
-  starBoostPercent: number;
-  weightBoostPercent: number;
-  expectedRarePlusPercent: number;
-  expectedThreeStarPercent: number;
-  expectedTwoStarPercent: number;
-  expectedOneStarPercent: number;
-  expectedAverageWeight: number;
-  expectedRarityPercentages: Record<string, number>;
-}
+export type TierProjectedEconomicsDto = ApiSchema<'TierProjectedEconomics'>;
 
-export interface ProjectedEconomyModelDto {
-  baselineGrossGoldPerCatch: number;
-  baselineGrossGoldPerAttempt: number;
-  baselineSuccessRatePercent: number;
-  tierEconomics: TierProjectedEconomicsDto[];
-}
+export type ProjectedEconomyModelDto = ApiSchema<'ProjectedEconomyModel'>;
 
-export interface RealEconomyTelemetryDto {
-  totalCatches: number;
-  totalAttemptsRecorded: number;
-  uniqueFishers: number;
-  attemptDataSource: string;
-  durabilityDataSource: string;
-  averageGoldPerCatch: number;
-  medianGoldPerCatch: number;
-  averageAccidentLossPerAttempt: number;
-  averageDurabilityUpkeepPerAttempt: number;
-  netGoldPerAttempt: number;
-  observedSuccessRatePercent: number;
-  totalAccidentsRecorded: number;
-  rodSnapsRecorded: number;
-  lineSnapsRecorded: number;
-  reelJamsRecorded: number;
-  tackleBoxLossesRecorded: number;
-  netBreaksRecorded: number;
-  totalGoldLostToAccidents: number;
-  totalRepairsRecorded: number;
-  totalGoldSpentOnRepairs: number;
-  averageRepairCostPerRepair: number;
-  repairsBySlot: Record<string, number>;
-  repairGoldBySlot: Record<string, number>;
-  casualAttemptsPerSession: number;
-  activeAttemptsPerSession: number;
-  hardcoreAttemptsPerSession: number;
-  streamsPerWeek: number;
-  heaviestFishName?: string | null;
-  heaviestFishWeight: number;
-  heaviestFishStars: number;
-  heaviestFishCatcher?: string | null;
-  heaviestFishRarity?: string | null;
-  observedThreeStarPercent: number;
-  observedTwoStarPercent: number;
-  observedOneStarPercent: number;
-  observedStarCounts: Record<string, number>;
-  observedRarePlusPercent: number;
-  observedAverageWeight: number;
-  observedRarityPercentages: Record<string, number>;
-  observedRarityCounts: Record<string, number>;
-}
+export type RealEconomyTelemetryDto = ApiSchema<'RealEconomyTelemetry'>;
 
-export interface EconomyVarianceSummaryDto {
-  successRateVariancePercent: number;
-  grossGoldCatchVariancePercent: number;
-  accidentRateVariancePercent: number;
-  netGoldAttemptVariancePercent: number;
-}
+export type EconomyVarianceSummaryDto = ApiSchema<'EconomyVarianceSummary'>;
 
-export interface ItemEconomyAnalysisDto {
-  itemName: string;
-  equipmentSlot: string;
-  cost: number;
-  trophyRole?: string | null;
-  boostSummary?: string | null;
-  maxDurability?: number | null;
-  durabilityLossPerUse?: number | null;
-  disableBreaking: boolean;
-  isConsumable: boolean;
-  maxUses?: number | null;
-  isUnbreakable: boolean;
-  totalOperatingCostPerAttempt: number;
-  durabilityUpkeepPerAttempt: number;
-  accidentRiskPerAttempt: number;
-  expectedGrossGoldBoostPerAttempt: number;
-  hasEffectPreview: boolean;
-  effectMetric?: string | null;
-  effectRelativeChangePercent: number;
-  netValuePerAttempt: number;
-  paybackAttempts?: number | null;
-  economicRating: string;
-  percentageWhoCanAfford: number;
-  sessionsToAffordActive: number;
-}
+export type ItemEconomyAnalysisDto = ApiSchema<'ItemEconomyAnalysis'>;
 
-export interface LoadoutProgressionTierDto {
-  tierName: string;
-  projectedAttempts: number;
-  projectedNetGold: number;
-  maxGearProgressPercent: number;
-}
+export type LoadoutProgressionTierDto = ApiSchema<'LoadoutProgressionTier'>;
 
-export interface LoadoutProgressionMilestoneDto {
-  label: string;
-  tiers: LoadoutProgressionTierDto[];
-}
+export type LoadoutProgressionMilestoneDto = ApiSchema<'LoadoutProgressionMilestone'>;
 
-export interface BalanceHealthDiagnosticDto {
-  severity: number; // 0=Info, 1=Warning, 2=Error, 3=Success
-  title: string;
-  message: string;
-  remediationAdvice?: string | null;
-}
+export type BalanceHealthDiagnosticDto = ApiSchema<'BalanceHealthDiagnostic'>;
 
-export interface FishingBalanceReportDto {
-  startDate?: string | null;
-  endDate?: string | null;
-  generatedAt: string;
-  topGearTotalCost: number;
-  settingsSnapshot: BalanceSettingsSnapshotDto;
-  projectedEconomy: ProjectedEconomyModelDto;
-  realEconomy: RealEconomyTelemetryDto;
-  variance: EconomyVarianceSummaryDto;
-  itemAnalysis: ItemEconomyAnalysisDto[];
-  progressionMilestones: LoadoutProgressionMilestoneDto[];
-  diagnostics: BalanceHealthDiagnosticDto[];
-}
+export type FishingBalanceReportDto = ApiSchema<'FishingBalanceReport'>;
 
 export interface BalanceSimulationScenarioDto {
   lineSnapChance: number;
@@ -164,70 +33,19 @@ export interface BalanceSimulationScenarioDto {
   selectedLoadoutTier: string;
 }
 
-export interface BalanceSimulationResultDto {
-  successRatePercent: number;
-  combinedAccidentRatePercent: number;
-  grossGoldPerCatch: number;
-  grossGoldPerAttempt: number;
-  durabilityUpkeepPerAttempt: number;
-  accidentSinkPerAttempt: number;
-  consumableSinkPerAttempt: number;
-  netGoldPerAttempt: number;
-  netGoldPerSession: number;
-  netGoldPerWeek: number;
-  profitMarginPercent: number;
-  totalLoadoutCost: number;
-  sessionsToAffordTopGear: number;
-  weeksToAffordTopGear: number;
-  financialStatus: string;
-  equippedItemNames: string[];
-  rarityBoostPercent: number;
-  starBoostPercent: number;
-  weightBoostPercent: number;
-  expectedRarePlusPercent: number;
-  expectedThreeStarPercent: number;
-  expectedAverageWeight: number;
-}
+export type BalanceSimulationResultDto = ApiSchema<'BalanceSimulationResult'>;
 
-export interface PricingPreviewItemDto {
-  itemName: string;
-  slot: string;
-  currentPrice: number;
-  recommendedPrice: number;
-  delta: number;
-}
+export type PricingPreviewItemDto = ApiSchema<'PricingPreviewItemDto'>;
 
-export interface PricingPreviewResponseDto {
-  targetWeeksForEndgame: number;
-  recommendedPrices: Record<string, number>;
-  items: PricingPreviewItemDto[];
-}
+export type PricingPreviewResponseDto = ApiSchema<'PricingPreviewResponseDto'>;
 
-export interface FishingImageStatsDto {
-  directoryPath: string;
-  totalFiles: number;
-  originalImageCount: number;
-}
+export type FishingImageStatsDto = ApiSchema<'FishingImageStatsDto'>;
 
-export interface ProcessedImageSummaryDto {
-  fileName: string;
-  originalWidth: number;
-  originalHeight: number;
-  createdVariants: string[];
-}
+export type ProcessedImageSummaryDto = ApiSchema<'ProcessedImageSummaryDto'>;
 
-export interface FailedImageDto {
-  fileName: string;
-  error: string;
-}
+export type FailedImageDto = ApiSchema<'FailedImageDto'>;
 
-export interface BatchImageProcessResponseDto {
-  processedCount: number;
-  failedCount: number;
-  processedImages: ProcessedImageSummaryDto[];
-  failedImages: FailedImageDto[];
-  stats: FishingImageStatsDto;
-}
+export type BatchImageProcessResponseDto = ApiSchema<'BatchImageProcessResponseDto'>;
 
 export const fetchFishingBalanceReport = (payload: {
   startDate?: string | null;

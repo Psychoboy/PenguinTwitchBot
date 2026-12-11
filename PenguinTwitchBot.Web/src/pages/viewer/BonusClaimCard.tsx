@@ -3,8 +3,7 @@ import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, LogIn, PowerOff, Sparkles } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
-import { claimGiveawayBonus } from '../../api/client';
-import type { GiveawayBonusDto } from '../../api/types';
+import { claimGiveawayBonus, type GiveawayBonusDto } from '../../api/viewerApi';
 import { useAppBootstrap } from '../../hooks/useAppBootstrap';
 import { useSignalR } from '../../realtime/SignalRProvider';
 

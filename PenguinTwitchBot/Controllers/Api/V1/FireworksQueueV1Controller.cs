@@ -1,32 +1,12 @@
+using PenguinTwitchBot.Models.Api.V1;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Notifications;
 using PenguinTwitchBot.Bot.Overlay;
 using PenguinTwitchBot.Bot.WebSocketEvents;
-using PenguinTwitchBot.Database.Repository;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
-
-public sealed record FireworksQueueJobDto(string JobId, int PendingBursts);
-
-public sealed record FireworksQueueRowDto(
-    Guid WidgetId,
-    string LayoutName,
-    bool IsEnabled,
-    bool IsConnected,
-    int PendingBursts,
-    int MaxQueuedBursts,
-    int MinLaunchGapMs,
-    int RejectedBurstCount,
-    IReadOnlyList<FireworksQueueJobDto> Jobs);
-
-public sealed record FireworksQueueStateDto(
-    int GlobalMaxQueuedBursts,
-    string StandaloneUrl,
-    IReadOnlyList<FireworksQueueRowDto> Queues);
-
-public sealed record UpdateFireworksGlobalCapRequest(int GlobalMaxQueuedBursts);
 
 [ApiController]
 [Route("api/v1/overlay/fireworks-queue")]

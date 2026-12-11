@@ -3,7 +3,7 @@ import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
-import { fetchPlaylistsForSong, removePlaylistSong } from '../../../api/client';
+import { fetchPlaylistsForSong, removePlaylistSong } from '../../../api/musicApi';
 
 interface RemoveFromPlaylistsModalProps {
   song: { songId: string; title: string } | null;

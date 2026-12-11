@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { castFishingLine, fetchFishingStatus, repairAllFishingEquipped } from '../../api/client';
+import { fetchFishingStatus, repairAllFishingEquipped } from '../../api/fishingApi';
+import { castFishingLine } from '../../api/liveGamesApi';
 import { useAppBootstrap } from '../../hooks/useAppBootstrap';
 
 interface FishingNavBarProps {

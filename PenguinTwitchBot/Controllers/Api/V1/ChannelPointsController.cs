@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Models.Api.V1;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -5,40 +6,6 @@ using PenguinTwitchBot.Bot.Commands.ChannelPoints;
 using PenguinTwitchBot.TwitchApi.Models.ChannelPoints;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
-
-public sealed record ChannelPointRewardDto(
-    string Id,
-    string Title,
-    int Cost,
-    string? Prompt,
-    bool IsEnabled,
-    bool IsPaused,
-    bool IsUserInputRequired,
-    string? BackgroundColor,
-    bool ShouldRedemptionsSkipQueue,
-    bool IsMaxPerStreamEnabled,
-    int? MaxPerStream,
-    bool IsMaxPerUserPerStreamEnabled,
-    int? MaxPerUserPerStream,
-    bool IsGlobalCooldownEnabled,
-    int? GlobalCooldownSeconds,
-    bool IsOwned);
-
-public sealed record SaveChannelPointRewardRequest(
-    string Title,
-    int Cost,
-    string? Prompt,
-    bool IsEnabled,
-    bool IsPaused,
-    bool IsUserInputRequired,
-    bool ShouldRedemptionsSkipQueue,
-    bool IsMaxPerStreamEnabled,
-    int? MaxPerStream,
-    bool IsMaxPerUserPerStreamEnabled,
-    int? MaxPerUserPerStream,
-    bool IsGlobalCooldownEnabled,
-    int? GlobalCooldownSeconds,
-    string? BackgroundColor);
 
 [ApiController]
 [Route("api/v1/channel-points")]

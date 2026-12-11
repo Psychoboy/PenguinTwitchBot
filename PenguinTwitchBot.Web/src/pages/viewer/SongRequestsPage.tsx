@@ -34,13 +34,14 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { fetchAppBootstrap } from '../../api/appApi';
 import {
   addSongToCooldown,
-  fetchAppBootstrap,
   fetchSongRequestsState,
   fetchTopRequestedSongs,
-} from '../../api/client';
-import type { SongItemDto, SongRequestsStateDto } from '../../api/types';
+  type SongItemDto,
+  type SongRequestsStateDto,
+} from '../../api/musicApi';
 import { createInfiniteReconnectPolicy, INITIAL_RETRY_DELAYS_MS } from '../../realtime/reconnectPolicy';
 
 const MONTHS_OPTIONS = [

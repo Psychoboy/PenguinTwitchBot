@@ -39,7 +39,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { fetchFishingFishTopCatches, fetchFishingLeaderboard } from '../../api/client';
+import { fetchFishingFishTopCatches, fetchFishingLeaderboard } from '../../api/fishingApi';
 import { useAppBootstrap } from '../../hooks/useAppBootstrap';
 import { FishingNavBar } from './FishingNavBar';
 import { formatLocalDateTime, getRarityColor } from './fishingHelpers';

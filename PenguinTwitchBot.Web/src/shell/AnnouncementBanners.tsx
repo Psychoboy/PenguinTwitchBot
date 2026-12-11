@@ -2,7 +2,7 @@ import { Alert, Stack } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import { useState } from 'react';
-import { dismissAnnouncement, fetchAnnouncements } from '../api/client';
+import { dismissAnnouncement, fetchAnnouncements } from '../api/appApi';
 import { MarkdownContent } from '../components/MarkdownContent';
 
 function storageKey(scope: string, revision: string): string {

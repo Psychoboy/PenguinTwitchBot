@@ -1,37 +1,10 @@
+using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Commands.Misc;
 using PenguinTwitchBot.Bot.TwitchServices;
-using PenguinTwitchBot.Database.Bot.Core;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
-
-public sealed record AutoShoutoutDto(
-    Guid Id,
-    string Name,
-    string? CustomMessage,
-    bool AutoPlayClip,
-    bool UseAi,
-    string AdditionalPrompt,
-    DateTime? LastShoutoutUtc);
-
-public sealed record SaveAutoShoutoutRequest(
-    string Name,
-    string? CustomMessage,
-    bool AutoPlayClip,
-    bool UseAi,
-    string? AdditionalPrompt);
-
-public sealed record StreamTeamMemberDto(
-    string UserId,
-    string Login,
-    string DisplayName,
-    IReadOnlyList<string> TeamNames,
-    bool IsConfigured);
-
-public sealed record BulkAddAutoShoutoutsRequest(IReadOnlyList<string>? Names, bool AutoPlayClip, bool UseAi);
-
-public sealed record BulkAddAutoShoutoutsResponse(IReadOnlyList<string> Added, IReadOnlyList<string> Skipped);
 
 [ApiController]
 [Route("api/v1/auto-shoutouts")]

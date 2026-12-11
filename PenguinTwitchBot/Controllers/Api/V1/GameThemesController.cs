@@ -1,18 +1,11 @@
+using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Features;
-using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
-
-public sealed record GameThemesResponseDto(
-    bool DropGamesEnabled,
-    List<DropGameTheme> Themes,
-    Dictionary<string, string> SoundFallbacks);
-
-public sealed record SaveGameThemesRequest(List<DropGameTheme> Themes);
 
 [ApiController]
 [Route("api/v1/admin/games/themes")]

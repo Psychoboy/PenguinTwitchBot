@@ -80,7 +80,7 @@ public class FishingControllerTests
     {
         var inventory = Substitute.For<IFishingInventoryService>();
         var itemId = Guid.NewGuid();
-        var controller = CreateController(inventory: inventory, authenticatedUserId: "viewer-42");
+        var controller = CreateShopController(inventory: inventory, authenticatedUserId: "viewer-42");
 
         var result = await controller.PurchaseItem(itemId, new PurchaseFishingItemRequest(Quantity: 2, EquipImmediately: true));
 
@@ -93,7 +93,7 @@ public class FishingControllerTests
     [Fact]
     public async Task SaveLoadout_ReturnsBadRequestWhenNameBlank()
     {
-        var controller = CreateController(authenticatedUserId: "viewer-42");
+        var controller = CreateInventoryController(authenticatedUserId: "viewer-42");
 
         var result = await controller.SaveLoadout(new SaveFishingLoadoutRequest("   "));
 
@@ -121,7 +121,7 @@ public class FishingControllerTests
             new UserFishingBoost { Id = Guid.NewGuid(), UserId = "viewer-42", ShopItemId = adminItem.Id, ShopItem = adminItem }
         ]);
 
-        var controller = CreateController(fishing: fishing, shop: shop, inventory: inventory, authenticatedUserId: "viewer-42");
+        var controller = CreateShopController(fishing: fishing, shop: shop, inventory: inventory, authenticatedUserId: "viewer-42");
 
         var result = await controller.GetShop();
 
@@ -137,30 +137,51 @@ public class FishingControllerTests
         bool fishingEnabled = true,
         IFishingService? fishing = null,
         IFishingLeaderboardService? leaderboard = null,
-        IFishingShopService? shop = null,
         IFishingInventoryService? inventory = null,
-        IFishingAnalyticsService? analytics = null,
         IFishingHelpDataService? help = null,
         IFishingFrenzyService? frenzy = null,
         IViewerGameActionService? viewerGames = null,
         ICommandHandler? commandHandler = null,
-        string? authenticatedUserId = null)
-    {
-        var features = Substitute.For<IFeatureRuntimeCoordinator>();
-        features.IsEnabled(FeatureKeys.Fishing).Returns(fishingEnabled);
-
-        var controller = new FishingController(
+        string? authenticatedUserId = null) =>
+        WithUser(new FishingController(
             fishing ?? Substitute.For<IFishingService>(),
             leaderboard ?? Substitute.For<IFishingLeaderboardService>(),
-            shop ?? Substitute.For<IFishingShopService>(),
             inventory ?? Substitute.For<IFishingInventoryService>(),
-            analytics ?? Substitute.For<IFishingAnalyticsService>(),
             help ?? Substitute.For<IFishingHelpDataService>(),
             frenzy ?? Substitute.For<IFishingFrenzyService>(),
             viewerGames ?? Substitute.For<IViewerGameActionService>(),
-            features,
-            commandHandler ?? Substitute.For<ICommandHandler>());
+            Features(fishingEnabled),
+            commandHandler ?? Substitute.For<ICommandHandler>()), authenticatedUserId);
 
+    private static FishingShopController CreateShopController(
+        IFishingService? fishing = null,
+        IFishingShopService? shop = null,
+        IFishingInventoryService? inventory = null,
+        string? authenticatedUserId = null) =>
+        WithUser(new FishingShopController(
+            fishing ?? Substitute.For<IFishingService>(),
+            shop ?? Substitute.For<IFishingShopService>(),
+            inventory ?? Substitute.For<IFishingInventoryService>(),
+            Substitute.For<IFishingAnalyticsService>(),
+            Features(true)), authenticatedUserId);
+
+    private static FishingInventoryController CreateInventoryController(string? authenticatedUserId = null) =>
+        WithUser(new FishingInventoryController(
+            Substitute.For<IFishingService>(),
+            Substitute.For<IFishingShopService>(),
+            Substitute.For<IFishingInventoryService>(),
+            Substitute.For<IFishingAnalyticsService>(),
+            Features(true)), authenticatedUserId);
+
+    private static IFeatureRuntimeCoordinator Features(bool fishingEnabled)
+    {
+        var features = Substitute.For<IFeatureRuntimeCoordinator>();
+        features.IsEnabled(FeatureKeys.Fishing).Returns(fishingEnabled);
+        return features;
+    }
+
+    private static T WithUser<T>(T controller, string? authenticatedUserId) where T : ControllerBase
+    {
         var httpContext = new DefaultHttpContext();
         if (!string.IsNullOrWhiteSpace(authenticatedUserId))
         {

@@ -1,6 +1,6 @@
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { useEffect, useRef } from 'react';
-import type { SongItemDto } from '../api/types';
+import type { SongItemDto } from '../api/musicApi';
 import { createInfiniteReconnectPolicy, INITIAL_RETRY_DELAYS_MS } from './reconnectPolicy';
 
 export interface YtHubHandlers {

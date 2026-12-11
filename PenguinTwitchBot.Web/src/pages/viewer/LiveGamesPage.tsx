@@ -40,7 +40,7 @@ import {
   joinStarship,
   syncLiveGameEmotes,
   voteStarship,
-} from '../../api/client';
+} from '../../api/liveGamesApi';
 import { useAppBootstrap } from '../../hooks/useAppBootstrap';
 
 const EMOTE_STORAGE_KEY = 'ptb_live_game_emotes';

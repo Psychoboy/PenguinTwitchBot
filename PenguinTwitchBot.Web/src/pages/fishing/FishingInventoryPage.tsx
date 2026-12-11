@@ -57,8 +57,8 @@ import {
   saveFishingLoadout,
   sellFishingItem,
   unequipFishingItem,
-} from '../../api/client';
-import type { FishingOwnedItemDto } from '../../api/types';
+  type FishingOwnedItemDto,
+} from '../../api/fishingApi';
 import { useAppBootstrap } from '../../hooks/useAppBootstrap';
 import { FishingNavBar } from './FishingNavBar';
 import { ItemPreviewModal } from './ItemPreviewModal';

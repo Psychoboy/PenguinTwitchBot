@@ -1,15 +1,10 @@
+using PenguinTwitchBot.Models.Api.V1;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Commands.Moderation;
-using PenguinTwitchBot.Database.Bot.Core;
-using PenguinTwitchBot.Database.Bot.Models;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
-
-public sealed record KnownBotDto(Guid Id, string Username);
-
-public sealed record AddKnownBotRequest(string? Username);
 
 [ApiController]
 [Route("api/v1/known-bots")]

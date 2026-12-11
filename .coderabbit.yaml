@@ -1,4 +1,6 @@
 reviews:
+  path_filters:
+    - "!PenguinTwitchBot.Web/openapi/v1.json"
   auto_review:
     enabled: true
     base_branches:

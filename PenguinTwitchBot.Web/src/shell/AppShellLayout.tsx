@@ -48,13 +48,17 @@ import { AdminNavSection } from './AdminNavSection';
 import { AnnouncementBanners } from './AnnouncementBanners';
 
 export function AppShellLayout() {
-  const [mobileOpened, { toggle: toggleMobile }] = useDisclosure();
+  const [mobileOpened, { toggle: toggleMobile, close: closeMobile }] = useDisclosure();
   const [desktopOpened, { toggle: toggleDesktop }] = useDisclosure(true);
   const location = useLocation();
   const { themes, activeThemeId, isDarkMode, selectTheme, toggleDarkMode } = usePtbTheme();
   const { status: signalRStatus, streamOnlineOverride, twitchServiceStatusOverride } = useSignalR();
 
   const { bootstrap, user, isStreamer, isEditorOrStreamer, isModeratorOrStreamer } = useAppBootstrap();
+
+  useEffect(() => {
+    closeMobile();
+  }, [location.pathname, closeMobile]);
 
   useEffect(() => {
     if (bootstrap?.sessionRevoked) {

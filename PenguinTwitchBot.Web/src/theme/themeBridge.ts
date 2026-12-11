@@ -7,7 +7,7 @@ import {
   type MantineColorsTuple,
   type MantineThemeOverride,
 } from '@mantine/core';
-import type { ThemePaletteDto, ThemeSummaryDto } from '../api/types';
+import type { ThemePaletteDto, ThemeSummaryDto } from '../api/themeApi';
 
 const HEX_COLOR_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 

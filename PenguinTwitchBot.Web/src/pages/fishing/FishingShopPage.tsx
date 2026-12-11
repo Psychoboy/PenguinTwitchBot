@@ -43,8 +43,9 @@ import {
   purchaseFishingItem,
   sellFishingItem,
   unequipFishingItem,
-} from '../../api/client';
-import type { FishingOwnedItemDto, FishingShopItemDto } from '../../api/types';
+  type FishingOwnedItemDto,
+  type FishingShopItemDto,
+} from '../../api/fishingApi';
 import { useAppBootstrap } from '../../hooks/useAppBootstrap';
 import { FishingNavBar } from './FishingNavBar';
 import { ItemPreviewModal } from './ItemPreviewModal';

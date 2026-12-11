@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { ThemeSummaryDto } from '../api/types';
+import type { ThemePaletteDto, ThemeSummaryDto } from '../api/themeApi';
+import { PALETTE_KEYS, type PaletteKey } from '../api/themesAdminApi';
 import { applyThemeCssVariables, buildMantineTheme } from './themeBridge';
+
+const palette = (values: Partial<ThemePaletteDto>): ThemePaletteDto =>
+  ({ ...(Object.fromEntries(PALETTE_KEYS.map((key) => [key, null])) as Record<PaletteKey, null>), ...values }) as ThemePaletteDto;
 
 const sampleTheme: ThemeSummaryDto = {
   id: 'ocean',
@@ -9,7 +13,7 @@ const sampleTheme: ThemeSummaryDto = {
   isDefault: false,
   isBuiltIn: true,
   isEnabled: true,
-  lightPalette: {
+  lightPalette: palette({
     primary: '#1976D2',
     secondary: '#FF4081',
     background: '#FFFFFF',
@@ -22,8 +26,8 @@ const sampleTheme: ThemeSummaryDto = {
     warningContrastText: '#000000',
     errorContrastText: '#FFFFFF',
     darkContrastText: '#FFFFFF',
-  },
-  darkPalette: {
+  }),
+  darkPalette: palette({
     primary: '#44AAFF',
     secondary: '#FF4081',
     background: '#0A1929',
@@ -36,7 +40,7 @@ const sampleTheme: ThemeSummaryDto = {
     warningContrastText: '#000000',
     errorContrastText: '#FFFFFF',
     darkContrastText: '#FFFFFF',
-  },
+  }),
 };
 
 describe('themeBridge', () => {

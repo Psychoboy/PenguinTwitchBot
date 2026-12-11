@@ -1,144 +1,37 @@
 import { apiFetch } from './client';
+import type { ApiSchema, ApiSchemaWith } from './generated';
 
-export interface GamePacingDto {
-  pacingMode: 'Quiet' | 'Normal' | 'Blitz' | string;
-  globalMinigameGapSeconds: number;
-  suppressCooldownChatMessages: boolean;
-  suppressAutomatedPointAddChatMessages: boolean;
-  remainingGapSeconds: number;
-}
+export type GamePacingDto = ApiSchema<'GamePacingDto'>;
 
-export interface GameHubItemDto {
-  id: string;
-  title: string;
-  kind: 'Overlay' | 'Chat' | string;
-  route: string;
-  defaultCommandName: string;
-  commandLabel: string;
-  featureKey: string;
-  enabled: boolean;
-  hasFeature: boolean;
-  description: string;
-  helpTopic: string | null;
-  hasOutcomeAutomations: boolean;
-}
+export type GameHubItemDto = ApiSchema<'GameHubItemDto'>;
 
-export interface GamesHubResponseDto {
-  pacing: GamePacingDto;
-  dropGamesEnabled: boolean;
-  games: GameHubItemDto[];
-}
+export type GamesHubResponseDto = ApiSchema<'GamesHubResponseDto'>;
 
-export interface RafflePointTypeOptionDto {
-  id: string;
-  name: string;
-}
+export type RafflePointTypeOptionDto = ApiSchema<'RafflePointTypeOptionDto'>;
 
-export interface RaffleDefaultItemDto {
-  raffleNames: string[];
-  pointGameName: string;
-  hasExplicitPointTypeOverride: boolean;
-  isDynamic: boolean;
-  isOwnedByOtherSettingsSurface: boolean;
-  pointTypeId: string | null;
-}
+export type RaffleDefaultItemDto = ApiSchema<'RaffleDefaultItemDto'>;
 
-export interface RaffleDefaultsResponseDto {
-  pointTypes: RafflePointTypeOptionDto[];
-  entries: RaffleDefaultItemDto[];
-}
+export type RaffleDefaultsResponseDto = ApiSchema<'RaffleDefaultsResponseDto'>;
 
-export interface ChatGameCommandDto {
-  id: string;
-  commandName: string;
-  customCommandName: string;
-  cooldowns: string;
-  disabled: boolean;
-  disabledByFeature: boolean;
-}
+export type ChatGameCommandDto = ApiSchema<'ChatGameCommandDto'>;
 
-export interface ChatGameSettingFieldDto {
-  key: string;
-  label: string;
-  fieldType: 'Int' | 'Double' | 'String' | 'Bool' | string;
-  helperText: string | null;
-  min: number | null;
-  max: number | null;
-  required: boolean;
-}
+export type ChatGameSettingFieldDto = ApiSchema<'ChatGameSettingFieldDto'>;
 
-export interface ChatGameSettingSectionDto {
-  title: string;
-  description: string | null;
-  columns: number;
-  fields: ChatGameSettingFieldDto[];
-}
+export type ChatGameSettingSectionDto = ApiSchema<'ChatGameSettingSectionDto'>;
 
-export interface ChatGameExtraActionDto {
-  index: number;
-  label: string;
-  color: string;
-}
+export type ChatGameExtraActionDto = ApiSchema<'ChatGameExtraActionDto'>;
 
-export interface ChatGameSettingsResponseDto {
-  id: string;
-  title: string;
-  description: string;
-  defaultCommandName: string;
-  featureKey: string;
-  enabled: boolean;
-  hasFeature: boolean;
-  helpTopic: string | null;
-  hasOutcomeAutomations: boolean;
-  commands: ChatGameCommandDto[];
-  pointsGameName: string | null;
-  pointTypes: RafflePointTypeOptionDto[];
-  selectedPointTypeId: string | null;
-  sections: ChatGameSettingSectionDto[];
-  values: Record<string, unknown>;
-  extraActions: ChatGameExtraActionDto[];
-}
+export type ChatGameSettingsResponseDto = ApiSchema<'ChatGameSettingsResponseDto'>;
 
-export interface LinkedAutomationActionDto {
-  id: string;
-  name: string;
-  enabled: boolean;
-  triggerEnabled: boolean;
-}
+export type LinkedAutomationActionDto = ApiSchema<'LinkedAutomationActionDto'>;
 
-export interface OutcomeVariableDto {
-  name: string;
-  description: string;
-  exampleValue: string;
-}
+export type OutcomeVariableDto = ApiSchema<'OutcomeVariableDto'>;
 
-export interface GameOutcomeItemDto {
-  eventType: string;
-  displayName: string;
-  suggestedMessage: string;
-  defaultAddPoints: boolean;
-  defaultAddMessage: boolean;
-  defaultAmountExpression: string;
-  supportsPrizeFilter: boolean;
-  variables: OutcomeVariableDto[];
-  linkedActions: LinkedAutomationActionDto[];
-}
+export type GameOutcomeItemDto = ApiSchema<'GameOutcomeItemDto'>;
 
-export interface AutomationActionOptionDto {
-  id: string;
-  name: string;
-  enabled: boolean;
-}
+export type AutomationActionOptionDto = ApiSchema<'AutomationActionOptionDto'>;
 
-export interface GameAutomationsResponseDto {
-  defaultCommandName: string;
-  hasWinAndBullseyeWarning: boolean;
-  outcomes: GameOutcomeItemDto[];
-  allActions: AutomationActionOptionDto[];
-  pointTypes: string[];
-  operations: string[];
-  prizeLabels: string[];
-}
+export type GameAutomationsResponseDto = ApiSchema<'GameAutomationsResponseDto'>;
 
 export interface CreateGameAutomationRequest {
   defaultCommandName: string;
@@ -215,11 +108,7 @@ export interface DropGameThemeDto {
   [soundKey: string]: unknown;
 }
 
-export interface GameThemesResponseDto {
-  dropGamesEnabled: boolean;
-  themes: DropGameThemeDto[];
-  soundFallbacks: Record<string, string>;
-}
+export type GameThemesResponseDto = ApiSchemaWith<'GameThemesResponseDto', { themes: DropGameThemeDto[] }>;
 
 export function fetchGamesHub(signal?: AbortSignal) {
   return apiFetch<GamesHubResponseDto>('/api/v1/admin/games/hub', { signal });

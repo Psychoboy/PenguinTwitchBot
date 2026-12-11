@@ -29,8 +29,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { fetchQuickSearch } from '../api/client';
-import type { QuickSearchItemDto } from '../api/types';
+import { fetchQuickSearch, type QuickSearchItemDto } from '../api/appApi';
 
 const SPA_ROUTE_PREFIXES = [
   '/commands',

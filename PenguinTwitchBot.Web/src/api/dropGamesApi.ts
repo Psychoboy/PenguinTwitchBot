@@ -1,11 +1,8 @@
 import { apiFetch } from './client';
 import type { DropGameSoundConfigDto } from './gamesAdminApi';
+import type { ApiSchema } from './generated';
 
-export interface DropThemeSummaryDto {
-  id: string;
-  name: string;
-  isStock: boolean;
-}
+export type DropThemeSummaryDto = ApiSchema<'DropThemeSummaryDto'>;
 
 export interface DropGameStateDto<TSettings> {
   dropGamesEnabled: boolean;
@@ -27,10 +24,7 @@ export interface DropGameTestActionRequest {
   autoLaunch?: boolean;
 }
 
-export interface DropGameTestActionResponse {
-  message: string;
-  severity: 'info' | 'success' | 'warning' | 'error' | string;
-}
+export type DropGameTestActionResponse = ApiSchema<'DropGameTestActionResponse'>;
 
 export interface DropGameCommonSessionHeader {
   gameEnabled: boolean;

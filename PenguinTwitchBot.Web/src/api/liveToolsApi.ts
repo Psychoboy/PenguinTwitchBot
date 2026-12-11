@@ -1,143 +1,41 @@
 import { apiFetch } from './client';
+import type { ApiSchema } from './generated';
 
-export interface MarkdownPreviewResponse {
-  html: string;
-}
+export type MarkdownPreviewResponse = ApiSchema<'MarkdownPreviewResponse'>;
 
-export interface MediaFileDto {
-  fileName: string;
-  baseName: string;
-  relativeUrl: string;
-  sizeBytes: number;
-  lastModifiedUtc: string;
-  extension: string;
-  isImage: boolean;
-  isVideo: boolean;
-  isAudio: boolean;
-}
+export type MediaFileDto = ApiSchema<'MediaFileDto'>;
 
-export interface MediaUploadResponseDto {
-  baseName: string;
-  fileName: string;
-  relativeUrl: string;
-}
+export type MediaUploadResponseDto = ApiSchema<'MediaUploadResponseDto'>;
 
-export interface StreamTimerItemDto {
-  name: string;
-  isRunning: boolean;
-  direction: 'up' | 'down' | string;
-  currentSeconds: number;
-  formattedTime: string;
-}
+export type StreamTimerItemDto = ApiSchema<'StreamTimerItemDto'>;
 
-export interface StreamTimersStateDto {
-  timerNames: string[];
-  selected: StreamTimerItemDto;
-}
+export type StreamTimersStateDto = ApiSchema<'StreamTimersStateDto'>;
 
-export interface FireworksQueueJobDto {
-  jobId: string;
-  pendingBursts: number;
-}
+export type FireworksQueueJobDto = ApiSchema<'FireworksQueueJobDto'>;
 
-export interface FireworksQueueRowDto {
-  widgetId: string;
-  layoutName: string;
-  isEnabled: boolean;
-  isConnected: boolean;
-  pendingBursts: number;
-  maxQueuedBursts: number;
-  minLaunchGapMs: number;
-  rejectedBurstCount: number;
-  jobs: FireworksQueueJobDto[];
-}
+export type FireworksQueueRowDto = ApiSchema<'FireworksQueueRowDto'>;
 
-export interface FireworksQueueStateDto {
-  globalMaxQueuedBursts: number;
-  standaloneUrl: string;
-  queues: FireworksQueueRowDto[];
-}
+export type FireworksQueueStateDto = ApiSchema<'FireworksQueueStateDto'>;
 
-export interface GiveawayWinnerAdminDto {
-  id: string;
-  username: string;
-  winningDateUtc: string;
-  prize: string;
-  prizeTier: string;
-  isFollowing: boolean;
-  email: string;
-  claimedBy: string;
-}
+export type GiveawayWinnerAdminDto = ApiSchema<'GiveawayWinnerAdminDto'>;
 
-export interface GiveawayDrawStateDto {
-  prize: string;
-  imageUrl?: string | null;
-  pointTypeName?: string | null;
-  pastWinners: GiveawayWinnerAdminDto[];
-}
+export type GiveawayDrawStateDto = ApiSchema<'GiveawayDrawStateDto'>;
 
-export interface GiveawayPointTypeOptionDto {
-  id: string;
-  name: string;
-}
+export type GiveawayPointTypeOptionDto = ApiSchema<'GiveawayPointTypeOptionDto'>;
 
-export interface GiveawayFairnessRowDto {
-  username: string;
-  tickets: number;
-  expectedPercent: number;
-  observedPercent: number;
-  absoluteDeltaPercent: number;
-}
+export type GiveawayFairnessRowDto = ApiSchema<'GiveawayFairnessRowDto'>;
 
-export interface GiveawayFairnessReportDto {
-  generatedAtUtc: string;
-  iterations: number;
-  totalTickets: number;
-  maxAbsoluteDeltaPercent: number;
-  results: GiveawayFairnessRowDto[];
-}
+export type GiveawayFairnessReportDto = ApiSchema<'GiveawayFairnessReportDto'>;
 
-export interface GiveawaySettingsAdminDto {
-  prize: string;
-  imageUrl?: string | null;
-  prizeTier?: string | null;
-  prizeAdditionalDetails?: string | null;
-  rules: string;
-  cooldowns: string;
-  terms: string;
-  passiveEarnings: string;
-  monteCarloEnabled: boolean;
-  pointsPerEntry: number;
-  selectedPointTypeId?: string | null;
-  availablePointTypes: GiveawayPointTypeOptionDto[];
-  monteCarloReports: GiveawayFairnessReportDto[];
-}
+export type GiveawaySettingsAdminDto = ApiSchema<'GiveawaySettingsAdminDto'>;
 
-export interface GiveawayExclusionDto {
-  id: string;
-  username: string;
-  expireDateTimeUtc?: string | null;
-  reason?: string | null;
-}
+export type GiveawayExclusionDto = ApiSchema<'GiveawayExclusionDto'>;
 
-export interface WheelSliceDto {
-  id: string;
-  label: string;
-  weight: number;
-}
+export type WheelSliceDto = ApiSchema<'WheelSliceDto'>;
 
-export interface WheelDto {
-  id: string;
-  name: string;
-  winningMessage: string;
-  properties: WheelSliceDto[];
-}
+export type WheelDto = ApiSchema<'WheelDto'>;
 
-export interface WheelsStateDto {
-  featureEnabled: boolean;
-  overlayUrl: string;
-  wheels: WheelDto[];
-}
+export type WheelsStateDto = ApiSchema<'WheelsStateDto'>;
 
 export interface SaveWheelSlicePayload {
   id?: string | null;

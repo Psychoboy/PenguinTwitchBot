@@ -1,5 +1,5 @@
 import { Box, Group, Stack, Text } from '@mantine/core';
-import type { ThemePaletteDto } from '../../../api/types';
+import type { ThemePaletteDto } from '../../../api/themeApi';
 import { BRAND_FIELDS } from './themeEditorShared';
 
 const contrastByKey: Record<string, keyof ThemePaletteDto> = {

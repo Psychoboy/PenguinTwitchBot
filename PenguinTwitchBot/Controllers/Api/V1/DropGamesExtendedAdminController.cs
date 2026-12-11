@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Commands.Games;
@@ -8,16 +9,8 @@ using PenguinTwitchBot.Bot.Commands.Games.Racing;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Bot.Overlay;
-using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
-
-public sealed record RacingGameStateDto(
-    bool DropGamesEnabled,
-    string OverlayKey,
-    IReadOnlyList<DropThemeSummaryDto> Themes,
-    RacingGameSettings Settings,
-    RacingMessageSettings DefaultMessages);
 
 [ApiController]
 [Route("api/v1/admin/games/drop")]

@@ -1,61 +1,15 @@
 import { apiFetch } from './client';
+import type { ApiSchema } from './generated';
 
-export interface ActionTriggerDto {
-  id: string;
-  name: string;
-  type: string;
-  configuration: string;
-  enabled: boolean;
-  timerGroupId?: string | null;
-  commandId?: string | null;
-  defaultCommandId?: string | null;
-  keywordId?: string | null;
-}
+export type ActionTriggerDto = ApiSchema<'ActionTriggerDto'>;
 
-export interface ActionSubActionDto {
-  id: string;
-  index: number;
-  subActionType: string;
-  text: string;
-  enabled: boolean;
-  properties?: Record<string, unknown> | null;
-  trueSubActions?: ActionSubActionDto[] | null;
-  falseSubActions?: ActionSubActionDto[] | null;
-}
+export type ActionSubActionDto = ApiSchema<'ActionSubActionDto'>;
 
-export interface ActionDetailDto {
-  id: string;
-  name: string;
-  group: string;
-  enabled: boolean;
-  randomAction: boolean;
-  concurrentAction: boolean;
-  onlineOnly: boolean;
-  queueName: string;
-  triggers: ActionTriggerDto[];
-  subActions: ActionSubActionDto[];
-  catchSubActions: ActionSubActionDto[];
-}
+export type ActionDetailDto = ApiSchema<'ActionDetailDto'>;
 
-export interface ActionRefOptionDto {
-  id: string;
-  name: string;
-  canonicalName?: string | null;
-}
+export type ActionRefOptionDto = ApiSchema<'ActionRefOptionDto'>;
 
-export interface ActionsWorkspaceBootstrapDto {
-  actions: ActionDetailDto[];
-  queueNames: string[];
-  triggerTypes: string[];
-  subActionTypes: string[];
-  actionCommands: ActionRefOptionDto[];
-  defaultCommands: ActionRefOptionDto[];
-  keywords: ActionRefOptionDto[];
-  timerGroups: ActionRefOptionDto[];
-  pointTypes: ActionRefOptionDto[];
-  audioFiles: string[];
-  counterNames: string[];
-}
+export type ActionsWorkspaceBootstrapDto = ApiSchema<'ActionsWorkspaceBootstrapDto'>;
 
 export interface SaveSubActionPayload {
   id?: string | null;
@@ -92,120 +46,31 @@ export interface SaveTriggerPayload {
   keywordId?: string | null;
 }
 
-export interface SubActionSelectOptionDto {
-  name: string;
-  value: string;
-}
+export type SubActionSelectOptionDto = ApiSchema<'SubActionSelectOptionDto'>;
 
-export interface SubActionUIFieldDto {
-  propertyName: string;
-  label: string;
-  helperText?: string | null;
-  fieldType: 'Text' | 'TextArea' | 'Number' | 'Switch' | 'Select' | 'Float' | 'Info' | string;
-  required: boolean;
-  defaultValue?: unknown;
-  lines?: number | null;
-  min?: number | null;
-  max?: number | null;
-  step?: number | null;
-  clearable: boolean;
-  options?: string[] | null;
-  selectOptions?: SubActionSelectOptionDto[] | null;
-  allowCustomValue: boolean;
-  severity?: string | null;
-  dependsOn?: string[] | null;
-}
+export type SubActionUIFieldDto = ApiSchema<'SubActionUIFieldDto'>;
 
-export interface SubActionSchemaResponse {
-  subActionType: string;
-  fields: SubActionUIFieldDto[];
-  values: Record<string, unknown>;
-  validationError?: string | null;
-  displayName?: string | null;
-  description?: string | null;
-}
+export type SubActionSchemaResponse = ApiSchema<'SubActionSchemaResponse'>;
 
-export interface SubActionCategoryDto {
-  id: string;
-  name: string;
-  description: string;
-  order: number;
-}
+export type SubActionCategoryDto = ApiSchema<'SubActionCategoryDto'>;
 
-export interface SubActionCatalogItemDto {
-  type: string;
-  displayName: string;
-  description: string;
-  category: string;
-  minigameGroup?: string | null;
-  icon: string;
-  isHiddenFromPicker: boolean;
-  isAvailable: boolean;
-}
+export type SubActionCatalogItemDto = ApiSchema<'SubActionCatalogItemDto'>;
 
-export interface MinigameGroupDto {
-  groupKey: string;
-  title: string;
-  description: string;
-}
+export type MinigameGroupDto = ApiSchema<'MinigameGroupDto'>;
 
-export interface UfoClawPresetDto {
-  operation: string;
-  title: string;
-  description: string;
-}
+export type UfoClawPresetDto = ApiSchema<'UfoClawPresetDto'>;
 
-export interface SubActionCatalogResponse {
-  categories: SubActionCategoryDto[];
-  items: SubActionCatalogItemDto[];
-  minigameGroups: MinigameGroupDto[];
-  ufoClawPresets: UfoClawPresetDto[];
-}
+export type SubActionCatalogResponse = ApiSchema<'SubActionCatalogResponse'>;
 
-export interface ActionMediaAssetsResponse {
-  audioFiles: string[];
-  audioFilePreviewUrls: Record<string, string>;
-  alertMediaFiles: string[];
-  companionAudioMap: Record<string, string>;
-  companionAudioPreviewUrls: Record<string, string>;
-}
+export type ActionMediaAssetsResponse = ApiSchema<'ActionMediaAssetsResponse'>;
 
-export interface UploadedMediaFileResponse {
-  fileName: string;
-  previewUrl?: string | null;
-}
+export type UploadedMediaFileResponse = ApiSchema<'UploadedMediaFileResponse'>;
 
-export interface ActionRecipeParameterDto {
-  key: string;
-  label: string;
-  helperText: string;
-  type: 'Text' | 'Multiline' | string;
-  defaultValue: string;
-  required: boolean;
-}
+export type ActionRecipeParameterDto = ApiSchema<'ActionRecipeParameterDto'>;
 
-export interface ActionRecipeDto {
-  id: string;
-  title: string;
-  category: string;
-  description: string;
-  requiresCommand: boolean;
-  supportsVariables: boolean;
-  recommendedQueueName?: string | null;
-  suggestedGroupName?: string | null;
-  parameters: ActionRecipeParameterDto[];
-}
+export type ActionRecipeDto = ApiSchema<'ActionRecipeDto'>;
 
-export interface ActionExecutionSummaryDto {
-  id: string;
-  queueName: string;
-  state: string;
-  errorMessage?: string | null;
-  enqueuedAtUtc: string;
-  startedAtUtc?: string | null;
-  completedAtUtc?: string | null;
-  totalTimeMs?: number | null;
-}
+export type ActionExecutionSummaryDto = ApiSchema<'ActionExecutionSummaryDto'>;
 
 export const fetchActionsBootstrap = (signal?: AbortSignal) =>
   apiFetch<ActionsWorkspaceBootstrapDto>('/api/v1/admin/actions/bootstrap', { signal });
@@ -294,86 +159,23 @@ export const importActionsJson = (json: string) =>
 
 // --- CP-3.4B Deep Actions Sub-Dialogs & Trigger Metadata APIs ---
 
-export interface TriggerCategoryDto {
-  id: string;
-  name: string;
-  description: string;
-  order: number;
-}
+export type TriggerCategoryDto = ApiSchema<'TriggerCategoryDto'>;
 
-export interface TriggerCatalogItemDto {
-  id: string;
-  type: string;
-  categoryId: string;
-  categoryName: string;
-  displayName: string;
-  description: string;
-  defaultCommandName?: string | null;
-  defaultCommandEventType?: string | null;
-  twitchEventName?: string | null;
-}
+export type TriggerCatalogItemDto = ApiSchema<'TriggerCatalogItemDto'>;
 
-export interface TwitchEventMetaDto {
-  name: string;
-  displayName: string;
-  description: string;
-  supportsFiltering: boolean;
-  filterOptions: string[];
-  availableVariables: string[];
-}
+export type TwitchEventMetaDto = ApiSchema<'TwitchEventMetaDto'>;
 
-export interface FishTypeTriggerOptionDto {
-  id: string;
-  name: string;
-  rarity: string;
-  categories: string[];
-}
+export type FishTypeTriggerOptionDto = ApiSchema<'FishTypeTriggerOptionDto'>;
 
-export interface TriggerMetadataResponse {
-  categories: TriggerCategoryDto[];
-  items: TriggerCatalogItemDto[];
-  twitchEvents: TwitchEventMetaDto[];
-  channelPointRewards: string[];
-  streamTimerNames: string[];
-  streamTimerZeroPrefix: string;
-  creditProfileNames: string[];
-  creditsCompletedPrefix: string;
-  fishTypes: FishTypeTriggerOptionDto[];
-  fishRarities: string[];
-  equipmentSlots: string[];
-  accidentTypes: string[];
-}
+export type TriggerMetadataResponse = ApiSchema<'TriggerMetadataResponse'>;
 
-export interface AvailableVariableDto {
-  name: string;
-  category: string;
-  description: string;
-  source: string;
-  exampleValue?: string | null;
-}
+export type AvailableVariableDto = ApiSchema<'AvailableVariableDto'>;
 
-export interface ValidationIssueDto {
-  severity: string;
-  entityName: string;
-  message: string;
-  relatedActionName?: string | null;
-}
+export type ValidationIssueDto = ApiSchema<'ValidationIssueDto'>;
 
-export interface ValidationSummaryResponse {
-  hasIssues: boolean;
-  errorCount: number;
-  warningCount: number;
-  validationDateUtc: string;
-  issues: ValidationIssueDto[];
-}
+export type ValidationSummaryResponse = ApiSchema<'ValidationSummaryResponse'>;
 
-export interface ActionApiInfoResponse {
-  actionId: string;
-  actionName: string;
-  isStreamer: boolean;
-  hasWebAuth: boolean;
-  webAuth?: string | null;
-}
+export type ActionApiInfoResponse = ApiSchema<'ActionApiInfoResponse'>;
 
 export interface ExportPackageRequest {
   scope: 'SelectedAction' | 'SelectedGroup' | 'AllActions';
@@ -384,33 +186,11 @@ export interface ExportPackageRequest {
   includeGroup: boolean;
 }
 
-export interface ExportPackageResponse {
-  fileName: string;
-  json: string;
-  actionCount: number;
-}
+export type ExportPackageResponse = ApiSchema<'ExportPackageResponse'>;
 
-export interface ImportResourcePlanDto {
-  key: string;
-  resourceType: 'Command' | 'Keyword' | 'TimerGroup' | 'DefaultCommand' | string;
-  sourceName: string;
-  displayTypeLabel: string;
-  usageCount: number;
-  hasExisting: boolean;
-  canCreate: boolean;
-  defaultResolution: 'UseExisting' | 'CreateNew' | string;
-  suggestedTargetName: string;
-  missingMessage: string;
-}
+export type ImportResourcePlanDto = ApiSchema<'ImportResourcePlanDto'>;
 
-export interface ImportPreviewResponse {
-  actionCount: number;
-  exportedAtUtc: string;
-  fileHasTriggers: boolean;
-  fileHasQueueNames: boolean;
-  fileHasGroups: boolean;
-  resourcePlans: ImportResourcePlanDto[];
-}
+export type ImportPreviewResponse = ApiSchema<'ImportPreviewResponse'>;
 
 export interface ImportResourceDecisionDto {
   resourceType: string;
@@ -429,11 +209,7 @@ export interface ImportExecuteRequest {
   decisions: ImportResourceDecisionDto[];
 }
 
-export interface ImportExecuteResponse {
-  importedCount: number;
-  relinkCount: number;
-  errors: string[];
-}
+export type ImportExecuteResponse = ApiSchema<'ImportExecuteResponse'>;
 
 export const fetchTriggerMetadata = (signal?: AbortSignal) =>
   apiFetch<TriggerMetadataResponse>('/api/v1/admin/actions/trigger-metadata', { signal });
