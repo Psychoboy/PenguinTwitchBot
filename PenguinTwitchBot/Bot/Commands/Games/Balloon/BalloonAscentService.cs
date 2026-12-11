@@ -89,11 +89,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
 
         public DropGameSessionDto? GetCurrentSession() => _sessionManager.GetCurrentSessionDto("balloon");
 
-        public async Task<(int UsedEntries, int MaxEntries, bool CanEnter)> GetUserSessionEntryStatusAsync(string userId, string username)
+        public async Task<(int UsedEntries, int MaxEntries, bool CanEnter, string? BlockedReason)> GetUserSessionEntryStatusAsync(string userId, string username)
         {
             var settings = await settingsService.GetSettingsAsync();
             var userKey = DropGameUserKey.Resolve(userId, username);
-            return _sessionManager.GetUserEntryStatus(userKey, settings.Balloon.MaxDropsPerUserPerSession);
+            return DropGameEntryBlock.Describe(_sessionManager.GetUserEntryStatus(userKey, settings.Balloon.MaxDropsPerUserPerSession));
         }
 
         public int GetQueuedSessionCount() => _sessionManager.QueuedCount;

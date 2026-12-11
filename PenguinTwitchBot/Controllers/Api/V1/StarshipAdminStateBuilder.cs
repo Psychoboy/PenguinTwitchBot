@@ -1,3 +1,4 @@
+using System.Globalization;
 using PenguinTwitchBot.Models.Api.V1;
 using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Commands.Games.Starship;
@@ -147,7 +148,23 @@ public sealed class StarshipAdminStateBuilder(
             pointTypes,
             actions,
             metadata,
-            warning);
+            warning,
+            DescribeLiveEventRewards(liveSnapshot));
+    }
+
+    internal static string? DescribeLiveEventRewards(StarshipExpeditionSnapshot? snapshot)
+    {
+        if (snapshot?.CurrentEvent is not { } currentEvent) return null;
+        var profile = StarshipRewardProfile.FindForEvent(snapshot.RewardProfiles, snapshot.EventRewardProfileIds, currentEvent.EventType);
+        if (profile == null) return null;
+        var tiers = profile.GetTiers().Where(tier => tier.Enabled && tier.Weight > 0).ToList();
+        var total = Math.Max(1, tiers.Sum(tier => tier.Weight));
+        var odds = tiers.Select(tier => $"{tier.Name} {(100d * tier.Weight / total).ToString("0.#", CultureInfo.InvariantCulture)}%: " +
+            string.Join(", ", tier.Rewards.Select(reward => $"{reward.Minimum}-{reward.Maximum} {profile.GetPointTypeName(reward.PointTypeId)} ({reward.ChancePercent}%)")));
+        var loss = profile.GetLossRules().Select(rule =>
+            $"{profile.GetPointTypeName(rule.PointTypeId)}: up to {rule.Percent}%, maximum {rule.MaximumPerEvent?.ToString(CultureInfo.InvariantCulture) ?? "Unlimited"}");
+        return $"Success {profile.SuccessChancePercent}% / failure {100 - profile.SuccessChancePercent}%. " + string.Join("; ", odds) +
+            ". Unbanked loss: " + string.Join("; ", loss) + ".";
     }
 
     public async Task<string?> RefreshAppearanceSafeAsync(CancellationToken cancellationToken)

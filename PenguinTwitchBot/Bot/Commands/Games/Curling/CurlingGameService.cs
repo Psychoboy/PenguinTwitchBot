@@ -95,17 +95,14 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Curling
 
         public DropGameSessionDto? GetCurrentSession() => _sessionManager.GetCurrentSessionDto("curling");
 
-        public async Task<(int UsedEntries, int MaxEntries, bool CanEnter)> GetUserSessionEntryStatusAsync(string userId, string username)
+        public async Task<(int UsedEntries, int MaxEntries, bool CanEnter, string? BlockedReason)> GetUserSessionEntryStatusAsync(string userId, string username)
         {
             var settings = await settingsService.GetSettingsAsync();
             var cSettings = settings.Curling;
             var userKey = DropGameUserKey.Resolve(userId, username);
-            var (used, max, canEnter) = _sessionManager.GetUserEntryStatus(userKey, cSettings.MaxDropsPerUserPerSession);
-            if (canEnter && _sessionManager.IsWithinLastCallCutoff(cSettings.LastCallCutoffSeconds, out _))
-            {
-                canEnter = false;
-            }
-            return (used, max, canEnter);
+            return DropGameEntryBlock.Describe(
+                _sessionManager.GetUserEntryStatus(userKey, cSettings.MaxDropsPerUserPerSession),
+                _sessionManager.IsWithinLastCallCutoff(cSettings.LastCallCutoffSeconds, out _));
         }
 
         public int GetQueuedSessionCount() => _sessionManager.QueuedCount;

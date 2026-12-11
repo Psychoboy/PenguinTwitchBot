@@ -4561,6 +4561,40 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
         }
 
         [Fact]
+        public async Task GolfGameService_EntryStatus_ExplainsWhyTheNextStrokeIsBlocked()
+        {
+            var args = CreateGolfArgs();
+            var golfService = await CreateMultiStrokeGolfServiceAsync(3, args);
+            Assert.Equal(DropGameEntryBlock.Closing, (await golfService.GetUserSessionEntryStatusAsync(args.UserId, args.Name)).BlockedReason);
+
+            await golfService.StartSessionAsync(60, triggeredBy: "test");
+            var token = await golfService.TriggerGolfShotAsync(args, power: 40.0, conditionOverride: GolfGreenCondition.StandardGreen, targetDistanceOverride: 84.0);
+
+            var moving = await golfService.GetUserSessionEntryStatusAsync(args.UserId, args.Name);
+            Assert.False(moving.CanEnter);
+            Assert.Equal(DropGameEntryBlock.BallInMotion, moving.BlockedReason);
+
+            await golfService.ProcessCompletionAsync(CreateGolfOutcomeRecord(args, strokeNumber: moving.UsedEntries, isWin: true, isBullseye: true, dropToken: token));
+
+            var sunk = await golfService.GetUserSessionEntryStatusAsync(args.UserId, args.Name);
+            Assert.False(sunk.CanEnter);
+            Assert.Equal(DropGameEntryBlock.BallSunk, sunk.BlockedReason);
+        }
+
+        [Theory]
+        [InlineData(1, 3, true, false, null)]
+        [InlineData(1, 3, true, true, DropGameEntryBlock.LastCall)]
+        [InlineData(3, 3, false, true, DropGameEntryBlock.EntryLimit)]
+        [InlineData(0, 3, false, false, DropGameEntryBlock.Closing)]
+        [InlineData(5, 0, true, false, null)]
+        public void DropGameEntryBlock_Describe_PicksTheReason(int used, int max, bool canEnter, bool lastCall, string? expected)
+        {
+            var result = DropGameEntryBlock.Describe((used, max, canEnter), lastCall);
+            Assert.Equal(expected, result.BlockedReason);
+            Assert.Equal(expected == null, result.CanEnter);
+        }
+
+        [Fact]
         public async Task GolfGameService_MultiStroke_NonFinalStroke_DefersWinOutcome()
         {
             var args = CreateGolfArgs();

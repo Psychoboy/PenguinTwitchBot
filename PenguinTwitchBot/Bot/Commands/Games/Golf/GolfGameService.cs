@@ -101,7 +101,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
 
         public DropGameSessionDto? GetCurrentSession() => _sessionManager.GetCurrentSessionDto("golf");
 
-        public async Task<(int UsedEntries, int MaxEntries, bool CanEnter)> GetUserSessionEntryStatusAsync(string userId, string username)
+        public async Task<(int UsedEntries, int MaxEntries, bool CanEnter, string? BlockedReason)> GetUserSessionEntryStatusAsync(string userId, string username)
         {
             var settings = await settingsService.GetSettingsAsync();
             var gSettings = settings.Golf;
@@ -117,16 +117,20 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                     lock (roundState)
                     {
                         var strokesUsed = roundState.StrokesUsed;
-                        var canStroke = !withinCutoff && _sessionManager.HasActiveTimedSession() && !roundState.IsSunk && !roundState.IsInMotion && strokesUsed < maxStrokes;
-                        return (strokesUsed, maxStrokes, canStroke);
+                        string? blocked = !_sessionManager.HasActiveTimedSession() ? DropGameEntryBlock.Closing
+                            : roundState.IsSunk ? DropGameEntryBlock.BallSunk
+                            : strokesUsed >= maxStrokes ? DropGameEntryBlock.EntryLimit
+                            : roundState.IsInMotion ? DropGameEntryBlock.BallInMotion
+                            : withinCutoff ? DropGameEntryBlock.LastCall
+                            : null;
+                        return (strokesUsed, maxStrokes, blocked == null, blocked);
                     }
                 }
 
-                return (0, maxStrokes, !withinCutoff && _sessionManager.HasActiveTimedSession());
+                return DropGameEntryBlock.Describe((0, maxStrokes, _sessionManager.HasActiveTimedSession()), withinCutoff);
             }
 
-            var (used, maxEntries, canEnter) = _sessionManager.GetUserEntryStatus(userKey, max);
-            return (used, maxEntries, canEnter && !withinCutoff);
+            return DropGameEntryBlock.Describe(_sessionManager.GetUserEntryStatus(userKey, max), withinCutoff);
         }
 
         public async Task<string?> GetViewerLiveContextAsync(string userId, string username)

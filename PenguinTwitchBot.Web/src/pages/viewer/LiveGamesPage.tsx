@@ -26,6 +26,7 @@ import {
   RefreshCw,
   Smile,
   Ticket,
+  Wrench,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -38,7 +39,9 @@ import {
   joinStarship,
   syncLiveGameEmotes,
   voteStarship,
+  type LiveDropGameItemDto,
 } from '../../api/liveGamesApi';
+import { repairAllFishingEquipped } from '../../api/fishingApi';
 import { useAppBootstrap } from '../../hooks/useAppBootstrap';
 import { LiveStarshipCard } from './LiveStarshipCard';
 import { QueryErrorAlert } from '../../components/QueryErrorAlert';
@@ -150,6 +153,29 @@ function EmotePickerInput({
   );
 }
 
+export function joinButtonLabel(game: LiveDropGameItemDto): string {
+  if (game.canEnter) {
+    return game.maxEntriesPerUser > 1
+      ? `Join (${game.userEntries}/${game.maxEntriesPerUser})`
+      : `Join (${game.commandHint})`;
+  }
+  const limitReached = game.maxEntriesPerUser > 0 && game.userEntries >= game.maxEntriesPerUser;
+  switch (game.entryBlockedReason) {
+    case 'BallInMotion':
+      return 'Ball in motion...';
+    case 'BallSunk':
+      return 'In the hole!';
+    case 'LastCall':
+      return 'Last call passed';
+    case 'Closing':
+      return 'Closing...';
+  }
+  if (limitReached) {
+    return game.maxEntriesPerUser === 1 ? 'Joined' : `Done (${game.userEntries}/${game.maxEntriesPerUser})`;
+  }
+  return 'Closing...';
+}
+
 export function LiveGamesPage() {
   return (
     <Container fluid py="sm">
@@ -247,6 +273,26 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
       notifications.show({
         title: 'Fishing Error',
         message: err instanceof Error ? err.message : 'Unable to cast line.',
+        color: 'ptbError',
+      });
+    },
+  });
+
+  const repairAllMutation = useMutation({
+    mutationFn: repairAllFishingEquipped,
+    onSuccess: (res) => {
+      notifications.show({
+        title: res.success ? 'Gear Repaired' : 'Repair',
+        message: res.message,
+        color: res.success ? 'ptbSuccess' : 'ptbInfo',
+      });
+      void queryClient.invalidateQueries({ queryKey: ['fishing-inventory'] });
+      void queryClient.invalidateQueries({ queryKey: ['fishing-status'] });
+    },
+    onError: (err) => {
+      notifications.show({
+        title: 'Repair Failed',
+        message: err instanceof Error ? err.message : 'Unable to repair gear.',
         color: 'ptbError',
       });
     },
@@ -457,6 +503,17 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
                       <Button component={Link} to="/fishing/inventory" variant="subtle" size="xs">
                         Inventory
                       </Button>
+                      {isAuthenticated && (
+                        <Button
+                          variant="subtle"
+                          size="xs"
+                          leftSection={<Wrench size={14} />}
+                          loading={repairAllMutation.isPending}
+                          onClick={() => repairAllMutation.mutate()}
+                        >
+                          Repair All
+                        </Button>
+                      )}
                     </Group>
                     {!snapshot.fishingCanCast && snapshot.fishingUnavailableReason ? (
                       <Text size="xs" c="dimmed">
@@ -561,15 +618,7 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
                                 })
                               }
                             >
-                              {!game.canEnter
-                                ? game.maxEntriesPerUser > 0 && game.userEntries >= game.maxEntriesPerUser
-                                  ? game.maxEntriesPerUser === 1
-                                    ? 'Joined'
-                                    : `Done (${game.userEntries}/${game.maxEntriesPerUser})`
-                                  : 'Closing...'
-                                : game.maxEntriesPerUser > 1
-                                  ? `Join (${game.userEntries}/${game.maxEntriesPerUser})`
-                                  : `Join (${game.commandHint})`}
+                              {joinButtonLabel(game)}
                             </Button>
                           </>
                         )}

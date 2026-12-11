@@ -1,9 +1,10 @@
 import { MantineProvider } from '@mantine/core';
+import { Notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LiveGamesPage } from './LiveGamesPage';
+import { joinButtonLabel, LiveGamesPage } from './LiveGamesPage';
 
 describe('LiveGamesPage', () => {
   afterEach(() => {
@@ -206,5 +207,80 @@ describe('LiveGamesPage', () => {
       const emoteInput = screen.getByPlaceholderText('Search emote (optional)') as HTMLInputElement;
       expect(emoteInput.value).toBe('penguinWave');
     });
+  });
+
+  it('labels the join button with the reason entry is blocked', () => {
+    const golf = {
+      gameType: 'golf',
+      displayName: 'Golf',
+      commandHint: '!golf',
+      remainingSeconds: 30,
+      totalEntries: 2,
+      supportsEmoteInput: false,
+      supportsPowerInput: true,
+      userEntries: 1,
+      maxEntriesPerUser: 3,
+      canEnter: false,
+      isClosed: false,
+      closeRemainingSeconds: 0,
+    };
+    expect(joinButtonLabel({ ...golf, entryBlockedReason: 'BallInMotion' })).toBe('Ball in motion...');
+    expect(joinButtonLabel({ ...golf, entryBlockedReason: 'BallSunk' })).toBe('In the hole!');
+    expect(joinButtonLabel({ ...golf, entryBlockedReason: 'LastCall' })).toBe('Last call passed');
+    expect(joinButtonLabel({ ...golf, userEntries: 3, entryBlockedReason: 'EntryLimit' })).toBe('Done (3/3)');
+    expect(joinButtonLabel({ ...golf, entryBlockedReason: null })).toBe('Closing...');
+    expect(joinButtonLabel({ ...golf, canEnter: true })).toBe('Join (1/3)');
+  });
+
+  it('repairs all fishing gear from the fishing card', async () => {
+    const repairCalls: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const json = (data: unknown) =>
+        Promise.resolve(new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      if (url.includes('/api/v1/app/bootstrap')) {
+        return json({
+          applicationTitle: 'Test Bot',
+          streamOnline: true,
+          twitchServiceStatus: 'Connected',
+          sessionRevoked: false,
+          currentVersion: '1.0.0',
+          upgradeAvailable: false,
+          supportLinks: { gitHubUrl: 'https://example.com', starCitizenReferralUrl: 'https://example.com' },
+          user: { isAuthenticated: true, userId: 'u1', username: 'Player1', roles: ['Viewer'] },
+          features: {},
+          themePreference: { themeId: 'default', isDarkMode: true },
+        });
+      }
+      if (url.includes('/api/v1/fishing/inventory/repair-all')) {
+        repairCalls.push(String(init?.method));
+        return json({ success: true, message: 'Repaired 2 items for 40 gold.', goldCharged: 40 });
+      }
+      return json({
+        anyInteractiveFeatureEnabled: true,
+        fishingEnabled: true,
+        dropGamesEnabled: false,
+        fishingCooldown: { isOnCooldown: false, remainingSeconds: 0, isTournamentActive: false },
+        activeDropGames: [],
+        activeRaffles: [],
+        starship: null,
+        fishingCanCast: true,
+      });
+    });
+
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MantineProvider>
+          <Notifications />
+          <MemoryRouter>
+            <LiveGamesPage />
+          </MemoryRouter>
+        </MantineProvider>
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Repair All/ }));
+    await waitFor(() => expect(repairCalls).toEqual(['POST']));
+    expect(await screen.findByText('Repaired 2 items for 40 gold.')).toBeInTheDocument();
   });
 });

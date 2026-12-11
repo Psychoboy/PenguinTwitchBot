@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+import { fetchStarshipAdminState } from '../../../api/starshipApi';
 import { StarshipExpeditionPage } from './StarshipExpeditionPage';
 
 const DEFAULT_SOUND = { enabled: false, audioFile: '', volume: 50, volumeDb: null };
@@ -262,5 +263,52 @@ describe('CP-3.5E StarshipExpeditionPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Event Flow Map')).toBeInTheDocument();
     });
+  });
+
+  it('shows ship bonuses, upgrades, outcome and the active event reward odds while a voyage is live', async () => {
+    const mocked = vi.mocked(fetchStarshipAdminState);
+    const base = await mocked.getMockImplementation()!();
+    mocked.mockResolvedValueOnce({
+      ...base,
+      liveEventRewardPreview: 'Success 70% / failure 30%. Common 100%: 5-10 Credits (100%). Unbanked loss: None.',
+      liveSnapshot: {
+        status: 2,
+        currentLeg: 2,
+        legCount: 5,
+        crew: [{}, {}],
+        ship: { name: 'Penguin One' },
+        voyageOutcome: 'Rich haul',
+        returnReason: 'Hull critical',
+        shipSystems: {
+          integrationEnabled: true,
+          hull: 40,
+          supplies: 60,
+          pendingSuccessBonusPercent: 5,
+          activeSuccessBonusPercent: 10,
+          rules: { maximumHull: 100 },
+          activeUpgrades: [
+            { id: 'u1', name: 'Shield Booster', successChanceBonusPercent: 0, travelSuppliesDiscount: 0, hullDamageReductionPercent: 20, pointLossReductionPercent: 0, rewardBonusPercent: 0 },
+          ],
+        },
+        currentEvent: { title: 'Asteroid Field', sector: 'Outer Belt', description: 'Rocks ahead', votes: [{}] },
+      },
+    } as unknown as Awaited<ReturnType<typeof fetchStarshipAdminState>>);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MantineProvider>
+          <MemoryRouter>
+            <StarshipExpeditionPage />
+          </MemoryRouter>
+        </MantineProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText(/Pending bonus \+5 pp \| Active bonus \+\s*10 pp/)).toBeInTheDocument();
+    expect(screen.getByText('Upgrades: Shield Booster (-20% hull damage)')).toBeInTheDocument();
+    expect(screen.getByText('Voyage: Rich haul')).toBeInTheDocument();
+    expect(screen.getByText('Return reason: Hull critical')).toBeInTheDocument();
+    expect(screen.getByText(/Success 70% \/ failure 30%/)).toBeInTheDocument();
   });
 });
