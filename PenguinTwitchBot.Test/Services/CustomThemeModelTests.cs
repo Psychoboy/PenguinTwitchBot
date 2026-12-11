@@ -1,7 +1,4 @@
-using Bunit;
-using Microsoft.AspNetCore.Components;
 using MudBlazor;
-using MudBlazor.Services;
 using MudBlazor.Utilities;
 using PenguinTwitchBot.Models.Themes;
 using Xunit;
@@ -151,31 +148,6 @@ public class CustomThemeModelTests
         var fromHexA = new MudColor(hexA);
         Assert.StartsWith("#ffffff", hexA);
         Assert.Equal(color.A, fromHexA.A);
-    }
-
-    [Fact]
-    public async Task MudColorPicker_LoadsInitialValue_AndUpdatesOnValueChanged()
-    {
-        await using var ctx = new BunitContext();
-        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
-        ctx.Services.AddMudServices();
-
-        string currentHex = "#38BDF8";
-        var mudColor = new MudColor(currentHex);
-
-#pragma warning disable CS8619
-        var comp = ctx.Render<MudColorPicker>(builder => builder
-            .Add(p => p.Value, mudColor)
-            .Add(p => p.ValueChanged, (Action<MudColor>)(c => currentHex = ThemePaletteModel.ColorToString(c)))
-            .Add(p => p.Text, currentHex)
-            .Add(p => p.TextChanged, (Action<string>)(s => currentHex = s)));
-#pragma warning restore CS8619
-
-#pragma warning disable MUD0012
-        var val = comp.Instance.Value;
-#pragma warning restore MUD0012
-        Assert.NotNull(val);
-        Assert.Equal("#38bdf8", val.ToString(MudColorOutputFormats.Hex).ToLowerInvariant());
     }
 
     [Theory]

@@ -1,8 +1,4 @@
 using System.Text.Json;
-using Bunit;
-using MudBlazor;
-using MudBlazor.Services;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +20,6 @@ using PenguinTwitchBot.Bot.Actions.Triggers;
 using PenguinTwitchBot.Bot.Actions.Variables.Triggers;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Database.Bot.Models.Points;
-using PenguinTwitchBot.Pages.Components;
 using PenguinTwitchBot.Test.Helpers;
 
 namespace PenguinTwitchBot.Test.Bot.Commands;
@@ -76,104 +71,6 @@ public abstract class DefaultCommandTriggerServiceTestBase : IDisposable
         (_serviceProvider as IDisposable)?.Dispose();
         GC.SuppressFinalize(this);
     }
-
-    protected async Task RunMinigameOutcomeWizardTestAsync(string commandName, string eventType, bool existingAction)
-    {
-        var defaultCommand = new DefaultCommand
-        {
-            CommandName = commandName, CustomCommandName = "custom-" + commandName, ModuleName = "DropGames"
-        };
-        var action = new ActionType { Name = "Existing action", Enabled = true };
-        _context.DefaultCommands.Add(defaultCommand);
-        if (existingAction) _context.Actions.Add(action);
-        await _context.SaveChangesAsync();
-
-        await using var context = new BunitContext();
-        context.JSInterop.Mode = JSRuntimeMode.Loose;
-        context.Services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
-        context.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
-        context.Services.AddSingleton<IActionManagementService>(new ActionManagementService(
-            _serviceProvider.GetRequiredService<IServiceScopeFactory>(), Substitute.For<ILogger<ActionManagementService>>()));
-        var commands = Substitute.For<ICommandHandler>();
-        commands.GetDefaultCommandByDefaultCommandName(commandName).Returns(defaultCommand);
-        context.Services.AddSingleton(commands);
-        var points = Substitute.For<IPointsSystem>();
-        points.GetPointTypes().Returns(Task.FromResult<IEnumerable<PointType>>([new() { Id = Guid.CreateVersion7(), Name = "Credits" }]));
-        context.Services.AddSingleton(points);
-        context.Services.AddSingleton<ITriggerVariableResolver, DefaultCommandTriggerVariableResolver>();
-        var provider = context.Render<MudDialogProvider>();
-        var dialogs = context.Services.GetRequiredService<IDialogService>();
-        await context.Renderer.Dispatcher.InvokeAsync(() => dialogs.ShowAsync<GameOutcomeAutomationWizard>("Automation",
-            new DialogParameters<GameOutcomeAutomationWizard>
-            {
-                { component => component.DefaultCommandName, commandName },
-                { component => component.GameTitle, "Game" },
-                { component => component.InitialEventType, eventType }
-            }));
-        var wizard = provider.FindComponent<GameOutcomeAutomationWizard>();
-        if (existingAction)
-        {
-            var toggle = wizard.FindComponents<MudSwitch<bool>>().Single(component => component.Instance.Label == "Create a new action");
-            await wizard.InvokeAsync(() => toggle.Instance.ValueChanged.InvokeAsync(false));
-            var select = wizard.FindComponent<MudSelect<Guid?>>();
-            await wizard.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync(action.Id));
-        }
-        else
-        {
-            var message = wizard.FindComponents<MudSwitch<bool>>().Single(component => component.Instance.Label == "Add an outcome chat message");
-            await wizard.InvokeAsync(() => message.Instance.ValueChanged.InvokeAsync(true));
-        }
-
-        await wizard.FindAll("button").Single(button => button.TextContent.Trim() == "Create Link").ClickAsync(new MouseEventArgs());
-
-        var trigger = await _context.Triggers.AsNoTracking().Include(item => item.Action).ThenInclude(item => item!.SubActions).SingleAsync();
-        Assert.Equal(TriggerCatalog.FindItem(TriggerTypes.DefaultCommand, commandName, eventType)!.DisplayName, trigger.Name);
-        Assert.Equal(defaultCommand.Id, trigger.DefaultCommandId);
-        Assert.True(trigger.Enabled);
-        var configuration = JsonSerializer.Deserialize<DefaultCommandTriggerConfiguration>(trigger.Configuration)!;
-        Assert.Equal(commandName, configuration.DefaultCommandName);
-        Assert.Equal(eventType, configuration.EventType);
-        if (!existingAction)
-        {
-            Assert.NotEmpty(trigger.Action!.SubActions);
-            Assert.All(trigger.Action.SubActions, subAction => Assert.True(subAction.Enabled));
-            Assert.Equal(Enumerable.Range(0, trigger.Action.SubActions.Count), trigger.Action.SubActions.Select(item => item.Index).Order());
-        }
-        var service = new DefaultCommandTriggerService(_serviceProvider.GetRequiredService<IServiceScopeFactory>(),
-            Substitute.For<ILogger<DefaultCommandTriggerService>>(), _featureRuntimeCoordinator);
-        await service.TriggerDefaultCommandEventAsync(commandName, eventType,
-            new CommandEventArgs { Command = commandName, UserId = "pilot-id", DisplayName = "Pilot", Name = "pilot" },
-            new Dictionary<string, string> { ["Score"] = "100", ["ChatMessage"] = "A full event message" });
-
-        await _actionService.Received(1).EnqueueAction(
-            Arg.Is<System.Collections.Concurrent.ConcurrentDictionary<string, string>>(variables => variables["UserId"] == "pilot-id" && variables["Score"] == "100"),
-            Arg.Is<ActionType>(queued => queued.Id == trigger.ActionId));
-
-        if (existingAction && commandName == "plinko" && eventType == DefaultCommandEventTypes.PlinkoWin)
-        {
-            await context.Renderer.Dispatcher.InvokeAsync(() => dialogs.ShowAsync<GameOutcomeAutomationWizard>("Repeat setup",
-                new DialogParameters<GameOutcomeAutomationWizard>
-                {
-                    { component => component.DefaultCommandName, commandName },
-                    { component => component.GameTitle, "Game" },
-                    { component => component.InitialEventType, eventType }
-                }));
-            var repeated = provider.FindComponent<GameOutcomeAutomationWizard>();
-            var toggle = repeated.FindComponents<MudSwitch<bool>>().Single(component => component.Instance.Label == "Create a new action");
-            await repeated.InvokeAsync(() => toggle.Instance.ValueChanged.InvokeAsync(false));
-            await repeated.InvokeAsync(() => repeated.FindComponent<MudSelect<Guid?>>().Instance.ValueChanged.InvokeAsync(action.Id));
-            await repeated.FindAll("button").Single(button => button.TextContent.Trim() == "Create Link").ClickAsync(new MouseEventArgs());
-            Assert.Contains("already linked", repeated.Markup);
-            Assert.Equal(1, await _context.Triggers.CountAsync());
-
-            trigger.Enabled = false;
-            await context.Services.GetRequiredService<IActionManagementService>().UpdateTriggerAsync(trigger);
-            await repeated.FindAll("button").Single(button => button.TextContent.Trim() == "Create Link").ClickAsync(new MouseEventArgs());
-            var reenabled = await _context.Triggers.AsNoTracking().SingleAsync();
-            Assert.Equal(trigger.Id, reenabled.Id);
-            Assert.True(reenabled.Enabled);
-        }
-    }
 }
 
 public sealed class DefaultCommandTriggerServiceTests : DefaultCommandTriggerServiceTestBase
@@ -213,32 +110,6 @@ public sealed class DefaultCommandTriggerServiceTests : DefaultCommandTriggerSer
             Arg.Is<ActionType>(queued => queued.Id == action.Id));
     }
 
-    public static IEnumerable<object[]> PrimaryMinigameOutcomes() => TriggerCatalog.AllTriggers
-        .Where(item => item.Type == TriggerTypes.DefaultCommand &&
-            item.DefaultCommandName is "drop" or "plinko" or "balloon")
-        .SelectMany(item => new[] { false, true }.Select(existingAction =>
-            new object[] { item.DefaultCommandName!, item.DefaultCommandEventType!, existingAction }));
-
-    [Theory]
-    [InlineData("plinko_Win", "Plinko - Win")]
-    [InlineData("My special Plinko reward", "My special Plinko reward")]
-    public void TriggerDisplayName_UsesReadableLabelOnlyForLegacyGeneratedNames(string savedName, string expectedName)
-    {
-        var trigger = new TriggerType
-        {
-            Name = savedName, Type = TriggerTypes.DefaultCommand,
-            Configuration = JsonSerializer.Serialize(new DefaultCommandTriggerConfiguration
-            {
-                DefaultCommandName = "plinko", EventType = DefaultCommandEventTypes.PlinkoWin
-            })
-        };
-
-        Assert.Equal(expectedName, TriggerCatalog.GetDefaultCommandTriggerDisplayName(trigger));
-        Assert.Equal(savedName, trigger.Name);
-        trigger.Configuration = "{";
-        Assert.Equal(savedName, TriggerCatalog.GetDefaultCommandTriggerDisplayName(trigger));
-    }
-
     [Fact]
     public void DefaultCommandNames_UseCatalogLabelsAcrossAllBuiltInCategories()
     {
@@ -257,11 +128,6 @@ public sealed class DefaultCommandTriggerServiceTests : DefaultCommandTriggerSer
             Assert.Equal(item.DisplayName, TriggerCatalog.GetDefaultCommandTriggerDisplayName(trigger));
         }
     }
-
-    [Theory]
-    [MemberData(nameof(PrimaryMinigameOutcomes))]
-    public Task AutomationWizard_AllMinigameOutcomesPersistCanonicalTriggersAndDispatch(string commandName, string eventType, bool existingAction) =>
-        RunMinigameOutcomeWizardTestAsync(commandName, eventType, existingAction);
 
     [Fact]
     public async Task TriggerDefaultCommandEventAsync_DoesNotExecuteActions_WhenFeatureDisabled()

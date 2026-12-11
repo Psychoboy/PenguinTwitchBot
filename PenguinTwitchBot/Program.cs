@@ -15,16 +15,12 @@ global using System.ComponentModel.DataAnnotations.Schema;
 using PenguinTwitchBot.Application.Notifications;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.TwitchServices;
-using PenguinTwitchBot.Circuit;
 using PenguinTwitchBot.Services.WebSessions;
 using PenguinTwitchBot.CustomMiddleware;
 using PenguinTwitchBot.HealthChecks;
 using LinqToDB.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.HttpOverrides;
-using MudBlazor;
-using MudBlazor.Services;
 using OpenAI;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
@@ -111,11 +107,7 @@ internal partial class Program
         var loggerConfiguration = new LoggerConfiguration()
            .ReadFrom.Configuration(builder.Configuration, readerOptions)
            .Enrich.WithSpan()
-           .Enrich.FromLogContext()
-           .Filter.ByExcluding(logEvent =>
-           {
-               return IsExpectedTransientBlazorException(logEvent.Exception, logEvent.Properties);
-           });
+           .Enrich.FromLogContext();
 
         if (otelEnabled && !string.IsNullOrEmpty(otelEndpoint))
         {
@@ -238,24 +230,6 @@ internal partial class Program
         };
     });
 
-        builder.Services.AddRazorPages();
-
-        builder.Services.AddServerSideBlazor(options =>
-        {
-            options.DetailedErrors = builder.Environment.IsDevelopment();
-        })
-        .AddHubOptions(hub => hub.MaximumReceiveMessageSize = 100 * 1024 * 1024); // 100 MB
-        builder.Services.AddMudServices(config =>
-        {
-            config.SnackbarConfiguration.PositionClass = Defaults.Classes.Position.TopCenter;
-            config.SnackbarConfiguration.PreventDuplicates = true;
-            config.SnackbarConfiguration.NewestOnTop = false;
-            config.SnackbarConfiguration.ShowCloseIcon = true;
-            config.SnackbarConfiguration.VisibleStateDuration = 5000;
-            config.SnackbarConfiguration.HideTransitionDuration = 500;
-            config.SnackbarConfiguration.ShowTransitionDuration = 500;
-            config.SnackbarConfiguration.SnackbarVariant = Variant.Filled;
-        });
 
 
         builder.Services.AddSingleton<IDatabaseTools, DatabaseTools>();
@@ -317,18 +291,12 @@ internal partial class Program
         PenguinTwitchBot.Bot.Hubs.InProcessHubBridgeServiceCollectionExtensions.AddInProcessHubBridge<PenguinTwitchBot.Bot.Hubs.MainHub>(builder.Services);
         PenguinTwitchBot.Bot.Hubs.InProcessHubBridgeServiceCollectionExtensions.AddInProcessHubBridge<PenguinTwitchBot.Bot.Commands.Music.YtHub>(builder.Services);
 
-        // Always register circuit services - MainLayout injects these and Blazor's SSR
-        // prerender instantiates it even when the page specifies its own layout.
         builder.Services.AddSingleton<PenguinTwitchBot.Services.WebSessions.IpLog>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.WebSessions.IIpLog>(sp => sp.GetRequiredService<PenguinTwitchBot.Services.WebSessions.IpLog>());
         builder.Services.AddSingleton<ICircuitUserService, CircuitUserService>();
         builder.Services.AddSingleton<TwitchExtensionTrackingService>();
         builder.Services.AddSingleton<ITwitchExtensionTrackingService>(sp => sp.GetRequiredService<TwitchExtensionTrackingService>());
         builder.Services.AddHostedService(sp => sp.GetRequiredService<TwitchExtensionTrackingService>());
-        builder.Services.AddScoped<CircuitHandler>((sp) =>
-            new CircuitHandlerService(
-                sp.GetRequiredService<ICircuitUserService>(),
-                sp.GetRequiredService<ILogger<CircuitHandlerService>>()));
 
         builder.Configuration.GetRequiredSection("Discord").Get<DiscordSettings>();
 
@@ -350,12 +318,10 @@ internal partial class Program
                 .AddCheck<DiscordServiceHealthCheck>("DiscordBot")
                 .AddQuartz()
                 .ForwardToPrometheus();
-        builder.Services.AddScoped<BlazorAppContext>();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddSingleton<ICustomThemeService, CustomThemeService>();
         builder.Services.AddSingleton<IUserThemePreferenceService, UserThemePreferenceService>();
         builder.Services.AddSingleton<IThemeMetricsService, ThemeMetricsService>();
-        builder.Services.AddScoped<IUserThemeService, UserThemeService>();
         builder.Services.AddScoped<PenguinTwitchBot.Services.HomepageLayoutService>();
         builder.Services.AddScoped<PenguinTwitchBot.Services.IHomepageLayoutService>(p => p.GetRequiredService<PenguinTwitchBot.Services.HomepageLayoutService>());
         builder.Services.AddScoped<PenguinTwitchBot.Services.IStreamerToolsService, PenguinTwitchBot.Services.StreamerToolsService>();
@@ -365,7 +331,6 @@ internal partial class Program
         builder.Services.AddSingleton<PenguinTwitchBot.Services.AnnouncementService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.IAnnouncementAdminService>(p => p.GetRequiredService<PenguinTwitchBot.Services.AnnouncementService>());
         builder.Services.AddScoped<PenguinTwitchBot.Services.LeaderboardsLayoutService>();
-        builder.Services.AddScoped<PenguinTwitchBot.Pages.Components.SubActionReferenceNames>();
         builder.Services.AddScoped<IBackupSettingsService, BackupSettingsService>();
         builder.Services.AddSingleton<IUpdateChannelSettingsService, UpdateChannelSettingsService>();
         builder.Services.AddSingleton<IChatHistoryRetentionSettingsService, ChatHistoryRetentionSettingsService>();
@@ -401,8 +366,6 @@ internal partial class Program
         {
             AllowAutoRedirect = false
         });
-        // IMemoryCache is also added transitively by AddServerSideBlazor, but EmoteService
-        // depends on it directly so register it explicitly rather than relying on that.
         builder.Services.AddMemoryCache();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.IViewerEmoteSessionService, PenguinTwitchBot.Services.ViewerEmoteSessionService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.IEmoteService, PenguinTwitchBot.Services.EmoteService>();
@@ -662,7 +625,6 @@ internal partial class Program
         app.MapStaticAssets();
         app.MapHub<PenguinTwitchBot.Bot.Commands.Music.YtHub>("/ythub");
         app.MapHub<PenguinTwitchBot.Bot.Hubs.MainHub>("/mainhub");
-        app.MapBlazorHub();
         app.MapSpaEndpoints();
         app.MapSpaFallback();
 
