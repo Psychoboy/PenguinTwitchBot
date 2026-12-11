@@ -282,6 +282,7 @@ describe('UpdatesLogsPage', () => {
       if (handled) return handled;
       const method = init?.method ?? 'GET';
       if (url.endsWith('/api/v1/admin/updates/progress') && method === 'GET') return json(idleProgress);
+      if (url.endsWith('/api/v1/admin/updates/updater-log') && method === 'GET') return json({ lastWriteUtc: null, runs: [] });
       if (url.endsWith('/api/v1/admin/updates') && method === 'GET') return json(status);
       return undefined;
     };
@@ -305,6 +306,61 @@ describe('UpdatesLogsPage', () => {
     expect(await screen.findByText('No releases match your filter.')).toBeInTheDocument();
 
     expect(screen.getByRole('link', { name: /Download Latest Log/ })).toHaveAttribute('href', '/api/v1/admin/updates/logs/latest');
+    expect(await screen.findByText('No update has run yet.')).toBeInTheDocument();
+  });
+
+  it('shows updater runs and filters to warnings and errors', async () => {
+    const entry = (level: string, message: string) => ({ timestampUtc: '2026-12-02T10:00:00Z', level, message });
+    mockFetch(
+      updatesHandler(updateStatus(), (url) =>
+        url.endsWith('/updater-log')
+          ? json({
+              lastWriteUtc: '2026-12-02T10:00:05Z',
+              runs: [
+                {
+                  startedUtc: '2026-12-02T10:00:00Z',
+                  warningCount: 1,
+                  errorCount: 0,
+                  entries: [entry('INF', 'Updater started.'), entry('WRN', "Failed to remove stale file 'wwwroot/a.js': Access denied")],
+                },
+                { startedUtc: '2026-12-01T10:00:00Z', warningCount: 0, errorCount: 0, entries: [entry('INF', 'Older run started.')] },
+              ],
+            })
+          : undefined
+      )
+    );
+
+    renderWithProviders(<UpdatesLogsPage />);
+
+    expect(await screen.findByText(/Failed to remove stale file 'wwwroot\/a\.js'/)).toBeInTheDocument();
+    expect(screen.getByText('1 warnings')).toBeInTheDocument();
+    expect(screen.getByText(/Updater started\./)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('Only warnings and errors'));
+    expect(screen.queryByText(/Updater started\./)).not.toBeInTheDocument();
+    expect(screen.getByText(/Failed to remove stale file/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Update run'), { target: { value: '1' } });
+    expect(await screen.findByText('No warnings or errors in this run.')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Only warnings and errors'));
+    expect(screen.getByText(/Older run started\./)).toBeInTheDocument();
+  });
+
+  it('shows a retry option when the updater log fails to load', async () => {
+    let fails = true;
+    mockFetch(
+      updatesHandler(updateStatus(), (url) => {
+        if (!url.endsWith('/updater-log') || !fails) return undefined;
+        return problem(500, 'log down');
+      })
+    );
+
+    renderWithProviders(<UpdatesLogsPage />);
+
+    expect(await screen.findByText('Could not load the updater log')).toBeInTheDocument();
+    fails = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('No update has run yet.')).toBeInTheDocument();
   });
 
   it('saves the release channel preference', async () => {
@@ -365,13 +421,13 @@ describe('UpdatesLogsPage', () => {
     renderWithProviders(<UpdatesLogsPage />);
 
     expect(await screen.findByText('Could not load update progress')).toBeInTheDocument();
-    expect(screen.getByRole('switch')).toBeEnabled();
+    expect(screen.getByLabelText('Include pre-releases (Beta / Preview builds)')).toBeEnabled();
 
     progressFails = false;
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
 
     await waitFor(() => expect(screen.queryByText('Could not load update progress')).not.toBeInTheDocument());
-    await waitFor(() => expect(screen.getByRole('switch')).toBeDisabled());
+    await waitFor(() => expect(screen.getByLabelText('Include pre-releases (Beta / Preview builds)')).toBeDisabled());
   });
 
   it('disables update and recovery actions when unavailable', async () => {

@@ -386,6 +386,57 @@ public sealed class MaintenanceAdminControllersTests : IDisposable
     }
 
     [Fact]
+    public void Updates_FindUpdaterLogPrefersUpdaterFolder()
+    {
+        Assert.Null(UpdatesController.FindUpdaterLog(_dir));
+
+        var rootLog = new FileInfo(WriteFile("updater.log", "old"));
+        rootLog.LastWriteTimeUtc = DateTime.UtcNow.AddDays(-1);
+        Assert.Equal(rootLog.FullName, UpdatesController.FindUpdaterLog(_dir));
+
+        Directory.CreateDirectory(Path.Combine(_dir, "Updater"));
+        var updaterLog = WriteFile(Path.Combine("Updater", "updater.log"), "new");
+        Assert.Equal(updaterLog, UpdatesController.FindUpdaterLog(_dir));
+    }
+
+    [Fact]
+    public void Updates_ParseUpdaterLogGroupsRunsNewestFirst()
+    {
+        var text = string.Join("\r\n",
+            "[2026-12-01T10:00:00.0000000Z] INF Updater started (operation=update).",
+            "[2026-12-01T10:00:01.0000000Z] INF Update applied successfully.",
+            "",
+            "[2026-12-02T10:00:00.0000000Z] INF Updater started (operation=update).",
+            "[2026-12-02T10:00:01.0000000Z] WRN Failed to remove stale file 'wwwroot/a.js': Access denied",
+            "[2026-12-02T10:00:02.0000000Z] ERR Updater failed: System.IO.IOException: boom",
+            "   at Program.Main()",
+            "[2026-12-02T10:00:03.0000000Z] ERR Rollback completed.");
+
+        var runs = UpdatesController.ParseUpdaterLog(text);
+
+        Assert.Equal(2, runs.Count);
+        var latest = runs[0];
+        Assert.Equal(new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc), latest.StartedUtc);
+        Assert.Equal(1, latest.WarningCount);
+        Assert.Equal(2, latest.ErrorCount);
+        Assert.Equal(4, latest.Entries.Count);
+        Assert.Equal("Updater failed: System.IO.IOException: boom\n   at Program.Main()", latest.Entries[2].Message);
+        Assert.Equal(0, runs[1].WarningCount + runs[1].ErrorCount);
+    }
+
+    [Fact]
+    public void Updates_ParseUpdaterLogKeepsOnlyRecentRuns()
+    {
+        var lines = Enumerable.Range(0, UpdatesController.MaxUpdaterRuns + 5)
+            .Select(i => $"[2026-12-01T10:00:{i:00}.0000000Z] INF Updater started (run {i}).");
+
+        var runs = UpdatesController.ParseUpdaterLog(string.Join('\n', lines));
+
+        Assert.Equal(UpdatesController.MaxUpdaterRuns, runs.Count);
+        Assert.Equal($"Updater started (run {UpdatesController.MaxUpdaterRuns + 4}).", runs[0].Entries[0].Message);
+    }
+
+    [Fact]
     public async Task UpdateRunner_ReportsProgressAndRecordsOutcome()
     {
         var gate = new TaskCompletionSource<UpdateStartResult>();

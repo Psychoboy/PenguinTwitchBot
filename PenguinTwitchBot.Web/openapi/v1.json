@@ -18347,6 +18347,25 @@
         }
       }
     },
+    "/api/v1/admin/updates/updater-log": {
+      "get": {
+        "tags": [
+          "Updates"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdaterLogDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/validation": {
       "get": {
         "tags": [
@@ -43529,6 +43548,83 @@
         "properties": {
           "showLiveTeamMembers": {
             "type": "boolean"
+          }
+        }
+      },
+      "UpdaterLogDto": {
+        "required": [
+          "lastWriteUtc",
+          "runs"
+        ],
+        "type": "object",
+        "properties": {
+          "lastWriteUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UpdaterRunDto"
+            }
+          }
+        }
+      },
+      "UpdaterLogEntryDto": {
+        "required": [
+          "timestampUtc",
+          "level",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "timestampUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "level": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdaterRunDto": {
+        "required": [
+          "startedUtc",
+          "warningCount",
+          "errorCount",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "startedUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "warningCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "errorCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UpdaterLogEntryDto"
+            }
           }
         }
       },

@@ -7,6 +7,7 @@ import {
   Divider,
   Grid,
   Group,
+  NativeSelect,
   NavLink,
   Progress,
   ScrollArea,
@@ -27,6 +28,7 @@ import {
   checkForUpdates,
   fetchUpdateProgress,
   fetchUpdateStatus,
+  fetchUpdaterLog,
   formatBytes,
   restoreLatestRecovery,
   saveUpdateChannel,
@@ -34,6 +36,7 @@ import {
   type ReleaseDto,
   type UpdateProgressDto,
   type UpdateStatusDto,
+  type UpdaterRunDto,
 } from '../../../api/maintenanceAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
@@ -44,6 +47,7 @@ import { HelpButton } from '../../../components/help/HelpButton';
 
 const STATUS_KEY = ['admin-updates'];
 const PROGRESS_KEY = ['admin-updates', 'progress'];
+const UPDATER_LOG_KEY = ['admin-updates', 'updater-log'];
 const PROGRESS_POLL_MS = 1000;
 
 type Confirm = 'update' | 'recovery';
@@ -283,6 +287,8 @@ function UpdatesLogsContent() {
                 )}
               </Stack>
             </Card>
+
+            <UpdaterLogCard />
           </>
         )}
       </Stack>
@@ -315,6 +321,93 @@ interface ReleaseNotesCardProps {
   status: UpdateStatusDto;
   actionBusy: boolean;
   onUpdate: () => void;
+}
+
+const LEVEL_COLORS: Record<string, string | undefined> = { WRN: 'ptbWarning', ERR: 'ptbError' };
+
+function runLabel(run: UpdaterRunDto) {
+  const started = run.startedUtc ? new Date(run.startedUtc).toLocaleString() : 'Unknown start';
+  const issues = run.errorCount + run.warningCount;
+  return issues === 0 ? started : `${started} (${run.errorCount} errors, ${run.warningCount} warnings)`;
+}
+
+function UpdaterLogCard() {
+  const logQuery = useQuery({ queryKey: UPDATER_LOG_KEY, queryFn: ({ signal }) => fetchUpdaterLog(signal) });
+  const [selectedRun, setSelectedRun] = useState(0);
+  const [issuesOnly, setIssuesOnly] = useState(false);
+
+  const runs = logQuery.data?.runs ?? [];
+  const run = runs[Math.min(selectedRun, runs.length - 1)];
+  const entries = run ? (issuesOnly ? run.entries.filter((e) => e.level !== 'INF') : run.entries) : [];
+
+  return (
+    <Card withBorder className="ptb-surface" padding="md">
+      <Stack gap="sm">
+        <Group justify="space-between" align="flex-start">
+          <Stack gap={2}>
+            <Text fw={700}>Updater Log</Text>
+            <Text size="xs" c="dimmed">
+              What the updater did during recent updates, including files it could not remove.
+            </Text>
+          </Stack>
+          <Button
+            variant="subtle"
+            size="xs"
+            leftSection={<RefreshCw size={14} />}
+            loading={logQuery.isFetching}
+            onClick={() => void logQuery.refetch()}
+          >
+            Refresh
+          </Button>
+        </Group>
+
+        {logQuery.isPending ? (
+          <Skeleton height={120} />
+        ) : logQuery.isError ? (
+          <QueryErrorAlert title="Could not load the updater log" error={logQuery.error} onRetry={() => void logQuery.refetch()} />
+        ) : !run ? (
+          <Text size="sm" c="dimmed">
+            No update has run yet.
+          </Text>
+        ) : (
+          <>
+            <Group gap="sm" align="flex-end">
+              <NativeSelect
+                label="Update run"
+                value={String(runs.indexOf(run))}
+                onChange={(e) => setSelectedRun(Number(e.currentTarget.value))}
+                data={runs.map((r, i) => ({ value: String(i), label: runLabel(r) }))}
+              />
+              <Switch label="Only warnings and errors" checked={issuesOnly} onChange={(e) => setIssuesOnly(e.currentTarget.checked)} mb={6} />
+            </Group>
+            <Group gap="xs">
+              <Badge color={run.errorCount > 0 ? 'ptbError' : 'ptbSuccess'} variant="light">
+                {run.errorCount} errors
+              </Badge>
+              <Badge color={run.warningCount > 0 ? 'ptbWarning' : 'ptbSuccess'} variant="light">
+                {run.warningCount} warnings
+              </Badge>
+            </Group>
+            <ScrollArea.Autosize mah={320} type="auto">
+              {entries.length === 0 ? (
+                <Text size="sm" c="dimmed">
+                  No warnings or errors in this run.
+                </Text>
+              ) : (
+                <Stack gap={2} ff="monospace">
+                  {entries.map((entry, i) => (
+                    <Text key={i} size="xs" c={LEVEL_COLORS[entry.level]} style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                      {entry.timestampUtc ? new Date(entry.timestampUtc).toLocaleTimeString() : ''} {entry.level} {entry.message}
+                    </Text>
+                  ))}
+                </Stack>
+              )}
+            </ScrollArea.Autosize>
+          </>
+        )}
+      </Stack>
+    </Card>
+  );
 }
 
 function ReleaseNotesCard({ status, actionBusy, onUpdate }: ReleaseNotesCardProps) {

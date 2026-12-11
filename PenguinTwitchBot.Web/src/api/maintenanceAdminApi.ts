@@ -57,6 +57,10 @@ export type ManualUpdateOutcome = ApiSchema<'ManualUpdateOutcome'>;
 
 export type UpdateProgressDto = ApiSchema<'UpdateProgressDto'>;
 
+export type UpdaterLogDto = ApiSchema<'UpdaterLogDto'>;
+
+export type UpdaterRunDto = ApiSchema<'UpdaterRunDto'>;
+
 const UPDATES = '/api/v1/admin/updates';
 
 export const LATEST_LOG_DOWNLOAD_URL = `${UPDATES}/logs/latest`;
@@ -78,6 +82,10 @@ export function saveUpdateChannel(includePreviewReleases: boolean): Promise<Upda
 
 export function fetchUpdateProgress(signal?: AbortSignal): Promise<UpdateProgressDto> {
   return apiFetch<UpdateProgressDto>(`${UPDATES}/progress`, { signal });
+}
+
+export function fetchUpdaterLog(signal?: AbortSignal): Promise<UpdaterLogDto> {
+  return apiFetch<UpdaterLogDto>(`${UPDATES}/updater-log`, { signal });
 }
 
 export function startUpdate(): Promise<UpdateProgressDto> {
