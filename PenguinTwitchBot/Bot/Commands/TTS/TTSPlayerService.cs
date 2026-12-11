@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using Google.Cloud.TextToSpeech.V1;
 using Grpc.Core;
 using KokoroSharp;
@@ -112,7 +113,7 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
                     var fallbackVoice = ResolveKokoroFallbackVoice(request.RegisteredVoice.LanguageCode);
                     logger.LogWarning(
                         "Google TTS failed for voice {Voice}; falling back to Kokoro voice '{FallbackVoice}'.",
-                        request.RegisteredVoice.Name, fallbackVoice);
+                        LogSanitizer.Clean(request.RegisteredVoice.Name), LogSanitizer.Clean(fallbackVoice));
                     return await PlayKokoro(request.Message, fallbackVoice);
 
                 case BaseVoice.VoiceType.Kokoro:
@@ -139,18 +140,18 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
 
                 if (File.Exists(wavPath))
                 {
-                    logger.LogInformation("Deleting TTS file: {Path}", wavPath);
+                    logger.LogInformation("Deleting TTS file: {Path}", LogSanitizer.Clean(wavPath));
                     File.Delete(wavPath);
                 }
                 if (File.Exists(mp3Path))
                 {
-                    logger.LogInformation("Deleting TTS file: {Path}", mp3Path);
+                    logger.LogInformation("Deleting TTS file: {Path}", LogSanitizer.Clean(mp3Path));
                     File.Delete(mp3Path);
                 }
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Failed to delete TTS file {FileName}", fileNameOrRelativeUrl);
+                logger.LogWarning(ex, "Failed to delete TTS file {FileName}", LogSanitizer.Clean(fileNameOrRelativeUrl));
             }
         }
 
@@ -198,7 +199,7 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
                     Credential = credentials
                 };
                 var tts = await builder.BuildAsync();
-                logger.LogInformation("Starting to compile Google Voice: {VoiceName}", request.RegisteredVoice.Name);
+                logger.LogInformation("Starting to compile Google Voice: {VoiceName}", LogSanitizer.Clean(request.RegisteredVoice.Name));
                 var voiceSelectionParams = new VoiceSelectionParams
                 {
                     LanguageCode = request.RegisteredVoice.LanguageCode,
@@ -263,12 +264,12 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
 
                 try
                 {
-                    logger.LogInformation("Starting to compile Kokoro voice: {VoiceId}", voiceId);
+                    logger.LogInformation("Starting to compile Kokoro voice: {VoiceId}", LogSanitizer.Clean(voiceId));
 
                     var voice = KokoroVoiceManager.GetVoice(voiceId);
                     if (voice is null)
                     {
-                        logger.LogError("Kokoro voice '{VoiceId}' not found; skipping TTS.", voiceId);
+                        logger.LogError("Kokoro voice '{VoiceId}' not found; skipping TTS.", LogSanitizer.Clean(voiceId));
                         return string.Empty;
                     }
 
@@ -289,7 +290,7 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Failed to create Kokoro TTS message for voice '{VoiceId}'.", voiceId);
+                logger.LogError(ex, "Failed to create Kokoro TTS message for voice '{VoiceId}'.", LogSanitizer.Clean(voiceId));
                 return string.Empty;
             }
         }
@@ -300,12 +301,12 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
         {
             try
             {
-                logger.LogInformation("Starting to compile Piper voice: {ModelKey}", modelKey);
+                logger.LogInformation("Starting to compile Piper voice: {ModelKey}", LogSanitizer.Clean(modelKey));
                 var audioBytes = await piperService.SynthesizeAsync(message, modelKey);
 
                 if (audioBytes == null || audioBytes.Length <= 44)
                 {
-                    logger.LogError("Piper synthesis failed: audio data is empty or invalid ({Length} bytes) for voice '{ModelKey}'.", audioBytes?.Length ?? 0, modelKey);
+                    logger.LogError("Piper synthesis failed: audio data is empty or invalid ({Length} bytes) for voice '{ModelKey}'.", audioBytes?.Length ?? 0, LogSanitizer.Clean(modelKey));
                     return string.Empty;
                 }
 
@@ -323,7 +324,7 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Failed to create Piper TTS message for voice '{ModelKey}'.", modelKey);
+                logger.LogError(ex, "Failed to create Piper TTS message for voice '{ModelKey}'.", LogSanitizer.Clean(modelKey));
                 return string.Empty;
             }
         }

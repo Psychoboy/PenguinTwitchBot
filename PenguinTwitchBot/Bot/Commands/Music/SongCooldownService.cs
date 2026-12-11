@@ -194,10 +194,10 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             }
             catch (DbUpdateException ex)
             {
-                logger.LogInformation(ex, "Song cooldown admission lost a concurrent race for {SongId}", songId);
+                logger.LogInformation(ex, "Song cooldown admission lost a concurrent race for {SongId}", LogSanitizer.Clean(songId));
                 return null;
             }
-            logger.LogInformation("Added song cooldown for {SongId} ('{Title}') expiring at {ExpiresAt} by {AddedBy}", songId, cooldown.Title, expiresAt, addedBy);
+            logger.LogInformation("Added song cooldown for {SongId} ('{Title}') expiring at {ExpiresAt} by {AddedBy}", LogSanitizer.Clean(songId), LogSanitizer.Clean(cooldown.Title), expiresAt, LogSanitizer.Clean(addedBy));
             return cooldown;
         }
 
@@ -222,7 +222,7 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Failed to resolve YouTube video title for {SongId}", songId);
+                logger.LogWarning(ex, "Failed to resolve YouTube video title for {SongId}", LogSanitizer.Clean(songId));
                 return null;
             }
         }
@@ -237,7 +237,7 @@ namespace PenguinTwitchBot.Bot.Commands.Music
 
             await unitOfWork.SongCooldowns.RemoveBySongIdAsync(songId);
             await unitOfWork.SaveChangesAsync();
-            logger.LogInformation("Cleared song cooldown for {SongId}", songId);
+            logger.LogInformation("Cleared song cooldown for {SongId}", LogSanitizer.Clean(songId));
             return true;
         }
 

@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -95,7 +96,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Failed to queue {Description} message to topic {Topic}", description, topic);
+                logger.LogError(ex, "Failed to queue {Description} message to topic {Topic}", LogSanitizer.Clean(description), LogSanitizer.Clean(topic));
             }
         }
 
@@ -586,7 +587,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
             // Check Last Call Cutoff if session is active
             if (_sessionManager.IsWithinLastCallCutoff(gSettings.LastCallCutoffSeconds, out var remainingSec))
             {
-                logger.LogInformation("Golf shot for {User} rejected due to Last Call cutoff ({Remaining:F1}s remaining)", eventArgs.DisplayName, remainingSec);
+                logger.LogInformation("Golf shot for {User} rejected due to Last Call cutoff ({Remaining:F1}s remaining)", LogSanitizer.Clean(eventArgs.DisplayName), remainingSec);
                 return dropToken;
             }
 

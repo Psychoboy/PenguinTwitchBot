@@ -19,6 +19,7 @@ import {
   Bomb,
   Bot,
   Bug,
+  ChartColumn,
   Cable,
   Car,
   ChartLine,
@@ -175,6 +176,7 @@ const SPA_ROUTE_PREFIXES = [
   '/tools/followers',
   '/settings/websockets',
   '/validation-status',
+  '/tools/analytics',
 ];
 
 const NAV_ICONS: Record<string, LucideIcon> = {
@@ -244,6 +246,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   '/settings/updates': RefreshCcw,
   '/backups': DatabaseBackup,
   '/validation-status': Bug,
+  '/tools/analytics': ChartColumn,
   '/settings/channel-points': Sparkles,
   '/settings/loyalty-bonuses': Heart,
   '/settings/points': Coins,
@@ -299,7 +302,7 @@ const CONFIG_SETTINGS_PATHS = [
   '/settings/integrations',
   '/voices',
 ];
-const CONFIG_TOOLS_PATHS = ['/tools/media', '/tools/followers', '/settings/updates', '/backups', '/validation-status'];
+const CONFIG_TOOLS_PATHS = ['/tools/media', '/tools/followers', '/settings/updates', '/backups', '/validation-status', '/tools/analytics'];
 const CONFIG_POINTS_PATHS = ['/settings/channel-points', '/settings/loyalty-bonuses', '/settings/points', '/settings/raidrewards'];
 const CONFIG_PATHS = [...CONFIG_SETTINGS_PATHS, ...CONFIG_TOOLS_PATHS, ...CONFIG_POINTS_PATHS, '/obs/connections'];
 
@@ -669,6 +672,7 @@ export function AdminNavSection({
                 <NavLink leftSection={navIcon('/backups')} component={Link} to="/backups" label="Backups" active={location.pathname === '/backups'} className="ptb-nav-link" />
               )}
               <NavLink leftSection={navIcon('/validation-status')} component={Link} to="/validation-status" label="Validation Status" active={location.pathname === '/validation-status'} className="ptb-nav-link" />
+              <NavLink leftSection={navIcon('/tools/analytics')} component={Link} to="/tools/analytics" label="Usage Analytics" active={location.pathname === '/tools/analytics'} className="ptb-nav-link" />
             </NavLink>
             <NavLink
               component="button"

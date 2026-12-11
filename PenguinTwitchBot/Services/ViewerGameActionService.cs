@@ -142,7 +142,8 @@ public sealed class ViewerGameActionService(
     IEmoteService? emoteService = null,
     IServiceScopeFactory? scopeFactory = null,
     IServiceBackbone? serviceBackbone = null,
-    ILiveGamesNotifier? liveGamesNotifier = null) : IViewerGameActionService
+    ILiveGamesNotifier? liveGamesNotifier = null,
+    Bot.Analytics.IUsageTracker? usageTracker = null) : IViewerGameActionService
 {
     private static readonly KeyedSemaphore FishingCastLocks = new(StringComparer.OrdinalIgnoreCase);
     private static readonly KeyedSemaphore DropJoinLocks = new(StringComparer.OrdinalIgnoreCase);
@@ -709,6 +710,7 @@ public sealed class ViewerGameActionService(
 
         try
         {
+            usageTracker?.Record(Bot.Analytics.UsageCategories.Minigame, Bot.Analytics.UsageGameNames.Resolve("fishing"), username);
             if (scopeFactory != null)
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
@@ -909,7 +911,8 @@ public sealed class ViewerGameActionService(
                 }
 
                 logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}, Param: {Param}",
-                    "DropGameJoin", adapter.GameType, username, userId, "Joined", string.IsNullOrWhiteSpace(trimmedParam) ? "(none)" : trimmedParam);
+                    "DropGameJoin", adapter.GameType, LogSanitizer.Clean(username), LogSanitizer.Clean(userId), "Joined", string.IsNullOrWhiteSpace(trimmedParam) ? "(none)" : LogSanitizer.Clean(trimmedParam));
+                usageTracker?.Record(Bot.Analytics.UsageCategories.Minigame, Bot.Analytics.UsageGameNames.Resolve(adapter.GameType), username);
                 liveGamesNotifier?.NotifyStateChanged();
                 return new ViewerGameActionResult(true, "You're in! Watch the stream overlay.");
             }
@@ -933,12 +936,13 @@ public sealed class ViewerGameActionService(
         {
             logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} - Outcome: {Outcome}",
                 "RaffleEnter", result.RaffleName, username, "Entered");
+            usageTracker?.Record(Bot.Analytics.UsageCategories.Minigame, Bot.Analytics.UsageGameNames.Resolve("raffle"), username);
             liveGamesNotifier?.NotifyStateChanged();
             return new ViewerGameActionResult(true, $"Entered {result.RaffleName}!");
         }
 
         logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} - Outcome: {Outcome}",
-            "RaffleEnter", raffleKey, username, result.Status);
+            "RaffleEnter", LogSanitizer.Clean(raffleKey), LogSanitizer.Clean(username), LogSanitizer.Clean(result.Status));
         return result.Status switch
         {
             "already_entered" => new ViewerGameActionResult(false, $"You're already entered in {result.RaffleName}."),
@@ -973,6 +977,7 @@ public sealed class ViewerGameActionService(
             liveGamesNotifier?.NotifyStateChanged();
             logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}",
                 "StarshipJoin", "starship", username, userId, "Joined");
+            usageTracker?.Record(Bot.Analytics.UsageCategories.Minigame, Bot.Analytics.UsageGameNames.Resolve("starship"), username);
             return new ViewerGameActionResult(true, "Welcome aboard the Starship crew!");
         }
         catch (InvalidOperationException ex)
@@ -1013,7 +1018,7 @@ public sealed class ViewerGameActionService(
                 InvalidateSharedState();
                 liveGamesNotifier?.NotifyStateChanged();
                 logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}, Choice: {ChoiceId}",
-                    "StarshipVote", "starship", username, userId, "RiskConfirmed", choiceId);
+                    "StarshipVote", "starship", LogSanitizer.Clean(username), LogSanitizer.Clean(userId), "RiskConfirmed", LogSanitizer.Clean(choiceId));
                 return new ViewerGameActionResult(true, "Risky action confirmed!");
             }
 
@@ -1026,7 +1031,7 @@ public sealed class ViewerGameActionService(
             if (pending != null)
             {
                 logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}, Choice: {ChoiceId}",
-                    "StarshipVote", "starship", username, userId, "PendingRiskConfirmation", choiceId);
+                    "StarshipVote", "starship", LogSanitizer.Clean(username), LogSanitizer.Clean(userId), "PendingRiskConfirmation", LogSanitizer.Clean(choiceId));
                 return new ViewerGameActionResult(
                     Success: true,
                     Message: $"Confirm risky choice (up to {pending.MaximumLoss:N0} {pending.PointTypeName} at risk).",
@@ -1036,7 +1041,7 @@ public sealed class ViewerGameActionService(
             }
 
             logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}, Choice: {ChoiceId}",
-                "StarshipVote", "starship", username, userId, "Voted", choiceId);
+                "StarshipVote", "starship", LogSanitizer.Clean(username), LogSanitizer.Clean(userId), "Voted", LogSanitizer.Clean(choiceId));
             return new ViewerGameActionResult(true, $"Vote recorded for choice {choiceId}!");
         }
         catch (InvalidOperationException ex)

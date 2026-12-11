@@ -21,6 +21,7 @@ const FIELDS: { key: RetentionField; label: string; description: string }[] = [
   { key: 'ipLogMonths', label: 'IP Log Months To Keep', description: 'Months to retain viewer IP connection records. 0 deletes all IP records at the next cleanup.' },
   { key: 'ttsMaxAgeHours', label: 'TTS Audio Max Age (Hours)', description: 'Hours before cached TTS audio files are deleted.' },
   { key: 'clipsMaxAgeDays', label: 'Clips Cache Max Age (Days)', description: 'Days before cached clip video files are removed.' },
+  { key: 'usageAnalyticsDays', label: 'Usage Analytics Days To Keep', description: 'Days of daily usage counts kept for the Analytics page.' },
 ];
 
 function clampField(field: RetentionField, value: number) {
@@ -49,6 +50,7 @@ export function RetentionTab() {
         ipLogMonths: vars.ipLogMonths,
         ttsMaxAgeHours: vars.ttsMaxAgeHours,
         clipsMaxAgeDays: vars.clipsMaxAgeDays,
+        usageAnalyticsDays: vars.usageAnalyticsDays,
       }),
     onSuccess: (next, vars) => {
       queryClient.setQueryData<AppRetentionDto>(RETENTION_KEY, next);

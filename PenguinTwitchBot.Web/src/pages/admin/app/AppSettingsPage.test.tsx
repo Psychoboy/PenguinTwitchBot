@@ -51,7 +51,7 @@ const general = {
   defaultStarCitizenReferralUrl: 'https://example.com/default',
 };
 
-const retention = { chatHistoryMonths: 12, ipLogMonths: 6, ttsMaxAgeHours: 1, clipsMaxAgeDays: 30 };
+const retention = { chatHistoryMonths: 12, ipLogMonths: 6, ttsMaxAgeHours: 1, clipsMaxAgeDays: 30, usageAnalyticsDays: 365 };
 
 const features = [
   { key: 'Core', displayName: 'Core Service', description: 'Always running', isCore: true, isEnabled: true, isRunning: true },

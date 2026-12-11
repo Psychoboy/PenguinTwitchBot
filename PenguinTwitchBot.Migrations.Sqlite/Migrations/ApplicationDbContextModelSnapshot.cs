@@ -15,7 +15,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203033929_AddFishingOnlineOnly";
+    public override string LastMigrationId => "20261211160722_AddUsageAnalytics";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -183,6 +183,43 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("IX_Aliases_AliasName");
 
                 b.ToTable("Aliases");
+            });
+
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Analytics.UsageDailyCount", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Category")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("Count")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("Day")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Item")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Viewer")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Category", "Day");
+
+                b.HasIndex("Day", "Category", "Item", "Viewer")
+                    .IsUnique();
+
+                b.ToTable("UsageDailyCounts");
             });
 
         modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.AutoShoutout", b =>

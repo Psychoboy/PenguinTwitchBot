@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Notifications;
 using System.Text.Json;
@@ -104,7 +105,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 if (linkedTournamentId.HasValue && _endedTournamentIds.Contains(linkedTournamentId.Value))
                 {
                     _logger.LogInformation("Skipping paired Frenzy '{Name}' because tournament {TournamentId} already ended",
-                        safeName, linkedTournamentId.Value);
+                        LogSanitizer.Clean(safeName), linkedTournamentId.Value);
                     var expiredNow = DateTime.UtcNow;
                     return new FishingFrenzyState
                     {
@@ -168,7 +169,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 }
 
                 _logger.LogInformation("Started Fishing Frenzy '{Name}' for {Minutes}m ({Mult}x, category={Category})",
-                    state.Name, safeMinutes, safeMult, safeCategory ?? "All");
+                    LogSanitizer.Clean(state.Name), safeMinutes, safeMult, LogSanitizer.Clean(safeCategory) ?? "All");
 
                 return state;
             }

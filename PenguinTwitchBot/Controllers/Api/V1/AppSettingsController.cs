@@ -19,7 +19,8 @@ public sealed class AppSettingsController(
     IScheduledJobSettingsService scheduledJobSettings,
     IFeatureRuntimeCoordinator featureRuntimeCoordinator,
     IEmoteService emoteService,
-    ILogger<AppSettingsController> logger) : ControllerBase
+    ILogger<AppSettingsController> logger,
+    Bot.Analytics.IUsageAnalyticsSettingsService? usageAnalyticsSettings = null) : ControllerBase
 {
     public const int MaxTitleLength = 100;
     public const int MaxLocationLength = IntegrationsController.MaxLocationLength;
@@ -101,6 +102,10 @@ public sealed class AppSettingsController(
         if (RangeError(request.IpLogMonths, "IP log months", MaxMonths) is { } e2) return BadRequestProblem(e2);
         if (RangeError(request.TtsMaxAgeHours, "TTS max age hours", MaxTtsHours) is { } e3) return BadRequestProblem(e3);
         if (RangeError(request.ClipsMaxAgeDays, "Clips max age days", MaxClipsDays) is { } e4) return BadRequestProblem(e4);
+        if (request.UsageAnalyticsDays is < 1 or > Bot.Analytics.UsageAnalyticsSettings.MaxRetentionDays)
+        {
+            return BadRequestProblem($"Usage analytics days must be between 1 and {Bot.Analytics.UsageAnalyticsSettings.MaxRetentionDays}.");
+        }
 
         await WithWriteLock(async () =>
         {
@@ -108,6 +113,10 @@ public sealed class AppSettingsController(
             await ipLogRetentionSettings.SetIpLogMonthsToKeepAsync(request.IpLogMonths!.Value);
             await scheduledJobSettings.SetTtsCleanupMaxAgeHoursAsync(request.TtsMaxAgeHours!.Value);
             await scheduledJobSettings.SetClipsCleanupMaxAgeDaysAsync(request.ClipsMaxAgeDays!.Value);
+            if (request.UsageAnalyticsDays is { } usageDays && usageAnalyticsSettings != null)
+            {
+                await usageAnalyticsSettings.SaveAsync(usageAnalyticsSettings.Current with { RetentionDays = usageDays });
+            }
         });
         return Ok(await LoadRetentionAsync());
     }
@@ -246,7 +255,8 @@ public sealed class AppSettingsController(
         await chatHistoryRetentionSettings.GetChatHistoryMonthsToKeepAsync(DefaultChatHistoryMonths),
         await ipLogRetentionSettings.GetIpLogMonthsToKeepAsync(DefaultIpLogMonths),
         await scheduledJobSettings.GetTtsCleanupMaxAgeHoursAsync(DefaultTtsMaxAgeHours),
-        await scheduledJobSettings.GetClipsCleanupMaxAgeDaysAsync(DefaultClipsMaxAgeDays));
+        await scheduledJobSettings.GetClipsCleanupMaxAgeDaysAsync(DefaultClipsMaxAgeDays),
+        usageAnalyticsSettings?.Current.RetentionDays ?? Bot.Analytics.UsageAnalyticsSettings.DefaultRetentionDays);
 
     private async Task<IReadOnlyList<ScheduledJobDto>> LoadJobsAsync()
     {

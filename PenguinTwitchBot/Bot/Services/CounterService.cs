@@ -638,7 +638,7 @@ public class CounterService(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to write counter files for {CounterName}", counter.CounterName);
+            logger.LogError(ex, "Failed to write counter files for {CounterName}", LogSanitizer.Clean(counter.CounterName));
         }
     }
 }

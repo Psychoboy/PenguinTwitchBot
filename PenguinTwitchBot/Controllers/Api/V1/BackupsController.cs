@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -157,7 +158,7 @@ public sealed class BackupsController(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to restore backup {BackupName}", name);
+            logger.LogError(ex, "Failed to restore backup {BackupName}", LogSanitizer.Clean(name));
             return Problem(title: "Restore failed", detail: ex.Message, statusCode: StatusCodes.Status500InternalServerError);
         }
         finally

@@ -17,13 +17,16 @@ namespace PenguinTwitchBot.Bot.Queues
         private readonly Timer _updateTimer;
         private readonly ConcurrentDictionary<Guid, byte> _pendingLogUpdates = new();
         private readonly Lock _updateLock = new();
+        private readonly Analytics.IUsageTracker? _usageTracker;
         private bool _updatePending;
 
         public ActionExecutionLogger(
             ILogger<ActionExecutionLogger> logger, 
             IHubContext<MainHub> hubContext,
-            int maxLogEntries = 1000)
+            int maxLogEntries = 1000,
+            Analytics.IUsageTracker? usageTracker = null)
         {
+            _usageTracker = usageTracker;
             _logger = logger;
             _hubContext = hubContext;
             _maxLogEntries = maxLogEntries;
@@ -64,6 +67,7 @@ namespace PenguinTwitchBot.Bot.Queues
             {
                 log.State = ActionExecutionState.Running;
                 log.StartedAt = DateTime.UtcNow;
+                if (log.ActionId != null) _usageTracker?.Record(Analytics.UsageCategories.Action, log.ActionName);
 
                 _logger.LogTrace("Updated action {ActionName} to Running state", log.ActionName);
 
@@ -94,6 +98,7 @@ namespace PenguinTwitchBot.Bot.Queues
             {
                 log.State = ActionExecutionState.Failed;
                 log.CompletedAt = DateTime.UtcNow;
+                if (log.ActionId != null) _usageTracker?.Record(Analytics.UsageCategories.ActionFailure, log.ActionName);
                 log.ErrorMessage = errorMessage;
 
                 _logger.LogTrace("Updated action {ActionName} to Failed state: {ErrorMessage}", 
@@ -110,6 +115,7 @@ namespace PenguinTwitchBot.Bot.Queues
             {
                 log.State = ActionExecutionState.Failed;
                 log.CompletedAt = DateTime.UtcNow;
+                if (log.ActionId != null) _usageTracker?.Record(Analytics.UsageCategories.ActionFailure, log.ActionName);
                 log.ErrorMessage = errorMessage;
                 log.VariablesAfter = new Dictionary<string, string>(variablesAfter);
 
@@ -274,6 +280,7 @@ namespace PenguinTwitchBot.Bot.Queues
         {
             if (_logIndex.TryGetValue(actionLogId, out var log))
             {
+                if (log.ActionId != null) _usageTracker?.Record(Analytics.UsageCategories.SubAction, subActionType);
                 var subActionLog = new SubActionExecutionLog
                 {
                     SubActionType = subActionType,

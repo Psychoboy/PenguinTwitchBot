@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Bot.TwitchServices.TwitchModels;
 using PenguinTwitchBot.TwitchApi.Auth;
 using PenguinTwitchBot.TwitchApi.Helix;
@@ -104,7 +105,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Failed to send message. {message}", message);
+                logger.LogError(ex, "Failed to send message. {message}", LogSanitizer.Clean(message));
                 return null;
             }
         }

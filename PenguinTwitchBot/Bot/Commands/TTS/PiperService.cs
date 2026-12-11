@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using System.Collections.Frozen;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -463,12 +464,12 @@ public class PiperService(
             if (Directory.Exists(nestedDir)) Directory.Delete(nestedDir, recursive: true);
             foreach (var file in flatFiles) File.Delete(file);
             _loadedModels.TryRemove(modelKey, out _);
-            logger.LogInformation("Deleted cached Piper model {ModelKey}", modelKey);
+            logger.LogInformation("Deleted cached Piper model {ModelKey}", LogSanitizer.Clean(modelKey));
             return PiperModelDeleteResult.Deleted;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            logger.LogWarning(ex, "Could not delete Piper model {ModelKey}; it may be in use.", modelKey);
+            logger.LogWarning(ex, "Could not delete Piper model {ModelKey}; it may be in use.", LogSanitizer.Clean(modelKey));
             return PiperModelDeleteResult.InUse;
         }
         finally
@@ -493,28 +494,28 @@ public class PiperService(
             if (IsModelDownloaded(modelKey)) return true;
 
             Directory.CreateDirectory(PiperModelsDirectory);
-            logger.LogInformation("Downloading Piper voice model '{ModelKey}' to {Directory}...", modelKey, PiperModelsDirectory);
+            logger.LogInformation("Downloading Piper voice model '{ModelKey}' to {Directory}...", LogSanitizer.Clean(modelKey), PiperModelsDirectory);
             var model = await PiperDownloader.GetModelByKey(modelKey);
             if (model == null)
             {
-                logger.LogError("Piper voice model '{ModelKey}' not found.", modelKey);
+                logger.LogError("Piper voice model '{ModelKey}' not found.", LogSanitizer.Clean(modelKey));
                 return false;
             }
 
             if (await TryCheckRemoteCompatibilityAsync(model) == false)
             {
-                logger.LogWarning("Skipped downloading Piper voice model '{ModelKey}' because it is not compatible with the Piper engine.", modelKey);
+                logger.LogWarning("Skipped downloading Piper voice model '{ModelKey}' because it is not compatible with the Piper engine.", LogSanitizer.Clean(modelKey));
                 return false;
             }
 
             model = await model.DownloadModel(PiperModelsDirectory);
             _loadedModels[modelKey] = model;
-            logger.LogInformation("Successfully downloaded Piper voice model '{ModelKey}'.", modelKey);
+            logger.LogInformation("Successfully downloaded Piper voice model '{ModelKey}'.", LogSanitizer.Clean(modelKey));
             return true;
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to download Piper voice model '{ModelKey}'.", modelKey);
+            logger.LogError(ex, "Failed to download Piper voice model '{ModelKey}'.", LogSanitizer.Clean(modelKey));
             return false;
         }
         finally
@@ -677,7 +678,7 @@ public class PiperService(
         if (File.Exists(configPath) && HasMultiCodepointPhonemes(configPath))
             throw new PiperVoiceIncompatibleException(modelKey);
 
-        logger.LogInformation("Inferring Piper speech for voice '{ModelKey}'...", modelKey);
+        logger.LogInformation("Inferring Piper speech for voice '{ModelKey}'...", LogSanitizer.Clean(modelKey));
 
         // Write to a temp file instead of stdout to avoid Windows C-runtime text-mode
         // translation which corrupts binary WAV data (\n → \r\n in the child process output).
@@ -685,7 +686,7 @@ public class PiperService(
         var startInfo = BuildPiperStartInfo(onnxPath, configPath, tempWavPath);
         var audioBytes = await RunPiperAsync(startInfo, message, modelKey, tempWavPath);
 
-        logger.LogInformation("Piper successfully synthesized {ByteCount} bytes for voice '{ModelKey}'.", audioBytes.Length, modelKey);
+        logger.LogInformation("Piper successfully synthesized {ByteCount} bytes for voice '{ModelKey}'.", audioBytes.Length, LogSanitizer.Clean(modelKey));
         return audioBytes;
     }
 
@@ -755,10 +756,10 @@ public class PiperService(
             {
                 try { process.Kill(entireProcessTree: true); } catch (Exception ex)
                 {
-                    logger.LogWarning(ex, "Failed to terminate timed out Piper process for voice '{ModelKey}'.", modelKey);
+                    logger.LogWarning(ex, "Failed to terminate timed out Piper process for voice '{ModelKey}'.", LogSanitizer.Clean(modelKey));
                 }
                 try { await stderrTask; } catch { /* Ignore drain errors on timeout */ }
-                logger.LogError("Piper synthesis timed out after 60 seconds for voice '{ModelKey}'.", modelKey);
+                logger.LogError("Piper synthesis timed out after 60 seconds for voice '{ModelKey}'.", LogSanitizer.Clean(modelKey));
                 throw new TimeoutException($"Piper synthesis timed out for voice '{modelKey}'.");
             }
 
@@ -766,13 +767,13 @@ public class PiperService(
             if (process.ExitCode != 0)
             {
                 logger.LogError("Piper process exited with code {ExitCode} for voice '{ModelKey}'. Stderr: {Error}",
-                    process.ExitCode, modelKey, stderr.Trim());
+                    process.ExitCode, LogSanitizer.Clean(modelKey), LogSanitizer.Clean(stderr.Trim()));
                 throw new InvalidOperationException($"Piper process failed (exit {process.ExitCode}): {stderr.Trim()}");
             }
 
             if (!File.Exists(outputWavPath))
             {
-                logger.LogError("Piper produced no output file for voice '{ModelKey}'. Stderr: {Error}", modelKey, stderr.Trim());
+                logger.LogError("Piper produced no output file for voice '{ModelKey}'. Stderr: {Error}", LogSanitizer.Clean(modelKey), LogSanitizer.Clean(stderr.Trim()));
                 throw new InvalidOperationException($"Piper produced no output file: {stderr.Trim()}");
             }
 
@@ -780,7 +781,7 @@ public class PiperService(
             if (audioBytes.Length <= 44)
             {
                 logger.LogError("Piper produced empty audio ({ByteCount} bytes) for voice '{ModelKey}'. Stderr: {Error}",
-                    audioBytes.Length, modelKey, stderr.Trim());
+                    audioBytes.Length, LogSanitizer.Clean(modelKey), LogSanitizer.Clean(stderr.Trim()));
                 throw new InvalidOperationException($"Piper produced empty audio ({audioBytes.Length} bytes): {stderr.Trim()}");
             }
 

@@ -19,7 +19,8 @@ namespace PenguinTwitchBot.Bot.Core
         IKnownBots knownBots,
         IConfiguration configuration,
         IServiceScopeFactory scopeFactory,
-        IHubContext<MainHub> hubContext) : IServiceBackbone
+        IHubContext<MainHub> hubContext,
+        Analytics.IUsageTracker? usageTracker = null) : IServiceBackbone
     {
         static readonly SemaphoreSlim _semaphoreSlim = new(1);
         public bool HealthStatus { get; private set; } = true;
@@ -265,6 +266,7 @@ namespace PenguinTwitchBot.Bot.Core
 
         public async Task OnChannelPointRedeem(string userId, string userName, string title, string userInput)
         {
+            usageTracker?.Record(Analytics.UsageCategories.Reward, title, userName);
             if (ChannelPointRedeemEvent != null)
             {
                 await ChannelPointRedeemEvent(this, new ChannelPointRedeemEventArgs
