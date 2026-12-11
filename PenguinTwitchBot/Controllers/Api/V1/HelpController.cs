@@ -1,8 +1,6 @@
 using PenguinTwitchBot.Models.Api.V1;
-using System.Reflection;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using MudBlazor;
 using PenguinTwitchBot.Helpers;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
@@ -15,8 +13,6 @@ public sealed class HelpController(IHelpContentService helpContent) : Controller
 {
     internal const string FallbackIcon = "HelpOutline";
     private const int MaxTopicIdLength = 64;
-
-    private static readonly Lazy<IReadOnlyDictionary<string, string>> IconNamesBySvg = new(BuildIconNames);
 
     private static readonly Lazy<MarkdownGuideDto> MarkdownGuide = new(() => new MarkdownGuideDto(
         MarkdownGuideCatalog.Title,
@@ -51,19 +47,8 @@ public sealed class HelpController(IHelpContentService helpContent) : Controller
             topic.Tabs.Select(t => new HelpTabDto(t.Title, IconName(t.Icon), GitHubMarkdownRenderer.RenderToHtml(t.Markdown))).ToList()));
     }
 
-    internal static string IconName(string? svg) =>
-        svg is not null && IconNamesBySvg.Value.TryGetValue(svg, out var name) ? name : FallbackIcon;
-
-    private static IReadOnlyDictionary<string, string> BuildIconNames()
-    {
-        var names = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var type in new[] { typeof(Icons.Material.Filled), typeof(Icons.Custom.Brands) })
-        {
-            foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static))
-            {
-                if (field.GetValue(null) is string svg) names.TryAdd(svg, field.Name);
-            }
-        }
-        return names;
-    }
+    internal static string IconName(string? name) =>
+        name is not null && (MaterialIconData.Material("Filled").ContainsKey(name) || MaterialIconData.Custom("Brands").ContainsKey(name))
+            ? name
+            : FallbackIcon;
 }

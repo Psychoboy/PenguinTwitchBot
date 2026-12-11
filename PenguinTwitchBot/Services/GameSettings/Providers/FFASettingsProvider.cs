@@ -1,7 +1,6 @@
 ﻿using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.PastyGames;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor;
 using static PenguinTwitchBot.Services.GameSettings.GameSettingsProviderHelpers;
 
 namespace PenguinTwitchBot.Services.GameSettings.Providers;
@@ -10,7 +9,7 @@ public class FFASettingsProvider : IGameSettingsFormProvider
 {
     public string DisplayName => "FFA";
     public string? Description => "Free-for-all last-viewer-standing game";
-    public string Icon => Icons.Material.Filled.EmojiEvents;
+    public string Icon => "EmojiEvents";
     public string? PointsGameName => FFA.GAMENAME;
 
     public async Task<Dictionary<string, object?>> LoadAsync(IServiceProvider serviceProvider)
@@ -53,7 +52,7 @@ public class FFASettingsProvider : IGameSettingsFormProvider
         new()
         {
             Title = "Gameplay",
-            Icon = Icons.Material.Filled.Settings,
+            Icon = "Settings",
             Columns = 2,
             Fields =
             [
@@ -66,7 +65,7 @@ public class FFASettingsProvider : IGameSettingsFormProvider
         {
             Title = "Messages",
             Description = "Variables: {Name}, {Points}, {PointType}, {CommandName}, {Cost}",
-            Icon = Icons.Material.Filled.Chat,
+            Icon = "Chat",
             Fields =
             [
                 new() { Key = FFA.STARTING, Label = "Starting", FieldType = GameSettingFieldType.String },

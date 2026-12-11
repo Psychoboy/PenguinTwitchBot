@@ -1,7 +1,6 @@
 using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.PastyGames;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor;
 using static PenguinTwitchBot.Services.GameSettings.GameSettingsProviderHelpers;
 
 namespace PenguinTwitchBot.Services.GameSettings.Providers;
@@ -10,7 +9,7 @@ public class GambleSettingsProvider : IGameSettingsFormProvider
 {
     public string DisplayName => "Gamble";
     public string? Description => "Dice roll gambling with accumulating jackpot";
-    public string Icon => Icons.Material.Filled.Casino;
+    public string Icon => "Casino";
     public string? PointsGameName => Gamble.GAMENAME;
 
     public async Task<Dictionary<string, object?>> LoadAsync(IServiceProvider serviceProvider)
@@ -74,7 +73,7 @@ public class GambleSettingsProvider : IGameSettingsFormProvider
         new()
         {
             Title = "Gameplay",
-            Icon = Icons.Material.Filled.Settings,
+            Icon = "Settings",
             Columns = 2,
             Fields =
             [
@@ -91,7 +90,7 @@ public class GambleSettingsProvider : IGameSettingsFormProvider
         {
             Title = "Messages",
             Description = "Variables: {Name}, {Rolled}, {Points}, {PointType}, {MaxBet}, {MinBet}, {Jackpot}",
-            Icon = Icons.Material.Filled.Chat,
+            Icon = "Chat",
             Fields =
             [
                 new() { Key = Gamble.WIN_MESSAGE, Label = "Win", FieldType = GameSettingFieldType.String },

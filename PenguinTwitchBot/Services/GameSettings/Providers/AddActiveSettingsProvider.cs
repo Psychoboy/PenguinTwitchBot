@@ -1,7 +1,6 @@
 ﻿using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.TicketGames;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor;
 using static PenguinTwitchBot.Services.GameSettings.GameSettingsProviderHelpers;
 
 namespace PenguinTwitchBot.Services.GameSettings.Providers;
@@ -10,7 +9,7 @@ public class AddActiveSettingsProvider : IGameSettingsFormProvider
 {
     public string DisplayName => "Add Active";
     public string? Description => "Bulk point distribution to active users on a timer";
-    public string Icon => Icons.Material.Filled.GroupAdd;
+    public string Icon => "GroupAdd";
     public string? PointsGameName => AddActive.GAMENAME;
 
     public async Task<Dictionary<string, object?>> LoadAsync(IServiceProvider serviceProvider)
@@ -40,7 +39,7 @@ public class AddActiveSettingsProvider : IGameSettingsFormProvider
         {
             Title = "Configuration",
             Description = "Controls how and when points are distributed",
-            Icon = Icons.Material.Filled.Settings,
+            Icon = "Settings",
             Columns = 2,
             Fields =
             [
@@ -51,7 +50,7 @@ public class AddActiveSettingsProvider : IGameSettingsFormProvider
         new()
         {
             Title = "Messages",
-            Icon = Icons.Material.Filled.Chat,
+            Icon = "Chat",
             Fields =
             [
                 new() { Key = AddActive.MESSAGE, Label = "Distribution Message", FieldType = GameSettingFieldType.String, HelperText = "Variables: {Amount}, {PointType}" },

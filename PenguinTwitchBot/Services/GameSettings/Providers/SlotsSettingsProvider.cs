@@ -1,7 +1,6 @@
 using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.PastyGames;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor;
 using static PenguinTwitchBot.Services.GameSettings.GameSettingsProviderHelpers;
 
 namespace PenguinTwitchBot.Services.GameSettings.Providers;
@@ -10,7 +9,7 @@ public class SlotsSettingsProvider : IGameSettingsFormProvider
 {
     public string DisplayName => "Slots";
     public string? Description => "Slot machine with configurable emotes and payout multipliers";
-    public string Icon => Icons.Material.Filled.ViewWeek;
+    public string Icon => "ViewWeek";
     public string? PointsGameName => Slots.GAMENAME;
 
     public async Task<Dictionary<string, object?>> LoadAsync(IServiceProvider serviceProvider)
@@ -64,7 +63,7 @@ public class SlotsSettingsProvider : IGameSettingsFormProvider
         new()
         {
             Title = "Payout Multipliers",
-            Icon = Icons.Material.Filled.MonetizationOn,
+            Icon = "MonetizationOn",
             Columns = 2,
             Fields =
             [
@@ -78,7 +77,7 @@ public class SlotsSettingsProvider : IGameSettingsFormProvider
         new()
         {
             Title = "Emotes",
-            Icon = Icons.Material.Filled.EmojiEmotions,
+            Icon = "EmojiEmotions",
             Fields =
             [
                 new() { Key = Slots.GAMESETTING_EMOTES, Label = "Emotes", FieldType = GameSettingFieldType.String, Required = true, HelperText = "Comma-separated, 3–12 emotes" },

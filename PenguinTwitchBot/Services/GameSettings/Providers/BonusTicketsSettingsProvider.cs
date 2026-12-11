@@ -1,7 +1,6 @@
 using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.TicketGames;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor;
 using static PenguinTwitchBot.Services.GameSettings.GameSettingsProviderHelpers;
 
 namespace PenguinTwitchBot.Services.GameSettings.Providers;
@@ -10,7 +9,7 @@ public class BonusTicketsSettingsProvider : IGameSettingsFormProvider
 {
     public string DisplayName => "Bonus Points";
     public string? Description => "One-time per-stream bonus point claim via the bot website";
-    public string Icon => Icons.Material.Filled.Stars;
+    public string Icon => "Stars";
     public string? PointsGameName => BonusTickets.GAMENAME;
 
     public async Task<Dictionary<string, object?>> LoadAsync(IServiceProvider serviceProvider)
@@ -55,7 +54,7 @@ public class BonusTicketsSettingsProvider : IGameSettingsFormProvider
         {
             Title = "Amounts",
             Description = "Random point range awarded on each claim",
-            Icon = Icons.Material.Filled.Casino,
+            Icon = "Casino",
             Columns = 2,
             Fields =
             [
@@ -67,7 +66,7 @@ public class BonusTicketsSettingsProvider : IGameSettingsFormProvider
         {
             Title = "Messages",
             Description = "Use {Name} for username, {Amount} for points won, {Total} for new balance, and {PointsName} for the configured point type name",
-            Icon = Icons.Material.Filled.Chat,
+            Icon = "Chat",
             Fields =
             [
                 new() { Key = BonusTickets.ANNOUNCEINCHAT, Label = "Announce Claims in Chat", FieldType = GameSettingFieldType.Bool, HelperText = "When disabled, viewers still receive their bonus points silently without posting in Twitch chat" },

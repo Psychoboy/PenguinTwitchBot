@@ -2,8 +2,7 @@
 {
     /// <summary>
     /// Material Design Icons (MDI) constants for use in attributes.
-    /// These are compile-time constants (const) so they can be used in attribute parameters,
-    /// unlike MudBlazor's Icons.Material.Filled.* which are static readonly.
+    /// These are compile-time constants (const) so they can be used in attribute parameters.
     /// Reference: https://pictogrammers.com/library/mdi/
     /// </summary>
     public static class MdiIcons

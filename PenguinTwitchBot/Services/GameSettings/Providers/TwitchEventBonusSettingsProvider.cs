@@ -1,7 +1,6 @@
 using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Core.Points;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor;
 using static PenguinTwitchBot.Services.GameSettings.GameSettingsProviderHelpers;
 
 namespace PenguinTwitchBot.Services.GameSettings.Providers;
@@ -10,7 +9,7 @@ public class TwitchEventBonusSettingsProvider : IGameSettingsFormProvider
 {
     public string DisplayName => "Loyalty Bonuses (Subs & Bits)";
     public string? Description => "Points awarded for subscriptions and bit cheers";
-    public string Icon => Icons.Material.Filled.Loyalty;
+    public string Icon => "Loyalty";
     public string? PointsGameName => TwitchEventsBonus.GAMENAME;
 
     public async Task<Dictionary<string, object?>> LoadAsync(IServiceProvider serviceProvider)
@@ -48,7 +47,7 @@ public class TwitchEventBonusSettingsProvider : IGameSettingsFormProvider
         {
             Title = "Point Rewards",
             Description = "How many points viewers earn per sub or cheer",
-            Icon = Icons.Material.Filled.Paid,
+            Icon = "Paid",
             Columns = 2,
             Fields =
             [
@@ -60,7 +59,7 @@ public class TwitchEventBonusSettingsProvider : IGameSettingsFormProvider
         {
             Title = "Subscription Messages",
             Description = "Use {Name} for display name, {Details} for month/streak info (auto-populated when present)",
-            Icon = Icons.Material.Filled.CardMembership,
+            Icon = "CardMembership",
             Fields =
             [
                 new() { Key = TwitchEventsBonus.SUBMESSAGE,     Label = "Sub Message",      FieldType = GameSettingFieldType.String, Required = true, HelperText = "Sent when a viewer subscribes. {Name}, {Details}" },
@@ -72,7 +71,7 @@ public class TwitchEventBonusSettingsProvider : IGameSettingsFormProvider
         {
             Title = "Cheer Messages",
             Description = "Use {Name} for display name, {Amount} for bit count",
-            Icon = Icons.Material.Filled.EmojiEvents,
+            Icon = "EmojiEvents",
             Fields =
             [
                 new() { Key = TwitchEventsBonus.CHEERMESSAGE,          Label = "Cheer Message",           FieldType = GameSettingFieldType.String, Required = true, HelperText = "Sent when a named viewer cheers. {Name}, {Amount}" },

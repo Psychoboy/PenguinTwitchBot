@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
-using MudBlazor;
 using NSubstitute;
 using PenguinTwitchBot.Controllers.Api.V1;
 using PenguinTwitchBot.Services;
@@ -40,10 +39,10 @@ public class HelpControllerTests
     [Fact]
     public async Task GetTopic_MapsIconsToNamesAndRendersMarkdown()
     {
-        _help.GetTopicAsync("demo").Returns(new HelpTopic("demo", "Demo Guide", Icons.Material.Filled.Security,
+        _help.GetTopicAsync("demo").Returns(new HelpTopic("demo", "Demo Guide", "Security",
         [
-            new HelpTabItem("Basics", Icons.Custom.Brands.YouTube, "> [!TIP]\n> **Bold** tip"),
-            new HelpTabItem("Other", "<svg>unknown</svg>", "Plain"),
+            new HelpTabItem("Basics", "YouTube", "> [!TIP]\n> **Bold** tip"),
+            new HelpTabItem("Other", "NotARealIcon", "Plain"),
         ]));
 
         var topic = ValueOf(await new HelpController(_help).GetTopic("demo"));

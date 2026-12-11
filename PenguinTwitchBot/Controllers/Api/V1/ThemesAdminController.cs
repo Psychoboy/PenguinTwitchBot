@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using MudBlazor;
 using PenguinTwitchBot.Models.Api.V1;
 using PenguinTwitchBot.Models.Themes;
 
@@ -38,7 +37,6 @@ public sealed class ThemesAdminController(ICustomThemeService themeService, ILog
     [ProducesResponseType(typeof(AdminThemeDto), StatusCodes.Status200OK)]
     public ActionResult<AdminThemeDto> GetTemplate()
     {
-        var defaults = new MudTheme();
         return Ok(new AdminThemeDto(
             string.Empty,
             "New Custom Theme",
@@ -47,8 +45,8 @@ public sealed class ThemesAdminController(ICustomThemeService themeService, ILog
             false,
             true,
             true,
-            ThemePaletteModel.FromPalette(defaults.PaletteLight),
-            ThemePaletteModel.FromPalette(defaults.PaletteDark)));
+            ThemePaletteModel.DefaultLight(),
+            ThemePaletteModel.DefaultDark()));
     }
 
     [HttpPost]
