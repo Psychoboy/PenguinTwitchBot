@@ -1,6 +1,7 @@
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GiveawayPage } from './GiveawayPage';
 
@@ -65,7 +66,9 @@ describe('GiveawayPage', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <MantineProvider>
-          <GiveawayPage />
+          <MemoryRouter>
+            <GiveawayPage />
+          </MemoryRouter>
         </MantineProvider>
       </QueryClientProvider>
     );

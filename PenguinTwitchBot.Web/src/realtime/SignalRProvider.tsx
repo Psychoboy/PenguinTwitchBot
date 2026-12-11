@@ -144,6 +144,7 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
       if (!active) return;
       setStatus('connected');
       void refreshBootstrapState();
+      void queryClient.invalidateQueries({ queryKey: ['homepage-counters'] });
     });
     connection.onclose(() => active && setStatus('disconnected'));
 
@@ -160,6 +161,7 @@ export function SignalRProvider({ children }: { children: ReactNode }) {
           setStatus('connected');
           if (wasRetrying) {
             void refreshBootstrapState();
+            void queryClient.invalidateQueries({ queryKey: ['homepage-counters'] });
           }
         }
       } catch {

@@ -1,6 +1,7 @@
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LiveGamesPage } from './LiveGamesPage';
 
@@ -97,7 +98,9 @@ describe('LiveGamesPage', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <MantineProvider>
-          <LiveGamesPage />
+          <MemoryRouter>
+            <LiveGamesPage />
+          </MemoryRouter>
         </MantineProvider>
       </QueryClientProvider>
     );
@@ -189,7 +192,9 @@ describe('LiveGamesPage', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <MantineProvider>
-          <LiveGamesPage />
+          <MemoryRouter>
+            <LiveGamesPage />
+          </MemoryRouter>
         </MantineProvider>
       </QueryClientProvider>
     );

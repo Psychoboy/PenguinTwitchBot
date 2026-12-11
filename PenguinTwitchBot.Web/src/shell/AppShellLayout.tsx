@@ -256,10 +256,11 @@ export function AppShellLayout() {
       <AppShell.Navbar className="ptb-navbar" p="xs">
         <AppShell.Section grow component={ScrollArea}>
           <NavLink
-            component="a"
-            href="/"
+            component={Link}
+            to="/"
             label="Home"
             leftSection={<Home size={16} />}
+            active={location.pathname === '/'}
             className="ptb-nav-link"
           />
 

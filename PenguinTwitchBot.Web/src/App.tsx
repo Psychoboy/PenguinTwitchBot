@@ -1,11 +1,17 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Center, Loader } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { SignalRProvider, useSignalR } from './realtime/SignalRProvider';
 import { AppShellLayout } from './shell/AppShellLayout';
 import { PtbThemeProvider } from './theme/ThemeProvider';
 
+const HomePage = lazy(() =>
+  import('./pages/home/HomePage').then((m) => ({ default: m.HomePage }))
+);
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
+);
 const CommandsPage = lazy(() =>
   import('./pages/viewer/CommandsPage').then((m) => ({ default: m.CommandsPage }))
 );
@@ -284,6 +290,7 @@ export function App() {
               <Routes>
                 <Route path="/musicplayer" element={<MusicPlayerPage />} />
                 <Route element={<AppShellLayout />}>
+                  <Route path="/" element={<HomePage />} />
                   <Route path="/commands" element={<CommandsPage />} />
                   <Route path="/acommands" element={<AudioCommandsPage />} />
                   <Route path="/quotes" element={<QuotesPage />} />
@@ -366,7 +373,7 @@ export function App() {
                   <Route path="/settings/integrations" element={<IntegrationSettingsPage />} />
                   <Route path="/settings/app" element={<AppSettingsPage />} />
                   <Route path="/settings/themes" element={<ThemeSettingsPage />} />
-                  <Route path="*" element={<Navigate to="/commands" replace />} />
+                  <Route path="*" element={<NotFoundPage />} />
                 </Route>
               </Routes>
             </Suspense>

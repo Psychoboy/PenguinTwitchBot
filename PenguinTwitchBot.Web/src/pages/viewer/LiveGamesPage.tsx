@@ -20,6 +20,7 @@ import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  ExternalLink,
   Fish,
   Gamepad2,
   LogIn,
@@ -29,6 +30,7 @@ import {
   Ticket,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   castFishingLine,
   enterRaffle,
@@ -149,8 +151,17 @@ function EmotePickerInput({
 }
 
 export function LiveGamesPage() {
+  return (
+    <Container fluid py="sm">
+      <LiveGamesPanel />
+    </Container>
+  );
+}
+
+export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; title?: string | null }) {
+  const location = useLocation();
   const queryClient = useQueryClient();
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   const [lastFishMessage, setLastFishMessage] = useState<string | null>(null);
   const [gameInputs, setGameInputs] = useState<Record<string, string>>(() => loadSavedEmotes());
   const [pendingRisk, setPendingRisk] = useState<{
@@ -162,21 +173,16 @@ export function LiveGamesPage() {
 
   const snapshotQuery = useQuery({
     queryKey: ['live-games'],
-    queryFn: async ({ signal }) => {
-      const data = await fetchLiveGamesSnapshot(signal);
-      setElapsedSeconds(0);
-      return data;
-    },
+    queryFn: ({ signal }) => fetchLiveGamesSnapshot(signal),
     refetchInterval: 3000,
     refetchIntervalInBackground: true,
   });
 
   const snapshot = snapshotQuery.data;
+  const elapsedSeconds = snapshot ? Math.max(0, Math.floor((now - snapshotQuery.dataUpdatedAt) / 1000)) : 0;
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
-    }, 1000);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -345,20 +351,29 @@ export function LiveGamesPage() {
 
   const fishingCooldown = Math.max(0, (snapshot?.fishingCooldown?.remainingSeconds ?? 0) - elapsedSeconds);
 
-  return (
-    <Container fluid py="sm">
+  const heading = title?.trim() || 'Live Stream Games';
+  const signInHref = `/signin?r=${encodeURIComponent(`${location.pathname}${location.search}`)}`;
+  const gridCols = compact ? 1 : { base: 1, sm: 2 };
+
+  const content = (
+    <>
       <Stack gap="md">
         <Group justify="space-between" align="center" wrap="wrap">
           <Group gap="xs">
-            <Gamepad2 size={24} />
+            <Gamepad2 size={compact ? 20 : 24} />
             <div>
-              <Title order={2}>Live Stream Games</Title>
+              <Title order={compact ? 4 : 2}>{heading}</Title>
               <Text size="xs" c="dimmed">
                 Play active stream games right here. Updates automatically.
               </Text>
             </div>
           </Group>
           <Group gap="xs">
+            {compact && (
+              <Button component={Link} to="/play" variant="subtle" size="xs" rightSection={<ExternalLink size={14} />}>
+                Open Full Page
+              </Button>
+            )}
             {isAuthenticated && (
               <Button
                 variant="subtle"
@@ -386,7 +401,7 @@ export function LiveGamesPage() {
               <Text size="sm">
                 Log in with Twitch to cast your fishing line, join active minigames, enter raffles, or vote in Starship Expedition.
               </Text>
-              <Button component="a" href="/signin?r=%2Fplay" size="xs" leftSection={<LogIn size={14} />}>
+              <Button component="a" href={signInHref} size="xs" leftSection={<LogIn size={14} />}>
                 Sign In with Twitch
               </Button>
             </Group>
@@ -400,7 +415,7 @@ export function LiveGamesPage() {
         )}
 
         {snapshotQuery.isLoading ? (
-          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+          <SimpleGrid cols={gridCols} spacing="md">
             <Skeleton height={200} />
             <Skeleton height={200} />
           </SimpleGrid>
@@ -408,7 +423,7 @@ export function LiveGamesPage() {
           <Alert color="ptbInfo">No interactive stream games are currently enabled.</Alert>
         ) : (
           <>
-            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+            <SimpleGrid cols={gridCols} spacing="md">
               {snapshot.fishingEnabled && (
                 <Card withBorder className="ptb-surface" padding="md">
                   <Stack gap="sm">
@@ -735,6 +750,16 @@ export function LiveGamesPage() {
           </Group>
         </Stack>
       </Modal>
-    </Container>
+    </>
+  );
+
+  if (!compact) {
+    return content;
+  }
+
+  return (
+    <Card withBorder className="ptb-surface" padding="md">
+      {content}
+    </Card>
   );
 }
