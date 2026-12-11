@@ -1,17 +1,10 @@
+using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Helpers;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
-
-public sealed record MarkdownPreviewRequest(
-    string? Markdown,
-    bool Safe = false,
-    Guid? PointTypeId = null,
-    int? PointsPerEntry = null);
-
-public sealed record MarkdownPreviewResponse(string Html);
 
 [ApiController]
 [Route("api/v1/markdown")]

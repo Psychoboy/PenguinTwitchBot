@@ -1,27 +1,9 @@
 import { apiFetch } from './client';
+import type { ApiSchema } from './generated';
 
-export interface RaidHistoryRowDto {
-  id: string | null;
-  userId: string;
-  name: string;
-  displayName: string;
-  totalIncomingRaids: number;
-  totalIncomingRaidViewers: number;
-  totalOutgoingRaids: number;
-  totalOutgoingRaidViewers: number;
-  isOnline: boolean;
-  lastIncomingRaidUtc: string | null;
-  lastOutgoingRaidUtc: string | null;
-  lastGame: string;
-  isStreamTeamMember: boolean;
-  streamTeamNames: string[];
-  isHistoryEntry: boolean;
-}
+export type RaidHistoryRowDto = ApiSchema<'RaidHistoryRowDto'>;
 
-export interface RaidHistoryStateDto {
-  showLiveTeamMembers: boolean;
-  items: RaidHistoryRowDto[];
-}
+export type RaidHistoryStateDto = ApiSchema<'RaidHistoryStateDto'>;
 
 export function fetchRaidHistory(signal?: AbortSignal): Promise<RaidHistoryStateDto> {
   return apiFetch<RaidHistoryStateDto>('/api/v1/raid-history', { signal });
@@ -52,15 +34,7 @@ export function startRaid(name: string): Promise<void> {
   });
 }
 
-export interface AutoShoutoutDto {
-  id: string;
-  name: string;
-  customMessage: string | null;
-  autoPlayClip: boolean;
-  useAi: boolean;
-  additionalPrompt: string;
-  lastShoutoutUtc: string | null;
-}
+export type AutoShoutoutDto = ApiSchema<'AutoShoutoutDto'>;
 
 export interface SaveAutoShoutoutRequest {
   name: string;
@@ -89,18 +63,9 @@ export function deleteAutoShoutout(id: string): Promise<void> {
   return apiFetch<void>(`/api/v1/auto-shoutouts/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-export interface StreamTeamMemberDto {
-  userId: string;
-  login: string;
-  displayName: string;
-  teamNames: string[];
-  isConfigured: boolean;
-}
+export type StreamTeamMemberDto = ApiSchema<'StreamTeamMemberDto'>;
 
-export interface BulkAddAutoShoutoutsResponse {
-  added: string[];
-  skipped: string[];
-}
+export type BulkAddAutoShoutoutsResponse = ApiSchema<'BulkAddAutoShoutoutsResponse'>;
 
 export function fetchStreamTeamMembers(signal?: AbortSignal): Promise<StreamTeamMemberDto[]> {
   return apiFetch<StreamTeamMemberDto[]>('/api/v1/auto-shoutouts/team', { signal });
@@ -113,27 +78,11 @@ export function bulkAddAutoShoutouts(names: string[], autoPlayClip: boolean, use
   });
 }
 
-export interface WordFilterDto {
-  id: string;
-  phrase: string;
-  isRegex: boolean;
-  permaBan: boolean;
-  timeOutLength: number;
-  banReason: string;
-  isSilent: boolean;
-  message: string;
-  excludeRegulars: boolean;
-  excludeSubscribers: boolean;
-  excludeVips: boolean;
-}
+export type WordFilterDto = ApiSchema<'WordFilterDto'>;
 
 export type SaveWordFilterRequest = Omit<WordFilterDto, 'id'>;
 
-export interface TestWordFilterResponse {
-  matched: boolean;
-  matches: WordFilterDto[];
-  error: string | null;
-}
+export type TestWordFilterResponse = ApiSchema<'TestWordFilterResponse'>;
 
 export const WORD_FILTER_MAX_TIMEOUT_SECONDS = 1209600;
 
@@ -172,96 +121,27 @@ export function testWordFilters(
   });
 }
 
-export interface ViewerSummaryDto {
-  id: string;
-  username: string;
-  displayName: string;
-  title: string;
-  isSubscriber: boolean;
-  isModerator: boolean;
-  isVip: boolean;
-  lastSeenUtc: string | null;
-}
+export type ViewerSummaryDto = ApiSchema<'ViewerSummaryDto'>;
 
-export interface ViewerSearchResponse {
-  items: ViewerSummaryDto[];
-  truncated: boolean;
-}
+export type ViewerSearchResponse = ApiSchema<'ViewerSearchResponse'>;
 
-export interface ViewerRankDto {
-  value: number;
-  rank: number;
-}
+export type ViewerRankDto = ApiSchema<'ViewerRankDto'>;
 
-export interface ViewerPointRankDto {
-  pointTypeId: string;
-  pointTypeName: string;
-  points: number;
-  rank: number;
-}
+export type ViewerPointRankDto = ApiSchema<'ViewerPointRankDto'>;
 
-export interface ViewerSubscriptionDto {
-  isActive: boolean;
-  tier: string;
-  isGift: boolean;
-  gifterName: string | null;
-  totalMonths: number;
-  consecutiveMonths: number;
-  lastSubUtc: string | null;
-  endedAtUtc: string | null;
-}
+export type ViewerSubscriptionDto = ApiSchema<'ViewerSubscriptionDto'>;
 
-export interface ViewerProfileDto {
-  id: string;
-  userId: string;
-  username: string;
-  displayName: string;
-  title: string;
-  isBroadcaster: boolean;
-  isModerator: boolean;
-  isVip: boolean;
-  isSubscriber: boolean;
-  lastSeenUtc: string | null;
-  followedUtc: string | null;
-  accountCreatedUtc: string | null;
-  messages: ViewerRankDto | null;
-  watchTimeSeconds: ViewerRankDto | null;
-  watchTime: string;
-  points: ViewerPointRankDto[];
-  subscription: ViewerSubscriptionDto | null;
-}
+export type ViewerProfileDto = ApiSchema<'ViewerProfileDto'>;
 
-export interface ViewerChatMessageDto {
-  id: string;
-  message: string;
-  createdUtc: string | null;
-}
+export type ViewerChatMessageDto = ApiSchema<'ViewerChatMessageDto'>;
 
-export interface ViewerChatPageDto {
-  items: ViewerChatMessageDto[];
-  totalCount: number;
-  page: number;
-  pageSize: number;
-}
+export type ViewerChatPageDto = ApiSchema<'ViewerChatPageDto'>;
 
-export interface IpLogDto {
-  username: string;
-  ip: string;
-  count: number;
-  lastUsedUtc: string;
-}
+export type IpLogDto = ApiSchema<'IpLogDto'>;
 
-export interface ViewerIpLogsDto {
-  connections: IpLogDto[];
-  sharedAccounts: IpLogDto[];
-}
+export type ViewerIpLogsDto = ApiSchema<'ViewerIpLogsDto'>;
 
-export interface SharedIpPairDto {
-  user1: string;
-  user2: string;
-  user1Excluded: boolean;
-  user2Excluded: boolean;
-}
+export type SharedIpPairDto = ApiSchema<'SharedIpPairDto'>;
 
 export const VIEWER_SEARCH_MIN = 3;
 export const VIEWER_SEARCH_MAX = 25;
@@ -302,10 +182,7 @@ export function fetchSharedIps(signal?: AbortSignal): Promise<SharedIpPairDto[]>
   return apiFetch<SharedIpPairDto[]>('/api/v1/viewers/shared-ips', { signal });
 }
 
-export interface KnownBotDto {
-  id: string;
-  username: string;
-}
+export type KnownBotDto = ApiSchema<'KnownBotDto'>;
 
 export function fetchKnownBots(signal?: AbortSignal): Promise<KnownBotDto[]> {
   return apiFetch<KnownBotDto[]>('/api/v1/known-bots', { signal });
@@ -319,33 +196,11 @@ export function removeKnownBot(id: string): Promise<void> {
   return apiFetch<void>(`/api/v1/known-bots/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-export interface WebSessionDto {
-  sessionId: string;
-  username: string;
-  userId: string;
-  lastPage: string;
-  lastSeenUtc: string;
-  ip: string | null;
-}
+export type WebSessionDto = ApiSchema<'WebSessionDto'>;
 
-export interface ExtensionSessionDto {
-  sessionKey: string;
-  username: string | null;
-  hasProfile: boolean;
-  isIdentityShared: boolean;
-  shortOpaqueId: string;
-  role: string;
-  lastFeature: string;
-  firstSeenUtc: string;
-  lastSeenUtc: string;
-  ip: string | null;
-  requestCount: number;
-}
+export type ExtensionSessionDto = ApiSchema<'ExtensionSessionDto'>;
 
-export interface ConnectedViewersDto {
-  webSessions: WebSessionDto[];
-  extensionSessions: ExtensionSessionDto[];
-}
+export type ConnectedViewersDto = ApiSchema<'ConnectedViewersDto'>;
 
 export function fetchConnectedViewers(signal?: AbortSignal): Promise<ConnectedViewersDto> {
   return apiFetch<ConnectedViewersDto>('/api/v1/connected-viewers', { signal });
@@ -358,47 +213,13 @@ export function revokeSession(userId: string): Promise<void> {
 export type SubscriberFilter = 'current' | 'past' | 'all';
 export type SubscriberSortKey = 'username' | 'tier' | 'totalmonths' | 'consecutivemonths' | 'lastsub';
 
-export interface SubscriberDto {
-  id: string;
-  userId: string;
-  username: string;
-  displayName: string;
-  isActive: boolean;
-  tier: string;
-  isGift: boolean;
-  gifterName: string | null;
-  totalMonths: number;
-  consecutiveMonths: number;
-  lastSubUtc: string | null;
-  endedAtUtc: string | null;
-  viewerId: string | null;
-}
+export type SubscriberDto = ApiSchema<'SubscriberDto'>;
 
-export interface SubscriberSyncResultDto {
-  totalTwitchSubscribers: number;
-  subPoints: number;
-  addedCount: number;
-  updatedCount: number;
-  markedPastCount: number;
-  completedAtUtc: string;
-}
+export type SubscriberSyncResultDto = ApiSchema<'SubscriberSyncResultDto'>;
 
-export interface SubscriberSyncStatusDto {
-  isRunning: boolean;
-  canCancel: boolean;
-  lastResult: SubscriberSyncResultDto | null;
-  lastError: string | null;
-}
+export type SubscriberSyncStatusDto = ApiSchema<'SubscriberSyncStatusDto'>;
 
-export interface SubscribersPageDto {
-  items: SubscriberDto[];
-  totalCount: number;
-  currentCount: number;
-  pastCount: number;
-  page: number;
-  pageSize: number;
-  sync: SubscriberSyncStatusDto;
-}
+export type SubscribersPageDto = ApiSchema<'SubscribersPageDto'>;
 
 export interface SubscribersQuery {
   page: number;
@@ -451,10 +272,7 @@ export interface ManagedQuoteDto {
   createdOn: string;
 }
 
-export interface QuoteManagementStateDto {
-  featureEnabled: boolean;
-  items: ManagedQuoteDto[];
-}
+export type QuoteManagementStateDto = ApiSchema<'QuoteManagementStateDto'>;
 
 export const QUOTE_TEXT_MAX = 1000;
 export const QUOTE_GAME_MAX = 200;

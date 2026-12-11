@@ -13,7 +13,7 @@ import {
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Coins, Shield, Timer, Wrench } from 'lucide-react';
-import { fetchFishingItemPreview } from '../../api/client';
+import { fetchFishingItemPreview } from '../../api/fishingApi';
 
 interface ItemPreviewModalProps {
   shopItemId: string | null;

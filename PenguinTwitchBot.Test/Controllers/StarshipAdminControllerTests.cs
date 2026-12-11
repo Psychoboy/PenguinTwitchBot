@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -19,6 +20,7 @@ public class StarshipAdminControllerTests
 {
     private static (
         StarshipAdminController Controller,
+        StarshipEventsAdminController Events,
         IStarshipExpeditionSettingsStore SettingsStore,
         IStarshipExpeditionService ExpeditionService) CreateController()
     {
@@ -39,22 +41,25 @@ public class StarshipAdminControllerTests
         security.GetOverlayKeyAsync().Returns("starship-key");
         features.IsEnabled(FeatureKeys.DropGames).Returns(true);
 
-        var controller = new StarshipAdminController(
-            settingsStore,
+        var stateBuilder = new StarshipAdminStateBuilder(
             expeditionService,
             actionManagement,
             pointsSystem,
             security,
             features,
-            NullLogger<StarshipAdminController>.Instance);
+            NullLogger<StarshipAdminStateBuilder>.Instance);
 
-        return (controller, settingsStore, expeditionService);
+        return (
+            new StarshipAdminController(settingsStore, expeditionService, stateBuilder),
+            new StarshipEventsAdminController(settingsStore, stateBuilder),
+            settingsStore,
+            expeditionService);
     }
 
     [Fact]
     public async Task GetState_ReturnsNormalizedSettingsAndMetadata()
     {
-        var (controller, _, _) = CreateController();
+        var (controller, _, _, _) = CreateController();
 
         var result = await controller.GetState(CancellationToken.None);
         var ok = Assert.IsType<OkObjectResult>(result.Result);
@@ -70,7 +75,7 @@ public class StarshipAdminControllerTests
     [Fact]
     public async Task SaveSection_RejectsUnknownSection()
     {
-        var (controller, _, _) = CreateController();
+        var (controller, _, _, _) = CreateController();
 
         var result = await controller.SaveSection("unknown-section", new StarshipExpeditionSettings(), CancellationToken.None);
         var obj = Assert.IsType<ObjectResult>(result.Result);
@@ -80,7 +85,7 @@ public class StarshipAdminControllerTests
     [Fact]
     public async Task SaveSection_ExpeditionPersistsControlRankAndLegs()
     {
-        var (controller, settingsStore, _) = CreateController();
+        var (controller, _, settingsStore, _) = CreateController();
         StarshipExpeditionSettings? saved = null;
         settingsStore.SaveAsync(Arg.Do<StarshipExpeditionSettings>(s => saved = s), Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
@@ -103,9 +108,9 @@ public class StarshipAdminControllerTests
     [Fact]
     public async Task DeleteEvent_RejectsBuiltInEvent()
     {
-        var (controller, _, _) = CreateController();
+        var (controller, events, _, _) = CreateController();
 
-        var result = await controller.DeleteEvent("RouteChoice", CancellationToken.None);
+        var result = await events.DeleteEvent("RouteChoice", CancellationToken.None);
         var obj = Assert.IsType<ObjectResult>(result.Result);
         Assert.Equal(StatusCodes.Status400BadRequest, obj.StatusCode);
     }
@@ -113,7 +118,7 @@ public class StarshipAdminControllerTests
     [Fact]
     public async Task LiveControl_RejectsUnknownAction()
     {
-        var (controller, _, _) = CreateController();
+        var (controller, _, _, _) = CreateController();
 
         var result = await controller.LiveControl("warp-drive", CancellationToken.None);
         var obj = Assert.IsType<ObjectResult>(result.Result);
@@ -123,7 +128,7 @@ public class StarshipAdminControllerTests
     [Fact]
     public async Task SaveSection_RejectsNullCustomSectorElementWithBadRequest()
     {
-        var (controller, _, _) = CreateController();
+        var (controller, _, _, _) = CreateController();
         var incoming = new StarshipExpeditionSettings
         {
             CustomSectors = [null!]
@@ -137,7 +142,7 @@ public class StarshipAdminControllerTests
     [Fact]
     public async Task ValidateAndPreviewEvent_HandlesNullCollectionsWithoutThrowing()
     {
-        var (controller, _, _) = CreateController();
+        var (controller, events, _, _) = CreateController();
         var draft = new StarshipEventDefinition(
             "custom-null-test",
             "Null Test",
@@ -152,7 +157,7 @@ public class StarshipAdminControllerTests
             Steps = null!
         };
 
-        var result = await controller.ValidateAndPreviewEvent(new StarshipEventPreviewRequest(draft), CancellationToken.None);
+        var result = await events.ValidateAndPreviewEvent(new StarshipEventPreviewRequest(draft), CancellationToken.None);
         var ok = Assert.IsType<OkObjectResult>(result.Result);
         var body = Assert.IsType<StarshipEventPreviewResponse>(ok.Value);
         Assert.False(body.Valid);

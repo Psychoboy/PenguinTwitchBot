@@ -1,19 +1,9 @@
+using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Features;
-using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
-
-public sealed record QuickSearchItemDto(
-    string Title,
-    string Href,
-    string Category,
-    string ResultType,
-    string? Subtitle);
-
-public sealed record QuickSearchResponseDto(
-    IReadOnlyList<QuickSearchItemDto> Results);
 
 [ApiController]
 [Route("api/v1/quick-search")]

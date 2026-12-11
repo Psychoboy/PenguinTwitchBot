@@ -1,24 +1,8 @@
+using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
-
-public sealed record MediaFileDto(
-    string FileName,
-    string BaseName,
-    string RelativeUrl,
-    long SizeBytes,
-    DateTime LastModifiedUtc,
-    string Extension,
-    bool IsImage,
-    bool IsVideo,
-    bool IsAudio);
-
-public sealed record MediaUploadResponseDto(
-    string BaseName,
-    string FileName,
-    string RelativeUrl);
 
 [ApiController]
 [Route("api/v1/media")]

@@ -1,11 +1,29 @@
-import { ActionIcon, Alert, Anchor, Button, Card, Divider, Group, Skeleton, Stack, Table, Text, Tooltip } from '@mantine/core';
+import {
+  ActionIcon,
+  Alert,
+  Anchor,
+  Button,
+  Card,
+  Divider,
+  Group,
+  Skeleton,
+  Stack,
+  Table,
+  Text,
+  Tooltip,
+} from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, ListMusic, Music, Timer, TrendingUp } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { addSongToCooldown, fetchSongRequestsState, fetchTopRequestedSongs } from '../../../api/client';
-import type { SongItemDto, SongRequestsStateDto } from '../../../api/types';
+import {
+  addSongToCooldown,
+  fetchSongRequestsState,
+  fetchTopRequestedSongs,
+  type SongItemDto,
+  type SongRequestsStateDto,
+} from '../../../api/musicApi';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { useAppBootstrap } from '../../../hooks/useAppBootstrap';
 import { useYtHub } from '../../../realtime/useYtHub';

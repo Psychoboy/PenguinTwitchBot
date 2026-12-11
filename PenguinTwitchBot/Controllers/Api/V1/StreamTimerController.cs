@@ -1,25 +1,10 @@
+using PenguinTwitchBot.Models.Api.V1;
 using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Overlay;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
-
-public sealed record StreamTimerItemDto(
-    string Name,
-    bool IsRunning,
-    string Direction,
-    double CurrentSeconds,
-    string FormattedTime);
-
-public sealed record StreamTimersStateDto(
-    IReadOnlyList<string> TimerNames,
-    StreamTimerItemDto Selected);
-
-public sealed record CreateStreamTimerRequest(string Name);
-public sealed record ConfigureStreamTimerRequest(string Direction, string StartingTime);
-public sealed record StartStreamTimerRequest(string Direction);
-public sealed record AdjustStreamTimerRequest(string? Amount = null, double? Seconds = null);
 
 [ApiController]
 [Route("api/v1/overlay/timers")]

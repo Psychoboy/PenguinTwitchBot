@@ -2,7 +2,7 @@ import { Alert, Card, Container, Group, Skeleton, Stack, Title } from '@mantine/
 import * as signalR from '@microsoft/signalr';
 import { Lock, Music } from 'lucide-react';
 import { useEffect } from 'react';
-import { fetchMusicManagerState, requestNextSongForPlayer } from '../../../api/client';
+import { fetchMusicManagerState, requestNextSongForPlayer } from '../../../api/musicApi';
 import { useAppBootstrap } from '../../../hooks/useAppBootstrap';
 import { MusicQueueWorkspace } from './MusicQueueWorkspace';
 import { HelpButton } from '../../../components/help/HelpButton';

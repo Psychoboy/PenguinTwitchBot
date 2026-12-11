@@ -2,8 +2,7 @@ import { Alert, Button, Card, Divider, Group, Image, Skeleton, Stack, Text } fro
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Gift, ImageOff } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { fetchGiveawayState } from '../../../api/client';
-import type { GiveawayStateDto } from '../../../api/types';
+import { fetchGiveawayState, type GiveawayStateDto } from '../../../api/viewerApi';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { BonusClaimCard } from '../../viewer/BonusClaimCard';
 

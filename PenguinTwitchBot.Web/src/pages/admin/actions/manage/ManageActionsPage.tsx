@@ -1123,11 +1123,12 @@ function ManageActionsContent() {
           onClose={() => setTriggerModal({ open: false, editing: null })}
           onSave={(payload, existingId) => {
             if (isNewAction) {
+              const links = { timerGroupId: null, commandId: null, defaultCommandId: null, keywordId: null, ...payload };
               setNewTriggers((prev) => {
                 if (existingId) {
-                  return prev.map((t) => (t.id === existingId ? { ...t, ...payload } : t));
+                  return prev.map((t) => (t.id === existingId ? { ...t, ...links } : t));
                 }
-                return [...prev, { id: `draft-${Date.now()}-${prev.length}`, ...payload }];
+                return [...prev, { id: `draft-${Date.now()}-${prev.length}`, ...links }];
               });
               setDraftRev((r) => r + 1);
               setTriggerModal({ open: false, editing: null });

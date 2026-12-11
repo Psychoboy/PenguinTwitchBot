@@ -36,19 +36,17 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { fetchAppBootstrap } from '../../api/appApi';
 import {
-  fetchAppBootstrap,
   fetchLeaderboardEntries,
   fetchLeaderboardsLayout,
   fetchSubscriberLeaderboard,
   resetLeaderboardsLayout,
   saveLeaderboardsLayout,
-} from '../../api/client';
-import type {
-  LeaderboardPointTypeDto,
-  LeaderboardWidgetDefinitionDto,
-  LeaderboardWidgetDto,
-} from '../../api/types';
+  type LeaderboardPointTypeDto,
+  type LeaderboardWidgetDefinitionDto,
+  type LeaderboardWidgetDto,
+} from '../../api/viewerApi';
 import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 import { useDragReorder } from '../../hooks/useDragReorder';
 

@@ -1,94 +1,20 @@
 import { apiFetch } from './client';
 import type { DropGameSoundConfigDto } from './gamesAdminApi';
+import type { ApiSchema } from './generated';
 
-export interface FishingOptionDto {
-  id: string;
-  name: string;
-}
+export type FishingOptionDto = ApiSchema<'FishingOptionDto'>;
 
-export interface FishTypeAdminDto {
-  id: string;
-  name: string;
-  rarity: number;
-  baseWeight: number;
-  baseGold: number;
-  imageFileName?: string | null;
-  smallImageUrl?: string | null;
-  largeImageUrl?: string | null;
-  customSoundUrl?: string | null;
-  customSoundVolumeDb?: number | null;
-  enabled: boolean;
-  categories: string[];
-}
+export type FishTypeAdminDto = ApiSchema<'FishTypeAdminDto'>;
 
-export interface FishingShopItemAdminDto {
-  id: string;
-  name: string;
-  description: string;
-  cost: number;
-  boostType: number;
-  boostAmount: number;
-  boostType2?: number | null;
-  boostAmount2?: number | null;
-  boostType3?: number | null;
-  boostAmount3?: number | null;
-  targetFishTypeId?: string | null;
-  targetCategory?: string | null;
-  equipmentSlot?: number | null;
-  maxUses?: number | null;
-  disableBreaking: boolean;
-  maxDurability?: number | null;
-  durabilityLossPerUse?: number | null;
-  isAdminOnly: boolean;
-  enabled: boolean;
-}
+export type FishingShopItemAdminDto = ApiSchema<'FishingShopItemAdminDto'>;
 
-export interface FishingPlayerGoldDto {
-  userId: string;
-  username: string;
-  totalGold: number;
-}
+export type FishingPlayerGoldDto = ApiSchema<'FishingPlayerGoldDto'>;
 
-export interface FishingFrenzyStateDto {
-  name: string;
-  rarityMultiplier: number;
-  targetCategory?: string | null;
-  categoryBoost: number;
-  startedAtUtc: string;
-  endsAtUtc: string;
-  linkedTournamentId?: string | null;
-}
+export type FishingFrenzyStateDto = ApiSchema<'FishingFrenzyStateDto'>;
 
-export interface FishingTournamentRewardRuleDto {
-  id: string;
-  scoreCategory: number;
-  targetFishTypeId?: string | null;
-  placement: number;
-  rewardKind: number;
-  points: number;
-  entryFeePercentage?: number | null;
-  pointTypeId: string;
-  goldAmount?: number | null;
-  enabled: boolean;
-}
+export type FishingTournamentRewardRuleDto = ApiSchema<'FishingTournamentRewardRuleDto'>;
 
-export interface FishingTournamentAdminDto {
-  id: string;
-  name: string;
-  description: string;
-  status: number;
-  primaryScoreCategory: number;
-  runDurationMinutes: number;
-  startsAtUtc?: string | null;
-  endsAtUtc?: string | null;
-  enabled: boolean;
-  entryFeeAmount?: number | null;
-  entryFeePointTypeId?: string | null;
-  eligibleFishTypeIds: string[];
-  eligibleCategories: string[];
-  effectiveEligibleFishCount: number;
-  rewardRules: FishingTournamentRewardRuleDto[];
-}
+export type FishingTournamentAdminDto = ApiSchema<'FishingTournamentAdminDto'>;
 
 export interface FishingCatchRewardRuleDto {
   id?: string;
@@ -114,47 +40,9 @@ export interface QuickTournamentRewardEntryDto {
   goldAmount?: number | null;
 }
 
-export interface QuickTournamentLaunchResultDto {
-  tournament: FishingTournamentAdminDto;
-  frenzyActivated: boolean;
-  warning?: string | null;
-}
+export type QuickTournamentLaunchResultDto = ApiSchema<'QuickTournamentLaunchResultDto'>;
 
-export interface FishingSettingsDto {
-  id?: string;
-  enabled: boolean;
-  onlineOnly: boolean;
-  boostMode: boolean;
-  boostModeRarityMultiplier: number;
-  normalCooldownSeconds: number;
-  tournamentCooldownSeconds: number;
-  announceCooldownInChat: boolean;
-  announceTournamentLeadChanges: boolean;
-  announceTournamentCountdown: boolean;
-  lineSnapChance: number;
-  rodSnapChance: number;
-  reelJamChance: number;
-  tackleBoxLostChance: number;
-  netBreakChance: number;
-  repairCostMultiplier: number;
-  rarityUncommonThreshold: number;
-  rarityRareThreshold: number;
-  rarityEpicThreshold: number;
-  rarityLegendaryThreshold: number;
-  rarityMythicalThreshold: number;
-  displayDurationMs: number;
-  enableCastAnimation: boolean;
-  castAnimationMs: number;
-  soundEnabled: boolean;
-  soundVolume: number;
-  castSoundPath?: string | null;
-  biteSoundPath?: string | null;
-  catchCommonSoundPath?: string | null;
-  catchRareSoundPath?: string | null;
-  catchLegendarySoundPath?: string | null;
-  accidentSoundPath?: string | null;
-  frenzySoundPath?: string | null;
-}
+export type FishingSettingsDto = ApiSchema<'FishingSettings'>;
 
 export interface FishingOverlayDisplaySettingsDto {
   frenzyBannerMode: string;
@@ -198,54 +86,11 @@ export interface FishingMessageSettingsDto {
   dexFishUncaughtResponse: string;
 }
 
-export interface FishingAdminStateDto {
-  activeFishCommandName: string;
-  hasConflictingFishActionCommand: boolean;
-  overlayKey: string;
-  fishTypes: FishTypeAdminDto[];
-  shopItems: FishingShopItemAdminDto[];
-  players: FishingPlayerGoldDto[];
-  settings: FishingSettingsDto;
-  catchRewards: FishingCatchRewardRuleDto[];
-  quickTournamentRewards: QuickTournamentRewardEntryDto[];
-  overlayDisplay: FishingOverlayDisplaySettingsDto;
-  messages: FishingMessageSettingsDto;
-  defaultMessages: FishingMessageSettingsDto;
-  activeFrenzy?: FishingFrenzyStateDto | null;
-  tournaments: FishingTournamentAdminDto[];
-  pointTypes: FishingOptionDto[];
-}
+export type FishingAdminStateDto = ApiSchema<'FishingAdminStateDto'>;
 
-export interface FishingSimulationCountItemDto {
-  key: string;
-  count: number;
-}
+export type FishingSimulationCountItemDto = ApiSchema<'FishingSimulationCountItemDto'>;
 
-export interface FishingSimulationResultDto {
-  totalIterations: number;
-  successfulCatches: number;
-  failedAttempts: number;
-  lineSnapCount: number;
-  rodSnapCount: number;
-  snapFailureRatePercent: number;
-  appliedLineSnapChance: number;
-  appliedRodSnapChance: number;
-  totalGold: number;
-  snapReplacementCostTotal: number;
-  netGoldAfterSnapCosts: number;
-  averageGold: number;
-  netAverageGoldPerAttempt: number;
-  averageWeight: number;
-  minWeight: number;
-  maxWeight: number;
-  heaviestFish: string;
-  boostModeUsed: boolean;
-  boostModeMultiplier: number;
-  itemsUsed: string[];
-  rarityCounts: FishingSimulationCountItemDto[];
-  starCounts: FishingSimulationCountItemDto[];
-  topFishCounts: FishingSimulationCountItemDto[];
-}
+export type FishingSimulationResultDto = ApiSchema<'FishingSimulationResultDto'>;
 
 export const FISH_RARITY_OPTIONS = [
   { value: '0', label: 'Common', color: 'gray' },

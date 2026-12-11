@@ -32,7 +32,7 @@ import {
   type RawThemePalette,
   type SaveThemeRequest,
 } from '../../../api/themesAdminApi';
-import type { ThemePaletteDto } from '../../../api/types';
+import type { ThemePaletteDto } from '../../../api/themeApi';
 import { usePtbTheme } from '../../../theme/ThemeProvider';
 import { ThemePreviewPanel } from './ThemePreviewPanel';
 import {

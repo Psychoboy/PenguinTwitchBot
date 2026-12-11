@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Commands.Games.UfoClaw;
@@ -5,45 +6,6 @@ using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Bot.Overlay;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
-
-public sealed record UfoClawCompletedGrabDto(
-    string WinnerLabel,
-    string PrizeSetName,
-    string Mode);
-
-public sealed record UfoClawViewerRowDto(
-    string Id,
-    string Label,
-    bool AlreadySelected);
-
-public sealed record UfoClawStateDto(
-    bool DropGamesEnabled,
-    string OverlayKey,
-    bool Busy,
-    int EligibleCount,
-    string Mode,
-    string PrizeSetId,
-    bool Visible,
-    bool EntriesOpen,
-    UfoClawSettings Settings,
-    IReadOnlyList<UfoClawViewerRowDto> Viewers,
-    UfoClawCompletedGrabDto? CompletedGrab);
-
-public sealed record UfoClawControlRequest(
-    string Operation,
-    string? Mode = "prizes",
-    string? PrizeSetId = "");
-
-public sealed record UfoClawWidgetSettingsPatchRequest(
-    bool SoundEnabled,
-    double Volume,
-    bool Tease,
-    int SlipChancePercent,
-    int MaxSuspenseDrops,
-    bool AutoHide,
-    bool PitBackgroundEnabled,
-    int LeftSafeGapPixels,
-    int RightSafeGapPixels);
 
 [ApiController]
 [Route("api/v1/admin/games/ufoclaw")]

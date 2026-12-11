@@ -22,8 +22,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ArrowLeft, ListMusic, Lock, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { fetchMusicPlaylist, removePlaylistSong } from '../../../api/client';
-import type { SongItemDto } from '../../../api/types';
+import { fetchMusicPlaylist, removePlaylistSong, type SongItemDto } from '../../../api/musicApi';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
 import { useAppBootstrap } from '../../../hooks/useAppBootstrap';
 

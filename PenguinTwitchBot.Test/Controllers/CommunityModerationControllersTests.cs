@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;

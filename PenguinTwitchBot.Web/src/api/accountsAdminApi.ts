@@ -1,16 +1,7 @@
 import { apiFetch } from './client';
+import type { ApiSchema } from './generated';
 
-export interface BotAuthStatusDto {
-  broadcasterName: string | null;
-  broadcasterUserId: string | null;
-  streamerConnected: boolean;
-  streamerStatus: string;
-  botUsername: string | null;
-  botTokenValid: boolean;
-  clientId: string | null;
-  hasClientSecret: boolean;
-  hasExtensionSecret: boolean;
-}
+export type BotAuthStatusDto = ApiSchema<'BotAuthStatusDto'>;
 
 /** A null secret keeps the stored value; an empty extension secret clears it. */
 export interface SaveTwitchAppConfigRequest {
@@ -21,11 +12,7 @@ export interface SaveTwitchAppConfigRequest {
   extensionSecret: string | null;
 }
 
-export interface BotAuthActionResultDto {
-  success: boolean;
-  message: string;
-  status: BotAuthStatusDto;
-}
+export type BotAuthActionResultDto = ApiSchema<'BotAuthActionResultDto'>;
 
 export const STREAMER_SIGN_IN_URL = '/streamersignin';
 export const BOT_SIGN_IN_URL = '/botsignin';
@@ -67,49 +54,17 @@ export function extensionSecretError(value: string): string | null {
   }
 }
 
-export interface YoutubeIntegrationDto {
-  hasApiKey: boolean;
-  songLookupUrl: string;
-  songLookupJsonPath: string;
-  songLookupApiFallback: boolean;
-  defaultSongLookupUrl: string;
-}
+export type YoutubeIntegrationDto = ApiSchema<'YoutubeIntegrationDto'>;
 
-export interface DiscordIntegrationDto {
-  hasToken: boolean;
-  serverId: string;
-  broadcastChannelId: string;
-  pingRoleId: string;
-  memberRoleId: string;
-  connected: boolean;
-}
+export type DiscordIntegrationDto = ApiSchema<'DiscordIntegrationDto'>;
 
-export interface IntegrationSettingsDto {
-  youtube: YoutubeIntegrationDto;
-  discord: DiscordIntegrationDto;
-  weather: { hasApiKey: boolean; defaultLocation: string };
-  openAi: { hasApiKey: boolean };
-}
+export type IntegrationSettingsDto = ApiSchema<'IntegrationSettingsDto'>;
 
-export interface IntegrationTestResultDto {
-  success: boolean;
-  statusCode: number;
-  summary: string;
-  details: string | null;
-  errorMessage: string | null;
-  latencyMs: number;
-}
+export type IntegrationTestResultDto = ApiSchema<'IntegrationTestResultDto'>;
 
-export interface DiscordOptionDto {
-  id: string;
-  name: string;
-}
+export type DiscordOptionDto = ApiSchema<'DiscordOptionDto'>;
 
-export interface DiscordLookupDto {
-  guilds: DiscordOptionDto[];
-  channels: DiscordOptionDto[];
-  roles: DiscordOptionDto[];
-}
+export type DiscordLookupDto = ApiSchema<'DiscordLookupDto'>;
 
 export type IntegrationProvider = 'youtube' | 'discord' | 'weather' | 'openai';
 

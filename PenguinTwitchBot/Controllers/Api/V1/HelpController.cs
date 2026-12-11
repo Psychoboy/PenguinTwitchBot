@@ -1,21 +1,11 @@
+using PenguinTwitchBot.Models.Api.V1;
 using System.Reflection;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MudBlazor;
 using PenguinTwitchBot.Helpers;
-using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
-
-public sealed record HelpTabDto(string Title, string Icon, string Html);
-
-public sealed record HelpTopicDto(string Id, string Title, string Icon, IReadOnlyList<HelpTabDto> Tabs);
-
-public sealed record MarkdownGuideExampleDto(string Title, string? Description, string Markdown, string Html);
-
-public sealed record MarkdownGuideSectionDto(string Title, string Icon, string Intro, IReadOnlyList<MarkdownGuideExampleDto> Examples);
-
-public sealed record MarkdownGuideDto(string Title, string Icon, IReadOnlyList<MarkdownGuideSectionDto> Sections);
 
 [ApiController]
 [Route("api/v1/help")]

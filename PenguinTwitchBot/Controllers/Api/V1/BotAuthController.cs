@@ -1,30 +1,10 @@
+using PenguinTwitchBot.Models.Api.V1;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.TwitchServices;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
-
-public sealed record BotAuthStatusDto(
-    string? BroadcasterName,
-    string? BroadcasterUserId,
-    bool StreamerConnected,
-    string StreamerStatus,
-    string? BotUsername,
-    bool BotTokenValid,
-    string? ClientId,
-    bool HasClientSecret,
-    bool HasExtensionSecret);
-
-/// <summary>A null secret keeps the stored value; an empty extension secret clears it.</summary>
-public sealed record SaveTwitchAppConfigRequest(
-    string? BroadcasterName,
-    string? BotUsername,
-    string? ClientId,
-    string? ClientSecret,
-    string? ExtensionSecret);
-
-public sealed record BotAuthActionResultDto(bool Success, string Message, BotAuthStatusDto Status);
 
 [ApiController]
 [Route("api/v1/admin/bot-auth")]

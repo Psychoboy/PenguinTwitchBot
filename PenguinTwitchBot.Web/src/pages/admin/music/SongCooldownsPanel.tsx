@@ -29,8 +29,8 @@ import {
   clearSongCooldown,
   fetchSongCooldowns,
   saveSongCooldownSettings,
-} from '../../../api/client';
-import type { SongCooldownSettingsDto } from '../../../api/types';
+  type SongCooldownSettingsDto,
+} from '../../../api/musicApi';
 import { formatLocalDateTime } from '../../fishing/fishingHelpers';
 
 function formatTimeRemaining(expiresUtc: string): string {

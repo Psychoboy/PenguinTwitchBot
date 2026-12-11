@@ -15,7 +15,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, PowerOff, Quote, Search } from 'lucide-react';
 import { useState } from 'react';
-import { fetchQuotes } from '../../api/client';
+import { fetchQuotes } from '../../api/viewerApi';
 import { TablePaginationFooter } from '../../components/TablePaginationFooter';
 
 function formatLocalDate(iso: string): string {

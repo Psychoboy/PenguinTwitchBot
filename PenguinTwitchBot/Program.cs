@@ -174,6 +174,7 @@ internal partial class Program
         // Add services to the container.
         builder.Services.AddControllersWithViews();
         builder.Services.AddProblemDetails();
+        builder.Services.AddPtbOpenApi();
         builder.Services.AddSingleton<IThemeCssGenerator, ThemeCssGenerator>();
         builder.Services.AddScoped<IThemePreferenceResolver, ThemePreferenceResolver>();
         builder.Services.AddHostedService<PenguinTwitchBot.Bot.Hubs.MainHubEventBridge>();
@@ -357,6 +358,7 @@ internal partial class Program
         builder.Services.AddScoped<PenguinTwitchBot.Services.HomepageLayoutService>();
         builder.Services.AddScoped<PenguinTwitchBot.Services.IHomepageLayoutService>(p => p.GetRequiredService<PenguinTwitchBot.Services.HomepageLayoutService>());
         builder.Services.AddScoped<PenguinTwitchBot.Services.IStreamerToolsService, PenguinTwitchBot.Services.StreamerToolsService>();
+        builder.Services.AddScoped<PenguinTwitchBot.Controllers.Api.V1.StarshipAdminStateBuilder>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.AnnouncementService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.IAnnouncementAdminService>(p => p.GetRequiredService<PenguinTwitchBot.Services.AnnouncementService>());
         builder.Services.AddScoped<PenguinTwitchBot.Services.LeaderboardsLayoutService>();
@@ -563,6 +565,10 @@ internal partial class Program
             pattern: "{controller=Home}/{action=Index}/{id?}");
 
         app.MapControllers();
+        if (app.Environment.IsDevelopment())
+        {
+            app.MapOpenApi().AllowAnonymous();
+        }
         app.MapGet("/extension", () => Results.Redirect("/extension/panel.html")).AllowAnonymous();
         app.MapGet("/extension/mobile", () => Results.Redirect("/extension/mobile.html")).AllowAnonymous();
         app.MapGet("/extension/config", () => Results.Redirect("/extension/config.html")).AllowAnonymous();

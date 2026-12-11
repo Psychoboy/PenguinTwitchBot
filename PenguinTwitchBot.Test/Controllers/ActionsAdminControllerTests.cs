@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Models.Api.V1;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -30,6 +31,8 @@ public class ActionsAdminControllerTests
             Substitute.For<ICounterService>(),
             null!);
 
+    private static SubActionEditorController CreateSubActionEditor() => new(null!);
+
     [Fact]
     public async Task CreateAction_RejectsBlankName()
     {
@@ -51,7 +54,7 @@ public class ActionsAdminControllerTests
     [Fact]
     public async Task ImportActions_RejectsMalformedJson()
     {
-        var controller = CreateController();
+        var controller = new ActionTransferController(Substitute.For<IActionManagementService>());
         var result = await controller.ImportActions(new ImportActionsRequest("{bad json"));
         var obj = Assert.IsType<ObjectResult>(result.Result);
         Assert.Equal(StatusCodes.Status400BadRequest, obj.StatusCode);
@@ -83,7 +86,7 @@ public class ActionsAdminControllerTests
     [Fact]
     public async Task GetSubActionSchema_SucceedsForEveryRegisteredSubActionType()
     {
-        var controller = CreateController();
+        var controller = CreateSubActionEditor();
         foreach (var type in SubActionRegistry.Metadata.Keys.Where(t => t != SubActionTypes.None))
         {
             var result = await controller.GetSubActionSchema(new SubActionSchemaRequest(type.ToString()));
@@ -96,7 +99,7 @@ public class ActionsAdminControllerTests
     [Fact]
     public async Task GetSubActionSchema_PreservesTextAndClearsValidation_ForChannelPointSetEnabledState()
     {
-        var controller = CreateController();
+        var controller = CreateSubActionEditor();
         var result = await controller.GetSubActionSchema(new SubActionSchemaRequest(
             nameof(SubActionTypes.ChannelPointSetEnabledState),
             ToJsonValues(new { Text = "Hydrate", Enable = true, Enabled = true })));
@@ -110,7 +113,7 @@ public class ActionsAdminControllerTests
     [Fact]
     public async Task GetSubActionSchema_CoercesFloatVolume_ForAlert()
     {
-        var controller = CreateController();
+        var controller = CreateSubActionEditor();
         var result = await controller.GetSubActionSchema(new SubActionSchemaRequest(
             nameof(SubActionTypes.Alert),
             ToJsonValues(new { Text = "Welcome!", Duration = 5, Volume = 0.5, Enabled = true })));
@@ -125,7 +128,7 @@ public class ActionsAdminControllerTests
     public async Task GetSubActionSchema_CoercesGuidAndClearsValidation_ForObsSetScene()
     {
         var connId = Guid.NewGuid();
-        var controller = CreateController();
+        var controller = CreateSubActionEditor();
         var result = await controller.GetSubActionSchema(new SubActionSchemaRequest(
             nameof(SubActionTypes.ObsSetScene),
             ToJsonValues(new { OBSConnectionId = connId.ToString(), SceneName = "Gameplay", Enabled = true })));

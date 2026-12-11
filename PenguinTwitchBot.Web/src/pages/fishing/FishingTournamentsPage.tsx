@@ -18,8 +18,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, History, Radio, RefreshCw, TrendingUp, Trophy } from 'lucide-react';
 import { useState } from 'react';
-import { fetchFishingTournaments } from '../../api/client';
-import type { FishingTournamentDto } from '../../api/types';
+import { fetchFishingTournaments, type FishingTournamentDto } from '../../api/fishingApi';
 import { FishingNavBar } from './FishingNavBar';
 import { formatLocalDateTime, formatScore } from './fishingHelpers';
 

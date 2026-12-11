@@ -1,39 +1,13 @@
 import { apiFetch } from './client';
+import type { ApiSchema } from './generated';
 
-export interface AppGeneralSettingsDto {
-  applicationTitle: string;
-  defaultApplicationTitle: string;
-  weatherDefaultLocation: string;
-  starCitizenReferralUrl: string;
-  defaultStarCitizenReferralUrl: string;
-}
+export type AppGeneralSettingsDto = ApiSchema<'AppGeneralSettingsDto'>;
 
-export interface AppRetentionDto {
-  chatHistoryMonths: number;
-  ipLogMonths: number;
-  ttsMaxAgeHours: number;
-  clipsMaxAgeDays: number;
-}
+export type AppRetentionDto = ApiSchema<'AppRetentionDto'>;
 
-export interface FeatureServiceDto {
-  key: string;
-  displayName: string;
-  description: string | null;
-  isCore: boolean;
-  isEnabled: boolean;
-  isRunning: boolean;
-}
+export type FeatureServiceDto = ApiSchema<'FeatureServiceDto'>;
 
-export interface ScheduledJobDto {
-  name: string;
-  label: string;
-  note: string | null;
-  enabled: boolean;
-  cron: string;
-  defaultCron: string;
-  supportsRunOnStartup: boolean;
-  runOnStartup: boolean;
-}
+export type ScheduledJobDto = ApiSchema<'ScheduledJobDto'>;
 
 export interface SaveScheduledJobRequest {
   name: string;

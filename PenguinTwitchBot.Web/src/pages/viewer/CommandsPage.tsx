@@ -17,7 +17,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Search, Terminal } from 'lucide-react';
 import { useState } from 'react';
-import { fetchViewerCommands } from '../../api/client';
+import { fetchViewerCommands } from '../../api/viewerApi';
 import { RankBadge } from '../../components/RankBadge';
 import { TablePaginationFooter } from '../../components/TablePaginationFooter';
 

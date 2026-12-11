@@ -1,26 +1,11 @@
 import { apiFetch } from './client';
+import type { ApiSchema } from './generated';
 
-export interface BackupFileDto {
-  name: string;
-  createdAtUtc: string;
-  sizeBytes: number;
-  formatVersion: number | null;
-  latestMigrationId: string | null;
-  tableCount: number | null;
-  totalRows: number | null;
-  canRestore: boolean;
-}
+export type BackupFileDto = ApiSchema<'BackupFileDto'>;
 
-export interface BackupListDto {
-  backups: BackupFileDto[];
-  isBusy: boolean;
-}
+export type BackupListDto = ApiSchema<'BackupListDto'>;
 
-export interface BackupRetentionDto {
-  countToKeep: number;
-  daysToKeep: number;
-  chatHistoryMonths: number;
-}
+export type BackupRetentionDto = ApiSchema<'BackupRetentionDto'>;
 
 export const BACKUP_RETENTION_LIMITS = {
   countToKeep: { min: 1, max: 1000, defaultValue: 15 },
@@ -62,51 +47,15 @@ export function saveBackupRetention(request: BackupRetentionDto): Promise<Backup
   return apiFetch<BackupRetentionDto>(`${BACKUPS}/retention`, { method: 'PUT', body: JSON.stringify(request) });
 }
 
-export interface ReleaseDto {
-  tagName: string;
-  version: string;
-  title: string;
-  bodyHtml: string;
-  publishedAt: string | null;
-  htmlUrl: string | null;
-  isPreRelease: boolean;
-  isCurrent: boolean;
-  isLatest: boolean;
-}
+export type ReleaseDto = ApiSchema<'ReleaseDto'>;
 
-export interface LogFileDto {
-  name: string;
-  sizeBytes: number;
-  lastWriteUtc: string;
-}
+export type LogFileDto = ApiSchema<'LogFileDto'>;
 
-export interface UpdateStatusDto {
-  currentVersion: string;
-  currentRid: string | null;
-  latestVersion: string | null;
-  isUpToDate: boolean;
-  canUserInitiateUpdate: boolean;
-  updateBlockedReason: string | null;
-  hasRecoveryBundle: boolean;
-  latestRecoveryBundleName: string | null;
-  includePreviewReleases: boolean;
-  latestReleaseNotesHtml: string | null;
-  releases: ReleaseDto[];
-  latestLog: LogFileDto | null;
-}
+export type UpdateStatusDto = ApiSchema<'UpdateStatusDto'>;
 
-export interface ManualUpdateOutcome {
-  started: boolean;
-  message: string;
-  completedAtUtc: string;
-}
+export type ManualUpdateOutcome = ApiSchema<'ManualUpdateOutcome'>;
 
-export interface UpdateProgressDto {
-  isRunning: boolean;
-  message: string | null;
-  percent: number | null;
-  lastOutcome: ManualUpdateOutcome | null;
-}
+export type UpdateProgressDto = ApiSchema<'UpdateProgressDto'>;
 
 const UPDATES = '/api/v1/admin/updates';
 

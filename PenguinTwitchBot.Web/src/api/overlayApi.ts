@@ -1,95 +1,25 @@
 import { apiFetch } from './client';
+import type { ApiSchema } from './generated';
 
-export interface OverlayLayoutListItemDto {
-  id: string;
-  name: string;
-  isDefault: boolean;
-  canvasWidth: number;
-  canvasHeight: number;
-  widgetCount: number;
-}
+export type OverlayLayoutListItemDto = ApiSchema<'OverlayLayoutListItemDto'>;
 
-export interface OverlayWidgetEditorDto {
-  id: string;
-  widgetType: string;
-  isEnabled: boolean;
-  isLocked?: boolean;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  zIndex: number;
-  customSettings?: string | null;
-}
+export type OverlayWidgetEditorDto = ApiSchema<'OverlayWidgetEditorDto'>;
 
-export interface OverlayLayoutDetailDto {
-  id: string;
-  name: string;
-  isDefault: boolean;
-  canvasWidth: number;
-  canvasHeight: number;
-  widgets: OverlayWidgetEditorDto[];
-}
+export type OverlayLayoutDetailDto = ApiSchema<'OverlayLayoutDetailDto'>;
 
-export interface OverlayWidgetTypeDto {
-  type: string;
-  displayName: string;
-  sourcePath: string;
-  defaultWidth: number;
-  defaultHeight: number;
-}
+export type OverlayWidgetTypeDto = ApiSchema<'OverlayWidgetTypeDto'>;
 
-export interface OverlayEditorBootstrapDto {
-  overlayKey: string;
-  globalFireworksCap: number;
-  layouts: OverlayLayoutListItemDto[];
-  widgetTypes: OverlayWidgetTypeDto[];
-  timerNames: string[];
-  counterNames: string[];
-  creditsProfileNames: string[];
-}
+export type OverlayEditorBootstrapDto = ApiSchema<'OverlayEditorBootstrapDto'>;
 
-export interface CreditProfileDto {
-  id: string;
-  name: string;
-  themeId?: string | null;
-  isDefault: boolean;
-  config: Record<string, unknown>;
-}
+export type CreditProfileDto = ApiSchema<'CreditProfileDto'>;
 
-export interface CreditThemeDto {
-  id: string;
-  name: string;
-  description?: string | null;
-  isBuiltIn: boolean;
-  config: Record<string, unknown>;
-}
+export type CreditThemeDto = ApiSchema<'CreditThemeDto'>;
 
-export interface CreditSessionDto {
-  id: string;
-  startedAtUtc: string;
-  endedAtUtc?: string | null;
-  label?: string | null;
-}
+export type CreditSessionDto = ApiSchema<'CreditSessionDto'>;
 
-export interface CreditEventDto {
-  id: string;
-  eventType: string;
-  username: string;
-  displayName?: string | null;
-  amount: number;
-  detail?: string | null;
-  isHidden: boolean;
-  occurredAtUtc: string;
-}
+export type CreditEventDto = ApiSchema<'CreditEventDto'>;
 
-export interface CreditsAdminStateDto {
-  overlayKey: string;
-  retentionDays: number;
-  profiles: CreditProfileDto[];
-  themes: CreditThemeDto[];
-  sessions: CreditSessionDto[];
-}
+export type CreditsAdminStateDto = ApiSchema<'CreditsAdminStateDto'>;
 
 // Overlay Editor
 export function fetchOverlayEditorBootstrap(signal?: AbortSignal): Promise<OverlayEditorBootstrapDto> {

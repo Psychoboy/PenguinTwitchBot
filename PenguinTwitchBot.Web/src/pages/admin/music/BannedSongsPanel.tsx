@@ -18,7 +18,7 @@ import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Ban, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { banSong, fetchBannedSongs, unbanSong } from '../../../api/client';
+import { banSong, fetchBannedSongs, unbanSong } from '../../../api/musicApi';
 import { formatLocalDateTime } from '../../fishing/fishingHelpers';
 
 export function BannedSongsPanel() {

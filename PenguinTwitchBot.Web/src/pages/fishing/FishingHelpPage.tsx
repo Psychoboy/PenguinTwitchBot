@@ -27,7 +27,7 @@ import {
   TrendingUp,
   Trophy,
 } from 'lucide-react';
-import { fetchFishingHelp } from '../../api/client';
+import { fetchFishingHelp } from '../../api/fishingApi';
 import { FishingNavBar } from './FishingNavBar';
 import { getRarityColor } from './fishingHelpers';
 

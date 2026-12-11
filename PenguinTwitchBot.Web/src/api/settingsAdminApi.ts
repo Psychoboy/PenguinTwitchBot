@@ -1,24 +1,8 @@
 import { apiFetch } from './client';
 import type { ChatGameSettingSectionDto } from './gamesAdminApi';
+import type { ApiSchema, ApiSchemaWith } from './generated';
 
-export interface ChannelPointRewardDto {
-  id: string;
-  title: string;
-  cost: number;
-  prompt: string | null;
-  isEnabled: boolean;
-  isPaused: boolean;
-  isUserInputRequired: boolean;
-  backgroundColor: string | null;
-  shouldRedemptionsSkipQueue: boolean;
-  isMaxPerStreamEnabled: boolean;
-  maxPerStream: number | null;
-  isMaxPerUserPerStreamEnabled: boolean;
-  maxPerUserPerStream: number | null;
-  isGlobalCooldownEnabled: boolean;
-  globalCooldownSeconds: number | null;
-  isOwned: boolean;
-}
+export type ChannelPointRewardDto = ApiSchema<'ChannelPointRewardDto'>;
 
 export type SaveChannelPointRewardRequest = Omit<ChannelPointRewardDto, 'id' | 'isOwned'>;
 
@@ -47,12 +31,7 @@ export function deleteChannelPointReward(id: string): Promise<void> {
 
 export type VoiceEngine = 'Kokoro' | 'Piper' | 'Google' | string;
 
-export interface VoiceDto {
-  type: VoiceEngine;
-  name: string;
-  languageCode: string | null;
-  sex: string;
-}
+export type VoiceDto = ApiSchemaWith<'VoiceDto', { type: VoiceEngine }>;
 
 export interface RegisteredVoiceDto extends VoiceDto {
   id: string;
@@ -67,32 +46,13 @@ export interface PiperVoiceDto extends VoiceDto {
   isDownloaded: boolean;
 }
 
-export interface PiperCachedModelDto {
-  key: string;
-  sizeBytes: number;
-}
+export type PiperCachedModelDto = ApiSchema<'PiperCachedModelDto'>;
 
-export interface GoogleEngineStatusDto {
-  configured: boolean;
-  voiceCount: number;
-  refreshedUtc: string | null;
-}
+export type GoogleEngineStatusDto = ApiSchema<'GoogleEngineStatusDto'>;
 
-export interface VoicesStateDto {
-  ttsEnabled: boolean;
-  kokoroThreads: number;
-  maxKokoroThreads: number;
-  registeredVoices: RegisteredVoiceDto[];
-  userVoices: UserVoiceDto[];
-  google: GoogleEngineStatusDto;
-  piperCachedModels: PiperCachedModelDto[];
-}
+export type VoicesStateDto = ApiSchema<'VoicesStateDto'>;
 
-export interface GoogleVoiceCatalogDto {
-  configured: boolean;
-  refreshedUtc: string | null;
-  voices: VoiceDto[];
-}
+export type GoogleVoiceCatalogDto = ApiSchema<'GoogleVoiceCatalogDto'>;
 
 export const VOICE_PREVIEW_TEXT_MAX = 200;
 
@@ -164,16 +124,7 @@ export function deleteVoicePreview(url: string): Promise<void> {
 export type AnnouncementSeverity = 'Info' | 'Success' | 'Warning' | 'Error';
 export type AnnouncementStatus = 'Active' | 'Scheduled' | 'Expired';
 
-export interface AnnouncementAdminDto {
-  id: string;
-  revision: string;
-  message: string;
-  messageHtml: string;
-  severity: AnnouncementSeverity;
-  startDate: string | null;
-  endDate: string | null;
-  status: AnnouncementStatus;
-}
+export type AnnouncementAdminDto = ApiSchemaWith<'AnnouncementAdminDto', { severity: AnnouncementSeverity; status: AnnouncementStatus }>;
 
 export interface SaveAnnouncementRequest {
   message: string;
@@ -209,28 +160,11 @@ export interface PointTypeOptionDto {
   name: string;
 }
 
-export interface RaidRewardSettingsDto {
-  enabled: boolean;
-  pointTypeId: string | null;
-  pointsToAward: number;
-  timeWindowMinutes: number;
-  message: string;
-  subscriberMessage: string;
-  announcementTemplate: string;
-  subscriberExtendedTemplate: string;
-  postAnnouncement: boolean;
-  postReminders: boolean;
-}
+export type RaidRewardSettingsDto = ApiSchema<'RaidRewardSettingsDto'>;
 
-export interface RaidRewardsStateDto {
-  settings: RaidRewardSettingsDto;
-  pointTypes: PointTypeOptionDto[];
-}
+export type RaidRewardsStateDto = ApiSchema<'RaidRewardsStateDto'>;
 
-export interface PreviewSegmentDto {
-  text: string;
-  emoteUrl: string | null;
-}
+export type PreviewSegmentDto = ApiSchema<'PreviewSegmentDto'>;
 
 export const RAID_REWARD_WINDOW_MIN = 1;
 export const RAID_REWARD_WINDOW_MAX = 120;
@@ -256,14 +190,7 @@ export function previewRaidReward(text: string, signal?: AbortSignal): Promise<P
 
 export type SettingsProviderGroup = 'loyalty' | 'activities';
 
-export interface SettingsProviderSummaryDto {
-  id: string;
-  group: SettingsProviderGroup;
-  title: string;
-  description: string | null;
-  featureKey: string;
-  featureEnabled: boolean;
-}
+export type SettingsProviderSummaryDto = ApiSchemaWith<'SettingsProviderSummaryDto', { group: SettingsProviderGroup }>;
 
 export interface SettingsProviderDto extends SettingsProviderSummaryDto {
   pointsGameName: string | null;
@@ -288,29 +215,11 @@ export function saveSettingsProvider(id: string, values: Record<string, unknown>
   });
 }
 
-export interface PointTypeCommandsDto {
-  add: string;
-  remove: string;
-  get: string;
-  set: string;
-  addActive: string;
-}
+export type PointTypeCommandsDto = ApiSchema<'PointTypeCommandsDto'>;
 
-export interface PassivePointsDto {
-  enabled: boolean;
-  intervalMinutes: number;
-  allViewers: number;
-  activeViewers: number;
-  subscribers: number;
-}
+export type PassivePointsDto = ApiSchema<'PassivePointsDto'>;
 
-export interface PointTypeAdminDto {
-  id: string;
-  name: string;
-  description: string;
-  commands: PointTypeCommandsDto;
-  passive: PassivePointsDto;
-}
+export type PointTypeAdminDto = ApiSchema<'PointTypeAdminDto'>;
 
 export interface SavePointTypeRequest {
   name: string;
@@ -318,32 +227,13 @@ export interface SavePointTypeRequest {
   commands: PointTypeCommandsDto;
 }
 
-export interface MiscPointAssignmentDto {
-  gameName: string;
-  pointTypeId: string;
-  pointTypeName: string;
-}
+export type MiscPointAssignmentDto = ApiSchema<'MiscPointAssignmentDto'>;
 
-export interface MaxBetEntryDto {
-  pointTypeId: string;
-  pointTypeName: string;
-  maxBet: number;
-}
+export type MaxBetEntryDto = ApiSchema<'MaxBetEntryDto'>;
 
-export interface MaxBetsDto {
-  maximumAllowed: number;
-  entries: MaxBetEntryDto[];
-}
+export type MaxBetsDto = ApiSchema<'MaxBetsDto'>;
 
-export interface TaxPolicyDto {
-  pointTypeId: string;
-  pointTypeName: string;
-  enabled: boolean;
-  inactiveDays: number;
-  minimumBalance: number;
-  percentage: number;
-  maximumDeduction: number;
-}
+export type TaxPolicyDto = ApiSchema<'TaxPolicyDto'>;
 
 export type SaveTaxPolicyRequest = Omit<TaxPolicyDto, 'pointTypeId' | 'pointTypeName'>;
 

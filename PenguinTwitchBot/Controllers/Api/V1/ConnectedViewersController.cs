@@ -1,34 +1,9 @@
+using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Circuit;
-using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
-
-public sealed record WebSessionDto(
-    string SessionId,
-    string Username,
-    string UserId,
-    string LastPage,
-    DateTime LastSeenUtc,
-    string? Ip);
-
-public sealed record ExtensionSessionDto(
-    string SessionKey,
-    string? Username,
-    bool HasProfile,
-    bool IsIdentityShared,
-    string ShortOpaqueId,
-    string Role,
-    string LastFeature,
-    DateTime FirstSeenUtc,
-    DateTime LastSeenUtc,
-    string? Ip,
-    long RequestCount);
-
-public sealed record ConnectedViewersDto(IReadOnlyList<WebSessionDto> WebSessions, IReadOnlyList<ExtensionSessionDto> ExtensionSessions);
-
-public sealed record RevokeSessionRequest(string? UserId);
 
 [ApiController]
 [Route("api/v1/connected-viewers")]

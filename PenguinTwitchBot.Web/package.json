@@ -7,10 +7,12 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node scripts/api-types.mjs --check && tsc --noEmit",
     "lint": "eslint src",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "generate:api": "node scripts/api-types.mjs --refresh",
+    "generate:api:types": "node scripts/api-types.mjs"
   },
   "dependencies": {
     "@mantine/colors-generator": "^9.9.0",
@@ -36,6 +38,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
     "jsdom": "^31.0.1",
+    "openapi-typescript": "^7.13.0",
     "postcss": "^8.5.3",
     "postcss-preset-mantine": "^1.17.0",
     "typescript": "^5.9.3",

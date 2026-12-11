@@ -33,10 +33,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import {
-  enterGiveaway,
-  fetchGiveawayState,
-} from '../../api/client';
+import { enterGiveaway, fetchGiveawayState } from '../../api/viewerApi';
 import { MarkdownContent } from '../../components/MarkdownContent';
 import { useAppBootstrap } from '../../hooks/useAppBootstrap';
 import { BonusClaimCard } from './BonusClaimCard';
