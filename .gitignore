@@ -614,3 +614,4 @@ PenguinTwitchBot/extension.zip
 PenguinTwitchBot.Web/node_modules/
 PenguinTwitchBot/wwwroot/app/
 PenguinTwitchBot.Web/tsconfig.tsbuildinfo
+PenguinTwitchBot.Web/src/api/generated/schema.ts
