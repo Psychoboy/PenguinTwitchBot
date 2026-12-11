@@ -10,7 +10,6 @@ import {
   FileButton,
   Grid,
   Group,
-  Modal,
   Paper,
   Select,
   SimpleGrid,
@@ -52,6 +51,7 @@ import {
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 
 type AudioCommandDraft = Omit<AudioCommandAdminDto, 'id' | 'previewUrl'> & { id?: string };
 
@@ -608,28 +608,15 @@ function AudioCommandsAdminContent() {
         </Grid>
       </Stack>
 
-      <Modal
+      <ConfirmDialog
         opened={confirmDeleteOpen}
-        onClose={() => setConfirmDeleteOpen(false)}
         title="Delete Audio Command"
-        centered
-      >
-        <Stack gap="md">
-          <Text size="sm">
-            Are you sure you want to delete the audio command <strong>!{selectedCommand?.commandName}</strong>? This cannot be undone.
-          </Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmDeleteOpen(false)}>Cancel</Button>
-            <Button
-              color="ptbError"
-              loading={deleteMutation.isPending}
-              onClick={() => selectedCommand && deleteMutation.mutate(selectedCommand.id)}
-            >
-              Delete
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        message={<>Are you sure you want to delete the audio command <strong>!{selectedCommand?.commandName}</strong>? This cannot be undone.</>}
+        confirmLabel="Delete"
+        pending={deleteMutation.isPending}
+        onConfirm={() => selectedCommand && deleteMutation.mutate(selectedCommand.id)}
+        onClose={() => setConfirmDeleteOpen(false)}
+      />
     </Container>
   );
 }

@@ -7,7 +7,6 @@ import {
   Container,
   Group,
   Menu,
-  Modal,
   NumberInput,
   Skeleton,
   Stack,
@@ -44,6 +43,8 @@ import {
   type QueueAdminDto,
 } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { EditorModal } from '../../../components/EditorModal';
 import { useHubEvent } from '../../../realtime/SignalRProvider';
 import { HelpButton } from '../../../components/help/HelpButton';
 
@@ -312,7 +313,16 @@ function QueuesContent() {
         </Card>
       </Stack>
 
-      <Modal opened={Boolean(editing)} onClose={() => setEditing(null)} title={editing?.isEdit ? `Edit Queue: ${editing.name}` : 'Add New Queue'} centered>
+      <EditorModal
+        opened={Boolean(editing)}
+        title={editing?.isEdit ? `Edit Queue: ${editing.name}` : 'Add New Queue'}
+        size="md"
+        pending={saveMutation.isPending}
+        submitLabel={editing?.isEdit ? 'Update' : 'Create'}
+        validationError={nameError}
+        onClose={() => setEditing(null)}
+        onSubmit={() => editing && !nameError && saveMutation.mutate(editing)}
+      >
         {editing && (
           <Stack gap="md">
             <TextInput
@@ -349,39 +359,30 @@ function QueuesContent() {
               value={editing.isBlocking ? 1 : editing.maxConcurrentActions}
               onChange={(v) => setEditing({ ...editing, maxConcurrentActions: typeof v === 'number' ? Math.trunc(v) : 1 })}
             />
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setEditing(null)}>Cancel</Button>
-              <Button
-                loading={saveMutation.isPending}
-                disabled={Boolean(nameError)}
-                onClick={() => saveMutation.mutate(editing)}
-              >
-                {editing.isEdit ? 'Update' : 'Create'}
-              </Button>
-            </Group>
           </Stack>
         )}
-      </Modal>
+      </EditorModal>
 
-      <Modal opened={Boolean(confirmClear)} onClose={() => setConfirmClear(null)} title="Clear Queue" centered>
-        <Stack gap="md">
-          <Text size="sm">Are you sure you want to clear all pending actions from the queue <strong>{confirmClear}</strong>?</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmClear(null)}>Cancel</Button>
-            <Button color="ptbWarning" loading={clearMutation.isPending} onClick={() => confirmClear && clearMutation.mutate(confirmClear)}>Clear</Button>
-          </Group>
-        </Stack>
-      </Modal>
+      <ConfirmDialog
+        opened={Boolean(confirmClear)}
+        title="Clear Queue"
+        message={<>Are you sure you want to clear all pending actions from the queue <strong>{confirmClear}</strong>?</>}
+        confirmLabel="Clear"
+        confirmColor="ptbWarning"
+        pending={clearMutation.isPending}
+        onConfirm={() => confirmClear && clearMutation.mutate(confirmClear)}
+        onClose={() => setConfirmClear(null)}
+      />
 
-      <Modal opened={Boolean(confirmDelete)} onClose={() => setConfirmDelete(null)} title="Delete Queue" centered>
-        <Stack gap="md">
-          <Text size="sm">Are you sure you want to delete the queue <strong>{confirmDelete}</strong>? This action cannot be undone.</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmDelete(null)}>Cancel</Button>
-            <Button color="ptbError" loading={deleteMutation.isPending} onClick={() => confirmDelete && deleteMutation.mutate(confirmDelete)}>Delete</Button>
-          </Group>
-        </Stack>
-      </Modal>
+      <ConfirmDialog
+        opened={Boolean(confirmDelete)}
+        title="Delete Queue"
+        message={<>Are you sure you want to delete the queue <strong>{confirmDelete}</strong>? This action cannot be undone.</>}
+        confirmLabel="Delete"
+        pending={deleteMutation.isPending}
+        onConfirm={() => confirmDelete && deleteMutation.mutate(confirmDelete)}
+        onClose={() => setConfirmDelete(null)}
+      />
     </Container>
   );
 }

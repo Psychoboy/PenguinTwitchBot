@@ -8,7 +8,6 @@ import {
   Divider,
   Grid,
   Group,
-  Modal,
   NumberInput,
   ScrollArea,
   Select,
@@ -41,6 +40,7 @@ import {
 } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { EditorModal } from '../../../components/EditorModal';
 
 type TimerDraft = Omit<TimerGroupAdminDto, 'id' | 'lastRunUtc' | 'nextRunUtc'> & { id?: string };
 
@@ -535,7 +535,16 @@ function TimersContent() {
         </Grid>
       </Stack>
 
-      <Modal opened={addActionOpen} onClose={() => { setAddActionOpen(false); setSelectedActionToAdd(null); }} title="Add Action to Timer Group" centered>
+      <EditorModal
+        opened={addActionOpen}
+        title="Add Action to Timer Group"
+        size="md"
+        pending={addActionMutation.isPending}
+        submitLabel="Add Action"
+        validationError={!selectedActionToAdd || !selectedTimer ? 'Select an action to add.' : null}
+        onClose={() => { setAddActionOpen(false); setSelectedActionToAdd(null); }}
+        onSubmit={() => selectedTimer && selectedActionToAdd && addActionMutation.mutate({ timerId: selectedTimer.id, actionId: selectedActionToAdd })}
+      >
         <Stack gap="sm">
           {availableActionsToAdd.length === 0 ? (
             <Alert color="ptbInfo" variant="light">
@@ -551,18 +560,8 @@ function TimersContent() {
               placeholder="Choose an action..."
             />
           )}
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setAddActionOpen(false)}>Cancel</Button>
-            <Button
-              disabled={!selectedActionToAdd || !selectedTimer}
-              loading={addActionMutation.isPending}
-              onClick={() => selectedTimer && selectedActionToAdd && addActionMutation.mutate({ timerId: selectedTimer.id, actionId: selectedActionToAdd })}
-            >
-              Add Action
-            </Button>
-          </Group>
         </Stack>
-      </Modal>
+      </EditorModal>
     </Container>
   );
 }

@@ -9,7 +9,6 @@ import {
   Divider,
   Grid,
   Group,
-  Modal,
   Paper,
   Select,
   SimpleGrid,
@@ -38,6 +37,7 @@ import {
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 
 type ActionCommandDraft = Omit<ActionCommandAdminDto, 'id'> & { id?: string };
 
@@ -429,17 +429,15 @@ function ActionCommandsContent() {
         </Grid>
       </Stack>
 
-      <Modal opened={confirmDeleteOpen} onClose={() => setConfirmDeleteOpen(false)} title="Delete Action Command" centered>
-        <Stack gap="md">
-          <Text size="sm">Delete action command <strong>!{selectedCommand?.commandName}</strong>?</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmDeleteOpen(false)}>Cancel</Button>
-            <Button color="ptbError" loading={deleteMutation.isPending} onClick={() => selectedCommand && deleteMutation.mutate(selectedCommand.id)}>
-              Delete
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+      <ConfirmDialog
+        opened={confirmDeleteOpen}
+        title="Delete Action Command"
+        message={<>Delete action command <strong>!{selectedCommand?.commandName}</strong>?</>}
+        confirmLabel="Delete"
+        pending={deleteMutation.isPending}
+        onConfirm={() => selectedCommand && deleteMutation.mutate(selectedCommand.id)}
+        onClose={() => setConfirmDeleteOpen(false)}
+      />
     </Container>
   );
 }

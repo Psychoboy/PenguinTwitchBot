@@ -555,7 +555,7 @@ export function AlertCssGenerator({ css, sampleText, onCssChange }: AlertCssGene
           </p>
         </Box>
 
-        <Tabs defaultValue="typography" variant="outline">
+        <Tabs defaultValue="typography">
           <Tabs.List>
             <Tabs.Tab value="typography" leftSection={<Type size={13} />}>Typography &amp; Colors</Tabs.Tab>
             <Tabs.Tab value="stroke" leftSection={<Paintbrush size={13} />}>Text Stroke / Outline</Tabs.Tab>

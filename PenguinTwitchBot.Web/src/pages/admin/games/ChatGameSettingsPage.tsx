@@ -44,6 +44,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { DefaultCommandEditorModal } from '../commands/DefaultCommandEditorModal';
 import { GameOutcomeAutomationPanel } from './shared/GameOutcomeAutomationPanel';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 const MAX_BET_OVERRIDE_KEY = 'MaxBetOverride';
 
@@ -330,16 +331,7 @@ export function ChatGameSettingsPage() {
               <Skeleton height={260} />
             </Stack>
           ) : gameQuery.isError || !data ? (
-            <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-              <Group justify="space-between">
-                <Text size="sm">
-                  {gameQuery.error instanceof Error ? gameQuery.error.message : 'Failed to load game settings.'}
-                </Text>
-                <Button size="xs" variant="light" color="ptbError" onClick={() => void gameQuery.refetch()}>
-                  Retry
-                </Button>
-              </Group>
-            </Alert>
+            <QueryErrorAlert title="Could not load game settings" error={gameQuery.error} onRetry={() => void gameQuery.refetch()} />
           ) : (
             <>
               <Group justify="space-between" align="center" wrap="wrap" gap="sm">

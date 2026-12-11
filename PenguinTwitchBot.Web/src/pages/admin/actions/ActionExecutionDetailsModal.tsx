@@ -18,14 +18,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, CheckCircle2, ChevronRight, XCircle } from 'lucide-react';
 import { fetchActionHistoryDetail } from '../../../api/commandsAdminApi';
-
-function formatDuration(ms?: number | null): string {
-  if (ms == null || Number.isNaN(ms)) return '-';
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  const seconds = ms / 1000;
-  if (seconds < 60) return `${seconds.toFixed(2)}s`;
-  return `${(seconds / 60).toFixed(2)}m`;
-}
+import { formatMilliseconds } from '../../../utils/format';
 
 function formatTimeMs(iso?: string | null): string {
   if (!iso) return '';
@@ -179,15 +172,15 @@ export function ActionExecutionDetailsModal({
               <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
                 <Stack gap={2}>
                   <Text size="xs" c="dimmed" fw={600}>Time to Start</Text>
-                  <Text size="sm">{formatDuration(detail.waitTimeMs)}</Text>
+                  <Text size="sm">{formatMilliseconds(detail.waitTimeMs)}</Text>
                 </Stack>
                 <Stack gap={2}>
                   <Text size="xs" c="dimmed" fw={600}>Execution Time</Text>
-                  <Text size="sm">{formatDuration(detail.executionTimeMs)}</Text>
+                  <Text size="sm">{formatMilliseconds(detail.executionTimeMs)}</Text>
                 </Stack>
                 <Stack gap={2}>
                   <Text size="xs" c="dimmed" fw={600}>Total Duration</Text>
-                  <Text size="sm">{formatDuration(detail.totalTimeMs)}</Text>
+                  <Text size="sm">{formatMilliseconds(detail.totalTimeMs)}</Text>
                 </Stack>
               </SimpleGrid>
             )}
@@ -236,7 +229,7 @@ export function ActionExecutionDetailsModal({
                               <Text size="sm" c="dimmed">- {sa.description}</Text>
                             )}
                             {sa.durationMs != null && (
-                              <Badge size="sm" color="ptbInfo">{formatDuration(sa.durationMs)}</Badge>
+                              <Badge size="sm" color="ptbInfo">{formatMilliseconds(sa.durationMs)}</Badge>
                             )}
                           </Group>
 

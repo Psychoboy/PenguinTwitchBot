@@ -94,6 +94,9 @@ export function DefaultCommandEditorModal({
 
   return (
     <Modal
+      closeOnClickOutside={!saveMutation.isPending}
+      closeOnEscape={!saveMutation.isPending}
+      withCloseButton={!saveMutation.isPending}
       opened={Boolean(command && editing)}
       onClose={onClose}
       title={`Edit Default Command: !${editing?.commandName ?? command?.commandName ?? ''}`}
@@ -144,7 +147,7 @@ export function DefaultCommandEditorModal({
           />
 
           <Group justify="flex-end" pt="xs">
-            <Button variant="default" onClick={onClose}>
+            <Button disabled={saveMutation.isPending} variant="default" onClick={onClose}>
               Cancel
             </Button>
             <Button

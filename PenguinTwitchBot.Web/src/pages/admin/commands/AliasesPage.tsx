@@ -7,7 +7,6 @@ import {
   Container,
   Grid,
   Group,
-  Modal,
   Skeleton,
   Stack,
   Table,
@@ -28,6 +27,7 @@ import {
 } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 
 export function AliasesPage() {
   return (
@@ -169,15 +169,15 @@ function AliasesContent() {
         </Grid>
       </Stack>
 
-      <Modal opened={Boolean(confirmDelete)} onClose={() => setConfirmDelete(null)} title="Delete Alias" centered>
-        <Stack gap="md">
-          <Text size="sm">Delete alias <strong>!{confirmDelete?.aliasName}</strong>?</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmDelete(null)}>Cancel</Button>
-            <Button color="ptbError" loading={deleteMutation.isPending} onClick={() => confirmDelete && deleteMutation.mutate(confirmDelete.id)}>Delete</Button>
-          </Group>
-        </Stack>
-      </Modal>
+      <ConfirmDialog
+        opened={Boolean(confirmDelete)}
+        title="Delete Alias"
+        message={<>Delete alias <strong>!{confirmDelete?.aliasName}</strong>?</>}
+        confirmLabel="Delete"
+        pending={deleteMutation.isPending}
+        onConfirm={() => confirmDelete && deleteMutation.mutate(confirmDelete.id)}
+        onClose={() => setConfirmDelete(null)}
+      />
     </Container>
   );
 }

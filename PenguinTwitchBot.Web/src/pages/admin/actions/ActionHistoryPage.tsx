@@ -37,14 +37,7 @@ import { TablePaginationFooter } from '../../../components/TablePaginationFooter
 import { useHubEvent } from '../../../realtime/SignalRProvider';
 import { ActionExecutionDetailsModal } from './ActionExecutionDetailsModal';
 import { HelpButton } from '../../../components/help/HelpButton';
-
-function formatDuration(ms?: number | null): string {
-  if (ms == null || Number.isNaN(ms)) return '-';
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  const seconds = ms / 1000;
-  if (seconds < 60) return `${seconds.toFixed(2)}s`;
-  return `${(seconds / 60).toFixed(2)}m`;
-}
+import { formatMilliseconds } from '../../../utils/format';
 
 function formatShortTimestamp(iso?: string | null): string {
   if (!iso) return '-';
@@ -332,7 +325,7 @@ function ActionHistoryContent() {
                               </Badge>
                             </Table.Td>
                             <Table.Td ta="right">
-                              <Text size="xs">{formatDuration(log.durationMs)}</Text>
+                              <Text size="xs">{formatMilliseconds(log.durationMs)}</Text>
                             </Table.Td>
                             <Table.Td>
                               <Badge size="sm" color={isDefaultQueue ? 'ptbPrimary' : 'gray'} variant={isDefaultQueue ? 'filled' : 'light'}>

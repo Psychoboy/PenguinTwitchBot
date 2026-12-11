@@ -726,6 +726,9 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
       </Stack>
 
       <Modal
+        closeOnClickOutside={!voteStarshipMutation.isPending}
+        closeOnEscape={!voteStarshipMutation.isPending}
+        withCloseButton={!voteStarshipMutation.isPending}
         opened={pendingRisk !== null}
         onClose={() => setPendingRisk(null)}
         title="Confirm Risky Starship Choice"
@@ -734,7 +737,7 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
         <Stack gap="md">
           <Text size="sm">{pendingRisk?.message}</Text>
           <Group justify="flex-end" gap="xs">
-            <Button variant="outline" onClick={() => setPendingRisk(null)}>
+            <Button disabled={voteStarshipMutation.isPending} variant="outline" onClick={() => setPendingRisk(null)}>
               Cancel
             </Button>
             <Button

@@ -9,7 +9,6 @@ import {
   Divider,
   Grid,
   Group,
-  Modal,
   Paper,
   Select,
   SimpleGrid,
@@ -40,6 +39,7 @@ import {
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 
 type KeywordDraft = Omit<KeywordAdminDto, 'id'> & { id?: string };
 
@@ -571,28 +571,15 @@ function KeywordsContent() {
         </Grid>
       </Stack>
 
-      <Modal
+      <ConfirmDialog
         opened={confirmDeleteOpen}
-        onClose={() => setConfirmDeleteOpen(false)}
         title="Delete Keyword"
-        centered
-      >
-        <Stack gap="md">
-          <Text size="sm">
-            Are you sure you want to delete the keyword <strong>{selectedKeyword?.commandName}</strong>? This cannot be undone.
-          </Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmDeleteOpen(false)}>Cancel</Button>
-            <Button
-              color="ptbError"
-              loading={deleteMutation.isPending}
-              onClick={() => selectedKeyword && deleteMutation.mutate(selectedKeyword.id)}
-            >
-              Delete
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        message={<>Are you sure you want to delete the keyword <strong>{selectedKeyword?.commandName}</strong>? This cannot be undone.</>}
+        confirmLabel="Delete"
+        pending={deleteMutation.isPending}
+        onConfirm={() => selectedKeyword && deleteMutation.mutate(selectedKeyword.id)}
+        onClose={() => setConfirmDeleteOpen(false)}
+      />
     </Container>
   );
 }

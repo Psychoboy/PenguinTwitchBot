@@ -200,4 +200,38 @@ describe('ManageActionsPage (CP-3.2 / 3.3 / 3.4)', () => {
     expect(screen.getByText('Schema unavailable')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Update SubAction' })).toBeDisabled();
   });
+
+  it('shows a load error with Retry when the actions bootstrap fails', async () => {
+    let actionsCalls = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/v1/app/bootstrap')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              applicationTitle: 'Test Bot',
+              streamOnline: true,
+              twitchServiceStatus: 'Connected',
+              sessionRevoked: false,
+              currentVersion: '1.0.0',
+              upgradeAvailable: false,
+              supportLinks: { gitHubUrl: 'https://example.com', starCitizenReferralUrl: 'https://example.com' },
+              user: { isAuthenticated: true, userId: 'u1', username: 'Streamer1', roles: ['Streamer'] },
+              features: {},
+              themePreference: { themeId: 'default', isDarkMode: true },
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      actionsCalls += 1;
+      return Promise.resolve(new Response(JSON.stringify({ title: 'Boom' }), { status: 500 }));
+    });
+
+    renderWithProviders(<ManageActionsPage />);
+    expect(await screen.findByText('Failed to load actions')).toBeInTheDocument();
+    const before = actionsCalls;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(actionsCalls).toBeGreaterThan(before));
+  });
 });

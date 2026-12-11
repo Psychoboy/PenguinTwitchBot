@@ -8,7 +8,6 @@ import {
   Divider,
   Group,
   Menu,
-  Modal,
   NumberInput,
   Paper,
   Skeleton,
@@ -65,6 +64,8 @@ import { reorderList, useDragReorder } from '../../../hooks/useDragReorder';
 import { OverlayWidgetSettingsPanel } from './OverlayWidgetSettingsPanel';
 import { getWidgetTileColor, OverlayWidgetTilePreview } from './OverlayWidgetTilePreview';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { EditorModal } from '../../../components/EditorModal';
 
 type DragMode =
   | { kind: 'move'; widgetId: string; startX: number; startY: number; origX: number; origY: number }
@@ -925,29 +926,30 @@ function OverlayEditorContent() {
         </Stack>
       </Box>
 
-      <Modal opened={newLayoutOpen} onClose={() => setNewLayoutOpen(false)} title="Create Overlay Layout" centered>
+      <EditorModal
+        opened={newLayoutOpen}
+        title="Create Overlay Layout"
+        size="md"
+        pending={createMutation.isPending}
+        submitLabel="Create"
+        validationError={!newLayoutName.trim() ? 'A layout name is required.' : null}
+        onClose={() => setNewLayoutOpen(false)}
+        onSubmit={() => createMutation.mutate(newLayoutName.trim())}
+      >
         <Stack gap="md">
           <TextInput label="Layout Name" required value={newLayoutName} onChange={(e) => setNewLayoutName(e.currentTarget.value)} />
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setNewLayoutOpen(false)}>Cancel</Button>
-            <Button loading={createMutation.isPending} disabled={!newLayoutName.trim()} onClick={() => createMutation.mutate(newLayoutName.trim())}>
-              Create
-            </Button>
-          </Group>
         </Stack>
-      </Modal>
+      </EditorModal>
 
-      <Modal opened={Boolean(confirmDeleteId)} onClose={() => setConfirmDeleteId(null)} title="Delete Overlay Layout" centered>
-        <Stack gap="md">
-          <Text size="sm">Delete this overlay layout and all of its widgets?</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmDeleteId(null)}>Cancel</Button>
-            <Button color="ptbError" loading={deleteMutation.isPending} onClick={() => confirmDeleteId && deleteMutation.mutate(confirmDeleteId)}>
-              Delete
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+      <ConfirmDialog
+        opened={Boolean(confirmDeleteId)}
+        title="Delete Overlay Layout"
+        message="Delete this overlay layout and all of its widgets?"
+        confirmLabel="Delete"
+        pending={deleteMutation.isPending}
+        onConfirm={() => confirmDeleteId && deleteMutation.mutate(confirmDeleteId)}
+        onClose={() => setConfirmDeleteId(null)}
+      />
     </Box>
   );
 }

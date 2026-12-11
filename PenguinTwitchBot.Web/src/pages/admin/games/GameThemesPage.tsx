@@ -36,6 +36,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { MediaUrlPicker } from '../../../components/MediaUrlPicker';
 import { DropGameSoundEditor } from './shared/DropGameSoundEditor';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 const SEASON_PRESETS = [
   { value: 'spring', label: 'Spring (Cherry Blossoms)' },
@@ -348,16 +349,7 @@ export function GameThemesPage() {
           {query.isLoading ? (
             <Skeleton height={360} />
           ) : query.isError ? (
-            <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-              <Group justify="space-between">
-                <Text size="sm">
-                  {query.error instanceof Error ? query.error.message : 'Failed to load themes.'}
-                </Text>
-                <Button size="xs" variant="light" color="ptbError" onClick={() => void query.refetch()}>
-                  Retry
-                </Button>
-              </Group>
-            </Alert>
+            <QueryErrorAlert title="Could not load themes" error={query.error} onRetry={() => void query.refetch()} />
           ) : query.data && !query.data.dropGamesEnabled ? (
             <Alert color="ptbWarning" icon={<AlertCircle size={16} />}>
               Minigames are currently disabled. Enable them on the Bot Settings page.

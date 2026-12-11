@@ -43,6 +43,7 @@ import {
   type SongRequestsStateDto,
 } from '../../api/musicApi';
 import { createInfiniteReconnectPolicy, INITIAL_RETRY_DELAYS_MS } from '../../realtime/reconnectPolicy';
+import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 
 const MONTHS_OPTIONS = [
   { value: '1', label: '1 Month' },
@@ -467,16 +468,7 @@ export function SongRequestsPage() {
             {topQuery.isLoading ? (
               <Skeleton height={160} />
             ) : topQuery.isError ? (
-              <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load top requested songs">
-                <Group justify="space-between" align="center" gap="sm" wrap="wrap">
-                  <Text size="sm">
-                    {topQuery.error instanceof Error ? topQuery.error.message : 'Unexpected error'}
-                  </Text>
-                  <Button size="xs" variant="light" color="ptbError" onClick={() => void topQuery.refetch()}>
-                    Retry
-                  </Button>
-                </Group>
-              </Alert>
+              <QueryErrorAlert title="Could not load top requested songs" error={topQuery.error} onRetry={() => void topQuery.refetch()} />
             ) : topData && topData.items.length > 0 ? (
               <>
                 <Table highlightOnHover verticalSpacing="xs" className="ptb-table">

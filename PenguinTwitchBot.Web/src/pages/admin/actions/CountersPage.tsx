@@ -7,7 +7,6 @@ import {
   Container,
   Divider,
   Group,
-  Modal,
   NumberInput,
   Select,
   SimpleGrid,
@@ -35,6 +34,8 @@ import {
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { useHubEvent } from '../../../realtime/SignalRProvider';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { EditorModal } from '../../../components/EditorModal';
 
 type CounterDraft = Omit<CounterAdminDto, 'id'> & { id?: string };
 
@@ -182,7 +183,22 @@ function CountersContent() {
         </Card>
       </Stack>
 
-      <Modal opened={Boolean(editing)} onClose={() => setEditing(null)} title={editing?.id ? 'Edit Counter' : 'New Counter'} centered>
+      <EditorModal
+        opened={Boolean(editing)}
+        title={editing?.id ? 'Edit Counter' : 'New Counter'}
+        size="md"
+        pending={saveMutation.isPending}
+        submitLabel="Save"
+        validationError={!editing
+          ? null
+          : !editing.counterName.trim()
+            ? 'A counter name is required.'
+            : editing.min != null && editing.max != null && editing.min > editing.max
+              ? 'Minimum cannot be greater than maximum.'
+              : null}
+        onClose={() => setEditing(null)}
+        onSubmit={() => editing && saveMutation.mutate(editing)}
+      >
         {editing && (
           <Stack gap="sm">
             <TextInput label="Counter Name" required disabled={Boolean(editing.id)} value={editing.counterName} onChange={(e) => setEditing({ ...editing, counterName: e.currentTarget.value })} />
@@ -203,29 +219,19 @@ function CountersContent() {
               <Select label="Reset (0)" data={[...RANK_OPTIONS]} value={editing.resetRank ?? 'Moderator'} onChange={(v) => v && setEditing({ ...editing, resetRank: v })} />
               <Select label="Set (=)" data={[...RANK_OPTIONS]} value={editing.setRank ?? 'Moderator'} onChange={(v) => v && setEditing({ ...editing, setRank: v })} />
             </SimpleGrid>
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setEditing(null)}>Cancel</Button>
-              <Button
-                loading={saveMutation.isPending}
-                disabled={!editing.counterName.trim() || (editing.min != null && editing.max != null && editing.min > editing.max)}
-                onClick={() => saveMutation.mutate(editing)}
-              >
-                Save
-              </Button>
-            </Group>
           </Stack>
         )}
-      </Modal>
+      </EditorModal>
 
-      <Modal opened={Boolean(confirmDelete)} onClose={() => setConfirmDelete(null)} title="Delete Counter" centered>
-        <Stack gap="md">
-          <Text size="sm">Delete counter <strong>{confirmDelete?.counterName}</strong>?</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmDelete(null)}>Cancel</Button>
-            <Button color="ptbError" loading={deleteMutation.isPending} onClick={() => confirmDelete && deleteMutation.mutate(confirmDelete.id)}>Delete</Button>
-          </Group>
-        </Stack>
-      </Modal>
+      <ConfirmDialog
+        opened={Boolean(confirmDelete)}
+        title="Delete Counter"
+        message={<>Delete counter <strong>{confirmDelete?.counterName}</strong>?</>}
+        confirmLabel="Delete"
+        pending={deleteMutation.isPending}
+        onConfirm={() => confirmDelete && deleteMutation.mutate(confirmDelete.id)}
+        onClose={() => setConfirmDelete(null)}
+      />
     </Container>
   );
 }

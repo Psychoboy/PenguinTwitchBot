@@ -6,7 +6,6 @@ import {
   Button,
   Card,
   Group,
-  Modal,
   NumberInput,
   SimpleGrid,
   Skeleton,
@@ -32,6 +31,7 @@ import {
   type SongCooldownSettingsDto,
 } from '../../../api/musicApi';
 import { formatLocalDateTime } from '../../fishing/fishingHelpers';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 
 function formatTimeRemaining(expiresUtc: string): string {
   const diffMs = new Date(expiresUtc).getTime() - Date.now();
@@ -343,15 +343,15 @@ export function SongCooldownsPanel() {
         </Stack>
       </Card>
 
-      <Modal opened={confirmClearAllOpen} onClose={() => setConfirmClearAllOpen(false)} title="Clear All Song Cooldowns" centered>
-        <Stack gap="md">
-          <Text size="sm">Are you sure you want to clear all active song cooldowns?</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmClearAllOpen(false)}>Cancel</Button>
-            <Button color="ptbError" loading={clearAllMutation.isPending} onClick={() => clearAllMutation.mutate()}>Clear All</Button>
-          </Group>
-        </Stack>
-      </Modal>
+      <ConfirmDialog
+        opened={confirmClearAllOpen}
+        title="Clear All Song Cooldowns"
+        message="Are you sure you want to clear all active song cooldowns?"
+        confirmLabel="Clear All"
+        pending={clearAllMutation.isPending}
+        onConfirm={() => clearAllMutation.mutate()}
+        onClose={() => setConfirmClearAllOpen(false)}
+      />
     </Stack>
   );
 }

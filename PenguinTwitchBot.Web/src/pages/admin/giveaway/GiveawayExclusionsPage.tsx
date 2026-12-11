@@ -7,7 +7,6 @@ import {
   Container,
   Grid,
   Group,
-  Modal,
   Skeleton,
   Stack,
   Table,
@@ -29,6 +28,7 @@ import {
 } from '../../../api/liveToolsApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 
 export function GiveawayExclusionsPage() {
   return (
@@ -194,21 +194,15 @@ function GiveawayExclusionsContent() {
         </Grid>
       </Stack>
 
-      <Modal opened={Boolean(confirmDelete)} onClose={() => setConfirmDelete(null)} title="Delete Exclusion" centered>
-        {confirmDelete && (
-          <Stack gap="md">
-            <Text size="sm">
-              Delete exclusion for <strong>{confirmDelete.username}</strong>? This cannot be undone.
-            </Text>
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setConfirmDelete(null)}>Cancel</Button>
-              <Button color="ptbError" loading={deleteMutation.isPending} onClick={() => deleteMutation.mutate(confirmDelete.id)}>
-                Delete
-              </Button>
-            </Group>
-          </Stack>
-        )}
-      </Modal>
+      <ConfirmDialog
+        opened={Boolean(confirmDelete)}
+        title="Delete Exclusion"
+        message={<>Delete exclusion for <strong>{confirmDelete?.username}</strong>? This cannot be undone.</>}
+        confirmLabel="Delete"
+        pending={deleteMutation.isPending}
+        onConfirm={() => confirmDelete && deleteMutation.mutate(confirmDelete.id)}
+        onClose={() => setConfirmDelete(null)}
+      />
     </Container>
   );
 }
