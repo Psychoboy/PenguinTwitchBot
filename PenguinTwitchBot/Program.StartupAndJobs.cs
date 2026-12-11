@@ -1,5 +1,5 @@
 using PenguinTwitchBot.Bot.Core;
-using PenguinTwitchBot.Circuit;
+using PenguinTwitchBot.Services.WebSessions;
 using Quartz;
 
 internal partial class Program
@@ -53,7 +53,7 @@ internal partial class Program
         var settings = scope.ServiceProvider.GetRequiredService<IScheduledJobSettingsService>();
         var fileCleanupService = scope.ServiceProvider.GetRequiredService<IFileCleanupService>();
         var chatHistory = scope.ServiceProvider.GetRequiredService<IChatHistory>();
-        var ipLog = scope.ServiceProvider.GetRequiredService<PenguinTwitchBot.Circuit.IpLog>();
+        var ipLog = scope.ServiceProvider.GetRequiredService<PenguinTwitchBot.Services.WebSessions.IpLog>();
         var cooldownCleanupService = scope.ServiceProvider.GetRequiredService<ICooldownCleanupService>();
 
         stoppingToken.ThrowIfCancellationRequested();

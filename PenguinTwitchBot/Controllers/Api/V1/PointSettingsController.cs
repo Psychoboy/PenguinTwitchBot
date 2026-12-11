@@ -7,7 +7,7 @@ using PenguinTwitchBot.Bot.Commands.Misc;
 using PenguinTwitchBot.Bot.Commands.PastyGames;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Database.Bot.Models.Points;
-using PenguinTwitchBot.Pages.PointGameSettings;
+using PenguinTwitchBot.Services.GameSettings;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
 

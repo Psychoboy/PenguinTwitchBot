@@ -14,6 +14,7 @@ using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Database.Bot.Actions;
 using PenguinTwitchBot.Database.Bot.Models.Points;
 using PenguinTwitchBot.Pages.Games;
+using PenguinTwitchBot.Services.Games;
 using PenguinTwitchBot.Pages.Components;
 using PenguinTwitchBot.Shared.Help;
 using PenguinTwitchBot.Services;

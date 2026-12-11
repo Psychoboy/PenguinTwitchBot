@@ -7,8 +7,8 @@ using PenguinTwitchBot.Bot.Commands;
 using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Bot.Features;
-using PenguinTwitchBot.Pages.Games;
-using PenguinTwitchBot.Pages.PointGameSettings;
+using PenguinTwitchBot.Services.Games;
+using PenguinTwitchBot.Services.GameSettings;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
 

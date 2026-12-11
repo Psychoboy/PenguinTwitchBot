@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Bot.TwitchServices;
-using PenguinTwitchBot.Circuit;
+using PenguinTwitchBot.Services.WebSessions;
 using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Models.Api.V1;
 using PenguinTwitchBot.Services;

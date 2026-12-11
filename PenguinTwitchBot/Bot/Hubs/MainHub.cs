@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
-using PenguinTwitchBot.Circuit;
+using PenguinTwitchBot.Services.WebSessions;
 using PenguinTwitchBot.Helpers;
 
 namespace PenguinTwitchBot.Bot.Hubs

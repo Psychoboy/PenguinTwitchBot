@@ -6,7 +6,7 @@ using NSubstitute;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Bot.TwitchServices;
-using PenguinTwitchBot.Circuit;
+using PenguinTwitchBot.Services.WebSessions;
 using PenguinTwitchBot.Controllers.Api.V1;
 using PenguinTwitchBot.Models.Api.V1;
 using PenguinTwitchBot.Models.Themes;

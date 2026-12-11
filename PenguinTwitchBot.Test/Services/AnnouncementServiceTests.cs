@@ -12,6 +12,7 @@ using MudBlazor.Services;
 using NSubstitute;
 using PenguinTwitchBot.Database.Bot.Core.Database;
 using PenguinTwitchBot.Circuit;
+using PenguinTwitchBot.Services.WebSessions;
 using PenguinTwitchBot.Database.Repository;
 using PenguinTwitchBot.Services;
 using PenguinTwitchBot.Shared;

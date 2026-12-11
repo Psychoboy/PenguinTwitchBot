@@ -2,7 +2,7 @@ using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Commands.Games.Starship;
-using PenguinTwitchBot.Pages.Games;
+using PenguinTwitchBot.Services.Games;
 using static PenguinTwitchBot.Controllers.Api.V1.StarshipAdminHelpers;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;

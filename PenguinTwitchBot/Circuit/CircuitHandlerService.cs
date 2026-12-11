@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.Extensions.Logging;
+using PenguinTwitchBot.Services.WebSessions;
 
 namespace PenguinTwitchBot.Circuit
 {

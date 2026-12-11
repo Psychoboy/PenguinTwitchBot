@@ -1,5 +1,5 @@
 using PenguinTwitchBot.Bot.Features;
-using PenguinTwitchBot.Pages.Games;
+using PenguinTwitchBot.Services.Games;
 
 namespace PenguinTwitchBot.Services;
 
