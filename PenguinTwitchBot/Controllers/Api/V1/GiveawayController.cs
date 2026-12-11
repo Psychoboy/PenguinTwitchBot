@@ -31,6 +31,22 @@ public sealed class GiveawayController(
         var enabled = featureRuntimeCoordinator.IsEnabled(FeatureKeys.GiveawayFeature);
         var bonusEnabled = featureRuntimeCoordinator.IsEnabled(FeatureKeys.BonusTickets);
 
+        var bonusPointName = "Points";
+        var alreadyClaimed = false;
+        if (bonusEnabled)
+        {
+            var bonusPt = await pointsSystem.GetPointTypeForGame(BonusTickets.GAMENAME);
+            if (!string.IsNullOrWhiteSpace(bonusPt?.Name))
+            {
+                bonusPointName = bonusPt.Name;
+            }
+            var bonusUserId = User.GetTwitchUserId();
+            if (!string.IsNullOrWhiteSpace(bonusUserId))
+            {
+                alreadyClaimed = await bonusTickets.DidUserRedeemBonus(bonusUserId);
+            }
+        }
+
         if (!enabled)
         {
             return Ok(new GiveawayStateDto(
@@ -50,7 +66,7 @@ public sealed class GiveawayController(
                 RulesHtml: string.Empty,
                 CooldownsHtml: string.Empty,
                 TermsHtml: string.Empty,
-                Bonus: new GiveawayBonusDto(false, "Points", serviceBackbone.IsOnline, false),
+                Bonus: new GiveawayBonusDto(bonusEnabled, bonusPointName, serviceBackbone.IsOnline, alreadyClaimed),
                 ViewerEntry: null));
         }
 
@@ -72,22 +88,6 @@ public sealed class GiveawayController(
         var rules = await giveawayFeature.GetRules();
         var cooldowns = await giveawayFeature.GetCooldowns();
         var terms = await giveawayFeature.GetTerms();
-
-        var bonusPointName = "Points";
-        var alreadyClaimed = false;
-        if (bonusEnabled)
-        {
-            var bonusPt = await pointsSystem.GetPointTypeForGame(BonusTickets.GAMENAME);
-            if (!string.IsNullOrWhiteSpace(bonusPt?.Name))
-            {
-                bonusPointName = bonusPt.Name;
-            }
-            var bonusUserId = User.GetTwitchUserId();
-            if (!string.IsNullOrWhiteSpace(bonusUserId))
-            {
-                alreadyClaimed = await bonusTickets.DidUserRedeemBonus(bonusUserId);
-            }
-        }
 
         GiveawayViewerEntryDto? viewerEntry = null;
         if (User.Identity?.IsAuthenticated == true)

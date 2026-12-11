@@ -544,3 +544,15 @@ body,
   display: inline-block;
   margin-right: 0.3em;
 }
+
+.ptb-masonry {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.ptb-masonry.is-masonry {
+  grid-auto-rows: 8px;
+  row-gap: 0;
+}

@@ -29,6 +29,26 @@ public class GiveawayControllerTests
     }
 
     [Fact]
+    public async Task GetState_ReportsBonusWhenOnlyBonusTicketsEnabled()
+    {
+        var bonusTickets = Substitute.For<IBonusTickets>();
+        bonusTickets.DidUserRedeemBonus("user-77").Returns(true);
+        var controller = CreateController(
+            giveawayEnabled: false,
+            bonusTicketsOverride: bonusTickets,
+            streamOnline: true,
+            authenticatedUserId: "user-77");
+
+        var result = await controller.GetState();
+
+        var dto = Assert.IsType<GiveawayStateDto>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.False(dto.FeatureEnabled);
+        Assert.True(dto.Bonus.Enabled);
+        Assert.True(dto.Bonus.AlreadyClaimed);
+        Assert.True(dto.Bonus.StreamOnline);
+    }
+
+    [Fact]
     public async Task EnterGiveaway_ReturnsConflictWhenGiveawayIsClosed()
     {
         var controller = CreateController(giveawayEnabled: true, isClosed: true);

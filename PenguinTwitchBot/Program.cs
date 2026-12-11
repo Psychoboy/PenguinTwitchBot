@@ -355,6 +355,8 @@ internal partial class Program
         builder.Services.AddSingleton<IThemeMetricsService, ThemeMetricsService>();
         builder.Services.AddScoped<IUserThemeService, UserThemeService>();
         builder.Services.AddScoped<PenguinTwitchBot.Services.HomepageLayoutService>();
+        builder.Services.AddScoped<PenguinTwitchBot.Services.IHomepageLayoutService>(p => p.GetRequiredService<PenguinTwitchBot.Services.HomepageLayoutService>());
+        builder.Services.AddScoped<PenguinTwitchBot.Services.IStreamerToolsService, PenguinTwitchBot.Services.StreamerToolsService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.AnnouncementService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.IAnnouncementAdminService>(p => p.GetRequiredService<PenguinTwitchBot.Services.AnnouncementService>());
         builder.Services.AddScoped<PenguinTwitchBot.Services.LeaderboardsLayoutService>();
@@ -653,7 +655,7 @@ internal partial class Program
         app.MapHub<PenguinTwitchBot.Bot.Hubs.MainHub>("/mainhub");
         app.MapBlazorHub();
         app.MapSpaEndpoints();
-        app.MapFallbackToPage("/_Host");
+        app.MapSpaFallback();
 
 try
             {

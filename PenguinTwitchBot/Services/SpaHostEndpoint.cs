@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.AspNetCore.Diagnostics;
 
 namespace PenguinTwitchBot.Services;
 
@@ -26,6 +27,7 @@ public static class SpaHostEndpoint
 
     public static readonly string[] SpaRoutes =
     [
+        "/",
         "/commands",
         "/acommands",
         "/quotes",
@@ -115,6 +117,102 @@ public static class SpaHostEndpoint
         "/blacklist/"
     ];
 
+    public static readonly IReadOnlyDictionary<string, string> LegacyRedirects =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["/defaultcommands"] = "/commands/default",
+            ["/aliases"] = "/commands/aliases",
+            ["/externalcommands"] = "/commands/external",
+            ["/command-cooldowns"] = "/commands/cooldowns",
+            ["/audiocommands"] = "/actions/audiocommands",
+            ["/viewers"] = "/community/viewers",
+            ["/viewers/edit"] = "/community/viewers/edit",
+            ["/connectedviewers"] = "/community/connected-viewers",
+            ["/knownbots"] = "/community/known-bots",
+            ["/autoshoutouts"] = "/community/auto-shoutouts",
+            ["/botauth"] = "/settings/bot-auth",
+            ["/updatesandlogs"] = "/settings/updates",
+            ["/pointsettings"] = "/settings/points",
+            ["/gamesettings"] = "/games",
+            ["/settings/games"] = "/games",
+            ["/twitcheventsettings"] = "/settings/loyalty-bonuses",
+            ["/redeems"] = "/settings/channel-points",
+            ["/viewergiveaway"] = "/giveaway",
+            ["/giveawaysettings"] = "/giveaway/settings",
+            ["/giveawayhistory"] = "/giveaway/history",
+            ["/giveawaybots"] = "/giveaway/exclusions",
+            ["/giveaway/manage"] = "/giveaway/draw",
+            ["/timergroups"] = "/actions/timers",
+        };
+
+    // Old Blazor edit pages; the SPA edits these in modals on the list page.
+    public static readonly IReadOnlyDictionary<string, string> LegacyGuidRedirects =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["/defaultcommands/"] = "/commands/default",
+            ["/commands/default/"] = "/commands/default",
+            ["/aliases/"] = "/commands/aliases",
+            ["/commands/aliases/"] = "/commands/aliases",
+            ["/autoshoutouts/"] = "/community/auto-shoutouts",
+            ["/community/auto-shoutouts/"] = "/community/auto-shoutouts",
+            ["/audiocommands/"] = "/actions/audiocommands?commandId={id}",
+        };
+
+    public static string? GetLegacyRedirect(string? path, string? queryString = null)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        var normalized = "/" + path.Trim().Trim('/');
+        string? target = null;
+        if (LegacyRedirects.TryGetValue(normalized, out var exact))
+        {
+            target = exact;
+        }
+        else
+        {
+            foreach (var (prefix, destination) in LegacyGuidRedirects)
+            {
+                if (normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    && Guid.TryParse(normalized[prefix.Length..], out var id))
+                {
+                    target = destination.Replace("{id}", id.ToString(), StringComparison.Ordinal);
+                    break;
+                }
+            }
+        }
+
+        if (target is null)
+        {
+            return null;
+        }
+
+        var query = queryString?.TrimStart('?');
+        if (string.IsNullOrEmpty(query))
+        {
+            return target;
+        }
+
+        return target + (target.Contains('?') ? "&" : "?") + query;
+    }
+
+    internal static int ResolveFallbackStatusCode(HttpContext httpContext)
+    {
+        if (httpContext.Features.Get<IExceptionHandlerFeature>() is not null)
+        {
+            return StatusCodes.Status500InternalServerError;
+        }
+
+        if (httpContext.Features.Get<IStatusCodeReExecuteFeature>() is { } reExecute)
+        {
+            return reExecute.OriginalStatusCode;
+        }
+
+        return IsSpaRoute(httpContext.Request.Path) ? StatusCodes.Status200OK : StatusCodes.Status404NotFound;
+    }
+
     public static bool IsSpaRoute(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -146,14 +244,55 @@ public static class SpaHostEndpoint
         {
             endpoints.MapGet(prefix + "{id:guid}", ServeSpaAsync).AllowAnonymous();
         }
+        foreach (var route in LegacyRedirects.Keys)
+        {
+            endpoints.MapGet(route, RedirectLegacy).AllowAnonymous();
+        }
+        foreach (var prefix in LegacyGuidRedirects.Keys)
+        {
+            endpoints.MapGet(prefix + "{id:guid}", RedirectLegacy).AllowAnonymous();
+        }
         return endpoints;
     }
 
-    internal static async Task<IResult> ServeSpaAsync(
+    public static IEndpointRouteBuilder MapSpaFallback(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapFallback("/api/{**path}", () => Results.Problem(
+            title: "Not found",
+            detail: "No API endpoint matches this path.",
+            statusCode: StatusCodes.Status404NotFound)).AllowAnonymous();
+        endpoints.MapFallback(ServeSpaFallbackAsync).AllowAnonymous();
+        return endpoints;
+    }
+
+    private static IResult RedirectLegacy(HttpContext httpContext)
+    {
+        var target = GetLegacyRedirect(httpContext.Request.Path, httpContext.Request.QueryString.Value) ?? "/";
+        return Results.Redirect(target);
+    }
+
+    private static Task<IResult> ServeSpaFallbackAsync(
         HttpContext httpContext,
         IWebHostEnvironment environment,
         IThemePreferenceResolver themePreferenceResolver,
         IThemeCssGenerator themeCssGenerator,
+        CancellationToken cancellationToken) =>
+        ServeSpaCoreAsync(httpContext, environment, themePreferenceResolver, themeCssGenerator, ResolveFallbackStatusCode(httpContext), cancellationToken);
+
+    internal static Task<IResult> ServeSpaAsync(
+        HttpContext httpContext,
+        IWebHostEnvironment environment,
+        IThemePreferenceResolver themePreferenceResolver,
+        IThemeCssGenerator themeCssGenerator,
+        CancellationToken cancellationToken) =>
+        ServeSpaCoreAsync(httpContext, environment, themePreferenceResolver, themeCssGenerator, StatusCodes.Status200OK, cancellationToken);
+
+    private static async Task<IResult> ServeSpaCoreAsync(
+        HttpContext httpContext,
+        IWebHostEnvironment environment,
+        IThemePreferenceResolver themePreferenceResolver,
+        IThemeCssGenerator themeCssGenerator,
+        int statusCode,
         CancellationToken cancellationToken)
     {
         var resolved = await themePreferenceResolver.ResolveAsync(httpContext, cancellationToken);
@@ -170,6 +309,6 @@ public static class SpaHostEndpoint
 
         var rawHtml = await File.ReadAllTextAsync(indexPath, Encoding.UTF8, cancellationToken);
         var themedHtml = themeCssGenerator.InjectThemeIntoHtml(rawHtml, resolved.Theme, resolved.IsDarkMode);
-        return Results.Content(themedHtml, "text/html; charset=utf-8", Encoding.UTF8, StatusCodes.Status200OK);
+        return Results.Content(themedHtml, "text/html; charset=utf-8", Encoding.UTF8, statusCode);
     }
 }

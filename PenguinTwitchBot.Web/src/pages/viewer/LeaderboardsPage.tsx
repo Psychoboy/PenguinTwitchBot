@@ -22,6 +22,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   Clock,
   Flame,
@@ -34,6 +35,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   fetchAppBootstrap,
   fetchLeaderboardEntries,
@@ -47,6 +49,7 @@ import type {
   LeaderboardWidgetDefinitionDto,
   LeaderboardWidgetDto,
 } from '../../api/types';
+import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 import { useDragReorder } from '../../hooks/useDragReorder';
 
 const PAGE_SIZE_OPTIONS = ['10', '25', '50', '100'];
@@ -66,12 +69,14 @@ function formatTier(tier?: string | null): string | null {
   return tier;
 }
 
-function TopSubscribersCard({
+export function TopSubscribersCard({
   title,
   mode,
+  showViewAllLink = false,
 }: {
   title: string;
   mode: 'total' | 'consecutive' | 'toggle';
+  showViewAllLink?: boolean;
 }) {
   const [metric, setMetric] = useState<'total' | 'consecutive'>(
     mode === 'consecutive' ? 'consecutive' : 'total'
@@ -92,28 +97,37 @@ function TopSubscribersCard({
           {metric === 'consecutive' ? <Flame size={18} /> : <Medal size={18} />}
           <Text fw={600}>{title}</Text>
         </Group>
-        {mode === 'toggle' && (
-          <Group gap={6}>
-            <Button
-              size="compact-xs"
-              variant={metric === 'total' ? 'filled' : 'outline'}
-              onClick={() => setMetric('total')}
-            >
-              Total
+        <Group gap={6}>
+          {mode === 'toggle' && (
+            <>
+              <Button
+                size="compact-xs"
+                variant={metric === 'total' ? 'filled' : 'outline'}
+                onClick={() => setMetric('total')}
+              >
+                Total
+              </Button>
+              <Button
+                size="compact-xs"
+                color="ptbSecondary"
+                variant={metric === 'consecutive' ? 'filled' : 'outline'}
+                onClick={() => setMetric('consecutive')}
+              >
+                Consecutive
+              </Button>
+            </>
+          )}
+          {showViewAllLink && (
+            <Button component={Link} to="/leaderboards" size="compact-xs" variant="subtle" rightSection={<ArrowRight size={14} />}>
+              Leaderboards
             </Button>
-            <Button
-              size="compact-xs"
-              color="ptbSecondary"
-              variant={metric === 'consecutive' ? 'filled' : 'outline'}
-              onClick={() => setMetric('consecutive')}
-            >
-              Consecutive
-            </Button>
-          </Group>
-        )}
+          )}
+        </Group>
       </Group>
 
-      {query.isLoading ? (
+      {query.isError ? (
+        <QueryErrorAlert title="Could not load subscribers" error={query.error} onRetry={() => void query.refetch()} />
+      ) : query.isLoading ? (
         <Stack gap="xs">
           <Skeleton height={28} />
           <Skeleton height={28} />

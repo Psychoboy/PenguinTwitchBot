@@ -19,7 +19,6 @@ import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
-  CheckCircle2,
   FileText,
   Gavel,
   Gem,
@@ -28,7 +27,6 @@ import {
   LogIn,
   PowerOff,
   Send,
-  Sparkles,
   Ticket,
   Trophy,
   Tv,
@@ -36,17 +34,15 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
-  claimGiveawayBonus,
   enterGiveaway,
   fetchGiveawayState,
 } from '../../api/client';
 import { MarkdownContent } from '../../components/MarkdownContent';
 import { useAppBootstrap } from '../../hooks/useAppBootstrap';
-import { useSignalR } from '../../realtime/SignalRProvider';
+import { BonusClaimCard } from './BonusClaimCard';
 
 export function GiveawayPage() {
   const queryClient = useQueryClient();
-  const { status: signalRStatus, streamOnlineOverride } = useSignalR();
   const [enterAmount, setEnterAmount] = useState<number>(1);
   const [entryMessage, setEntryMessage] = useState<{ text: string; isError: boolean } | null>(null);
 
@@ -59,10 +55,6 @@ export function GiveawayPage() {
   });
 
   const data = giveawayQuery.data;
-  const streamOnline =
-    signalRStatus === 'connected'
-      ? (streamOnlineOverride ?? data?.bonus.streamOnline ?? false)
-      : (data?.bonus.streamOnline ?? false);
 
   useEffect(() => {
     if (data?.viewerEntry?.staleSession) {
@@ -80,21 +72,6 @@ export function GiveawayPage() {
     onError: (err) => {
       const msg = err instanceof Error ? err.message : 'Unable to enter giveaway.';
       setEntryMessage({ text: msg, isError: true });
-    },
-  });
-
-  const bonusMutation = useMutation({
-    mutationFn: claimGiveawayBonus,
-    onSuccess: () => {
-      notifications.show({ title: 'Bonus Claimed', message: 'Bonus claimed for this stream!', color: 'ptbSuccess' });
-      void queryClient.invalidateQueries({ queryKey: ['giveaway'] });
-    },
-    onError: (err) => {
-      notifications.show({
-        title: 'Could not claim bonus',
-        message: err instanceof Error ? err.message : 'Unexpected error',
-        color: 'ptbError',
-      });
     },
   });
 
@@ -137,44 +114,7 @@ export function GiveawayPage() {
       <Stack gap="md">
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
           <Stack gap="md">
-            {data.bonus.enabled && (
-              <Card withBorder className="ptb-surface" padding="md">
-                <Stack gap="sm">
-                  <Group gap="xs">
-                    <Sparkles size={20} color="var(--ptb-warning)" />
-                    <Text fw={600} size="lg">
-                      Bonus {data.bonus.pointTypeName}
-                    </Text>
-                  </Group>
-                  <Divider color="var(--ptb-divider)" />
-                  <Text size="sm">
-                    Click once per stream while LIVE to claim your bonus {data.bonus.pointTypeName.toLowerCase()}!
-                  </Text>
-                  {!isAuthenticated ? (
-                    <Button component="a" href="/signin?r=%2Fgiveaway" leftSection={<LogIn size={16} />} fullWidth>
-                      Sign In to Claim Bonus
-                    </Button>
-                  ) : !streamOnline ? (
-                    <Alert color="ptbInfo" icon={<PowerOff size={16} />}>
-                      Stream is currently offline. Come back when live!
-                    </Alert>
-                  ) : data.bonus.alreadyClaimed ? (
-                    <Alert color="ptbSuccess" icon={<CheckCircle2 size={16} />}>
-                      Bonus claimed! Come back next stream for more.
-                    </Alert>
-                  ) : (
-                    <Button
-                      color="ptbSuccess"
-                      fullWidth
-                      loading={bonusMutation.isPending}
-                      onClick={() => bonusMutation.mutate()}
-                    >
-                      Claim Bonus {data.bonus.pointTypeName}
-                    </Button>
-                  )}
-                </Stack>
-              </Card>
-            )}
+            {data.bonus.enabled && <BonusClaimCard bonus={data.bonus} />}
 
             <SimpleGrid cols={2} spacing="sm">
               <Card withBorder className="ptb-surface ptb-stat-card" padding="md">
