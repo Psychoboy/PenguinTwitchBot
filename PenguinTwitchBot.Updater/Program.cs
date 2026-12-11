@@ -76,15 +76,18 @@ internal static class Program
                 return 6;
             }
 
+            var staleFiles = StaleFileCleaner.FindStaleFiles(appRoot, entries);
+            Log($"Found {staleFiles.Count} stale file(s) from the previous install to remove.");
+
             var updateTag = options.TargetVersion ?? "unknown";
             var recoveryFile = Path.Combine(recoveryRoot, $"recovery-{DateTime.UtcNow:yyyyMMddHHmmss}-{updateTag}.zip");
-            CreateRecoveryBundle(appRoot, entries, recoveryFile, options);
+            CreateRecoveryBundle(appRoot, entries, staleFiles, recoveryFile, options);
 
             Console.WriteLine($"Recovery bundle created: {recoveryFile}");
 
             try
             {
-                ApplyUpdate(packagePath, appRoot, entries);
+                ApplyUpdate(packagePath, appRoot, entries, staleFiles);
             }
             catch (Exception applyEx)
             {
@@ -100,6 +103,15 @@ internal static class Program
             }
 
             Log("Update applied successfully.");
+
+            try
+            {
+                StaleFileCleaner.WriteManifest(appRoot, entries);
+            }
+            catch (Exception ex)
+            {
+                Log($"Warning: failed to write {StaleFileCleaner.ManifestFileName}: {ex.Message}", isError: true);
+            }
 
             CleanupAppliedPackage(packagePath);
             PruneOldRecoveryBundles(recoveryRoot, recoveryFile, DefaultMaxRecoveryBundlesToKeep);
@@ -190,7 +202,7 @@ internal static class Program
         }
     }
 
-    private static void ApplyUpdate(string packagePath, string appRoot, IReadOnlyList<string> safeEntries)
+    private static void ApplyUpdate(string packagePath, string appRoot, IReadOnlyList<string> safeEntries, IReadOnlyList<string> staleFiles)
     {
         var staged = new List<(string Temp, string Dest)>();
         try
@@ -232,8 +244,8 @@ internal static class Program
                 File.Move(temp, dest, overwrite: true);
             }
 
-            // Phase 3: prune stale hashed SPA assets in wwwroot/app/assets/ when this update includes SPA assets.
-            PruneStaleSpaAssets(appRoot, safeEntries);
+            // Phase 3: remove files the previous install shipped that this package no longer contains.
+            StaleFileCleaner.DeleteFiles(appRoot, staleFiles, warning => Log($"Warning: {warning}", isError: true));
         }
         finally
         {
@@ -247,7 +259,7 @@ internal static class Program
         }
     }
 
-    private static void CreateRecoveryBundle(string appRoot, IReadOnlyList<string> entries, string outputZip, Options options)
+    private static void CreateRecoveryBundle(string appRoot, IReadOnlyList<string> entries, IReadOnlyList<string> staleFiles, string outputZip, Options options)
     {
         using var recoveryArchive = ZipFile.Open(outputZip, ZipArchiveMode.Create);
         var manifest = new RecoveryManifest
@@ -260,6 +272,8 @@ internal static class Program
         };
 
         var recoveryPaths = new HashSet<string>(entries, StringComparer.OrdinalIgnoreCase);
+        recoveryPaths.UnionWith(staleFiles.Select(f => f.Replace('/', Path.DirectorySeparatorChar)));
+        recoveryPaths.Add(StaleFileCleaner.ManifestFileName);
         if (entries.Any(e => e.Replace('\\', '/').StartsWith("wwwroot/app/", StringComparison.OrdinalIgnoreCase)))
         {
             var existingSpaDir = Path.Combine(appRoot, "wwwroot", "app");
@@ -301,45 +315,6 @@ internal static class Program
         var manifestEntry = recoveryArchive.CreateEntry(RecoveryManifestName, CompressionLevel.Optimal);
         using var stream = manifestEntry.Open();
         JsonSerializer.Serialize(stream, manifest, new JsonSerializerOptions { WriteIndented = true });
-    }
-
-    private static void PruneStaleSpaAssets(string appRoot, IReadOnlyList<string> safeEntries)
-    {
-        const string spaAssetsPrefix = "wwwroot/app/assets/";
-        var incomingAssets = new HashSet<string>(
-            safeEntries
-                .Select(e => e.Replace('\\', '/'))
-                .Where(e => e.StartsWith(spaAssetsPrefix, StringComparison.OrdinalIgnoreCase)),
-            StringComparer.OrdinalIgnoreCase);
-
-        if (incomingAssets.Count == 0)
-        {
-            return;
-        }
-
-        var assetsDir = Path.Combine(appRoot, "wwwroot", "app", "assets");
-        if (!Directory.Exists(assetsDir))
-        {
-            return;
-        }
-
-        foreach (var existingFile in Directory.GetFiles(assetsDir, "*", SearchOption.AllDirectories))
-        {
-            var rel = Path.GetRelativePath(appRoot, existingFile).Replace('\\', '/');
-            if (incomingAssets.Contains(rel))
-            {
-                continue;
-            }
-
-            try
-            {
-                File.Delete(existingFile);
-            }
-            catch (Exception ex)
-            {
-                Log($"Warning: failed to remove stale SPA asset '{rel}': {ex.Message}", isError: true);
-            }
-        }
     }
 
     private static void CleanupAppliedPackage(string packagePath)
