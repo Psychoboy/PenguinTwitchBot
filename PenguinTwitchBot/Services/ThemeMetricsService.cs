@@ -1,51 +1,45 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using PenguinTwitchBot.Models.Themes;
 
 namespace PenguinTwitchBot.Services;
 
-public sealed class ThemeMetricsService : IThemeMetricsService, IDisposable
+public sealed class ThemeMetricsService(
+    IUserThemePreferenceService preferenceService,
+    ICustomThemeService customThemeService,
+    ILogger<ThemeMetricsService> logger) : IHostedService
 {
     internal static readonly Prometheus.Gauge UserThemePreferences = Prometheus.Metrics.CreateGauge(
         "user_theme_preferences",
         "Number of users with configured theme preferences",
         ["theme_id", "theme_name", "mode"]);
 
-    internal static readonly Prometheus.Gauge ActiveUsersByTheme = Prometheus.Metrics.CreateGauge(
-        "active_users_by_theme",
-        "Number of active connected dashboard users/circuits using each theme",
-        ["theme_id", "theme_name", "mode"]);
-
-    private readonly ConcurrentDictionary<string, (string ThemeId, bool IsDarkMode)> _activeSessions = new();
-    private readonly IUserThemePreferenceService _preferenceService;
-    private readonly ICustomThemeService _customThemeService;
-    private readonly ILogger<ThemeMetricsService> _logger;
     private readonly HashSet<(string ThemeId, string ThemeName, string Mode)> _publishedLabels = [];
     private readonly Lock _metricsLock = new();
 
-    public ThemeMetricsService(
-        IUserThemePreferenceService preferenceService,
-        ICustomThemeService customThemeService,
-        ILogger<ThemeMetricsService> logger)
+    public Task StartAsync(CancellationToken cancellationToken)
     {
-        _preferenceService = preferenceService;
-        _customThemeService = customThemeService;
-        _logger = logger;
-
         try
         {
             Prometheus.Metrics.DefaultRegistry.AddBeforeCollectCallback(UpdateMetricsAsync);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to register Prometheus before-collect callback for theme metrics");
+            logger.LogWarning(ex, "Failed to register Prometheus before-collect callback for theme metrics");
         }
 
-        _customThemeService.ThemesChanged += HandleThemesChanged;
+        customThemeService.ThemesChanged += HandleThemesChanged;
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken)
+    {
+        customThemeService.ThemesChanged -= HandleThemesChanged;
+        return Task.CompletedTask;
     }
 
     private async void HandleThemesChanged(object? sender, EventArgs e)
@@ -56,20 +50,8 @@ public sealed class ThemeMetricsService : IThemeMetricsService, IDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error updating theme metrics after themes changed");
+            logger.LogError(ex, "Error updating theme metrics after themes changed");
         }
-    }
-
-    public void TrackActiveSession(string sessionId, string themeId, bool isDarkMode)
-    {
-        if (string.IsNullOrWhiteSpace(sessionId)) return;
-        _activeSessions[sessionId] = (themeId, isDarkMode);
-    }
-
-    public void UntrackActiveSession(string sessionId)
-    {
-        if (string.IsNullOrWhiteSpace(sessionId)) return;
-        _activeSessions.TryRemove(sessionId, out _);
     }
 
     public async Task UpdateMetricsAsync(CancellationToken cancellationToken = default)
@@ -77,54 +59,28 @@ public sealed class ThemeMetricsService : IThemeMetricsService, IDisposable
         if (cancellationToken.IsCancellationRequested) return;
         try
         {
-            var themes = _customThemeService.GetCachedThemes();
-
-            // 1. Update Active Sessions Metric
-            var activeCounts = _activeSessions.Values
-                .GroupBy(s => (ThemeId: s.ThemeId ?? PresetThemes.DefaultThemeId, s.IsDarkMode))
-                .ToDictionary(g => g.Key, g => g.Count());
-
-            // 2. Update Persisted User Preferences Metric
-            var prefCounts = (await _preferenceService.GetThemePreferenceCountsAsync())
+            var themes = customThemeService.GetCachedThemes();
+            var prefCounts = (await preferenceService.GetThemePreferenceCountsAsync())
                 .ToDictionary(c => (c.ThemeId, c.IsDarkMode), c => c.Count);
 
             lock (_metricsLock)
             {
                 var currentLabels = new HashSet<(string ThemeId, string ThemeName, string Mode)>();
 
-                // Only record metrics for themes that actually exist
                 foreach (var theme in themes)
                 {
                     foreach (var isDark in new[] { true, false })
                     {
                         var modeStr = isDark ? "dark" : "light";
-                        var labelTuple = (theme.Id, theme.Name, modeStr);
-                        currentLabels.Add(labelTuple);
-
-                        activeCounts.TryGetValue((theme.Id, isDark), out var activeCount);
-                        ActiveUsersByTheme.WithLabels(theme.Id, theme.Name, modeStr).Set(activeCount);
-
+                        currentLabels.Add((theme.Id, theme.Name, modeStr));
                         prefCounts.TryGetValue((theme.Id, isDark), out var prefCount);
                         UserThemePreferences.WithLabels(theme.Id, theme.Name, modeStr).Set(prefCount);
                     }
                 }
 
-                // Remove stale label series (e.g. from renamed or removed themes)
-                foreach (var stale in _publishedLabels)
+                foreach (var stale in _publishedLabels.Where(l => !currentLabels.Contains(l)))
                 {
-                    if (!currentLabels.Contains(stale))
-                    {
-                        try
-                        {
-                            ActiveUsersByTheme.RemoveLabelled(stale.ThemeId, stale.ThemeName, stale.Mode);
-                        }
-                        catch { }
-                        try
-                        {
-                            UserThemePreferences.RemoveLabelled(stale.ThemeId, stale.ThemeName, stale.Mode);
-                        }
-                        catch { }
-                    }
+                    UserThemePreferences.RemoveLabelled(stale.ThemeId, stale.ThemeName, stale.Mode);
                 }
 
                 _publishedLabels.Clear();
@@ -133,12 +89,7 @@ public sealed class ThemeMetricsService : IThemeMetricsService, IDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error updating theme metrics");
+            logger.LogError(ex, "Error updating theme metrics");
         }
-    }
-
-    public void Dispose()
-    {
-        _customThemeService.ThemesChanged -= HandleThemesChanged;
     }
 }

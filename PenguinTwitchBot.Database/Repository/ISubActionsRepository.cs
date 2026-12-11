@@ -4,6 +4,5 @@ namespace PenguinTwitchBot.Database.Repository
 {
     public interface ISubActionsRepository : IGenericRepository<SubActionType>
     {
-        Task<Guid> GetNextIdAsync();
     }
 }

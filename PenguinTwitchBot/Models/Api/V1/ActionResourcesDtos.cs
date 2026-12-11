@@ -55,7 +55,18 @@ public sealed record SaveCounterRequest(
     string? IncrementRank = null,
     string? DecrementRank = null,
     string? ResetRank = null,
-    string? SetRank = null);
+    string? SetRank = null,
+    CounterCommandOptionsDto? Command = null);
+
+public sealed record CounterCommandOptionsDto(
+    string CommandName,
+    string? ResponseMessage,
+    string MinimumRank = "Viewer",
+    int UserCooldown = 5,
+    int GlobalCooldown = 0,
+    string? Group = null);
+
+public sealed record LinkedCounterCommandDto(Guid Id, string CommandName, string MinimumRank, int UserCooldown);
 
 public sealed record AdjustCounterRequest(int Delta);
 

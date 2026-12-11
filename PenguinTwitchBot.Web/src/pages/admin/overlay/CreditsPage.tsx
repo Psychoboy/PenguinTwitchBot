@@ -54,7 +54,9 @@ import {
   deleteCreditTheme,
   fetchCreditEvents,
   fetchCreditsAdminState,
+  exportCreditsJson,
   importCreditProfile,
+  importCreditTheme,
   resetCreditTheme,
   saveCreditProfile,
   saveCreditsRetention,
@@ -118,8 +120,8 @@ function CreditsContent() {
   const [hoursBack, setHoursBack] = useState('24');
   const [eventTypeFilter, setEventTypeFilter] = useState<string | null>(null);
   const [retentionDraft, setRetentionDraft] = useState<number | null>(null);
-  const [importProfileOpen, setImportProfileOpen] = useState(false);
-  const [importProfileJson, setImportProfileJson] = useState('');
+  const [importKind, setImportKind] = useState<'profile' | 'theme' | null>(null);
+  const [importJson, setImportJson] = useState('');
 
   const stateQuery = useQuery({
     queryKey: ['admin-credits-state'],
@@ -393,17 +395,33 @@ function CreditsContent() {
     onError: (err) => notifications.show({ title: 'Reset Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
-  const importProfileMutation = useMutation({
-    mutationFn: (json: string) => importCreditProfile(json),
-    onSuccess: (created) => {
-      setImportProfileOpen(false);
-      setImportProfileJson('');
-      setProfileConfigDraft(null);
-      setSelectedProfileId(created.id);
-      notifications.show({ title: 'Imported', message: `Imported profile '${created.name}'.`, color: 'ptbSuccess' });
+  const importMutation = useMutation({
+    mutationFn: async ({ kind, json }: { kind: 'profile' | 'theme'; json: string }) =>
+      kind === 'profile' ? importCreditProfile(json) : importCreditTheme(json),
+    onSuccess: (created, { kind }) => {
+      setImportKind(null);
+      setImportJson('');
+      if (kind === 'profile') {
+        setProfileConfigDraft(null);
+        setSelectedProfileId(created.id);
+      } else {
+        setThemeConfigDraft(null);
+        setSelectedThemeId(created.id);
+      }
+      notifications.show({ title: 'Imported', message: `Imported ${kind} '${created.name}'.`, color: 'ptbSuccess' });
       invalidateState();
     },
     onError: (err) => notifications.show({ title: 'Import Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
+  });
+
+  const exportMutation = useMutation({
+    mutationFn: async ({ kind, id }: { kind: 'profile' | 'theme'; id: string }) => {
+      const json = await exportCreditsJson(kind, id);
+      await navigator.clipboard.writeText(json);
+    },
+    onSuccess: (_, { kind }) =>
+      notifications.show({ title: 'Copied', message: `${kind === 'profile' ? 'Profile' : 'Theme'} JSON copied to clipboard.`, color: 'ptbInfo' }),
+    onError: (err) => notifications.show({ title: 'Export Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
   if (stateQuery.isLoading) {
@@ -552,16 +570,14 @@ function CreditsContent() {
                     size="xs"
                     variant="subtle"
                     leftSection={<Download size={13} />}
-                    onClick={() => {
-                      void navigator.clipboard.writeText(JSON.stringify(activeProfile, null, 2));
-                      notifications.show({ title: 'Copied', message: 'Profile JSON copied to clipboard.', color: 'ptbInfo' });
-                    }}
+                    loading={exportMutation.isPending && exportMutation.variables?.kind === 'profile'}
+                    onClick={() => exportMutation.mutate({ kind: 'profile', id: activeProfile.id })}
                   >
                     Export
                   </Button>
                 </>
               )}
-              <Button size="xs" variant="subtle" leftSection={<Upload size={13} />} onClick={() => setImportProfileOpen(true)}>
+              <Button size="xs" variant="subtle" leftSection={<Upload size={13} />} onClick={() => setImportKind('profile')}>
                 Import
               </Button>
             </Group>
@@ -669,6 +685,20 @@ function CreditsContent() {
                             setNewThemeOpen(true);
                           }}>
                           New Theme
+                        </Button>
+                        {activeTheme && (
+                          <Button
+                            size="xs"
+                            variant="subtle"
+                            leftSection={<Download size={13} />}
+                            loading={exportMutation.isPending && exportMutation.variables?.kind === 'theme'}
+                            onClick={() => exportMutation.mutate({ kind: 'theme', id: activeTheme.id })}
+                          >
+                            Export
+                          </Button>
+                        )}
+                        <Button size="xs" variant="subtle" leftSection={<Upload size={13} />} onClick={() => setImportKind('theme')}>
+                          Import
                         </Button>
                         {activeTheme && currentThemeConfig && !activeTheme.isBuiltIn && (
                           <>
@@ -976,23 +1006,23 @@ function CreditsContent() {
       </EditorModal>
 
       <EditorModal
-        opened={importProfileOpen}
-        title="Import Credits Profile JSON"
+        opened={importKind !== null}
+        title={`Import Credits ${importKind === 'theme' ? 'Theme' : 'Profile'} JSON`}
         size="lg"
-        pending={importProfileMutation.isPending}
+        pending={importMutation.isPending}
         submitLabel="Import"
-        validationError={!importProfileJson.trim() ? 'Paste the profile JSON to import.' : null}
-        onClose={() => setImportProfileOpen(false)}
-        onSubmit={() => importProfileMutation.mutate(importProfileJson)}
+        validationError={!importJson.trim() ? `Paste the ${importKind ?? 'profile'} JSON to import.` : null}
+        onClose={() => setImportKind(null)}
+        onSubmit={() => importKind && importMutation.mutate({ kind: importKind, json: importJson })}
       >
         <Stack gap="md">
           <Textarea
-            label="Profile JSON"
+            label={importKind === 'theme' ? 'Theme JSON' : 'Profile JSON'}
             minRows={6}
             autosize
             styles={{ input: { fontFamily: 'monospace', fontSize: 12 } }}
-            value={importProfileJson}
-            onChange={(e) => setImportProfileJson(e.currentTarget.value)}
+            value={importJson}
+            onChange={(e) => setImportJson(e.currentTarget.value)}
           />
         </Stack>
       </EditorModal>

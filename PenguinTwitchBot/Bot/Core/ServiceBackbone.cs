@@ -27,15 +27,12 @@ namespace PenguinTwitchBot.Bot.Core
         public string? BotName { get; set; } = configuration["botName"];
 
         public event AsyncEventHandler<AdBreakStartEventArgs>? AdBreakStartEvent;
-        public event AsyncEventHandler<CommandEventArgs>? CommandEvent;
         public event AsyncEventHandler<CheerEventArgs>? CheerEvent;
         public event AsyncEventHandler<FollowEventArgs>? FollowEvent;
         public event AsyncEventHandler<SubscriptionEventArgs>? SubscriptionEvent;
         public event AsyncEventHandler<SubscriptionGiftEventArgs>? SubscriptionGiftEvent;
         public event AsyncEventHandler<SubscriptionEndEventArgs>? SubscriptionEndEvent;
         public event AsyncEventHandler<ChannelPointRedeemEventArgs>? ChannelPointRedeemEvent;
-        public event AsyncEventHandler<UserJoinedEventArgs>? UserJoinedEvent;
-        public event AsyncEventHandler<UserLeftEventArgs>? UserLeftEvent;
         public event AsyncEventHandler<RaidEventArgs>? IncomingRaidEvent;
         public event AsyncEventHandler<OutgoingRaidEventArgs>? OutgoingRaidEvent;
         public event AsyncEventHandler<BanEventArgs>? BanEvent;
@@ -75,36 +72,6 @@ namespace PenguinTwitchBot.Bot.Core
             if (command != null)
             {
                 await RunCommand(command);
-            }
-        }
-
-        private static List<string> AllowedWhisperCommands
-        {
-            get
-            {
-                return
-                [
-                    "entries"
-                ];
-            }
-        }
-
-        public async Task OnWhisperCommand(CommandEventArgs command)
-        {
-            if (CommandEvent != null)
-            {
-                if (IsBroadcasterOrBot(command.Name) || AllowedWhisperCommands.Contains(command.Command))
-                {
-                    command.IsBroadcaster = IsBroadcasterOrBot(command.Name);
-                    try
-                    {
-                        await CommandEvent(this, command);
-                    }
-                    catch (Exception e)
-                    {
-                        logger.LogCritical("Whisper Failure {ex}", e);
-                    }
-                }
             }
         }
 
@@ -306,22 +273,6 @@ namespace PenguinTwitchBot.Bot.Core
                     Title = title,
                     UserInput = userInput
                 });
-            }
-        }
-
-        public async Task OnUserJoined(string username)
-        {
-            if (UserJoinedEvent != null)
-            {
-                await UserJoinedEvent(this, new UserJoinedEventArgs { Username = username });
-            }
-        }
-
-        public async Task OnUserLeft(string username)
-        {
-            if (UserLeftEvent != null)
-            {
-                await UserLeftEvent(this, new UserLeftEventArgs { Username = username });
             }
         }
 

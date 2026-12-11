@@ -308,33 +308,6 @@ namespace PenguinTwitchBot.Bot.Overlay.Credits
             return await CreateProfileInternalAsync(newName, source.ThemeId, config, isDefault: false, assignDefaultThemeIfNull: false, cancellationToken);
         }
 
-        public async Task SetDefaultProfileAsync(Guid id, CancellationToken cancellationToken = default)
-        {
-            await EnsureSeededAsync(cancellationToken);
-            await _profileLock.WaitAsync(cancellationToken);
-            try
-            {
-                await using var scope = scopeFactory.CreateAsyncScope();
-                var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-                var all = (await db.CreditProfiles.GetAllAsync()).ToList();
-                if (all.All(p => p.Id != id))
-                    throw new KeyNotFoundException($"Credits profile {id} was not found.");
-
-                var now = _timeProvider.GetUtcNow().UtcDateTime;
-                foreach (var p in all)
-                {
-                    p.IsDefault = p.Id == id;
-                    p.UpdatedAtUtc = now;
-                    db.CreditProfiles.Update(p);
-                }
-                await db.SaveChangesAsync();
-            }
-            finally
-            {
-                _profileLock.Release();
-            }
-        }
-
         public async Task<bool> DeleteProfileAsync(Guid id, CancellationToken cancellationToken = default)
         {
             await EnsureSeededAsync(cancellationToken);
@@ -628,9 +601,6 @@ namespace PenguinTwitchBot.Bot.Overlay.Credits
 
         public async Task RestartAsync(string? profileName = null) =>
             await BroadcastJsonAsync(new { type = "credits_restart", profile = await ResolveTargetProfileNameAsync(profileName) });
-
-        public async Task SetSpeedAsync(string? profileName, double multiplier) =>
-            await BroadcastJsonAsync(new { type = "credits_speed", profile = await ResolveTargetProfileNameAsync(profileName), speed = Math.Clamp(multiplier, 0.25, 10.0) });
 
         public Task NotifyReloadAsync(string? profileName = null) =>
             BroadcastJsonAsync(new { type = "credits_reload", profile = string.IsNullOrWhiteSpace(profileName) ? "*" : profileName.Trim() });

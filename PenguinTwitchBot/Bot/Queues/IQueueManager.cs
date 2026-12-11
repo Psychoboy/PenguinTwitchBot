@@ -14,7 +14,6 @@ namespace PenguinTwitchBot.Bot.Queues
         Task<List<QueueConfiguration>> GetAllQueuesAsync();
         Task<QueueStatistics> GetQueueStatisticsAsync(string queueName);
         Task<List<QueueStatistics>> GetAllQueueStatisticsAsync();
-        Task StartAllQueuesAsync(CancellationToken cancellationToken);
         Task StopAllQueuesAsync();
     }
 }

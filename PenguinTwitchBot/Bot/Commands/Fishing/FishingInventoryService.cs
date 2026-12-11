@@ -416,11 +416,6 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             await db.SaveChangesAsync();
         }
 
-        public Task ConsumeItemUse(string userId, Guid userBoostId)
-        {
-            return ConsumeItemUses(userId, new[] { userBoostId });
-        }
-
         // Batches uses across all equipped items in a single query/save instead of one round trip per item.
         public async Task ConsumeItemUses(string userId, IEnumerable<Guid> userBoostIds)
         {

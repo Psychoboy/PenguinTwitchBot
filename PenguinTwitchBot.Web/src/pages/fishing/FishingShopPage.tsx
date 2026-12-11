@@ -31,6 +31,11 @@ import {
   RefreshCw,
   Search,
   ShoppingCart,
+  ArrowDown,
+  ArrowLeftRight,
+  ArrowUp,
+  CircleCheck,
+  Sparkles,
   Zap,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -47,7 +52,7 @@ import {
 import { useAppBootstrap } from '../../hooks/useAppBootstrap';
 import { FishingNavBar } from './FishingNavBar';
 import { ItemPreviewModal } from './ItemPreviewModal';
-import { formatLocalDate, getTierColor } from './fishingHelpers';
+import { compareTierToEquipped, formatLocalDate, getTierColor, type TierComparison } from './fishingHelpers';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 
@@ -199,9 +204,8 @@ export function FishingShopPage() {
       if (filterItemType === 'unlimited' && (item.maxUses != null || item.maxDurability != null || item.disableBreaking)) return false;
       if (canAffordOnly && item.cost > userGold) return false;
       if (upgradesOnly) {
-        if (!item.equipmentSlot || item.maxUses != null) return false;
-        const eq = equippedBySlot.get(item.equipmentSlot);
-        if (eq && item.tierValue <= eq.tierValue) return false;
+        const eq = item.equipmentSlot ? equippedBySlot.get(item.equipmentSlot) : undefined;
+        if (eq && compareTierToEquipped(item, eq, eq.shopItemId === item.id) !== 'Upgrade') return false;
       }
       if (term) {
         const hay = `${item.name} ${item.description ?? ''} ${item.targetFishName ?? ''} ${item.targetCategory ?? ''}`.toLowerCase();
@@ -354,10 +358,7 @@ export function FishingShopPage() {
                         const totalCost = item.cost * qty;
                         const cannotAfford = userGold < totalCost;
                         const equippedInSlot = item.equipmentSlot ? equippedBySlot.get(item.equipmentSlot) : undefined;
-                        const isUpgrade =
-                          item.maxUses == null &&
-                          item.equipmentSlot != null &&
-                          (!equippedInSlot || item.tierValue > equippedInSlot.tierValue);
+                        const comparison = compareTierToEquipped(item, equippedInSlot, equippedInSlot?.shopItemId === item.id);
 
                         return (
                           <Paper key={item.id} withBorder className="ptb-surface" p="sm" radius="md">
@@ -374,11 +375,7 @@ export function FishingShopPage() {
                                         {item.tier}
                                       </Badge>
                                     )}
-                                    {isUpgrade && (
-                                      <Badge size="xs" color="ptbSuccess" variant="outline">
-                                        Upgrade
-                                      </Badge>
-                                    )}
+                                    {comparison && <TierComparisonBadge comparison={comparison} />}
                                   </Group>
                                 </div>
                                 <Text fw={700} size="sm" style={{ color: 'var(--ptb-warning)', flexShrink: 0 }}>
@@ -493,10 +490,7 @@ export function FishingShopPage() {
                           const totalCost = item.cost * qty;
                           const cannotAfford = userGold < totalCost;
                           const equippedInSlot = item.equipmentSlot ? equippedBySlot.get(item.equipmentSlot) : undefined;
-                          const isUpgrade =
-                            item.maxUses == null &&
-                            item.equipmentSlot != null &&
-                            (!equippedInSlot || item.tierValue > equippedInSlot.tierValue);
+                          const comparison = compareTierToEquipped(item, equippedInSlot, equippedInSlot?.shopItemId === item.id);
 
                           return (
                             <Table.Tr key={item.id}>
@@ -509,11 +503,7 @@ export function FishingShopPage() {
                                         {item.tier}
                                       </Badge>
                                     )}
-                                    {isUpgrade && (
-                                      <Badge size="xs" color="ptbSuccess" variant="outline">
-                                        Upgrade
-                                      </Badge>
-                                    )}
+                                    {comparison && <TierComparisonBadge comparison={comparison} />}
                                   </Group>
                                   {item.description && (
                                     <Text size="xs" c="dimmed">{item.description}</Text>
@@ -668,6 +658,11 @@ export function FishingShopPage() {
                             owned.maxDurability != null && owned.maxDurability > 0
                               ? Math.round(((owned.currentDurability ?? owned.maxDurability) / owned.maxDurability) * 100)
                               : null;
+                          const ownedComparison = compareTierToEquipped(
+                            owned,
+                            owned.equipmentSlot ? equippedBySlot.get(owned.equipmentSlot) : undefined,
+                            owned.isEquipped,
+                          );
 
                           return (
                             <Table.Tr key={owned.id}>
@@ -679,6 +674,7 @@ export function FishingShopPage() {
                                       {owned.tier}
                                     </Badge>
                                   )}
+                                  {ownedComparison && <TierComparisonBadge comparison={ownedComparison} />}
                                 </Group>
                               </Table.Td>
                               <Table.Td>
@@ -800,5 +796,22 @@ export function FishingShopPage() {
         onClose={() => setConfirmSell(null)}
       />
     </Container>
+  );
+}
+
+const TIER_COMPARISON_STYLE: Record<TierComparison, { color: string; icon: React.ReactNode }> = {
+  New: { color: 'ptbInfo', icon: <Sparkles size={10} /> },
+  Equipped: { color: 'ptbSuccess', icon: <CircleCheck size={10} /> },
+  Upgrade: { color: 'ptbSuccess', icon: <ArrowUp size={10} /> },
+  Downgrade: { color: 'ptbError', icon: <ArrowDown size={10} /> },
+  Sidegrade: { color: 'gray', icon: <ArrowLeftRight size={10} /> },
+};
+
+function TierComparisonBadge({ comparison }: { comparison: TierComparison }) {
+  const style = TIER_COMPARISON_STYLE[comparison];
+  return (
+    <Badge size="xs" variant="outline" color={style.color} leftSection={style.icon}>
+      {comparison}
+    </Badge>
   );
 }

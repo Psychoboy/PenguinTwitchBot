@@ -163,6 +163,8 @@ interface TriggerEditorModalProps {
   saving: boolean;
   onClose: () => void;
   onSave: (payload: SaveTriggerPayload, existingId?: string) => void;
+  allowedTriggerTypes?: readonly string[] | null;
+  allowedTwitchEventNames?: readonly string[] | null;
 }
 
 const PRIZE_LABEL_EVENTS = new Set(['WheelSpin.Result', 'UfoClaw.Result']);
@@ -185,6 +187,8 @@ export function TriggerEditorModal({
   saving,
   onClose,
   onSave,
+  allowedTriggerTypes,
+  allowedTwitchEventNames,
 }: TriggerEditorModalProps) {
   const isEditMode = Boolean(initial);
   const metaQuery = useQuery({
@@ -250,6 +254,22 @@ export function TriggerEditorModal({
 
   // StreamTimerZero & CreditsCompleted
   const meta = metaQuery.data;
+  const visibleItems = useMemo(() => {
+    const allowedEvents = allowedTwitchEventNames?.map((e) => e.toLowerCase());
+    return (meta?.items ?? []).filter(
+      (i) =>
+        (!allowedTriggerTypes || allowedTriggerTypes.includes(i.type)) &&
+        (!allowedEvents || i.type !== 'TwitchEvent' || allowedEvents.includes((i.twitchEventName ?? '').toLowerCase())),
+    );
+  }, [meta, allowedTriggerTypes, allowedTwitchEventNames]);
+  const visibleCategories = useMemo(
+    () => (meta?.categories ?? []).filter((c) => visibleItems.some((i) => i.categoryId === c.id)),
+    [meta, visibleItems],
+  );
+  const visibleTwitchEvents = useMemo(() => {
+    const allowedEvents = allowedTwitchEventNames?.map((e) => e.toLowerCase());
+    return (meta?.twitchEvents ?? []).filter((e) => !allowedEvents || allowedEvents.includes(e.name.toLowerCase()));
+  }, [meta, allowedTwitchEventNames]);
   const zeroPrefix = meta?.streamTimerZeroPrefix ?? 'StreamTimer.Zero.';
   const creditsPrefix = meta?.creditsCompletedPrefix ?? 'Credits.Completed.';
 
@@ -338,14 +358,14 @@ export function TriggerEditorModal({
 
   const searchResults = useMemo(() => {
     const term = searchText.trim().toLowerCase();
-    if (!term || !meta) return [];
-    return meta.items.filter(
+    if (!term) return [];
+    return visibleItems.filter(
       (i) =>
         i.displayName.toLowerCase().includes(term) ||
         i.description.toLowerCase().includes(term) ||
         i.categoryName.toLowerCase().includes(term),
     );
-  }, [meta, searchText]);
+  }, [visibleItems, searchText]);
 
   const twitchValidationError = useMemo(
     () => (type === 'TwitchEvent' ? getTwitchValidationError(twitchConfig) : null),
@@ -522,7 +542,7 @@ export function TriggerEditorModal({
                       ))
                     )
                   ) : (
-                    meta.categories.map((cat) => (
+                    visibleCategories.map((cat) => (
                       <UnstyledButton
                         key={cat.id}
                         onClick={() => {
@@ -552,7 +572,7 @@ export function TriggerEditorModal({
               <Text size="sm" fw={700}>{selectedCategory.name} Triggers</Text>
               <ScrollArea.Autosize mah={400}>
                 <Stack gap="xs">
-                  {meta.items
+                  {visibleItems
                     .filter((i) => i.categoryId === selectedCategory.id)
                     .map((item) => (
                       <UnstyledButton key={item.id} onClick={() => selectCatalogItem(item)}>
@@ -638,7 +658,7 @@ export function TriggerEditorModal({
                 {type === 'TwitchEvent' && meta && (
                   <>
                     <TwitchEventTriggerPanel
-                      events={meta.twitchEvents}
+                      events={visibleTwitchEvents}
                       channelPointRewards={meta.channelPointRewards}
                       config={twitchConfig}
                       onChange={(next) => {

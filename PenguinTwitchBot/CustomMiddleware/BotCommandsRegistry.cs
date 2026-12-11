@@ -182,6 +182,7 @@ namespace PenguinTwitchBot.CustomMiddleware
             services.AddSingleton<Bot.Actions.Recipes.IActionRecipeRegistry, Bot.Actions.Recipes.ActionRecipeRegistry>();
             services.AddScoped<Bot.Actions.Recipes.IActionRecipeTagStore, Bot.Actions.Recipes.ActionRecipeTagStore>();
             services.AddScoped<Bot.Actions.IRaffleSetupService, Bot.Actions.RaffleSetupService>();
+            services.AddScoped<Bot.Actions.Recipes.IActionRecipeCreationService, Bot.Actions.Recipes.ActionRecipeCreationService>();
             services.AddScoped<Bot.Commands.IActionCommandService, Bot.Commands.ActionCommandService>();
             services.AddScoped<Bot.Commands.IActionKeywordService, Bot.Commands.ActionKeywordService>();
             services.AddScoped<Bot.Services.ICounterService, Bot.Services.CounterService>();

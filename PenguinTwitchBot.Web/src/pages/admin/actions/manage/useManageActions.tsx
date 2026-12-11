@@ -35,7 +35,8 @@ export function useManageActions() {
   const [draft, setDraft] = useState<SaveActionPayload | null>(null);
   const [draftRev, setDraftRev] = useState(0);
   const [pendingActionSwitch, setPendingActionSwitch] = useState<{ type: 'select'; id: string } | { type: 'new' } | { type: 'cancel' } | null>(null);
-  const [wizardOpen, setWizardOpen] = useState(false);
+  const recipeParam = searchParams.get('recipe');
+  const [wizardOpen, setWizardOpen] = useState(Boolean(recipeParam));
   const [exportOpen, setExportOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [validationOpen, setValidationOpen] = useState(false);
@@ -387,6 +388,7 @@ export function useManageActions() {
     searchParams,
     setSearchParams,
     actionIdParam,
+    recipeParam,
     search,
     setSearch,
     groupFilter,

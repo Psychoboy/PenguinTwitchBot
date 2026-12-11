@@ -1155,21 +1155,6 @@ namespace PenguinTwitchBot.Bot.Validation
                    (result.Scheme == Uri.UriSchemeHttp || result.Scheme == Uri.UriSchemeHttps);
         }
 
-        public async Task MarkEntityWithIssueAsync(string entityType, Guid entityId, bool hasIssue)
-        {
-            // This could be implemented to add a flag to the database entities
-            // For now, we'll just log it
-            _logger.LogInformation("Entity {EntityType} {EntityId} marked with issue flag: {HasIssue}", 
-                entityType, entityId, hasIssue);
-            await Task.CompletedTask;
-        }
-
-        public async Task ClearAllValidationMarksAsync()
-        {
-            _logger.LogInformation("Clearing all validation marks");
-            await Task.CompletedTask;
-        }
-
         private void ValidateTriggerName(TriggerType trigger, ValidationResult result)
         {
             // Check if name is null/empty/whitespace

@@ -244,6 +244,102 @@
         }
       }
     },
+    "/api/v1/admin/actions/recipes/context": {
+      "get": {
+        "tags": [
+          "ActionRecipes"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeWizardContextDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/actions/recipes/channel-point-rewards": {
+      "get": {
+        "tags": [
+          "ActionRecipes"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipeChannelPointRewardDto"
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/actions/recipes/fireworks-test": {
+      "post": {
+        "tags": [
+          "ActionRecipes"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeFireworksTestRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeFireworksTestRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeFireworksTestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/actions/recipes/{recipeId}/create": {
       "post": {
         "tags": [
@@ -285,7 +381,37 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ActionDetailDto"
+                  "$ref": "#/components/schemas/CreateFromRecipeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -603,6 +729,96 @@
                   "$ref": "#/components/schemas/CounterAdminDto"
                 }
               }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/action-resources/counters/{id}/command": {
+      "get": {
+        "tags": [
+          "ActionResources"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedCounterCommandDto"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ActionResources"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CounterCommandOptionsDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CounterCommandOptionsDto"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CounterCommandOptionsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {}
             }
           }
         }
@@ -1586,84 +1802,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ActionApiInfoResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/actions/export": {
-      "post": {
-        "tags": [
-          "ActionTransfer"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExportActionsRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExportActionsRequest"
-              }
-            },
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/ExportActionsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExportActionsResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/actions/import": {
-      "post": {
-        "tags": [
-          "ActionTransfer"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportActionsRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportActionsRequest"
-              }
-            },
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportActionsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImportActionsResponse"
                 }
               }
             }
@@ -5235,6 +5373,45 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CreditProfileDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/overlay/credits/themes/import": {
+      "post": {
+        "tags": [
+          "CreditsAdmin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportCreditJsonRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportCreditJsonRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportCreditJsonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditThemeDto"
                 }
               }
             }
@@ -15746,33 +15923,6 @@
         }
       }
     },
-    "/api/v1/admin/games/starship/events/{eventType}/export": {
-      "get": {
-        "tags": [
-          "StarshipEventsAdmin"
-        ],
-        "parameters": [
-          {
-            "name": "eventType",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/admin/games/starship/events/import": {
       "post": {
         "tags": [
@@ -17426,45 +17576,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ThemesResponseDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/themes/{id}": {
-      "get": {
-        "tags": [
-          "Themes"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ThemeSummaryDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -19968,6 +20079,57 @@
             "items": {
               "$ref": "#/components/schemas/ActionRecipeParameterDto"
             }
+          },
+          "kind": {
+            "type": "string",
+            "default": "Standard"
+          },
+          "supportsCommandSettings": {
+            "type": "boolean",
+            "default": false
+          },
+          "allowsAdditionalTriggers": {
+            "type": "boolean",
+            "default": false
+          },
+          "requiresTrigger": {
+            "type": "boolean",
+            "default": false
+          },
+          "triggerRequirementDescription": {
+            "type": "string",
+            "default": ""
+          },
+          "triggerButtonLabel": {
+            "type": "string",
+            "default": "Add trigger"
+          },
+          "allowedTriggerTypes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "allowedTwitchEventNames": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "variableParameterKeys": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -19999,6 +20161,10 @@
           },
           "required": {
             "type": "boolean"
+          },
+          "replaceDefaultWhenInsertingVariable": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -22619,6 +22785,44 @@
           }
         }
       },
+      "CounterCommandOptionsDto": {
+        "required": [
+          "commandName",
+          "responseMessage"
+        ],
+        "type": "object",
+        "properties": {
+          "commandName": {
+            "type": "string"
+          },
+          "responseMessage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "minimumRank": {
+            "type": "string",
+            "default": "Viewer"
+          },
+          "userCooldown": {
+            "type": "integer",
+            "format": "int32",
+            "default": 5
+          },
+          "globalCooldown": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "group": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CrashLandingScoreMode": {
         "type": "integer"
       },
@@ -22659,6 +22863,63 @@
               "object"
             ],
             "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "commandMinimumRank": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "commandUserCooldown": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "commandGlobalCooldown": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "triggers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SaveTriggerRequest"
+            }
+          },
+          "newQueue": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecipeNewQueueRequest"
+              }
+            ]
+          }
+        }
+      },
+      "CreateFromRecipeResponse": {
+        "required": [
+          "action",
+          "message",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ActionDetailDto"
+          },
+          "message": {
+            "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
               "type": "string"
             }
           }
@@ -25012,32 +25273,6 @@
             "additionalProperties": {
               "type": "string"
             }
-          }
-        }
-      },
-      "ExportActionsRequest": {
-        "required": [
-          "actionIds"
-        ],
-        "type": "object",
-        "properties": {
-          "actionIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        }
-      },
-      "ExportActionsResponse": {
-        "required": [
-          "json"
-        ],
-        "type": "object",
-        "properties": {
-          "json": {
-            "type": "string"
           }
         }
       },
@@ -29595,29 +29830,6 @@
         "type": "string",
         "format": "binary"
       },
-      "ImportActionsRequest": {
-        "required": [
-          "json"
-        ],
-        "type": "object",
-        "properties": {
-          "json": {
-            "type": "string"
-          }
-        }
-      },
-      "ImportActionsResponse": {
-        "required": [
-          "importedCount"
-        ],
-        "type": "object",
-        "properties": {
-          "importedCount": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
       "ImportCreditJsonRequest": {
         "required": [
           "json"
@@ -30516,6 +30728,31 @@
             "type": "boolean"
           },
           "subActionCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "LinkedCounterCommandDto": {
+        "required": [
+          "id",
+          "commandName",
+          "minimumRank",
+          "userCooldown"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "commandName": {
+            "type": "string"
+          },
+          "minimumRank": {
+            "type": "string"
+          },
+          "userCooldown": {
             "type": "integer",
             "format": "int32"
           }
@@ -34006,6 +34243,156 @@
           }
         }
       },
+      "RecipeChannelPointRewardDto": {
+        "required": [
+          "title",
+          "cost"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "cost": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "RecipeCommandOptionDto": {
+        "required": [
+          "name",
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RecipeFireworksTestRequest": {
+        "type": "object",
+        "properties": {
+          "burstCount": {
+            "type": "integer",
+            "format": "int32",
+            "default": 1
+          },
+          "delayMilliseconds": {
+            "type": "integer",
+            "format": "int32",
+            "default": 100
+          },
+          "shell": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "size": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RecipeNewQueueRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "isBlocking": {
+            "type": "boolean",
+            "default": true
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "maxConcurrentActions": {
+            "type": "integer",
+            "format": "int32",
+            "default": 1
+          }
+        }
+      },
+      "RecipeQueueOptionDto": {
+        "required": [
+          "name",
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RecipeWizardContextDto": {
+        "required": [
+          "queues",
+          "groups",
+          "commands",
+          "counterNames",
+          "pointTypes",
+          "fishingCategories",
+          "fireworksWidgetPresent"
+        ],
+        "type": "object",
+        "properties": {
+          "queues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeQueueOptionDto"
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeCommandOptionDto"
+            }
+          },
+          "counterNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pointTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActionRefOptionDto"
+            }
+          },
+          "fishingCategories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fireworksWidgetPresent": {
+            "type": "boolean"
+          }
+        }
+      },
       "RegenerateOverlayKeyResponse": {
         "required": [
           "overlayKey"
@@ -34781,6 +35168,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "command": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CounterCommandOptionsDto"
+              }
             ]
           }
         }
@@ -43734,9 +44131,6 @@
     },
     {
       "name": "ActionResources"
-    },
-    {
-      "name": "ActionTransfer"
     },
     {
       "name": "ActionsAdmin"

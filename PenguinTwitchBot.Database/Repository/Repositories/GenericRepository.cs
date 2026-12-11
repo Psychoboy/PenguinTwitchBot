@@ -30,11 +30,6 @@ namespace PenguinTwitchBot.Database.Repository.Repositories
             return _context.Set<T>().AddRangeAsync(entities);
         }
 
-        public int ExecuteDeleteAll()
-        {
-            return _context.Set<T>().ExecuteDelete();
-        }
-
         public Task<int> ExecuteDeleteAllAsync()
         {
             return _context.Set<T>().ExecuteDeleteAsync();

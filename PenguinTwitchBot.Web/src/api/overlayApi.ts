@@ -151,6 +151,18 @@ export function createCreditTheme(payload: {
   });
 }
 
+export function importCreditTheme(json: string): Promise<CreditThemeDto> {
+  return apiFetch<CreditThemeDto>('/api/v1/overlay/credits/themes/import', {
+    method: 'POST',
+    body: JSON.stringify({ json }),
+  });
+}
+
+export async function exportCreditsJson(kind: 'profile' | 'theme', id: string): Promise<string> {
+  const doc = await apiFetch<unknown>(`/api/credits/export/${kind}/${encodeURIComponent(id)}`);
+  return JSON.stringify(doc, null, 2);
+}
+
 export function cloneCreditTheme(id: string, newName: string): Promise<CreditThemeDto> {
   return apiFetch<CreditThemeDto>(`/api/v1/overlay/credits/themes/${encodeURIComponent(id)}/clone`, {
     method: 'POST',

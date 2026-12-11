@@ -4,8 +4,17 @@ using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Actions.Recipes;
 using PenguinTwitchBot.Bot.Commands;
-using PenguinTwitchBot.Bot.Commands.Misc;
+using PenguinTwitchBot.Bot.Commands.Fishing;
+using PenguinTwitchBot.Bot.Core.Points;
+using PenguinTwitchBot.Bot.Notifications;
+using PenguinTwitchBot.Bot.Queues;
+using PenguinTwitchBot.Bot.Services;
+using PenguinTwitchBot.Bot.TwitchServices;
+using PenguinTwitchBot.Bot.WebSocketEvents;
+using PenguinTwitchBot.Database.Bot.Models;
 using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
+using PenguinTwitchBot.Database.Bot.Models.Queues;
+using PenguinTwitchBot.Database.Repository;
 using static PenguinTwitchBot.Controllers.Api.V1.ActionsAdminHelpers;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
@@ -15,47 +24,120 @@ namespace PenguinTwitchBot.Controllers.Api.V1;
 [Produces("application/json")]
 [Authorize(Roles = "Streamer, Editor")]
 public sealed class ActionRecipesController(
+    IActionRecipeRegistry registry,
+    IActionRecipeCreationService creationService,
     IActionManagementService actionService,
-    IActionCommandService actionCommandService,
-    IAutoTimers autoTimers) : ControllerBase
+    IActionCommandService commandService,
+    IQueueManager queueManager,
+    ITwitchService twitchService,
+    IWebSocketMessenger webSocketMessenger,
+    IServiceScopeFactory scopeFactory,
+    ILogger<ActionRecipesController> logger) : ControllerBase
 {
     [HttpGet("recipes")]
     [ProducesResponseType(typeof(IReadOnlyList<ActionRecipeDto>), StatusCodes.Status200OK)]
-    public ActionResult<IReadOnlyList<ActionRecipeDto>> GetRecipes()
+    public ActionResult<IReadOnlyList<ActionRecipeDto>> GetRecipes() =>
+        Ok(registry.GetAll().Select(ToDto).ToList());
+
+    [HttpGet("recipes/context")]
+    [ProducesResponseType(typeof(RecipeWizardContextDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<RecipeWizardContextDto>> GetWizardContext()
     {
-        var registry = HttpContext?.RequestServices.GetService<IActionRecipeRegistry>();
-        if (registry == null) return Ok(Array.Empty<ActionRecipeDto>());
+        var queues = (await queueManager.GetAllQueuesAsync())
+            .Where(queue => !queue.Name.Equals(ActionRecipeCreationService.DefaultQueueName, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(queue => queue.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(queue => new RecipeQueueOptionDto(queue.Name, queue.Enabled))
+            .ToList();
+        var groups = (await actionService.GetActionSummariesAsync())
+            .Select(action => action.Group?.Trim())
+            .Where(group => !string.IsNullOrWhiteSpace(group))
+            .Select(group => group!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(group => group, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var commands = (await commandService.GetAllAsync())
+            .Where(command => !string.IsNullOrWhiteSpace(command.CommandName))
+            .GroupBy(command => command.CommandName, StringComparer.OrdinalIgnoreCase)
+            .Select(group => new RecipeCommandOptionDto(group.First().CommandName, group.Any(command => !command.Disabled)))
+            .OrderBy(command => command.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
-        var list = registry.GetAll().Select(r => new ActionRecipeDto(
-            r.Id,
-            r.Title,
-            r.Category,
-            r.Description,
-            r.RequiresCommand,
-            r.SupportsVariables,
-            r.RecommendedQueueName,
-            r.SuggestedGroupName,
-            r.Parameters.Select(p => new ActionRecipeParameterDto(
-                p.Key,
-                p.Label,
-                p.HelperText,
-                p.Type.ToString(),
-                p.DefaultValue,
-                p.Required)).ToList())).ToList();
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var counterNames = (await services.GetRequiredService<ICounterService>().GetAllCountersAsync())
+            .Select(counter => counter.CounterName)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var pointTypes = (await services.GetRequiredService<IPointsSystem>().GetPointTypes())
+            .OrderBy(pointType => pointType.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(pointType => new ActionRefOptionDto(pointType.Id, pointType.Name))
+            .ToList();
 
-        return Ok(list);
+        return Ok(new RecipeWizardContextDto(
+            queues,
+            groups,
+            commands,
+            counterNames,
+            pointTypes,
+            await GetFishingCategoriesAsync(services),
+            await IsFireworksWidgetPresentAsync(services)));
+    }
+
+    [HttpGet("recipes/channel-point-rewards")]
+    [ProducesResponseType(typeof(IReadOnlyList<RecipeChannelPointRewardDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+    public async Task<ActionResult<IReadOnlyList<RecipeChannelPointRewardDto>>> GetChannelPointRewards()
+    {
+        try
+        {
+            var rewards = (await twitchService.GetChannelPointRewards(true))
+                .Where(reward => !string.IsNullOrWhiteSpace(reward.Title))
+                .GroupBy(reward => reward.Title, StringComparer.OrdinalIgnoreCase)
+                .Select(group => new RecipeChannelPointRewardDto(group.First().Title, group.First().Cost))
+                .OrderBy(reward => reward.Title, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            return Ok(rewards);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not load channel point rewards for the recipe wizard");
+            return Problem(title: "Channel point rewards unavailable", detail: "Could not load channel point rewards from Twitch.", statusCode: StatusCodes.Status502BadGateway);
+        }
+    }
+
+    [HttpPost("recipes/fireworks-test")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> TestFireworks([FromBody] RecipeFireworksTestRequest request)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        if (!await IsFireworksWidgetPresentAsync(scope.ServiceProvider))
+            return Problem(title: "No Fireworks widget", detail: "No enabled Fireworks widget is configured in an overlay layout.", statusCode: StatusCodes.Status409Conflict);
+
+        await webSocketMessenger.AddToQueue(new WsEvent
+        {
+            Event = new WsEventType { Source = "SubAction", Type = "Fireworks" },
+            Data = new Dictionary<string, object>
+            {
+                ["jobId"] = Guid.NewGuid().ToString("N"),
+                ["count"] = Math.Clamp(request.BurstCount, 1, 100),
+                ["delayMs"] = Math.Clamp(request.DelayMilliseconds, 0, 60000),
+                ["shell"] = request.Shell?.Trim() ?? string.Empty,
+                ["size"] = request.Size?.Trim() ?? string.Empty
+            }
+        });
+        return NoContent();
     }
 
     [HttpPost("recipes/{recipeId}/create")]
-    [ProducesResponseType(typeof(ActionDetailDto), StatusCodes.Status201Created)]
-    public async Task<ActionResult<ActionDetailDto>> CreateFromRecipe(string recipeId, [FromBody] CreateFromRecipeRequest request)
+    [ProducesResponseType(typeof(CreateFromRecipeResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<CreateFromRecipeResponse>> CreateFromRecipe(string recipeId, [FromBody] CreateFromRecipeRequest request)
     {
-        var registry = HttpContext?.RequestServices.GetService<IActionRecipeRegistry>();
-        if (registry == null)
-        {
-            return Problem(title: "Recipes unavailable", detail: "Action recipe registry is not available.", statusCode: StatusCodes.Status503ServiceUnavailable);
-        }
-
         IActionRecipe recipe;
         try
         {
@@ -66,106 +148,128 @@ public sealed class ActionRecipesController(
             return Problem(title: "Recipe not found", detail: $"Unknown recipe '{recipeId}'.", statusCode: StatusCodes.Status404NotFound);
         }
 
-        var actionName = string.IsNullOrWhiteSpace(request.ActionName) ? recipe.Title : request.ActionName.Trim();
-        var queueName = string.IsNullOrWhiteSpace(request.QueueName)
-            ? (recipe.RecommendedQueueName ?? "default")
-            : request.QueueName.Trim();
-        var groupName = string.IsNullOrWhiteSpace(request.GroupName)
-            ? (recipe.SuggestedGroupName ?? string.Empty)
-            : request.GroupName.Trim();
-        var parameters = request.Parameters ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var rank = Rank.Viewer;
+        if (!string.IsNullOrWhiteSpace(request.CommandMinimumRank) && !Enum.TryParse(request.CommandMinimumRank, true, out rank))
+            return Problem(title: "Invalid rank", detail: $"Unknown rank '{request.CommandMinimumRank}'.", statusCode: StatusCodes.Status400BadRequest);
 
-        if (recipe is ITimerGroupActionRecipe timerRecipe)
+        var triggers = new List<TriggerType>();
+        foreach (var trigger in request.Triggers ?? [])
         {
-            var timerGroup = timerRecipe.BuildTimerGroup(parameters);
-            await autoTimers.AddTimerGroup(timerGroup);
-            var ctx = new ActionRecipeContext(actionName, queueName, string.Empty, Guid.Empty);
-            var builtActions = timerRecipe.BuildTimerActions(ctx, timerGroup, parameters);
-            ActionType? firstCreated = null;
-            foreach (var act in builtActions)
+            if (!Enum.TryParse<TriggerTypes>(trigger.Type, true, out var triggerType))
+                return Problem(title: "Invalid trigger type", detail: $"Unknown trigger type '{trigger.Type}'.", statusCode: StatusCodes.Status400BadRequest);
+            triggers.Add(new TriggerType
             {
-                if (!string.IsNullOrWhiteSpace(groupName)) act.Group = groupName;
-                var created = await actionService.CreateActionAsync(act);
-                firstCreated ??= created;
-                await autoTimers.AddActionToTimerGroup(timerGroup.Id, created.Id);
-            }
-            if (firstCreated == null)
-            {
-                return Problem(title: "Recipe produced no actions", detail: "The timer recipe did not generate any actions.", statusCode: StatusCodes.Status400BadRequest);
-            }
-            return StatusCode(StatusCodes.Status201Created, MapAction(firstCreated));
-        }
-
-        if (recipe is IRaffleSetupActionRecipe raffleRecipe)
-        {
-            var raffleSetupService = HttpContext?.RequestServices.GetService<IRaffleSetupService>();
-            if (raffleSetupService == null)
-            {
-                return Problem(title: "Raffle service unavailable", detail: "Raffle setup service is not available.", statusCode: StatusCodes.Status503ServiceUnavailable);
-            }
-            var raffleRequest = raffleRecipe.BuildRequest(groupName, queueName, parameters);
-            var result = await raffleSetupService.CreateAsync(raffleRequest);
-            if (!result.Success)
-            {
-                return Problem(
-                    title: "Raffle setup failed",
-                    detail: result.Errors.Count > 0 ? string.Join("; ", result.Errors) : "No raffle actions were created.",
-                    statusCode: StatusCodes.Status400BadRequest);
-            }
-            var firstId = result.StartActionId ?? result.JoinActionId ?? result.EndActionId;
-            var first = firstId.HasValue ? await actionService.GetActionByIdAsync(firstId.Value) : null;
-            if (first == null)
-            {
-                return Problem(title: "Raffle setup failed", detail: "Created raffle action could not be loaded.", statusCode: StatusCodes.Status400BadRequest);
-            }
-            return StatusCode(StatusCodes.Status201Created, MapAction(first));
-        }
-
-        Guid commandId = Guid.Empty;
-        var cleanCommandName = (request.CommandName ?? string.Empty).Trim().TrimStart('!');
-        if (recipe.RequiresCommand)
-        {
-            if (string.IsNullOrWhiteSpace(cleanCommandName))
-            {
-                return Problem(title: "Command name required", detail: "This recipe requires a chat command trigger name.", statusCode: StatusCodes.Status400BadRequest);
-            }
-            var existingCmds = await actionCommandService.GetAllAsync();
-            var match = existingCmds.FirstOrDefault(c => c.CommandName.Equals(cleanCommandName, StringComparison.OrdinalIgnoreCase));
-            if (match != null)
-            {
-                commandId = match.Id;
-            }
-            else
-            {
-                var createdCmd = await actionCommandService.AddAsync(new PenguinTwitchBot.Database.Bot.Models.Commands.ActionCommand
-                {
-                    CommandName = cleanCommandName,
-                    Category = groupName,
-                    Description = recipe.Description
-                });
-                commandId = createdCmd.Id;
-            }
-        }
-
-        var recipeCtx = new ActionRecipeContext(actionName, queueName, cleanCommandName, commandId);
-        var built = recipe.Build(recipeCtx, parameters);
-        if (!string.IsNullOrWhiteSpace(groupName))
-        {
-            built.Group = groupName;
-        }
-        var saved = await actionService.CreateActionAsync(built);
-        if (recipe.RequiresCommand && commandId != Guid.Empty && (saved.Triggers == null || saved.Triggers.Count == 0))
-        {
-            await actionService.CreateTriggerAsync(new TriggerType
-            {
-                ActionId = saved.Id,
-                Name = $"!{cleanCommandName}",
-                Type = TriggerTypes.Command,
-                CommandId = commandId,
-                Enabled = true
+                Name = string.IsNullOrWhiteSpace(trigger.Name) ? triggerType.ToString() : trigger.Name.Trim(),
+                Type = triggerType,
+                Configuration = trigger.Configuration ?? string.Empty,
+                Enabled = true,
+                TimerGroupId = trigger.TimerGroupId,
+                CommandId = trigger.CommandId,
+                DefaultCommandId = trigger.DefaultCommandId,
+                KeywordId = trigger.KeywordId
             });
-            saved = await actionService.GetActionByIdAsync(saved.Id) ?? saved;
         }
-        return StatusCode(StatusCodes.Status201Created, MapAction(saved));
+
+        QueueConfiguration? newQueue = null;
+        if (request.NewQueue is { } queueRequest)
+        {
+            if (string.IsNullOrWhiteSpace(queueRequest.Name))
+                return Problem(title: "Queue name required", detail: "Enter a name for the new queue.", statusCode: StatusCodes.Status400BadRequest);
+            newQueue = new QueueConfiguration
+            {
+                Name = queueRequest.Name.Trim(),
+                IsBlocking = queueRequest.IsBlocking,
+                Enabled = queueRequest.Enabled,
+                MaxConcurrentActions = Math.Max(1, queueRequest.MaxConcurrentActions)
+            };
+        }
+
+        try
+        {
+            var result = await creationService.CreateAsync(recipe, new RecipeCreationRequest(
+                request.ActionName ?? string.Empty,
+                request.GroupName?.Trim() ?? string.Empty,
+                request.QueueName ?? string.Empty,
+                request.CommandName ?? string.Empty,
+                request.Parameters ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+                rank,
+                request.CommandUserCooldown,
+                request.CommandGlobalCooldown,
+                triggers,
+                newQueue));
+            return StatusCode(StatusCodes.Status201Created, new CreateFromRecipeResponse(MapAction(result.Action), result.Message, result.Warnings));
+        }
+        catch (RecipeCreationException ex)
+        {
+            return Problem(
+                title: ex.IsConflict ? "Conflict" : "Invalid recipe configuration",
+                detail: ex.Message,
+                statusCode: ex.IsConflict ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest);
+        }
+    }
+
+    private static ActionRecipeDto ToDto(IActionRecipe recipe) => new(
+        recipe.Id,
+        recipe.Title,
+        recipe.Category,
+        recipe.Description,
+        recipe.RequiresCommand,
+        recipe.SupportsVariables,
+        recipe.RecommendedQueueName,
+        recipe.SuggestedGroupName,
+        recipe.Parameters.Select(p => new ActionRecipeParameterDto(p.Key, p.Label, p.HelperText, p.Type.ToString(), p.DefaultValue, p.Required, p.ReplaceDefaultWhenInsertingVariable)).ToList(),
+        recipe switch
+        {
+            ITimerGroupActionRecipe => "Timer",
+            IRaffleSetupActionRecipe => "Raffle",
+            ChannelPointActionRecipe => "ChannelPoint",
+            TwitchResponseRecipeBase => "TwitchResponse",
+            _ => "Standard"
+        },
+        recipe.SupportsCommandSettings,
+        recipe.AllowsAdditionalTriggers,
+        recipe.RequiresTrigger,
+        recipe.TriggerRequirementDescription,
+        recipe.TriggerButtonLabel,
+        recipe.AllowedTriggerTypes?.Select(type => type.ToString()).ToList(),
+        recipe.AllowedTwitchEventNames?.ToList(),
+        recipe.VariableParameterKeys.ToList());
+
+    private async Task<List<string>> GetFishingCategoriesAsync(IServiceProvider services)
+    {
+        try
+        {
+            var fishingService = services.GetService<IFishingService>();
+            if (fishingService == null) return [];
+            return (await fishingService.GetAllFishTypes())
+                .Where(fish => fish.Enabled)
+                .SelectMany(fish => fish.Categories)
+                .Select(category => category.Category?.Trim())
+                .Where(category => !string.IsNullOrWhiteSpace(category))
+                .Select(category => category!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(category => category, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not load fishing categories for the recipe wizard");
+            return [];
+        }
+    }
+
+    private async Task<bool> IsFireworksWidgetPresentAsync(IServiceProvider services)
+    {
+        try
+        {
+            var layouts = await services.GetRequiredService<IUnitOfWork>().OverlayLayouts.GetAllWithWidgetsAsync();
+            return layouts.SelectMany(layout => layout.Widgets).Any(widget =>
+                widget.IsEnabled && widget.WidgetType.Equals("fireworks", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not check for a Fireworks overlay widget");
+            return false;
+        }
     }
 }

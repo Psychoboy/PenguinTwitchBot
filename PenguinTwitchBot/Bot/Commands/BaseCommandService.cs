@@ -16,7 +16,6 @@ namespace PenguinTwitchBot.Bot.Commands
         protected BaseCommandService(IServiceBackbone serviceBackbone, ICommandHandler commandHandler, string moduleName, IPenguinDispatcher dispatcher)
         {
             ServiceBackbone = serviceBackbone;
-            serviceBackbone.CommandEvent += OnWhisperCommandAsync;
             CommandHandler = commandHandler;
             ModuleName = moduleName;
             this.dispatcher = dispatcher;
@@ -48,11 +47,6 @@ namespace PenguinTwitchBot.Bot.Commands
             {
                 await dispatcher.Publish(new ReplyToMessage(e.DisplayName, e.MessageId, message, sourceOnly));
             }
-        }
-
-        private async Task OnWhisperCommandAsync(object? sender, CommandEventArgs e)
-        {
-            _ = await OnCommand(sender, e);
         }
 
         public abstract Task<CommandResult> OnCommand(object? sender, CommandEventArgs e);

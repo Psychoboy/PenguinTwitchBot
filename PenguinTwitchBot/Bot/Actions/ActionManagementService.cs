@@ -185,13 +185,6 @@ namespace PenguinTwitchBot.Bot.Actions
             return await unitOfWork.Triggers.GetTriggersForActionAsync(actionId);
         }
 
-        public async Task<List<TriggerType>> GetAllTriggersAsync()
-        {
-            using var scope = _serviceScopeFactory.CreateScope();
-            var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            return await unitOfWork.Triggers.GetAllAsync();
-        }
-
         public async Task<TriggerType?> GetTriggerByIdAsync(Guid id)
         {
             using var scope = _serviceScopeFactory.CreateScope();

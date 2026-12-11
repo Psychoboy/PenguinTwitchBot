@@ -83,14 +83,6 @@ public sealed record SaveTriggerRequest(
     Guid? DefaultCommandId = null,
     Guid? KeywordId = null);
 
-public sealed record ExportActionsRequest(List<Guid> ActionIds);
-
-public sealed record ExportActionsResponse(string Json);
-
-public sealed record ImportActionsRequest(string Json);
-
-public sealed record ImportActionsResponse(int ImportedCount);
-
 public sealed record SubActionSchemaRequest(
     string SubActionType,
     Dictionary<string, JsonElement>? Values = null);
@@ -140,7 +132,8 @@ public sealed record ActionRecipeParameterDto(
     string HelperText,
     string Type,
     string DefaultValue,
-    bool Required);
+    bool Required,
+    bool ReplaceDefaultWhenInsertingVariable = false);
 
 public sealed record ActionRecipeDto(
     string Id,
@@ -151,14 +144,49 @@ public sealed record ActionRecipeDto(
     bool SupportsVariables,
     string? RecommendedQueueName,
     string? SuggestedGroupName,
-    IReadOnlyList<ActionRecipeParameterDto> Parameters);
+    IReadOnlyList<ActionRecipeParameterDto> Parameters,
+    string Kind = "Standard",
+    bool SupportsCommandSettings = false,
+    bool AllowsAdditionalTriggers = false,
+    bool RequiresTrigger = false,
+    string TriggerRequirementDescription = "",
+    string TriggerButtonLabel = "Add trigger",
+    IReadOnlyList<string>? AllowedTriggerTypes = null,
+    IReadOnlyList<string>? AllowedTwitchEventNames = null,
+    IReadOnlyList<string>? VariableParameterKeys = null);
+
+public sealed record RecipeNewQueueRequest(string Name, bool IsBlocking = true, bool Enabled = true, int MaxConcurrentActions = 1);
 
 public sealed record CreateFromRecipeRequest(
     string ActionName,
     string? GroupName,
     string? QueueName,
     string? CommandName,
-    Dictionary<string, string>? Parameters);
+    Dictionary<string, string>? Parameters,
+    string? CommandMinimumRank = null,
+    int CommandUserCooldown = 0,
+    int CommandGlobalCooldown = 0,
+    List<SaveTriggerRequest>? Triggers = null,
+    RecipeNewQueueRequest? NewQueue = null);
+
+public sealed record CreateFromRecipeResponse(ActionDetailDto Action, string Message, IReadOnlyList<string> Warnings);
+
+public sealed record RecipeQueueOptionDto(string Name, bool Enabled);
+
+public sealed record RecipeCommandOptionDto(string Name, bool Enabled);
+
+public sealed record RecipeWizardContextDto(
+    IReadOnlyList<RecipeQueueOptionDto> Queues,
+    IReadOnlyList<string> Groups,
+    IReadOnlyList<RecipeCommandOptionDto> Commands,
+    IReadOnlyList<string> CounterNames,
+    IReadOnlyList<ActionRefOptionDto> PointTypes,
+    IReadOnlyList<string> FishingCategories,
+    bool FireworksWidgetPresent);
+
+public sealed record RecipeChannelPointRewardDto(string Title, int Cost);
+
+public sealed record RecipeFireworksTestRequest(int BurstCount = 1, int DelayMilliseconds = 100, string? Shell = null, string? Size = null);
 
 public sealed record ActionExecutionSummaryDto(
     Guid Id,

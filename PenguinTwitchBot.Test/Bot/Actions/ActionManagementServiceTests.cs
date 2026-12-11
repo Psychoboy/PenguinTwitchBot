@@ -317,28 +317,6 @@ namespace PenguinTwitchBot.Test.Bot.Actions
 
         #endregion
 
-        #region GetAllTriggersAsync
-
-        [Fact]
-        public async Task GetAllTriggersAsync_ReturnsAllTriggers()
-        {
-            // Arrange
-            var triggers = new List<TriggerType>
-            {
-                new TriggerType { Id = Guid.CreateVersion7(), Name = "Trigger1" },
-                new TriggerType { Id = Guid.CreateVersion7(), Name = "Trigger2" }
-            };
-            _triggersRepo.GetAllAsync().Returns(triggers);
-
-            // Act
-            var result = await _service.GetAllTriggersAsync();
-
-            // Assert
-            Assert.Equal(2, result.Count);
-        }
-
-        #endregion
-
         #region GetTriggerByIdAsync
 
         [Fact]

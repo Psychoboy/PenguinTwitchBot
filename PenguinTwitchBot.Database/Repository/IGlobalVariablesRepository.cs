@@ -7,6 +7,5 @@ namespace PenguinTwitchBot.Database.Repository
         Task<List<GlobalVariable>> GetAllOrderedAsync();
         Task<GlobalVariable?> GetByNameAsync(string name);
         Task<GlobalVariable> UpsertAsync(string name, string value);
-        Task<bool> DeleteByNameAsync(string name);
     }
 }

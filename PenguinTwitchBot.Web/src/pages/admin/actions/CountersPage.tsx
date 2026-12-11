@@ -11,8 +11,10 @@ import {
   SimpleGrid,
   Skeleton,
   Stack,
+  Switch,
   Table,
   Text,
+  Textarea,
   TextInput,
   Title,
   Tooltip,
@@ -21,14 +23,18 @@ import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Hash, Minus, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   adjustCounter,
   createCounter,
+  createCounterCommand,
   deleteCounter,
+  fetchCounterCommand,
   fetchCountersAdmin,
   RANK_OPTIONS,
   updateCounter,
   type CounterAdminDto,
+  type CounterCommandOptionsDto,
 } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { useHubEvent } from '../../../realtime/SignalRProvider';
@@ -53,6 +59,41 @@ const EMPTY_COUNTER: CounterDraft = {
   setRank: 'Moderator',
 };
 
+type CommandDraft = Required<CounterCommandOptionsDto> & { enabled: boolean; customized: boolean };
+
+const newCommandDraft = (enabled: boolean): CommandDraft => ({
+  enabled,
+  customized: false,
+  commandName: '',
+  responseMessage: '%counter_display_name%: %counter_value%',
+  minimumRank: 'Viewer',
+  userCooldown: 5,
+  globalCooldown: 0,
+  group: 'Counters',
+});
+
+const commandNameFor = (counter: CounterDraft, command: CommandDraft) =>
+  (command.customized ? command.commandName : counter.counterName).trim().replace(/^!/, '').toLowerCase();
+
+function commandValidationError(counter: CounterDraft, command: CommandDraft): string | null {
+  if (!command.enabled) return null;
+  const name = commandNameFor(counter, command);
+  if (!name) return 'Command name is required when creating a chat command.';
+  if (/\s/.test(name)) return 'Command name cannot contain spaces.';
+  return null;
+}
+
+function toCommandOptions(counter: CounterDraft, command: CommandDraft): CounterCommandOptionsDto {
+  return {
+    commandName: commandNameFor(counter, command),
+    responseMessage: command.responseMessage,
+    minimumRank: command.minimumRank,
+    userCooldown: command.userCooldown,
+    globalCooldown: command.globalCooldown,
+    group: command.group,
+  };
+}
+
 export function CountersPage() {
   return (
     <AdminAccessGuard>
@@ -64,6 +105,7 @@ export function CountersPage() {
 function CountersContent() {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<CounterDraft | null>(null);
+  const [command, setCommand] = useState<CommandDraft>(() => newCommandDraft(true));
   const [confirmDelete, setConfirmDelete] = useState<CounterAdminDto | null>(null);
 
   const query = useQuery({ queryKey: ['admin-counters'], queryFn: ({ signal }) => fetchCountersAdmin(signal) });
@@ -73,15 +115,37 @@ function CountersContent() {
     invalidate();
   });
 
+  const linkedCommandQuery = useQuery({
+    queryKey: ['admin-counter-command', editing?.id],
+    queryFn: ({ signal }) => fetchCounterCommand(editing!.id!, signal),
+    enabled: Boolean(editing?.id),
+  });
+  const linkedCommand = editing?.id ? linkedCommandQuery.data ?? null : null;
+  const canCreateCommand = !editing?.id || linkedCommandQuery.isSuccess && !linkedCommand;
+
+  const openEditor = (draft: CounterDraft) => {
+    setCommand(newCommandDraft(!draft.id));
+    setEditing(draft);
+  };
+
   const saveMutation = useMutation({
-    mutationFn: async (c: CounterDraft) => {
-      if (c.id) await updateCounter(c.id, c);
-      else await createCounter(c);
+    mutationFn: async ({ counter, options }: { counter: CounterDraft; options: CounterCommandOptionsDto | null }) => {
+      if (counter.id) {
+        await updateCounter(counter.id, counter);
+        if (options) await createCounterCommand(counter.id, options);
+      } else {
+        await createCounter({ ...counter, command: options });
+      }
     },
-    onSuccess: () => {
+    onSuccess: (_, { counter, options }) => {
       setEditing(null);
-      notifications.show({ title: 'Saved', message: 'Counter saved.', color: 'ptbSuccess' });
+      notifications.show({
+        title: 'Saved',
+        message: options ? `Counter saved with command '!${options.commandName}'.` : 'Counter saved.',
+        color: 'ptbSuccess',
+      });
       invalidate();
+      if (counter.id) void queryClient.invalidateQueries({ queryKey: ['admin-counter-command', counter.id] });
     },
     onError: (err) => notifications.show({ title: 'Save Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
@@ -123,7 +187,7 @@ function CountersContent() {
             <HelpButton topic="counters" />
             <Badge color="ptbInfo" variant="light">{counters.length}</Badge>
           </Group>
-          <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setEditing({ ...EMPTY_COUNTER })}>
+          <Button size="xs" leftSection={<Plus size={14} />} onClick={() => openEditor({ ...EMPTY_COUNTER })}>
             New Counter
           </Button>
         </Group>
@@ -170,7 +234,7 @@ function CountersContent() {
                       </Table.Td>
                       <Table.Td ta="right">
                         <Group gap={4} justify="flex-end">
-                          <Tooltip label="Edit counter"><ActionIcon size="sm" variant="subtle" onClick={() => setEditing({ ...c })} aria-label={`Edit ${c.counterName}`}><Pencil size={15} /></ActionIcon></Tooltip>
+                          <Tooltip label="Edit counter"><ActionIcon size="sm" variant="subtle" onClick={() => openEditor({ ...c })} aria-label={`Edit ${c.counterName}`}><Pencil size={15} /></ActionIcon></Tooltip>
                           <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => setConfirmDelete(c)} aria-label={`Delete ${c.counterName}`}><Trash2 size={15} /></ActionIcon>
                         </Group>
                       </Table.Td>
@@ -195,9 +259,14 @@ function CountersContent() {
             ? 'A counter name is required.'
             : editing.min != null && editing.max != null && editing.min > editing.max
               ? 'Minimum cannot be greater than maximum.'
-              : null}
+              : canCreateCommand
+                ? commandValidationError(editing, command)
+                : null}
         onClose={() => setEditing(null)}
-        onSubmit={() => editing && saveMutation.mutate(editing)}
+        onSubmit={() => editing && saveMutation.mutate({
+          counter: editing,
+          options: canCreateCommand && command.enabled ? toCommandOptions(editing, command) : null,
+        })}
       >
         {editing && (
           <Stack gap="sm">
@@ -219,6 +288,24 @@ function CountersContent() {
               <Select label="Reset (0)" data={[...RANK_OPTIONS]} value={editing.resetRank ?? 'Moderator'} onChange={(v) => v && setEditing({ ...editing, resetRank: v })} />
               <Select label="Set (=)" data={[...RANK_OPTIONS]} value={editing.setRank ?? 'Moderator'} onChange={(v) => v && setEditing({ ...editing, setRank: v })} />
             </SimpleGrid>
+            <Divider label="Chat Command" labelPosition="left" />
+            {editing.id && linkedCommandQuery.isLoading && <Skeleton height={36} />}
+            {editing.id && linkedCommandQuery.isError && (
+              <QueryErrorAlert title="Failed to load linked command" error={linkedCommandQuery.error} onRetry={() => void linkedCommandQuery.refetch()} />
+            )}
+            {linkedCommand && (
+              <Card withBorder padding="sm">
+                <Text size="sm">
+                  Command: <code>!{linkedCommand.commandName}</code> | Min Rank: {linkedCommand.minimumRank} | Cooldown: {linkedCommand.userCooldown}s
+                </Text>
+                <Text size="xs" c="dimmed">
+                  To customize subactions or triggers, visit the <Link to="/actions/commands">Action Commands</Link> or <Link to="/actions/manage">Actions</Link> page.
+                </Text>
+              </Card>
+            )}
+            {canCreateCommand && (
+              <CounterCommandFields counter={editing} command={command} onChange={setCommand} />
+            )}
           </Stack>
         )}
       </EditorModal>
@@ -233,5 +320,56 @@ function CountersContent() {
         onClose={() => setConfirmDelete(null)}
       />
     </Container>
+  );
+}
+
+function CounterCommandFields({ counter, command, onChange }: { counter: CounterDraft; command: CommandDraft; onChange: (next: CommandDraft) => void }) {
+  return (
+    <Stack gap="sm">
+      <Switch
+        label={counter.id ? 'Generate chat command & action for this counter' : 'Create chat command, action & subactions'}
+        checked={command.enabled}
+        onChange={(e) => onChange({ ...command, enabled: e.currentTarget.checked })}
+      />
+      {command.enabled && (
+        <Card withBorder padding="sm">
+          <Stack gap="sm">
+            <Text size="xs" c="dimmed">
+              Creates a chat command, an action, a counter subaction that handles arguments (+, -, reset, set), and a chat response message.
+            </Text>
+            <Group grow align="flex-start">
+              <TextInput
+                label="Command Name"
+                leftSection="!"
+                maxLength={50}
+                description="Without '!' (e.g. 'deaths', 'wins')."
+                value={command.customized ? command.commandName : counter.counterName.trim().toLowerCase()}
+                onChange={(e) => onChange({ ...command, commandName: e.currentTarget.value, customized: true })}
+              />
+              <Select
+                label="Command Minimum Rank"
+                data={[...RANK_OPTIONS]}
+                value={command.minimumRank}
+                onChange={(v) => v && onChange({ ...command, minimumRank: v })}
+              />
+            </Group>
+            <Textarea
+              label="Chat Response Message"
+              maxLength={500}
+              autosize
+              minRows={2}
+              description="Variables: %counter_display_name%, %counter_value%, %counter_NAME%, %user%. Leave empty for no chat reply."
+              value={command.responseMessage ?? ''}
+              onChange={(e) => onChange({ ...command, responseMessage: e.currentTarget.value })}
+            />
+            <Group grow>
+              <NumberInput label="User Cooldown (s)" min={0} allowDecimal={false} value={command.userCooldown} onChange={(v) => onChange({ ...command, userCooldown: typeof v === 'number' ? v : 0 })} />
+              <NumberInput label="Global Cooldown (s)" min={0} allowDecimal={false} value={command.globalCooldown} onChange={(v) => onChange({ ...command, globalCooldown: typeof v === 'number' ? v : 0 })} />
+              <TextInput label="Action Group" maxLength={50} value={command.group ?? ''} onChange={(e) => onChange({ ...command, group: e.currentTarget.value })} />
+            </Group>
+          </Stack>
+        </Card>
+      )}
+    </Stack>
   );
 }

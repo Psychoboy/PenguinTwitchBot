@@ -13,7 +13,6 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
         public async Task WrongType_ThrowsException()
         {
             // Arrange
-            var mockContextAccessor = new Mock<ISubActionExecutionContextAccessor>();
             var mockHttpClientFactory = new Mock<IHttpClientFactory>();
             mockHttpClientFactory.Setup(x => x.CreateClient(It.IsAny<string>()))
                 .Returns(new HttpClient());
@@ -35,7 +34,6 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
         public async Task InvalidUrl_ThrowsException()
         {
             // Arrange
-            var mockContextAccessor = new Mock<ISubActionExecutionContextAccessor>();
             var mockHttpClientFactory = new Mock<IHttpClientFactory>();
             mockHttpClientFactory.Setup(x => x.CreateClient(It.IsAny<string>()))
                 .Returns(new HttpClient());

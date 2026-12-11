@@ -34,24 +34,6 @@ public sealed class ThemesController(
         return Ok(new ThemesResponseDto(items, items.Count, defaultTheme.Id));
     }
 
-    [HttpGet("themes/{id}")]
-    [AllowAnonymous]
-    [ProducesResponseType(typeof(ThemeSummaryDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ThemeSummaryDto>> GetThemeById(string id, CancellationToken cancellationToken)
-    {
-        var theme = await customThemeService.GetThemeByIdAsync(id);
-        if (theme == null || !theme.IsEnabled)
-        {
-            return Problem(
-                title: "Theme not found",
-                detail: $"No enabled theme was found with id '{id}'.",
-                statusCode: StatusCodes.Status404NotFound);
-        }
-
-        return Ok(ThemeSummaryDto.FromModel(theme));
-    }
-
     [HttpGet("users/me/theme-preference")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(ThemePreferenceDto), StatusCodes.Status200OK)]

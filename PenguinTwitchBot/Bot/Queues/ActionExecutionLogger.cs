@@ -244,58 +244,12 @@ namespace PenguinTwitchBot.Bot.Queues
             return [];
         }
 
-        /// <summary>
-        /// Creates a thread-safe snapshot of messages for a specific SubAction.
-        /// This prevents concurrent modification exceptions when the UI renders messages
-        /// while background threads are adding new ones.
-        /// </summary>
-        public List<string> GetSubActionMessagesSnapshot(Guid actionLogId, int subActionIndex)
-        {
-            if (_logIndex.TryGetValue(actionLogId, out var log))
-            {
-                SubActionExecutionLog? subActionLog = null;
-                lock (log.SubActionLogs)
-                {
-                    if (subActionIndex >= 0 && subActionIndex < log.SubActionLogs.Count)
-                    {
-                        subActionLog = log.SubActionLogs[subActionIndex];
-                    }
-                }
-
-                if (subActionLog != null)
-                {
-                    lock (subActionLog.Messages)
-                    {
-                        return [.. subActionLog.Messages];
-                    }
-                }
-            }
-            return [];
-        }
-
-        public IReadOnlyList<ActionExecutionLog> GetLogsByQueue(string queueName, int count = 100)
-        {
-            return _logs
-                .Where(log => log.QueueName.Equals(queueName, StringComparison.OrdinalIgnoreCase))
-                .Reverse()
-                .Take(count)
-                .ToList();
-        }
-
         public IReadOnlyList<ActionExecutionLog> GetLogsByState(ActionExecutionState state, int count = 100)
         {
             return _logs
                 .Where(log => log.State == state)
                 .Reverse()
                 .Take(count)
-                .ToList();
-        }
-
-        public IReadOnlyList<ActionExecutionLog> GetLogs(DateTime since)
-        {
-            return _logs
-                .Where(log => log.EnqueuedAt >= since)
-                .Reverse()
                 .ToList();
         }
 

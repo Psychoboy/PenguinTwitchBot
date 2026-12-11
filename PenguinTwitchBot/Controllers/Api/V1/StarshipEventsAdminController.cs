@@ -288,20 +288,6 @@ public sealed class StarshipEventsAdminController(
         return Ok(new { json = StarshipEventEditing.ExportCatalog(settings) });
     }
 
-    [HttpGet("events/{eventType}/export")]
-    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
-    public async Task<ActionResult<object>> ExportEvent(string eventType, CancellationToken cancellationToken)
-    {
-        var settings = StarshipExpeditionSettings.NormalizeAndValidate(await settingsStore.LoadAsync(cancellationToken));
-        var definition = settings.EventCatalog.FirstOrDefault(e => string.Equals(e.EventType, eventType, StringComparison.OrdinalIgnoreCase));
-        if (definition == null)
-        {
-            return Problem(title: "Not found", detail: $"Event '{eventType}' was not found.", statusCode: StatusCodes.Status404NotFound);
-        }
-
-        return Ok(new { json = StarshipEventEditing.Export(definition) });
-    }
-
     [HttpPost("events/import")]
     [ProducesResponseType(typeof(StarshipImportEventsResponse), StatusCodes.Status200OK)]
     public async Task<ActionResult<StarshipImportEventsResponse>> ImportEvents(

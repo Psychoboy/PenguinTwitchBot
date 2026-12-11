@@ -130,6 +130,26 @@ public sealed class CreditsAdminController(
         }
     }
 
+    [HttpPost("themes/import")]
+    [ProducesResponseType(typeof(CreditThemeDto), StatusCodes.Status201Created)]
+    public async Task<ActionResult<CreditThemeDto>> ImportTheme([FromBody] ImportCreditJsonRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Json))
+        {
+            return Problem(title: "JSON required", detail: "Paste exported theme JSON.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        try
+        {
+            var imported = await creditsService.ImportThemeAsync(request.Json, cancellationToken);
+            return StatusCode(StatusCodes.Status201Created, MapTheme(imported));
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException and not ObjectDisposedException)
+        {
+            return Problem(title: "Invalid theme JSON", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+    }
+
     [HttpPost("themes")]
     [ProducesResponseType(typeof(CreditThemeDto), StatusCodes.Status201Created)]
     public async Task<ActionResult<CreditThemeDto>> CreateTheme([FromBody] SaveCreditThemeRequest request, CancellationToken cancellationToken)

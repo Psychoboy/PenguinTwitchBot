@@ -97,17 +97,29 @@ export const fetchSubActionSchema = (
 export const fetchActionRecipes = (signal?: AbortSignal) =>
   apiFetch<ActionRecipeDto[]>('/api/v1/admin/actions/recipes', { signal });
 
+export type RecipeWizardContextDto = ApiSchema<'RecipeWizardContextDto'>;
+
+export type RecipeChannelPointRewardDto = ApiSchema<'RecipeChannelPointRewardDto'>;
+
+export type CreateFromRecipeRequest = ApiSchema<'CreateFromRecipeRequest'>;
+
+export type CreateFromRecipeResponse = ApiSchema<'CreateFromRecipeResponse'>;
+
+export const fetchRecipeWizardContext = (signal?: AbortSignal) =>
+  apiFetch<RecipeWizardContextDto>('/api/v1/admin/actions/recipes/context', { signal });
+
+export const fetchRecipeChannelPointRewards = (signal?: AbortSignal) =>
+  apiFetch<RecipeChannelPointRewardDto[]>('/api/v1/admin/actions/recipes/channel-point-rewards', { signal });
+
+export const testRecipeFireworks = (payload: ApiSchema<'RecipeFireworksTestRequest'>) =>
+  apiFetch<void>('/api/v1/admin/actions/recipes/fireworks-test', { method: 'POST', body: JSON.stringify(payload) });
+
 export const createActionFromRecipe = (
   recipeId: string,
-  payload: {
-    actionName: string;
-    groupName?: string;
-    queueName?: string;
-    commandName?: string;
-    parameters: Record<string, string>;
-  },
+  payload: Omit<CreateFromRecipeRequest, 'commandUserCooldown' | 'commandGlobalCooldown'> &
+    Partial<Pick<CreateFromRecipeRequest, 'commandUserCooldown' | 'commandGlobalCooldown'>>,
 ) =>
-  apiFetch<ActionDetailDto>(`/api/v1/admin/actions/recipes/${encodeURIComponent(recipeId)}/create`, {
+  apiFetch<CreateFromRecipeResponse>(`/api/v1/admin/actions/recipes/${encodeURIComponent(recipeId)}/create`, {
     method: 'POST',
     body: JSON.stringify(payload),
   });
@@ -144,18 +156,6 @@ export const updateActionTrigger = (triggerId: string, payload: SaveTriggerPaylo
 
 export const deleteActionTrigger = (triggerId: string) =>
   apiFetch<void>(`/api/v1/admin/actions/triggers/${encodeURIComponent(triggerId)}`, { method: 'DELETE' });
-
-export const exportActionsJson = (actionIds: string[]) =>
-  apiFetch<{ json: string }>('/api/v1/admin/actions/export', {
-    method: 'POST',
-    body: JSON.stringify({ actionIds }),
-  });
-
-export const importActionsJson = (json: string) =>
-  apiFetch<{ importedCount: number }>('/api/v1/admin/actions/import', {
-    method: 'POST',
-    body: JSON.stringify({ json }),
-  });
 
 // --- CP-3.4B Deep Actions Sub-Dialogs & Trigger Metadata APIs ---
 

@@ -268,24 +268,6 @@ public class ActionResultPipelineTests
     }
 
     [Fact]
-    public async Task BaseCommandService_WhisperCommandEventAdapter_InvokesOnCommandCleanly()
-    {
-        var backbone = Substitute.For<IServiceBackbone>();
-        var commandHandler = Substitute.For<ICommandHandler>();
-        var dispatcher = Substitute.For<IPenguinDispatcher>();
-        AsyncEventHandler<CommandEventArgs>? subscribedHandler = null;
-        backbone.When(b => b.CommandEvent += Arg.Any<AsyncEventHandler<CommandEventArgs>>())
-            .Do(ci => subscribedHandler = ci.Arg<AsyncEventHandler<CommandEventArgs>>());
-
-        var service = new TestCommandService(backbone, commandHandler, dispatcher, _ => CommandResult.SkipCooldown("test"));
-
-        Assert.NotNull(subscribedHandler);
-        await subscribedHandler!(this, new CommandEventArgs { Command = "entries", Name = "viewer" });
-
-        Assert.Equal(1, service.Invocations);
-    }
-
-    [Fact]
     public void DefaultResultStructs_AreSafeAndConsistent()
     {
         CommandResult defaultCmd = default;

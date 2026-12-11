@@ -6,7 +6,6 @@ namespace PenguinTwitchBot.Database.Repository
     {
         Task<TriggerType?> GetByIdAsync(Guid id);
         Task<List<TriggerType>> GetAllAsync();
-        Task<List<TriggerType>> GetByTypeAsync(TriggerTypes type);
         Task<List<TriggerType>> GetTriggersForActionAsync(Guid actionId);
         Task<TriggerType> AddAsync(TriggerType trigger);
         Task<TriggerType> UpdateAsync(TriggerType trigger);

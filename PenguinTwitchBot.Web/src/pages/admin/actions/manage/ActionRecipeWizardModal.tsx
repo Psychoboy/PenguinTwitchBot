@@ -1,17 +1,17 @@
 import {
+  Alert,
   Badge,
   Button,
   Card,
   Divider,
   Group,
   Modal,
+  Progress,
   ScrollArea,
-  Select,
   SimpleGrid,
   Skeleton,
   Stack,
   Text,
-  Textarea,
   TextInput,
   UnstyledButton,
 } from '@mantine/core';
@@ -22,150 +22,137 @@ import { useMemo, useState } from 'react';
 import {
   createActionFromRecipe,
   fetchActionRecipes,
+  fetchRecipeChannelPointRewards,
+  fetchRecipeWizardContext,
   type ActionDetailDto,
   type ActionRecipeDto,
+  type ActionsWorkspaceBootstrapDto,
 } from '../../../../api/actionsAdminApi';
-import { MediaUrlPicker } from '../../../../components/MediaUrlPicker';
 import { QueryErrorAlert } from '../../../../components/QueryErrorAlert';
+import { RecipeConfigureStep } from './recipeWizard/RecipeConfigureStep';
+import { RecipeReviewStep } from './recipeWizard/RecipeReviewStep';
+import { buildCreateRequest, createDraft, validateDraft, type RecipeDraft } from './recipeWizard/recipeWizardModel';
 
 interface ActionRecipeWizardModalProps {
   opened: boolean;
-  queueNames: string[];
+  bootstrap: ActionsWorkspaceBootstrapDto;
+  initialRecipeId?: string | null;
   onClose: () => void;
   onCreated: (created: ActionDetailDto) => void;
 }
 
-export function ActionRecipeWizardModal({
-  opened,
-  queueNames,
-  onClose,
-  onCreated,
-}: ActionRecipeWizardModalProps) {
+const STEP_TITLES = ['1. Choose a recipe', '2. Configure', '3. Review'];
+
+export function ActionRecipeWizardModal({ opened, bootstrap, initialRecipeId, onClose, onCreated }: ActionRecipeWizardModalProps) {
   const [search, setSearch] = useState('');
-  const [selectedRecipe, setSelectedRecipe] = useState<ActionRecipeDto | null>(null);
-  const [actionName, setActionName] = useState('');
-  const [groupName, setGroupName] = useState('');
-  const [queueName, setQueueName] = useState('default');
-  const [commandName, setCommandName] = useState('');
-  const [paramValues, setParamValues] = useState<Record<string, string>>({});
+  const [step, setStep] = useState(0);
+  const [recipe, setRecipe] = useState<ActionRecipeDto | null>(null);
+  const [draft, setDraft] = useState<RecipeDraft | null>(null);
+  const [appliedRecipeId, setAppliedRecipeId] = useState<string | null>(null);
 
-  const recipesQuery = useQuery({
-    queryKey: ['admin-action-recipes'],
-    queryFn: ({ signal }) => fetchActionRecipes(signal),
-    enabled: opened,
-  });
-
-  const createMutation = useMutation({
-    mutationFn: () =>
-      createActionFromRecipe(selectedRecipe!.id, {
-        actionName: actionName.trim() || selectedRecipe!.title,
-        groupName: groupName.trim(),
-        queueName,
-        commandName: commandName.trim(),
-        parameters: paramValues,
-      }),
-    onSuccess: (created) => {
-      notifications.show({
-        title: 'Recipe Created',
-        message: `Created '${created.name}' from recipe '${selectedRecipe?.title}'.`,
-        color: 'ptbSuccess',
-      });
-      setSelectedRecipe(null);
-      onCreated(created);
-    },
-    onError: (err) =>
-      notifications.show({
-        title: 'Recipe Creation Failed',
-        message: err instanceof Error ? err.message : 'Error creating action from recipe',
-        color: 'ptbError',
-      }),
+  const recipesQuery = useQuery({ queryKey: ['admin-action-recipes'], queryFn: ({ signal }) => fetchActionRecipes(signal), enabled: opened });
+  const contextQuery = useQuery({ queryKey: ['admin-recipe-context'], queryFn: ({ signal }) => fetchRecipeWizardContext(signal), enabled: opened });
+  const rewardsQuery = useQuery({
+    queryKey: ['admin-recipe-channel-point-rewards'],
+    queryFn: ({ signal }) => fetchRecipeChannelPointRewards(signal),
+    enabled: opened && recipe?.kind === 'ChannelPoint',
   });
 
   const selectRecipe = (r: ActionRecipeDto) => {
-    setSelectedRecipe(r);
-    setActionName(r.title);
-    setGroupName(r.suggestedGroupName ?? '');
-    setQueueName(r.recommendedQueueName && queueNames.includes(r.recommendedQueueName) ? r.recommendedQueueName : (queueNames[0] ?? 'default'));
-    setCommandName('');
-    const defaults: Record<string, string> = {};
-    for (const p of r.parameters) {
-      defaults[p.key] = p.defaultValue ?? '';
-    }
-    setParamValues(defaults);
+    setRecipe(r);
+    setDraft(createDraft(r, contextQuery.data));
+    setStep(1);
   };
+
+  if (opened && initialRecipeId && appliedRecipeId !== initialRecipeId && recipesQuery.data && contextQuery.data) {
+    setAppliedRecipeId(initialRecipeId);
+    const match = recipesQuery.data.find((r) => r.id.toLowerCase() === initialRecipeId.toLowerCase());
+    if (match) selectRecipe(match);
+  }
+
+  const reset = () => {
+    setStep(0);
+    setRecipe(null);
+    setDraft(null);
+    setSearch('');
+  };
+
+  const createMutation = useMutation({
+    mutationFn: () => createActionFromRecipe(recipe!.id, buildCreateRequest(recipe!, draft!)),
+    onSuccess: (result) => {
+      notifications.show({ title: 'Recipe Created', message: result.message, color: 'ptbSuccess' });
+      for (const warning of result.warnings) notifications.show({ title: 'Warning', message: warning, color: 'ptbWarning' });
+      reset();
+      onCreated(result.action);
+    },
+  });
+
+  const validationError = useMemo(
+    () => (recipe && draft ? validateDraft(recipe, draft, { context: contextQuery.data, rewards: rewardsQuery.data }) : null),
+    [recipe, draft, contextQuery.data, rewardsQuery.data],
+  );
 
   const groupedRecipes = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const list = (recipesQuery.data ?? []).filter(
-      (r) =>
-        !term ||
-        r.title.toLowerCase().includes(term) ||
-        r.category.toLowerCase().includes(term) ||
-        r.description.toLowerCase().includes(term),
-    );
     const map = new Map<string, ActionRecipeDto[]>();
-    for (const r of list) {
+    for (const r of recipesQuery.data ?? []) {
+      if (term && !`${r.title} ${r.category} ${r.description}`.toLowerCase().includes(term)) continue;
       const cat = r.category || 'General';
-      const arr = map.get(cat) ?? [];
-      arr.push(r);
-      map.set(cat, arr);
+      map.set(cat, [...(map.get(cat) ?? []), r]);
     }
     return Array.from(map.entries());
   }, [recipesQuery.data, search]);
 
-  const missingRequired = useMemo(() => {
-    if (!selectedRecipe) return true;
-    if (selectedRecipe.requiresCommand && !commandName.trim()) return true;
-    return selectedRecipe.parameters.some((p) => p.required && !(paramValues[p.key] ?? '').trim());
-  }, [selectedRecipe, commandName, paramValues]);
+  const pending = createMutation.isPending;
+  const close = () => {
+    if (pending) return;
+    reset();
+    setAppliedRecipeId(null);
+    createMutation.reset();
+    onClose();
+  };
+  const loadError = recipesQuery.isError ? recipesQuery : contextQuery.isError ? contextQuery : null;
 
   return (
     <Modal
-      closeOnClickOutside={!createMutation.isPending}
-      closeOnEscape={!createMutation.isPending}
-      withCloseButton={!createMutation.isPending}
       opened={opened}
-      onClose={() => {
-        setSelectedRecipe(null);
-        onClose();
-      }}
+      onClose={close}
+      closeOnClickOutside={!pending}
+      closeOnEscape={!pending}
+      withCloseButton={!pending}
+      centered
+      size="xl"
       title={
         <Group gap="xs">
           <Sparkles size={18} color="var(--ptb-primary)" />
-          <Text fw={600}>
-            {selectedRecipe ? `Recipe: ${selectedRecipe.title}` : 'Action Recipe Wizard'}
-          </Text>
+          <Text fw={600}>{recipe ? `Recipe: ${recipe.title}` : 'Action Recipe Wizard'}</Text>
         </Group>
       }
-      centered
-      size="xl"
     >
-      {!selectedRecipe ? (
-        <Stack gap="sm">
-          <Text size="xs" c="dimmed">
-            Choose a guided recipe to automatically scaffold actions, commands, timers, or raffles.
-          </Text>
-          <TextInput
-            size="xs"
-            placeholder="Search recipes by name, category, or description..."
-            leftSection={<Search size={14} />}
-            value={search}
-            onChange={(e) => setSearch(e.currentTarget.value)}
-          />
+      <Stack gap="sm">
+        <Progress value={((step + 1) / 3) * 100} size="xs" />
+        <Text fw={600} size="sm">{STEP_TITLES[step]}</Text>
 
-          {recipesQuery.isLoading ? (
-            <Skeleton height={240} />
-          ) : recipesQuery.isError ? (
-            <QueryErrorAlert title="Failed to load recipes" error={recipesQuery.error} onRetry={() => void recipesQuery.refetch()} />
-          ) : (
+        {loadError ? (
+          <QueryErrorAlert title="Failed to load recipe data" error={loadError.error} onRetry={() => void loadError.refetch()} />
+        ) : recipesQuery.isLoading || contextQuery.isLoading ? (
+          <Skeleton height={240} />
+        ) : step === 0 || !recipe || !draft || !contextQuery.data ? (
+          <Stack gap="sm">
+            <Text size="xs" c="dimmed">Choose a guided recipe to automatically scaffold actions, commands, timers, or raffles.</Text>
+            <TextInput
+              size="xs"
+              placeholder="Search recipes by name, category, or description..."
+              leftSection={<Search size={14} />}
+              value={search}
+              onChange={(e) => setSearch(e.currentTarget.value)}
+            />
             <ScrollArea.Autosize mah={460}>
               <Stack gap="md">
                 {groupedRecipes.map(([category, items]) => (
                   <Stack key={category} gap="xs">
                     <Group gap="xs">
-                      <Text fw={700} size="xs" tt="uppercase" c="var(--ptb-primary)">
-                        {category}
-                      </Text>
+                      <Text fw={700} size="xs" tt="uppercase" c="var(--ptb-primary)">{category}</Text>
                       <Badge size="xs" variant="light">{items.length}</Badge>
                     </Group>
                     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
@@ -187,117 +174,61 @@ export function ActionRecipeWizardModal({
                 ))}
               </Stack>
             </ScrollArea.Autosize>
-          )}
-        </Stack>
-      ) : (
-        <Stack gap="sm">
-          <Group justify="space-between">
-            <Button
-              size="xs"
-              variant="subtle"
-              leftSection={<ArrowLeft size={14} />}
-              onClick={() => setSelectedRecipe(null)}
-            >
-              Back to all recipes
-            </Button>
-            <Badge color="ptbInfo" variant="light">{selectedRecipe.category}</Badge>
-          </Group>
-
-          <Text size="xs" c="dimmed">{selectedRecipe.description}</Text>
-          <Divider />
-
-          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-            <TextInput
-              label="Action Name"
-              required
-              value={actionName}
-              onChange={(e) => setActionName(e.currentTarget.value)}
-            />
-            <TextInput
-              label="Group"
-              placeholder="e.g. Chat Commands"
-              value={groupName}
-              onChange={(e) => setGroupName(e.currentTarget.value)}
-            />
-            <Select
-              label="Queue"
-              data={queueNames.length > 0 ? queueNames : ['default']}
-              value={queueName}
-              onChange={(v) => v && setQueueName(v)}
-            />
-            {selectedRecipe.requiresCommand && (
-              <TextInput
-                label="Chat Command Trigger"
-                description="Without the ! prefix"
-                required
-                placeholder="e.g. discord"
-                value={commandName}
-                onChange={(e) => setCommandName(e.currentTarget.value)}
-              />
+          </Stack>
+        ) : (
+          <Stack gap="sm">
+            <Group justify="space-between">
+              <Text size="xs" c="dimmed" style={{ flex: 1 }}>{recipe.description}</Text>
+              <Badge color="ptbInfo" variant="light">{recipe.category}</Badge>
+            </Group>
+            <Divider />
+            <fieldset disabled={pending} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+              {step === 1 ? (
+                <RecipeConfigureStep
+                  recipe={recipe}
+                  draft={draft}
+                  context={contextQuery.data}
+                  bootstrap={bootstrap}
+                  onChange={(patch) => setDraft((prev) => (prev ? { ...prev, ...patch } : prev))}
+                />
+              ) : (
+                <RecipeReviewStep recipe={recipe} draft={draft} context={contextQuery.data} busy={pending} />
+              )}
+            </fieldset>
+            {(validationError || createMutation.isError) && (
+              <Alert color={createMutation.isError ? 'ptbError' : 'ptbWarning'} variant="light">
+                {createMutation.isError
+                  ? createMutation.error instanceof Error ? createMutation.error.message : 'Error creating action from recipe'
+                  : validationError}
+              </Alert>
             )}
-          </SimpleGrid>
-
-          {selectedRecipe.parameters.length > 0 && (
-            <>
-              <Divider label="Recipe Parameters" labelPosition="left" />
-              <Stack gap="xs">
-                {selectedRecipe.parameters.map((p) => {
-                  const isSoundParam =
-                    p.key.toLowerCase() === 'soundfile' ||
-                    p.key.toLowerCase() === 'audiofile' ||
-                    (p.key.toLowerCase() === 'file' && selectedRecipe.id.toLowerCase().includes('sound'));
-                  if (isSoundParam) {
-                    return (
-                      <MediaUrlPicker
-                        key={p.key}
-                        label={p.label}
-                        helperText={p.helperText || undefined}
-                        required={p.required}
-                        kind="audio"
-                        showPreview={false}
-                        value={paramValues[p.key] ?? ''}
-                        onChange={(v) => setParamValues((prev) => ({ ...prev, [p.key]: v }))}
-                      />
-                    );
-                  }
-                  return p.type === 'Multiline' ? (
-                    <Textarea
-                      key={p.key}
-                      label={p.label}
-                      description={p.helperText || undefined}
-                      required={p.required}
-                      minRows={3}
-                      autosize
-                      value={paramValues[p.key] ?? ''}
-                      onChange={(e) => setParamValues((prev) => ({ ...prev, [p.key]: e.currentTarget.value }))}
-                    />
-                  ) : (
-                    <TextInput
-                      key={p.key}
-                      label={p.label}
-                      description={p.helperText || undefined}
-                      required={p.required}
-                      value={paramValues[p.key] ?? ''}
-                      onChange={(e) => setParamValues((prev) => ({ ...prev, [p.key]: e.currentTarget.value }))}
-                    />
-                  );
-                })}
-              </Stack>
-            </>
-          )}
-
-          <Group justify="flex-end" pt="xs">
-            <Button variant="default" onClick={() => setSelectedRecipe(null)}>Back</Button>
-            <Button
-              loading={createMutation.isPending}
-              disabled={missingRequired}
-              onClick={() => createMutation.mutate()}
-            >
-              Create from Recipe
-            </Button>
-          </Group>
-        </Stack>
-      )}
+            <Group justify="space-between" pt="xs">
+              <Button
+                variant="subtle"
+                leftSection={<ArrowLeft size={14} />}
+                disabled={pending}
+                onClick={() => {
+                  createMutation.reset();
+                  if (step === 1) reset();
+                  else setStep(1);
+                }}
+              >
+                {step === 1 ? 'Back to all recipes' : 'Back'}
+              </Button>
+              <Group gap="xs">
+                <Button variant="default" disabled={pending} onClick={close}>Cancel</Button>
+                {step === 1 ? (
+                  <Button disabled={Boolean(validationError)} onClick={() => setStep(2)}>Next</Button>
+                ) : (
+                  <Button loading={pending} disabled={Boolean(validationError)} onClick={() => createMutation.mutate()}>
+                    Create action
+                  </Button>
+                )}
+              </Group>
+            </Group>
+          </Stack>
+        )}
+      </Stack>
     </Modal>
   );
 }

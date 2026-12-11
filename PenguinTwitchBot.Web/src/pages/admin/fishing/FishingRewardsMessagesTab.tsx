@@ -493,14 +493,20 @@ export function FishingRewardsMessagesTab({
               {
                 title: 'Fishing Multi-Cast / Event Cast',
                 desc: 'Trigger bonus casts or multi-casts from Channel Points, Bits, or Subs.',
+                recipeId: 'fishing-cast',
+                label: 'Launch Multi-Cast Wizard',
               },
               {
                 title: 'Quick Blitz Tournament',
                 desc: 'Let viewers or mods launch a timed Fishing Blitz with automatic Frenzy.',
+                recipeId: 'fishing-quick-tournament',
+                label: 'Launch Blitz Wizard',
               },
               {
                 title: 'Fishing Frenzy / Hotspot',
                 desc: 'Trigger a stream-wide rarity multiplier or category hotspot automatically.',
+                recipeId: 'fishing-frenzy',
+                label: 'Launch Frenzy Wizard',
               },
             ].map((card) => (
               <Paper key={card.title} withBorder p="sm" radius="sm">
@@ -511,12 +517,12 @@ export function FishingRewardsMessagesTab({
                   </div>
                   <Button
                     component={Link}
-                    to="/actions/manage"
+                    to={`/actions/manage?recipe=${card.recipeId}`}
                     size="compact-xs"
                     variant="light"
                     leftSection={<Wand2 size={12} />}
                   >
-                    Configure in Actions
+                    {card.label}
                   </Button>
                 </Stack>
               </Paper>
