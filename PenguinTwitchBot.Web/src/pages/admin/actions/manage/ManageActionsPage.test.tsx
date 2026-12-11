@@ -7,6 +7,7 @@ import { ActionApiInfoModal } from './ActionApiInfoModal';
 import { AvailableVariablesModal } from './AvailableVariablesModal';
 import { LogicIfElseEditorModal } from './LogicIfElseEditorModal';
 import { ManageActionsPage } from './ManageActionsPage';
+import { SubActionEditorModal } from './SubActionEditorModal';
 import { ValidationResultsModal } from './ValidationResultsModal';
 
 function renderWithProviders(ui: React.ReactElement, initialEntries: string[] = ['/actions/manage']) {
@@ -175,5 +176,28 @@ describe('ManageActionsPage (CP-3.2 / 3.3 / 3.4)', () => {
 
     fireEvent.click(screen.getByLabelText('Remove sub-action'));
     expect(onChange).toHaveBeenCalled();
+  });
+
+  it('SubActionEditorModal shows an error and blocks saving when the field schema fails to load', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('subaction-schema')) {
+        return Promise.resolve(new Response(JSON.stringify({ title: 'Boom', detail: 'Schema unavailable' }), { status: 500 }));
+      }
+      return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }));
+    });
+
+    renderWithProviders(
+      <SubActionEditorModal
+        opened
+        initial={{ id: null, index: 0, subActionType: 'SendMessage', text: 'hi', enabled: true }}
+        onClose={() => {}}
+        onSave={() => {}}
+      />
+    );
+
+    expect(await screen.findByText('Could not load sub-action fields')).toBeInTheDocument();
+    expect(screen.getByText('Schema unavailable')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Update SubAction' })).toBeDisabled();
   });
 });

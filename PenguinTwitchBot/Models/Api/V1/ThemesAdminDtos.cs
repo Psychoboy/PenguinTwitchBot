@@ -28,5 +28,3 @@ public sealed record ThemePreviewDto(ThemeSummaryDto Theme, bool DarkLowContrast
 public sealed record ParseThemesRequest(string? Json);
 
 public sealed record ImportThemesRequest(IReadOnlyList<SaveThemeRequest>? Themes);
-
-public sealed record ExportThemesRequest(IReadOnlyList<SaveThemeRequest>? Themes);

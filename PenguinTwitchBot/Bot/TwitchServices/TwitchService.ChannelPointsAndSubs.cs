@@ -108,7 +108,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             return [];
         }
 
-        public async Task UpdateChannelPointReward(string rewardId, UpdateCustomRewardRequest request)
+        public async Task<bool> UpdateChannelPointReward(string rewardId, UpdateCustomRewardRequest request)
         {
             try
             {
@@ -116,7 +116,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
                 if (string.IsNullOrWhiteSpace(broadcasterId))
                 {
                     _logger.LogError("Error getting broadcaster id.");
-                    return;
+                    return false;
                 }
 
                 await _channelPointsClient.UpdateCustomRewardAsync(
@@ -125,14 +125,16 @@ namespace PenguinTwitchBot.Bot.TwitchServices
                     broadcasterId,
                     rewardId,
                     request);
+                return true;
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error updating channel point rewards.");
+                return false;
             }
         }
 
-        public async Task DeleteChannelPointReward(string rewardId)
+        public async Task<bool> DeleteChannelPointReward(string rewardId)
         {
             try
             {
@@ -140,7 +142,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
                 if (string.IsNullOrWhiteSpace(broadcasterId))
                 {
                     _logger.LogError("Error getting broadcaster id.");
-                    return;
+                    return false;
                 }
 
                 await _channelPointsClient.DeleteCustomRewardAsync(
@@ -148,10 +150,12 @@ namespace PenguinTwitchBot.Bot.TwitchServices
                     _accessToken,
                     broadcasterId,
                     rewardId);
+                return true;
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error deleting channel point rewards.");
+                return false;
             }
         }
 

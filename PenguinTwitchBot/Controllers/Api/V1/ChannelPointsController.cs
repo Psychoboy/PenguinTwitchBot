@@ -82,6 +82,7 @@ public sealed partial class ChannelPointsController(
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
     public async Task<IActionResult> Update(string id, [FromBody] SaveChannelPointRewardRequest? request)
     {
         var error = Validate(request);
@@ -96,7 +97,7 @@ public sealed partial class ChannelPointsController(
             return ownershipProblem;
         }
 
-        await channelPoints.UpdateChannelPointReward(id, new UpdateCustomRewardRequest
+        var updated = await channelPoints.UpdateChannelPointReward(id, new UpdateCustomRewardRequest
         {
             Title = request!.Title.Trim(),
             Cost = request.Cost,
@@ -113,6 +114,14 @@ public sealed partial class ChannelPointsController(
             GlobalCooldownSeconds = request.IsGlobalCooldownEnabled ? request.GlobalCooldownSeconds : null,
             BackgroundColor = NormalizeColor(request.BackgroundColor),
         });
+        if (!updated)
+        {
+            return Problem(
+                title: "Twitch rejected the change",
+                detail: "Twitch did not accept the reward update. Check that the title is unique and the bot account is authorized for channel points.",
+                statusCode: StatusCodes.Status502BadGateway);
+        }
+
         return NoContent();
     }
 
@@ -120,6 +129,7 @@ public sealed partial class ChannelPointsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
     public async Task<IActionResult> Delete(string id)
     {
         var ownershipProblem = await CheckOwnershipAsync(id);
@@ -128,7 +138,14 @@ public sealed partial class ChannelPointsController(
             return ownershipProblem;
         }
 
-        await channelPoints.DeleteChannelPointReward(id);
+        if (!await channelPoints.DeleteChannelPointReward(id))
+        {
+            return Problem(
+                title: "Twitch rejected the delete",
+                detail: "Twitch did not delete the reward. Check that the bot account is authorized for channel points.",
+                statusCode: StatusCodes.Status502BadGateway);
+        }
+
         return NoContent();
     }
 

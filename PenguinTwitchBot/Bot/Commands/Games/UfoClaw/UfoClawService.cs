@@ -15,6 +15,7 @@ public interface IUfoClawService
     Task<object> GetOverlayAsync();
     Task<bool> AcknowledgeAnimationAsync(Guid grabId);
     Task SaveSettingsAsync(UfoClawSettings settings);
+    Task UpdateSettingsAsync(Action<UfoClawSettings> update);
     Task ControlAsync(string operation, string mode = "prizes", string prizeSetId = "", CommandEventArgs? caller = null);
 }
 
@@ -151,6 +152,15 @@ public sealed class UfoClawService(
         UfoClawStore.ValidateSettings(settings);
         return MutateAsync(document => document.Settings = UfoClawStore.Copy(settings));
     }
+
+    public Task UpdateSettingsAsync(Action<UfoClawSettings> update) =>
+        MutateAsync(document =>
+        {
+            var next = UfoClawStore.Copy(document.Settings);
+            update(next);
+            UfoClawStore.ValidateSettings(next);
+            document.Settings = next;
+        });
 
     public async Task ControlAsync(string operation, string mode = "prizes", string prizeSetId = "", CommandEventArgs? caller = null)
     {

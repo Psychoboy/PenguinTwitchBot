@@ -459,6 +459,19 @@ public class ChatNotificationTriggerTests
     }
 
     [Fact]
+    public void Combined_RangeFiltersOnlyApplyToTheirOwnNoticeType()
+    {
+        var cfg = Config("raid", "watch_streak");
+        cfg.MinRaidViewers = 50;
+        cfg.MinWatchStreak = 5;
+
+        Assert.True(cfg.Matches(Vars(("NoticeType", "watch_streak"), ("WatchStreak.StreakCount", "6"))));
+        Assert.True(cfg.Matches(Vars(("NoticeType", "raid"), ("Raid.ViewerCount", "60"))));
+        Assert.False(cfg.Matches(Vars(("NoticeType", "raid"), ("Raid.ViewerCount", "10"))));
+        Assert.False(cfg.Matches(Vars(("NoticeType", "watch_streak"), ("WatchStreak.StreakCount", "2"))));
+    }
+
+    [Fact]
     public void SubTiers_SwitchCaseInsensitive_Passes()
     {
         // Verify the switch is normalized to lowercase so "SUB" doesn't produce a null key
