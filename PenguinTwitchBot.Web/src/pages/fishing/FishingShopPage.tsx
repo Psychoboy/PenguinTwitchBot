@@ -6,7 +6,6 @@ import {
   Card,
   Container,
   Group,
-  Modal,
   NumberInput,
   Paper,
   Progress,
@@ -50,6 +49,7 @@ import { useAppBootstrap } from '../../hooks/useAppBootstrap';
 import { FishingNavBar } from './FishingNavBar';
 import { ItemPreviewModal } from './ItemPreviewModal';
 import { formatLocalDate, getTierColor } from './fishingHelpers';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 
 const SLOT_OPTIONS = [
   { value: '', label: 'All Slots' },
@@ -774,52 +774,33 @@ export function FishingShopPage() {
 
       <ItemPreviewModal shopItemId={previewItemId} onClose={() => setPreviewItemId(null)} />
 
-      <Modal opened={Boolean(confirmBuy)} onClose={() => setConfirmBuy(null)} title="Confirm Purchase" centered>
-        {confirmBuy && (
-          <Stack gap="md">
-            <Text size="sm">
-              Buy {confirmBuy.quantity} {confirmBuy.item.name} {confirmBuy.quantity === 1 ? 'item' : 'items'} for{' '}
-              <strong>{(confirmBuy.item.cost * confirmBuy.quantity).toLocaleString()} gold</strong>?
-            </Text>
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setConfirmBuy(null)}>Cancel</Button>
-              <Button
-                loading={purchaseMutation.isPending}
-                onClick={() =>
-                  purchaseMutation.mutate({
-                    id: confirmBuy.item.id,
-                    quantity: confirmBuy.quantity,
-                    equip: false,
-                  })
-                }
-              >
-                Buy
-              </Button>
-            </Group>
-          </Stack>
-        )}
-      </Modal>
+      <ConfirmDialog
+        opened={Boolean(confirmBuy)}
+        title="Confirm Purchase"
+        message={<>Buy {confirmBuy?.quantity} {confirmBuy?.item.name} {confirmBuy?.quantity === 1 ? 'item' : 'items'} for <strong>{((confirmBuy?.item.cost ?? 0) * (confirmBuy?.quantity ?? 0)).toLocaleString()} gold</strong>?</>}
+        confirmLabel="Buy"
+        confirmColor="ptbPrimary"
+        pending={purchaseMutation.isPending}
+        onConfirm={() =>
+          confirmBuy &&
+          purchaseMutation.mutate({
+            id: confirmBuy.item.id,
+            quantity: confirmBuy.quantity,
+            equip: false,
+          })
+        }
+        onClose={() => setConfirmBuy(null)}
+      />
 
-      <Modal opened={Boolean(confirmSell)} onClose={() => setConfirmSell(null)} title="Confirm Sale" centered>
-        {confirmSell && (
-          <Stack gap="md">
-            <Text size="sm">
-              Are you sure you want to sell <strong>{confirmSell.name}</strong> for{' '}
-              <strong>{confirmSell.sellPrice.toLocaleString()} gold</strong>? This action cannot be undone.
-            </Text>
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setConfirmSell(null)}>Cancel</Button>
-              <Button
-                color="ptbError"
-                loading={sellMutation.isPending}
-                onClick={() => sellMutation.mutate(confirmSell.id)}
-              >
-                Sell
-              </Button>
-            </Group>
-          </Stack>
-        )}
-      </Modal>
+      <ConfirmDialog
+        opened={Boolean(confirmSell)}
+        title="Confirm Sale"
+        message={<>Are you sure you want to sell <strong>{confirmSell?.name}</strong> for <strong>{confirmSell?.sellPrice.toLocaleString()} gold</strong>? This action cannot be undone.</>}
+        confirmLabel="Sell"
+        pending={sellMutation.isPending}
+        onConfirm={() => confirmSell && sellMutation.mutate(confirmSell.id)}
+        onClose={() => setConfirmSell(null)}
+      />
     </Container>
   );
 }

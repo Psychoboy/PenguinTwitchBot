@@ -93,7 +93,7 @@ export function CreditsProfileEditor({
 
   return (
     <>
-      <Tabs defaultValue="sections" variant="pills">
+      <Tabs defaultValue="sections">
         <Tabs.List mb="sm">
           <Tabs.Tab value="sections">Sections ({config.sections.length})</Tabs.Tab>
           <Tabs.Tab value="header-footer">Header &amp; Footer</Tabs.Tab>

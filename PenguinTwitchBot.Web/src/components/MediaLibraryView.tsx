@@ -8,7 +8,6 @@ import {
   FileButton,
   Group,
   Image,
-  Modal,
   ScrollArea,
   SimpleGrid,
   Skeleton,
@@ -43,6 +42,8 @@ import {
   uploadMediaFile,
   type MediaFileDto,
 } from '../api/liveToolsApi';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { formatBytes } from '../utils/format';
 
 export type MediaTypeFilter = 'all' | 'images' | 'videos' | 'audio';
 export type MediaLibraryScope = 'all' | 'image' | 'video' | 'audio' | 'image-video';
@@ -52,12 +53,6 @@ export const MEDIA_ACCEPT_IMAGE = '.png,.jpg,.jpeg,.gif,.webp';
 export const MEDIA_ACCEPT_VIDEO = '.webm,.mp4,.ogg,.ogv';
 export const MEDIA_ACCEPT_IMAGE_VIDEO = '.png,.jpg,.jpeg,.gif,.webp,.webm,.mp4,.ogg,.ogv';
 export const MEDIA_ACCEPT_AUDIO = '.mp3,.wav,.ogg,.aac,.opus,.webm,.m4a';
-
-export function formatMediaBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function formatLocalDate(iso: string, includeTime: boolean): string {
   const date = new Date(iso);
@@ -401,7 +396,7 @@ export function MediaLibraryView({
                     </Text>
                   </Tooltip>
                   <Text size="xs" c="dimmed">
-                    {formatMediaBytes(file.sizeBytes)} &bull; {formatLocalDate(file.lastModifiedUtc, !compact)}
+                    {formatBytes(file.sizeBytes)} &bull; {formatLocalDate(file.lastModifiedUtc, !compact)}
                   </Text>
                   {!compact && (
                     <Text size="xs" style={{ wordBreak: 'break-all', color: 'var(--ptb-primary)' }}>
@@ -545,7 +540,7 @@ export function MediaLibraryView({
                     </Table.Td>
                   )}
                   <Table.Td>
-                    <Text size="xs">{formatMediaBytes(file.sizeBytes)}</Text>
+                    <Text size="xs">{formatBytes(file.sizeBytes)}</Text>
                   </Table.Td>
                   <Table.Td>
                     <Text size="xs" c="dimmed">
@@ -705,33 +700,15 @@ export function MediaLibraryView({
         content
       )}
 
-      <Modal
+      <ConfirmDialog
         opened={Boolean(confirmDelete)}
-        onClose={() => setConfirmDelete(null)}
         title="Delete Media File"
-        centered
-        size="sm"
-      >
-        {confirmDelete && (
-          <Stack gap="md">
-            <Text size="sm">
-              Are you sure you want to permanently delete <strong>{confirmDelete.fileName}</strong>?
-            </Text>
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setConfirmDelete(null)}>
-                Cancel
-              </Button>
-              <Button
-                color="ptbError"
-                loading={deleteMutation.isPending}
-                onClick={() => deleteMutation.mutate(confirmDelete)}
-              >
-                Delete
-              </Button>
-            </Group>
-          </Stack>
-        )}
-      </Modal>
+        message={<>Are you sure you want to permanently delete <strong>{confirmDelete?.fileName}</strong>?</>}
+        confirmLabel="Delete"
+        pending={deleteMutation.isPending}
+        onConfirm={() => confirmDelete && deleteMutation.mutate(confirmDelete)}
+        onClose={() => setConfirmDelete(null)}
+      />
     </Stack>
   );
 }

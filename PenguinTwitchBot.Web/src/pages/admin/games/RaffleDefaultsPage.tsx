@@ -29,6 +29,7 @@ import { createActionFromRecipe } from '../../../api/actionsAdminApi';
 import { fetchQueuesAdmin } from '../../../api/commandsAdminApi';
 import { fetchRaffleDefaults, saveRaffleDefault } from '../../../api/gamesAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 interface RaffleWizardDraft {
   raffleName: string;
@@ -252,16 +253,7 @@ export function RaffleDefaultsPage() {
           {query.isLoading ? (
             <Skeleton height={220} />
           ) : query.isError ? (
-            <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-              <Group justify="space-between">
-                <Text size="sm">
-                  {query.error instanceof Error ? query.error.message : 'Could not load raffle defaults.'}
-                </Text>
-                <Button size="xs" variant="light" color="ptbError" onClick={() => void query.refetch()}>
-                  Retry
-                </Button>
-              </Group>
-            </Alert>
+            <QueryErrorAlert title="Could not load raffle defaults" error={query.error} onRetry={() => void query.refetch()} />
           ) : !data || data.entries.length === 0 ? (
             <Alert color="ptbInfo" variant="outline">
               No saved Raffle Start actions were found. Click &quot;Create Timed Raffle&quot; to scaffold one automatically.
@@ -353,6 +345,9 @@ export function RaffleDefaultsPage() {
         </Stack>
 
         <Modal
+          closeOnClickOutside={!createRaffleMutation.isPending}
+          closeOnEscape={!createRaffleMutation.isPending}
+          withCloseButton={!createRaffleMutation.isPending}
           opened={wizardOpen}
           onClose={() => setWizardOpen(false)}
           size="xl"
@@ -615,7 +610,7 @@ export function RaffleDefaultsPage() {
             </SimpleGrid>
 
             <Group justify="flex-end" gap="xs" mt="xs">
-              <Button variant="default" onClick={() => setWizardOpen(false)}>
+              <Button disabled={createRaffleMutation.isPending} variant="default" onClick={() => setWizardOpen(false)}>
                 Cancel
               </Button>
               <Button

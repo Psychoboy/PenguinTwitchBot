@@ -6,7 +6,6 @@ import {
   Card,
   Container,
   Group,
-  Modal,
   NumberInput,
   Paper,
   Select,
@@ -37,6 +36,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { MarkdownEditor } from '../../../components/MarkdownEditor';
 import { MediaUrlPicker } from '../../../components/MediaUrlPicker';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 
 const PASSIVE_VARIABLES = [
   { token: '{PointType}', desc: "Name of the giveaway's point type" },
@@ -461,23 +461,18 @@ function GiveawaySettingsContent() {
         </Card>
       </Stack>
 
-      <Modal opened={confirmResetOpen} onClose={() => setConfirmResetOpen(false)} title="Backup & Reset Giveaway" centered>
-        <Stack gap="md">
-          <Text size="sm">
-            This will create a database backup, reset the current giveaway, clear all giveaway ticket entries, and delete all viewer balances for{' '}
-            <strong>
+      <ConfirmDialog
+        opened={confirmResetOpen}
+        title="Backup & Reset Giveaway"
+        message={<>This will create a database backup, reset the current giveaway, clear all giveaway ticket entries, and delete all viewer balances for <strong>
               {s.availablePointTypes.find((pt) => pt.id === selectedPointTypeId)?.name ?? 'the selected giveaway currency'}
             </strong>
-            , including balances shared with other games.
-          </Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmResetOpen(false)}>Cancel</Button>
-            <Button color="ptbError" loading={resetMutation.isPending} onClick={() => resetMutation.mutate()}>
-              Backup & Reset
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+            , including balances shared with other games.</>}
+        confirmLabel="Backup & Reset"
+        pending={resetMutation.isPending}
+        onConfirm={() => resetMutation.mutate()}
+        onClose={() => setConfirmResetOpen(false)}
+      />
     </Container>
   );
 }

@@ -6,6 +6,7 @@ interface EditorModalProps {
   title: ReactNode;
   pending: boolean;
   submitLabel: string;
+  submitLeftSection?: ReactNode;
   validationError?: string | null;
   size?: ModalProps['size'];
   onClose: () => void;
@@ -18,6 +19,7 @@ export function EditorModal({
   title,
   pending,
   submitLabel,
+  submitLeftSection,
   validationError,
   size = 'lg',
   onClose,
@@ -48,7 +50,7 @@ export function EditorModal({
               Cancel
             </Button>
             <Tooltip label={validationError ?? ''} disabled={!validationError}>
-              <Button loading={pending} disabled={Boolean(validationError)} onClick={onSubmit}>
+              <Button leftSection={submitLeftSection} loading={pending} disabled={Boolean(validationError)} onClick={onSubmit}>
                 {submitLabel}
               </Button>
             </Tooltip>

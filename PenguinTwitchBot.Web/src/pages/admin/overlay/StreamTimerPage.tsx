@@ -6,7 +6,6 @@ import {
   Container,
   Divider,
   Group,
-  Modal,
   Select,
   Skeleton,
   Stack,
@@ -42,6 +41,8 @@ import {
 } from '../../../api/liveToolsApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { EditorModal } from '../../../components/EditorModal';
 
 const QUICK_AMOUNTS = [
   { label: '10s', seconds: 10 },
@@ -374,7 +375,16 @@ function StreamTimerContent() {
         </Card>
       </Stack>
 
-      <Modal opened={newTimerOpen} onClose={() => setNewTimerOpen(false)} title="Create New Timer" centered>
+      <EditorModal
+        opened={newTimerOpen}
+        title="Create New Timer"
+        size="md"
+        pending={createMutation.isPending}
+        submitLabel="Create"
+        validationError={!newTimerName.trim() ? 'A timer name is required.' : null}
+        onClose={() => setNewTimerOpen(false)}
+        onSubmit={() => createMutation.mutate(newTimerName.trim())}
+      >
         <Stack gap="md">
           <TextInput
             label="Timer Name"
@@ -387,33 +397,18 @@ function StreamTimerContent() {
               }
             }}
           />
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setNewTimerOpen(false)}>Cancel</Button>
-            <Button
-              color="ptbSuccess"
-              loading={createMutation.isPending}
-              disabled={!newTimerName.trim()}
-              onClick={() => createMutation.mutate(newTimerName.trim())}
-            >
-              Create
-            </Button>
-          </Group>
         </Stack>
-      </Modal>
+      </EditorModal>
 
-      <Modal opened={confirmDeleteOpen} onClose={() => setConfirmDeleteOpen(false)} title="Delete Timer" centered>
-        <Stack gap="md">
-          <Text size="sm">
-            Are you sure you want to delete <strong>{activeTimerName}</strong>? Any overlays using this timer will no longer update.
-          </Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmDeleteOpen(false)}>Cancel</Button>
-            <Button color="ptbError" loading={deleteMutation.isPending} onClick={() => deleteMutation.mutate(activeTimerName)}>
-              Delete
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+      <ConfirmDialog
+        opened={confirmDeleteOpen}
+        title="Delete Timer"
+        message={<>Are you sure you want to delete <strong>{activeTimerName}</strong>? Any overlays using this timer will no longer update.</>}
+        confirmLabel="Delete"
+        pending={deleteMutation.isPending}
+        onConfirm={() => deleteMutation.mutate(activeTimerName)}
+        onClose={() => setConfirmDeleteOpen(false)}
+      />
     </Container>
   );
 }

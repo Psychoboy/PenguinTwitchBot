@@ -6,7 +6,6 @@ import {
   Card,
   Container,
   Group,
-  Modal,
   Skeleton,
   Stack,
   Table,
@@ -28,6 +27,8 @@ import {
 } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { EditorModal } from '../../../components/EditorModal';
 
 export function GlobalVariablesPage() {
   return (
@@ -164,28 +165,31 @@ function GlobalVariablesContent() {
         </Card>
       </Stack>
 
-      <Modal opened={modalOpen} onClose={() => setModalOpen(false)} title={editingId ? 'Edit Global Variable' : 'Add Global Variable'} centered size="md">
+      <EditorModal
+        opened={modalOpen}
+        title={editingId ? 'Edit Global Variable' : 'Add Global Variable'}
+        size="md"
+        pending={saveMutation.isPending}
+        submitLabel={editingId ? 'Save Changes' : 'Add Variable'}
+        validationError={!name.trim() ? 'A variable name is required.' : null}
+        onClose={() => setModalOpen(false)}
+        onSubmit={() => saveMutation.mutate()}
+      >
         <Stack gap="sm">
           <TextInput label="Name" required disabled={Boolean(editingId)} maxLength={255} value={name} onChange={(e) => setName(e.currentTarget.value)} />
           <Textarea label="Value" minRows={4} autosize value={value} onChange={(e) => setValue(e.currentTarget.value)} />
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button loading={saveMutation.isPending} disabled={!name.trim()} onClick={() => saveMutation.mutate()}>
-              {editingId ? 'Save Changes' : 'Add Variable'}
-            </Button>
-          </Group>
         </Stack>
-      </Modal>
+      </EditorModal>
 
-      <Modal opened={Boolean(confirmDelete)} onClose={() => setConfirmDelete(null)} title="Delete Global Variable" centered>
-        <Stack gap="md">
-          <Text size="sm">Delete global variable <strong>{confirmDelete?.name}</strong>?</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmDelete(null)}>Cancel</Button>
-            <Button color="ptbError" loading={deleteMutation.isPending} onClick={() => confirmDelete && deleteMutation.mutate(confirmDelete.id)}>Delete</Button>
-          </Group>
-        </Stack>
-      </Modal>
+      <ConfirmDialog
+        opened={Boolean(confirmDelete)}
+        title="Delete Global Variable"
+        message={<>Delete global variable <strong>{confirmDelete?.name}</strong>?</>}
+        confirmLabel="Delete"
+        pending={deleteMutation.isPending}
+        onConfirm={() => confirmDelete && deleteMutation.mutate(confirmDelete.id)}
+        onClose={() => setConfirmDelete(null)}
+      />
     </Container>
   );
 }

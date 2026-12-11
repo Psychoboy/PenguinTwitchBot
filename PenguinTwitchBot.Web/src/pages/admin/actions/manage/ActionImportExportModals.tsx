@@ -29,6 +29,7 @@ import {
   type ImportPreviewResponse,
   type ImportResourceDecisionDto,
 } from '../../../../api/actionsAdminApi';
+import { EditorModal } from '../../../../components/EditorModal';
 
 interface ExportModalProps {
   opened: boolean;
@@ -136,7 +137,17 @@ export function ExportActionsModal({
   ];
 
   return (
-    <Modal opened={opened} onClose={handleClose} title="Export Actions" centered size="md">
+    <EditorModal
+      opened={opened}
+      title="Export Actions"
+      size="md"
+      pending={exportMutation.isPending}
+      submitLabel="Export"
+      submitLeftSection={<Download size={14} />}
+      validationError={actionCount === 0 ? 'There are no actions to export for this selection.' : null}
+      onClose={handleClose}
+      onSubmit={() => exportMutation.mutate()}
+    >
       <Stack gap="md">
         <Select
           label="Export Scope"
@@ -167,20 +178,8 @@ export function ExportActionsModal({
         <Alert color="ptbInfo" variant="light" py="xs">
           {actionCount} action(s) will be exported.
         </Alert>
-
-        <Group justify="flex-end">
-          <Button variant="default" onClick={handleClose}>Cancel</Button>
-          <Button
-            leftSection={<Download size={14} />}
-            loading={exportMutation.isPending}
-            disabled={actionCount === 0}
-            onClick={() => exportMutation.mutate()}
-          >
-            Export
-          </Button>
-        </Group>
       </Stack>
-    </Modal>
+    </EditorModal>
   );
 }
 
@@ -326,6 +325,9 @@ export function ImportActionsModal({
 
   return (
     <Modal
+      closeOnClickOutside={!executeMutation.isPending}
+      closeOnEscape={!executeMutation.isPending}
+      withCloseButton={!executeMutation.isPending}
       opened={opened}
       onClose={() => {
         resetAll();

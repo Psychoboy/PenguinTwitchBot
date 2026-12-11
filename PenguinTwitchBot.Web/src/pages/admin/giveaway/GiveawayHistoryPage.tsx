@@ -214,7 +214,10 @@ function GiveawayHistoryContent() {
         </Card>
       </Stack>
 
-      <Modal opened={Boolean(editing)} onClose={() => setEditing(null)} title={`Edit Winner: ${editing?.username ?? ''}`} centered>
+      <Modal
+        closeOnClickOutside={!updateMutation.isPending}
+        closeOnEscape={!updateMutation.isPending}
+        withCloseButton={!updateMutation.isPending} opened={Boolean(editing)} onClose={() => setEditing(null)} title={`Edit Winner: ${editing?.username ?? ''}`} centered>
         <Stack gap="sm">
           <TextInput label="Prize" value={editPrize} onChange={(e) => setEditPrize(e.currentTarget.value)} />
           <TextInput label="Tier" value={editTier} onChange={(e) => setEditTier(e.currentTarget.value)} />
@@ -231,7 +234,7 @@ function GiveawayHistoryContent() {
             onChange={(e) => setEditClaimedBy(e.currentTarget.value)}
           />
           <Group justify="flex-end" pt="xs">
-            <Button variant="default" onClick={() => setEditing(null)}>Cancel</Button>
+            <Button disabled={updateMutation.isPending} variant="default" onClick={() => setEditing(null)}>Cancel</Button>
             <Button loading={updateMutation.isPending} onClick={() => updateMutation.mutate()}>
               Save
             </Button>

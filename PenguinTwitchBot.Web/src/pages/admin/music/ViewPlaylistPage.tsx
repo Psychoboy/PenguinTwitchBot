@@ -7,7 +7,6 @@ import {
   Card,
   Container,
   Group,
-  Modal,
   Skeleton,
   Stack,
   Table,
@@ -25,6 +24,7 @@ import { Link, useParams } from 'react-router-dom';
 import { fetchMusicPlaylist, removePlaylistSong, type SongItemDto } from '../../../api/musicApi';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
 import { useAppBootstrap } from '../../../hooks/useAppBootstrap';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 
 export function ViewPlaylistPage() {
   const { id } = useParams<{ id: string }>();
@@ -205,32 +205,15 @@ export function ViewPlaylistPage() {
         </Card>
       </Stack>
 
-      <Modal
+      <ConfirmDialog
         opened={Boolean(confirmRemoveSong)}
-        onClose={() => setConfirmRemoveSong(null)}
         title="Remove Song"
-        centered
-      >
-        {confirmRemoveSong && (
-          <Stack gap="md">
-            <Text size="sm">
-              Remove <strong>{confirmRemoveSong.title}</strong> from this playlist? Deleting cannot be undone.
-            </Text>
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setConfirmRemoveSong(null)}>
-                Cancel
-              </Button>
-              <Button
-                color="ptbError"
-                loading={removeMutation.isPending}
-                onClick={() => removeMutation.mutate(confirmRemoveSong.songId)}
-              >
-                Remove
-              </Button>
-            </Group>
-          </Stack>
-        )}
-      </Modal>
+        message={<>Remove <strong>{confirmRemoveSong?.title}</strong> from this playlist? Deleting cannot be undone.</>}
+        confirmLabel="Remove"
+        pending={removeMutation.isPending}
+        onConfirm={() => confirmRemoveSong && removeMutation.mutate(confirmRemoveSong.songId)}
+        onClose={() => setConfirmRemoveSong(null)}
+      />
     </Container>
   );
 }

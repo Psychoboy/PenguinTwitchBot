@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Badge,
   Button,
   Group,
@@ -18,13 +17,14 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { AlertCircle, Eye, History, RefreshCw, Search, Users } from 'lucide-react';
+import { Eye, History, RefreshCw, Search, Users } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import {
   fetchStarshipHistory,
   fetchStarshipHistoryDetail,
   type StarshipHistoryDetailDto,
 } from '../../../../api/starshipApi';
+import { QueryErrorAlert } from '../../../../components/QueryErrorAlert';
 
 function statusColor(status: string, returnReason?: string | null): string {
   if (returnReason === 'HullDepleted') return 'ptbWarning';
@@ -100,16 +100,7 @@ export function StarshipHistoryTab() {
 
   if (query.isError) {
     return (
-      <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Failed to load history">
-        <Stack gap="xs">
-          <Text size="sm">
-            {query.error instanceof Error ? query.error.message : 'Unexpected error'}
-          </Text>
-          <Button size="xs" variant="light" onClick={() => void query.refetch()}>
-            Retry
-          </Button>
-        </Stack>
-      </Alert>
+      <QueryErrorAlert title="Failed to load history" error={query.error} onRetry={() => void query.refetch()} />
     );
   }
 

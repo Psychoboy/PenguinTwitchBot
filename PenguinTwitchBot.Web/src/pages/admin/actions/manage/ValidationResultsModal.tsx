@@ -37,6 +37,9 @@ export function ValidationResultsModal({ opened, onClose }: ValidationResultsMod
 
   return (
     <Modal
+      closeOnClickOutside={!mutation.isPending}
+      closeOnEscape={!mutation.isPending}
+      withCloseButton={!mutation.isPending}
       opened={opened}
       onClose={onClose}
       title={

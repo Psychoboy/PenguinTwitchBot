@@ -41,6 +41,14 @@ export function formatDuration(totalSeconds: number): string {
   return parts.join(' ');
 }
 
+export function formatMilliseconds(ms?: number | null): string {
+  if (ms == null || Number.isNaN(ms)) return '-';
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  const seconds = ms / 1000;
+  if (seconds < 60) return `${seconds.toFixed(2)}s`;
+  return `${(seconds / 60).toFixed(2)}m`;
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   const units = ['KB', 'MB', 'GB'];

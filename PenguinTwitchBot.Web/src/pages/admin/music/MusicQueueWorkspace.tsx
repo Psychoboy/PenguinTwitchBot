@@ -1,51 +1,13 @@
 import {
-  ActionIcon,
-  Alert,
-  Anchor,
   Autocomplete,
-  Badge,
-  Button,
-  Card,
-  Checkbox,
-  Divider,
   Grid,
-  Group,
-  Modal,
   Skeleton,
   Stack,
-  Table,
-  Text,
   TextInput,
-  Title,
-  Tooltip,
 } from '@mantine/core';
-import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertCircle,
-  ArrowUp,
-  Ban,
-  Check,
-  Clock,
-  Download,
-  Eye,
-  Heart,
-  History,
-  Link as LinkIcon,
-  ListMusic,
-  ListPlus,
-  ListX,
-  Music,
-  Play,
-  Plus,
-  RefreshCw,
-  Search,
-  Star,
-  Trash2,
-} from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, type ReactNode } from 'react';
 import {
   addAdminSongRequest,
   banSong,
@@ -66,9 +28,21 @@ import {
   type MusicPlaylistSummaryDto,
   type SongItemDto,
 } from '../../../api/musicApi';
-import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
+
 import { useYtHub } from '../../../realtime/useYtHub';
 import { RemoveFromPlaylistsModal } from './RemoveFromPlaylistsModal';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { EditorModal } from '../../../components/EditorModal';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
+import {
+  ActivePlaylistCard,
+  AddSongCard,
+  NowPlayingCard,
+  PlaylistsPanel,
+  RecentlyPlayedCard,
+  SongRequestsCard,
+  type SongRef,
+} from './MusicQueuePanels';
 
 interface MusicQueueWorkspaceProps {
   /** Optional embedded player element (used by MusicPlayerPage in the top-right slot) */
@@ -83,10 +57,6 @@ export function MusicQueueWorkspace({
 }: MusicQueueWorkspaceProps) {
   const queryClient = useQueryClient();
   const [addUrl, setAddUrl] = useState('');
-  const [playlistSearch, setPlaylistSearch] = useState('');
-  const [debouncedSearch] = useDebouncedValue(playlistSearch, 250);
-  const [playlistPage, setPlaylistPage] = useState(1);
-  const [playlistPageSize, setPlaylistPageSize] = useState(25);
   const [newPlaylistOpen, setNewPlaylistOpen] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [importOpen, setImportOpen] = useState(false);
@@ -355,23 +325,6 @@ export function MusicQueueWorkspace({
     queueSongMutation.mutate(songId);
   };
 
-  const rawActiveSongs = stateQuery.data?.currentPlaylist?.songs;
-  const activeSongs = useMemo(() => rawActiveSongs ?? [], [rawActiveSongs]);
-  const filteredPlaylistSongs = useMemo(() => {
-    const term = debouncedSearch.trim().toLowerCase();
-    if (!term) return activeSongs;
-    return activeSongs.filter(
-      (s) => s.title.toLowerCase().includes(term) || s.songId.toLowerCase().includes(term)
-    );
-  }, [activeSongs, debouncedSearch]);
-
-  const totalPlaylistPages = Math.max(1, Math.ceil(filteredPlaylistSongs.length / playlistPageSize));
-  const safePlaylistPage = Math.min(playlistPage, totalPlaylistPages);
-  const pagedPlaylistSongs = useMemo(() => {
-    const start = (safePlaylistPage - 1) * playlistPageSize;
-    return filteredPlaylistSongs.slice(start, start + playlistPageSize);
-  }, [filteredPlaylistSongs, safePlaylistPage, playlistPageSize]);
-
   if (stateQuery.isLoading) {
     return (
       <Stack gap="md">
@@ -383,210 +336,46 @@ export function MusicQueueWorkspace({
 
   if (stateQuery.isError || !stateQuery.data) {
     return (
-      <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load music state">
-        {stateQuery.error instanceof Error ? stateQuery.error.message : 'Unexpected error'}
-      </Alert>
+      <QueryErrorAlert
+        title="Could not load music state"
+        error={stateQuery.error}
+        onRetry={() => void stateQuery.refetch()}
+      />
     );
   }
 
   const data = stateQuery.data;
-  const currentSong = data.currentSong;
+  const banSongRef = (song: SongRef, removeFromQueue: boolean) => banMutation.mutate({ song, removeFromQueue });
 
   const nowPlayingCard = (
-    <Card withBorder className="ptb-surface" padding="md">
-      <Stack gap="sm">
-        <Group gap="xs" align="center">
-          <Play size={16} color="var(--ptb-success)" />
-          <Title order={5}>Now Playing</Title>
-        </Group>
-        <Divider color="var(--ptb-divider)" />
-        {currentSong ? (
-          <Stack gap="xs">
-            <Anchor href={`https://youtu.be/${currentSong.songId}`} target="_blank" rel="noreferrer" fw={600}>
-              {currentSong.title}
-            </Anchor>
-            <Group gap="xs" wrap="wrap">
-              <Badge size="xs" variant="light">
-                {currentSong.duration}
-              </Badge>
-              {currentSong.requestedBy && (
-                <Badge size="xs" variant="outline" color="ptbInfo">
-                  Requested by {currentSong.requestedBy}
-                </Badge>
-              )}
-            </Group>
-            <Group gap="xs" wrap="wrap" pt={4}>
-              {data.isCurrentSongInBackupPlaylist ? (
-                <Button size="compact-xs" variant="light" disabled leftSection={<Check size={12} />}>
-                  Already in Playlist
-                </Button>
-              ) : (
-                <Button
-                  size="compact-xs"
-                  color="ptbSuccess"
-                  leftSection={<Heart size={12} />}
-                  loading={stealCurrentMutation.isPending}
-                  onClick={() => stealCurrentMutation.mutate()}
-                >
-                  Steal Song
-                </Button>
-              )}
-              <Button
-                size="compact-xs"
-                variant="outline"
-                color="ptbWarning"
-                leftSection={<Clock size={12} />}
-                loading={cooldownCurrentMutation.isPending}
-                onClick={() => cooldownCurrentMutation.mutate()}
-              >
-                Add to Cooldown
-              </Button>
-              <Button
-                size="compact-xs"
-                variant="outline"
-                color="ptbError"
-                leftSection={<Ban size={12} />}
-                loading={banMutation.isPending}
-                onClick={() => banMutation.mutate({ song: currentSong, removeFromQueue: false })}
-              >
-                Ban Song
-              </Button>
-            </Group>
-          </Stack>
-        ) : (
-          <Text size="sm" c="dimmed">
-            No song currently playing.
-          </Text>
-        )}
-      </Stack>
-    </Card>
+    <NowPlayingCard
+      song={data.currentSong}
+      inBackupPlaylist={data.isCurrentSongInBackupPlaylist}
+      stealPending={stealCurrentMutation.isPending}
+      cooldownPending={cooldownCurrentMutation.isPending}
+      banPending={banMutation.isPending}
+      onSteal={() => stealCurrentMutation.mutate()}
+      onCooldown={() => cooldownCurrentMutation.mutate()}
+      onBan={(song) => banSongRef(song, false)}
+    />
   );
 
   const addSongCard = (
-    <Card withBorder className="ptb-surface" padding="md">
-      <Stack gap="xs">
-        <Group gap="xs" align="center">
-          <Plus size={16} color="var(--ptb-primary)" />
-          <Title order={5}>Add Song</Title>
-        </Group>
-        <TextInput
-          size="xs"
-          label="Song URL"
-          placeholder="YouTube URL or video ID"
-          leftSection={<LinkIcon size={14} />}
-          value={addUrl}
-          onChange={(e) => setAddUrl(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && addUrl.trim() && !addRequestMutation.isPending) {
-              addRequestMutation.mutate(addUrl.trim());
-            }
-          }}
-        />
-        <Button
-          size="xs"
-          fullWidth
-          leftSection={<Plus size={14} />}
-          loading={addRequestMutation.isPending}
-          disabled={!addUrl.trim() || addRequestMutation.isPending}
-          onClick={() => {
-            if (!addRequestMutation.isPending && addUrl.trim()) {
-              addRequestMutation.mutate(addUrl.trim());
-            }
-          }}
-        >
-          Add Song Request
-        </Button>
-      </Stack>
-    </Card>
+    <AddSongCard
+      value={addUrl}
+      pending={addRequestMutation.isPending}
+      onChange={setAddUrl}
+      onSubmit={(url) => addRequestMutation.mutate(url)}
+    />
   );
 
   const songRequestsCard = (
-    <Card withBorder className="ptb-surface" padding="md" h="100%">
-      <Stack gap="sm">
-        <Group justify="space-between" align="center">
-          <Group gap="xs" align="center">
-            <ListMusic size={16} color="var(--ptb-primary)" />
-            <Title order={5}>Song Requests</Title>
-          </Group>
-          <Badge size="sm" variant="light" color="ptbInfo">
-            {data.songRequests.length}
-          </Badge>
-        </Group>
-        <Divider color="var(--ptb-divider)" />
-        {data.songRequests.length === 0 ? (
-          <Alert variant="outline" color="ptbInfo" icon={<Music size={16} />}>
-            No song requests in queue.
-          </Alert>
-        ) : (
-          <Table.ScrollContainer minWidth={460}>
-            <Table highlightOnHover striped verticalSpacing="xs" className="ptb-table">
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Title</Table.Th>
-                  <Table.Th>Length</Table.Th>
-                  <Table.Th>Requested By</Table.Th>
-                  <Table.Th ta="right">Actions</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {data.songRequests.map((song, idx) => (
-                  <Table.Tr key={`${song.songId}-${idx}`}>
-                    <Table.Td>
-                      <Anchor href={`https://youtu.be/${song.songId}`} target="_blank" rel="noreferrer" size="xs">
-                        {song.title}
-                      </Anchor>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="xs">{song.duration}</Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="xs">{song.requestedBy ?? '-'}</Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Group gap={4} justify="flex-end" wrap="nowrap">
-                        <Tooltip label="Move to Next">
-                          <ActionIcon
-                            size="sm"
-                            variant="subtle"
-                            color="ptbWarning"
-                            onClick={() => priorityMutation.mutate(song.songId)}
-                            aria-label={`Move ${song.title} next`}
-                          >
-                            <ArrowUp size={14} />
-                          </ActionIcon>
-                        </Tooltip>
-                        <Tooltip label="Ban & Remove">
-                          <ActionIcon
-                            size="sm"
-                            variant="subtle"
-                            color="ptbError"
-                            onClick={() => banMutation.mutate({ song, removeFromQueue: true })}
-                            aria-label={`Ban ${song.title}`}
-                          >
-                            <Ban size={14} />
-                          </ActionIcon>
-                        </Tooltip>
-                        <Tooltip label="Remove from Queue">
-                          <ActionIcon
-                            size="sm"
-                            variant="subtle"
-                            color="ptbError"
-                            onClick={() => removeRequestMutation.mutate(song.songId)}
-                            aria-label={`Remove ${song.title}`}
-                          >
-                            <Trash2 size={14} />
-                          </ActionIcon>
-                        </Tooltip>
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
-        )}
-      </Stack>
-    </Card>
+    <SongRequestsCard
+      songs={data.songRequests}
+      onMoveNext={(songId) => priorityMutation.mutate(songId)}
+      onBan={(song) => banSongRef(song, true)}
+      onRemove={(songId) => removeRequestMutation.mutate(songId)}
+    />
   );
 
   return (
@@ -612,411 +401,39 @@ export function MusicQueueWorkspace({
         )}
       </Grid>
 
-      <Card withBorder className="ptb-surface" padding="md">
-        <Stack gap="sm">
-          <Group justify="space-between" align="center">
-            <Group gap="xs" align="center">
-              <History size={16} color="var(--ptb-warning)" />
-              <Title order={5}>Recently Played Songs</Title>
-            </Group>
-            <Badge size="sm" variant="light" color="ptbInfo">
-              {data.recentlyPlayed.length}
-            </Badge>
-          </Group>
-          <Divider color="var(--ptb-divider)" />
-          {data.recentlyPlayed.length === 0 ? (
-            <Alert variant="outline" color="ptbInfo" icon={<History size={16} />}>
-              No recently played songs yet.
-            </Alert>
-          ) : (
-            <Table.ScrollContainer minWidth={560}>
-              <Table highlightOnHover striped verticalSpacing="xs" className="ptb-table">
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Title</Table.Th>
-                    <Table.Th>Requested By</Table.Th>
-                    <Table.Th>Length</Table.Th>
-                    <Table.Th ta="right">Actions</Table.Th>
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {data.recentlyPlayed.map((song, idx) => (
-                    <Table.Tr key={`${song.songId}-${idx}`}>
-                      <Table.Td>
-                        <Anchor href={`https://youtu.be/${song.songId}`} target="_blank" rel="noreferrer" size="xs">
-                          {song.title}
-                        </Anchor>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="xs">{song.requestedBy ?? '-'}</Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="xs">{song.duration}</Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Group gap={4} justify="flex-end" wrap="nowrap">
-                          <Tooltip label="Add to Queue">
-                            <ActionIcon
-                              size="sm"
-                              variant="subtle"
-                              color="ptbPrimary"
-                              disabled={pendingQueueSongIds.includes(song.songId)}
-                              loading={pendingQueueSongIds.includes(song.songId)}
-                              onClick={() => requestQueueSong(song.songId)}
-                              aria-label={`Queue ${song.title}`}
-                            >
-                              <ListPlus size={14} />
-                            </ActionIcon>
-                          </Tooltip>
-                          {song.isInBackupPlaylist ? (
-                            <Tooltip label="Already in Default Playlist">
-                              <ActionIcon
-                                size="sm"
-                                variant="subtle"
-                                disabled
-                                aria-label={`${song.title} already in default playlist`}
-                              >
-                                <Check size={14} />
-                              </ActionIcon>
-                            </Tooltip>
-                          ) : (
-                            <Tooltip label="Steal Song to Default Playlist">
-                              <ActionIcon
-                                size="sm"
-                                variant="subtle"
-                                color="ptbSuccess"
-                                onClick={() => stealSongMutation.mutate(song.songId)}
-                                aria-label={`Steal ${song.title}`}
-                              >
-                                <Heart size={14} />
-                              </ActionIcon>
-                            </Tooltip>
-                          )}
-                          <Tooltip label="Add to Cooldown">
-                            <ActionIcon
-                              size="sm"
-                              variant="subtle"
-                              color="ptbWarning"
-                              onClick={() => cooldownSongMutation.mutate({ songId: song.songId, title: song.title })}
-                              aria-label={`Cooldown ${song.title}`}
-                            >
-                              <Clock size={14} />
-                            </ActionIcon>
-                          </Tooltip>
-                          <Tooltip label="Ban Song">
-                            <ActionIcon
-                              size="sm"
-                              variant="subtle"
-                              color="ptbError"
-                              onClick={() => banMutation.mutate({ song, removeFromQueue: false })}
-                              aria-label={`Ban ${song.title}`}
-                            >
-                              <Ban size={14} />
-                            </ActionIcon>
-                          </Tooltip>
-                          <Tooltip label="Remove from Playlist(s)">
-                            <ActionIcon
-                              size="sm"
-                              variant="subtle"
-                              color="ptbError"
-                              onClick={() => setRemoveTarget({ song, allowActiveFallback: false })}
-                              aria-label={`Remove ${song.title} from playlists`}
-                            >
-                              <ListX size={14} />
-                            </ActionIcon>
-                          </Tooltip>
-                        </Group>
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
-          )}
-        </Stack>
-      </Card>
+      <RecentlyPlayedCard
+        songs={data.recentlyPlayed}
+        pendingQueueSongIds={pendingQueueSongIds}
+        onQueue={requestQueueSong}
+        onSteal={(songId) => stealSongMutation.mutate(songId)}
+        onCooldown={(song) => cooldownSongMutation.mutate({ songId: song.songId, title: song.title })}
+        onBan={(song) => banSongRef(song, false)}
+        onRemoveFromPlaylists={(song) => setRemoveTarget({ song, allowActiveFallback: false })}
+      />
 
       <Grid gap="md">
         <Grid.Col span={{ base: 12, md: 4 }}>
-          <Stack gap="sm">
-            {allowPlaylistManagement && (
-              <Group grow gap="xs">
-                <Button
-                  size="xs"
-                  color="ptbError"
-                  leftSection={<Download size={14} />}
-                  onClick={() => setImportOpen(true)}
-                >
-                  Import YouTube
-                </Button>
-                <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setNewPlaylistOpen(true)}>
-                  New Playlist
-                </Button>
-              </Group>
-            )}
-
-            <Card withBorder className="ptb-surface" padding="md">
-              <Stack gap="sm">
-                <Group justify="space-between" align="center">
-                  <Group gap="xs" align="center">
-                    <ListMusic size={16} color="var(--ptb-warning)" />
-                    <Title order={5}>Available Playlists</Title>
-                  </Group>
-                  <Group gap="xs" align="center">
-                    <Tooltip label="Refresh unplayed songs">
-                      <ActionIcon
-                        size="sm"
-                        variant="subtle"
-                        loading={refreshUnplayedMutation.isPending}
-                        onClick={() => refreshUnplayedMutation.mutate()}
-                        aria-label="Refresh unplayed songs"
-                      >
-                        <RefreshCw size={14} />
-                      </ActionIcon>
-                    </Tooltip>
-                    <Badge size="sm" variant="light" color="ptbInfo">
-                      {data.playlists.length}
-                    </Badge>
-                  </Group>
-                </Group>
-                <Divider color="var(--ptb-divider)" />
-
-                {data.playlists.length === 0 ? (
-                  <Text size="sm" c="dimmed">
-                    No playlists found.
-                  </Text>
-                ) : (
-                  <Table highlightOnHover striped verticalSpacing="xs" className="ptb-table">
-                    <Table.Thead>
-                      <Table.Tr>
-                        <Table.Th>Playlist Name</Table.Th>
-                        <Table.Th ta="right">Actions</Table.Th>
-                      </Table.Tr>
-                    </Table.Thead>
-                    <Table.Tbody>
-                      {data.playlists.map((pl) => {
-                        const isDefault = data.defaultPlaylistId === pl.id;
-                        const isAdditional = data.additionalPlaylistIds.includes(pl.id);
-                        return (
-                          <Table.Tr key={pl.id}>
-                            <Table.Td>
-                              <Stack gap={0}>
-                                <Text size="xs" fw={isDefault ? 700 : 500} truncate>
-                                  {pl.name}
-                                </Text>
-                                <Text size="10px" c="dimmed">
-                                  {pl.songCount} {pl.songCount === 1 ? 'song' : 'songs'}
-                                </Text>
-                              </Stack>
-                            </Table.Td>
-                            <Table.Td>
-                              <Group gap={4} justify="flex-end" wrap="nowrap">
-                                <Tooltip label={isDefault ? 'Default Playlist' : 'Set as Default Playlist'}>
-                                  <ActionIcon
-                                    size="sm"
-                                    variant="subtle"
-                                    color={isDefault ? 'ptbWarning' : 'gray'}
-                                    disabled={isDefault || selectionMutation.isPending}
-                                    onClick={() =>
-                                      selectionMutation.mutate({
-                                        defaultId: pl.id,
-                                        additional: data.additionalPlaylistIds.filter((x) => x !== pl.id),
-                                      })
-                                    }
-                                    aria-label={isDefault ? `${pl.name} is default` : `Set ${pl.name} as default`}
-                                  >
-                                    <Star size={14} fill={isDefault ? 'currentColor' : 'none'} />
-                                  </ActionIcon>
-                                </Tooltip>
-
-                                {isDefault ? (
-                                  <Tooltip label="Default Playlist (included)">
-                                    <ActionIcon
-                                      size="sm"
-                                      variant="subtle"
-                                      color="ptbSuccess"
-                                      disabled
-                                      aria-label={`${pl.name} included as default`}
-                                    >
-                                      <Check size={14} />
-                                    </ActionIcon>
-                                  </Tooltip>
-                                ) : (
-                                  <Tooltip label={isAdditional ? 'Remove from Additional' : 'Add to Additional'}>
-                                    <Checkbox
-                                      size="xs"
-                                      checked={isAdditional}
-                                      disabled={selectionMutation.isPending}
-                                      onChange={(e) => {
-                                        if (!data.defaultPlaylistId) {
-                                          notifications.show({
-                                            title: 'Select Default First',
-                                            message: 'Set a default playlist before enabling additional playlists.',
-                                            color: 'ptbWarning',
-                                          });
-                                          return;
-                                        }
-                                        const checked = e.currentTarget.checked;
-                                        const nextAdd = checked
-                                          ? [...data.additionalPlaylistIds, pl.id]
-                                          : data.additionalPlaylistIds.filter((x) => x !== pl.id);
-                                        selectionMutation.mutate({
-                                          defaultId: data.defaultPlaylistId,
-                                          additional: nextAdd,
-                                        });
-                                      }}
-                                      aria-label={`Include ${pl.name}`}
-                                    />
-                                  </Tooltip>
-                                )}
-
-                                {allowPlaylistManagement && (
-                                  <>
-                                    <Tooltip label="View Playlist">
-                                      <ActionIcon
-                                        component={Link}
-                                        to={`/viewplaylist/${pl.id}`}
-                                        size="sm"
-                                        variant="subtle"
-                                        color="ptbInfo"
-                                        aria-label={`View ${pl.name}`}
-                                      >
-                                        <Eye size={14} />
-                                      </ActionIcon>
-                                    </Tooltip>
-                                    <Tooltip label="Delete Playlist">
-                                      <ActionIcon
-                                        size="sm"
-                                        variant="subtle"
-                                        color="ptbError"
-                                        onClick={() => setConfirmDeletePl(pl)}
-                                        aria-label={`Delete ${pl.name}`}
-                                      >
-                                        <Trash2 size={14} />
-                                      </ActionIcon>
-                                    </Tooltip>
-                                  </>
-                                )}
-                              </Group>
-                            </Table.Td>
-                          </Table.Tr>
-                        );
-                      })}
-                    </Table.Tbody>
-                  </Table>
-                )}
-              </Stack>
-            </Card>
-          </Stack>
+          <PlaylistsPanel
+            data={data}
+            allowManagement={allowPlaylistManagement}
+            selectionPending={selectionMutation.isPending}
+            refreshPending={refreshUnplayedMutation.isPending}
+            onImport={() => setImportOpen(true)}
+            onCreate={() => setNewPlaylistOpen(true)}
+            onRefreshUnplayed={() => refreshUnplayedMutation.mutate()}
+            onSelectionChange={(selection) => selectionMutation.mutate(selection)}
+            onDelete={setConfirmDeletePl}
+          />
         </Grid.Col>
 
         <Grid.Col span={{ base: 12, md: 8 }}>
-          <Card withBorder className="ptb-surface" padding="md">
-            <Stack gap="sm">
-              <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-                <Group gap="xs" align="center">
-                  <Music size={16} color="var(--ptb-primary)" />
-                  <Title order={5}>{data.currentPlaylist?.name ?? 'Active Playlist'}</Title>
-                  <Badge size="sm" variant="light" color="ptbInfo">
-                    {filteredPlaylistSongs.length}
-                  </Badge>
-                </Group>
-                <TextInput
-                  size="xs"
-                  placeholder="Search songs..."
-                  leftSection={<Search size={14} />}
-                  value={playlistSearch}
-                  onChange={(e) => {
-                    setPlaylistSearch(e.currentTarget.value);
-                    setPlaylistPage(1);
-                  }}
-                  w={{ base: '100%', sm: 240 }}
-                />
-              </Group>
-              <Divider color="var(--ptb-divider)" />
-
-              {filteredPlaylistSongs.length === 0 ? (
-                <Text size="sm" c="dimmed">
-                  {activeSongs.length === 0
-                    ? 'No songs in active playlist.'
-                    : 'No songs match your search.'}
-                </Text>
-              ) : (
-                <>
-                  <Table.ScrollContainer minWidth={480}>
-                    <Table highlightOnHover striped verticalSpacing="xs" className="ptb-table">
-                      <Table.Thead>
-                        <Table.Tr>
-                          <Table.Th>Title</Table.Th>
-                          <Table.Th>Length</Table.Th>
-                          <Table.Th ta="right">Actions</Table.Th>
-                        </Table.Tr>
-                      </Table.Thead>
-                      <Table.Tbody>
-                        {pagedPlaylistSongs.map((song, idx) => (
-                          <Table.Tr key={`${song.songId}-${idx}`}>
-                            <Table.Td>
-                              <Anchor
-                                href={`https://youtu.be/${song.songId}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                size="xs"
-                              >
-                                {song.title}
-                              </Anchor>
-                            </Table.Td>
-                            <Table.Td>
-                              <Text size="xs">{song.duration}</Text>
-                            </Table.Td>
-                            <Table.Td>
-                              <Group gap={4} justify="flex-end" wrap="nowrap">
-                                <Tooltip label="Add to Queue">
-                                  <ActionIcon
-                                    size="sm"
-                                    variant="subtle"
-                                    color="ptbPrimary"
-                                    disabled={pendingQueueSongIds.includes(song.songId)}
-                                    loading={pendingQueueSongIds.includes(song.songId)}
-                                    onClick={() => requestQueueSong(song.songId)}
-                                    aria-label={`Queue ${song.title}`}
-                                  >
-                                    <ListPlus size={14} />
-                                  </ActionIcon>
-                                </Tooltip>
-                                <Tooltip label="Remove from Playlist(s)">
-                                  <ActionIcon
-                                    size="sm"
-                                    variant="subtle"
-                                    color="ptbError"
-                                    onClick={() => setRemoveTarget({ song, allowActiveFallback: true })}
-                                    aria-label={`Remove ${song.title}`}
-                                  >
-                                    <Trash2 size={14} />
-                                  </ActionIcon>
-                                </Tooltip>
-                              </Group>
-                            </Table.Td>
-                          </Table.Tr>
-                        ))}
-                      </Table.Tbody>
-                    </Table>
-                  </Table.ScrollContainer>
-
-                  <TablePaginationFooter
-                    page={safePlaylistPage}
-                    pageSize={playlistPageSize}
-                    totalCount={filteredPlaylistSongs.length}
-                    onPageChange={setPlaylistPage}
-                    onPageSizeChange={(next) => {
-                      setPlaylistPageSize(next);
-                      setPlaylistPage(1);
-                    }}
-                    compact
-                  />
-                </>
-              )}
-            </Stack>
-          </Card>
+          <ActivePlaylistCard
+            playlistName={data.currentPlaylist?.name}
+            songs={data.currentPlaylist?.songs ?? []}
+            pendingQueueSongIds={pendingQueueSongIds}
+            onQueue={requestQueueSong}
+            onRemoveFromPlaylists={(song) => setRemoveTarget({ song, allowActiveFallback: true })}
+          />
         </Grid.Col>
       </Grid>
 
@@ -1027,29 +444,35 @@ export function MusicQueueWorkspace({
         onRemoved={invalidateState}
       />
 
-      <Modal opened={newPlaylistOpen} onClose={() => setNewPlaylistOpen(false)} title="Create New Playlist" centered>
+      <EditorModal
+        opened={newPlaylistOpen}
+        title="Create New Playlist"
+        size="md"
+        pending={createPlaylistMutation.isPending}
+        submitLabel="Create"
+        validationError={!newPlaylistName.trim() ? 'A playlist name is required.' : null}
+        onClose={() => setNewPlaylistOpen(false)}
+        onSubmit={() => createPlaylistMutation.mutate(newPlaylistName.trim())}
+      >
         <Stack gap="md">
           <TextInput
             label="Playlist Name"
             value={newPlaylistName}
             onChange={(e) => setNewPlaylistName(e.currentTarget.value)}
           />
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setNewPlaylistOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              loading={createPlaylistMutation.isPending}
-              disabled={!newPlaylistName.trim()}
-              onClick={() => createPlaylistMutation.mutate(newPlaylistName.trim())}
-            >
-              Create
-            </Button>
-          </Group>
         </Stack>
-      </Modal>
+      </EditorModal>
 
-      <Modal opened={importOpen} onClose={() => setImportOpen(false)} title="Import YouTube Playlist" centered>
+      <EditorModal
+        opened={importOpen}
+        title="Import YouTube Playlist"
+        size="md"
+        pending={importPlaylistMutation.isPending}
+        submitLabel="Import"
+        validationError={!importName.trim() || !importUrl.trim() ? 'A playlist name and URL are required.' : null}
+        onClose={() => setImportOpen(false)}
+        onSubmit={() => importPlaylistMutation.mutate({ name: importName.trim(), url: importUrl.trim() })}
+      >
         <Stack gap="md">
           <Autocomplete
             label="Playlist Name"
@@ -1064,48 +487,18 @@ export function MusicQueueWorkspace({
             value={importUrl}
             onChange={(e) => setImportUrl(e.currentTarget.value)}
           />
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setImportOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              color="ptbError"
-              loading={importPlaylistMutation.isPending}
-              disabled={!importName.trim() || !importUrl.trim()}
-              onClick={() => importPlaylistMutation.mutate({ name: importName.trim(), url: importUrl.trim() })}
-            >
-              Import
-            </Button>
-          </Group>
         </Stack>
-      </Modal>
+      </EditorModal>
 
-      <Modal
+      <ConfirmDialog
         opened={Boolean(confirmDeletePl)}
-        onClose={() => setConfirmDeletePl(null)}
         title="Delete Playlist"
-        centered
-      >
-        {confirmDeletePl && (
-          <Stack gap="md">
-            <Text size="sm">
-              Are you sure you want to delete <strong>{confirmDeletePl.name}</strong>? This cannot be undone!
-            </Text>
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setConfirmDeletePl(null)}>
-                Cancel
-              </Button>
-              <Button
-                color="ptbError"
-                loading={deletePlaylistMutation.isPending}
-                onClick={() => deletePlaylistMutation.mutate(confirmDeletePl.id)}
-              >
-                Delete
-              </Button>
-            </Group>
-          </Stack>
-        )}
-      </Modal>
+        message={<>Are you sure you want to delete <strong>{confirmDeletePl?.name}</strong>? This cannot be undone!</>}
+        confirmLabel="Delete"
+        pending={deletePlaylistMutation.isPending}
+        onConfirm={() => confirmDeletePl && deletePlaylistMutation.mutate(confirmDeletePl.id)}
+        onClose={() => setConfirmDeletePl(null)}
+      />
     </Stack>
   );
 }

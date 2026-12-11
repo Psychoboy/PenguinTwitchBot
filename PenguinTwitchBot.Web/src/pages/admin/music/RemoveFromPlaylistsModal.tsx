@@ -89,7 +89,10 @@ export function RemoveFromPlaylistsModal({
   };
 
   return (
-    <Modal opened={Boolean(song)} onClose={handleClose} title="Remove Song from Playlist(s)" centered>
+    <Modal
+      closeOnClickOutside={!removeMutation.isPending}
+      closeOnEscape={!removeMutation.isPending}
+      withCloseButton={!removeMutation.isPending} opened={Boolean(song)} onClose={handleClose} title="Remove Song from Playlist(s)" centered>
       {song && (
         <Stack gap="md">
           <Text size="sm">
@@ -140,7 +143,7 @@ export function RemoveFromPlaylistsModal({
               </Alert>
 
               <Group justify="flex-end">
-                <Button variant="default" onClick={handleClose}>
+                <Button disabled={removeMutation.isPending} variant="default" onClick={handleClose}>
                   Cancel
                 </Button>
                 <Button
@@ -159,7 +162,7 @@ export function RemoveFromPlaylistsModal({
                 This song is not in any saved playlists, but you can remove it from the current active list.
               </Text>
               <Group justify="flex-end">
-                <Button variant="default" onClick={handleClose}>
+                <Button disabled={removeMutation.isPending} variant="default" onClick={handleClose}>
                   Cancel
                 </Button>
                 <Button

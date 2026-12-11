@@ -121,6 +121,9 @@ export function ActionRecipeWizardModal({
 
   return (
     <Modal
+      closeOnClickOutside={!createMutation.isPending}
+      closeOnEscape={!createMutation.isPending}
+      withCloseButton={!createMutation.isPending}
       opened={opened}
       onClose={() => {
         setSelectedRecipe(null);

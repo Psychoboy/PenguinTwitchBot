@@ -7,7 +7,6 @@ import {
   Container,
   Divider,
   Group,
-  Modal,
   SimpleGrid,
   Skeleton,
   Stack,
@@ -32,6 +31,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { RankBadge } from '../../../components/RankBadge';
 import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { EditorModal } from '../../../components/EditorModal';
 
 const EMPTY_EXT: Omit<ExternalCommandAdminDto, 'id'> = {
   commandName: '',
@@ -142,7 +142,18 @@ function ExternalCommandsContent() {
         </Card>
       </Stack>
 
-      <Modal opened={Boolean(editing)} onClose={() => setEditing(null)} title={editing?.id ? `Edit External Command: !${editing.commandName}` : 'New External Command'} centered size="xl">
+      <EditorModal
+        opened={Boolean(editing)}
+        title={editing?.id ? `Edit External Command: !${editing.commandName}` : 'New External Command'}
+        size="xl"
+        pending={saveMutation.isPending}
+        submitLabel="Save Changes"
+        validationError={!editing
+          ? null
+          : !editing.commandName.trim() ? 'A command name is required.' : null}
+        onClose={() => setEditing(null)}
+        onSubmit={() => editing && saveMutation.mutate(editing)}
+      >
         {editing && (
           <Stack gap="md">
             <Stack gap="xs">
@@ -177,14 +188,9 @@ function ExternalCommandsContent() {
               onChange={(patch) => setEditing((prev) => (prev ? { ...prev, ...patch } : prev))}
               pointTypes={pointTypesQuery.data ?? []}
             />
-
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setEditing(null)}>Cancel</Button>
-              <Button loading={saveMutation.isPending} disabled={!editing.commandName.trim()} onClick={() => saveMutation.mutate(editing)}>Save Changes</Button>
-            </Group>
           </Stack>
         )}
-      </Modal>
+      </EditorModal>
     </Container>
   );
 }

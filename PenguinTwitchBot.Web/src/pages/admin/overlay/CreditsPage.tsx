@@ -9,7 +9,6 @@ import {
   Divider,
   Grid,
   Group,
-  Modal,
   NumberInput,
   Select,
   Skeleton,
@@ -74,6 +73,8 @@ import {
   type CreditsThemeConfig,
 } from './credits/creditsTypes';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { EditorModal } from '../../../components/EditorModal';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 const MANUAL_EVENT_TYPES = [
   'Manual',
@@ -764,16 +765,7 @@ function CreditsContent() {
                     {eventsQuery.isLoading ? (
                       <Skeleton height={160} />
                     ) : eventsQuery.isError ? (
-                      <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-                        <Group justify="space-between" wrap="wrap" gap="xs">
-                          <Text size="sm">
-                            {eventsQuery.error instanceof Error ? eventsQuery.error.message : 'Unable to load credit events.'}
-                          </Text>
-                          <Button size="xs" variant="light" onClick={() => void eventsQuery.refetch()}>
-                            Retry
-                          </Button>
-                        </Group>
-                      </Alert>
+                      <QueryErrorAlert title="Could not load credit events" error={eventsQuery.error} onRetry={() => void eventsQuery.refetch()} />
                     ) : (eventsQuery.data ?? []).filter((e) => !eventTypeFilter || e.eventType === eventTypeFilter).length === 0 ? (
                       <Text size="sm" c="dimmed">No credit events in this time window.</Text>
                     ) : (
@@ -918,31 +910,46 @@ function CreditsContent() {
         </Grid>
       </Stack>
 
-      <Modal opened={newProfileOpen} onClose={() => setNewProfileOpen(false)} title="Create Credits Profile" centered>
+      <EditorModal
+        opened={newProfileOpen}
+        title="Create Credits Profile"
+        size="md"
+        pending={createProfileMutation.isPending}
+        submitLabel="Create"
+        validationError={!newProfileName.trim() ? 'A profile name is required.' : null}
+        onClose={() => setNewProfileOpen(false)}
+        onSubmit={() => createProfileMutation.mutate(newProfileName.trim())}
+      >
         <Stack gap="md">
           <TextInput label="Profile Name" required value={newProfileName} onChange={(e) => setNewProfileName(e.currentTarget.value)} />
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setNewProfileOpen(false)}>Cancel</Button>
-            <Button loading={createProfileMutation.isPending} disabled={!newProfileName.trim()} onClick={() => createProfileMutation.mutate(newProfileName.trim())}>
-              Create
-            </Button>
-          </Group>
         </Stack>
-      </Modal>
+      </EditorModal>
 
-      <Modal opened={newThemeOpen} onClose={() => setNewThemeOpen(false)} title="Create Credits Theme" centered>
+      <EditorModal
+        opened={newThemeOpen}
+        title="Create Credits Theme"
+        size="md"
+        pending={createThemeMutation.isPending}
+        submitLabel="Create"
+        validationError={!newThemeName.trim() ? 'A theme name is required.' : null}
+        onClose={() => setNewThemeOpen(false)}
+        onSubmit={() => createThemeMutation.mutate(newThemeName.trim())}
+      >
         <Stack gap="md">
           <TextInput label="Theme Name" required value={newThemeName} onChange={(e) => setNewThemeName(e.currentTarget.value)} />
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setNewThemeOpen(false)}>Cancel</Button>
-            <Button loading={createThemeMutation.isPending} disabled={!newThemeName.trim()} onClick={() => createThemeMutation.mutate(newThemeName.trim())}>
-              Create
-            </Button>
-          </Group>
         </Stack>
-      </Modal>
+      </EditorModal>
 
-      <Modal opened={importProfileOpen} onClose={() => setImportProfileOpen(false)} title="Import Credits Profile JSON" centered size="lg">
+      <EditorModal
+        opened={importProfileOpen}
+        title="Import Credits Profile JSON"
+        size="lg"
+        pending={importProfileMutation.isPending}
+        submitLabel="Import"
+        validationError={!importProfileJson.trim() ? 'Paste the profile JSON to import.' : null}
+        onClose={() => setImportProfileOpen(false)}
+        onSubmit={() => importProfileMutation.mutate(importProfileJson)}
+      >
         <Stack gap="md">
           <Textarea
             label="Profile JSON"
@@ -952,34 +959,27 @@ function CreditsContent() {
             value={importProfileJson}
             onChange={(e) => setImportProfileJson(e.currentTarget.value)}
           />
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setImportProfileOpen(false)}>Cancel</Button>
-            <Button
-              loading={importProfileMutation.isPending}
-              disabled={!importProfileJson.trim()}
-              onClick={() => importProfileMutation.mutate(importProfileJson)}
-            >
-              Import
-            </Button>
-          </Group>
         </Stack>
-      </Modal>
+      </EditorModal>
 
-      <Modal opened={manualOpen} onClose={() => setManualOpen(false)} title="Add Manual Credit Entry" centered>
+      <EditorModal
+        opened={manualOpen}
+        title="Add Manual Credit Entry"
+        size="md"
+        pending={manualEntryMutation.isPending}
+        submitLabel="Add Entry"
+        validationError={!manualUser.trim() ? 'A username is required.' : null}
+        onClose={() => setManualOpen(false)}
+        onSubmit={() => manualEntryMutation.mutate()}
+      >
         <Stack gap="sm">
           <Select label="Event Type" data={MANUAL_EVENT_TYPES} value={manualEventType} onChange={(v) => v && setManualEventType(v)} />
           <TextInput label="Username" required value={manualUser} onChange={(e) => setManualUser(e.currentTarget.value)} />
           <TextInput label="Display Name (optional)" value={manualDisplayName} onChange={(e) => setManualDisplayName(e.currentTarget.value)} />
           <TextInput label="Detail / Role" value={manualDetail} onChange={(e) => setManualDetail(e.currentTarget.value)} />
           <NumberInput label="Amount" value={manualAmount} onChange={(v) => setManualAmount(typeof v === 'number' ? v : 1)} />
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setManualOpen(false)}>Cancel</Button>
-            <Button loading={manualEntryMutation.isPending} disabled={!manualUser.trim()} onClick={() => manualEntryMutation.mutate()}>
-              Add Entry
-            </Button>
-          </Group>
         </Stack>
-      </Modal>
+      </EditorModal>
     </Container>
   );
 }

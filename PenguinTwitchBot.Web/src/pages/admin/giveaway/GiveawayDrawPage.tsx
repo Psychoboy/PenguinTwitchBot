@@ -8,7 +8,6 @@ import {
   Divider,
   Group,
   Image,
-  Modal,
   SimpleGrid,
   Skeleton,
   Stack,
@@ -42,6 +41,7 @@ import {
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { useHubEvent } from '../../../realtime/SignalRProvider';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 
 interface LiveWinnerPayload {
   username?: string;
@@ -277,20 +277,15 @@ function GiveawayDrawContent() {
         </Accordion>
       </Stack>
 
-      <Modal opened={confirmResetOpen} onClose={() => setConfirmResetOpen(false)} title="Reset Giveaway" centered>
-        <Stack gap="md">
-          <Text size="sm">
-            Are you sure you want to reset the giveaway? This clears all giveaway ticket entries and deletes all viewer balances for{' '}
-            <strong>{query.data.pointTypeName || 'the selected giveaway currency'}</strong>, including balances shared with other games.
-          </Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmResetOpen(false)}>Cancel</Button>
-            <Button color="ptbError" loading={resetMutation.isPending} onClick={() => resetMutation.mutate()}>
-              Reset Giveaway
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+      <ConfirmDialog
+        opened={confirmResetOpen}
+        title="Reset Giveaway"
+        message={<>Are you sure you want to reset the giveaway? This clears all giveaway ticket entries and deletes all viewer balances for <strong>{query.data.pointTypeName || 'the selected giveaway currency'}</strong>, including balances shared with other games.</>}
+        confirmLabel="Reset Giveaway"
+        pending={resetMutation.isPending}
+        onConfirm={() => resetMutation.mutate()}
+        onClose={() => setConfirmResetOpen(false)}
+      />
     </Container>
   );
 }

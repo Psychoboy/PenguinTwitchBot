@@ -286,6 +286,9 @@ export function GameOutcomeAutomationPanel({
       )}
 
       <Modal
+        closeOnClickOutside={!createMutation.isPending}
+        closeOnEscape={!createMutation.isPending}
+        withCloseButton={!createMutation.isPending}
         opened={wizardOpen}
         onClose={closeWizard}
         title={`Set Up ${gameTitle} Automation`}
@@ -474,7 +477,7 @@ export function GameOutcomeAutomationPanel({
             </Alert>
 
             <Group justify="flex-end" gap="xs">
-              <Button variant="default" onClick={closeWizard}>
+              <Button disabled={createMutation.isPending} variant="default" onClick={closeWizard}>
                 Cancel
               </Button>
               <Button
