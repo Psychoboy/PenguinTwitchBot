@@ -450,7 +450,7 @@ Contributions are welcome. The project is cross-platform and builds on Windows, 
 ### Prerequisites
 
 - [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
-- [Node.js 22+](https://nodejs.org/) (for building the React/Vite SPA in `PenguinTwitchBot.Web/`)
+- [Node.js 26+](https://nodejs.org/) (for building the React/Vite SPA in `PenguinTwitchBot.Web/`)
 - Git
 
 ### Clone and Build

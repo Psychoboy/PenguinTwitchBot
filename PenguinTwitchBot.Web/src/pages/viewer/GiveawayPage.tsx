@@ -135,7 +135,7 @@ export function GiveawayPage() {
                     {data.entriesCount.toLocaleString()}
                   </Title>
                   <Text size="xs" c="dimmed" ta="center">
-                    Total {data.pointTypeName} Entered
+                    Total Entries
                   </Text>
                 </Stack>
               </Card>

@@ -216,7 +216,7 @@ describe('AppSettingsPage', () => {
     expect(save).toBeDisabled();
 
     fireEvent.click(screen.getByRole('combobox', { name: 'Target Job' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Trigger Backup', hidden: true }));
+    fireEvent.click(await screen.findByText('Trigger Backup', { selector: '[role="option"] span' }));
     expect(screen.getByTestId('generated-cron')).toHaveTextContent('0 0 12 * * ?');
     fireEvent.click(screen.getByRole('button', { name: 'Apply to Job' }));
 

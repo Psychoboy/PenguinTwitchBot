@@ -259,7 +259,7 @@ describe('HomePage', () => {
     await waitFor(() => expect(findCall(spy, 'POST', '/api/v1/homepage/tools/pause-alerts')).toBeTruthy());
 
     fireEvent.click(screen.getAllByLabelText('Send As', { selector: 'input' })[0]);
-    fireEvent.click(await screen.findByRole('option', { name: 'Bot', hidden: true }));
+    fireEvent.click(await screen.findByText('Bot', { selector: '[role="option"] span' }));
     fireEvent.click(await screen.findByLabelText('Source Only (Own Channel / Stream Together)'));
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'hello chat' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
