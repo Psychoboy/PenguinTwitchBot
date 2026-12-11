@@ -21,7 +21,7 @@ Streamers can set which theme loads by default for all visitors and viewers:
 
 The bot ships with pre-configured themes designed for optimal contrast and readability:
 
-- **Default Theme (MudBlazor Classic)**: The clean standard blue and purple theme.
+- **Default Theme**: The clean standard blue and purple theme.
 - **Penguin Dark**: High-contrast modern stream dark aesthetic.
 - **Cyberpunk / Neon**: Vibrant magenta and cyan accent styling.
 - **Midnight Purple**: Deep purple and violet tones.

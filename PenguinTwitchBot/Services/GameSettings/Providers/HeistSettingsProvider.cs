@@ -1,7 +1,6 @@
 using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.PastyGames;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor;
 using static PenguinTwitchBot.Services.GameSettings.GameSettingsProviderHelpers;
 
 namespace PenguinTwitchBot.Services.GameSettings.Providers;
@@ -10,7 +9,7 @@ public class HeistSettingsProvider : IGameSettingsFormProvider
 {
     public string DisplayName => "Heist";
     public string? Description => "Team-based heist with survival odds";
-    public string Icon => Icons.Material.Filled.LocalPolice;
+    public string Icon => "LocalPolice";
     public string? PointsGameName => Heist.GAMENAME;
 
     public async Task<Dictionary<string, object?>> LoadAsync(IServiceProvider serviceProvider)
@@ -77,7 +76,7 @@ public class HeistSettingsProvider : IGameSettingsFormProvider
         new()
         {
             Title = "Gameplay",
-            Icon = Icons.Material.Filled.Settings,
+            Icon = "Settings",
             Columns = 2,
             Fields =
             [
@@ -92,7 +91,7 @@ public class HeistSettingsProvider : IGameSettingsFormProvider
         {
             Title = "Game Stages",
             Description = "Narrative messages shown as the heist progresses — Variables: {Caught}, {Survivors}, {Payouts}, {SurvivorsCount}, {CaughtCount}",
-            Icon = Icons.Material.Filled.TheaterComedy,
+            Icon = "TheaterComedy",
             Fields =
             [
                 new() { Key = Heist.STAGEONE, Label = "Stage 1", FieldType = GameSettingFieldType.String },
@@ -105,7 +104,7 @@ public class HeistSettingsProvider : IGameSettingsFormProvider
         {
             Title = "Messages",
             Description = "Variables: {Name}, {Command}, {MaxBet}, {MinBet}, {PointType}, {Payouts}",
-            Icon = Icons.Material.Filled.Chat,
+            Icon = "Chat",
             Fields =
             [
                 new() { Key = Heist.GAMESTARTING, Label = "Game Starting", FieldType = GameSettingFieldType.String },

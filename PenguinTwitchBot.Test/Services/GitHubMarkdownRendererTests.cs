@@ -265,11 +265,11 @@ var issue = ""#999"";
     {
         // 1. Direct name "Check"
         Assert.True(MarkdownIconResolver.TryResolveIcon("Check", out var checkSvg));
-        Assert.Equal(MudBlazor.Icons.Material.Filled.Check, checkSvg);
+        Assert.Equal(MaterialIconData.Material("Filled")["Check"], checkSvg);
 
         // 2. Full C# path "Icons.Material.Filled.Check"
         Assert.True(MarkdownIconResolver.TryResolveIcon("Icons.Material.Filled.Check", out var fullPathSvg));
-        Assert.Equal(MudBlazor.Icons.Material.Filled.Check, fullPathSvg);
+        Assert.Equal(MaterialIconData.Material("Filled")["Check"], fullPathSvg);
 
         // 3. Search for "Check" in "All Material Icons"
         var results = MarkdownIconResolver.SearchIcons("Check", "All Material Icons").ToList();
@@ -280,7 +280,7 @@ var issue = ""#999"";
         Assert.Contains(pathResults, i => i.Name.Equals("Check", StringComparison.OrdinalIgnoreCase));
 
         // 5. Check differs from CheckCircle
-        Assert.NotEqual(MudBlazor.Icons.Material.Filled.CheckCircle, checkSvg);
+        Assert.NotEqual(MaterialIconData.Material("Filled")["CheckCircle"], checkSvg);
     }
 
     [Fact]
@@ -311,24 +311,24 @@ Normal icon outside: [icon:heart #f85149]";
     {
         // "crown" should resolve to the 5-pointed jewel crown (ChessQueen), not MilitaryTech
         Assert.True(MarkdownIconResolver.TryResolveIcon("crown", out var crownSvg));
-        Assert.Equal(MudBlazor.Icons.Custom.Uncategorized.ChessQueen, crownSvg);
-        Assert.NotEqual(MudBlazor.Icons.Material.Filled.MilitaryTech, crownSvg);
+        Assert.Equal(MaterialIconData.Custom("Uncategorized")["ChessQueen"], crownSvg);
+        Assert.NotEqual(MaterialIconData.Material("Filled")["MilitaryTech"], crownSvg);
 
         // "queen" should also resolve to ChessQueen
         Assert.True(MarkdownIconResolver.TryResolveIcon("queen", out var queenSvg));
-        Assert.Equal(MudBlazor.Icons.Custom.Uncategorized.ChessQueen, queenSvg);
+        Assert.Equal(MaterialIconData.Custom("Uncategorized")["ChessQueen"], queenSvg);
 
         // "medal" / "ribbon" should resolve to MilitaryTech
         Assert.True(MarkdownIconResolver.TryResolveIcon("medal", out var medalSvg));
-        Assert.Equal(MudBlazor.Icons.Material.Filled.MilitaryTech, medalSvg);
+        Assert.Equal(MaterialIconData.Material("Filled")["MilitaryTech"], medalSvg);
 
         Assert.True(MarkdownIconResolver.TryResolveIcon("ribbon", out var ribbonSvg));
-        Assert.Equal(MudBlazor.Icons.Material.Filled.MilitaryTech, ribbonSvg);
+        Assert.Equal(MaterialIconData.Material("Filled")["MilitaryTech"], ribbonSvg);
 
         // Render HTML checks
         var crownHtml = GitHubMarkdownRenderer.RenderToHtml("[icon:crown #ffc107 1.5em]");
         Assert.Contains(crownSvg, crownHtml);
-        Assert.DoesNotContain(MudBlazor.Icons.Material.Filled.MilitaryTech, crownHtml);
+        Assert.DoesNotContain(MaterialIconData.Material("Filled")["MilitaryTech"], crownHtml);
 
         var medalHtml = GitHubMarkdownRenderer.RenderToHtml("[icon:medal #ffd700 1.5em]");
         Assert.Contains(medalSvg, medalHtml);

@@ -1,7 +1,6 @@
 ﻿using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.PastyGames;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor;
 using static PenguinTwitchBot.Services.GameSettings.GameSettingsProviderHelpers;
 
 namespace PenguinTwitchBot.Services.GameSettings.Providers;
@@ -10,7 +9,7 @@ public class DefuseSettingsProvider : IGameSettingsFormProvider
 {
     public string DisplayName => "Defuse";
     public string? Description => "Cut the right wire to win, wrong wire loses points";
-    public string Icon => Icons.Material.Filled.Warning;
+    public string Icon => "Warning";
     public string? PointsGameName => Defuse.GAMENAME;
 
     public async Task<Dictionary<string, object?>> LoadAsync(IServiceProvider serviceProvider)
@@ -58,7 +57,7 @@ public class DefuseSettingsProvider : IGameSettingsFormProvider
         {
             Title = "Gameplay",
             Description = "Payout formula: Cost x Multiplier +/- Cost / Multiplier",
-            Icon = Icons.Material.Filled.Settings,
+            Icon = "Settings",
             Columns = 2,
             Fields =
             [
@@ -71,7 +70,7 @@ public class DefuseSettingsProvider : IGameSettingsFormProvider
         {
             Title = "Messages",
             Description = "Variables: {Name}, {Wire}, {Wires}, {Points}, {PointType}, {Cost}",
-            Icon = Icons.Material.Filled.Chat,
+            Icon = "Chat",
             Fields =
             [
                 new() { Key = Defuse.STARTING, Label = "Starting", FieldType = GameSettingFieldType.String },

@@ -3,7 +3,6 @@ using PenguinTwitchBot.Bot.Commands.PastyGames;
 using PenguinTwitchBot.Bot.Commands.TicketGames;
 using PenguinTwitchBot.Bot.Core.Points;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor;
 using static PenguinTwitchBot.Services.GameSettings.GameSettingsProviderHelpers;
 
 namespace PenguinTwitchBot.Services.GameSettings.Providers;
@@ -12,7 +11,7 @@ public class RouletteSettingsProvider : IGameSettingsFormProvider
 {
     public string DisplayName => "Roulette";
     public string? Description => "High-risk spin with configurable odds and per-stream limits";
-    public string Icon => Icons.Material.Filled.Autorenew;
+    public string Icon => "Autorenew";
     public string? PointsGameName => Roulette.GAMENAME;
 
     public async Task<Dictionary<string, object?>> LoadAsync(IServiceProvider serviceProvider)
@@ -77,7 +76,7 @@ public class RouletteSettingsProvider : IGameSettingsFormProvider
         new()
         {
             Title = "Odds & Limits",
-            Icon = Icons.Material.Filled.BarChart,
+            Icon = "BarChart",
             Columns = 2,
             Fields =
             [
@@ -91,7 +90,7 @@ public class RouletteSettingsProvider : IGameSettingsFormProvider
         {
             Title = "Messages",
             Description = "Variables: {Name}, {Rolled}, {WonPoints}, {PointsName}, {TotalPoints}, {TotalBet}, {MaxBet}, {MaxAmount}",
-            Icon = Icons.Material.Filled.Chat,
+            Icon = "Chat",
             Fields =
             [
                 new() { Key = Roulette.WIN_MESSAGE, Label = "Win", FieldType = GameSettingFieldType.String },

@@ -1,4 +1,3 @@
-using MudBlazor;
 using Microsoft.Extensions.DependencyInjection;
 using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.PastyGames;
@@ -8,7 +7,7 @@ namespace PenguinTwitchBot.Services.GameSettings;
 public record GameSettingAction(
     string Label,
     string Icon,
-    Color Color,
+    string Color,
     Func<IServiceProvider, Task> Handler
 );
 

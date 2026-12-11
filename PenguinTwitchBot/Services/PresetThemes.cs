@@ -1,4 +1,3 @@
-using MudBlazor;
 using PenguinTwitchBot.Models.Themes;
 
 namespace PenguinTwitchBot.Services;
@@ -13,8 +12,6 @@ public static class PresetThemes
 
     public static List<CustomThemeModel> GetPresets()
     {
-        var defaultTheme = new MudTheme();
-
         return new List<CustomThemeModel>
         {
             new CustomThemeModel
@@ -24,8 +21,8 @@ public static class PresetThemes
                 Description = "The standard default theme.",
                 IsDefault = true,
                 IsBuiltIn = true,
-                LightPalette = ThemePaletteModel.FromPalette(defaultTheme.PaletteLight),
-                DarkPalette = ThemePaletteModel.FromPalette(defaultTheme.PaletteDark)
+                LightPalette = ThemePaletteModel.DefaultLight(),
+                DarkPalette = ThemePaletteModel.DefaultDark()
             },
             new CustomThemeModel
             {

@@ -1,4 +1,3 @@
-using MudBlazor;
 using Microsoft.Extensions.DependencyInjection;
 using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.PastyGames;
@@ -28,7 +27,7 @@ public abstract class PointOnlyGameSettingsProvider : IGameSettingsFormProvider
 public sealed class DuelGameSettingsProvider : PointOnlyGameSettingsProvider
 {
     public override string DisplayName => "Duel";
-    public override string Icon => Icons.Material.Filled.SportsEsports;
+    public override string Icon => "SportsEsports";
     public override string? PointsGameName => "DuelGame";
 
     public override async Task<Dictionary<string, object?>> LoadAsync(IServiceProvider serviceProvider)
@@ -78,7 +77,7 @@ public sealed class DuelGameSettingsProvider : PointOnlyGameSettingsProvider
         new()
         {
             Title = "Gameplay",
-            Icon = Icons.Material.Filled.Settings,
+            Icon = "Settings",
             Columns = 2,
             Fields =
             [
@@ -94,7 +93,7 @@ public sealed class DuelGameSettingsProvider : PointOnlyGameSettingsProvider
 public sealed class RollSettingsProvider : PointOnlyGameSettingsProvider
 {
     public override string DisplayName => "Dice Roll";
-    public override string Icon => Icons.Material.Filled.Casino;
+    public override string Icon => "Casino";
     public override string? PointsGameName => "Roll";
 
     public override async Task<Dictionary<string, object?>> LoadAsync(IServiceProvider serviceProvider)
@@ -127,7 +126,7 @@ public sealed class RollSettingsProvider : PointOnlyGameSettingsProvider
         {
             Title = "Doubles Payouts",
             Description = "Points awarded when both dice match. Set a payout to 0 to disable that doubles reward.",
-            Icon = Icons.Material.Filled.Casino,
+            Icon = "Casino",
             Columns = 2,
             Fields = DiceRollGameSettings.Payouts.Select(payout => new GameSettingField
             {
@@ -144,7 +143,7 @@ public sealed class RollSettingsProvider : PointOnlyGameSettingsProvider
 public sealed class StealSettingsProvider : PointOnlyGameSettingsProvider
 {
     public override string DisplayName => "Steal";
-    public override string Icon => Icons.Material.Filled.Paid;
+    public override string Icon => "Paid";
     public override string? PointsGameName => "Steal";
 
     public override async Task<Dictionary<string, object?>> LoadAsync(IServiceProvider serviceProvider)
@@ -188,7 +187,7 @@ public sealed class StealSettingsProvider : PointOnlyGameSettingsProvider
         new()
         {
             Title = "Gameplay",
-            Icon = Icons.Material.Filled.Settings,
+            Icon = "Settings",
             Columns = 2,
             Fields =
             [
@@ -204,7 +203,7 @@ public sealed class FirstSettingsProvider : PointOnlyGameSettingsProvider
 {
     public override string DisplayName => "First";
     public override string? Description => "Configure the claim limit, reward curve, and chat messages.";
-    public override string Icon => Icons.Material.Filled.LooksOne;
+    public override string Icon => "LooksOne";
     public override string? PointsGameName => FirstGameOptions.GameName;
 
     public override async Task<Dictionary<string, object?>> LoadAsync(IServiceProvider serviceProvider)
@@ -254,7 +253,7 @@ public sealed class FirstSettingsProvider : PointOnlyGameSettingsProvider
         {
             Title = "Gameplay",
             Description = "Award = starting award minus prior claims multiplied by the per-claim decrease. Fractional results round down.",
-            Icon = Icons.Material.Filled.Settings,
+            Icon = "Settings",
             Columns = 2,
             Fields =
             [
@@ -267,7 +266,7 @@ public sealed class FirstSettingsProvider : PointOnlyGameSettingsProvider
         {
             Title = "Messages",
             Description = "Award variables: {Position}, {Amount}, {PointType}",
-            Icon = Icons.Material.Filled.Chat,
+            Icon = "Chat",
             Fields =
             [
                 new() { Key = FirstGameOptions.OfflineMessageSetting, Label = "Offline", FieldType = GameSettingFieldType.String },

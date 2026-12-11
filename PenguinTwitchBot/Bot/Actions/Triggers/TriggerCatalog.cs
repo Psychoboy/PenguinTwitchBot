@@ -1,4 +1,3 @@
-using MudBlazor;
 using System.Text.Json;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations;
@@ -11,7 +10,7 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
         string Name,
         string Description,
         string Icon,
-        Color Color,
+        string Color,
         int Order
     );
 
@@ -24,7 +23,7 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
         public string DisplayName { get; init; } = string.Empty;
         public string Description { get; init; } = string.Empty;
         public string Icon { get; init; } = string.Empty;
-        public Color Color { get; init; } = Color.Default;
+        public string Color { get; init; } = "Default";
         public string? FeatureKey { get; init; }
 
         // For DefaultCommand triggers
@@ -43,72 +42,72 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 Id: "twitch",
                 Name: "Twitch & Stream",
                 Description: "Follows, subs, cheers, raids, channel points, ads, and stream status",
-                Icon: Icons.Material.Filled.LiveTv,
-                Color: Color.Secondary,
+                Icon: "LiveTv",
+                Color: "Secondary",
                 Order: 1
             ),
             new(
                 Id: "minigames",
                 Name: "Minigames",
                 Description: "Parachute drop, plinko, balloon, curling, golf, racing, starship, UFO claw, defuse, wheel spin, and heist",
-                Icon: Icons.Material.Filled.SportsEsports,
-                Color: Color.Success,
+                Icon: "SportsEsports",
+                Color: "Success",
                 Order: 2
             ),
             new(
                 Id: "gambling",
                 Name: "Gambling & Points",
                 Description: "Gamble, slots, dice rolls, and steal commands",
-                Icon: Icons.Material.Filled.Casino,
-                Color: Color.Warning,
+                Icon: "Casino",
+                Color: "Warning",
                 Order: 3
             ),
             new(
                 Id: "fishing",
                 Name: "Fishing",
                 Description: "Fish catches, tournaments, gear durability breaks, and accidents",
-                Icon: Icons.Material.Filled.Phishing,
-                Color: Color.Info,
+                Icon: "Phishing",
+                Color: "Info",
                 Order: 4
             ),
             new(
                 Id: "chat-commands",
                 Name: "Chat & Commands",
                 Description: "Custom chat commands and keyword detection in chat",
-                Icon: Icons.Material.Filled.Terminal,
-                Color: Color.Primary,
+                Icon: "Terminal",
+                Color: "Primary",
                 Order: 5
             ),
             new(
                 Id: "counters",
                 Name: "Counters & Utilities",
                 Description: "Built-in death counter events (custom generic counters trigger via Chat Commands)",
-                Icon: Icons.Material.Filled.Numbers,
-                Color: Color.Default,
+                Icon: "Numbers",
+                Color: "Default",
                 Order: 6
             ),
             new(
                 Id: "timers",
                 Name: "Timers & Schedules",
                 Description: "Recurring interval and scheduled timer triggers",
-                Icon: Icons.Material.Filled.Timer,
-                Color: Color.Info,
+                Icon: "Timer",
+                Color: "Info",
                 Order: 7
             ),
             new(
                 Id: "media",
                 Name: "Media & Audio",
                 Description: "Banned song requests and music events",
-                Icon: Icons.Material.Filled.MusicNote,
-                Color: Color.Error,
+                Icon: "MusicNote",
+                Color: "Error",
                 Order: 8
             ),
             new(
                 Id: "general",
                 Name: "General & Manual",
                 Description: "Manual triggers fired from the UI, stream deck, or API",
-                Icon: Icons.Material.Filled.TouchApp,
-                Color: Color.Default,
+                Icon: "TouchApp",
+                Color: "Default",
                 Order: 9
             )
         };
@@ -124,8 +123,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Twitch & Stream",
                 DisplayName = "Channel Follow",
                 Description = "Triggers when someone follows the channel",
-                Icon = Icons.Material.Filled.PersonAdd,
-                Color = Color.Secondary,
+                Icon = "PersonAdd",
+                Color = "Secondary",
                 TwitchEventName = "ChannelFollow"
             },
             new()
@@ -136,8 +135,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Twitch & Stream",
                 DisplayName = "Channel Cheer",
                 Description = "Triggers when someone cheers bits in chat",
-                Icon = Icons.Material.Filled.Diamond,
-                Color = Color.Secondary,
+                Icon = "Diamond",
+                Color = "Secondary",
                 TwitchEventName = "ChannelCheer"
             },
             new()
@@ -148,8 +147,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Twitch & Stream",
                 DisplayName = "Channel Subscribe",
                 Description = "Triggers when someone subscribes for the first time",
-                Icon = Icons.Material.Filled.Star,
-                Color = Color.Secondary,
+                Icon = "Star",
+                Color = "Secondary",
                 TwitchEventName = "ChannelSubscribe"
             },
             new()
@@ -160,8 +159,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Twitch & Stream",
                 DisplayName = "Subscription Renewal (Resub)",
                 Description = "Triggers when someone renews their subscription",
-                Icon = Icons.Material.Filled.Stars,
-                Color = Color.Secondary,
+                Icon = "Stars",
+                Color = "Secondary",
                 TwitchEventName = "ChannelSubscriptionMessage"
             },
             new()
@@ -172,8 +171,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Twitch & Stream",
                 DisplayName = "Subscription Gift",
                 Description = "Triggers when someone gifts subscriptions",
-                Icon = Icons.Material.Filled.CardGiftcard,
-                Color = Color.Secondary,
+                Icon = "CardGiftcard",
+                Color = "Secondary",
                 TwitchEventName = "ChannelSubscriptionGift"
             },
             new()
@@ -184,8 +183,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Twitch & Stream",
                 DisplayName = "Subscription End",
                 Description = "Triggers when a subscription expires",
-                Icon = Icons.Material.Filled.StarBorder,
-                Color = Color.Secondary,
+                Icon = "StarBorder",
+                Color = "Secondary",
                 TwitchEventName = "ChannelSubscriptionEnd"
             },
             new()
@@ -196,8 +195,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Twitch & Stream",
                 DisplayName = "Channel Point Redemption",
                 Description = "Triggers when someone redeems a channel point reward",
-                Icon = Icons.Material.Filled.Loyalty,
-                Color = Color.Secondary,
+                Icon = "Loyalty",
+                Color = "Secondary",
                 TwitchEventName = "ChannelPointsCustomRewardRedemptionAdd"
             },
             new()
@@ -208,8 +207,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Twitch & Stream",
                 DisplayName = "Channel Raid",
                 Description = "Triggers when the channel is raided by another streamer",
-                Icon = Icons.Material.Filled.GroupAdd,
-                Color = Color.Secondary,
+                Icon = "GroupAdd",
+                Color = "Secondary",
                 TwitchEventName = "ChannelRaid"
             },
             new()
@@ -220,8 +219,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Twitch & Stream",
                 DisplayName = "Stream Online",
                 Description = "Triggers when the stream goes live",
-                Icon = Icons.Material.Filled.PlayCircle,
-                Color = Color.Secondary,
+                Icon = "PlayCircle",
+                Color = "Secondary",
                 TwitchEventName = "StreamOnline"
             },
             new()
@@ -232,8 +231,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Twitch & Stream",
                 DisplayName = "Stream Offline",
                 Description = "Triggers when the stream ends",
-                Icon = Icons.Material.Filled.StopCircle,
-                Color = Color.Secondary,
+                Icon = "StopCircle",
+                Color = "Secondary",
                 TwitchEventName = "StreamOffline"
             },
             new()
@@ -244,8 +243,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Twitch & Stream",
                 DisplayName = "Channel Ban",
                 Description = "Triggers when someone is banned from chat",
-                Icon = Icons.Material.Filled.Block,
-                Color = Color.Secondary,
+                Icon = "Block",
+                Color = "Secondary",
                 TwitchEventName = "ChannelBan"
             },
             new()
@@ -256,8 +255,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Twitch & Stream",
                 DisplayName = "Channel Unban",
                 Description = "Triggers when someone is unbanned from chat",
-                Icon = Icons.Material.Filled.CheckCircle,
-                Color = Color.Secondary,
+                Icon = "CheckCircle",
+                Color = "Secondary",
                 TwitchEventName = "ChannelUnban"
             },
             new()
@@ -268,8 +267,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Twitch & Stream",
                 DisplayName = "Ad Break Begin",
                 Description = "Triggers when a commercial ad break starts",
-                Icon = Icons.Material.Filled.Campaign,
-                Color = Color.Secondary,
+                Icon = "Campaign",
+                Color = "Secondary",
                 TwitchEventName = "ChannelAdBreakBegin"
             },
             new()
@@ -280,8 +279,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Twitch & Stream",
                 DisplayName = "Bits Use (Power-ups)",
                 Description = "Triggers when someone uses bits, celebrations, or power-ups",
-                Icon = Icons.Material.Filled.Bolt,
-                Color = Color.Secondary,
+                Icon = "Bolt",
+                Color = "Secondary",
                 TwitchEventName = "ChannelBitsUse"
             },
             new()
@@ -292,8 +291,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Twitch & Stream",
                 DisplayName = "Chat Notification",
                 Description = "Triggers on chat system notices (sub, resub, raid, streak, announcements)",
-                Icon = Icons.Material.Filled.Notifications,
-                Color = Color.Secondary,
+                Icon = "Notifications",
+                Color = "Secondary",
                 TwitchEventName = "ChannelChatNotification"
             },
 
@@ -306,8 +305,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Parachute Drop - Bullseye",
                 Description = "Triggers when a parachute droplet hits the exact center bullseye",
-                Icon = Icons.Material.Filled.Adjust,
-                Color = Color.Success,
+                Icon = "Adjust",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "drop",
                 DefaultCommandEventType = DefaultCommandEventTypes.ParachuteBullseye
@@ -320,8 +319,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Parachute Drop - Win",
                 Description = "Triggers when a parachute droplet lands on a winning zone",
-                Icon = Icons.Material.Filled.EmojiEvents,
-                Color = Color.Success,
+                Icon = "EmojiEvents",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "drop",
                 DefaultCommandEventType = DefaultCommandEventTypes.ParachuteWin
@@ -334,8 +333,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Parachute Drop - Missed (Lose)",
                 Description = "Triggers when a parachute droplet misses the landing zone",
-                Icon = Icons.Material.Filled.Cancel,
-                Color = Color.Success,
+                Icon = "Cancel",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "drop",
                 DefaultCommandEventType = DefaultCommandEventTypes.ParachuteLose
@@ -348,8 +347,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Parachute Drop - Round Started",
                 Description = "Triggers when a timed parachute session/round actually starts",
-                Icon = Icons.Material.Filled.PlayCircle,
-                Color = Color.Success,
+                Icon = "PlayCircle",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "drop",
                 DefaultCommandEventType = DefaultCommandEventTypes.ParachuteStart
@@ -362,8 +361,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Parachute Drop - Round Ended",
                 Description = "Triggers when a timed parachute session/round concludes",
-                Icon = Icons.Material.Filled.FlagCircle,
-                Color = Color.Success,
+                Icon = "FlagCircle",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "drop",
                 DefaultCommandEventType = DefaultCommandEventTypes.ParachuteEnd
@@ -376,8 +375,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Parachute Drop - Rocket Kill",
                 Description = "Triggers when a rocket destroys a player's parachute, sending them into a free-fall crash",
-                Icon = Icons.Material.Filled.RocketLaunch,
-                Color = Color.Error,
+                Icon = "RocketLaunch",
+                Color = "Error",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "drop",
                 DefaultCommandEventType = DefaultCommandEventTypes.ParachuteRocketKill
@@ -390,8 +389,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Plinko - Win",
                 Description = "Triggers when a plinko puck lands in a winning multiplier bucket",
-                Icon = Icons.Material.Filled.Casino,
-                Color = Color.Success,
+                Icon = "Casino",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "plinko",
                 DefaultCommandEventType = DefaultCommandEventTypes.PlinkoWin
@@ -404,8 +403,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Plinko - Lose",
                 Description = "Triggers when a plinko puck lands in a losing bucket",
-                Icon = Icons.Material.Filled.Cancel,
-                Color = Color.Success,
+                Icon = "Cancel",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "plinko",
                 DefaultCommandEventType = DefaultCommandEventTypes.PlinkoLose
@@ -418,8 +417,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Plinko - Round Started",
                 Description = "Triggers when a timed plinko session/round actually starts",
-                Icon = Icons.Material.Filled.PlayCircle,
-                Color = Color.Success,
+                Icon = "PlayCircle",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "plinko",
                 DefaultCommandEventType = DefaultCommandEventTypes.PlinkoStart
@@ -432,8 +431,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Plinko - Round Ended",
                 Description = "Triggers when a timed plinko session/round concludes",
-                Icon = Icons.Material.Filled.FlagCircle,
-                Color = Color.Success,
+                Icon = "FlagCircle",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "plinko",
                 DefaultCommandEventType = DefaultCommandEventTypes.PlinkoEnd
@@ -446,8 +445,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Balloon Ascent - Bullseye",
                 Description = "Triggers when a balloon reaches the center bullseye of the sky arch",
-                Icon = Icons.Material.Filled.GpsFixed,
-                Color = Color.Success,
+                Icon = "GpsFixed",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "balloon",
                 DefaultCommandEventType = DefaultCommandEventTypes.BalloonBullseye
@@ -460,8 +459,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Balloon Ascent - Win",
                 Description = "Triggers when a balloon reaches the sky arch target zone",
-                Icon = Icons.Material.Filled.Celebration,
-                Color = Color.Success,
+                Icon = "Celebration",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "balloon",
                 DefaultCommandEventType = DefaultCommandEventTypes.BalloonWin
@@ -474,8 +473,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Balloon Ascent - Miss",
                 Description = "Triggers when a balloon misses the sky arch target zone",
-                Icon = Icons.Material.Filled.Cancel,
-                Color = Color.Success,
+                Icon = "Cancel",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "balloon",
                 DefaultCommandEventType = DefaultCommandEventTypes.BalloonLose
@@ -488,8 +487,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Balloon Ascent - Popped",
                 Description = "Triggers when a balloon is popped mid-air by falling hazards",
-                Icon = Icons.Material.Filled.Dangerous,
-                Color = Color.Success,
+                Icon = "Dangerous",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "balloon",
                 DefaultCommandEventType = DefaultCommandEventTypes.BalloonPop
@@ -502,8 +501,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Balloon Ascent - Round Started",
                 Description = "Triggers when a timed balloon ascent session starts",
-                Icon = Icons.Material.Filled.PlayCircle,
-                Color = Color.Success,
+                Icon = "PlayCircle",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "balloon",
                 DefaultCommandEventType = DefaultCommandEventTypes.BalloonStart
@@ -516,8 +515,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Balloon Ascent - Round Ended",
                 Description = "Triggers when a timed balloon ascent session concludes",
-                Icon = Icons.Material.Filled.FlagCircle,
-                Color = Color.Success,
+                Icon = "FlagCircle",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "balloon",
                 DefaultCommandEventType = DefaultCommandEventTypes.BalloonEnd
@@ -530,8 +529,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Curling - Bullseye (Button)",
                 Description = "Triggers when a curling stone stops dead-center on the button (100 pts)",
-                Icon = Icons.Material.Filled.GpsFixed,
-                Color = Color.Success,
+                Icon = "GpsFixed",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "curl",
                 DefaultCommandEventType = DefaultCommandEventTypes.CurlingBullseye
@@ -544,8 +543,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Curling - Win (In House)",
                 Description = "Triggers when a curling stone stops inside a scoring ring",
-                Icon = Icons.Material.Filled.SportsHockey,
-                Color = Color.Success,
+                Icon = "SportsHockey",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "curl",
                 DefaultCommandEventType = DefaultCommandEventTypes.CurlingWin
@@ -558,8 +557,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Curling - Miss / Gutter",
                 Description = "Triggers when a curling stone misses the house or slides into the gutter",
-                Icon = Icons.Material.Filled.Cancel,
-                Color = Color.Success,
+                Icon = "Cancel",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "curl",
                 DefaultCommandEventType = DefaultCommandEventTypes.CurlingLose
@@ -572,8 +571,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Curling - Round Started",
                 Description = "Triggers when a timed curling session starts",
-                Icon = Icons.Material.Filled.PlayCircle,
-                Color = Color.Success,
+                Icon = "PlayCircle",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "curl",
                 DefaultCommandEventType = DefaultCommandEventTypes.CurlingStart
@@ -586,8 +585,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Curling - Round Ended",
                 Description = "Triggers when a timed curling session concludes",
-                Icon = Icons.Material.Filled.FlagCircle,
-                Color = Color.Success,
+                Icon = "FlagCircle",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "curl",
                 DefaultCommandEventType = DefaultCommandEventTypes.CurlingEnd
@@ -600,8 +599,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Golf - Sunk in Cup / Hole-in-One",
                 Description = "Triggers when a golf shot is sunk directly into the cup (100 base score)",
-                Icon = Icons.Material.Filled.GolfCourse,
-                Color = Color.Success,
+                Icon = "GolfCourse",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "golf",
                 DefaultCommandEventType = DefaultCommandEventTypes.GolfBullseye
@@ -614,8 +613,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Golf - On the Green (Win)",
                 Description = "Triggers when a golf ball rests on the putting green or is sunk in the cup",
-                Icon = Icons.Material.Filled.Flag,
-                Color = Color.Success,
+                Icon = "Flag",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "golf",
                 DefaultCommandEventType = DefaultCommandEventTypes.GolfWin
@@ -628,8 +627,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Golf - Off the Green (Miss)",
                 Description = "Triggers when a golf ball misses the putting green (short or overshot)",
-                Icon = Icons.Material.Filled.Cancel,
-                Color = Color.Success,
+                Icon = "Cancel",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "golf",
                 DefaultCommandEventType = DefaultCommandEventTypes.GolfLose
@@ -642,8 +641,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Golf - Round Started",
                 Description = "Triggers when a timed golf session starts",
-                Icon = Icons.Material.Filled.PlayCircle,
-                Color = Color.Success,
+                Icon = "PlayCircle",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "golf",
                 DefaultCommandEventType = DefaultCommandEventTypes.GolfStart
@@ -656,8 +655,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Golf - Round Ended",
                 Description = "Triggers when a timed golf session concludes",
-                Icon = Icons.Material.Filled.FlagCircle,
-                Color = Color.Success,
+                Icon = "FlagCircle",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "golf",
                 DefaultCommandEventType = DefaultCommandEventTypes.GolfEnd
@@ -670,8 +669,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Racing - 1st Place (Win)",
                 Description = "Triggers when a racer finishes in 1st place in a Grand Prix or wins a Destruction Derby",
-                Icon = Icons.Material.Filled.EmojiEvents,
-                Color = Color.Warning,
+                Icon = "EmojiEvents",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "race",
                 DefaultCommandEventType = DefaultCommandEventTypes.RacingWin
@@ -684,8 +683,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Racing - Podium Finish (Top 3)",
                 Description = "Triggers when a racer finishes in 1st, 2nd, or 3rd place on the podium",
-                Icon = Icons.Material.Filled.WorkspacePremium,
-                Color = Color.Primary,
+                Icon = "WorkspacePremium",
+                Color = "Primary",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "race",
                 DefaultCommandEventType = DefaultCommandEventTypes.RacingPodium
@@ -698,8 +697,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Racing - Race Match Concluded (Final Results)",
                 Description = "Triggers once when the entire race or championship final concludes, providing podium results, winner, and match stats",
-                Icon = Icons.Material.Filled.SportsScore,
-                Color = Color.Success,
+                Icon = "SportsScore",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "race",
                 DefaultCommandEventType = DefaultCommandEventTypes.RacingComplete
@@ -712,8 +711,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Racing - Racer Finished (Individual Finish)",
                 Description = "Triggers for each individual racer as they cross the finish line; supports placement, game mode, and outcome filters",
-                Icon = Icons.Material.Filled.Flag,
-                Color = Color.Info,
+                Icon = "Flag",
+                Color = "Info",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "race",
                 DefaultCommandEventType = DefaultCommandEventTypes.RacingEnd
@@ -726,8 +725,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Racing - Derby Knockout",
                 Description = "Triggers when a racer delivers a knockout blow that totals an opponent in Destruction Derby or Combat mode",
-                Icon = Icons.Material.Filled.LocalFireDepartment,
-                Color = Color.Error,
+                Icon = "LocalFireDepartment",
+                Color = "Error",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "race",
                 DefaultCommandEventType = DefaultCommandEventTypes.RacingDerbyKnockout
@@ -740,8 +739,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Racing - Crash / Wreck",
                 Description = "Triggers when a racer spins out, crashes into obstacles, or gets wrecked",
-                Icon = Icons.Material.Filled.CarCrash,
-                Color = Color.Error,
+                Icon = "CarCrash",
+                Color = "Error",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "race",
                 DefaultCommandEventType = DefaultCommandEventTypes.RacingWreck
@@ -754,8 +753,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Racing - Race Started (Green Flag)",
                 Description = "Triggers when the green flag drops and racers launch off the starting grid",
-                Icon = Icons.Material.Filled.PlayCircle,
-                Color = Color.Success,
+                Icon = "PlayCircle",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "race",
                 DefaultCommandEventType = DefaultCommandEventTypes.RacingStart
@@ -768,8 +767,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Racing - Lobby Opened",
                 Description = "Triggers when a new racing lobby opens for chatters to join via !race",
-                Icon = Icons.Material.Filled.GroupAdd,
-                Color = Color.Info,
+                Icon = "GroupAdd",
+                Color = "Info",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "race",
                 DefaultCommandEventType = DefaultCommandEventTypes.RacingLobbyOpened
@@ -782,8 +781,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Racing - Time Trial Completed",
                 Description = "Triggers when a solo driver completes a time trial sprint",
-                Icon = Icons.Material.Filled.Timer,
-                Color = Color.Info,
+                Icon = "Timer",
+                Color = "Info",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "timetrial",
                 DefaultCommandEventType = DefaultCommandEventTypes.RacingTimeTrialComplete
@@ -796,8 +795,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Starship Expedition - Boarding Opened",
                 Description = "Triggers when the crew boarding window opens",
-                Icon = Icons.Material.Filled.GroupAdd,
-                Color = Color.Success,
+                Icon = "GroupAdd",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "starship",
                 DefaultCommandEventType = DefaultCommandEventTypes.StarshipBoardingOpened
@@ -810,8 +809,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Starship Expedition - Crew Joined",
                 Description = "Triggers when a viewer joins the crew before launch",
-                Icon = Icons.Material.Filled.PersonAdd,
-                Color = Color.Success,
+                Icon = "PersonAdd",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "starship",
                 DefaultCommandEventType = DefaultCommandEventTypes.StarshipCrewJoined
@@ -824,8 +823,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Starship Expedition - Event Opened",
                 Description = "Triggers when a crew event opens for voting",
-                Icon = Icons.Material.Filled.HowToVote,
-                Color = Color.Success,
+                Icon = "HowToVote",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "starship",
                 DefaultCommandEventType = DefaultCommandEventTypes.StarshipEventOpened
@@ -838,8 +837,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Starship Expedition - Event Resolved",
                 Description = "Triggers when a crew vote resolves",
-                Icon = Icons.Material.Filled.DoneAll,
-                Color = Color.Success,
+                Icon = "DoneAll",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "starship",
                 DefaultCommandEventType = DefaultCommandEventTypes.StarshipEventResolved
@@ -852,8 +851,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Starship Expedition - Event Step Advanced",
                 Description = "Triggers when a multi-step crew event moves to its next step (for example after a scan or securing the area)",
-                Icon = Icons.Material.Filled.SkipNext,
-                Color = Color.Success,
+                Icon = "SkipNext",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "starship",
                 DefaultCommandEventType = DefaultCommandEventTypes.StarshipEventStepAdvanced
@@ -866,8 +865,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Starship Expedition - Event Succeeded",
                 Description = "Triggers when a crew event's outcome roll succeeds, even with point rewards disabled",
-                Icon = Icons.Material.Filled.CheckCircle,
-                Color = Color.Success,
+                Icon = "CheckCircle",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "starship",
                 DefaultCommandEventType = DefaultCommandEventTypes.StarshipEventSucceeded
@@ -880,8 +879,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Starship Expedition - Event Failed",
                 Description = "Triggers when a crew event's outcome roll fails, even without point losses",
-                Icon = Icons.Material.Filled.ReportProblem,
-                Color = Color.Warning,
+                Icon = "ReportProblem",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "starship",
                 DefaultCommandEventType = DefaultCommandEventTypes.StarshipEventFailed
@@ -894,8 +893,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Starship Expedition - Voyage Ended",
                 Description = "Triggers when a voyage returns or is aborted",
-                Icon = Icons.Material.Filled.FlagCircle,
-                Color = Color.Success,
+                Icon = "FlagCircle",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "starship",
                 DefaultCommandEventType = DefaultCommandEventTypes.StarshipVoyageEnded
@@ -908,8 +907,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Starship Expedition - Crew Reward Banked",
                 Description = "Triggers once when a crew member's station payout is settled",
-                Icon = Icons.Material.Filled.AccountBalance,
-                Color = Color.Success,
+                Icon = "AccountBalance",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "starship",
                 DefaultCommandEventType = DefaultCommandEventTypes.StarshipCrewRewardBanked
@@ -922,8 +921,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Starship Expedition - Risk Succeeded",
                 Description = "Triggers for a crew member who succeeds at a confirmed risky action (only events that offer a risky choice)",
-                Icon = Icons.Material.Filled.CheckCircle,
-                Color = Color.Success,
+                Icon = "CheckCircle",
+                Color = "Success",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "starship",
                 DefaultCommandEventType = DefaultCommandEventTypes.StarshipRiskSucceeded
@@ -936,8 +935,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Starship Expedition - Risk Failed",
                 Description = "Triggers for a crew member who fails a confirmed risky action (only events that offer a risky choice)",
-                Icon = Icons.Material.Filled.Warning,
-                Color = Color.Warning,
+                Icon = "Warning",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "starship",
                 DefaultCommandEventType = DefaultCommandEventTypes.StarshipRiskFailed
@@ -950,8 +949,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Defuse - Success",
                 Description = "Triggers when a user successfully defuses the bomb",
-                Icon = Icons.Material.Filled.CheckCircle,
-                Color = Color.Success,
+                Icon = "CheckCircle",
+                Color = "Success",
                 FeatureKey = FeatureKeys.Defuse,
                 DefaultCommandName = "defuse",
                 DefaultCommandEventType = DefaultCommandEventTypes.DefuseSuccess
@@ -964,8 +963,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Defuse - Failure (Boom)",
                 Description = "Triggers when the bomb defusal fails and explodes",
-                Icon = Icons.Material.Filled.Dangerous,
-                Color = Color.Success,
+                Icon = "Dangerous",
+                Color = "Success",
                 FeatureKey = FeatureKeys.Defuse,
                 DefaultCommandName = "defuse",
                 DefaultCommandEventType = DefaultCommandEventTypes.DefuseFailure
@@ -978,8 +977,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Wheel Spin - Result",
                 Description = "Triggers when the wheel finishes spinning and awards an outcome",
-                Icon = Icons.Material.Filled.ChangeCircle,
-                Color = Color.Success,
+                Icon = "ChangeCircle",
+                Color = "Success",
                 FeatureKey = FeatureKeys.WheeledGame,
                 DefaultCommandName = "spinwheel",
                 DefaultCommandEventType = DefaultCommandEventTypes.WheelSpinResult
@@ -989,7 +988,7 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 Id = "ufoclaw-result", Type = TriggerTypes.DefaultCommand,
                 CategoryId = "minigames", CategoryName = "Minigames",
                 DisplayName = "UFO Claw - Result", Description = "Triggers once when the claw reveals its selected prize or viewer",
-                Icon = Icons.Material.Filled.CardGiftcard, Color = Color.Success, FeatureKey = FeatureKeys.DropGames,
+                Icon = "CardGiftcard", Color = "Success", FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "joinclaw", DefaultCommandEventType = DefaultCommandEventTypes.UfoClawResult
             },
             new()
@@ -1000,8 +999,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Bank Heist - Started",
                 Description = "Triggers when a new bank heist entry starts",
-                Icon = Icons.Material.Filled.Security,
-                Color = Color.Success,
+                Icon = "Security",
+                Color = "Success",
                 FeatureKey = FeatureKeys.Heist,
                 DefaultCommandName = "heist",
                 DefaultCommandEventType = DefaultCommandEventTypes.HeistStarted
@@ -1014,8 +1013,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Bank Heist - User Survived",
                 Description = "Triggers when a participant survives the heist with loot",
-                Icon = Icons.Material.Filled.SentimentVerySatisfied,
-                Color = Color.Success,
+                Icon = "SentimentVerySatisfied",
+                Color = "Success",
                 FeatureKey = FeatureKeys.Heist,
                 DefaultCommandName = "heist",
                 DefaultCommandEventType = DefaultCommandEventTypes.HeistUserSurvived
@@ -1028,8 +1027,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Bank Heist - User Caught",
                 Description = "Triggers when a participant gets caught by the police",
-                Icon = Icons.Material.Filled.SentimentDissatisfied,
-                Color = Color.Success,
+                Icon = "SentimentDissatisfied",
+                Color = "Success",
                 FeatureKey = FeatureKeys.Heist,
                 DefaultCommandName = "heist",
                 DefaultCommandEventType = DefaultCommandEventTypes.HeistUserCaught
@@ -1042,8 +1041,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "Bank Heist - Ended",
                 Description = "Triggers when the bank heist concludes and results are tallied",
-                Icon = Icons.Material.Filled.Flag,
-                Color = Color.Success,
+                Icon = "Flag",
+                Color = "Success",
                 FeatureKey = FeatureKeys.Heist,
                 DefaultCommandName = "heist",
                 DefaultCommandEventType = DefaultCommandEventTypes.HeistEnded
@@ -1058,8 +1057,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Gambling & Points",
                 DisplayName = "Gamble - Jackpot Win",
                 Description = "Triggers when a user hits the jackpot on !gamble",
-                Icon = Icons.Material.Filled.MonetizationOn,
-                Color = Color.Warning,
+                Icon = "MonetizationOn",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.Gamble,
                 DefaultCommandName = "gamble",
                 DefaultCommandEventType = DefaultCommandEventTypes.GambleJackpotWin
@@ -1072,8 +1071,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Gambling & Points",
                 DisplayName = "Gamble - Win",
                 Description = "Triggers on a regular winning !gamble roll",
-                Icon = Icons.Material.Filled.ThumbUp,
-                Color = Color.Warning,
+                Icon = "ThumbUp",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.Gamble,
                 DefaultCommandName = "gamble",
                 DefaultCommandEventType = DefaultCommandEventTypes.GambleWin
@@ -1086,8 +1085,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Gambling & Points",
                 DisplayName = "Gamble - Lose",
                 Description = "Triggers on a losing !gamble roll",
-                Icon = Icons.Material.Filled.ThumbDown,
-                Color = Color.Warning,
+                Icon = "ThumbDown",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.Gamble,
                 DefaultCommandName = "gamble",
                 DefaultCommandEventType = DefaultCommandEventTypes.GambleLose
@@ -1100,8 +1099,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Gambling & Points",
                 DisplayName = "Roulette - Win",
                 Description = "Triggers when a valid !roulette bet wins",
-                Icon = Icons.Material.Filled.ThumbUp,
-                Color = Color.Warning,
+                Icon = "ThumbUp",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.Roulette,
                 DefaultCommandName = "roulette",
                 DefaultCommandEventType = DefaultCommandEventTypes.RouletteWin
@@ -1114,8 +1113,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Gambling & Points",
                 DisplayName = "Roulette - Lose",
                 Description = "Triggers when a valid !roulette bet loses",
-                Icon = Icons.Material.Filled.ThumbDown,
-                Color = Color.Warning,
+                Icon = "ThumbDown",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.Roulette,
                 DefaultCommandName = "roulette",
                 DefaultCommandEventType = DefaultCommandEventTypes.RouletteLose
@@ -1128,8 +1127,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Minigames",
                 DisplayName = "FFA - Winner",
                 Description = "Triggers when the free-for-all selects and pays its winner",
-                Icon = Icons.Material.Filled.EmojiEvents,
-                Color = Color.Success,
+                Icon = "EmojiEvents",
+                Color = "Success",
                 FeatureKey = FeatureKeys.FFA,
                 DefaultCommandName = "ffa",
                 DefaultCommandEventType = DefaultCommandEventTypes.FfaWin
@@ -1142,8 +1141,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Gambling & Points",
                 DisplayName = "Slots - 3 of a Kind",
                 Description = "Triggers when 3 matching symbols line up in !slots",
-                Icon = Icons.Material.Filled.Filter3,
-                Color = Color.Warning,
+                Icon = "Filter3",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.Slots,
                 DefaultCommandName = "slot",
                 DefaultCommandEventType = DefaultCommandEventTypes.SlotsThreeOfAKind
@@ -1156,8 +1155,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Gambling & Points",
                 DisplayName = "Slots - 2 of a Kind",
                 Description = "Triggers when 2 matching symbols line up in !slots",
-                Icon = Icons.Material.Filled.Filter2,
-                Color = Color.Warning,
+                Icon = "Filter2",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.Slots,
                 DefaultCommandName = "slot",
                 DefaultCommandEventType = DefaultCommandEventTypes.SlotsTwoOfAKind
@@ -1170,8 +1169,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Gambling & Points",
                 DisplayName = "Slots - Lose",
                 Description = "Triggers on a losing spin in !slots",
-                Icon = Icons.Material.Filled.Cancel,
-                Color = Color.Warning,
+                Icon = "Cancel",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.Slots,
                 DefaultCommandName = "slot",
                 DefaultCommandEventType = DefaultCommandEventTypes.SlotsLose
@@ -1184,8 +1183,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Gambling & Points",
                 DisplayName = "Dice Roll - Doubles",
                 Description = "Triggers when matching numbers are rolled in !roll",
-                Icon = Icons.Material.Filled.Casino,
-                Color = Color.Warning,
+                Icon = "Casino",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.Roll,
                 DefaultCommandName = "roll",
                 DefaultCommandEventType = DefaultCommandEventTypes.RollDoubles
@@ -1198,8 +1197,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Gambling & Points",
                 DisplayName = "Dice Roll - Snake Eyes (Double 1s)",
                 Description = "Triggers when double 1s are rolled in !roll",
-                Icon = Icons.Material.Filled.Filter1,
-                Color = Color.Warning,
+                Icon = "Filter1",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.Roll,
                 DefaultCommandName = "roll",
                 DefaultCommandEventType = DefaultCommandEventTypes.RollSnakeEyes
@@ -1212,8 +1211,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Gambling & Points",
                 DisplayName = "Dice Roll - Boxcars (Double 6s)",
                 Description = "Triggers when double 6s are rolled in !roll",
-                Icon = Icons.Material.Filled.Filter6,
-                Color = Color.Warning,
+                Icon = "Filter6",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.Roll,
                 DefaultCommandName = "roll",
                 DefaultCommandEventType = DefaultCommandEventTypes.RollBoxcars
@@ -1226,8 +1225,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Gambling & Points",
                 DisplayName = "Dice Roll - Lose",
                 Description = "Triggers on a losing roll in !roll",
-                Icon = Icons.Material.Filled.Cancel,
-                Color = Color.Warning,
+                Icon = "Cancel",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.Roll,
                 DefaultCommandName = "roll",
                 DefaultCommandEventType = DefaultCommandEventTypes.RollLose
@@ -1240,8 +1239,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Gambling & Points",
                 DisplayName = "Steal - Success",
                 Description = "Triggers when a user successfully steals points from another user",
-                Icon = Icons.Material.Filled.Paid,
-                Color = Color.Warning,
+                Icon = "Paid",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.Steal,
                 DefaultCommandName = "steal",
                 DefaultCommandEventType = DefaultCommandEventTypes.StealSuccess
@@ -1254,8 +1253,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Gambling & Points",
                 DisplayName = "Steal - Failed",
                 Description = "Triggers when a steal attempt fails and points are lost",
-                Icon = Icons.Material.Filled.HighlightOff,
-                Color = Color.Warning,
+                Icon = "HighlightOff",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.Steal,
                 DefaultCommandName = "steal",
                 DefaultCommandEventType = DefaultCommandEventTypes.StealFailed
@@ -1268,8 +1267,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Gambling & Points",
                 DisplayName = "Steal - Target Too Poor",
                 Description = "Triggers when the target user doesn't have enough points to steal",
-                Icon = Icons.Material.Filled.MoneyOff,
-                Color = Color.Warning,
+                Icon = "MoneyOff",
+                Color = "Warning",
                 FeatureKey = FeatureKeys.Steal,
                 DefaultCommandName = "steal",
                 DefaultCommandEventType = DefaultCommandEventTypes.StealToPoor
@@ -1284,8 +1283,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Fishing",
                 DisplayName = "Fish Caught",
                 Description = "Triggers whenever a fish is caught, with optional filters for fish, category, rarity, stars, weight, or tournament eligibility",
-                Icon = Icons.Material.Filled.Phishing,
-                Color = Color.Info,
+                Icon = "Phishing",
+                Color = "Info",
                 FeatureKey = FeatureKeys.Fishing
             },
             new()
@@ -1296,8 +1295,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Fishing",
                 DisplayName = "Tournament Eligible Catch",
                 Description = "Triggers when a caught fish matches active tournament eligibility or qualifying place",
-                Icon = Icons.Material.Filled.EmojiEvents,
-                Color = Color.Info,
+                Icon = "EmojiEvents",
+                Color = "Info",
                 FeatureKey = FeatureKeys.Fishing
             },
             new()
@@ -1308,8 +1307,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Fishing",
                 DisplayName = "Tournament Start",
                 Description = "Triggers when a fishing tournament starts",
-                Icon = Icons.Material.Filled.PlayCircle,
-                Color = Color.Info,
+                Icon = "PlayCircle",
+                Color = "Info",
                 FeatureKey = FeatureKeys.Fishing
             },
             new()
@@ -1320,8 +1319,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Fishing",
                 DisplayName = "Tournament End",
                 Description = "Triggers when a fishing tournament ends and winners are settled",
-                Icon = Icons.Material.Filled.FlagCircle,
-                Color = Color.Info,
+                Icon = "FlagCircle",
+                Color = "Info",
                 FeatureKey = FeatureKeys.Fishing
             },
             new()
@@ -1332,8 +1331,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Fishing",
                 DisplayName = "Fishing Item Broken",
                 Description = "Triggers when an equipped fishing rod, line, reel, tackle box, or net breaks (durability reaches 0)",
-                Icon = Icons.Material.Filled.BrokenImage,
-                Color = Color.Info,
+                Icon = "BrokenImage",
+                Color = "Info",
                 FeatureKey = FeatureKeys.Fishing
             },
             new()
@@ -1344,8 +1343,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Fishing",
                 DisplayName = "Fishing Accident",
                 Description = "Triggers when an accident occurs while fishing (line snap, rod break, reel jam, tackle box lost, net broken)",
-                Icon = Icons.Material.Filled.WarningAmber,
-                Color = Color.Info,
+                Icon = "WarningAmber",
+                Color = "Info",
                 FeatureKey = FeatureKeys.Fishing
             },
 
@@ -1358,8 +1357,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Chat & Commands",
                 DisplayName = "Chat Command",
                 Description = "Triggers when a custom chat command is used (e.g. !hello)",
-                Icon = Icons.Material.Filled.Terminal,
-                Color = Color.Primary
+                Icon = "Terminal",
+                Color = "Primary"
             },
             new()
             {
@@ -1369,8 +1368,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Chat & Commands",
                 DisplayName = "Chat Keyword",
                 Description = "Triggers when a keyword or pattern is detected in chat messages",
-                Icon = Icons.Material.Filled.SearchOff,
-                Color = Color.Primary
+                Icon = "SearchOff",
+                Color = "Primary"
             },
 
             // === Counters & Utilities ===
@@ -1382,8 +1381,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Counters & Utilities",
                 DisplayName = "Death Counter (!death) - Added (+)",
                 Description = "Triggers when the death counter is incremented for the current game",
-                Icon = Icons.Material.Filled.AddCircle,
-                Color = Color.Default,
+                Icon = "AddCircle",
+                Color = "Default",
                 FeatureKey = FeatureKeys.DeathCounter,
                 DefaultCommandName = "death",
                 DefaultCommandEventType = DefaultCommandEventTypes.DeathIncremented
@@ -1396,8 +1395,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Counters & Utilities",
                 DisplayName = "Death Counter (!death) - Removed (-)",
                 Description = "Triggers when the death counter is decremented for the current game",
-                Icon = Icons.Material.Filled.RemoveCircle,
-                Color = Color.Default,
+                Icon = "RemoveCircle",
+                Color = "Default",
                 FeatureKey = FeatureKeys.DeathCounter,
                 DefaultCommandName = "death",
                 DefaultCommandEventType = DefaultCommandEventTypes.DeathDecremented
@@ -1410,8 +1409,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Counters & Utilities",
                 DisplayName = "Death Counter (!death) - Reset",
                 Description = "Triggers when the death counter is reset to 0 for the current game",
-                Icon = Icons.Material.Filled.RestartAlt,
-                Color = Color.Default,
+                Icon = "RestartAlt",
+                Color = "Default",
                 FeatureKey = FeatureKeys.DeathCounter,
                 DefaultCommandName = "death",
                 DefaultCommandEventType = DefaultCommandEventTypes.DeathReset
@@ -1424,8 +1423,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Counters & Utilities",
                 DisplayName = "Death Counter (!death) - Set",
                 Description = "Triggers when the death counter is set to an exact number for the current game",
-                Icon = Icons.Material.Filled.Edit,
-                Color = Color.Default,
+                Icon = "Edit",
+                Color = "Default",
                 FeatureKey = FeatureKeys.DeathCounter,
                 DefaultCommandName = "death",
                 DefaultCommandEventType = DefaultCommandEventTypes.DeathSet
@@ -1440,8 +1439,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Timers & Schedules",
                 DisplayName = "Timer Group",
                 Description = "Triggers actions on a recurring schedule or interval",
-                Icon = Icons.Material.Filled.Timer,
-                Color = Color.Info,
+                Icon = "Timer",
+                Color = "Info",
                 FeatureKey = FeatureKeys.AutoTimer
             },
             new()
@@ -1452,8 +1451,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Timers & Schedules",
                 DisplayName = "Stream Timer Reached Zero",
                 Description = "Triggers when a counting-down stream timer reaches zero",
-                Icon = Icons.Material.Filled.TimerOff,
-                Color = Color.Info
+                Icon = "TimerOff",
+                Color = "Info"
             },
             new()
             {
@@ -1463,8 +1462,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "General & Manual",
                 DisplayName = "Stream Credits Completed",
                 Description = "Triggers when the Stream Credits overlay finishes rolling",
-                Icon = Icons.Material.Filled.MovieFilter,
-                Color = Color.Warning
+                Icon = "MovieFilter",
+                Color = "Warning"
             },
 
             // === Media & Audio ===
@@ -1476,8 +1475,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "Media & Audio",
                 DisplayName = "Banned Song Request",
                 Description = "Triggers when someone requests a song that has been banned",
-                Icon = Icons.Material.Filled.MusicOff,
-                Color = Color.Error,
+                Icon = "MusicOff",
+                Color = "Error",
                 FeatureKey = FeatureKeys.MusicPlayer
             },
 
@@ -1490,8 +1489,8 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryName = "General & Manual",
                 DisplayName = "Manual",
                 Description = "Triggers manually from the dashboard, hotkey, or API",
-                Icon = Icons.Material.Filled.TouchApp,
-                Color = Color.Default
+                Icon = "TouchApp",
+                Color = "Default"
             }
         };
 

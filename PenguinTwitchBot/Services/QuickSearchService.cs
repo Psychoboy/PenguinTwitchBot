@@ -1,7 +1,6 @@
 namespace PenguinTwitchBot.Services;
 
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Database.Repository;
 
@@ -63,7 +62,7 @@ public class QuickSearchService : IQuickSearchService
             .Select(a => new QuickSearchResult(
                 Title: a.Name,
                 Href: $"/actions/manage?actionId={a.Id}",
-                Icon: Icons.Material.Filled.Tune,
+                Icon: "Tune",
                 Category: "Actions",
                 ResultType: QuickSearchResultType.Action,
                 Subtitle: string.IsNullOrWhiteSpace(a.Group)
@@ -92,7 +91,7 @@ public class QuickSearchService : IQuickSearchService
                     return new QuickSearchResult(
                         Title: t.Name,
                         Href: $"/actions/timers?timerGroupId={t.Id}",
-                        Icon: Icons.Material.Filled.Timer,
+                        Icon: "Timer",
                         Category: "Timers",
                         ResultType: QuickSearchResultType.Timer,
                         Subtitle: $"Timer • Every {intervalText}" + (!t.Active ? " (Disabled)" : "")
@@ -113,7 +112,7 @@ public class QuickSearchService : IQuickSearchService
                 Item = new QuickSearchResult(
                     Title: $"!{c.CommandName}",
                     Href: $"/actions/commands?commandId={c.Id}",
-                    Icon: Icons.Material.Filled.Bolt,
+                    Icon: "Bolt",
                     Category: "Commands",
                     ResultType: QuickSearchResultType.Command,
                     Subtitle: "Action Command" + (!string.IsNullOrWhiteSpace(c.Category) ? $" • {c.Category}" : "") + (c.Disabled ? " (Disabled)" : "")
@@ -136,7 +135,7 @@ public class QuickSearchService : IQuickSearchService
                 Item = new QuickSearchResult(
                     Title: $"!{c.CustomCommandName}",
                     Href: $"/commands/default/{c.Id}",
-                    Icon: Icons.Material.Filled.Terminal,
+                    Icon: "Terminal",
                     Category: "Commands",
                     ResultType: QuickSearchResultType.Command,
                     Subtitle: $"Default Command • {c.ModuleName}" + (c.Disabled ? " (Disabled)" : "")
@@ -158,7 +157,7 @@ public class QuickSearchService : IQuickSearchService
                 Item = new QuickSearchResult(
                     Title: $"!{c.CommandName}",
                     Href: $"/actions/audiocommands?commandId={c.Id}",
-                    Icon: Icons.Material.Filled.AudioFile,
+                    Icon: "AudioFile",
                     Category: "Commands",
                     ResultType: QuickSearchResultType.AudioCommand,
                     Subtitle: "Audio Command" + (!string.IsNullOrWhiteSpace(c.AudioFile) ? $" • {c.AudioFile}" : "") + (c.Disabled ? " (Disabled)" : "")
@@ -180,7 +179,7 @@ public class QuickSearchService : IQuickSearchService
                 Item = new QuickSearchResult(
                     Title: $"!{c.CommandName}",
                     Href: $"/commands/external?commandId={c.Id}",
-                    Icon: Icons.Material.Filled.Extension,
+                    Icon: "Extension",
                     Category: "Commands",
                     ResultType: QuickSearchResultType.ExternalCommand,
                     Subtitle: "External Command" + (!string.IsNullOrWhiteSpace(c.Category) ? $" • {c.Category}" : "") + (c.Disabled ? " (Disabled)" : "")
@@ -213,7 +212,7 @@ public class QuickSearchService : IQuickSearchService
             .Select(k => new QuickSearchResult(
                 Title: k.CommandName,
                 Href: $"/actions/keywords?keywordId={k.Id}",
-                Icon: Icons.Material.Filled.Key,
+                Icon: "Key",
                 Category: "Keywords",
                 ResultType: QuickSearchResultType.Keyword,
                 Subtitle: "Keyword" + (!string.IsNullOrWhiteSpace(k.Category) ? $" • {k.Category}" : "") + (k.Disabled ? " (Disabled)" : "")
@@ -233,7 +232,7 @@ public class QuickSearchService : IQuickSearchService
             .Select(c => new QuickSearchResult(
                 Title: !string.IsNullOrWhiteSpace(c.DisplayName) ? c.DisplayName : c.CounterName,
                 Href: $"/actions/counters?counterId={c.Id}",
-                Icon: Icons.Material.Filled.Numbers,
+                Icon: "Numbers",
                 Category: "Counters",
                 ResultType: QuickSearchResultType.Counter,
                 Subtitle: $"Counter ({c.CounterName}) • Value: {c.Amount}"

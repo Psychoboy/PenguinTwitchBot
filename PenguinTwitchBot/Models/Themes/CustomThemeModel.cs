@@ -1,7 +1,5 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
-using MudBlazor;
-using MudBlazor.Utilities;
 
 namespace PenguinTwitchBot.Models.Themes;
 
@@ -16,16 +14,6 @@ public class CustomThemeModel
 
     public ThemePaletteModel LightPalette { get; set; } = new();
     public ThemePaletteModel DarkPalette { get; set; } = new();
-
-    public MudTheme ToMudTheme()
-    {
-        var theme = new MudTheme();
-
-        LightPalette.ApplyTo(theme.PaletteLight);
-        DarkPalette.ApplyTo(theme.PaletteDark);
-
-        return theme;
-    }
 
     public CustomThemeModel Clone(string newName)
     {
@@ -89,59 +77,11 @@ public class ThemePaletteModel
     public string? Divider { get; set; }
     public string? DividerLight { get; set; }
 
-    public void ApplyTo(Palette palette)
-    {
-        ApplyColor(Primary, c => palette.Primary = c);
-        ApplyColor(Secondary, c => palette.Secondary = c);
-        ApplyColor(Tertiary, c => palette.Tertiary = c);
-        ApplyColor(Info, c => palette.Info = c);
-        ApplyColor(Success, c => palette.Success = c);
-        ApplyColor(Warning, c => palette.Warning = c);
-        ApplyColor(Error, c => palette.Error = c);
-        ApplyColor(Dark, c => palette.Dark = c);
-
-        ApplyColor(Background, c => palette.Background = c);
-        ApplyColor(BackgroundGray, c => palette.BackgroundGray = c);
-        ApplyColor(Surface, c => palette.Surface = c);
-
-        ApplyColor(AppbarBackground, c => palette.AppbarBackground = c);
-        ApplyColor(AppbarText, c => palette.AppbarText = c);
-
-        ApplyColor(DrawerBackground, c => palette.DrawerBackground = c);
-        ApplyColor(DrawerText, c => palette.DrawerText = c);
-        ApplyColor(DrawerIcon, c => palette.DrawerIcon = c);
-
-        ApplyColor(TextPrimary, c => palette.TextPrimary = c);
-        ApplyColor(TextSecondary, c => palette.TextSecondary = c);
-        ApplyColor(TextDisabled, c => palette.TextDisabled = c);
-
-        ApplyColor(ActionDefault, c => palette.ActionDefault = c);
-        ApplyColor(ActionDisabled, c => palette.ActionDisabled = c);
-        ApplyColor(ActionDisabledBackground, c => palette.ActionDisabledBackground = c);
-
-        ApplyColor(LinesDefault, c => palette.LinesDefault = c);
-        ApplyColor(LinesInputs, c => palette.LinesInputs = c);
-        ApplyColor(TableLines, c => palette.TableLines = c);
-        ApplyColor(TableStriped, c => palette.TableStriped = c);
-        ApplyColor(TableHover, c => palette.TableHover = c);
-        ApplyColor(Divider, c => palette.Divider = c);
-        ApplyColor(DividerLight, c => palette.DividerLight = c);
-
-        palette.PrimaryContrastText = GetContrastText(palette.Primary, PrimaryContrastText);
-        palette.SecondaryContrastText = GetContrastText(palette.Secondary, SecondaryContrastText);
-        palette.TertiaryContrastText = GetContrastText(palette.Tertiary, TertiaryContrastText);
-        palette.InfoContrastText = GetContrastText(palette.Info, InfoContrastText);
-        palette.SuccessContrastText = GetContrastText(palette.Success, SuccessContrastText);
-        palette.WarningContrastText = GetContrastText(palette.Warning, WarningContrastText);
-        palette.ErrorContrastText = GetContrastText(palette.Error, ErrorContrastText);
-        palette.DarkContrastText = GetContrastText(palette.Dark, DarkContrastText);
-    }
-
     public static string GetContrastTextColor(string? colorString, string? overrideColor = null)
     {
         try
         {
-            var background = new MudColor(string.IsNullOrWhiteSpace(colorString) ? "#000000" : colorString);
+            var background = ThemeColor.Parse(string.IsNullOrWhiteSpace(colorString) ? "#000000" : colorString);
             return ColorToString(GetContrastText(background, overrideColor));
         }
         catch
@@ -154,8 +94,8 @@ public class ThemePaletteModel
     {
         try
         {
-            var foregroundLuminance = GetRelativeLuminance(new MudColor(foregroundColor ?? string.Empty));
-            var backgroundLuminance = GetRelativeLuminance(new MudColor(backgroundColor ?? string.Empty));
+            var foregroundLuminance = GetRelativeLuminance(ThemeColor.Parse(foregroundColor));
+            var backgroundLuminance = GetRelativeLuminance(ThemeColor.Parse(backgroundColor));
             var lighter = Math.Max(foregroundLuminance, backgroundLuminance);
             var darker = Math.Min(foregroundLuminance, backgroundLuminance);
             return (lighter + 0.05) / (darker + 0.05);
@@ -166,25 +106,21 @@ public class ThemePaletteModel
         }
     }
 
-    private static MudColor GetContrastText(MudColor background, string? overrideColor)
+    private static ThemeColor GetContrastText(ThemeColor background, string? overrideColor)
     {
         if (!string.IsNullOrWhiteSpace(overrideColor))
         {
-            try
+            if (ThemeColor.TryParse(overrideColor, out var parsedOverride))
             {
-                return new MudColor(overrideColor);
-            }
-            catch
-            {
-                // Use the calculated contrast color for malformed overrides.
+                return parsedOverride;
             }
         }
 
         var luminance = GetRelativeLuminance(background);
-        return luminance > 0.179 ? new MudColor("#000000") : new MudColor("#FFFFFF");
+        return luminance > 0.179 ? new ThemeColor(0, 0, 0) : new ThemeColor(255, 255, 255);
     }
 
-    private static double GetRelativeLuminance(MudColor color)
+    private static double GetRelativeLuminance(ThemeColor color)
     {
         static double Linearize(byte channel)
         {
@@ -197,33 +133,13 @@ public class ThemePaletteModel
             + 0.0722 * Linearize(color.B);
     }
 
-    private static void ApplyColor(string? colorStr, Action<MudColor> setter)
-    {
-        if (string.IsNullOrWhiteSpace(colorStr)) return;
-        try
-        {
-            setter(new MudColor(colorStr));
-        }
-        catch
-        {
-            // Retain default palette color on malformed value
-        }
-    }
+    public static string ColorToString(ThemeColor color) => color.A < 255 ? color.ToHexA() : color.ToHex();
 
-    public static string ColorToString(MudColor color)
-    {
-        if (color.A < 255)
-        {
-            return color.ToString(MudColorOutputFormats.HexA);
-        }
-        return color.ToString(MudColorOutputFormats.Hex);
-    }
-
-    public static string ToRoundedRgbaString(MudColor color, int decimals = 2)
+    public static string ToRoundedRgbaString(ThemeColor color, int decimals = 2)
     {
         if (color.A == 255)
         {
-            return color.ToString(MudColorOutputFormats.Hex);
+            return color.ToHex();
         }
         var alpha = Math.Round(color.A / 255.0, decimals);
         return $"rgba({color.R},{color.G},{color.B},{alpha.ToString("0.##", CultureInfo.InvariantCulture)})";
@@ -234,52 +150,74 @@ public class ThemePaletteModel
         if (string.IsNullOrWhiteSpace(colorStr)) return string.Empty;
         var trimmed = colorStr.Trim();
 
-        try
-        {
-            var mudColor = new MudColor(trimmed);
-            return ColorToString(mudColor);
-        }
-        catch
-        {
-            return string.Empty;
-        }
+        return ThemeColor.TryParse(trimmed, out var color) ? ColorToString(color) : string.Empty;
     }
 
-    public static ThemePaletteModel FromPalette(Palette palette)
+    public static ThemePaletteModel DefaultLight() => new()
     {
-        return new ThemePaletteModel
-        {
-            Primary = ColorToString(palette.Primary),
-            Secondary = ColorToString(palette.Secondary),
-            Tertiary = ColorToString(palette.Tertiary),
-            Info = ColorToString(palette.Info),
-            Success = ColorToString(palette.Success),
-            Warning = ColorToString(palette.Warning),
-            Error = ColorToString(palette.Error),
-            Dark = ColorToString(palette.Dark),
-            Background = ColorToString(palette.Background),
-            BackgroundGray = ColorToString(palette.BackgroundGray),
-            Surface = ColorToString(palette.Surface),
-            AppbarBackground = ColorToString(palette.AppbarBackground),
-            AppbarText = ColorToString(palette.AppbarText),
-            DrawerBackground = ColorToString(palette.DrawerBackground),
-            DrawerText = ColorToString(palette.DrawerText),
-            DrawerIcon = ColorToString(palette.DrawerIcon),
-            TextPrimary = ColorToString(palette.TextPrimary),
-            TextSecondary = ColorToString(palette.TextSecondary),
-            TextDisabled = ColorToString(palette.TextDisabled),
-            ActionDefault = ColorToString(palette.ActionDefault),
-            ActionDisabled = ColorToString(palette.ActionDisabled),
-            ActionDisabledBackground = ColorToString(palette.ActionDisabledBackground),
-            LinesDefault = ColorToString(palette.LinesDefault),
-            LinesInputs = ColorToString(palette.LinesInputs),
-            TableLines = ColorToString(palette.TableLines),
-            TableStriped = ColorToString(palette.TableStriped),
-            TableHover = ColorToString(palette.TableHover),
-            Divider = ColorToString(palette.Divider),
-            DividerLight = ColorToString(palette.DividerLight)
-        };
-    }
+        Primary = "#594ae2",
+        Secondary = "#ff4081",
+        Tertiary = "#1ec8a5",
+        Info = "#2196f3",
+        Success = "#00c853",
+        Warning = "#ff9800",
+        Error = "#f44336",
+        Dark = "#424242",
+        Background = "#ffffff",
+        BackgroundGray = "#f5f5f5",
+        Surface = "#ffffff",
+        AppbarBackground = "#594ae2",
+        AppbarText = "#ffffff",
+        DrawerBackground = "#ffffff",
+        DrawerText = "#424242",
+        DrawerIcon = "#616161",
+        TextPrimary = "#424242",
+        TextSecondary = "#00000089",
+        TextDisabled = "#00000060",
+        ActionDefault = "#00000089",
+        ActionDisabled = "#00000042",
+        ActionDisabledBackground = "#0000001e",
+        LinesDefault = "#0000001e",
+        LinesInputs = "#bdbdbd",
+        TableLines = "#e0e0e0",
+        TableStriped = "#00000005",
+        TableHover = "#0000000a",
+        Divider = "#e0e0e0",
+        DividerLight = "#0000000f"
+    };
+
+    public static ThemePaletteModel DefaultDark() => new()
+    {
+        Primary = "#776be7",
+        Secondary = "#ff4081",
+        Tertiary = "#1ec8a5",
+        Info = "#3299ff",
+        Success = "#0bba83",
+        Warning = "#ffa800",
+        Error = "#f64e62",
+        Dark = "#27272f",
+        Background = "#32333d",
+        BackgroundGray = "#27272f",
+        Surface = "#373740",
+        AppbarBackground = "#27272f",
+        AppbarText = "#ffffffb2",
+        DrawerBackground = "#27272f",
+        DrawerText = "#ffffff7f",
+        DrawerIcon = "#ffffff7f",
+        TextPrimary = "#ffffffb2",
+        TextSecondary = "#ffffff7f",
+        TextDisabled = "#ffffff33",
+        ActionDefault = "#adadb1",
+        ActionDisabled = "#ffffff42",
+        ActionDisabledBackground = "#ffffff1e",
+        LinesDefault = "#ffffff1e",
+        LinesInputs = "#ffffff4c",
+        TableLines = "#ffffff1e",
+        TableStriped = "#ffffff33",
+        TableHover = "#0000000a",
+        Divider = "#ffffff1e",
+        DividerLight = "#ffffff0f"
+    };
 
     public ThemePaletteModel Clone()
     {
