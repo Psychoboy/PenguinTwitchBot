@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { fetchIntegrationSettings } from '../../../api/accountsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
+import { HelpButton } from '../../../components/help/HelpButton';
 import { DiscordTab } from './integrations/DiscordTab';
 import { SETTINGS_KEY } from './integrations/integrationShared';
 import { OpenAiTab, WeatherTab, YoutubeTab } from './integrations/KeyIntegrationTabs';
@@ -39,15 +40,18 @@ function IntegrationSettingsContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Stack gap={2}>
-          <Group gap="xs">
-            <Puzzle size={26} color="var(--ptb-primary)" />
-            <Title order={2}>Integration Settings</Title>
-          </Group>
-          <Text size="xs" c="dimmed">
-            Configure external APIs and third-party services, and run live diagnostic test probes.
-          </Text>
-        </Stack>
+        <Group justify="space-between" align="flex-end" wrap="wrap">
+          <Stack gap={2}>
+            <Group gap="xs">
+              <Puzzle size={26} color="var(--ptb-primary)" />
+              <Title order={2}>Integration Settings</Title>
+            </Group>
+            <Text size="xs" c="dimmed">
+              Configure external APIs and third-party services, and run live diagnostic test probes.
+            </Text>
+          </Stack>
+          <HelpButton topic="integrations" label="Integrations Guide" />
+        </Group>
 
         <Alert color="ptbInfo" variant="light" icon={<Info size={16} />}>
           Changes are applied when you save. Saved keys and tokens are never shown again; leave a key blank to keep it. Discord restarts

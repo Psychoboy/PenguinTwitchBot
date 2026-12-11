@@ -45,6 +45,7 @@ import {
 } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { useHubEvent } from '../../../realtime/SignalRProvider';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 interface QueueDraft {
   isEdit: boolean;
@@ -174,6 +175,7 @@ function QueuesContent() {
             <Stack gap={0}>
               <Group gap="xs">
                 <Title order={2}>Queues</Title>
+                <HelpButton topic="action-queues" />
                 <Badge color="ptbInfo" variant="light">{queues.length}</Badge>
               </Group>
               <Text size="xs" c="dimmed">Manage action execution queues.</Text>

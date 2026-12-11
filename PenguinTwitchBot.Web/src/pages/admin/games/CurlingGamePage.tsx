@@ -129,6 +129,7 @@ export function CurlingGamePage() {
 
   return (
     <OverlayGameLayout
+      helpTopic="curling-game"
       title="Curling / Shuffleboard"
       description="Edge strip minigame featuring dynamic ice sheet conditions, anti-griefing lock-on-rest collisions, inward-facing nametags, and dual house / shuffleboard scoring."
       icon={<Disc size={26} color="var(--ptb-primary)" />}

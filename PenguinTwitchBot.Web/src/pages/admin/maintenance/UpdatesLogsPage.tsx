@@ -40,6 +40,7 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { MarkdownContent } from '../../../components/MarkdownContent';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const STATUS_KEY = ['admin-updates'];
 const PROGRESS_KEY = ['admin-updates', 'progress'];
@@ -151,6 +152,7 @@ function UpdatesLogsContent() {
           <Group gap="xs">
             <ArrowUpCircle size={26} color="var(--ptb-primary)" />
             <Title order={2}>Updates &amp; Logs</Title>
+            <HelpButton topic="updates-logs" />
           </Group>
           <Text size="xs" c="dimmed">
             Check for application releases, manage the release channel, and download diagnostic logs.

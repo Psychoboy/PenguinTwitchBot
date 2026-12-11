@@ -40,6 +40,7 @@ import {
   type GiveawayWinnerAdminDto,
 } from '../../../api/liveToolsApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { HelpButton } from '../../../components/help/HelpButton';
 import { useHubEvent } from '../../../realtime/SignalRProvider';
 
 interface LiveWinnerPayload {
@@ -147,6 +148,7 @@ function GiveawayDrawContent() {
         <Group gap="xs">
           <Gift size={26} color="var(--ptb-primary)" />
           <Title order={2}>Draw Giveaway</Title>
+          <HelpButton topic="giveaway-draw" />
         </Group>
 
         <Card withBorder className="ptb-surface" padding="md">

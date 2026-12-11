@@ -35,6 +35,7 @@ import {
 } from '../../../api/settingsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-raid-rewards'];
 const PREVIEW_TARGET = 'SomeStreamer';
@@ -97,6 +98,7 @@ function RaidRewardsContent() {
       <Group gap="xs">
         <Swords size={26} color="var(--ptb-primary)" />
         <Title order={2}>Raid Rewards</Title>
+        <HelpButton topic="raid-rewards" />
       </Group>
       <Text size="xs" c="dimmed">
         When you raid out to another channel, viewers who were in your chat before the raid can post the configured message in the

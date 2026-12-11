@@ -27,6 +27,7 @@ import {
   type GlobalVariableDto,
 } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 export function GlobalVariablesPage() {
   return (
@@ -107,6 +108,7 @@ function GlobalVariablesContent() {
             <Group gap="xs">
               <Variable size={24} color="var(--ptb-primary)" />
               <Title order={2}>Global Variables</Title>
+              <HelpButton topic="global-variables" />
               <Badge color="ptbInfo" variant="light">{vars.length}</Badge>
             </Group>
             <Text size="sm" c="dimmed">

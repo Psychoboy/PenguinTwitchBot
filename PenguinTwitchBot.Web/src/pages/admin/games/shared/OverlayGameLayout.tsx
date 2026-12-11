@@ -3,6 +3,7 @@ import { AlertCircle, ArrowLeft, ExternalLink, Save } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AdminAccessGuard } from '../../../../components/AdminAccessGuard';
+import { HelpButton } from '../../../../components/help/HelpButton';
 
 interface OverlayGameLayoutProps {
   title: string;
@@ -19,6 +20,7 @@ interface OverlayGameLayoutProps {
   saveDisabled?: boolean;
   saveLabel?: string;
   headerActions?: ReactNode;
+  helpTopic?: string;
   statusBar?: ReactNode;
   children: ReactNode;
 }
@@ -42,6 +44,7 @@ export function OverlayGameLayout({
   saveDisabled = false,
   saveLabel = 'Save Settings',
   headerActions,
+  helpTopic,
   statusBar,
   children,
 }: OverlayGameLayoutProps) {
@@ -61,6 +64,7 @@ export function OverlayGameLayout({
                   <Badge size="sm" variant="outline" color={featureEnabled ? 'ptbSuccess' : 'gray'}>
                     {featureEnabled ? 'Enabled' : 'Disabled'}
                   </Badge>
+                  {helpTopic && <HelpButton topic={helpTopic} />}
                 </Group>
                 <Text size="xs" c="dimmed">{description}</Text>
               </div>

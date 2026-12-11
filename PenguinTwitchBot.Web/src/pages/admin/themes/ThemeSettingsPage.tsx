@@ -22,6 +22,7 @@ import { usePtbTheme } from '../../../theme/ThemeProvider';
 import { ImportThemesModal } from './ImportThemesModal';
 import { ThemeEditor } from './ThemeEditor';
 import { ADMIN_THEMES_KEY, errorMessage, PUBLIC_THEMES_KEY } from './themeEditorShared';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 type ThemeAction =
   | { type: 'enabled'; theme: AdminThemeDto; enabled: boolean }
@@ -118,6 +119,7 @@ function ThemeSettingsContent() {
             <Group gap="xs">
               <Palette size={26} color="var(--ptb-primary)" />
               <Title order={2}>Theme Settings</Title>
+              <HelpButton topic="themes" />
             </Group>
             <Text size="xs" c="dimmed">
               Create, edit, and manage color themes. Enabled themes are available to every user; the default applies to new visitors.

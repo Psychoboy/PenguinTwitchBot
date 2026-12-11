@@ -38,6 +38,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const LIST_KEY = ['admin-backups'];
 const RETENTION_KEY = ['admin-backups', 'retention'];
@@ -162,6 +163,7 @@ function BackupsContent() {
             <Group gap="xs">
               <DatabaseBackup size={26} color="var(--ptb-primary)" />
               <Title order={2}>Backup Management</Title>
+              <HelpButton topic="backups" />
             </Group>
             <Text size="xs" c="dimmed">
               Create, download, and restore compressed database backups with automated retention.

@@ -73,6 +73,7 @@ import {
   type CreditsProfileConfig,
   type CreditsThemeConfig,
 } from './credits/creditsTypes';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const MANUAL_EVENT_TYPES = [
   'Manual',
@@ -410,6 +411,7 @@ function CreditsContent() {
           <Group gap="xs">
             <Film size={24} color="var(--ptb-primary)" />
             <Title order={2}>Stream Credits Designer</Title>
+            <HelpButton topic="credits" />
           </Group>
           {creditsUrl && (
             <Group gap="xs" wrap="wrap">

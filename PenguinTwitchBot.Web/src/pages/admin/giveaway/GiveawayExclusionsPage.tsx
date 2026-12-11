@@ -28,6 +28,7 @@ import {
   type GiveawayExclusionDto,
 } from '../../../api/liveToolsApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 export function GiveawayExclusionsPage() {
   return (
@@ -105,6 +106,7 @@ function GiveawayExclusionsContent() {
           <Group gap="xs">
             <UserX size={26} color="var(--ptb-primary)" />
             <Title order={2}>Giveaway Exclusions</Title>
+            <HelpButton topic="giveaway-exclusions" />
           </Group>
           <Text size="xs" c="dimmed">
             Manage disqualified users, bots, and cooldown exclusions prevented from entering giveaways.

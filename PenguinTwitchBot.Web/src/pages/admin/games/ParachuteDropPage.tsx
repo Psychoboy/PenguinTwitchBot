@@ -145,6 +145,7 @@ export function ParachuteDropPage() {
 
   return (
     <OverlayGameLayout
+      helpTopic="parachute-game"
       title="Parachute Drop"
       description="Customizable stream overlay minigame with seasonal themes, interactive droplets, rocket sabotage, and landing bullseye scoring."
       icon={<Wind size={26} color="var(--ptb-primary)" />}

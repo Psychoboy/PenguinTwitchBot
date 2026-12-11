@@ -47,6 +47,7 @@ import {
   type ItemEconomyAnalysisDto,
   type PricingPreviewResponseDto,
 } from '../../../api/fishingToolsApi';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 type SortKey =
   | 'itemName'
@@ -288,6 +289,7 @@ export function FishingBalanceAnalysisPage() {
               Analyze observed catch telemetry, theoretical loadout ROI, accident sinks, and dynamic pricing.
             </Text>
           </div>
+          <HelpButton topic="fishing-balance" />
         </Group>
         {report && (
           <Button

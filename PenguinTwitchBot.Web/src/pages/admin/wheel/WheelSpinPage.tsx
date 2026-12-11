@@ -318,6 +318,7 @@ export function WheelSpinPage() {
 
   return (
     <OverlayGameLayout
+      helpTopic="wheelspin"
       title="Wheel Spins"
       description="Manage interactive weighted prize wheels and live viewer name wheels displayed on your stream overlay."
       icon={<Disc3 size={26} color="var(--ptb-primary)" />}

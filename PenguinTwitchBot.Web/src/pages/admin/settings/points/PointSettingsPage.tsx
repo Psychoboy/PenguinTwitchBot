@@ -6,6 +6,7 @@ import { AdminAccessGuard } from '../../../../components/AdminAccessGuard';
 import { ProviderSettingsBrowser } from '../ProviderSettingsBrowser';
 import { PointTypesTab } from './PointTypesTab';
 import { MaxBetTab, MiscAssignmentsTab, PassivePointsTab, TaxTab, TopTab } from './PointValueTabs';
+import { HelpButton } from '../../../../components/help/HelpButton';
 
 const TABS = ['types', 'misc', 'max-bet', 'tax', 'top', 'passive', 'activities'] as const;
 type TabId = (typeof TABS)[number];
@@ -44,6 +45,7 @@ function PointSettingsContent() {
           <Group gap="xs">
             <Coins size={26} color="var(--ptb-primary)" />
             <Title order={2}>Point Settings</Title>
+            <HelpButton topic="point-settings" />
           </Group>
           <Text size="xs" c="dimmed">
             Manage point types and the remaining miscellaneous point mappings. Dedicated games and reward settings have their own

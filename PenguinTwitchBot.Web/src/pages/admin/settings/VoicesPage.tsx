@@ -59,6 +59,7 @@ import { RelativeTime } from '../../../components/RelativeTime';
 import { StatTile } from '../../../components/StatTile';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
 import { formatBytes } from '../../../utils/format';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const STATE_KEY = ['admin-voices'];
 const KOKORO_KEY = ['admin-voices-kokoro'];
@@ -344,6 +345,7 @@ function VoicesContent() {
             <Group gap="xs">
               <Mic size={26} color="var(--ptb-primary)" />
               <Title order={2}>Text-to-Speech Voices</Title>
+              <HelpButton topic="voices" />
             </Group>
             <Text size="xs" c="dimmed">
               Choose the voices used for TTS, give viewers their own voice, and manage the engines that produce them.

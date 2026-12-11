@@ -46,6 +46,7 @@ import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
 import { formatDuration } from '../../../utils/format';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-blacklist'];
 const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
@@ -223,6 +224,7 @@ function BlacklistContent({ initialEditing, fromEditRoute }: BlacklistContentPro
             <Group gap="xs">
               <Ban size={26} color="var(--ptb-primary)" />
               <Title order={2}>Blacklist</Title>
+              <HelpButton topic="blacklist" />
               {query.data && <Badge variant="light" color="ptbError">{wordFilters.length}</Badge>}
             </Group>
             <Text size="xs" c="dimmed">

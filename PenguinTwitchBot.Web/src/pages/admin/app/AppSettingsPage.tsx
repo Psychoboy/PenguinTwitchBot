@@ -6,6 +6,7 @@ import { FeatureServicesTab } from './FeatureServicesTab';
 import { GeneralSettingsTab } from './GeneralSettingsTab';
 import { RetentionTab } from './RetentionTab';
 import { ScheduledJobsTab } from './ScheduledJobsTab';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const TABS = ['general', 'retention', 'features', 'jobs'] as const;
 type TabId = (typeof TABS)[number];
@@ -39,6 +40,7 @@ function AppSettingsContent() {
           <Group gap="xs">
             <SlidersHorizontal size={26} color="var(--ptb-primary)" />
             <Title order={2}>Bot Settings</Title>
+            <HelpButton topic="app-settings" />
           </Group>
           <Text size="xs" c="dimmed">
             Configure bot-wide branding, data retention policies, feature services, and scheduled tasks.

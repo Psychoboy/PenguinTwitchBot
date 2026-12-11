@@ -5,6 +5,7 @@ import { Eye, Images, PenLine } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { previewMarkdown, uploadMediaFile } from '../api/liveToolsApi';
 import { MarkdownContent } from './MarkdownContent';
+import { MarkdownHelpLink } from './help/MarkdownGuideDialog';
 import { MediaBrowserModal } from './MediaBrowserModal';
 
 function escapeMarkdownLabel(label: string): string {
@@ -106,15 +107,18 @@ export function MarkdownEditor({
         <Text size="sm" fw={500}>
           {label}
         </Text>
-        <Button
-          size="xs"
-          variant="subtle"
-          leftSection={<Images size={13} />}
-          loading={uploadMutation.isPending}
-          onClick={() => setMediaOpen(true)}
-        >
-          Insert Media
-        </Button>
+        <Group gap="xs">
+          <MarkdownHelpLink />
+          <Button
+            size="xs"
+            variant="subtle"
+            leftSection={<Images size={13} />}
+            loading={uploadMutation.isPending}
+            onClick={() => setMediaOpen(true)}
+          >
+            Insert Media
+          </Button>
+        </Group>
       </Group>
 
       <Tabs value={tab} onChange={setTab} variant="outline">

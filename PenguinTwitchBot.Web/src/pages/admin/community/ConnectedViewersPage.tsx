@@ -31,6 +31,7 @@ import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
 import { StatTile } from '../../../components/StatTile';
 import { useAppBootstrap } from '../../../hooks/useAppBootstrap';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-connected-viewers'];
 export const CONNECTED_VIEWERS_REFRESH_MS = 5000;
@@ -105,6 +106,7 @@ function ConnectedViewersContent() {
           <Group gap="xs">
             <MonitorSmartphone size={26} color="var(--ptb-primary)" />
             <Title order={2}>Connected Viewers</Title>
+            <HelpButton topic="connected-viewers" />
           </Group>
           <Text size="xs" c="dimmed">
             People currently using the website and the Twitch extension. Refreshes every {CONNECTED_VIEWERS_REFRESH_MS / 1000} seconds.

@@ -35,6 +35,7 @@ import {
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { MediaUrlPicker } from '../../../components/MediaUrlPicker';
 import { DropGameSoundEditor } from './shared/DropGameSoundEditor';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const SEASON_PRESETS = [
   { value: 'spring', label: 'Spring (Cherry Blossoms)' },
@@ -318,6 +319,7 @@ export function GameThemesPage() {
                   Customize seasonal visuals, custom sprites, particle systems, and audio overrides for Balloon Ascent, Curling / Shuffleboard, Golf, Parachute Drop, Plinko, and Racing.
                 </Text>
               </div>
+              <HelpButton topic="game-themes" />
             </Group>
 
             <Group gap="xs" wrap="wrap">

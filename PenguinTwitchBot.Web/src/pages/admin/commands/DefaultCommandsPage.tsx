@@ -24,6 +24,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { RankBadge } from '../../../components/RankBadge';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
 import { DefaultCommandEditorModal } from './DefaultCommandEditorModal';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 export function DefaultCommandsPage() {
   return (
@@ -71,6 +72,7 @@ function DefaultCommandsContent() {
           <Group gap="xs">
             <Code size={24} color="var(--ptb-primary)" />
             <Title order={2}>Default Commands</Title>
+            <HelpButton topic="default-commands" />
             <Badge color="ptbInfo" variant="light">{filtered.length}</Badge>
           </Group>
           <TextInput

@@ -43,6 +43,7 @@ import {
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { DefaultCommandEditorModal } from '../commands/DefaultCommandEditorModal';
 import { GameOutcomeAutomationPanel } from './shared/GameOutcomeAutomationPanel';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const MAX_BET_OVERRIDE_KEY = 'MaxBetOverride';
 
@@ -261,12 +262,15 @@ export function ChatGameSettingsPage() {
           <Stack gap="md">
             <Paper withBorder p="md" radius="sm" className="ptb-surface">
               <Group justify="space-between" align="center">
-                <div>
-                  <Title order={2}>Game Settings</Title>
-                  <Text size="xs" c="dimmed">
-                    Choose a chat game to configure its settings, commands, and outcome automations.
-                  </Text>
-                </div>
+                <Group gap="xs" align="center">
+                  <div>
+                    <Title order={2}>Game Settings</Title>
+                    <Text size="xs" c="dimmed">
+                      Choose a chat game to configure its settings, commands, and outcome automations.
+                    </Text>
+                  </div>
+                  <HelpButton topic="game-settings" />
+                </Group>
                 <Button component={Link} to="/games" variant="subtle" size="xs" leftSection={<ArrowLeft size={14} />}>
                   All Games
                 </Button>
@@ -349,6 +353,7 @@ export function ChatGameSettingsPage() {
                       <Badge variant="outline" color={data.enabled ? 'ptbSuccess' : 'gray'}>
                         {data.enabled ? 'Enabled' : 'Disabled'}
                       </Badge>
+                      <HelpButton topic={data.helpTopic ?? 'game-settings'} />
                     </Group>
                     <Text size="xs" c="dimmed">{data.description}</Text>
                   </div>

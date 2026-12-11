@@ -259,6 +259,7 @@ export function UfoClawPage() {
 
   return (
     <OverlayGameLayout
+      helpTopic="ufoclaw"
       title="UFO Claw"
       description="Interactive UFO claw machine overlay supporting weighted prize sets, live viewer draws, suspense drops, custom artwork, and automated win actions."
       icon={<Sparkles size={26} color="var(--ptb-primary)" />}

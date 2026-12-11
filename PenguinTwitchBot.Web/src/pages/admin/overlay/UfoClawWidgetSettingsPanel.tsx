@@ -1,4 +1,4 @@
-import { Alert, Button, Divider, NumberInput, Skeleton, Slider, Stack, Switch, Text } from '@mantine/core';
+import { Alert, Button, Divider, Group, NumberInput, Skeleton, Slider, Stack, Switch, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Maximize2, Save, Sliders } from 'lucide-react';
@@ -9,6 +9,7 @@ import {
   patchUfoClawWidgetSettings,
   type UfoClawWidgetSettingsPatchRequest,
 } from '../../../api/ufoClawApi';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 interface UfoClawWidgetSettingsPanelProps {
   onFitFullScreen: () => void;
@@ -201,6 +202,9 @@ export function UfoClawWidgetSettingsPanel({ onFitFullScreen }: UfoClawWidgetSet
       >
         Manage UFO Claw
       </Button>
+      <Group justify="flex-end">
+        <HelpButton topic="ufoclaw" />
+      </Group>
     </Stack>
   );
 }

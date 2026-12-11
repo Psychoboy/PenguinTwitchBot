@@ -387,6 +387,7 @@ export function StarshipExpeditionPage() {
 
   return (
     <OverlayGameLayout
+      helpTopic="starship-game"
       title="Starship Expedition"
       description="Cooperative multi-leg space voyage with crew voting, ship hull & supplies, branching events, reward profiles, and live overlays."
       icon={<Rocket size={26} color="var(--ptb-primary)" />}

@@ -39,6 +39,7 @@ import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
 import { savedSecretPlaceholder } from '../../../utils/secrets';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-obs-connections'];
 
@@ -193,6 +194,7 @@ function ObsConnectionsContent() {
             <Group gap="xs">
               <MonitorPlay size={26} color="var(--ptb-primary)" />
               <Title order={2}>OBS WebSocket Connections</Title>
+              <HelpButton topic="obs-connections" />
             </Group>
             <Text size="xs" c="dimmed">
               Manage multiple OBS WebSocket connections. These connections are used by SubActions to control OBS.

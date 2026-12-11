@@ -145,6 +145,7 @@ export function PlinkoBouncePage() {
 
   return (
     <OverlayGameLayout
+      helpTopic="plinko-game"
       title="Plinko Bounce"
       description="Peg board drop game with dynamic physics, customizable prize buckets, sound effects, and win actions."
       icon={<Grid3x3 size={26} color="var(--ptb-primary)" />}

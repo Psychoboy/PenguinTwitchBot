@@ -40,6 +40,7 @@ import {
   type GamePacingDto,
 } from '../../../api/gamesAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 const SPA_GAME_ROUTES = new Set([
   '/games',
@@ -251,6 +252,7 @@ export function GamesHubPage() {
                 Manage overlay games, chat games, and stream chat pacing.
               </Text>
             </div>
+            <HelpButton topic="games-hub" />
           </Group>
 
           {hubQuery.isLoading ? (

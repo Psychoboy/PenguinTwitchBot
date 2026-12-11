@@ -25,6 +25,7 @@ import {
   type GiveawayWinnerAdminDto,
 } from '../../../api/liveToolsApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { HelpButton } from '../../../components/help/HelpButton';
 
 export function GiveawayHistoryPage() {
   return (
@@ -126,6 +127,7 @@ function GiveawayHistoryContent() {
             <Group gap="xs">
               <History size={26} color="var(--ptb-primary)" />
               <Title order={2}>Giveaway History</Title>
+              <HelpButton topic="giveaway-history" />
             </Group>
             <Text size="xs" c="dimmed">
               Review past giveaway winners, prizes, claiming status, and contact information.

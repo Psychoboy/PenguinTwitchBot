@@ -86,6 +86,7 @@ import { LogicIfElseEditorModal } from './LogicIfElseEditorModal';
 import { SubActionEditorModal } from './SubActionEditorModal';
 import { TriggerEditorModal } from './TriggerEditorModal';
 import { ValidationResultsModal } from './ValidationResultsModal';
+import { HelpButton } from '../../../../components/help/HelpButton';
 
 function formatDuration(ms?: number | null): string {
   if (ms === null || ms === undefined) return '-';
@@ -478,6 +479,7 @@ function ManageActionsContent() {
                 Create, edit, and manage actions with their triggers and subactions.
               </Text>
             </Stack>
+            <HelpButton topic="manage-actions" />
           </Group>
           <Group gap="xs" wrap="wrap">
             <Button size="xs" variant="outline" leftSection={<Bug size={14} />} onClick={() => setValidationOpen(true)}>
