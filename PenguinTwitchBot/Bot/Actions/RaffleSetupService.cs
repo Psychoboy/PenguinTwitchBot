@@ -474,7 +474,7 @@ namespace PenguinTwitchBot.Bot.Actions
             };
         }
 
-        private static IEnumerable<string> GetConfiguredRaffleKeys(IEnumerable<ActionType> actions)
+        internal static IEnumerable<string> GetConfiguredRaffleKeys(IEnumerable<ActionType> actions)
         {
             foreach (var action in actions)
             {

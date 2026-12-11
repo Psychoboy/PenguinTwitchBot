@@ -36,14 +36,14 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                 new()
                 {
                     PropertyName = nameof(RespondToChat),
-                    Label = "Respond to Chat?",
+                    Label = "Respond in Chat",
                     FieldType = UIFieldType.Switch,
                     HelperText = "If enabled, the bot will respond in chat with the result of the command execution."
                 },
                 new()
                 {
                     PropertyName = nameof(ElevatedCommand),
-                    Label = "Run with Elevated Rank?",
+                    Label = "Run with Elevated Rank",
                     FieldType = UIFieldType.Switch,
                     HelperText = "If enabled, the command will run with elevated rank, allowing it to bypass cooldowns and user level requirements. Use with caution."
                 },

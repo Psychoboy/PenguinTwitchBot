@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { ManageActionsEditor } from './useManageActions';
+import { summarizeTrigger } from './actionSummaries';
 
 export function ActionTriggersPanel({ editor }: { editor: ManageActionsEditor }) {
   const {
@@ -40,10 +41,12 @@ export function ActionTriggersPanel({ editor }: { editor: ManageActionsEditor })
         {(isNewAction ? newTriggers : (activeAction?.triggers ?? [])).length === 0 ? (
           <Text size="xs" c="dimmed">No triggers attached to this action.</Text>
         ) : (
-          (isNewAction ? newTriggers : (activeAction?.triggers ?? [])).map((t) => (
+          (isNewAction ? newTriggers : (activeAction?.triggers ?? [])).map((t) => {
+            const summary = summarizeTrigger(t);
+            return (
             <Paper key={t.id} withBorder p="xs">
               <Group justify="space-between" wrap="nowrap">
-                <Group gap="xs">
+                <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
                   <Badge size="xs" color="ptbPrimary">{t.type}</Badge>
                   {t.timerGroupId ? (
                     <Link to={`/actions/timers?timerGroupId=${encodeURIComponent(t.timerGroupId)}`} style={{ fontWeight: 600, fontSize: 'var(--mantine-font-size-xs)' }}>
@@ -60,6 +63,7 @@ export function ActionTriggersPanel({ editor }: { editor: ManageActionsEditor })
                   ) : (
                     <Text size="xs" fw={600}>{t.name}</Text>
                   )}
+                  {summary && <Text size="xs" c="dimmed" truncate>{summary}</Text>}
                   {!t.enabled && <Badge size="xs" color="gray">Disabled</Badge>}
                 </Group>
                 <Group gap={4}>
@@ -82,7 +86,8 @@ export function ActionTriggersPanel({ editor }: { editor: ManageActionsEditor })
                 </Group>
               </Group>
             </Paper>
-          ))
+            );
+          })
         )}
       </Stack>
     </Paper>

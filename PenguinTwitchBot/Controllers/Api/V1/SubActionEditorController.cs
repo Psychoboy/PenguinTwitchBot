@@ -2,6 +2,7 @@ using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Actions.SubActions;
+using PenguinTwitchBot.Bot.Actions.SubActions.Handlers;
 using PenguinTwitchBot.Bot.Ai;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
@@ -84,6 +85,45 @@ public sealed class SubActionEditorController(
             string.IsNullOrWhiteSpace(validationError) ? null : validationError,
             metadata?.DisplayName ?? effectiveType.ToString(),
             metadata?.Description));
+    }
+
+    private const int MaxPreviewValues = 30;
+    private const int MaxPreviewVariables = 500;
+    private const int MaxPreviewTextLength = 4000;
+
+    [HttpPost("subaction-preview")]
+    [ProducesResponseType(typeof(SubActionPreviewResponse), StatusCodes.Status200OK)]
+    public ActionResult<SubActionPreviewResponse> PreviewSubActionText([FromBody] SubActionPreviewRequest request)
+    {
+        var values = request.Values ?? [];
+        var variables = request.Variables ?? [];
+        if (values.Count > MaxPreviewValues || variables.Count > MaxPreviewVariables
+            || values.Values.Any(v => v?.Length > MaxPreviewTextLength)
+            || variables.Values.Any(v => v?.Length > MaxPreviewTextLength)
+            || (request.Condition is { } c && (c.Left?.Length > MaxPreviewTextLength || c.Right?.Length > MaxPreviewTextLength)))
+        {
+            return Problem(title: "Preview too large", detail: "Too many or too long values to preview.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var sample = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(
+            variables.Where(kv => !string.IsNullOrWhiteSpace(kv.Key)).Select(kv => KeyValuePair.Create(kv.Key, kv.Value ?? string.Empty)),
+            StringComparer.OrdinalIgnoreCase);
+
+        var resolved = values.ToDictionary(kv => kv.Key, kv => VariableReplacer.ReplaceVariables(kv.Value ?? string.Empty, sample));
+
+        SubActionConditionPreviewDto? condition = null;
+        if (request.Condition is { } cond)
+        {
+            if (!Enum.TryParse<ComparisonOperator>(cond.Operator, true, out var op) || !Enum.IsDefined(op))
+            {
+                return Problem(title: "Invalid operator", detail: $"Unknown comparison operator '{cond.Operator}'.", statusCode: StatusCodes.Status400BadRequest);
+            }
+            var left = VariableReplacer.ReplaceVariables(cond.Left ?? string.Empty, sample);
+            var right = VariableReplacer.ReplaceVariables(cond.Right ?? string.Empty, sample);
+            condition = new SubActionConditionPreviewDto(left, right, LogicIfElseHandler.Compare(left, right, op));
+        }
+
+        return Ok(new SubActionPreviewResponse(resolved, condition));
     }
 
     [HttpGet("media-assets")]

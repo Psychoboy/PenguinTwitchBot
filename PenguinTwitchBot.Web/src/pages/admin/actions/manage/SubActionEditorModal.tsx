@@ -40,12 +40,13 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   fetchAvailableVariables,
   fetchSubActionCatalog,
   fetchSubActionSchema,
   type ActionsWorkspaceBootstrapDto,
+  type AvailableVariableDto,
   type SaveSubActionPayload,
   type SaveTriggerPayload,
   type SubActionCatalogItemDto,
@@ -55,6 +56,17 @@ import {
 import { AlertSubActionEditor, type AlertSubActionValues } from './AlertSubActionEditor';
 import { PlaySoundSubActionEditor } from './PlaySoundSubActionEditor';
 import { QueryErrorAlert } from '../../../../components/QueryErrorAlert';
+import { FireworksTestButton } from './subActionEditor/FireworksTestButton';
+import { IfElseSentenceBuilder } from './subActionEditor/IfElseSentenceBuilder';
+import { ObsColorField } from './subActionEditor/ObsColorField';
+import { TextFieldAssist } from './subActionEditor/TextFieldAssist';
+import { IF_ELSE_PROPS, useEditorPreview } from './subActionEditor/useSubActionPreview';
+import { variableToken } from './subActionEditor/VariablePickerButton';
+
+const CHAT_MESSAGE_TYPES = new Set(['SendMessage', 'ReplyToMessage']);
+
+type TextFieldElement = HTMLInputElement | HTMLTextAreaElement;
+const NO_VARIABLES: AvailableVariableDto[] = [];
 
 type WizardStep = 'SelectCategory' | 'SelectSubAction' | 'Configure';
 
@@ -200,7 +212,11 @@ export function SubActionEditorModal({
   });
   const [schemaDepRevision, setSchemaDepRevision] = useState(0);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [checkingBeforeSave, setCheckingBeforeSave] = useState(false);
   const debounceTimerRef = useRef<number | null>(null);
+  const inputRefs = useRef(new Map<string, TextFieldElement>());
+  const lastFocusedFieldRef = useRef<string | null>(null);
+  const [conditionTestValues, setConditionTestValues] = useState<Record<string, string>>({});
   const valuesRef = useRef<Record<string, unknown>>(values);
 
   useEffect(() => {
@@ -416,6 +432,26 @@ export function SubActionEditorModal({
     }
   };
 
+  const registerInput = (propName: string) => (el: TextFieldElement | null) => {
+    if (el) inputRefs.current.set(propName, el);
+    else inputRefs.current.delete(propName);
+  };
+
+  const insertToken = (propName: string, token: string) => {
+    const current = String(valuesRef.current[propName] ?? mergedValues[propName] ?? '');
+    const el = inputRefs.current.get(propName);
+    const start = el?.selectionStart ?? current.length;
+    const end = el?.selectionEnd ?? current.length;
+    updateFieldValue(propName, current.slice(0, start) + token + current.slice(end));
+    const caret = start + (token.endsWith('()$') ? token.length - 2 : token.length);
+    window.requestAnimationFrame(() => {
+      const target = inputRefs.current.get(propName);
+      if (!target) return;
+      target.focus();
+      target.setSelectionRange(caret, caret);
+    });
+  };
+
   const effectiveSubActionType = schemaQuery.data?.subActionType ?? subActionType;
   const displayName =
     schemaQuery.data?.displayName ?? currentCatalogItem?.displayName ?? effectiveSubActionType;
@@ -438,8 +474,25 @@ export function SubActionEditorModal({
     return schemaQuery.data?.validationError ?? null;
   }, [effectiveSubActionType, mergedValues.AudioFile, mergedValues.File, mergedValues.Text, schemaQuery.data?.validationError, validationError]);
 
-  const handleSubmit = () => {
-    if (localValidationError) return;
+  const handleSubmit = async () => {
+    if (localValidationError || checkingBeforeSave) return;
+    if (debounceTimerRef.current !== null || schemaQuery.isFetching) {
+      window.clearTimeout(debounceTimerRef.current ?? undefined);
+      debounceTimerRef.current = null;
+      setCheckingBeforeSave(true);
+      try {
+        const fresh = await fetchSubActionSchema(effectiveSubActionType, valuesRef.current);
+        if (fresh.validationError) {
+          setValidationError(fresh.validationError);
+          return;
+        }
+      } catch {
+        setValidationError('Could not validate the sub-action. Try again.');
+        return;
+      } finally {
+        setCheckingBeforeSave(false);
+      }
+    }
     const finalEnabled = enabled;
     const finalProps: Record<string, unknown> = { ...mergedValues, Enabled: finalEnabled };
     const summaryText =
@@ -470,6 +523,7 @@ export function SubActionEditorModal({
     const rawVal = mergedValues[field.propertyName] ?? field.defaultValue ?? '';
 
     if (field.fieldType === 'Info') {
+      const infoText = field.helperText || (typeof field.defaultValue === 'string' ? field.defaultValue : null);
       return (
         <Alert
           key={field.propertyName || field.label}
@@ -480,7 +534,7 @@ export function SubActionEditorModal({
           <Text size="xs" fw={600}>
             {field.label}
           </Text>
-          {field.helperText && <Text size="xs">{field.helperText}</Text>}
+          {infoText && <Text size="xs">{infoText}</Text>}
         </Alert>
       );
     }
@@ -585,31 +639,92 @@ export function SubActionEditorModal({
       );
     }
 
-    if (field.fieldType === 'TextArea') {
+    const strValue = rawVal == null ? '' : String(rawVal);
+    const textAssist = () => (
+      <TextFieldAssist
+        fieldLabel={field.label}
+        value={strValue}
+        resolved={resolvedValue(field.propertyName)}
+        variables={variables}
+        chatLimit={CHAT_MESSAGE_TYPES.has(effectiveSubActionType) && (field.propertyName === 'Text' || field.propertyName === 'Message')}
+        mathHint={(field.helperText ?? '').includes('$math')}
+        onInsert={(token) => insertToken(field.propertyName, token)}
+      />
+    );
+
+    if (effectiveSubActionType === 'ObsSetColorSourceColor' && field.propertyName === 'Color') {
       return (
-        <Textarea
+        <ObsColorField
           key={field.propertyName}
           label={field.label}
           description={field.helperText ?? undefined}
           required={field.required}
-          rows={field.lines ?? 3}
-          value={rawVal == null ? '' : String(rawVal)}
-          onChange={(e) => updateFieldValue(field.propertyName, e.currentTarget.value)}
+          value={strValue}
+          onChange={(v) => updateFieldValue(field.propertyName, v)}
+          renderTextAssist={textAssist}
         />
       );
     }
 
+    if (field.fieldType === 'TextArea') {
+      return (
+        <Stack key={field.propertyName} gap={4}>
+          <Textarea
+            label={field.label}
+            description={field.helperText ?? undefined}
+            required={field.required}
+            rows={field.lines ?? 3}
+            value={strValue}
+            ref={registerInput(field.propertyName)}
+            onFocus={() => (lastFocusedFieldRef.current = field.propertyName)}
+            onChange={(e) => updateFieldValue(field.propertyName, e.currentTarget.value)}
+          />
+          {textAssist()}
+        </Stack>
+      );
+    }
+
     return (
-      <TextInput
-        key={field.propertyName}
-        label={field.label}
-        description={field.helperText ?? undefined}
-        required={field.required}
-        value={rawVal == null ? '' : String(rawVal)}
-        onChange={(e) => updateFieldValue(field.propertyName, e.currentTarget.value)}
+      <Stack key={field.propertyName} gap={4}>
+        <TextInput
+          label={field.label}
+          description={field.helperText ?? undefined}
+          required={field.required}
+          value={strValue}
+          ref={registerInput(field.propertyName)}
+          onFocus={() => (lastFocusedFieldRef.current = field.propertyName)}
+          onChange={(e) => updateFieldValue(field.propertyName, e.currentTarget.value)}
+        />
+        {textAssist()}
+      </Stack>
+    );
+  };
+
+  const renderConfigField = (field: SubActionUIFieldDto) => {
+    if (!isIfElse || !IF_ELSE_PROPS.has(field.propertyName)) return renderField(field);
+    if (field.propertyName !== 'LeftValue') return null;
+    const operatorField = fields.find((f) => f.propertyName === 'Operator');
+    return (
+      <IfElseSentenceBuilder
+        key="if-else-builder"
+        left={conditionLeft}
+        operator={conditionOperator}
+        right={conditionRight}
+        operatorOptions={operatorField?.options ?? []}
+        variables={variables}
+        testVariables={conditionVariables}
+        testValues={conditionTestValues}
+        result={previewCondition ? previewQuery.data?.condition : null}
+        onChange={(prop, v) => updateFieldValue(prop, v, prop === 'Operator')}
+        onInsert={insertToken}
+        onTestValueChange={(name, v) => setConditionTestValues((prev) => ({ ...prev, [name]: v }))}
+        registerInput={registerInput}
+        onFocusField={(prop) => (lastFocusedFieldRef.current = prop)}
       />
     );
   };
+
+  const fireworksValue = (prop: string) => resolvedValue(prop) ?? String(mergedValues[prop] ?? '');
 
   const parsedAlertVolume =
     typeof mergedValues.Volume === 'number' && Number.isFinite(mergedValues.Volume)
@@ -629,15 +744,32 @@ export function SubActionEditorModal({
     Enabled: mergedValues.Enabled === undefined ? enabled : Boolean(mergedValues.Enabled),
   };
 
-  const variables = variablesQuery.data ?? [];
+  const variables = variablesQuery.data ?? NO_VARIABLES;
+  const isIfElse = effectiveSubActionType === 'LogicIfElse';
 
-  const formatVariableToken = (name: string) => {
-    if (name === '$math') return '$math()$';
-    return name.startsWith('$') ? name : `%${name}%`;
+  const { textValues, conditionLeft, conditionRight, conditionOperator, conditionVariables, previewCondition, previewQuery } =
+    useEditorPreview({
+      enabled: opened && step === 'Configure' && fields.length > 0,
+      fields,
+      values: mergedValues,
+      variables,
+      isIfElse,
+      conditionTestValues,
+    });
+
+  const resolvedValue = (propName: string): string | undefined => {
+    const raw = textValues[propName];
+    if (raw === undefined || !/[%$]/.test(raw)) return undefined;
+    return previewQuery.data?.values?.[propName];
   };
 
-  const copyVariableToken = async (name: string) => {
-    const token = formatVariableToken(name);
+  const handleVariableChip = async (name: string) => {
+    const token = variableToken(name);
+    const focused = lastFocusedFieldRef.current;
+    if (focused && inputRefs.current.has(focused)) {
+      insertToken(focused, token);
+      return;
+    }
     try {
       await navigator.clipboard.writeText(token);
       notifications.show({ color: 'ptbSuccess', message: `Copied ${token}` });
@@ -982,7 +1114,17 @@ export function SubActionEditorModal({
               </Group>
             ) : fields.length > 0 ? (
               <Stack gap="sm">
-                {fields.map(renderField)}
+                {fields.map((f) => (
+                  <Fragment key={f.propertyName || f.label}>{renderConfigField(f)}</Fragment>
+                ))}
+                {effectiveSubActionType === 'Fireworks' && (
+                  <FireworksTestButton
+                    count={fireworksValue('Count')}
+                    delayMilliseconds={fireworksValue('DelayMilliseconds')}
+                    shell={fireworksValue('Shell')}
+                    size={fireworksValue('Size')}
+                  />
+                )}
                 {!hasEnabledField && (
                   <Switch
                     label="Enabled"
@@ -1024,9 +1166,9 @@ export function SubActionEditorModal({
                             variant="outline"
                             style={{ cursor: 'pointer' }}
                             title={`${v.description}${v.exampleValue ? ` (e.g. ${v.exampleValue})` : ''}`}
-                            onClick={() => void copyVariableToken(v.name)}
+                            onClick={() => void handleVariableChip(v.name)}
                           >
-                            {formatVariableToken(v.name)}
+                            {variableToken(v.name)}
                           </Badge>
                         ))}
                       </Group>
@@ -1052,7 +1194,8 @@ export function SubActionEditorModal({
             </Button>
             {step === 'Configure' && (
               <Button
-                onClick={handleSubmit}
+                onClick={() => void handleSubmit()}
+                loading={checkingBeforeSave}
                 disabled={schemaQuery.isLoading || (schemaQuery.isError && !schemaQuery.data) || Boolean(localValidationError)}
               >
                 {isEditMode ? 'Update SubAction' : 'Add SubAction'}

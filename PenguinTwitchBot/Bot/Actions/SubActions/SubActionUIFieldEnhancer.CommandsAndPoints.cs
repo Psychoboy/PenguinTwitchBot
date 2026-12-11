@@ -338,4 +338,40 @@ public static partial class SubActionUIFieldEnhancer
 
         return fields;
     }
+
+    private static async Task<List<SubActionUIField>> EnhanceCounterNameAsync(List<SubActionUIField> fields, IServiceProvider serviceProvider)
+    {
+        var nameField = fields.FirstOrDefault(f => f.PropertyName == nameof(MultiCounterType.Name));
+        if (nameField is null)
+            return fields;
+
+        var counters = await serviceProvider.GetRequiredService<Services.ICounterService>().GetAllCountersAsync();
+        nameField.FieldType = UIFieldType.Select;
+        nameField.AllowCustomValue = true;
+        nameField.Clearable = true;
+        nameField.Options = counters
+            .Select(c => c.CounterName)
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        return fields;
+    }
+
+    private static async Task<List<SubActionUIField>> EnhanceRaffleKeyAsync(List<SubActionUIField> fields, IServiceProvider serviceProvider)
+    {
+        var keyField = fields.FirstOrDefault(f => f.PropertyName == nameof(RaffleEnterType.RaffleKey));
+        if (keyField is null)
+            return fields;
+
+        var actions = await serviceProvider.GetRequiredService<IUnitOfWork>().Actions.GetAllWithDetailsAsync();
+        keyField.FieldType = UIFieldType.Select;
+        keyField.AllowCustomValue = true;
+        keyField.Clearable = true;
+        keyField.Options = RaffleSetupService.GetConfiguredRaffleKeys(actions)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(k => k, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        return fields;
+    }
 }

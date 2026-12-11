@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { reorderList } from '../../../../hooks/useDragReorder';
 import type { ManageActionsEditor } from './useManageActions';
+import { summarizeSubAction } from './actionSummaries';
 
 export function ActionSubActionsPanel({ editor }: { editor: ManageActionsEditor }) {
   const {
@@ -30,6 +31,7 @@ export function ActionSubActionsPanel({ editor }: { editor: ManageActionsEditor 
     patchDraft,
     subActionsList,
     subDrag,
+    summaryLookups,
   } = editor;
 
   return (
@@ -66,7 +68,7 @@ export function ActionSubActionsPanel({ editor }: { editor: ManageActionsEditor 
                     <GripVertical size={14} className="ptb-drag-handle" />
                   </span>
                   <Badge size="xs" color={sa.enabled ? 'ptbInfo' : 'gray'}>{sa.subActionType}</Badge>
-                  <Text size="xs" truncate>{sa.text || '(no payload)'}</Text>
+                  <Text size="xs" truncate>{summarizeSubAction(sa, summaryLookups) ?? '(no payload)'}</Text>
                   {sa.subActionType === 'LogicIfElse' && (
                     <Badge size="xs" variant="outline" color="ptbPrimary">
                       T:{sa.trueSubActions?.length ?? 0} / F:{sa.falseSubActions?.length ?? 0}

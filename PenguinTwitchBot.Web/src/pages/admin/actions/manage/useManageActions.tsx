@@ -20,6 +20,7 @@ import {
   type SaveTriggerPayload,
 } from '../../../../api/actionsAdminApi';
 import { useDragReorder } from '../../../../hooks/useDragReorder';
+import { buildSummaryLookups } from './actionSummaries';
 
 export function useManageActions() {
   const queryClient = useQueryClient();
@@ -361,6 +362,7 @@ export function useManageActions() {
   });
 
   const boot = query.data;
+  const summaryLookups = useMemo(() => buildSummaryLookups(boot), [boot]);
 
   const handleSaveSubAction = (payload: SaveSubActionPayload) => {
     const key = subModal.list;
@@ -468,6 +470,7 @@ export function useManageActions() {
     saveTriggerMutation,
     deleteTriggerMutation,
     boot,
+    summaryLookups,
     handleSaveSubAction,
   };
 }

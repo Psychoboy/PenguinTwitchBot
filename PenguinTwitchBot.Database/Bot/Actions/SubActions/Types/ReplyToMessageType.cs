@@ -30,6 +30,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                     PropertyName = nameof(UseBot),
                     Label = "Use Bot Account",
                     FieldType = UIFieldType.Switch,
+                    HelperText = "When there is no chat message to reply to, send as the bot account instead of the broadcaster. Replies always come from the bot.",
                     SwitchColor = "Primary"
                 },
                 new()
@@ -37,13 +38,15 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                     PropertyName = nameof(FallBack),
                     Label = "Fall Back to Broadcaster",
                     FieldType = UIFieldType.Switch,
+                    HelperText = "If the bot cannot send the reply (not connected, or Twitch drops the message), send it as the broadcaster instead, mentioning the viewer.",
                     SwitchColor = "Primary"
                 },
                 new()
                 {
                     PropertyName = nameof(StreamOnly),
-                    Label = "Stream Only",
+                    Label = "This Channel Only (Shared Chat)",
                     FieldType = UIFieldType.Switch,
+                    HelperText = "During a Shared Chat session, show bot messages only in this channel instead of every channel in the session.",
                     SwitchColor = "Primary"
                 },
                 new()

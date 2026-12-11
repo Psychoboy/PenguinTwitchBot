@@ -22,7 +22,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type {
   ActionsWorkspaceBootstrapDto,
   SaveSubActionPayload,
@@ -30,6 +30,7 @@ import type {
 } from '../../../../api/actionsAdminApi';
 import { reorderList, useDragReorder } from '../../../../hooks/useDragReorder';
 import { SubActionEditorModal } from './SubActionEditorModal';
+import { buildSummaryLookups, summarizeSubAction } from './actionSummaries';
 
 interface LogicIfElseEditorModalProps {
   opened: boolean;
@@ -58,6 +59,7 @@ export function LogicIfElseEditorModal({
   onChange,
   onClose,
 }: LogicIfElseEditorModalProps) {
+  const summaryLookups = useMemo(() => buildSummaryLookups(bootstrap), [bootstrap]);
   const trueList = subAction.trueSubActions ?? [];
   const falseList = subAction.falseSubActions ?? [];
 
@@ -149,7 +151,7 @@ export function LogicIfElseEditorModal({
                       truncate
                       td={sa.enabled ? undefined : 'line-through'}
                     >
-                      {sa.text || '(no payload)'}
+                      {summarizeSubAction(sa, summaryLookups) ?? '(no payload)'}
                     </Text>
                     {sa.subActionType === 'LogicIfElse' && (
                       <Badge size="xs" variant="outline" color="ptbPrimary">

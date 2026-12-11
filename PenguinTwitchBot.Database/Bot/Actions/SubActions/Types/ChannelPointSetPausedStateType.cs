@@ -30,7 +30,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                 new SubActionUIField
                 {
                     PropertyName = nameof(IsPaused),
-                    Label = "Pause Point?",
+                    Label = "Pause Reward",
                     FieldType = UIFieldType.Switch,
                     Required = true,
                     HelperText = "Whether to pause or unpause the channel point reward"

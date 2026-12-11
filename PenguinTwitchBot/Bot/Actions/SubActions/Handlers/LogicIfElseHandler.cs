@@ -56,40 +56,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         {
             try
             {
-                return op switch
-                {
-                    ComparisonOperator.Equals => 
-                        string.Equals(left, right, StringComparison.OrdinalIgnoreCase),
-
-                    ComparisonOperator.NotEquals => 
-                        !string.Equals(left, right, StringComparison.OrdinalIgnoreCase),
-
-                    ComparisonOperator.GreaterThan => 
-                        CompareNumbers(left, right, (l, r) => l > r),
-
-                    ComparisonOperator.GreaterThanOrEqual => 
-                        CompareNumbers(left, right, (l, r) => l >= r),
-
-                    ComparisonOperator.LessThan => 
-                        CompareNumbers(left, right, (l, r) => l < r),
-
-                    ComparisonOperator.LessThanOrEqual => 
-                        CompareNumbers(left, right, (l, r) => l <= r),
-
-                    ComparisonOperator.Contains => 
-                        left.Contains(right, StringComparison.OrdinalIgnoreCase),
-
-                    ComparisonOperator.NotContains => 
-                        !left.Contains(right, StringComparison.OrdinalIgnoreCase),
-
-                    ComparisonOperator.StartsWith => 
-                        left.StartsWith(right, StringComparison.OrdinalIgnoreCase),
-
-                    ComparisonOperator.EndsWith => 
-                        left.EndsWith(right, StringComparison.OrdinalIgnoreCase),
-
-                    _ => false
-                };
+                return Compare(left, right, op);
             }
             catch (Exception ex)
             {
@@ -98,7 +65,22 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             }
         }
 
-        private bool CompareNumbers(string left, string right, Func<double, double, bool> comparison)
+        public static bool Compare(string left, string right, ComparisonOperator op) => op switch
+        {
+            ComparisonOperator.Equals => string.Equals(left, right, StringComparison.OrdinalIgnoreCase),
+            ComparisonOperator.NotEquals => !string.Equals(left, right, StringComparison.OrdinalIgnoreCase),
+            ComparisonOperator.GreaterThan => CompareNumbers(left, right, (l, r) => l > r),
+            ComparisonOperator.GreaterThanOrEqual => CompareNumbers(left, right, (l, r) => l >= r),
+            ComparisonOperator.LessThan => CompareNumbers(left, right, (l, r) => l < r),
+            ComparisonOperator.LessThanOrEqual => CompareNumbers(left, right, (l, r) => l <= r),
+            ComparisonOperator.Contains => left.Contains(right, StringComparison.OrdinalIgnoreCase),
+            ComparisonOperator.NotContains => !left.Contains(right, StringComparison.OrdinalIgnoreCase),
+            ComparisonOperator.StartsWith => left.StartsWith(right, StringComparison.OrdinalIgnoreCase),
+            ComparisonOperator.EndsWith => left.EndsWith(right, StringComparison.OrdinalIgnoreCase),
+            _ => false
+        };
+
+        private static bool CompareNumbers(string left, string right, Func<double, double, bool> comparison)
         {
             if (double.TryParse(left, NumberStyles.Any, CultureInfo.InvariantCulture, out var leftNum) && double.TryParse(right, NumberStyles.Any, CultureInfo.InvariantCulture, out var rightNum))
             {

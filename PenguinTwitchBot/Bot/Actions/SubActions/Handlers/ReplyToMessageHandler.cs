@@ -1,4 +1,3 @@
-using PenguinTwitchBot.Application.ChatMessage.Notification;
 using PenguinTwitchBot.Bot.Queues;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 using PenguinTwitchBot.Bot.Commands.Misc;
@@ -8,7 +7,7 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class ReplyToMessageHandler(ITwitchChatBot chatBot, Application.Notifications.IPenguinDispatcher dispatcher, ITwitchService twitchService) : SubActionHandlerBase<ReplyToMessageType>
+    public class ReplyToMessageHandler(ITwitchChatBot chatBot, ITwitchService twitchService) : SubActionHandlerBase<ReplyToMessageType>
     {
         public override SubActionTypes SupportedType => SubActionTypes.ReplyToMessage;
 
@@ -19,11 +18,15 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             if (variables.TryGetValue("OriginalEventArgs", out var originalEventArgs) && JsonUtils.DeserializeJson(originalEventArgs, out ChatMessageEventArgs? eventArgs) && eventArgs != null 
                 && !string.IsNullOrWhiteSpace(eventArgs.MessageId))
             {
-                await chatBot.ReplyToMessage(eventArgs.Name, eventArgs.MessageId, replyToMessage.Text, replyToMessage.StreamOnly);
+                var replied = await chatBot.ReplyToMessage(eventArgs.Name, eventArgs.MessageId, replyToMessage.Text, replyToMessage.StreamOnly);
+                if (!replied && replyToMessage.FallBack && !string.IsNullOrWhiteSpace(replyToMessage.Text))
+                {
+                    await twitchService.SendMesssageAsStreamer($"@{eventArgs.Name} {replyToMessage.Text}");
+                }
             }
             else if (replyToMessage.UseBot)
             {
-                await dispatcher.Publish(new SendBotMessage(replyToMessage.Text, replyToMessage.StreamOnly));
+                await BotChatSender.SendAsBotAsync(chatBot, twitchService, replyToMessage, replyToMessage.Text);
             }
             else
             {
