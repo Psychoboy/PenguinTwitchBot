@@ -87,6 +87,19 @@ public sealed record SubActionSchemaRequest(
     string SubActionType,
     Dictionary<string, JsonElement>? Values = null);
 
+public sealed record SubActionConditionPreviewRequest(string Left, string Operator, string Right);
+
+public sealed record SubActionPreviewRequest(
+    Dictionary<string, string>? Values,
+    Dictionary<string, string>? Variables,
+    SubActionConditionPreviewRequest? Condition = null);
+
+public sealed record SubActionConditionPreviewDto(string Left, string Right, bool Result);
+
+public sealed record SubActionPreviewResponse(
+    Dictionary<string, string> Values,
+    SubActionConditionPreviewDto? Condition);
+
 public sealed record SubActionSelectOptionDto(string Name, string Value);
 
 public sealed record SubActionUIFieldDto(

@@ -1,4 +1,3 @@
-using PenguinTwitchBot.Application.ChatMessage.Notification;
 using PenguinTwitchBot.Bot.Queues;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 using PenguinTwitchBot.Bot.TwitchServices;
@@ -6,7 +5,7 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class SendMessageHandler(Application.Notifications.IPenguinDispatcher dispatcher, ITwitchService twitchService) : SubActionHandlerBase<SendMessageType>
+    public class SendMessageHandler(ITwitchChatBot chatBot, ITwitchService twitchService) : SubActionHandlerBase<SendMessageType>
     {
         public override SubActionTypes SupportedType => SubActionTypes.SendMessage;
 
@@ -15,7 +14,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             sendMessageType.Text = VariableReplacer.ReplaceVariables(sendMessageType.Text, variables);
             if (sendMessageType.UseBot)
             {
-                await dispatcher.Publish(new SendBotMessage(sendMessageType.Text, sendMessageType.StreamOnly));
+                await BotChatSender.SendAsBotAsync(chatBot, twitchService, sendMessageType, sendMessageType.Text);
             }
             else
             {

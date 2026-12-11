@@ -75,6 +75,46 @@ public class ActionsAdminControllerTests
     }
 
     [Fact]
+    public void PreviewSubActionText_FillsSampleVariablesAndMath()
+    {
+        var result = CreateSubActionEditor().PreviewSubActionText(new SubActionPreviewRequest(
+            new Dictionary<string, string> { ["Text"] = "Thanks %user%, you have $math(%points% * 2)$ points" },
+            new Dictionary<string, string> { ["user"] = "PenguinFan", ["points"] = "21" }));
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var preview = Assert.IsType<SubActionPreviewResponse>(ok.Value);
+        Assert.Equal("Thanks PenguinFan, you have 42 points", preview.Values["Text"]);
+        Assert.Null(preview.Condition);
+    }
+
+    [Theory]
+    [InlineData("%count%", "GreaterThan", "5", "7", true)]
+    [InlineData("%count%", "LessThan", "5", "7", false)]
+    [InlineData("%count%", "GreaterThan", "5", "seven", false)]
+    [InlineData("%count%", "Contains", "EV", "seven", true)]
+    public void PreviewSubActionText_EvaluatesConditionLikeTheBot(string left, string op, string right, string count, bool expected)
+    {
+        var result = CreateSubActionEditor().PreviewSubActionText(new SubActionPreviewRequest(
+            null,
+            new Dictionary<string, string> { ["count"] = count },
+            new SubActionConditionPreviewRequest(left, op, right)));
+
+        var preview = Assert.IsType<SubActionPreviewResponse>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(count, preview.Condition!.Left);
+        Assert.Equal(expected, preview.Condition.Result);
+    }
+
+    [Fact]
+    public void PreviewSubActionText_RejectsUnknownOperatorsAndOversizedInput()
+    {
+        var controller = CreateSubActionEditor();
+        Assert.IsType<ObjectResult>(controller.PreviewSubActionText(new SubActionPreviewRequest(null, null, new SubActionConditionPreviewRequest("a", "Bogus", "b"))).Result);
+        Assert.IsType<ObjectResult>(controller.PreviewSubActionText(new SubActionPreviewRequest(null, null, new SubActionConditionPreviewRequest("a", "99", "b"))).Result);
+        Assert.IsType<ObjectResult>(controller.PreviewSubActionText(new SubActionPreviewRequest(
+            new Dictionary<string, string> { ["Text"] = new string('x', 4001) }, null)).Result);
+    }
+
+    [Fact]
     public async Task GetSubActionSchema_SucceedsForEveryRegisteredSubActionType()
     {
         var controller = CreateSubActionEditor();

@@ -32,6 +32,8 @@ public static partial class SubActionUIFieldEnhancer
             ObsSetSourceMuteStateType mute => EnhanceObsSourceMuteState(fields, mute, scope.ServiceProvider),
             ObsSetSourceVisibilityType visibility => EnhanceObsSourceVisibility(fields, visibility, scope.ServiceProvider),
             RaffleStartType => await EnhanceRaffleStartAsync(fields, scope.ServiceProvider),
+            RaffleEnterType or RaffleEndType or RaffleGetEntryCountType or RaffleSetTotalAwardType or RaffleSetWinnerCountType => await EnhanceRaffleKeyAsync(fields, scope.ServiceProvider),
+            MultiCounterType => await EnhanceCounterNameAsync(fields, scope.ServiceProvider),
             ObsSetTextType text => EnhanceObsTextSource(fields, text, scope.ServiceProvider),
             ExecuteActionType execute => await EnhanceExecuteActionAsync(fields, execute, scope.ServiceProvider),
             FishingGiveItemToPlayerType fishingGiveItem => await EnhanceFishingGiveItemToPlayerAsync(fields, fishingGiveItem, scope.ServiceProvider),

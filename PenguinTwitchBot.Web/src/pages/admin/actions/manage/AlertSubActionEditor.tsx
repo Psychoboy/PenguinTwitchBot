@@ -287,6 +287,16 @@ export function AlertSubActionEditor({ values, onChange }: AlertSubActionEditorP
         <Text size="xs" fw={600} c="dimmed">
           Media File (Image or Video)
         </Text>
+        {mediaQuery.isError && (
+          <Group gap="xs">
+            <Text size="xs" c="ptbError">
+              Could not load the media library.
+            </Text>
+            <Button size="compact-xs" variant="subtle" onClick={() => void mediaQuery.refetch()}>
+              Retry
+            </Button>
+          </Group>
+        )}
         <Group align="flex-end" gap="xs" wrap="wrap">
           <Autocomplete
             style={{ flex: 1, minWidth: 220 }}

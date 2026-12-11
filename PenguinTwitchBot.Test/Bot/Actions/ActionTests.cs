@@ -41,6 +41,9 @@ namespace PenguinTwitchBot.Test.Bot.Actions
             serviceCollection.AddSingleton(dispatcher);
             serviceCollection.AddSingleton(factoryLogger);
             serviceCollection.AddSingleton(twitchService);
+            var chatBot = Substitute.For<ITwitchChatBot>();
+            chatBot.SendMessage(Arg.Any<string>(), Arg.Any<bool>()).Returns(new PenguinTwitchBot.TwitchApi.Models.Chat.SendChatMessageResult("1", true, null));
+            serviceCollection.AddSingleton(chatBot);
             serviceCollection.AddSingleton(Substitute.For<IFeatureRuntimeCoordinator>());
             serviceCollection.AddSingleton(Substitute.For<ILogger<SendMessageHandler>>());
             serviceCollection.AddSingleton(alertHandlerLogger);

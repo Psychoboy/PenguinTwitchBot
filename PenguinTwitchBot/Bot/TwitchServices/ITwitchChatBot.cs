@@ -6,7 +6,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
     {
         Task<bool> IsConnected();
         Task<bool> RefreshAccessToken();
-        Task ReplyToMessage(string name, string messageId, string message, bool sourceOnly = true);
+        Task<bool> ReplyToMessage(string name, string messageId, string message, bool sourceOnly = true);
         Task<SendChatMessageResult?> SendMessage(string message, bool sourceOnly = true);
         void SetAccessToken(string accessToken);
     }

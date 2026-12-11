@@ -17,7 +17,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
 
         public List<SubActionUIField> GetUIFields(IServiceProvider? serviceProvider = null) =>
         [
-            new() { PropertyName = nameof(RaffleKey), Label = "Raffle Key", FieldType = UIFieldType.Text, Required = true },
+            new() { PropertyName = nameof(RaffleKey), Label = "Raffle Key", FieldType = UIFieldType.Text, Required = true, HelperText = "Must match the Raffle Key set in the Raffle Start sub-action." },
             new() { PropertyName = nameof(TotalAward), Label = "Total Award", FieldType = UIFieldType.Text, Required = true, DefaultValue = "0", HelperText = "You can enter a number or a %variable%." },
             new() { PropertyName = nameof(Enabled), Label = "Enabled", FieldType = UIFieldType.Switch, SwitchColor = "Success", DefaultValue = true }
         ];

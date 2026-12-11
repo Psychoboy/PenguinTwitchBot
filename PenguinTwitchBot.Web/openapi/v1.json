@@ -16457,6 +16457,45 @@
         }
       }
     },
+    "/api/v1/admin/actions/subaction-preview": {
+      "post": {
+        "tags": [
+          "SubActionEditor"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubActionPreviewRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubActionPreviewRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SubActionPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubActionPreviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/actions/media-assets": {
       "get": {
         "tags": [
@@ -40468,6 +40507,44 @@
           }
         }
       },
+      "SubActionConditionPreviewDto": {
+        "required": [
+          "left",
+          "right",
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "left": {
+            "type": "string"
+          },
+          "right": {
+            "type": "string"
+          },
+          "result": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SubActionConditionPreviewRequest": {
+        "required": [
+          "left",
+          "operator",
+          "right"
+        ],
+        "type": "object",
+        "properties": {
+          "left": {
+            "type": "string"
+          },
+          "operator": {
+            "type": "string"
+          },
+          "right": {
+            "type": "string"
+          }
+        }
+      },
       "SubActionExecutionLogDto": {
         "required": [
           "subActionType",
@@ -40546,6 +40623,68 @@
             "type": [
               "null",
               "string"
+            ]
+          }
+        }
+      },
+      "SubActionPreviewRequest": {
+        "required": [
+          "values",
+          "variables"
+        ],
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "variables": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "condition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SubActionConditionPreviewRequest"
+              }
+            ]
+          }
+        }
+      },
+      "SubActionPreviewResponse": {
+        "required": [
+          "values",
+          "condition"
+        ],
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "condition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SubActionConditionPreviewDto"
+              }
             ]
           }
         }

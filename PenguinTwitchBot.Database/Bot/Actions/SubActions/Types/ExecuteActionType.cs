@@ -43,7 +43,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                 new()
                 {
                     PropertyName = nameof(ElevatedCommand),
-                    Label = "Run with Elevated Rank?",
+                    Label = "Run with Elevated Rank",
                     FieldType = UIFieldType.Switch,
                     HelperText = "If enabled, the action will run with elevated rank. Use with caution."
                 },

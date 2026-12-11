@@ -59,8 +59,14 @@ describe('ManageActionsPage (CP-3.2 / 3.3 / 3.4)', () => {
                 concurrentAction: false,
                 onlineOnly: false,
                 queueName: 'default',
-                triggers: [{ id: 't1', name: '!hello', type: 'Command', configuration: '', enabled: true }],
-                subActions: [{ id: 's1', index: 0, subActionType: 'SendMessage', text: 'Welcome %user%!', enabled: true }],
+                triggers: [
+                  { id: 't1', name: '!hello', type: 'Command', configuration: '', enabled: true },
+                  { id: 't2', name: 'ChannelCheer', type: 'TwitchEvent', configuration: '{"EventName":"ChannelCheer","MinAmount":100}', enabled: true },
+                ],
+                subActions: [
+                  { id: 's1', index: 0, subActionType: 'SendMessage', text: 'Welcome %user%!', enabled: true },
+                  { id: 's2', index: 1, subActionType: 'Delay', text: '', enabled: true, properties: { Duration: '2000' } },
+                ],
                 catchSubActions: [],
               },
             ],
@@ -84,8 +90,10 @@ describe('ManageActionsPage (CP-3.2 / 3.3 / 3.4)', () => {
     await waitFor(() => {
       expect(screen.getByText('Manage Actions')).toBeInTheDocument();
       expect(screen.getAllByText('Welcome Chat').length).toBeGreaterThan(0);
-      expect(screen.getByText('Welcome %user%!')).toBeInTheDocument();
+      expect(screen.getByText('"Welcome %user%!"')).toBeInTheDocument();
     });
+    expect(screen.getByText('Cheer of 100+ bits')).toBeInTheDocument();
+    expect(screen.getByText('Wait 2s')).toBeInTheDocument();
   });
 
   it('renders AvailableVariablesModal, ValidationResultsModal, ActionApiInfoModal, and LogicIfElseEditorModal (CP-3.4B)', async () => {
@@ -171,7 +179,7 @@ describe('ManageActionsPage (CP-3.2 / 3.3 / 3.4)', () => {
       expect(screen.getByText('%user%')).toBeInTheDocument();
       expect(screen.getByText(/No validation issues found!/i)).toBeInTheDocument();
       expect(screen.getByText(/API: Welcome Chat/i)).toBeInTheDocument();
-      expect(screen.getByText('Hi boss!')).toBeInTheDocument();
+      expect(screen.getByText('"Hi boss!"')).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByLabelText('Remove sub-action'));

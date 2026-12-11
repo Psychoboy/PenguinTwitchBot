@@ -94,6 +94,16 @@ export const fetchSubActionSchema = (
     signal,
   });
 
+export type SubActionPreviewRequest = ApiSchema<'SubActionPreviewRequest'>;
+export type SubActionPreviewResponse = ApiSchema<'SubActionPreviewResponse'>;
+export type SubActionConditionPreviewDto = ApiSchema<'SubActionConditionPreviewDto'>;
+
+export const previewSubAction = (payload: SubActionPreviewRequest) =>
+  apiFetch<SubActionPreviewResponse>('/api/v1/admin/actions/subaction-preview', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
 export const fetchActionRecipes = (signal?: AbortSignal) =>
   apiFetch<ActionRecipeDto[]>('/api/v1/admin/actions/recipes', { signal });
 

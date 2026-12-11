@@ -48,6 +48,32 @@ namespace PenguinTwitchBot.Test.Bot.TwitchServices
             return bot;
         }
 
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(false, false)]
+        public async Task ReplyToMessage_ReportsWhetherTheReplyWasSent(bool isSent, bool expected)
+        {
+            var bot = CreateBot();
+            _twitchService.GetBroadcasterUserId().Returns("broadcaster-123");
+            _twitchService.GetBotUserId().Returns("bot-456");
+            var dropReason = isSent ? null : new SendChatMessageDropReason("msg_rejected", "Rejected.");
+            _chatClient.SendChatMessageAsync("test-client-id", "test-access-token", Arg.Any<SendChatMessageRequest>())
+                .Returns(new SendChatMessageResponse([new SendChatMessageResult("msg-3", isSent, dropReason)]));
+
+            Assert.Equal(expected, await bot.ReplyToMessage("viewer", "parent-1", "Thanks!"));
+        }
+
+        [Fact]
+        public async Task ReplyToMessage_ReturnsFalse_WhenBotIsUnavailable()
+        {
+            var bot = CreateBot();
+            _twitchService.GetBroadcasterUserId().Returns("broadcaster-123");
+            _twitchService.GetBotUserId().Returns((string?)null);
+
+            Assert.False(await bot.ReplyToMessage("viewer", "parent-1", "Thanks!"));
+            Assert.False(await bot.ReplyToMessage("viewer", "parent-1", ""));
+        }
+
         [Fact]
         public async Task SendMessage_ReturnsNull_WhenMessageIsEmpty()
         {

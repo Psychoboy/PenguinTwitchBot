@@ -24,7 +24,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                 new()
                 {
                     PropertyName = nameof(Text),
-                    Label = "Target user (or use %targetorself%)",
+                    Label = "Target User",
                     FieldType = UIFieldType.Text,
                     HelperText = "Use variables like %user%, %target%, %targetorself%"
                 },
