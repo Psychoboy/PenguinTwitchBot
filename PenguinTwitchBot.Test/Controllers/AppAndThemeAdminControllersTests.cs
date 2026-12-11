@@ -39,8 +39,17 @@ public class AppAndThemeAdminControllersTests
     private readonly IFeatureRuntimeCoordinator _features = Substitute.For<IFeatureRuntimeCoordinator>();
     private readonly IEmoteService _emotes = Substitute.For<IEmoteService>();
 
+    private readonly PenguinTwitchBot.Bot.Analytics.IUsageAnalyticsSettingsService _usageSettings = UsageSettings();
+
+    private static PenguinTwitchBot.Bot.Analytics.IUsageAnalyticsSettingsService UsageSettings()
+    {
+        var settings = Substitute.For<PenguinTwitchBot.Bot.Analytics.IUsageAnalyticsSettingsService>();
+        settings.Current.Returns(new PenguinTwitchBot.Bot.Analytics.UsageAnalyticsSettings());
+        return settings;
+    }
+
     private AppSettingsController App(IConfiguration? config = null) =>
-        new(config ?? Config(), _files, _chatRetention, _ipRetention, _jobs, _features, _emotes, NullLogger<AppSettingsController>.Instance);
+        new(config ?? Config(), _files, _chatRetention, _ipRetention, _jobs, _features, _emotes, NullLogger<AppSettingsController>.Instance, _usageSettings);
 
     private static RuntimeFeatureState Feature(string key, bool isCore = false, bool enabled = true, bool running = true) =>
         new(key, $"{key} Service", $"{key}Module", isCore, enabled, running, $"{key} description");
@@ -122,8 +131,9 @@ public class AppAndThemeAdminControllersTests
         _ipRetention.GetIpLogMonthsToKeepAsync(6).Returns(3);
         _jobs.GetTtsCleanupMaxAgeHoursAsync(1).Returns(2);
         _jobs.GetClipsCleanupMaxAgeDaysAsync(30).Returns(60);
+        _usageSettings.Current.Returns(new PenguinTwitchBot.Bot.Analytics.UsageAnalyticsSettings(RetentionDays: 90));
 
-        Assert.Equal(new AppRetentionDto(24, 3, 2, 60), ValueOf(await App().GetRetention()));
+        Assert.Equal(new AppRetentionDto(24, 3, 2, 60, 90), ValueOf(await App().GetRetention()));
     }
 
     [Theory]
@@ -149,6 +159,28 @@ public class AppAndThemeAdminControllersTests
         await _ipRetention.Received(1).SetIpLogMonthsToKeepAsync(120);
         await _jobs.Received(1).SetTtsCleanupMaxAgeHoursAsync(720);
         await _jobs.Received(1).SetClipsCleanupMaxAgeDaysAsync(3650);
+        await _usageSettings.DidNotReceiveWithAnyArgs().SaveAsync(default!);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3651)]
+    public async Task SaveRetention_RejectsOutOfRangeUsageAnalyticsDays(int days)
+    {
+        var result = await App().SaveRetention(new SaveAppRetentionRequest(12, 6, 1, 30, days));
+
+        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(result));
+        await _usageSettings.DidNotReceiveWithAnyArgs().SaveAsync(default!);
+    }
+
+    [Fact]
+    public async Task SaveRetention_PersistsUsageAnalyticsDays()
+    {
+        _usageSettings.Current.Returns(new PenguinTwitchBot.Bot.Analytics.UsageAnalyticsSettings(Emotes: false));
+
+        await App().SaveRetention(new SaveAppRetentionRequest(12, 6, 1, 30, 180));
+
+        await _usageSettings.Received(1).SaveAsync(new PenguinTwitchBot.Bot.Analytics.UsageAnalyticsSettings(Emotes: false, RetentionDays: 180));
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Center, Loader } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { PageViewReporter } from './components/PageViewReporter';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { SignalRProvider, useSignalR } from './realtime/SignalRProvider';
 import { AppShellLayout } from './shell/AppShellLayout';
@@ -229,6 +230,9 @@ const FollowerSyncPage = lazy(() =>
 const WebSocketSettingsPage = lazy(() =>
   import('./pages/admin/operations/WebSocketSettingsPage').then((m) => ({ default: m.WebSocketSettingsPage }))
 );
+const UsageAnalyticsPage = lazy(() =>
+  import('./pages/admin/analytics/UsageAnalyticsPage').then((m) => ({ default: m.UsageAnalyticsPage }))
+);
 const ValidationStatusPage = lazy(() =>
   import('./pages/admin/operations/ValidationStatusPage').then((m) => ({ default: m.ValidationStatusPage }))
 );
@@ -286,6 +290,7 @@ export function App() {
         <SignalRProvider>
           <BrowserRouter>
             <PresenceReporter />
+            <PageViewReporter />
             <Suspense fallback={<PageLoader />}>
               <Routes>
                 <Route path="/musicplayer" element={<MusicPlayerPage />} />
@@ -367,6 +372,7 @@ export function App() {
                   <Route path="/tools/followers" element={<FollowerSyncPage />} />
                   <Route path="/settings/websockets" element={<WebSocketSettingsPage />} />
                   <Route path="/validation-status" element={<ValidationStatusPage />} />
+                  <Route path="/tools/analytics" element={<UsageAnalyticsPage />} />
                   <Route path="/backups" element={<BackupsPage />} />
                   <Route path="/settings/updates" element={<UpdatesLogsPage />} />
                   <Route path="/settings/bot-auth" element={<BotAuthPage />} />

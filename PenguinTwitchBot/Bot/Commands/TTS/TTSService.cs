@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Application.Alert.Notification;
 using PenguinTwitchBot.Application.TTS;
 using PenguinTwitchBot.Bot.Alerts;
@@ -243,7 +244,7 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
             var voiceExists = await db.RegisteredVoices.Find(x => x.Name.Equals(voice.Name)).FirstOrDefaultAsync();
             if (voiceExists != null)
             {
-                logger.LogWarning("{Name} voice already exists.", voice.Name);
+                logger.LogWarning("{Name} voice already exists.", LogSanitizer.Clean(voice.Name));
                 return;
             }
             await db.RegisteredVoices.AddAsync(voice);

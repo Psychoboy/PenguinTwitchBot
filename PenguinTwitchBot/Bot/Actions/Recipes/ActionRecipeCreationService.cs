@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using System.Globalization;
 using PenguinTwitchBot.Bot.Actions.Triggers;
 using PenguinTwitchBot.Bot.Commands;
@@ -301,7 +302,7 @@ public sealed class ActionRecipeCreationService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Recipe rollback failed: {Description}", description);
+            logger.LogWarning(ex, "Recipe rollback failed: {Description}", LogSanitizer.Clean(description));
             warnings.Add($"{description} could not be removed: {ex.Message}");
         }
     }
@@ -363,7 +364,7 @@ public sealed class ActionRecipeCreationService(
             if (createdQueue)
                 await RollBackAsync($"Queue '{queueName}'", () => queueManager.DeleteQueueAsync(queueName), warnings);
             foreach (var warning in warnings)
-                logger.LogWarning("Recipe creation cleanup: {Warning}", warning);
+                logger.LogWarning("Recipe creation cleanup: {Warning}", LogSanitizer.Clean(warning));
             throw;
         }
     }

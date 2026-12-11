@@ -598,7 +598,7 @@ namespace PenguinTwitchBot.Bot.Commands.Music
                 var activeCooldown = await _songCooldownService.GetActiveCooldownAsync(searchResult);
                 if (activeCooldown != null)
                 {
-                    _logger.LogWarning("Refused to queue song on cooldown {SongId}.", searchResult);
+                    _logger.LogWarning("Refused to queue song on cooldown {SongId}.", LogSanitizer.Clean(searchResult));
                     return SongAdmissionStatus.OnCooldown;
                 }
             }
@@ -637,7 +637,7 @@ namespace PenguinTwitchBot.Bot.Commands.Music
                 var activeCooldown = await _songCooldownService.GetActiveCooldownAsync(song.SongId);
                 if (activeCooldown != null)
                 {
-                    _logger.LogWarning("Refused to queue song on cooldown {SongId}.", song.SongId);
+                    _logger.LogWarning("Refused to queue song on cooldown {SongId}.", LogSanitizer.Clean(song.SongId));
                     return SongAdmissionStatus.OnCooldown;
                 }
             }

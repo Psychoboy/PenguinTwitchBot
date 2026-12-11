@@ -13,9 +13,9 @@ public sealed record SaveWeatherLocationRequest(string? Location);
 
 public sealed record SaveSupportLinksRequest(string? StarCitizenReferralUrl);
 
-public sealed record AppRetentionDto(int ChatHistoryMonths, int IpLogMonths, int TtsMaxAgeHours, int ClipsMaxAgeDays);
+public sealed record AppRetentionDto(int ChatHistoryMonths, int IpLogMonths, int TtsMaxAgeHours, int ClipsMaxAgeDays, int UsageAnalyticsDays);
 
-public sealed record SaveAppRetentionRequest(int? ChatHistoryMonths, int? IpLogMonths, int? TtsMaxAgeHours, int? ClipsMaxAgeDays);
+public sealed record SaveAppRetentionRequest(int? ChatHistoryMonths, int? IpLogMonths, int? TtsMaxAgeHours, int? ClipsMaxAgeDays, int? UsageAnalyticsDays = null);
 
 public sealed record FeatureServiceDto(
     string Key,

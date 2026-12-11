@@ -1,11 +1,12 @@
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FishingHelpPage } from './FishingHelpPage';
 import { FishingInventoryPage } from './FishingInventoryPage';
 import { FishingLeaderboardPage } from './FishingLeaderboardPage';
+import { FishingNavBar } from './FishingNavBar';
 import { FishingShopPage } from './FishingShopPage';
 import { FishingTournamentsPage } from './FishingTournamentsPage';
 
@@ -315,5 +316,43 @@ describe('Viewer Fishing Pages', () => {
       expect(screen.getByText('Carbon Fiber Rod')).toBeInTheDocument();
       expect(screen.getByText('Deep Sea')).toBeInTheDocument();
     });
+  });
+
+  it('repairs all gear from the fishing action bar next to Cast Line', async () => {
+    const base = mockBootstrapAndStatus(true);
+    const repairCalls: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/v1/fishing/status')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              featureEnabled: true,
+              fishingEnabled: true,
+              fishingCanCast: true,
+              castCooldownRemaining: 0,
+              userGold: 1200,
+              repairCost: 75,
+              hasBrokenGear: false,
+              activeTournamentCount: 0,
+              activeFrenzy: null,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      if (url.includes('/api/v1/fishing/inventory/repair-all')) {
+        repairCalls.push(String(init?.method));
+        return Promise.resolve(new Response(JSON.stringify({ success: true, message: 'Repaired.' }), { status: 200 }));
+      }
+      const hit = base(url);
+      return Promise.resolve(hit ?? new Response('{}', { status: 404 }));
+    });
+
+    renderWithProviders(<FishingNavBar activeTab="shop" />, '/fishing/shop');
+
+    expect(await screen.findByRole('button', { name: /Cast Line/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Repair All (75g)' }));
+    await waitFor(() => expect(repairCalls).toEqual(['POST']));
   });
 });

@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using System.Collections.Concurrent;
 using System.Security.Claims;
 using PenguinTwitchBot.Database.Bot.Models;
@@ -107,7 +108,7 @@ namespace PenguinTwitchBot.Services.WebSessions
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Failed to persist session revocation for {userId}", userId);
+                logger.LogError(ex, "Failed to persist session revocation for {userId}", LogSanitizer.Clean(userId));
             }
 
             SessionRevoked?.Invoke(userId);

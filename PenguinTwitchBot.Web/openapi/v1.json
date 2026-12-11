@@ -1809,6 +1809,274 @@
         }
       }
     },
+    "/api/v1/admin/analytics/summary/{area}": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "parameters": [
+          {
+            "name": "area",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "top",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsSummaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/analytics/viewer/{name}": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "top",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsViewerDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/analytics/settings": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Analytics"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SaveAnalyticsSettingsRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SaveAnalyticsSettingsRequest"
+                  }
+                ]
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SaveAnalyticsSettingsRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsSettingsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/page-view": {
+      "post": {
+        "tags": [
+          "PageViewAnalytics"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RecordPageViewRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RecordPageViewRequest"
+                  }
+                ]
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RecordPageViewRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/announcements": {
       "get": {
         "tags": [
@@ -20783,6 +21051,192 @@
           }
         }
       },
+      "AnalyticsCategoryDto": {
+        "required": [
+          "category",
+          "total",
+          "topItems"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "topItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsItemCountDto"
+            }
+          }
+        }
+      },
+      "AnalyticsDailyPointDto": {
+        "required": [
+          "day",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AnalyticsItemCountDto": {
+        "required": [
+          "name",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AnalyticsSettingsDto": {
+        "required": [
+          "commands",
+          "emotes",
+          "games",
+          "actions",
+          "fishing",
+          "pageViews",
+          "retentionDays"
+        ],
+        "type": "object",
+        "properties": {
+          "commands": {
+            "type": "boolean"
+          },
+          "emotes": {
+            "type": "boolean"
+          },
+          "games": {
+            "type": "boolean"
+          },
+          "actions": {
+            "type": "boolean"
+          },
+          "fishing": {
+            "type": "boolean"
+          },
+          "pageViews": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AnalyticsSummaryDto": {
+        "required": [
+          "area",
+          "enabled",
+          "from",
+          "to",
+          "categories",
+          "daily",
+          "topViewers",
+          "unused"
+        ],
+        "type": "object",
+        "properties": {
+          "area": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsCategoryDto"
+            }
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsDailyPointDto"
+            }
+          },
+          "topViewers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsItemCountDto"
+            }
+          },
+          "unused": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsUnusedGroupDto"
+            }
+          }
+        }
+      },
+      "AnalyticsUnusedGroupDto": {
+        "required": [
+          "label",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AnalyticsViewerDto": {
+        "required": [
+          "viewer",
+          "from",
+          "to",
+          "categories"
+        ],
+        "type": "object",
+        "properties": {
+          "viewer": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsCategoryDto"
+            }
+          }
+        }
+      },
       "AnnouncementAdminDto": {
         "required": [
           "id",
@@ -21032,7 +21486,8 @@
           "chatHistoryMonths",
           "ipLogMonths",
           "ttsMaxAgeHours",
-          "clipsMaxAgeDays"
+          "clipsMaxAgeDays",
+          "usageAnalyticsDays"
         ],
         "type": "object",
         "properties": {
@@ -21049,6 +21504,10 @@
             "format": "int32"
           },
           "clipsMaxAgeDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "usageAnalyticsDays": {
             "type": "integer",
             "format": "int32"
           }
@@ -34438,6 +34897,20 @@
           }
         }
       },
+      "RecordPageViewRequest": {
+        "required": [
+          "route"
+        ],
+        "type": "object",
+        "properties": {
+          "route": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "RegenerateOverlayKeyResponse": {
         "required": [
           "overlayKey"
@@ -34765,6 +35238,45 @@
           }
         }
       },
+      "SaveAnalyticsSettingsRequest": {
+        "required": [
+          "commands",
+          "emotes",
+          "games",
+          "actions",
+          "fishing",
+          "pageViews",
+          "retentionDays"
+        ],
+        "type": "object",
+        "properties": {
+          "commands": {
+            "type": "boolean"
+          },
+          "emotes": {
+            "type": "boolean"
+          },
+          "games": {
+            "type": "boolean"
+          },
+          "actions": {
+            "type": "boolean"
+          },
+          "fishing": {
+            "type": "boolean"
+          },
+          "pageViews": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "SaveAnnouncementRequest": {
         "required": [
           "message",
@@ -34853,6 +35365,13 @@
             "format": "int32"
           },
           "clipsMaxAgeDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "usageAnalyticsDays": {
             "type": [
               "null",
               "integer"
@@ -44290,6 +44809,9 @@
       "name": "ActionsTools"
     },
     {
+      "name": "Analytics"
+    },
+    {
       "name": "Announcements"
     },
     {
@@ -44420,6 +44942,9 @@
     },
     {
       "name": "OverlayAdmin"
+    },
+    {
+      "name": "PageViewAnalytics"
     },
     {
       "name": "PointSettings"

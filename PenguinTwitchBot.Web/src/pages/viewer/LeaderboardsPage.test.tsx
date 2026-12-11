@@ -2,7 +2,7 @@ import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LeaderboardsPage } from './LeaderboardsPage';
+import { LeaderboardsPage, TopSubscribersCard } from './LeaderboardsPage';
 
 describe('LeaderboardsPage', () => {
   afterEach(() => {
@@ -95,5 +95,17 @@ describe('LeaderboardsPage', () => {
 
     expect(screen.getByRole('button', { name: /edit leaderboards/i })).toBeInTheDocument();
     expect(screen.getByText('1-1 of 1')).toBeInTheDocument();
+  });
+
+  it('shows a loading skeleton on the subscribers board like the other boards', () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>(() => {}));
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MantineProvider>
+          <TopSubscribersCard title="Top Subscribers" mode="total" />
+        </MantineProvider>
+      </QueryClientProvider>
+    );
+    expect(container.querySelectorAll('.mantine-Skeleton-root').length).toBeGreaterThan(0);
   });
 });

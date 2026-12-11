@@ -332,6 +332,11 @@ internal partial class Program
         builder.Services.AddSingleton<IUpdateChannelSettingsService, UpdateChannelSettingsService>();
         builder.Services.AddSingleton<IChatHistoryRetentionSettingsService, ChatHistoryRetentionSettingsService>();
         builder.Services.AddSingleton<IIpLogRetentionSettingsService, IpLogRetentionSettingsService>();
+        builder.Services.AddSingleton<PenguinTwitchBot.Bot.Analytics.IUsageAnalyticsSettingsService, PenguinTwitchBot.Bot.Analytics.UsageAnalyticsSettingsService>();
+        builder.Services.AddSingleton<PenguinTwitchBot.Bot.Analytics.UsageTracker>();
+        builder.Services.AddSingleton<PenguinTwitchBot.Bot.Analytics.IUsageTracker>(sp => sp.GetRequiredService<PenguinTwitchBot.Bot.Analytics.UsageTracker>());
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<PenguinTwitchBot.Bot.Analytics.UsageTracker>());
+        builder.Services.AddScoped<PenguinTwitchBot.Bot.Analytics.IUsageAnalyticsQueryService, PenguinTwitchBot.Bot.Analytics.UsageAnalyticsQueryService>();
         builder.Services.AddSingleton<IScheduledJobSettingsService, ScheduledJobSettingsService>();
         builder.Services.AddSingleton<IChatNoiseSettingsService, ChatNoiseSettingsService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Bot.Commands.Games.Common.IGamePacingService, PenguinTwitchBot.Bot.Commands.Games.Common.GamePacingService>();

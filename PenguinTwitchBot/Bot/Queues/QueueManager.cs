@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Bot.Hubs;
 using PenguinTwitchBot.Database.Bot.Models.Queues;
 using PenguinTwitchBot.Bot.WebSocketEvents;
@@ -176,7 +177,7 @@ namespace PenguinTwitchBot.Bot.Queues
                 {
                     await queue.StartAsync(_cancellationTokenSource.Token);
                 }
-                _logger.LogInformation("Created and started queue {QueueName}", config.Name);
+                _logger.LogInformation("Created and started queue {QueueName}", LogSanitizer.Clean(config.Name));
             }
 
             return config;
@@ -312,7 +313,7 @@ namespace PenguinTwitchBot.Bot.Queues
             if (_queues.TryRemove(queueName, out var queue))
             {
                 await queue.StopAsync();
-                _logger.LogInformation("Deleted and stopped queue {QueueName}", queueName);
+                _logger.LogInformation("Deleted and stopped queue {QueueName}", LogSanitizer.Clean(queueName));
             }
         }
 

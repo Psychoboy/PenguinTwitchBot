@@ -17,10 +17,13 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         // can't both read/decrement the same balance or RemainingUses value.
         private readonly KeyedSemaphore _userLocks = new();
 
-        public FishingInventoryService(IServiceScopeFactory scopeFactory, ILogger<FishingInventoryService> logger)
+        private readonly Analytics.IUsageTracker? _usageTracker;
+
+        public FishingInventoryService(IServiceScopeFactory scopeFactory, ILogger<FishingInventoryService> logger, Analytics.IUsageTracker? usageTracker = null)
         {
             _scopeFactory = scopeFactory;
             _logger = logger;
+            _usageTracker = usageTracker;
         }
 
         public async Task<List<UserFishingBoost>> GetUserBoosts(string userId)
@@ -104,6 +107,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
             // The debit and the new boosts share one SaveChanges, so they commit or roll back together.
             await db.SaveChangesAsync();
+            _usageTracker?.Record(Analytics.UsageCategories.FishingPurchase, shopItem.Name, count: quantity);
         }
 
         public async Task PurchaseAndEquipBoost(string userId, Guid shopItemId, int quantity = 1)
@@ -160,6 +164,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             newBoosts[0].IsEquipped = true;
             db.UserFishingBoosts.AddRange(newBoosts);
             await db.SaveChangesAsync();
+            _usageTracker?.Record(Analytics.UsageCategories.FishingPurchase, shopItem.Name, count: quantity);
         }
 
         public async Task<List<UserFishingLoadout>> GetUserLoadouts(string userId)
@@ -438,6 +443,11 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 return;
             }
 
+            foreach (var userBoost in userBoosts)
+            {
+                _usageTracker?.Record(Analytics.UsageCategories.FishingItemUsed, userBoost.ShopItem?.Name);
+            }
+
             // RemainingUses == -1 means unlimited, so those items are left untouched.
             foreach (var userBoost in userBoosts.Where(b => b.RemainingUses != -1))
             {
@@ -482,6 +492,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             {
                 ReconcileDurability(userBoost);
                 var shopItem = userBoost.ShopItem;
+                _usageTracker?.Record(Analytics.UsageCategories.FishingItemUsed, shopItem?.Name);
                 if (shopItem?.MaxDurability.HasValue == true && userBoost.CurrentDurability.HasValue)
                 {
                     var previousDurability = userBoost.CurrentDurability.Value;
@@ -500,6 +511,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                             WasReplaced = false
                         };
                         brokenItems.Add(brokenInfo);
+                        _usageTracker?.Record(Analytics.UsageCategories.FishingBroken, shopItem.Name);
 
                         if (repairCostMultiplier > 0)
                         {
@@ -628,6 +640,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
             db.FishingRepairEvents.Add(repairEvent);
             await db.SaveChangesAsync();
+            _usageTracker?.Record(Analytics.UsageCategories.FishingRepair, shopItem.Name);
             return cost;
         }
 
@@ -679,6 +692,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 resolvedUsername = (await db.Viewers.Find(v => v.UserId == userId).FirstOrDefaultAsync())?.Username ?? userId;
             }
             var now = DateTime.UtcNow;
+            var repairedNames = new List<string>();
 
             gold.TotalGold -= totalCost;
             foreach (var (boost, itemCost) in repairable)
@@ -708,9 +722,14 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 };
 
                 db.FishingRepairEvents.Add(repairEvent);
+                repairedNames.Add(boost.ShopItem.Name);
             }
 
             await db.SaveChangesAsync();
+            foreach (var name in repairedNames)
+            {
+                _usageTracker?.Record(Analytics.UsageCategories.FishingRepair, name);
+            }
             return totalCost;
         }
 

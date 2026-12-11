@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Database.Bot.Models.Obs;
 using PenguinTwitchBot.Database.Repository;
 using Microsoft.EntityFrameworkCore;
@@ -71,7 +72,7 @@ namespace PenguinTwitchBot.Bot.ObsConnector
             db.OBSConnections.Add(connection);
             await db.SaveChangesAsync();
 
-            _logger.LogInformation("Created OBS connection '{Name}' (ID: {Id})", connection.Name, connection.Id);
+            _logger.LogInformation("Created OBS connection '{Name}' (ID: {Id})", LogSanitizer.Clean(connection.Name), connection.Id);
 
             // Start the connection if enabled
             if (connection.Enabled)
@@ -102,7 +103,7 @@ namespace PenguinTwitchBot.Bot.ObsConnector
 
             await db.SaveChangesAsync();
 
-            _logger.LogInformation("Updated OBS connection '{Name}' (ID: {Id})", connection.Name, connection.Id);
+            _logger.LogInformation("Updated OBS connection '{Name}' (ID: {Id})", LogSanitizer.Clean(connection.Name), connection.Id);
 
             // Restart connection to apply changes
             await RestartConnectionAsync(existing);

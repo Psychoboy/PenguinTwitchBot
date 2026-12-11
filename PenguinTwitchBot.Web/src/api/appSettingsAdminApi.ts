@@ -23,6 +23,7 @@ export const APP_RETENTION_LIMITS = {
   ipLogMonths: { min: 0, max: 120, defaultValue: 6 },
   ttsMaxAgeHours: { min: 0, max: 720, defaultValue: 1 },
   clipsMaxAgeDays: { min: 0, max: 3650, defaultValue: 30 },
+  usageAnalyticsDays: { min: 1, max: 3650, defaultValue: 365 },
 } as const;
 
 const BASE = '/api/v1/admin/app-settings';

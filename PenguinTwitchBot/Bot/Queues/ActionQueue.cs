@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Database.Bot.Actions;
 using PenguinTwitchBot.Bot.Actions.SubActions.Handlers;
 using PenguinTwitchBot.Bot.Hubs;
@@ -265,7 +266,7 @@ namespace PenguinTwitchBot.Bot.Queues
             }
 
             _logger.LogInformation("Queue {QueueName} started (Blocking: {IsBlocking}, MaxConcurrent: {MaxConcurrent})", 
-                Name, IsBlocking, MaxConcurrentActions);
+                LogSanitizer.Clean(Name), IsBlocking, MaxConcurrentActions);
             
             return Task.CompletedTask;
         }
@@ -294,7 +295,7 @@ namespace PenguinTwitchBot.Bot.Queues
                 {
                     if (!IsEnabled)
                     {
-                        _logger.LogDebug("Queue {QueueName} is disabled, skipping action", Name);
+                        _logger.LogDebug("Queue {QueueName} is disabled, skipping action", LogSanitizer.Clean(Name));
                         continue;
                     }
 
@@ -305,14 +306,14 @@ namespace PenguinTwitchBot.Bot.Queues
                     catch (Exception ex)
                     {
                         _logger.LogError(ex, "Error processing action {ActionName} in queue {QueueName}", 
-                            queuedAction.Action.Name, Name);
+                            LogSanitizer.Clean(queuedAction.Action.Name), LogSanitizer.Clean(Name));
                     }
                 }
             }
             catch (OperationCanceledException)
             {
                 // Expected when the queue is stopping - log as debug only
-                _logger.LogDebug("Queue {QueueName} processing cancelled during shutdown", Name);
+                _logger.LogDebug("Queue {QueueName} processing cancelled during shutdown", LogSanitizer.Clean(Name));
             }
         }
 
@@ -326,7 +327,7 @@ namespace PenguinTwitchBot.Bot.Queues
                 {
                     if (!IsEnabled)
                     {
-                        _logger.LogDebug("Queue {QueueName} is disabled, skipping action", Name);
+                        _logger.LogDebug("Queue {QueueName} is disabled, skipping action", LogSanitizer.Clean(Name));
                         continue;
                     }
 
@@ -354,7 +355,7 @@ namespace PenguinTwitchBot.Bot.Queues
                         catch (Exception ex)
                         {
                             _logger.LogError(ex, "Error processing action {ActionName} in queue {QueueName}", 
-                                queuedAction.Action.Name, Name);
+                                LogSanitizer.Clean(queuedAction.Action.Name), LogSanitizer.Clean(Name));
                         }
                         finally
                         {
@@ -375,7 +376,7 @@ namespace PenguinTwitchBot.Bot.Queues
             catch (OperationCanceledException)
             {
                 // Expected when the queue is stopping - log as debug only
-                _logger.LogDebug("Queue {QueueName} processing cancelled during shutdown", Name);
+                _logger.LogDebug("Queue {QueueName} processing cancelled during shutdown", LogSanitizer.Clean(Name));
 
                 // Wait for any in-flight tasks to complete
                 if (tasks.Any())
@@ -385,7 +386,7 @@ namespace PenguinTwitchBot.Bot.Queues
                         await Task.WhenAll(tasks);
                     } catch (OperationCanceledException)
                     {
-                        _logger.LogDebug("Some tasks in queue {QueueName} were cancelled during shutdown", Name);
+                        _logger.LogDebug("Some tasks in queue {QueueName} were cancelled during shutdown", LogSanitizer.Clean(Name));
                     }
                 }
             }
@@ -413,7 +414,7 @@ namespace PenguinTwitchBot.Bot.Queues
             try
             {
                 _logger.LogDebug("Executing action {ActionName} in queue {QueueName}", 
-                    queuedAction.Action.Name, Name);
+                    LogSanitizer.Clean(queuedAction.Action.Name), LogSanitizer.Clean(Name));
 
                 await using var scope = _scopeFactory.CreateAsyncScope();
                 var actionService = scope.ServiceProvider.GetRequiredService<Actions.IAction>();
@@ -450,7 +451,7 @@ namespace PenguinTwitchBot.Bot.Queues
                         var remainingDelay = executionContext.GetIntentionalDelayRemaining();
                         _logger.LogDebug(
                             "Skipping long-running warning for queue {QueueName}: {ActionName} is in intentional delay. Remaining delay: {RemainingDelayMs}ms",
-                            Name,
+                            LogSanitizer.Clean(Name),
                             queuedAction.Action.Name,
                             (long)remainingDelay.TotalMilliseconds);
                         continue;
@@ -469,7 +470,7 @@ namespace PenguinTwitchBot.Bot.Queues
                         ThreadPool.GetMaxThreads(out var maxWorkers, out var maxIocp);
                         _logger.LogWarning(
                             "Long-running action detected in queue {QueueName}: {ActionName} had no progress for {IdleForMs}ms (threshold {TimeoutMs}ms). WorkerThreads={AvailableWorkers}/{MaxWorkers}, IOCP={AvailableIocp}/{MaxIocp}, pending={PendingCount}, executing={CurrentlyExecuting}",
-                            Name,
+                            LogSanitizer.Clean(Name),
                             queuedAction.Action.Name,
                             (long)idleFor.TotalMilliseconds,
                             ActionWarningTimeout.TotalMilliseconds,
@@ -497,7 +498,7 @@ namespace PenguinTwitchBot.Bot.Queues
                 {
                     _logger.LogWarning(
                         "Slow action detected in queue {QueueName}: {ActionName} effective runtime {EffectiveElapsedMs}ms (raw: {ElapsedMs}ms, intentional delay: {IntentionalDelayMs}ms, pending: {PendingCount}, executing: {CurrentlyExecuting})",
-                        Name,
+                        LogSanitizer.Clean(Name),
                         queuedAction.Action.Name,
                         effectiveElapsed.TotalMilliseconds,
                         stopwatch.ElapsedMilliseconds,
@@ -514,7 +515,7 @@ namespace PenguinTwitchBot.Bot.Queues
                     await RunCatchSubActionsAsync(queuedAction, executionContext);
 
                     _logger.LogError(actionResult.Exception, "User-facing sub-action failed while executing action {ActionName} in queue {QueueName}: {FailureMessage}",
-                        queuedAction.Action.Name, Name, failureMessage);
+                        LogSanitizer.Clean(queuedAction.Action.Name), LogSanitizer.Clean(Name), LogSanitizer.Clean(failureMessage));
                 }
                 else if (actionResult.IsFailure)
                 {
@@ -522,7 +523,7 @@ namespace PenguinTwitchBot.Bot.Queues
                     _executionLogger.UpdateActionFailed(queuedAction.LogId, failureMessage, queuedAction.Variables);
 
                     _logger.LogError(actionResult.Exception, "Sub-action failed while executing action {ActionName} in queue {QueueName}: {FailureMessage}",
-                        queuedAction.Action.Name, Name, failureMessage);
+                        LogSanitizer.Clean(queuedAction.Action.Name), LogSanitizer.Clean(Name), LogSanitizer.Clean(failureMessage));
                 }
                 else
                 {
@@ -531,7 +532,7 @@ namespace PenguinTwitchBot.Bot.Queues
                     _executionLogger.UpdateActionCompleted(queuedAction.LogId, queuedAction.Variables);
 
                     _logger.LogDebug("Completed action {ActionName} in queue {QueueName}", 
-                        queuedAction.Action.Name, Name);
+                        LogSanitizer.Clean(queuedAction.Action.Name), LogSanitizer.Clean(Name));
                 }
             }
             catch (Exception ex)
@@ -575,7 +576,7 @@ namespace PenguinTwitchBot.Bot.Queues
             if (catchResult.IsFailure)
             {
                 _logger.LogError(catchResult.Exception, "Catch sub-action failed while executing action {ActionName} in queue {QueueName}: {FailureMessage}",
-                    queuedAction.Action.Name, Name, BuildSubActionFailureMessage(catchResult));
+                    LogSanitizer.Clean(queuedAction.Action.Name), LogSanitizer.Clean(Name), LogSanitizer.Clean(BuildSubActionFailureMessage(catchResult)));
             }
         }
 

@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using OBSWebsocketDotNet;
 using OBSWebsocketDotNet.Communication;
 using OBSWebsocketDotNet.Types.Events;
@@ -54,7 +55,7 @@ namespace PenguinTwitchBot.Bot.ObsConnector
         {
             if (!_config.Enabled)
             {
-                _logger.LogInformation("OBS connection '{Name}' is disabled", _config.Name);
+                _logger.LogInformation("OBS connection '{Name}' is disabled", LogSanitizer.Clean(_config.Name));
                 return;
             }
 
@@ -92,13 +93,13 @@ namespace PenguinTwitchBot.Bot.ObsConnector
                 if (IsConnected)
                     return;
 
-                _logger.LogDebug("Connecting to OBS '{Name}' at {Url}", _config.Name, _config.Url);
+                _logger.LogDebug("Connecting to OBS '{Name}' at {Url}", LogSanitizer.Clean(_config.Name), LogSanitizer.Clean(_config.Url));
                 _obs.ConnectAsync(_config.Url, _config.Password);
             }
             catch (Exception ex)
             {
                 LastError = ex.Message;
-                _logger.LogError(ex, "Failed to connect to OBS '{Name}'", _config.Name);
+                _logger.LogError(ex, "Failed to connect to OBS '{Name}'", LogSanitizer.Clean(_config.Name));
                 ScheduleReconnect();
             }
             finally
@@ -126,7 +127,7 @@ namespace PenguinTwitchBot.Bot.ObsConnector
             _reconnectAttempts++;
             _logger.LogDebug(
                 "Scheduling reconnect to OBS '{Name}' in {Delay}ms (attempt {Attempt})",
-                _config.Name, delay, _reconnectAttempts);
+                LogSanitizer.Clean(_config.Name), delay, _reconnectAttempts);
 
             _reconnectTimer.Change(delay, Timeout.Infinite);
         }
