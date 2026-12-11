@@ -3,8 +3,8 @@ using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.PastyGames;
 using PenguinTwitchBot.Bot.Commands.TicketGames;
 using PenguinTwitchBot.Bot.Core.Points;
-using PenguinTwitchBot.Pages.PointGameSettings;
-using PenguinTwitchBot.Pages.PointGameSettings.Providers;
+using PenguinTwitchBot.Services.GameSettings;
+using PenguinTwitchBot.Services.GameSettings.Providers;
 
 namespace PenguinTwitchBot.Test.Bot.Commands.PastyGames;
 

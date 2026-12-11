@@ -505,14 +505,14 @@ public class PointsAndRewardsSettingsControllersTests
     [InlineData(50, null)]
     public void SettingsProviders_ValidateRangesUsesFieldBounds(int value, string? expected)
     {
-        var provider = Substitute.For<PenguinTwitchBot.Pages.PointGameSettings.IGameSettingsFormProvider>();
+        var provider = Substitute.For<PenguinTwitchBot.Services.GameSettings.IGameSettingsFormProvider>();
         provider.GetSections().Returns([
-            new PenguinTwitchBot.Pages.PointGameSettings.GameSettingSection
+            new PenguinTwitchBot.Services.GameSettings.GameSettingSection
             {
                 Fields =
                 [
-                    new() { Key = "beat", Label = "Must Beat", FieldType = PenguinTwitchBot.Pages.PointGameSettings.GameSettingFieldType.Int, Min = 1, Max = 99 },
-                    new() { Key = "rate", Label = "Rate", FieldType = PenguinTwitchBot.Pages.PointGameSettings.GameSettingFieldType.Double, Min = 0.5 },
+                    new() { Key = "beat", Label = "Must Beat", FieldType = PenguinTwitchBot.Services.GameSettings.GameSettingFieldType.Int, Min = 1, Max = 99 },
+                    new() { Key = "rate", Label = "Rate", FieldType = PenguinTwitchBot.Services.GameSettings.GameSettingFieldType.Double, Min = 0.5 },
                 ]
             }
         ]);

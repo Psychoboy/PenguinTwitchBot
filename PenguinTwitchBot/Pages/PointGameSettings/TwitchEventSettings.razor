@@ -1,7 +1,7 @@
 @page "/settings/loyalty-bonuses"
 @attribute [Authorize(Roles = "Streamer, Editor")]
-@using PenguinTwitchBot.Pages.PointGameSettings
-@using PenguinTwitchBot.Pages.PointGameSettings.Providers
+@using PenguinTwitchBot.Services.GameSettings
+@using PenguinTwitchBot.Services.GameSettings.Providers
 @using PenguinTwitchBot.Bot.Features
 @implements IDisposable
 @inject IFeatureRuntimeCoordinator FeatureRuntimeCoordinator

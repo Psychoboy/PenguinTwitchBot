@@ -16,7 +16,7 @@ using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 using PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations;
 using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
-using PenguinTwitchBot.Pages.Games;
+using PenguinTwitchBot.Services.Games;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
 

@@ -17,7 +17,9 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import {
   AlertTriangle,
+  ChartColumn,
   Check,
+  CircleHelp,
   CloudOff,
   Code2,
   Fish,
@@ -29,10 +31,12 @@ import {
   Menu as MenuIcon,
   Moon,
   Music,
+  Package,
   Palette,
   Quote,
   Radio,
   Rocket,
+  ShoppingCart,
   Sun,
   Terminal,
   Trophy,
@@ -348,6 +352,7 @@ export function AppShellLayout() {
               <NavLink
                 component={Link}
                 to="/fishing/leaderboard"
+                leftSection={<ChartColumn size={16} />}
                 label="Leaderboard"
                 active={location.pathname === '/fishing/leaderboard'}
                 className="ptb-nav-link"
@@ -355,6 +360,7 @@ export function AppShellLayout() {
               <NavLink
                 component={Link}
                 to="/fishing/tournaments"
+                leftSection={<Trophy size={16} />}
                 label="Tournaments"
                 active={location.pathname === '/fishing/tournaments'}
                 className="ptb-nav-link"
@@ -364,6 +370,7 @@ export function AppShellLayout() {
                   <NavLink
                     component={Link}
                     to="/fishing/shop"
+                leftSection={<ShoppingCart size={16} />}
                     label="Shop"
                     active={location.pathname === '/fishing/shop'}
                     className="ptb-nav-link"
@@ -371,6 +378,7 @@ export function AppShellLayout() {
                   <NavLink
                     component={Link}
                     to="/fishing/inventory"
+                leftSection={<Package size={16} />}
                     label="My Inventory"
                     active={location.pathname === '/fishing/inventory'}
                     className="ptb-nav-link"
@@ -380,6 +388,7 @@ export function AppShellLayout() {
               <NavLink
                 component={Link}
                 to="/fishing/help"
+                leftSection={<CircleHelp size={16} />}
                 label="Help Guide"
                 active={location.pathname === '/fishing/help'}
                 className="ptb-nav-link"

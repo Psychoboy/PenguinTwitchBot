@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Services;
 using PenguinTwitchBot.Bot.Commands.Games.Starship;
 using PenguinTwitchBot.Pages.Games;
+using PenguinTwitchBot.Services.Games;
 using PenguinTwitchBot.Shared;
 
 namespace PenguinTwitchBot.Test.Shared;

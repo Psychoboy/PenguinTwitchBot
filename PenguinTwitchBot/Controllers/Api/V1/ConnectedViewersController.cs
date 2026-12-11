@@ -1,7 +1,7 @@
 using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using PenguinTwitchBot.Circuit;
+using PenguinTwitchBot.Services.WebSessions;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
 

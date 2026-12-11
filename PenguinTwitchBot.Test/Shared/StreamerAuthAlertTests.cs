@@ -13,6 +13,7 @@ using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Bot.Hubs;
 using PenguinTwitchBot.Bot.TwitchServices;
 using PenguinTwitchBot.Circuit;
+using PenguinTwitchBot.Services.WebSessions;
 using PenguinTwitchBot.CustomMiddleware;
 using PenguinTwitchBot.Services;
 using PenguinTwitchBot.Shared;

@@ -1,4 +1,4 @@
-using PenguinTwitchBot.Circuit;
+using PenguinTwitchBot.Services.WebSessions;
 using Quartz;
 
 namespace PenguinTwitchBot.Bot.ScheduledJobs

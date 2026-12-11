@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Bot.Features;
-using PenguinTwitchBot.Pages.PointGameSettings;
-using PenguinTwitchBot.Pages.PointGameSettings.Providers;
+using PenguinTwitchBot.Services.GameSettings;
+using PenguinTwitchBot.Services.GameSettings.Providers;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
 

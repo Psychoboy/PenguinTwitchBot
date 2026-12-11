@@ -5,6 +5,7 @@ using MudBlazor;
 using MudBlazor.Services;
 using PenguinTwitchBot.Bot.Commands.Games.Starship;
 using PenguinTwitchBot.Pages.Games;
+using PenguinTwitchBot.Services.Games;
 
 namespace PenguinTwitchBot.Test.Components;
 

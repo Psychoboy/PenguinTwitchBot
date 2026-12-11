@@ -29,7 +29,7 @@ using PenguinTwitchBot.Database.Bot.Models.Points;
 using Xunit;
 
 using Microsoft.AspNetCore.Mvc.Filters;
-using PenguinTwitchBot.Circuit;
+using PenguinTwitchBot.Services.WebSessions;
 using System.Net;
 using PenguinTwitchBot.Bot.Commands.Games.Starship;
 

@@ -9,7 +9,7 @@ using PenguinTwitchBot.Bot.Actions.Triggers;
 using PenguinTwitchBot.Database.Bot.Actions;
 using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
 using PenguinTwitchBot.Pages.Components;
-using PenguinTwitchBot.Pages.Games;
+using PenguinTwitchBot.Services.Games;
 
 namespace PenguinTwitchBot.Test.Pages.Components;
 

@@ -3,7 +3,7 @@ using PenguinTwitchBot.Bot.Commands.Moderation;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.StreamSchedule;
 using PenguinTwitchBot.Bot.TwitchServices;
-using PenguinTwitchBot.Circuit;
+using PenguinTwitchBot.Services.WebSessions;
 
 namespace PenguinTwitchBot.Services;
 

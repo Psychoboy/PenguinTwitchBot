@@ -16,6 +16,7 @@ using PenguinTwitchBot.Application.Notifications;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.TwitchServices;
 using PenguinTwitchBot.Circuit;
+using PenguinTwitchBot.Services.WebSessions;
 using PenguinTwitchBot.CustomMiddleware;
 using PenguinTwitchBot.HealthChecks;
 using LinqToDB.EntityFrameworkCore;
@@ -182,9 +183,9 @@ internal partial class Program
         builder.Services.AddSingleton<ISettingsFileManager>(p => p.GetRequiredService<SettingsFileManager>());
         builder.Services.AddSingleton<ILanguage, Language>();
 
-        builder.Services.AddSingleton<PenguinTwitchBot.Circuit.SessionRevocationService>();
-        builder.Services.AddSingleton<PenguinTwitchBot.Circuit.ISessionRevocationService>(sp => sp.GetRequiredService<PenguinTwitchBot.Circuit.SessionRevocationService>());
-        builder.Services.AddHostedService(sp => sp.GetRequiredService<PenguinTwitchBot.Circuit.SessionRevocationService>());
+        builder.Services.AddSingleton<PenguinTwitchBot.Services.WebSessions.SessionRevocationService>();
+        builder.Services.AddSingleton<PenguinTwitchBot.Services.WebSessions.ISessionRevocationService>(sp => sp.GetRequiredService<PenguinTwitchBot.Services.WebSessions.SessionRevocationService>());
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<PenguinTwitchBot.Services.WebSessions.SessionRevocationService>());
         builder.Services.AddSingleton<PenguinTwitchBot.Services.IViewerClaimSyncService, PenguinTwitchBot.Services.ViewerClaimSyncService>();
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -193,7 +194,7 @@ internal partial class Program
         options.SlidingExpiration = true;
         options.Events.OnValidatePrincipal = async context =>
         {
-            var revocations = context.HttpContext.RequestServices.GetRequiredService<PenguinTwitchBot.Circuit.ISessionRevocationService>();
+            var revocations = context.HttpContext.RequestServices.GetRequiredService<PenguinTwitchBot.Services.WebSessions.ISessionRevocationService>();
             if (revocations.IsRevoked(context.Principal))
             {
                 context.RejectPrincipal();
@@ -318,8 +319,8 @@ internal partial class Program
 
         // Always register circuit services - MainLayout injects these and Blazor's SSR
         // prerender instantiates it even when the page specifies its own layout.
-        builder.Services.AddSingleton<PenguinTwitchBot.Circuit.IpLog>();
-        builder.Services.AddSingleton<PenguinTwitchBot.Circuit.IIpLog>(sp => sp.GetRequiredService<PenguinTwitchBot.Circuit.IpLog>());
+        builder.Services.AddSingleton<PenguinTwitchBot.Services.WebSessions.IpLog>();
+        builder.Services.AddSingleton<PenguinTwitchBot.Services.WebSessions.IIpLog>(sp => sp.GetRequiredService<PenguinTwitchBot.Services.WebSessions.IpLog>());
         builder.Services.AddSingleton<ICircuitUserService, CircuitUserService>();
         builder.Services.AddSingleton<TwitchExtensionTrackingService>();
         builder.Services.AddSingleton<ITwitchExtensionTrackingService>(sp => sp.GetRequiredService<TwitchExtensionTrackingService>());
