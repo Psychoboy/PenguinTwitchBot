@@ -24,6 +24,7 @@ public sealed class UsageEmoteHandler(IUsageTracker tracker, IUsageAnalyticsSett
         if (!settings.Current.Emotes) return;
         var e = notification.EventArgs;
         Dictionary<string, string>? knownEmotes = null;
+        HashSet<string>? exactNames = null;
 
         foreach (var fragment in e.Fragments)
         {
@@ -37,7 +38,9 @@ public sealed class UsageEmoteHandler(IUsageTracker tracker, IUsageAnalyticsSett
             knownEmotes ??= await emoteService.GetEmotesAsync();
             foreach (var word in fragment.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
-                if (knownEmotes.ContainsKey(word))
+                if (!knownEmotes.ContainsKey(word)) continue;
+                exactNames ??= new HashSet<string>(knownEmotes.Keys, StringComparer.Ordinal);
+                if (exactNames.Contains(word))
                 {
                     tracker.Record(UsageCategories.Emote, word, e.Name);
                 }

@@ -1,4 +1,5 @@
 using PenguinTwitchBot.TwitchApi.Models.Channels;
+using PenguinTwitchBot.TwitchApi.Models.Moderation;
 using PenguinTwitchBot.TwitchApi.Models.Users;
 
 namespace PenguinTwitchBot.Bot.TwitchServices
@@ -377,13 +378,13 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             return false;
         }
 
-        public async Task<List<ChannelEditor>> GetEditors()
+        public async Task<List<ChannelEditor>?> GetEditors()
         {
             var broadcasterId = await GetBroadcasterUserId();
             if (broadcasterId == null)
             {
                 _logger.LogError("Error getting broadcaster id.");
-                return [];
+                return null;
             }
             try
             {
@@ -397,7 +398,39 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             {
                 _logger.LogError(ex, "Error getting editors");
             }
-            return [];
+            return null;
+        }
+
+        public async Task<List<Moderator>?> GetModerators()
+        {
+            var broadcasterId = await GetBroadcasterUserId();
+            if (broadcasterId == null)
+            {
+                _logger.LogError("Error getting broadcaster id.");
+                return null;
+            }
+            try
+            {
+                List<Moderator> moderators = [];
+                string? after = null;
+                do
+                {
+                    var page = await _moderationClient.GetModeratorsAsync(
+                        _configuration["twitchClientId"]!,
+                        _accessToken,
+                        broadcasterId,
+                        [],
+                        after);
+                    moderators.AddRange(page.Data);
+                    after = page.Cursor;
+                } while (!string.IsNullOrEmpty(after));
+                return moderators;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting moderators");
+            }
+            return null;
         }
     }
 }

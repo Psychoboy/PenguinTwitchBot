@@ -12,6 +12,19 @@ import {
 } from '../../../api/fishingAdminApi';
 import { FishingAdminPage } from './FishingAdminPage';
 
+const bootstrap = vi.hoisted(() => ({ isEditorOrStreamer: true }));
+
+vi.mock('../../../hooks/useAppBootstrap', () => ({
+  useAppBootstrap: () => ({
+    isLoading: false,
+    isAuthenticated: true,
+    isStreamer: bootstrap.isEditorOrStreamer,
+    isEditorOrStreamer: bootstrap.isEditorOrStreamer,
+    isModeratorOrStreamer: bootstrap.isEditorOrStreamer,
+    isStaff: bootstrap.isEditorOrStreamer,
+  }),
+}));
+
 vi.mock('../../../api/fishingAdminApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../api/fishingAdminApi')>();
   return {
@@ -253,5 +266,26 @@ describe('CP-3.6A FishingAdminPage', () => {
     // Clone & Launch, Duplicate, Start, Delete
     fireEvent.click(within(row).getAllByRole('button')[2]);
     await waitFor(() => expect(startFishingTournament).toHaveBeenCalledWith('t1'));
+  });
+
+  it('shows the access message to users who are not Streamers or Editors', () => {
+    bootstrap.isEditorOrStreamer = false;
+    vi.mocked(fetchFishingAdminState).mockClear();
+    try {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MantineProvider>
+          <MemoryRouter>
+            <FishingAdminPage />
+          </MemoryRouter>
+        </MantineProvider>
+      </QueryClientProvider>,
+    );
+      expect(screen.getByText('Only Streamers and Editors can access this page.')).toBeInTheDocument();
+      expect(fetchFishingAdminState).not.toHaveBeenCalled();
+    } finally {
+      bootstrap.isEditorOrStreamer = true;
+    }
   });
 });

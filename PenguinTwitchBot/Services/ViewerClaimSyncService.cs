@@ -12,8 +12,8 @@ public interface IViewerClaimSyncService
 }
 
 /// <summary>
-/// Keeps authenticated viewer cookie claims (login name, display name, profile picture) in sync
-/// when a viewer renames their Twitch account, without forcing a sign-out.
+/// Keeps authenticated viewer cookie claims (login name, display name, profile picture, Moderator
+/// and Editor roles) in sync with Twitch and the viewer record, without forcing a sign-out.
 /// </summary>
 public sealed class ViewerClaimSyncService(
     IMemoryCache memoryCache,
@@ -21,6 +21,8 @@ public sealed class ViewerClaimSyncService(
     ITwitchService twitchService,
     ILogger<ViewerClaimSyncService> logger) : IViewerClaimSyncService
 {
+    private const string ModeratorRole = "Moderator";
+    private const string EditorRole = "Editor";
     private const string DbCheckCachePrefix = "viewer_claim_db_sync_v1:";
     private const string HelixCheckCachePrefix = "viewer_claim_helix_sync_v1:";
     private static readonly TimeSpan DbCheckInterval = TimeSpan.FromMinutes(5);
@@ -98,9 +100,9 @@ public sealed class ViewerClaimSyncService(
                     }
                 }
 
+                var viewer = await viewerFeature.GetViewerByUserId(key);
                 if (string.IsNullOrWhiteSpace(resolvedLogin) || string.IsNullOrWhiteSpace(resolvedDisplayName))
                 {
-                    var viewer = await viewerFeature.GetViewerByUserId(key);
                     if (viewer != null)
                     {
                         if (string.IsNullOrWhiteSpace(resolvedLogin) && !string.IsNullOrWhiteSpace(viewer.Username))
@@ -117,7 +119,8 @@ public sealed class ViewerClaimSyncService(
 
                 memoryCache.Set(dbCacheKey, true, DbCheckInterval);
 
-                return BuildUpdatedPrincipalIfChanged(principal, identity, resolvedLogin, resolvedDisplayName, resolvedProfilePicture);
+                var roles = viewer == null ? null : new SyncedRoles(viewer.isMod, viewer.isEditor);
+                return BuildUpdatedPrincipalIfChanged(principal, identity, resolvedLogin, resolvedDisplayName, resolvedProfilePicture, roles);
             }
         }
         catch (OperationCanceledException)
@@ -168,7 +171,8 @@ public sealed class ViewerClaimSyncService(
         ClaimsIdentity identity,
         string? resolvedLogin,
         string? resolvedDisplayName,
-        string? resolvedProfilePicture)
+        string? resolvedProfilePicture,
+        SyncedRoles? roles)
     {
         var currentLogin = identity.FindFirst(ClaimTypes.Name)?.Value;
         var currentDisplayName = identity.FindFirst("DisplayName")?.Value;
@@ -181,7 +185,14 @@ public sealed class ViewerClaimSyncService(
         var profilePictureChanged = !string.IsNullOrWhiteSpace(resolvedProfilePicture) &&
             !string.Equals(currentProfilePicture, resolvedProfilePicture, StringComparison.Ordinal);
 
-        if (!loginChanged && !displayNameChanged && !profilePictureChanged)
+        var roleChanges = new Dictionary<string, bool>();
+        if (roles != null)
+        {
+            AddRoleChange(roleChanges, identity, ModeratorRole, roles.IsModerator);
+            AddRoleChange(roleChanges, identity, EditorRole, roles.IsEditor);
+        }
+
+        if (!loginChanged && !displayNameChanged && !profilePictureChanged && roleChanges.Count == 0)
         {
             return null;
         }
@@ -192,6 +203,7 @@ public sealed class ViewerClaimSyncService(
             if (loginChanged && claim.Type == ClaimTypes.Name) continue;
             if (displayNameChanged && claim.Type == "DisplayName") continue;
             if (profilePictureChanged && claim.Type == "ProfilePicture") continue;
+            if (claim.Type == identity.RoleClaimType && roleChanges.ContainsKey(claim.Value)) continue;
             updatedClaims.Add(claim);
         }
 
@@ -210,7 +222,26 @@ public sealed class ViewerClaimSyncService(
             updatedClaims.Add(new Claim("ProfilePicture", resolvedProfilePicture!));
         }
 
+        foreach (var (role, granted) in roleChanges)
+        {
+            if (granted)
+            {
+                updatedClaims.Add(new Claim(identity.RoleClaimType, role));
+            }
+        }
+
         var updatedIdentity = new ClaimsIdentity(updatedClaims, identity.AuthenticationType, identity.NameClaimType, identity.RoleClaimType);
         return new ClaimsPrincipal(updatedIdentity);
     }
+
+    private static void AddRoleChange(Dictionary<string, bool> changes, ClaimsIdentity identity, string role, bool shouldHave)
+    {
+        var has = identity.HasClaim(identity.RoleClaimType, role);
+        if (has != shouldHave)
+        {
+            changes[role] = shouldHave;
+        }
+    }
+
+    private sealed record SyncedRoles(bool IsModerator, bool IsEditor);
 }

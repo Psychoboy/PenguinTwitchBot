@@ -362,6 +362,36 @@ describe('CP-3.7B Community viewer pages', () => {
     });
   });
 
+  it('ViewerProfilePage signs a viewer out everywhere after confirming', async () => {
+    const spy = mockFetch((url, init) => {
+      if (url.endsWith('/api/v1/connected-viewers/revoke') && init?.method === 'POST') return noContent();
+      if (url.endsWith('/api/v1/viewers/v1')) return json(profile);
+      return undefined;
+    });
+
+    renderAt('/community/viewers/edit?id=v1', <ViewerProfilePage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign Out Everywhere' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Sign out Alpha on every device? They will have to sign in again.')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign Out' }));
+
+    await waitFor(() => {
+      const call = findCall(spy, (u, i) => u.endsWith('/connected-viewers/revoke') && i?.method === 'POST');
+      expect(call?.[1]?.body).toBe(JSON.stringify({ userId: '42' }));
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('ViewerProfilePage hides Sign Out Everywhere on the broadcaster profile from Moderators', async () => {
+    mockFetch((url) => (url.endsWith('/api/v1/viewers/v1') ? json({ ...profile, isBroadcaster: true }) : undefined), ['Moderator']);
+
+    renderAt('/community/viewers/edit?id=v1', <ViewerProfilePage />);
+
+    expect(await screen.findByRole('heading', { name: 'Alpha' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign Out Everywhere' })).not.toBeInTheDocument();
+  });
+
   it('ViewerProfilePage shows a not found alert for unknown viewers', async () => {
     mockFetch((url) => {
       if (url.includes('/api/v1/viewers/by-name/')) return json({ title: 'Not found', detail: 'That viewer could not be found.' }, 404);

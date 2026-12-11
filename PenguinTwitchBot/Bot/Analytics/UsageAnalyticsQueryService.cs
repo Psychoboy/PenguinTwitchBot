@@ -75,8 +75,10 @@ public sealed class UsageAnalyticsQueryService(
                 unused.Add(Group("Sub-action types that never ran", subTypes.Select(t => t.ToString()), Used(UsageCategories.SubAction)));
                 break;
             case UsageArea.Fishing:
+                var catchesFrom = tracker.LocalDayStartUtc(from);
+                var catchesTo = tracker.LocalDayStartUtc(to.AddDays(1));
                 var catches = await db.FishCatches.AsNoTracking()
-                    .Where(c => c.CaughtAt >= from && c.CaughtAt < to.AddDays(1))
+                    .Where(c => c.CaughtAt >= catchesFrom && c.CaughtAt < catchesTo)
                     .GroupBy(c => c.FishType!.Name)
                     .Select(g => new { Name = g.Key, Count = g.LongCount() })
                     .ToListAsync(ct);

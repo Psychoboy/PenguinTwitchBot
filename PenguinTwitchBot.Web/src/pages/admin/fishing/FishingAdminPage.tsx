@@ -31,9 +31,18 @@ import { FishingSettingsTab } from './FishingSettingsTab';
 import { FishingShopItemsTab } from './FishingShopItemsTab';
 import { FishingSimulatorTab } from './FishingSimulatorTab';
 import { FishingTournamentsTab } from './FishingTournamentsTab';
+import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
 
 export function FishingAdminPage() {
+  return (
+    <AdminAccessGuard>
+      <FishingAdminContent />
+    </AdminAccessGuard>
+  );
+}
+
+function FishingAdminContent() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<string | null>('fish');
 

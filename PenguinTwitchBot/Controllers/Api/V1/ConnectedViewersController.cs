@@ -1,6 +1,8 @@
 using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PenguinTwitchBot.Bot.Commands.Features;
+using PenguinTwitchBot.Bot.Commands.Moderation;
 using PenguinTwitchBot.Services.WebSessions;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
@@ -12,7 +14,9 @@ namespace PenguinTwitchBot.Controllers.Api.V1;
 public sealed class ConnectedViewersController(
     ICircuitUserService circuitUserService,
     ITwitchExtensionTrackingService extensionTracking,
-    ISessionRevocationService sessionRevocation) : ControllerBase
+    ISessionRevocationService sessionRevocation,
+    IViewerFeature viewerFeature,
+    IKnownBots knownBots) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(ConnectedViewersDto), StatusCodes.Status200OK)]
@@ -58,6 +62,7 @@ public sealed class ConnectedViewersController(
     [HttpPost("revoke")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Revoke([FromBody] RevokeSessionRequest? request)
     {
@@ -67,12 +72,24 @@ public sealed class ConnectedViewersController(
             return Problem(title: "Invalid request", detail: "A user id is required.", statusCode: StatusCodes.Status400BadRequest);
         }
 
-        if (!circuitUserService.Circuits.Values.Any(c => c.UserId == userId))
+        var connectedNames = circuitUserService.Circuits.Values.Where(c => c.UserId == userId).Select(c => c.UserName).ToList();
+        var viewer = await viewerFeature.GetViewerByUserId(userId);
+        if (connectedNames.Count == 0 && viewer == null)
         {
             return Problem(
-                title: "Not connected",
-                detail: "That user is no longer connected. Refresh the list and try again.",
+                title: "Unknown user",
+                detail: "No viewer with that user id was found.",
                 statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var targetIsStreamer = connectedNames.Append(viewer?.Username)
+            .Any(name => !string.IsNullOrWhiteSpace(name) && knownBots.IsStreamerOrBot(name));
+        if (targetIsStreamer && !User.IsInRole("Streamer"))
+        {
+            return Problem(
+                title: "Not allowed",
+                detail: "Only the Streamer can sign out the Streamer.",
+                statusCode: StatusCodes.Status403Forbidden);
         }
 
         await sessionRevocation.RevokeAsync(userId);

@@ -7,6 +7,19 @@ import { fetchFishingBalanceReport, previewFishingPricing } from '../../../api/f
 import { FishingBalanceAnalysisPage } from './FishingBalanceAnalysisPage';
 import { ImageProcessingPage } from './ImageProcessingPage';
 
+const bootstrap = vi.hoisted(() => ({ isEditorOrStreamer: true }));
+
+vi.mock('../../../hooks/useAppBootstrap', () => ({
+  useAppBootstrap: () => ({
+    isLoading: false,
+    isAuthenticated: true,
+    isStreamer: bootstrap.isEditorOrStreamer,
+    isEditorOrStreamer: bootstrap.isEditorOrStreamer,
+    isModeratorOrStreamer: bootstrap.isEditorOrStreamer,
+    isStaff: bootstrap.isEditorOrStreamer,
+  }),
+}));
+
 vi.mock('../../../api/fishingToolsApi', () => ({
   fetchFishingBalanceReport: vi.fn(async () => ({
     generatedAt: '2026-12-09T00:00:00Z',
@@ -195,5 +208,27 @@ describe('CP-3.6B Fishing Tools Pages', () => {
     expect(await screen.findByText('Analysis unavailable')).toBeInTheDocument();
     expect(screen.getByText('The report below is from the last successful analysis.')).toBeInTheDocument();
     expect(screen.getByText('Golden Carp')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['FishingBalanceAnalysisPage', FishingBalanceAnalysisPage],
+    ['ImageProcessingPage', ImageProcessingPage],
+  ])('shows the access message on %s to users who are not Streamers or Editors', (_name, Page) => {
+    bootstrap.isEditorOrStreamer = false;
+    try {
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={qc}>
+          <MantineProvider>
+            <MemoryRouter>
+              <Page />
+            </MemoryRouter>
+          </MantineProvider>
+        </QueryClientProvider>,
+      );
+      expect(screen.getByText('Only Streamers and Editors can access this page.')).toBeInTheDocument();
+    } finally {
+      bootstrap.isEditorOrStreamer = true;
+    }
   });
 });

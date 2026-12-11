@@ -249,14 +249,17 @@ public class CommunityViewersControllersTests
     private static ConnectedViewersController CreateConnected(
         ConcurrentDictionary<string, CircuitUser> circuits,
         ISessionRevocationService? revocation = null,
+        IViewerFeature? viewers = null,
         params string[] roles)
     {
+        var bots = Substitute.For<IKnownBots>();
+        bots.IsStreamerOrBot(Arg.Is<string>(n => string.Equals(n, "the_streamer", StringComparison.OrdinalIgnoreCase))).Returns(true);
         var circuitService = Substitute.For<ICircuitUserService>();
         circuitService.Circuits.Returns(circuits);
         var tracking = Substitute.For<ITwitchExtensionTrackingService>();
         tracking.GetActiveSessions().Returns([]);
         var identity = new ClaimsIdentity((roles.Length == 0 ? ["Streamer"] : roles).Select(r => new Claim(ClaimTypes.Role, r)), "test");
-        return new ConnectedViewersController(circuitService, tracking, revocation ?? Substitute.For<ISessionRevocationService>())
+        return new ConnectedViewersController(circuitService, tracking, revocation ?? Substitute.For<ISessionRevocationService>(), viewers ?? Substitute.For<IViewerFeature>(), bots)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity) } },
         };
@@ -271,7 +274,7 @@ public class CommunityViewersControllersTests
         var circuits = new ConcurrentDictionary<string, CircuitUser>();
         circuits["c1"] = new CircuitUser { CircuitId = "c1", UserName = "alpha", UserId = "1", UserIp = "1.2.3.4" };
 
-        var result = CreateConnected(circuits, null, roles).Get();
+        var result = CreateConnected(circuits, null, null, roles).Get();
 
         var dto = Assert.IsType<ConnectedViewersDto>(Assert.IsType<OkObjectResult>(result.Result).Value);
         Assert.Equal(expectIp ? "1.2.3.4" : null, Assert.Single(dto.WebSessions).Ip);
@@ -318,14 +321,59 @@ public class CommunityViewersControllersTests
     }
 
     [Fact]
-    public async Task ConnectedViewers_Revoke_ReturnsNotFoundWhenUserNotConnected()
+    public async Task ConnectedViewers_Revoke_ReturnsNotFoundForUnknownUser()
     {
         var revocation = Substitute.For<ISessionRevocationService>();
+        var viewers = Substitute.For<IViewerFeature>();
+        viewers.GetViewerByUserId("99").Returns((Viewer?)null);
 
-        var result = await CreateConnected(new(), revocation).Revoke(new RevokeSessionRequest("99"));
+        var result = await CreateConnected(new(), revocation, viewers).Revoke(new RevokeSessionRequest("99"));
 
         Assert.Equal(StatusCodes.Status404NotFound, StatusOf(result));
         await revocation.DidNotReceiveWithAnyArgs().RevokeAsync(default!);
+    }
+
+    [Fact]
+    public async Task ConnectedViewers_Revoke_RevokesKnownViewerWhoIsNotConnected()
+    {
+        var revocation = Substitute.For<ISessionRevocationService>();
+        var viewers = Substitute.For<IViewerFeature>();
+        viewers.GetViewerByUserId("42").Returns(new Viewer { UserId = "42", Username = "former_editor" });
+
+        var result = await CreateConnected(new(), revocation, viewers).Revoke(new RevokeSessionRequest("42"));
+
+        Assert.IsType<NoContentResult>(result);
+        await revocation.Received(1).RevokeAsync("42");
+    }
+
+    [Fact]
+    public async Task ConnectedViewers_Revoke_ModeratorCannotSignOutTheStreamer()
+    {
+        var circuits = new ConcurrentDictionary<string, CircuitUser>();
+        circuits["c1"] = new CircuitUser { CircuitId = "c1", UserName = "the_streamer", UserId = "1" };
+        var revocation = Substitute.For<ISessionRevocationService>();
+        var viewers = Substitute.For<IViewerFeature>();
+        viewers.GetViewerByUserId("2").Returns(new Viewer { UserId = "2", Username = "The_Streamer" });
+
+        var connected = await CreateConnected(circuits, revocation, viewers, "Moderator").Revoke(new RevokeSessionRequest("1"));
+        var offline = await CreateConnected(new(), revocation, viewers, "Moderator", "Editor").Revoke(new RevokeSessionRequest("2"));
+
+        Assert.Equal(StatusCodes.Status403Forbidden, StatusOf(connected));
+        Assert.Equal(StatusCodes.Status403Forbidden, StatusOf(offline));
+        await revocation.DidNotReceiveWithAnyArgs().RevokeAsync(default!);
+    }
+
+    [Fact]
+    public async Task ConnectedViewers_Revoke_StreamerCanSignOutThemselves()
+    {
+        var circuits = new ConcurrentDictionary<string, CircuitUser>();
+        circuits["c1"] = new CircuitUser { CircuitId = "c1", UserName = "the_streamer", UserId = "1" };
+        var revocation = Substitute.For<ISessionRevocationService>();
+
+        var result = await CreateConnected(circuits, revocation, null, "Streamer").Revoke(new RevokeSessionRequest("1"));
+
+        Assert.IsType<NoContentResult>(result);
+        await revocation.Received(1).RevokeAsync("1");
     }
 
     [Fact]

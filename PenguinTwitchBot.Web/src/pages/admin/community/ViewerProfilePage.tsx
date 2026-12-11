@@ -30,6 +30,7 @@ import {
   Gem,
   Heart,
   IdCard,
+  LogOut,
   MessageSquare,
   Radio,
   Save,
@@ -47,12 +48,14 @@ import {
   fetchViewerByName,
   fetchViewerChat,
   fetchViewerIpLogs,
+  revokeSession,
   updateViewerTitle,
   VIEWER_TITLE_MAX,
   type IpLogDto,
   type ViewerProfileDto,
 } from '../../../api/communityAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
 import { StatTile } from '../../../components/StatTile';
@@ -122,9 +125,26 @@ function ViewerProfileContent() {
 }
 
 function ProfileView({ viewer }: { viewer: ViewerProfileDto }) {
-  const { canViewIpData } = useAppBootstrap();
+  const { canViewIpData, user, isStreamer } = useAppBootstrap();
   const display = viewer.displayName || viewer.username;
   const topPoints = viewer.points.slice(0, 2);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const isSelf = !!user?.userId && viewer.userId === user.userId;
+  const canSignOut = !!viewer.userId && (isStreamer || !viewer.isBroadcaster);
+
+  const signOutMutation = useMutation({
+    mutationFn: () => revokeSession(viewer.userId),
+    onSuccess: () => {
+      setConfirmSignOut(false);
+      notifications.show({
+        title: 'Signed Out',
+        message: `${display} was signed out everywhere and must sign in again.`,
+        color: 'ptbSuccess',
+      });
+    },
+    onError: (err) =>
+      notifications.show({ title: 'Sign Out Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
+  });
 
   return (
     <>
@@ -156,8 +176,32 @@ function ProfileView({ viewer }: { viewer: ViewerProfileDto }) {
           >
             Twitch
           </Button>
+          {canSignOut && (
+            <Button
+              variant="light"
+              color="ptbError"
+              leftSection={<LogOut size={14} />}
+              onClick={() => setConfirmSignOut(true)}
+            >
+              Sign Out Everywhere
+            </Button>
+          )}
         </Group>
       </Card>
+
+      <ConfirmDialog
+        opened={confirmSignOut}
+        title="Sign Out Everywhere"
+        message={
+          isSelf
+            ? 'This is your own account. You will be signed out immediately and must sign in again.'
+            : `Sign out ${display} on every device? They will have to sign in again.`
+        }
+        confirmLabel="Sign Out"
+        pending={signOutMutation.isPending}
+        onConfirm={() => signOutMutation.mutate()}
+        onClose={() => setConfirmSignOut(false)}
+      />
 
       <SimpleGrid cols={{ base: 1, xs: 2, md: 3 + Math.max(1, topPoints.length) }} spacing="sm">
         <StatTile

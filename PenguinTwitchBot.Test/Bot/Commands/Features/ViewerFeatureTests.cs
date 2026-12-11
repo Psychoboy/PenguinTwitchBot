@@ -407,5 +407,77 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             dbContext.Viewers.Received(1).Find(Arg.Any<System.Linq.Expressions.Expression<Func<Viewer, bool>>>());
         }
 
+    
+        private void UseViewerStore(List<Viewer> viewers)
+        {
+            dbContext.Viewers.Find(Arg.Any<System.Linq.Expressions.Expression<Func<Viewer, bool>>>())
+                .Returns(ci =>
+                {
+                    var predicate = ci.Arg<System.Linq.Expressions.Expression<Func<Viewer, bool>>>().Compile();
+                    return viewers.Where(predicate).ToList().BuildMockDbSet().AsQueryable();
+                });
+        }
+
+        [Fact]
+        public async Task UpdateModerators_WhenFetchFails_ChangesNothing()
+        {
+            twitchService.GetModerators().ReturnsNull();
+
+            await viewerFeature.UpdateModerators();
+
+            dbContext.Viewers.DidNotReceiveWithAnyArgs().Update(default!);
+            await dbContext.DidNotReceive().SaveChangesAsync();
+        }
+
+        [Fact]
+        public async Task UpdateEditors_WhenFetchFails_ChangesNothing()
+        {
+            twitchService.GetEditors().ReturnsNull();
+
+            await viewerFeature.UpdateEditors();
+
+            dbContext.Viewers.DidNotReceiveWithAnyArgs().Update(default!);
+            await dbContext.DidNotReceive().SaveChangesAsync();
+        }
+
+        [Fact]
+        public async Task UpdateModerators_FlagsCurrentAndClearsRemovedModerators()
+        {
+            var removed = new Viewer { UserId = "10", Username = "oldmod", isMod = true };
+            var promoted = new Viewer { UserId = "11", Username = "newmod" };
+            var editor = new Viewer { UserId = "12", Username = "editor", isEditor = true };
+            UseViewerStore([removed, promoted, editor]);
+            twitchService.GetModerators().Returns(
+            [
+                new PenguinTwitchBot.TwitchApi.Models.Moderation.Moderator("11", "newmod", "NewMod"),
+                new PenguinTwitchBot.TwitchApi.Models.Moderation.Moderator("13", "brandnew", "BrandNew")
+            ]);
+
+            await viewerFeature.UpdateModerators();
+
+            Assert.False(removed.isMod);
+            Assert.True(promoted.isMod);
+            Assert.True(editor.isEditor);
+            Assert.False(editor.isMod);
+            await dbContext.Viewers.Received(1).AddAsync(Arg.Is<Viewer>(v => v.UserId == "13" && v.isMod && v.Username == "brandnew"));
+            await dbContext.Received(1).SaveChangesAsync();
+        }
+
+        [Fact]
+        public async Task UpdateEditors_ClearsRemovedEditorsByUserId()
+        {
+            var removed = new Viewer { UserId = "20", Username = "oldeditor", isEditor = true };
+            var kept = new Viewer { UserId = "21", Username = "renamed", isEditor = true };
+            UseViewerStore([removed, kept]);
+            twitchService.GetEditors().Returns(
+            [
+                new PenguinTwitchBot.TwitchApi.Models.Channels.ChannelEditor("21", "NewName", "newname", DateTime.UtcNow)
+            ]);
+
+            await viewerFeature.UpdateEditors();
+
+            Assert.False(removed.isEditor);
+            Assert.True(kept.isEditor);
+        }
     }
 }

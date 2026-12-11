@@ -150,6 +150,48 @@ public sealed class UsageAnalyticsTests : IDisposable
     }
 
     [Fact]
+    public async Task Summary_Fishing_UsesLocalDayBoundariesForCatches()
+    {
+        _time.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("Test-5", TimeSpan.FromHours(-5), "Test-5", "Test-5"));
+        await using (var db = Db())
+        {
+            var fish = new FishType { Name = "Trout" };
+            db.FishTypes.Add(fish);
+            db.FishCatches.AddRange(
+                new FishCatch { UserId = "1", Username = "a", FishType = fish, CaughtAt = new DateTime(2026, 6, 15, 3, 0, 0, DateTimeKind.Utc) },
+                new FishCatch { UserId = "1", Username = "a", FishType = fish, CaughtAt = new DateTime(2026, 6, 15, 6, 0, 0, DateTimeKind.Utc) },
+                new FishCatch { UserId = "1", Username = "a", FishType = fish, CaughtAt = new DateTime(2026, 6, 16, 2, 0, 0, DateTimeKind.Utc) },
+                new FishCatch { UserId = "1", Username = "a", FishType = fish, CaughtAt = new DateTime(2026, 6, 16, 4, 0, 0, DateTimeKind.Utc) });
+            await db.SaveChangesAsync();
+        }
+
+        var summary = await Query().GetSummaryAsync(UsageArea.Fishing, 1, 10);
+
+        Assert.Equal(3, summary.Categories.Single(c => c.Category == UsageAnalyticsQueryService.FishCaughtCategory).Total);
+    }
+
+    [Fact]
+    public async Task EmoteHandler_CountsOnlyExactEmoteNames()
+    {
+        var tracker = Substitute.For<IUsageTracker>();
+        var emotes = Substitute.For<PenguinTwitchBot.Services.IEmoteService>();
+        emotes.GetEmotesAsync().Returns(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["LUL"] = "https://img/lul.png" });
+        var message = new PenguinTwitchBot.Application.ChatMessage.Notifications.ReceivedChatMessage
+        {
+            EventArgs = new ChatMessageEventArgs
+            {
+                Name = "alice",
+                Fragments = [new PenguinTwitchBot.Bot.Models.Chat.ChatOverlayFragment { Type = "text", Text = "lul LUL Lul" }],
+            },
+        };
+
+        await new UsageEmoteHandler(tracker, _settings, emotes).Handle(message, default);
+
+        tracker.Received(1).Record(UsageCategories.Emote, "LUL", "alice");
+        tracker.ReceivedWithAnyArgs(1).Record(default!, default);
+    }
+
+    [Fact]
     public async Task Viewer_ReturnsOnlyThatViewersCounts()
     {
         _tracker.Record(UsageCategories.Command, "hello", "Alice", 2);

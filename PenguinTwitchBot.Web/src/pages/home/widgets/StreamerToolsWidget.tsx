@@ -15,7 +15,7 @@ const QUICK_TOOLS: { tool: StreamerQuickTool; label: string; color: string }[] =
   { tool: 'force-offline', label: 'Force Offline', color: 'ptbError' },
   { tool: 'update-events', label: 'Update Events', color: 'ptbError' },
   { tool: 'update-schedule', label: 'Update Schedule', color: 'ptbError' },
-  { tool: 'update-editors', label: 'Update Editors', color: 'ptbPrimary' },
+  { tool: 'update-editors', label: 'Update Editors & Mods', color: 'ptbPrimary' },
   { tool: 'cleanup-logs', label: 'Force Cleanup Chat Logs and IP Logs', color: 'ptbPrimary' },
 ];
 

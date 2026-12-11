@@ -47,6 +47,7 @@ import {
   type ItemEconomyAnalysisDto,
   type PricingPreviewResponseDto,
 } from '../../../api/fishingToolsApi';
+import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
 
 type SortKey =
@@ -100,6 +101,14 @@ function SortableTh({
 }
 
 export function FishingBalanceAnalysisPage() {
+  return (
+    <AdminAccessGuard>
+      <FishingBalanceAnalysisContent />
+    </AdminAccessGuard>
+  );
+}
+
+function FishingBalanceAnalysisContent() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [report, setReport] = useState<FishingBalanceReportDto | null>(null);

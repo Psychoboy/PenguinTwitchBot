@@ -2,6 +2,7 @@ using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Events;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.TwitchServices;
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Database.Repository;
 using System.Collections.Concurrent;
 using System.Timers;
@@ -147,6 +148,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             try
             {
                 await UpdateEditors();
+                await UpdateModerators();
             }
             catch (Exception ex)
             {
@@ -522,53 +524,90 @@ namespace PenguinTwitchBot.Bot.Commands.Features
 
         public async Task UpdateEditors()
         {
+            var editors = await _twitchService.GetEditors();
+            if (editors == null)
+            {
+                _logger.LogWarning("Skipping editor sync because the editor list could not be fetched.");
+                return;
+            }
+
+            await SyncRoleFlag(
+                "Editor",
+                editors.Select(x => (x.UserId, x.UserLogin, x.UserName)).ToList(),
+                x => x.isEditor == true,
+                (v, value) => v.isEditor = value);
+        }
+
+        public async Task UpdateModerators()
+        {
+            var moderators = await _twitchService.GetModerators();
+            if (moderators == null)
+            {
+                _logger.LogWarning("Skipping moderator sync because the moderator list could not be fetched.");
+                return;
+            }
+
+            await SyncRoleFlag(
+                "Moderator",
+                moderators.Select(x => (x.UserId, x.UserLogin, x.UserName)).ToList(),
+                x => x.isMod == true,
+                (v, value) => v.isMod = value);
+        }
+
+        private async Task SyncRoleFlag(
+            string roleName,
+            List<(string UserId, string Login, string DisplayName)> members,
+            System.Linq.Expressions.Expression<Func<Viewer, bool>> isFlagged,
+            Action<Viewer, bool> setFlag)
+        {
             try
             {
-                var editors = await _twitchService.GetEditors();
-                await using (var scope = _scopeFactory.CreateAsyncScope())
+                var hasFlag = isFlagged.Compile();
+                var memberIds = new HashSet<string>(members.Select(x => x.UserId));
+                await using var scope = _scopeFactory.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+                foreach (var member in members)
                 {
-                    var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-                    foreach (var editor in editors)
+                    try
                     {
-                        try
+                        var viewer = await db.Viewers.Find(x => x.UserId == member.UserId).FirstOrDefaultAsync();
+                        if (viewer == null)
                         {
-                            var viewer = await GetViewerByUserId(editor.UserId);
-                            viewer ??= new Viewer
+                            viewer = new Viewer
                             {
-                                UserId = editor.UserId
+                                UserId = member.UserId,
+                                Username = UsernameNormalizer.Normalize(member.Login),
+                                DisplayName = member.DisplayName
                             };
-                            viewer.Username = UsernameNormalizer.Normalize(editor.UserName);
-                            viewer.DisplayName = editor.UserName;
-                            viewer.isEditor = true;
-                            if (viewer.Id == Guid.Empty) await UpdateViewer(viewer);
-                            else db.Viewers.Update(viewer);
+                            setFlag(viewer, true);
+                            await db.Viewers.AddAsync(viewer);
                         }
-                        catch (Exception ex)
+                        else if (!hasFlag(viewer))
                         {
-                            _logger.LogError(ex, "Failed updating editor for {userlogin}", editor.UserName);
+                            setFlag(viewer, true);
+                            db.Viewers.Update(viewer);
                         }
                     }
-                    await db.SaveChangesAsync();
-                }
-                await using (var scope = _scopeFactory.CreateAsyncScope())
-                {
-                    var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-                    var curEditors = await db.Viewers.Find(x => x.isEditor == true).ToListAsync();
-                    foreach (var curEditor in curEditors)
+                    catch (Exception ex)
                     {
-                        if (!editors.Exists(x => UsernameNormalizer.Normalize(x.UserName).Equals(curEditor.Username)))
-                        {
-                            _logger.LogInformation("Removing Editor {name}", curEditor.Username);
-                            curEditor.isEditor = false;
-                            db.Viewers.Update(curEditor);
-                        }
+                        _logger.LogError(ex, "Failed updating {role} {userlogin}", roleName, LogSanitizer.Clean(member.Login));
                     }
-                    await db.SaveChangesAsync();
                 }
+
+                var flagged = await db.Viewers.Find(isFlagged).ToListAsync();
+                foreach (var viewer in flagged.Where(v => !memberIds.Contains(v.UserId)))
+                {
+                    _logger.LogInformation("Removing {role} {name}", roleName, LogSanitizer.Clean(viewer.Username));
+                    setFlag(viewer, false);
+                    db.Viewers.Update(viewer);
+                }
+
+                await db.SaveChangesAsync();
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error updating editors");
+                _logger.LogError(ex, "Error updating {role} list", roleName);
             }
             _viewerCache.Clear();
         }

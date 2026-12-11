@@ -617,19 +617,7 @@ namespace PenguinTwitchBot.Bot.Queues
 
             if (_hubContext == null) return;
 
-            var stats = new QueueStatistics
-            {
-                QueueName = Name,
-                PendingActions = PendingCount,
-                CompletedActions = CompletedCount,
-                IsBlocking = IsBlocking,
-                IsEnabled = IsEnabled,
-                MaxConcurrentActions = MaxConcurrentActions,
-                CurrentlyExecuting = CurrentlyExecuting
-            };
-
-            // Fire and forget - we don't need to await this
-            _ = _hubContext.Clients.All.SendAsync("QueueStatsUpdated", stats);
+            _ = _hubContext.Clients.Group(MainHub.StaffGroupName).SendAsync("QueueStatsUpdated");
         }
 
         private record QueuedAction(ActionType Action, ConcurrentDictionary<string, string> Variables, Guid LogId, Guid? ParentLogId, int? ParentSubActionIndex);

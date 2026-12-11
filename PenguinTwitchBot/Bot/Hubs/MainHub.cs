@@ -6,11 +6,13 @@ namespace PenguinTwitchBot.Bot.Hubs
 {
     /// <summary>
     /// Main SignalR Hub for real-time updates to connected clients.
-    /// Supports action execution logs, queue statistics updates, fishing catch notifications,
+    /// Supports staff-only action log and queue refresh signals, fishing catch notifications,
     /// stream status updates, session revocation, announcements, and active web presence tracking.
     /// </summary>
     public class MainHub(ICircuitUserService circuitUserService) : Hub
     {
+        public const string StaffGroupName = "staff";
+
         public static string GetUserGroupName(string userId) => $"user:{userId}";
 
         public override async Task OnConnectedAsync()
@@ -27,6 +29,11 @@ namespace PenguinTwitchBot.Bot.Hubs
                     string.IsNullOrWhiteSpace(username) ? userId : username,
                     userId,
                     ip);
+            }
+
+            if (Context.User?.IsInRole("Streamer") == true || Context.User?.IsInRole("Editor") == true)
+            {
+                await Groups.AddToGroupAsync(Context.ConnectionId, StaffGroupName);
             }
 
             await base.OnConnectedAsync();
@@ -46,14 +53,6 @@ namespace PenguinTwitchBot.Bot.Hubs
             }
 
             return Task.CompletedTask;
-        }
-
-        /// <summary>
-        /// Notify all clients about a new fish catch
-        /// </summary>
-        public async Task BroadcastFishCatch(object fishCatchData)
-        {
-            await Clients.All.SendAsync("ReceiveFishCatch", fishCatchData);
         }
     }
 }

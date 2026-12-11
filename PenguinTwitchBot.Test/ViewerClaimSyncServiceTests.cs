@@ -115,4 +115,73 @@ public class ViewerClaimSyncServiceTests
         Assert.Equal("renamedindb", updated!.FindFirst(ClaimTypes.Name)?.Value);
         Assert.Equal("RenamedInDb", updated.FindFirst("DisplayName")?.Value);
     }
+
+    private static (ViewerClaimSyncService Service, MemoryCache Cache) CreateRoleSyncService(Viewer? viewer)
+    {
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        var viewerFeature = new Mock<IViewerFeature>();
+        viewerFeature.Setup(v => v.GetViewerByUserId("789")).ReturnsAsync(viewer);
+        var twitchService = new Mock<ITwitchService>();
+        twitchService.Setup(t => t.GetUserById("789")).ReturnsAsync(
+            new User("789", "staffer", "Staffer", "", DateTime.UtcNow, ProfileImageUrl: "https://img/old.png"));
+        var svc = new ViewerClaimSyncService(cache, viewerFeature.Object, twitchService.Object, Mock.Of<ILogger<ViewerClaimSyncService>>());
+        return (svc, cache);
+    }
+
+    private static ClaimsPrincipal CreateStaffPrincipal(params string[] roles)
+    {
+        var principal = CreatePrincipal("789", "staffer", "Staffer");
+        var identity = (ClaimsIdentity)principal.Identity!;
+        foreach (var role in roles)
+        {
+            identity.AddClaim(new Claim(ClaimTypes.Role, role));
+        }
+        return principal;
+    }
+
+    [Fact]
+    public async Task RemovesEditorAndModeratorRoles_WhenViewerNoLongerHasThem()
+    {
+        var (svc, cache) = CreateRoleSyncService(new Viewer { UserId = "789", Username = "staffer", DisplayName = "Staffer" });
+        using var _ = cache;
+
+        var updated = await svc.TryBuildUpdatedPrincipalAsync(CreateStaffPrincipal("Editor", "Moderator"));
+
+        Assert.NotNull(updated);
+        Assert.False(updated!.IsInRole("Editor"));
+        Assert.False(updated.IsInRole("Moderator"));
+        Assert.True(updated.IsInRole("Subscriber"));
+        Assert.True(updated.IsInRole("Viewer"));
+    }
+
+    [Fact]
+    public async Task AddsModeratorRole_WhenViewerBecameModerator()
+    {
+        var (svc, cache) = CreateRoleSyncService(new Viewer { UserId = "789", Username = "staffer", DisplayName = "Staffer", isMod = true });
+        using var _ = cache;
+
+        var updated = await svc.TryBuildUpdatedPrincipalAsync(CreateStaffPrincipal());
+
+        Assert.NotNull(updated);
+        Assert.True(updated!.IsInRole("Moderator"));
+        Assert.False(updated.IsInRole("Editor"));
+    }
+
+    [Fact]
+    public async Task ReturnsNull_WhenRolesMatchViewer()
+    {
+        var (svc, cache) = CreateRoleSyncService(new Viewer { UserId = "789", Username = "staffer", DisplayName = "Staffer", isEditor = true });
+        using var _ = cache;
+
+        Assert.Null(await svc.TryBuildUpdatedPrincipalAsync(CreateStaffPrincipal("Editor")));
+    }
+
+    [Fact]
+    public async Task KeepsRoles_WhenViewerRecordIsMissing()
+    {
+        var (svc, cache) = CreateRoleSyncService(null);
+        using var _ = cache;
+
+        Assert.Null(await svc.TryBuildUpdatedPrincipalAsync(CreateStaffPrincipal("Editor", "Moderator")));
+    }
 }

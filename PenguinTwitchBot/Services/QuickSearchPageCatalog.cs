@@ -48,6 +48,7 @@ public static class QuickSearchPageCatalog
             Page("Updates & Logs", "/settings/updates", "Configuration", "updates logs"),
             Page("Backups", "/backups", "Configuration"),
             Page("Validation Status", "/validation-status", "Configuration", "validation"),
+            Page("Usage Analytics", "/tools/analytics", "Configuration", "analytics usage stats metrics"),
             Page("Channel Points", "/settings/channel-points", "Configuration", "points rewards"),
             Page("Loyalty Bonuses", "/settings/loyalty-bonuses", "Configuration", "points rewards"),
             Page("Point Settings", "/settings/points", "Configuration", "games points rewards"),

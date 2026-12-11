@@ -66,7 +66,8 @@ namespace PenguinTwitchBot.Bot.TwitchServices
         Task<List<User?>?> GetUsers(List<string> userNames);
         Task<Dictionary<string, User>> GetUsersByIdsAsync(IEnumerable<string> userIds);
         Task<Dictionary<string, User>> GetUsersByLoginsAsync(IEnumerable<string> logins);
-        Task<List<ChannelEditor>> GetEditors();
+        Task<List<ChannelEditor>?> GetEditors();
+        Task<List<PenguinTwitchBot.TwitchApi.Models.Moderation.Moderator>?> GetModerators();
         Task DeleteMessage(string messageId);
         Task SendMesssageAsStreamer(string message);
         Task<string> GetUserBio(string userId);

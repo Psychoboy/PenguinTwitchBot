@@ -21,9 +21,18 @@ import {
   processAllFishingImages,
   type BatchImageProcessResponseDto,
 } from '../../../api/fishingToolsApi';
+import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
 
 export function ImageProcessingPage() {
+  return (
+    <AdminAccessGuard>
+      <ImageProcessingContent />
+    </AdminAccessGuard>
+  );
+}
+
+function ImageProcessingContent() {
   const queryClient = useQueryClient();
   const [result, setResult] = useState<BatchImageProcessResponseDto | null>(null);
 

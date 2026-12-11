@@ -434,7 +434,7 @@ namespace PenguinTwitchBot.Bot.Commands
                     passed = false;
                 }
             }
-            if (!passed)
+            if (!passed && commandProperties is not ActionKeyword and not KeywordType)
             {
                 usageTracker?.Record(UsageCategories.CommandDenied, (eventArgs.Command ?? commandProperties.CommandName).ToLowerInvariant(), eventArgs.Name);
             }

@@ -10,6 +10,7 @@ public interface IUsageTracker
     void Record(string category, string? item, string? viewer = null, long count = 1);
     Task FlushAsync(CancellationToken cancellationToken = default);
     DateTime Today();
+    DateTime LocalDayStartUtc(DateTime day);
 }
 
 public readonly record struct UsageKey(DateTime Day, string Category, string Item, string Viewer);
@@ -185,6 +186,17 @@ public sealed class UsageTracker(
     }
 
     public DateTime Today() => DateTime.SpecifyKind(_time.GetLocalNow().Date, DateTimeKind.Utc);
+
+    public DateTime LocalDayStartUtc(DateTime day)
+    {
+        var zone = _time.LocalTimeZone;
+        var start = DateTime.SpecifyKind(day.Date, DateTimeKind.Unspecified);
+        while (zone.IsInvalidTime(start))
+        {
+            start = start.AddMinutes(30);
+        }
+        return TimeZoneInfo.ConvertTimeToUtc(start, zone);
+    }
 
     private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
 }

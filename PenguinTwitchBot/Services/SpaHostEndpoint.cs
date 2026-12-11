@@ -103,6 +103,7 @@ public static class SpaHostEndpoint
         "/tools/followers",
         "/settings/websockets",
         "/validation-status",
+        "/tools/analytics",
         "/backups",
         "/settings/updates",
         "/settings/bot-auth",

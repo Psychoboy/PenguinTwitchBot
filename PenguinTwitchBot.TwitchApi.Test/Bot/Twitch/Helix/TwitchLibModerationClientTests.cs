@@ -103,4 +103,54 @@ public class ModerationClientTests
     {
         return new EventSubSubscriptionResult(true);
     }
+
+    [Fact]
+    public async Task ModerationTransport_GetModeratorsAsync_WithoutUserIds_RequestsPageAndReturnsCursor()
+    {
+        var handler = new CapturingHandler("""{"data":[{"user_id":"u1","user_login":"alice","user_name":"Alice"}],"pagination":{"cursor":"next"}}""");
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://api.twitch.tv/helix/")
+        });
+
+        var result = await new ModerationTransport(factory).GetModeratorsAsync("client", "token", "b1", [], "abc");
+
+        var query = handler.LastRequestUri!.Query;
+        Assert.Contains("first=100", query);
+        Assert.Contains("after=abc", query);
+        Assert.Equal("next", result.Cursor);
+        Assert.Equal("u1", Assert.Single(result.Data).UserId);
+    }
+
+    [Fact]
+    public async Task ModerationTransport_GetModeratorsAsync_WithUserIds_DoesNotPage()
+    {
+        var handler = new CapturingHandler("""{"data":[]}""");
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://api.twitch.tv/helix/")
+        });
+
+        await new ModerationTransport(factory).GetModeratorsAsync("client", "token", "b1", ["u1"]);
+
+        var query = handler.LastRequestUri!.Query;
+        Assert.Contains("user_id=u1", query);
+        Assert.DoesNotContain("first=", query);
+    }
+
+    private sealed class CapturingHandler(string json) : HttpMessageHandler
+    {
+        public Uri? LastRequestUri { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            LastRequestUri = request.RequestUri;
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+            });
+        }
+    }
 }

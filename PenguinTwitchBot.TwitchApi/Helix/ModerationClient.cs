@@ -16,9 +16,9 @@ public sealed class ModerationClient(ILogger<ModerationClient> logger, IModerati
         return ExecuteWithRetryAsync(() => transport.GetBannedUsersAsync(clientId, accessToken, broadcasterId, after), "fetch banned users");
     }
 
-    public Task<GetModeratorsResponse> GetModeratorsAsync(string clientId, string? accessToken, string broadcasterId, List<string> userIds)
+    public Task<GetModeratorsResponse> GetModeratorsAsync(string clientId, string? accessToken, string broadcasterId, List<string> userIds, string? after = null)
     {
-        return ExecuteWithRetryAsync(() => transport.GetModeratorsAsync(clientId, accessToken, broadcasterId, userIds), "fetch moderators");
+        return ExecuteWithRetryAsync(() => transport.GetModeratorsAsync(clientId, accessToken, broadcasterId, userIds, after), "fetch moderators");
     }
 
     public Task BanUserAsync(string clientId, string? accessToken, string broadcasterId, string moderatorId, BanUserRequest request)
