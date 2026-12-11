@@ -20,7 +20,6 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   Eraser,
   Layers,
   Lock,
@@ -47,6 +46,7 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
 import { useHubEvent } from '../../../realtime/SignalRProvider';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 interface QueueDraft {
   isEdit: boolean;
@@ -162,7 +162,7 @@ function QueuesContent() {
   });
 
   if (query.isLoading) return <Container fluid py="md"><Skeleton height={240} /></Container>;
-  if (query.isError) return <Container fluid py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
+  if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load queues" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   const queues = query.data ?? [];
   const nameError = editing ? validateQueueName(editing.name, editing.isEdit) : null;

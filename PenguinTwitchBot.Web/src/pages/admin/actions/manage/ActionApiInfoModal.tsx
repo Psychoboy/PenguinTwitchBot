@@ -13,9 +13,10 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Copy, Eye, EyeOff, Link2 } from 'lucide-react';
+import { Copy, Eye, EyeOff, Link2 } from 'lucide-react';
 import { useState } from 'react';
 import { fetchActionApiInfo } from '../../../../api/actionsAdminApi';
+import { QueryErrorAlert } from '../../../../components/QueryErrorAlert';
 
 interface ActionApiInfoModalProps {
   opened: boolean;
@@ -115,9 +116,7 @@ export function ActionApiInfoModal({
         {query.isLoading ? (
           <Skeleton height={56} />
         ) : query.isError ? (
-          <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-            Failed to load webauth configuration.
-          </Alert>
+          <QueryErrorAlert title="Failed to load webauth configuration" error={query.error} onRetry={() => void query.refetch()} />
         ) : info && !info.isStreamer ? (
           <Alert color="ptbInfo" variant="light">
             The <strong>webauth</strong> header value is only visible to the streamer.

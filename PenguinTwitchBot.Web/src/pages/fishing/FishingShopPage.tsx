@@ -23,7 +23,6 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   Backpack,
   Coins,
   Info,
@@ -50,6 +49,7 @@ import { FishingNavBar } from './FishingNavBar';
 import { ItemPreviewModal } from './ItemPreviewModal';
 import { formatLocalDate, getTierColor } from './fishingHelpers';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 
 const SLOT_OPTIONS = [
   { value: '', label: 'All Slots' },
@@ -286,9 +286,7 @@ export function FishingShopPage() {
             <Skeleton height={280} />
           </Stack>
         ) : shopQuery.isError ? (
-          <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load shop">
-            {shopQuery.error instanceof Error ? shopQuery.error.message : 'Unexpected error'}
-          </Alert>
+          <QueryErrorAlert title="Could not load shop" error={shopQuery.error} onRetry={() => void shopQuery.refetch()} />
         ) : !data?.featureEnabled ? (
           <Alert color="ptbWarning">Fishing is currently disabled by the streamer.</Alert>
         ) : (

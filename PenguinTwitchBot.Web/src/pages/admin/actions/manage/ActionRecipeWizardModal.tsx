@@ -1,5 +1,4 @@
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -18,7 +17,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, Search, Sparkles } from 'lucide-react';
+import { ArrowLeft, Search, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   createActionFromRecipe,
@@ -27,6 +26,7 @@ import {
   type ActionRecipeDto,
 } from '../../../../api/actionsAdminApi';
 import { MediaUrlPicker } from '../../../../components/MediaUrlPicker';
+import { QueryErrorAlert } from '../../../../components/QueryErrorAlert';
 
 interface ActionRecipeWizardModalProps {
   opened: boolean;
@@ -156,9 +156,7 @@ export function ActionRecipeWizardModal({
           {recipesQuery.isLoading ? (
             <Skeleton height={240} />
           ) : recipesQuery.isError ? (
-            <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-              {recipesQuery.error instanceof Error ? recipesQuery.error.message : 'Failed to load recipes'}
-            </Alert>
+            <QueryErrorAlert title="Failed to load recipes" error={recipesQuery.error} onRetry={() => void recipesQuery.refetch()} />
           ) : (
             <ScrollArea.Autosize mah={460}>
               <Stack gap="md">

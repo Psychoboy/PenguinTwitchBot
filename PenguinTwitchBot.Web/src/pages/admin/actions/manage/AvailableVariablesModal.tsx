@@ -15,13 +15,14 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Braces, Copy, Search } from 'lucide-react';
+import { Braces, Copy, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   fetchAvailableVariables,
   type SaveSubActionPayload,
   type SaveTriggerPayload,
 } from '../../../../api/actionsAdminApi';
+import { QueryErrorAlert } from '../../../../components/QueryErrorAlert';
 
 function formatToken(name: string): string {
   if (name === '$math') return '$math()$';
@@ -123,9 +124,7 @@ export function AvailableVariablesModal({
         {query.isLoading ? (
           <Skeleton height={220} />
         ) : query.isError ? (
-          <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-            {query.error instanceof Error ? query.error.message : 'Failed to resolve available variables.'}
-          </Alert>
+          <QueryErrorAlert title="Failed to resolve available variables" error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <>
             <Group justify="space-between" wrap="wrap" gap="xs">

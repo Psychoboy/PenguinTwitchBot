@@ -18,13 +18,14 @@ import {
 import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, ListMusic, Lock, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, ListMusic, Lock, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { fetchMusicPlaylist, removePlaylistSong, type SongItemDto } from '../../../api/musicApi';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
 import { useAppBootstrap } from '../../../hooks/useAppBootstrap';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 export function ViewPlaylistPage() {
   const { id } = useParams<{ id: string }>();
@@ -108,9 +109,7 @@ export function ViewPlaylistPage() {
           {query.isLoading ? (
             <Skeleton height={220} />
           ) : query.isError ? (
-            <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-              {query.error instanceof Error ? query.error.message : 'Unable to load playlist.'}
-            </Alert>
+            <QueryErrorAlert title="Unable to load playlist" error={query.error} onRetry={() => void query.refetch()} />
           ) : !query.data || songs.length === 0 ? (
             <Text size="sm" c="dimmed">
               This playlist has no songs yet.

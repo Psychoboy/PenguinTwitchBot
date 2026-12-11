@@ -20,7 +20,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Download, FlaskConical, Gift, RefreshCw, RotateCcw, Save } from 'lucide-react';
+import { Download, FlaskConical, Gift, RefreshCw, RotateCcw, Save } from 'lucide-react';
 import { useState } from 'react';
 import {
   fetchGiveawayAdminSettings,
@@ -37,6 +37,7 @@ import { MarkdownEditor } from '../../../components/MarkdownEditor';
 import { MediaUrlPicker } from '../../../components/MediaUrlPicker';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 const PASSIVE_VARIABLES = [
   { token: '{PointType}', desc: "Name of the giveaway's point type" },
@@ -192,9 +193,7 @@ function GiveawaySettingsContent() {
   if (query.isError || !query.data) {
     return (
       <Container fluid py="md">
-        <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load giveaway settings">
-          {query.error instanceof Error ? query.error.message : 'Unexpected error'}
-        </Alert>
+        <QueryErrorAlert title="Could not load giveaway settings" error={query.error} onRetry={() => void query.refetch()} />
       </Container>
     );
   }

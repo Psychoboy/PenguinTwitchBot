@@ -5,6 +5,7 @@ using PenguinTwitchBot.Bot.Commands.Misc;
 using PenguinTwitchBot.Bot.Queues;
 using PenguinTwitchBot.Bot.Services;
 using PenguinTwitchBot.Database.Bot.Models.Queues;
+using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 using PenguinTwitchBot.Database.Bot.Models.Timers;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
@@ -189,15 +190,17 @@ public sealed class ActionResourcesController(
     [HttpPost("counters/{id:guid}/adjust")]
     public async Task<ActionResult<CounterAdminDto>> AdjustCounter(Guid id, [FromBody] AdjustCounterRequest request)
     {
+        if (request.Delta == int.MinValue) return Problem(title: "Invalid delta", detail: "Delta is out of range.", statusCode: StatusCodes.Status400BadRequest);
+
         var existing = await counterService.GetCounterByIdAsync(id);
         if (existing == null) return NotFound();
 
-        var nextVal = existing.Amount + request.Delta;
-        if (existing.Min.HasValue) nextVal = Math.Max(existing.Min.Value, nextVal);
-        if (existing.Max.HasValue) nextVal = Math.Min(existing.Max.Value, nextVal);
-        existing.Amount = nextVal;
-        await counterService.UpdateCounterAsync(existing);
-        return Ok(ToCounterDto(existing));
+        var operation = request.Delta < 0 ? CounterOperation.Decrement : CounterOperation.Increment;
+        var result = await counterService.AdjustCounterAsync(existing.CounterName, operation, Math.Abs(request.Delta));
+        if (!result.Success) return NotFound();
+
+        var updated = await counterService.GetCounterByIdAsync(id);
+        return updated == null ? NotFound() : Ok(ToCounterDto(updated));
     }
 
     private static CounterAdminDto ToCounterDto(Counter c) => new(

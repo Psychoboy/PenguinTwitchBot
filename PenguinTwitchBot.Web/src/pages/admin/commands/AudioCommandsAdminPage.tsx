@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Autocomplete,
   Badge,
   Button,
@@ -25,7 +24,6 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   ChevronDown,
   ChevronRight,
   Folder,
@@ -52,6 +50,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 type AudioCommandDraft = Omit<AudioCommandAdminDto, 'id' | 'previewUrl'> & { id?: string };
 
@@ -332,7 +331,7 @@ function AudioCommandsAdminContent() {
           : '';
 
   if (query.isLoading) return <Container fluid py="md"><Skeleton height={360} /></Container>;
-  if (query.isError || !query.data) return <Container fluid py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
+  if (query.isError || !query.data) return <Container fluid py="md"><QueryErrorAlert title="Failed to load audio commands" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   const audioFileOptions = Array.from(
     new Set([

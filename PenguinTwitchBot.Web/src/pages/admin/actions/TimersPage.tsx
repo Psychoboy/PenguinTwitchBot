@@ -23,7 +23,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Clock, Play, Plus, Save, Search, Trash2 } from 'lucide-react';
+import { Clock, Play, Plus, Save, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { fetchActionsWorkspace } from '../../../api/actionsAdminApi';
@@ -41,6 +41,7 @@ import {
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { EditorModal } from '../../../components/EditorModal';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 type TimerDraft = Omit<TimerGroupAdminDto, 'id' | 'lastRunUtc' | 'nextRunUtc'> & { id?: string };
 
@@ -244,9 +245,7 @@ function TimersContent() {
   if (timersQuery.isError) {
     return (
       <Container fluid py="md">
-        <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-          {timersQuery.error instanceof Error ? timersQuery.error.message : 'Error loading timers'}
-        </Alert>
+        <QueryErrorAlert title="Error loading timers" error={timersQuery.error} onRetry={() => void timersQuery.refetch()} />
       </Container>
     );
   }

@@ -19,13 +19,11 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   ExternalLink,
   Fish,
   Gamepad2,
   LogIn,
   RefreshCw,
-  Rocket,
   Smile,
   Ticket,
 } from 'lucide-react';
@@ -42,6 +40,8 @@ import {
   voteStarship,
 } from '../../api/liveGamesApi';
 import { useAppBootstrap } from '../../hooks/useAppBootstrap';
+import { LiveStarshipCard } from './LiveStarshipCard';
+import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 
 const EMOTE_STORAGE_KEY = 'ptb_live_game_emotes';
 
@@ -205,7 +205,8 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
       !!ship?.isActive &&
       ((ship.boardingRemainingSeconds > 0 && ship.boardingRemainingSeconds - elapsedSeconds === 0) ||
         (ship.voteRemainingSeconds > 0 && ship.voteRemainingSeconds - elapsedSeconds === 0) ||
-        (ship.nextEventRemainingSeconds > 0 && ship.nextEventRemainingSeconds - elapsedSeconds === 0));
+        (ship.nextEventRemainingSeconds > 0 && ship.nextEventRemainingSeconds - elapsedSeconds === 0) ||
+        (ship.closeRemainingSeconds > 0 && ship.closeRemainingSeconds - elapsedSeconds === 0));
 
     if (fishingExpired || dropExpired || raffleExpired || shipExpired) {
       void queryClient.invalidateQueries({ queryKey: ['live-games'] });
@@ -409,9 +410,7 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
         )}
 
         {snapshotQuery.isError && (
-          <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load live games">
-            {snapshotQuery.error instanceof Error ? snapshotQuery.error.message : 'Unexpected error'}
-          </Alert>
+          <QueryErrorAlert title="Could not load live games" error={snapshotQuery.error} onRetry={() => void snapshotQuery.refetch()} />
         )}
 
         {snapshotQuery.isLoading ? (
@@ -438,21 +437,32 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
                         </Badge>
                       )}
                     </Group>
-                    {snapshot.fishingUnavailableReason ? (
-                      <Text size="sm" c="dimmed">
-                        {snapshot.fishingUnavailableReason}
-                      </Text>
-                    ) : (
+                    <Group gap="xs" wrap="wrap">
                       <Button
-                        fullWidth
+                        flex={1}
+                        leftSection={<Fish size={16} />}
                         disabled={!isAuthenticated || !snapshot.fishingCanCast || fishingCooldown > 0}
                         loading={castMutation.isPending}
                         onClick={() => castMutation.mutate()}
                       >
-                        {fishingCooldown > 0 ? `Cooldown (${formatSeconds(fishingCooldown)})` : 'Cast Line'}
+                        {!snapshot.fishingCanCast
+                          ? 'Offline / Disabled'
+                          : fishingCooldown > 0
+                            ? `Cooldown (${formatSeconds(fishingCooldown)})`
+                            : 'Cast Line'}
                       </Button>
-                    )}
-                    {lastFishMessage && (
+                      <Button component={Link} to="/fishing/tournaments" variant="subtle" size="xs">
+                        Tournaments
+                      </Button>
+                      <Button component={Link} to="/fishing/inventory" variant="subtle" size="xs">
+                        Inventory
+                      </Button>
+                    </Group>
+                    {!snapshot.fishingCanCast && snapshot.fishingUnavailableReason ? (
+                      <Text size="xs" c="dimmed">
+                        {snapshot.fishingUnavailableReason}
+                      </Text>
+                    ) : lastFishMessage && (
                       <Alert color="ptbInfo" variant="light" py="xs">
                         <Text size="xs">{lastFishMessage}</Text>
                       </Alert>
@@ -462,93 +472,15 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
               )}
 
               {snapshot.dropGamesEnabled && snapshot.starship?.isActive && (
-                <Card withBorder className="ptb-surface" padding="md">
-                  <Stack gap="sm">
-                    <Group justify="space-between">
-                      <Group gap="xs">
-                        <Rocket size={20} color="var(--ptb-secondary)" />
-                        <Text fw={600}>{snapshot.starship.shipName || 'Starship Expedition'}</Text>
-                      </Group>
-                      <Badge color="ptbInfo" variant="light">
-                        {snapshot.starship.status}
-                      </Badge>
-                    </Group>
-                    <Group gap="xs" wrap="wrap">
-                      <Badge variant="outline">
-                        Leg {snapshot.starship.currentLeg}/{snapshot.starship.legCount}
-                      </Badge>
-                      <Badge variant="outline">Crew: {snapshot.starship.crewCount}</Badge>
-                      {snapshot.starship.hull != null && (
-                        <Badge variant="outline">
-                          Hull: {snapshot.starship.hull}/{snapshot.starship.maxHull ?? snapshot.starship.hull}
-                        </Badge>
-                      )}
-                      {snapshot.starship.supplies != null && (
-                        <Badge variant="outline">Supplies: {snapshot.starship.supplies}</Badge>
-                      )}
-                    </Group>
-                    {snapshot.starship.canBoard && !snapshot.starship.hasJoined && (
-                      <Button
-                        fullWidth
-                        disabled={!isAuthenticated || isBusy}
-                        loading={joinStarshipMutation.isPending}
-                        onClick={() => joinStarshipMutation.mutate()}
-                      >
-                        Join Crew ({formatSeconds(Math.max(0, snapshot.starship.boardingRemainingSeconds - elapsedSeconds))})
-                      </Button>
-                    )}
-                    {snapshot.starship.hasActiveVote && (
-                      <Stack gap="xs">
-                        <Text fw={600} size="sm">
-                          {snapshot.starship.eventTitle}
-                        </Text>
-                        {snapshot.starship.eventDescription && (
-                          <Text size="xs" c="dimmed">
-                            {snapshot.starship.eventDescription}
-                          </Text>
-                        )}
-                        {snapshot.starship.choices.map((choice) => (
-                          <Button
-                            key={choice.choiceId}
-                            variant={snapshot.starship?.votedChoiceId === choice.choiceId ? 'filled' : 'outline'}
-                            color={choice.isRisky ? 'ptbWarning' : 'ptbPrimary'}
-                            disabled={!isAuthenticated || isBusy}
-                            onClick={() => voteStarshipMutation.mutate({ choiceId: choice.choiceId })}
-                            justify="space-between"
-                            fullWidth
-                            h="auto"
-                            py="xs"
-                          >
-                            <Stack gap={2} align="flex-start" style={{ textAlign: 'left', whiteSpace: 'normal' }}>
-                              <span>
-                                <strong>[{choice.choiceId}]</strong> {choice.label}
-                                {choice.isRisky ? ' (Risky)' : ''}
-                              </span>
-                              {choice.hint && (
-                                <Text size="xs" c="dimmed" fw={400}>
-                                  {choice.hint}
-                                </Text>
-                              )}
-                              {choice.shipEffectSummary && (
-                                <Text size="xs" c="dimmed" fw={400}>
-                                  {choice.shipEffectSummary}
-                                </Text>
-                              )}
-                            </Stack>
-                            <Badge size="xs" variant="light" ml="xs" style={{ flexShrink: 0 }}>
-                              {choice.voteCount}
-                            </Badge>
-                          </Button>
-                        ))}
-                      </Stack>
-                    )}
-                    {snapshot.starship.lastEventSummary && (
-                      <Text size="xs" c="dimmed">
-                        {snapshot.starship.lastEventSummary}
-                      </Text>
-                    )}
-                  </Stack>
-                </Card>
+                <LiveStarshipCard
+                  ship={snapshot.starship}
+                  elapsedSeconds={elapsedSeconds}
+                  isAuthenticated={isAuthenticated}
+                  isBusy={isBusy}
+                  joinPending={joinStarshipMutation.isPending}
+                  onJoin={() => joinStarshipMutation.mutate()}
+                  onVote={(choiceId, confirmRisk) => voteStarshipMutation.mutate({ choiceId, confirmRisk })}
+                />
               )}
 
               {snapshot.dropGamesEnabled &&
@@ -629,11 +561,15 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
                                 })
                               }
                             >
-                              {!game.canEnter && game.maxEntriesPerUser > 0 && game.userEntries >= game.maxEntriesPerUser
-                                ? game.maxEntriesPerUser === 1
-                                  ? 'Joined'
-                                  : `Done (${game.userEntries}/${game.maxEntriesPerUser})`
-                                : `Join ${game.displayName}`}
+                              {!game.canEnter
+                                ? game.maxEntriesPerUser > 0 && game.userEntries >= game.maxEntriesPerUser
+                                  ? game.maxEntriesPerUser === 1
+                                    ? 'Joined'
+                                    : `Done (${game.userEntries}/${game.maxEntriesPerUser})`
+                                  : 'Closing...'
+                                : game.maxEntriesPerUser > 1
+                                  ? `Join (${game.userEntries}/${game.maxEntriesPerUser})`
+                                  : `Join (${game.commandHint})`}
                             </Button>
                           </>
                         )}

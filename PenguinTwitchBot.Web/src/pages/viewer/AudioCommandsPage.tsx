@@ -16,11 +16,12 @@ import {
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Pause, Play, Search, Volume2 } from 'lucide-react';
+import { Pause, Play, Search, Volume2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { fetchAudioCommands } from '../../api/viewerApi';
 import { RankBadge } from '../../components/RankBadge';
 import { TablePaginationFooter } from '../../components/TablePaginationFooter';
+import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 
 export function AudioCommandsPage() {
   const [search, setSearch] = useState('');
@@ -162,9 +163,7 @@ export function AudioCommandsPage() {
           )}
 
           {query.isError && (
-            <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load audio commands">
-              {query.error instanceof Error ? query.error.message : 'Unexpected error'}
-            </Alert>
+            <QueryErrorAlert title="Could not load audio commands" error={query.error} onRetry={() => void query.refetch()} />
           )}
 
           {query.isLoading ? (

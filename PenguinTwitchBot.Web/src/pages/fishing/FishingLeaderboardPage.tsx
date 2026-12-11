@@ -43,6 +43,7 @@ import { fetchFishingFishTopCatches, fetchFishingLeaderboard } from '../../api/f
 import { useAppBootstrap } from '../../hooks/useAppBootstrap';
 import { FishingNavBar } from './FishingNavBar';
 import { formatLocalDateTime, getRarityColor } from './fishingHelpers';
+import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 
 type DexSortField = 'rarity' | 'caught' | 'stars' | 'weight';
 
@@ -215,9 +216,7 @@ export function FishingLeaderboardPage() {
             <Skeleton height={280} />
           </Stack>
         ) : leaderboardQuery.isError ? (
-          <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load fishing leaderboard">
-            {leaderboardQuery.error instanceof Error ? leaderboardQuery.error.message : 'Unexpected error'}
-          </Alert>
+          <QueryErrorAlert title="Could not load fishing leaderboard" error={leaderboardQuery.error} onRetry={() => void leaderboardQuery.refetch()} />
         ) : !data?.featureEnabled ? (
           <Alert color="ptbWarning">Fishing is currently disabled by the streamer.</Alert>
         ) : (

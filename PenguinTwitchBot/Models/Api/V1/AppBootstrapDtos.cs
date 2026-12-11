@@ -17,6 +17,7 @@ public sealed record AppBootstrapDto(
     string TwitchServiceStatus,
     bool SessionRevoked,
     string CurrentVersion,
+    string FrontendBuildId,
     bool UpgradeAvailable,
     SupportLinksDto SupportLinks,
     BootstrapUserDto User,

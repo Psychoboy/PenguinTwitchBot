@@ -406,9 +406,7 @@ export function FishingInventoryPage() {
         {catchRatesQuery.isLoading ? (
           <Skeleton height={160} />
         ) : catchRatesQuery.isError ? (
-          <Alert color="ptbError">
-            {catchRatesQuery.error instanceof Error ? catchRatesQuery.error.message : 'Unable to load catch rates.'}
-          </Alert>
+          <QueryErrorAlert title="Unable to load catch rates" error={catchRatesQuery.error} onRetry={() => void catchRatesQuery.refetch()} />
         ) : catchRatesQuery.data ? (
           <Stack gap="md">
             <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="xs">

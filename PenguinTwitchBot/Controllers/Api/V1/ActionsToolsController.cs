@@ -236,7 +236,7 @@ public sealed class ActionsToolsController(
 
         IEnumerable<TriggerType>? triggers = request.Triggers != null
             ? request.Triggers
-                .Where(t => Enum.TryParse<TriggerTypes>(t.Type, true, out _))
+                .Where(t => t is not null && Enum.TryParse<TriggerTypes>(t.Type, true, out _))
                 .Select(t => new TriggerType
                 {
                     Id = Guid.Empty,

@@ -16,7 +16,6 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   Info,
   Minus,
   Pencil,
@@ -43,6 +42,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 const QUICK_AMOUNTS = [
   { label: '10s', seconds: 10 },
@@ -167,9 +167,7 @@ function StreamTimerContent() {
   if (query.isError || !query.data) {
     return (
       <Container size="md" py="md">
-        <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load stream timers">
-          {query.error instanceof Error ? query.error.message : 'Unexpected error'}
-        </Alert>
+        <QueryErrorAlert title="Could not load stream timers" error={query.error} onRetry={() => void query.refetch()} />
       </Container>
     );
   }

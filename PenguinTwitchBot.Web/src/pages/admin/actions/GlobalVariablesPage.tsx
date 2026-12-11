@@ -16,7 +16,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Pencil, Plus, Search, Trash2, Variable } from 'lucide-react';
+import { Pencil, Plus, Search, Trash2, Variable } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   createGlobalVariable,
@@ -29,6 +29,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 export function GlobalVariablesPage() {
   return (
@@ -97,7 +98,7 @@ function GlobalVariablesContent() {
   };
 
   if (query.isLoading) return <Container fluid py="md"><Skeleton height={240} /></Container>;
-  if (query.isError) return <Container fluid py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
+  if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load global variables" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   const vars = query.data ?? [];
 

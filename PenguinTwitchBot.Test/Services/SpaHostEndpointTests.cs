@@ -143,4 +143,13 @@ public class SpaHostEndpointTests
         public string? OriginalQueryString { get; set; }
         public int OriginalStatusCode => originalStatusCode;
     }
+
+    [Fact]
+    public void InjectBuildId_AddsMetaTagBeforeHead()
+    {
+        var html = SpaHostEndpoint.InjectBuildId("<html><head><title>x</title></head><body></body></html>", "abc123");
+
+        Assert.Contains("<meta name=\"ptb-build-id\" content=\"abc123\"></head>", html);
+        Assert.Equal("<head></head>", SpaHostEndpoint.InjectBuildId("<head></head>", string.Empty));
+    }
 }

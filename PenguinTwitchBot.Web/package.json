@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "budget": "node scripts/check-bundle-budget.mjs",
     "preview": "vite preview",
-    "typecheck": "node scripts/api-types.mjs && tsc --noEmit",
+    "typecheck": "node scripts/api-types.mjs && tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "lint": "eslint src",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -32,6 +33,7 @@
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.2.0",
     "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^6.3.1",

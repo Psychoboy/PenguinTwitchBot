@@ -1,5 +1,4 @@
 import {
-  Alert,
   Badge,
   Card,
   Checkbox,
@@ -15,11 +14,12 @@ import {
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Search, Terminal } from 'lucide-react';
+import { Search, Terminal } from 'lucide-react';
 import { useState } from 'react';
 import { fetchViewerCommands } from '../../api/viewerApi';
 import { RankBadge } from '../../components/RankBadge';
 import { TablePaginationFooter } from '../../components/TablePaginationFooter';
+import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 
 export function CommandsPage() {
   const [search, setSearch] = useState('');
@@ -114,9 +114,7 @@ export function CommandsPage() {
           </Group>
 
           {commandsQuery.isError && (
-            <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load commands">
-              {commandsQuery.error instanceof Error ? commandsQuery.error.message : 'Unexpected error'}
-            </Alert>
+            <QueryErrorAlert title="Could not load commands" error={commandsQuery.error} onRetry={() => void commandsQuery.refetch()} />
           )}
 
           {commandsQuery.isLoading ? (

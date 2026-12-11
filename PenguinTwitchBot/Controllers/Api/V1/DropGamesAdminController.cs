@@ -276,7 +276,7 @@ public sealed class DropGamesAdminController(
     {
         if (payload == null)
             return Problem(title: "Invalid settings", detail: "Plinko settings are required.", statusCode: StatusCodes.Status400BadRequest);
-        if (payload.Buckets == null || payload.Buckets.Count < 2)
+        if (payload.Buckets == null || payload.Buckets.Count < 2 || payload.Buckets.Any(b => b is null))
             return Problem(title: "Invalid buckets", detail: "Plinko requires at least 2 prize buckets.", statusCode: StatusCodes.Status400BadRequest);
 
         var settings = await settingsService.GetSettingsAsync();

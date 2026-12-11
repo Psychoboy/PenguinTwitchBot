@@ -21,7 +21,8 @@ public sealed class AppBootstrapController(
     IFeatureRuntimeCoordinator featureRuntimeCoordinator,
     IThemePreferenceResolver themePreferenceResolver,
     ISessionRevocationService sessionRevocationService,
-    IVersionCheckService versionCheckService) : ControllerBase
+    IVersionCheckService versionCheckService,
+    ISpaBuildVersionProvider spaBuildVersionProvider) : ControllerBase
 {
     private const string DefaultGitHubUrl = "https://github.com/Psychoboy/PenguinTwitchBot";
     internal const string DefaultApplicationTitle = "Penguin Twitch Bot";
@@ -80,6 +81,7 @@ public sealed class AppBootstrapController(
             TwitchServiceStatus: twitchService.GetStatus().ToString(),
             SessionRevoked: sessionRevoked,
             CurrentVersion: versionCheckService.CurrentVersion ?? "0.0.0",
+            FrontendBuildId: spaBuildVersionProvider.GetBuildId(),
             UpgradeAvailable: upgradeAvailable,
             SupportLinks: new SupportLinksDto(DefaultGitHubUrl, starCitizenReferralUrl),
             User: new BootstrapUserDto(isAuthenticated, userId, username, avatarUrl, roles),

@@ -13,10 +13,11 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Clock, RefreshCw, RotateCcw } from 'lucide-react';
+import { Clock, RefreshCw, RotateCcw } from 'lucide-react';
 import { fetchActiveCooldowns, resetActiveCooldown } from '../../../api/commandsAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 export function CommandCooldownsPage() {
   return (
@@ -44,7 +45,7 @@ function CommandCooldownsContent() {
   });
 
   if (query.isLoading) return <Container fluid py="md"><Skeleton height={220} /></Container>;
-  if (query.isError) return <Container fluid py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
+  if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load cooldowns" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   const items = query.data ?? [];
 

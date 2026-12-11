@@ -46,6 +46,7 @@ import { useSignalR } from '../realtime/SignalRProvider';
 import { usePtbTheme } from '../theme/ThemeProvider';
 import { AdminNavSection } from './AdminNavSection';
 import { AnnouncementBanners } from './AnnouncementBanners';
+import { AppUpdateBanner } from './AppUpdateBanner';
 
 export function AppShellLayout() {
   const [mobileOpened, { toggle: toggleMobile, close: closeMobile }] = useDisclosure();
@@ -436,6 +437,7 @@ export function AppShellLayout() {
       </AppShell.Navbar>
 
       <AppShell.Main className="ptb-main">
+        <AppUpdateBanner />
         <AnnouncementBanners />
         <Outlet />
       </AppShell.Main>

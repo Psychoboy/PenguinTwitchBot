@@ -281,9 +281,7 @@ export function ChatGameSettingsPage() {
             {hubQuery.isLoading ? (
               <Skeleton height={220} />
             ) : hubQuery.isError ? (
-              <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-                {hubQuery.error instanceof Error ? hubQuery.error.message : 'Failed to load chat games.'}
-              </Alert>
+              <QueryErrorAlert title="Failed to load chat games" error={hubQuery.error} onRetry={() => void hubQuery.refetch()} />
             ) : (
               <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="sm">
                 {chatGames.map((game) => (

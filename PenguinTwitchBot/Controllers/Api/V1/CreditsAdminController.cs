@@ -1,3 +1,4 @@
+using System.Text.Json;
 using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,6 +12,7 @@ namespace PenguinTwitchBot.Controllers.Api.V1;
 [Route("api/v1/overlay/credits")]
 [Produces("application/json")]
 [Authorize(Roles = "Streamer, Editor")]
+[ServiceExceptionFilter]
 public sealed class CreditsAdminController(
     ICreditsService creditsService,
     IOverlaySecurityService overlaySecurityService) : ControllerBase
@@ -117,8 +119,15 @@ public sealed class CreditsAdminController(
             return Problem(title: "JSON required", detail: "Paste exported profile JSON.", statusCode: StatusCodes.Status400BadRequest);
         }
 
-        var imported = await creditsService.ImportProfileAsync(request.Json, cancellationToken);
-        return StatusCode(StatusCodes.Status201Created, MapProfile(imported));
+        try
+        {
+            var imported = await creditsService.ImportProfileAsync(request.Json, cancellationToken);
+            return StatusCode(StatusCodes.Status201Created, MapProfile(imported));
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException and not ObjectDisposedException)
+        {
+            return Problem(title: "Invalid profile JSON", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
     }
 
     [HttpPost("themes")]

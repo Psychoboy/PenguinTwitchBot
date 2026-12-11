@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Anchor,
   Badge,
   Button,
@@ -22,7 +21,6 @@ import { notifications } from '@mantine/notifications';
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   Clock,
   History,
   ListMusic,
@@ -236,9 +234,7 @@ export function SongRequestsPage() {
         </Group>
 
         {stateQuery.isError && (
-          <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load song requests">
-            {stateQuery.error instanceof Error ? stateQuery.error.message : 'Unexpected error'}
-          </Alert>
+          <QueryErrorAlert title="Could not load song requests" error={stateQuery.error} onRetry={() => void stateQuery.refetch()} />
         )}
 
         <Card withBorder className="ptb-surface" padding="md">

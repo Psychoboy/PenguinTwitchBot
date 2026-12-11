@@ -276,22 +276,25 @@ public static class SpaHostEndpoint
         IWebHostEnvironment environment,
         IThemePreferenceResolver themePreferenceResolver,
         IThemeCssGenerator themeCssGenerator,
+        ISpaBuildVersionProvider buildVersionProvider,
         CancellationToken cancellationToken) =>
-        ServeSpaCoreAsync(httpContext, environment, themePreferenceResolver, themeCssGenerator, ResolveFallbackStatusCode(httpContext), cancellationToken);
+        ServeSpaCoreAsync(httpContext, environment, themePreferenceResolver, themeCssGenerator, buildVersionProvider, ResolveFallbackStatusCode(httpContext), cancellationToken);
 
     internal static Task<IResult> ServeSpaAsync(
         HttpContext httpContext,
         IWebHostEnvironment environment,
         IThemePreferenceResolver themePreferenceResolver,
         IThemeCssGenerator themeCssGenerator,
+        ISpaBuildVersionProvider buildVersionProvider,
         CancellationToken cancellationToken) =>
-        ServeSpaCoreAsync(httpContext, environment, themePreferenceResolver, themeCssGenerator, StatusCodes.Status200OK, cancellationToken);
+        ServeSpaCoreAsync(httpContext, environment, themePreferenceResolver, themeCssGenerator, buildVersionProvider, StatusCodes.Status200OK, cancellationToken);
 
     private static async Task<IResult> ServeSpaCoreAsync(
         HttpContext httpContext,
         IWebHostEnvironment environment,
         IThemePreferenceResolver themePreferenceResolver,
         IThemeCssGenerator themeCssGenerator,
+        ISpaBuildVersionProvider buildVersionProvider,
         int statusCode,
         CancellationToken cancellationToken)
     {
@@ -308,7 +311,18 @@ public static class SpaHostEndpoint
         }
 
         var rawHtml = await File.ReadAllTextAsync(indexPath, Encoding.UTF8, cancellationToken);
-        var themedHtml = themeCssGenerator.InjectThemeIntoHtml(rawHtml, resolved.Theme, resolved.IsDarkMode);
+        var themedHtml = InjectBuildId(
+            themeCssGenerator.InjectThemeIntoHtml(rawHtml, resolved.Theme, resolved.IsDarkMode),
+            buildVersionProvider.GetBuildId());
         return Results.Content(themedHtml, "text/html; charset=utf-8", Encoding.UTF8, statusCode);
+    }
+
+    internal static string InjectBuildId(string html, string buildId)
+    {
+        if (string.IsNullOrEmpty(buildId)) return html;
+        var index = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
+        if (index < 0) return html;
+        var meta = $"<meta name=\"ptb-build-id\" content=\"{System.Net.WebUtility.HtmlEncode(buildId)}\">";
+        return html.Insert(index, meta);
     }
 }

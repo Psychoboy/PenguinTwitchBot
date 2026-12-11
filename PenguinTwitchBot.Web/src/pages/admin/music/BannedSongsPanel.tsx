@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Anchor,
   Button,
   Card,
@@ -16,10 +15,11 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Ban, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { Ban, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { banSong, fetchBannedSongs, unbanSong } from '../../../api/musicApi';
 import { formatLocalDateTime } from '../../fishing/fishingHelpers';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 export function BannedSongsPanel() {
   const queryClient = useQueryClient();
@@ -145,9 +145,7 @@ export function BannedSongsPanel() {
           {query.isLoading ? (
             <Skeleton height={160} />
           ) : query.isError ? (
-            <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-              {query.error instanceof Error ? query.error.message : 'Unable to load banned songs.'}
-            </Alert>
+            <QueryErrorAlert title="Unable to load banned songs" error={query.error} onRetry={() => void query.refetch()} />
           ) : filtered.length === 0 ? (
             <Text size="sm" c="dimmed">No songs are banned.</Text>
           ) : (

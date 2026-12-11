@@ -17,8 +17,10 @@ import {
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, CheckCircle2, ChevronRight, XCircle } from 'lucide-react';
+import { ApiError } from '../../../api/client';
 import { fetchActionHistoryDetail } from '../../../api/commandsAdminApi';
 import { formatMilliseconds } from '../../../utils/format';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 function formatTimeMs(iso?: string | null): string {
   if (!iso) return '';
@@ -93,9 +95,11 @@ export function ActionExecutionDetailsModal({
       {query.isLoading ? (
         <Skeleton height={240} />
       ) : query.isError || !detail ? (
-        <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-          {query.error instanceof Error ? query.error.message : 'Execution log not found or expired from memory.'}
-        </Alert>
+        <QueryErrorAlert
+          title={query.error instanceof ApiError && query.error.status === 404 ? 'Execution log not found or expired from memory' : 'Failed to load execution log'}
+          error={query.error}
+          onRetry={() => void query.refetch()}
+        />
       ) : (
         <ScrollArea.Autosize mah="76vh" pr="xs">
           <Stack gap="md">

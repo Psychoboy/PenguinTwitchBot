@@ -140,6 +140,17 @@ export function saveCreditTheme(
   });
 }
 
+export function createCreditTheme(payload: {
+  name: string;
+  description?: string | null;
+  config: Record<string, unknown>;
+}): Promise<CreditThemeDto> {
+  return apiFetch<CreditThemeDto>('/api/v1/overlay/credits/themes', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function cloneCreditTheme(id: string, newName: string): Promise<CreditThemeDto> {
   return apiFetch<CreditThemeDto>(`/api/v1/overlay/credits/themes/${encodeURIComponent(id)}/clone`, {
     method: 'POST',

@@ -4,6 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
 import { fetchPlaylistsForSong, removePlaylistSong } from '../../../api/musicApi';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 interface RemoveFromPlaylistsModalProps {
   song: { songId: string; title: string } | null;
@@ -107,9 +108,7 @@ export function RemoveFromPlaylistsModal({
               </Text>
             </Group>
           ) : playlistsQuery.isError ? (
-            <Alert color="ptbError" icon={<AlertTriangle size={16} />} title="Could not load playlists">
-              {playlistsQuery.error instanceof Error ? playlistsQuery.error.message : 'Unexpected error'}
-            </Alert>
+            <QueryErrorAlert title="Could not load playlists" error={playlistsQuery.error} onRetry={() => void playlistsQuery.refetch()} />
           ) : playlists.length > 0 ? (
             <>
               <Group justify="space-between" align="center">

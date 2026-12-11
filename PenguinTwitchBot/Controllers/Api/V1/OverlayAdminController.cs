@@ -104,6 +104,10 @@ public sealed class OverlayAdminController(
         {
             return Problem(title: "Name required", detail: "Layout name is required.", statusCode: StatusCodes.Status400BadRequest);
         }
+        if (request.Widgets?.Any(w => w is null) == true)
+        {
+            return Problem(title: "Invalid widgets", detail: "Widget entries cannot be null.", statusCode: StatusCodes.Status400BadRequest);
+        }
 
         await using var scope = scopeFactory.CreateAsyncScope();
         var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
