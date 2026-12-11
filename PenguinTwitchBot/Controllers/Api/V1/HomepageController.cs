@@ -74,7 +74,7 @@ public sealed class HomepageController(
             Widgets = request.Widgets.Select(w => new HomepageWidgetConfig
             {
                 Id = w.Id,
-                Type = w.Type,
+                Type = HomepageWidgetCatalog.TryGetDefinition(w.Type.Trim(), out var definition) ? definition.Type : w.Type,
                 Title = w.Title,
                 SongLimit = w.SongLimit,
                 Months = w.Months,

@@ -78,9 +78,10 @@ export function TopSubscribersCard({
   mode: 'total' | 'consecutive' | 'toggle';
   showViewAllLink?: boolean;
 }) {
-  const [metric, setMetric] = useState<'total' | 'consecutive'>(
+  const [selectedMetric, setMetric] = useState<'total' | 'consecutive'>(
     mode === 'consecutive' ? 'consecutive' : 'total'
   );
+  const metric = mode === 'toggle' ? selectedMetric : mode;
 
   const query = useQuery({
     queryKey: ['leaderboard-subscribers', metric],

@@ -161,7 +161,7 @@ export function LiveGamesPage() {
 export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; title?: string | null }) {
   const location = useLocation();
   const queryClient = useQueryClient();
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   const [lastFishMessage, setLastFishMessage] = useState<string | null>(null);
   const [gameInputs, setGameInputs] = useState<Record<string, string>>(() => loadSavedEmotes());
   const [pendingRisk, setPendingRisk] = useState<{
@@ -173,21 +173,16 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
 
   const snapshotQuery = useQuery({
     queryKey: ['live-games'],
-    queryFn: async ({ signal }) => {
-      const data = await fetchLiveGamesSnapshot(signal);
-      setElapsedSeconds(0);
-      return data;
-    },
+    queryFn: ({ signal }) => fetchLiveGamesSnapshot(signal),
     refetchInterval: 3000,
     refetchIntervalInBackground: true,
   });
 
   const snapshot = snapshotQuery.data;
+  const elapsedSeconds = snapshot ? Math.max(0, Math.floor((now - snapshotQuery.dataUpdatedAt) / 1000)) : 0;
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
-    }, 1000);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
 

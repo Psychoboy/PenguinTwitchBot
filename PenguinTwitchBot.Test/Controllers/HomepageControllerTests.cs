@@ -131,6 +131,19 @@ public class HomepageControllerTests
     }
 
     [Fact]
+    public async Task SaveLayout_StoresCanonicalWidgetType()
+    {
+        var request = new UpdateHomepageLayoutRequest([Widget(" Song-Requests ")], "rev-1");
+
+        var result = await Controller().SaveLayout(request);
+
+        Assert.Equal(StatusCodes.Status200OK, StatusOf(result));
+        await _layout.Received(1).TrySaveLayoutAsync(
+            Arg.Is<HomepageLayoutConfig>(c => c.Widgets.Single().Type == HomepageWidgetCatalog.SongRequests),
+            "rev-1");
+    }
+
+    [Fact]
     public async Task SaveAndReset_ReturnConflictWhenRevisionIsStale()
     {
         _layout.TrySaveLayoutAsync(Arg.Any<HomepageLayoutConfig>(), Arg.Any<string?>()).Returns(false);

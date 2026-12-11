@@ -19,6 +19,7 @@ export function HomePage() {
 
   const features = bootstrap?.features ?? {};
   const isFeatureEnabled = (key: string): boolean => {
+    if (!bootstrap) return false;
     const entry = Object.entries(features).find(([k]) => k.toLowerCase() === key.toLowerCase());
     return entry ? entry[1] : true;
   };
@@ -36,7 +37,7 @@ export function HomePage() {
     }
   };
 
-  if (layoutQuery.isError) {
+  if (layoutQuery.isError && !layoutQuery.data) {
     return (
       <Container fluid py="sm">
         <QueryErrorAlert title="Could not load the homepage" error={layoutQuery.error} onRetry={() => void layoutQuery.refetch()} />
@@ -58,6 +59,9 @@ export function HomePage() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
+        {layoutQuery.isError && (
+          <QueryErrorAlert title="Could not refresh the homepage" error={layoutQuery.error} onRetry={() => void layoutQuery.refetch()} />
+        )}
         {isStreamer &&
           (editing ? (
             <HomepageLayoutEditor layout={layout} onDone={() => setEditing(false)} />

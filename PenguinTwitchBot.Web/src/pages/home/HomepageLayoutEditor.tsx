@@ -95,6 +95,7 @@ export function HomepageLayoutEditor({ layout, onDone }: { layout: HomepageLayou
     setDraft(next.widgets.map((w) => ({ ...w, counters: [...w.counters] })));
     setBaseRevision(next.revision);
     setConflict(false);
+    void queryClient.invalidateQueries({ queryKey: ['homepage-counters'] });
   };
 
   const handleError = (prefix: string) => (err: unknown) => {
@@ -113,7 +114,6 @@ export function HomepageLayoutEditor({ layout, onDone }: { layout: HomepageLayou
     mutationFn: () => saveHomepageLayout(draft, baseRevision),
     onSuccess: (updated) => {
       applyLayout(updated);
-      void queryClient.invalidateQueries({ queryKey: ['homepage-counters'] });
       notifications.show({ title: 'Saved', message: 'Homepage layout saved.', color: 'ptbSuccess' });
     },
     onError: handleError('Failed to save homepage layout'),
@@ -124,7 +124,6 @@ export function HomepageLayoutEditor({ layout, onDone }: { layout: HomepageLayou
     onSuccess: (updated) => {
       setConfirmReset(false);
       applyLayout(updated);
-      void queryClient.invalidateQueries({ queryKey: ['homepage-counters'] });
       notifications.show({ title: 'Reset', message: 'Homepage layout reset to the default.', color: 'ptbSuccess' });
     },
     onError: (err) => {
