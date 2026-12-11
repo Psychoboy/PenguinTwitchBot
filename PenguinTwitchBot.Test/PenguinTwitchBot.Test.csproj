@@ -49,4 +49,8 @@
     <ProjectReference Include="..\PenguinTwitchBot.TwitchApi\PenguinTwitchBot.TwitchApi.csproj" />
     <ProjectReference Include="..\PenguinTwitchBot.Analyzers\PenguinTwitchBot.Analyzers.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\PenguinTwitchBot.Updater\StaleFileCleaner.cs" Link="Updater\StaleFileCleaner.cs" />
+  </ItemGroup>
+
 </Project>
