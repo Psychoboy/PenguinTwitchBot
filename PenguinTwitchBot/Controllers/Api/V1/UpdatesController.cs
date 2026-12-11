@@ -2,6 +2,8 @@ using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Helpers;
+using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
 
@@ -118,6 +120,75 @@ public sealed class UpdatesController(
             logger.LogWarning(ex, "Failed to open log file {LogFile}", latest.FullName);
             return NotFound();
         }
+    }
+
+    [HttpGet("updater-log")]
+    [ProducesResponseType(typeof(UpdaterLogDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<UpdaterLogDto>> GetUpdaterLog()
+    {
+        var path = FindUpdaterLog(AppContext.BaseDirectory);
+        if (path is null) return Ok(new UpdaterLogDto(null, []));
+
+        try
+        {
+            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            var text = await reader.ReadToEndAsync();
+            return Ok(new UpdaterLogDto(System.IO.File.GetLastWriteTimeUtc(path), ParseUpdaterLog(text)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Failed to read updater log {LogFile}", path);
+            return Ok(new UpdaterLogDto(null, []));
+        }
+    }
+
+    internal const int MaxUpdaterRuns = 10;
+
+    private static readonly Regex UpdaterLogLine = new(@"^\[(?<ts>[^\]]+)\] (?<level>INF|WRN|ERR) (?<msg>.*)$", RegexOptions.Compiled);
+
+    internal static string? FindUpdaterLog(string baseDirectory)
+    {
+        string[] candidates = [Path.Combine(baseDirectory, "Updater", "updater.log"), Path.Combine(baseDirectory, "updater.log")];
+        return candidates.Where(System.IO.File.Exists).OrderByDescending(System.IO.File.GetLastWriteTimeUtc).FirstOrDefault();
+    }
+
+    internal static IReadOnlyList<UpdaterRunDto> ParseUpdaterLog(string text)
+    {
+        var runs = new List<List<UpdaterLogEntryDto>>();
+        foreach (var line in text.Split('\n'))
+        {
+            var trimmed = line.TrimEnd('\r');
+            if (trimmed.Length == 0) continue;
+
+            var match = UpdaterLogLine.Match(trimmed);
+            if (!match.Success)
+            {
+                if (runs.Count == 0 || runs[^1].Count == 0) continue;
+                var previous = runs[^1][^1];
+                runs[^1][^1] = previous with { Message = previous.Message + "\n" + trimmed };
+                continue;
+            }
+
+            DateTime? timestamp = DateTime.TryParse(match.Groups["ts"].Value, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var parsed) ? parsed : null;
+            var entry = new UpdaterLogEntryDto(timestamp, match.Groups["level"].Value, match.Groups["msg"].Value);
+            if (runs.Count == 0 || entry.Message.StartsWith("Updater started", StringComparison.Ordinal))
+            {
+                runs.Add([]);
+            }
+            runs[^1].Add(entry);
+        }
+
+        return runs
+            .AsEnumerable()
+            .Reverse()
+            .Take(MaxUpdaterRuns)
+            .Select(entries => new UpdaterRunDto(
+                entries[0].TimestampUtc,
+                entries.Count(e => e.Level == "WRN"),
+                entries.Count(e => e.Level == "ERR"),
+                entries))
+            .ToList();
     }
 
     internal static FileInfo? FindLatestLog(string logsDirectory)

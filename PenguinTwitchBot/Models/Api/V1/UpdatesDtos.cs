@@ -32,3 +32,9 @@ public sealed record UpdateProgressDto(bool IsRunning, string? Message, int? Per
 public sealed record UpdateActionResultDto(bool Started, string Message);
 
 public sealed record SaveUpdateChannelRequest(bool? IncludePreviewReleases);
+
+public sealed record UpdaterLogEntryDto(DateTime? TimestampUtc, string Level, string Message);
+
+public sealed record UpdaterRunDto(DateTime? StartedUtc, int WarningCount, int ErrorCount, IReadOnlyList<UpdaterLogEntryDto> Entries);
+
+public sealed record UpdaterLogDto(DateTime? LastWriteUtc, IReadOnlyList<UpdaterRunDto> Runs);

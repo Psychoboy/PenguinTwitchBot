@@ -76,12 +76,25 @@ internal static class Program
                 return 6;
             }
 
-            var staleFiles = StaleFileCleaner.FindStaleFiles(appRoot, entries);
+            var staleFiles = StaleFileCleaner.FindStaleFiles(appRoot, entries, LogWarning);
             Log($"Found {staleFiles.Count} stale file(s) from the previous install to remove.");
 
             var updateTag = options.TargetVersion ?? "unknown";
             var recoveryFile = Path.Combine(recoveryRoot, $"recovery-{DateTime.UtcNow:yyyyMMddHHmmss}-{updateTag}.zip");
-            CreateRecoveryBundle(appRoot, entries, staleFiles, recoveryFile, options);
+            try
+            {
+                staleFiles = CreateRecoveryBundle(appRoot, entries, staleFiles, recoveryFile, options);
+            }
+            catch (Exception bundleEx)
+            {
+                Log($"Could not create the recovery bundle; nothing was changed: {bundleEx.Message}", isError: true);
+                if (!string.IsNullOrWhiteSpace(options.RestartCommand))
+                {
+                    await StartProcessWithRetryAsync(options.RestartCommand!, appRoot);
+                }
+
+                return 8;
+            }
 
             Console.WriteLine($"Recovery bundle created: {recoveryFile}");
 
@@ -110,7 +123,7 @@ internal static class Program
             }
             catch (Exception ex)
             {
-                Log($"Warning: failed to write {StaleFileCleaner.ManifestFileName}: {ex.Message}", isError: true);
+                LogWarning($"Failed to write {StaleFileCleaner.ManifestFileName}: {ex.Message}");
             }
 
             CleanupAppliedPackage(packagePath);
@@ -244,8 +257,19 @@ internal static class Program
                 File.Move(temp, dest, overwrite: true);
             }
 
-            // Phase 3: remove files the previous install shipped that this package no longer contains.
-            StaleFileCleaner.DeleteFiles(appRoot, staleFiles, warning => Log($"Warning: {warning}", isError: true));
+            // Phase 3: best-effort removal of files the previous install shipped that this package no longer contains.
+            try
+            {
+                var removed = StaleFileCleaner.DeleteFiles(appRoot, staleFiles, LogWarning);
+                var skipped = staleFiles.Count - removed;
+                Log(skipped == 0
+                    ? $"Removed {removed} stale file(s)."
+                    : $"Removed {removed} of {staleFiles.Count} stale file(s); {skipped} could not be removed (see warnings above).");
+            }
+            catch (Exception ex)
+            {
+                LogWarning($"Stale file cleanup stopped early: {ex.Message}");
+            }
         }
         finally
         {
@@ -259,7 +283,11 @@ internal static class Program
         }
     }
 
-    private static void CreateRecoveryBundle(string appRoot, IReadOnlyList<string> entries, IReadOnlyList<string> staleFiles, string outputZip, Options options)
+    /// <summary>
+    /// Backs up every file the update overwrites (failure aborts the update) and, best-effort, the stale files it will
+    /// remove. Returns the stale files that were backed up; only those are deleted so a rollback can restore them.
+    /// </summary>
+    private static List<string> CreateRecoveryBundle(string appRoot, IReadOnlyList<string> entries, IReadOnlyList<string> staleFiles, string outputZip, Options options)
     {
         using var recoveryArchive = ZipFile.Open(outputZip, ZipArchiveMode.Create);
         var manifest = new RecoveryManifest
@@ -271,27 +299,12 @@ internal static class Program
             Files = []
         };
 
-        var recoveryPaths = new HashSet<string>(entries, StringComparer.OrdinalIgnoreCase);
-        recoveryPaths.UnionWith(staleFiles.Select(f => f.Replace('/', Path.DirectorySeparatorChar)));
-        recoveryPaths.Add(StaleFileCleaner.ManifestFileName);
-        if (entries.Any(e => e.Replace('\\', '/').StartsWith("wwwroot/app/", StringComparison.OrdinalIgnoreCase)))
-        {
-            var existingSpaDir = Path.Combine(appRoot, "wwwroot", "app");
-            if (Directory.Exists(existingSpaDir))
-            {
-                foreach (var existingFile in Directory.GetFiles(existingSpaDir, "*", SearchOption.AllDirectories))
-                {
-                    recoveryPaths.Add(Path.GetRelativePath(appRoot, existingFile));
-                }
-            }
-        }
-
-        foreach (var relativePath in recoveryPaths)
+        bool AddToBundle(string relativePath)
         {
             var sourceFile = GetSafeDestinationPath(appRoot, relativePath);
             if (!File.Exists(sourceFile))
             {
-                continue;
+                return false;
             }
 
             var archivePath = GetSafeArchiveEntryPath(relativePath.Replace(Path.DirectorySeparatorChar, '/'));
@@ -303,6 +316,28 @@ internal static class Program
                 Size = fileInfo.Length,
                 LastWriteUtc = fileInfo.LastWriteTimeUtc
             });
+            return true;
+        }
+
+        foreach (var relativePath in new HashSet<string>(entries, StringComparer.OrdinalIgnoreCase))
+        {
+            AddToBundle(relativePath);
+        }
+
+        var backedUpStale = new List<string>();
+        foreach (var staleFile in staleFiles.Append(StaleFileCleaner.ManifestFileName))
+        {
+            try
+            {
+                if (AddToBundle(staleFile.Replace('/', Path.DirectorySeparatorChar)) && staleFile != StaleFileCleaner.ManifestFileName)
+                {
+                    backedUpStale.Add(staleFile);
+                }
+            }
+            catch (Exception ex)
+            {
+                LogWarning($"Could not back up '{staleFile}', so it will be left in place: {ex.Message}");
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(options.DatabaseBackupPath) && File.Exists(options.DatabaseBackupPath))
@@ -315,6 +350,7 @@ internal static class Program
         var manifestEntry = recoveryArchive.CreateEntry(RecoveryManifestName, CompressionLevel.Optimal);
         using var stream = manifestEntry.Open();
         JsonSerializer.Serialize(stream, manifest, new JsonSerializerOptions { WriteIndented = true });
+        return backedUpStale;
     }
 
     private static void CleanupAppliedPackage(string packagePath)
@@ -474,6 +510,18 @@ internal static class Program
             {
                 _logFilePath = Path.Combine(appRoot, "updater.log");
             }
+
+            if (_logFilePath != null)
+            {
+                try
+                {
+                    TrimLogFile(_logFilePath);
+                }
+                catch
+                {
+                    // A log that cannot be trimmed is still appended to.
+                }
+            }
         }
         catch
         {
@@ -481,9 +529,34 @@ internal static class Program
         }
     }
 
-    private static void Log(string message, bool isError = false)
+    private const long MaxLogBytes = 1024 * 1024;
+    private const int KeptLogBytes = 512 * 1024;
+
+    private static void TrimLogFile(string path)
     {
-        var line = $"[{DateTime.UtcNow:O}] {(isError ? "ERR" : "INF")} {message}";
+        var info = new FileInfo(path);
+        if (!info.Exists || info.Length <= MaxLogBytes)
+        {
+            return;
+        }
+
+        string tail;
+        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            stream.Seek(-KeptLogBytes, SeekOrigin.End);
+            using var reader = new StreamReader(stream);
+            reader.ReadLine();
+            tail = reader.ReadToEnd();
+        }
+
+        File.WriteAllText(path, tail);
+    }
+
+    private static void LogWarning(string message) => Log(message, isError: true, level: "WRN");
+
+    private static void Log(string message, bool isError = false, string? level = null)
+    {
+        var line = $"[{DateTime.UtcNow:O}] {level ?? (isError ? "ERR" : "INF")} {message}";
         if (isError)
         {
             Console.Error.WriteLine(message);
@@ -523,7 +596,7 @@ internal static class Program
             {
                 lastException = ex;
                 var delaySeconds = attempt;
-                Log($"Restart attempt {attempt}/{maxAttempts} failed ({ex.Message}); retrying in {delaySeconds}s...", isError: true);
+                LogWarning($"Restart attempt {attempt}/{maxAttempts} failed ({ex.Message}); retrying in {delaySeconds}s...");
                 await Task.Delay(TimeSpan.FromSeconds(delaySeconds));
             }
             catch (Exception ex)

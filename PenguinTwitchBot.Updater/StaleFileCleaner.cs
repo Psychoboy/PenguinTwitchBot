@@ -55,13 +55,14 @@ internal static class StaleFileCleaner
     /// <summary>
     /// Files that a previous install shipped but the incoming package no longer contains: anything in the last
     /// recorded install manifest, the known Blazor-era files, and any SPA file when the package carries the SPA.
+    /// Cleanup is best-effort: anything that cannot be read is reported through <paramref name="warn"/> and skipped.
     /// </summary>
-    public static List<string> FindStaleFiles(string appRoot, IEnumerable<string> incomingEntries)
+    public static List<string> FindStaleFiles(string appRoot, IEnumerable<string> incomingEntries, Action<string> warn)
     {
         var incoming = new HashSet<string>(incomingEntries.Select(Normalize), StringComparer.OrdinalIgnoreCase);
         var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        candidates.UnionWith(ReadManifest(appRoot));
+        candidates.UnionWith(ReadManifest(appRoot, warn));
         foreach (var file in LegacyFiles)
         {
             foreach (var suffix in CompressedSuffixes)
@@ -72,35 +73,43 @@ internal static class StaleFileCleaner
 
         foreach (var directory in LegacyDirectories)
         {
-            candidates.UnionWith(ListFiles(appRoot, directory));
+            candidates.UnionWith(ListFiles(appRoot, directory, warn));
         }
 
         if (incoming.Any(e => e.StartsWith(SpaPrefix, StringComparison.OrdinalIgnoreCase)))
         {
-            candidates.UnionWith(ListFiles(appRoot, SpaPrefix));
+            candidates.UnionWith(ListFiles(appRoot, SpaPrefix, warn));
         }
 
         return candidates
-            .Where(c => !incoming.Contains(c) && IsRemovable(c) && Resolve(appRoot, c) is { } path && File.Exists(path))
+            .Where(c => !incoming.Contains(c) && IsRemovable(c) && ExistsSafely(appRoot, c))
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
 
-    public static void DeleteFiles(string appRoot, IEnumerable<string> relativePaths, Action<string> warn)
+    /// <summary>Deletes what it can, reports the rest through <paramref name="warn"/>, and returns how many files were removed.</summary>
+    public static int DeleteFiles(string appRoot, IEnumerable<string> relativePaths, Action<string> warn)
     {
+        var removed = 0;
         var root = Path.GetFullPath(appRoot);
         var touchedDirectories = new HashSet<string>(StringComparer.Ordinal);
         foreach (var relativePath in relativePaths)
         {
-            var fullPath = Resolve(root, relativePath);
-            if (fullPath == null || !IsRemovable(Normalize(relativePath)))
-            {
-                continue;
-            }
-
             try
             {
-                File.Delete(fullPath);
+                var fullPath = Resolve(root, relativePath);
+                if (fullPath == null || !IsRemovable(Normalize(relativePath)))
+                {
+                    continue;
+                }
+
+                if (File.Exists(fullPath))
+                {
+                    ClearReadOnly(fullPath);
+                    File.Delete(fullPath);
+                    removed++;
+                }
+
                 touchedDirectories.Add(Path.GetDirectoryName(fullPath)!);
             }
             catch (Exception ex)
@@ -111,8 +120,17 @@ internal static class StaleFileCleaner
 
         foreach (var directory in touchedDirectories.OrderByDescending(d => d.Length))
         {
-            RemoveEmptyDirectories(root, directory);
+            try
+            {
+                RemoveEmptyDirectories(root, directory);
+            }
+            catch (Exception ex)
+            {
+                warn($"Failed to remove empty folder '{Path.GetRelativePath(root, directory)}': {ex.Message}");
+            }
         }
+
+        return removed;
     }
 
     public static void WriteManifest(string appRoot, IEnumerable<string> entries)
@@ -121,34 +139,53 @@ internal static class StaleFileCleaner
         File.WriteAllText(Path.Combine(appRoot, ManifestFileName), JsonSerializer.Serialize(files));
     }
 
-    private static List<string> ReadManifest(string appRoot)
+    private static List<string> ReadManifest(string appRoot, Action<string> warn)
     {
         var path = Path.Combine(appRoot, ManifestFileName);
-        if (!File.Exists(path))
-        {
-            return [];
-        }
-
         try
         {
-            return JsonSerializer.Deserialize<List<string>>(File.ReadAllText(path))?.Select(Normalize).ToList() ?? [];
+            return File.Exists(path)
+                ? JsonSerializer.Deserialize<List<string>>(File.ReadAllText(path))?.Select(Normalize).ToList() ?? []
+                : [];
         }
-        catch (JsonException)
+        catch (Exception ex)
         {
+            warn($"Could not read {ManifestFileName}; skipping manifest-based cleanup: {ex.Message}");
             return [];
         }
     }
 
-    private static IEnumerable<string> ListFiles(string appRoot, string relativeDirectory)
+    private static List<string> ListFiles(string appRoot, string relativeDirectory, Action<string> warn)
     {
-        var fullDirectory = Resolve(appRoot, relativeDirectory);
-        if (fullDirectory == null || !Directory.Exists(fullDirectory))
+        try
         {
+            var fullDirectory = Resolve(appRoot, relativeDirectory);
+            if (fullDirectory == null || !Directory.Exists(fullDirectory))
+            {
+                return [];
+            }
+
+            return Directory.GetFiles(fullDirectory, "*", SearchOption.AllDirectories)
+                .Select(f => Normalize(Path.GetRelativePath(appRoot, f)))
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            warn($"Could not list '{relativeDirectory}'; skipping its cleanup: {ex.Message}");
             return [];
         }
+    }
 
-        return Directory.GetFiles(fullDirectory, "*", SearchOption.AllDirectories)
-            .Select(f => Normalize(Path.GetRelativePath(appRoot, f)));
+    private static bool ExistsSafely(string appRoot, string relativePath)
+    {
+        try
+        {
+            return Resolve(appRoot, relativePath) is { } path && File.Exists(path);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private static bool IsRemovable(string relativePath)
@@ -185,8 +222,19 @@ internal static class StaleFileCleaner
             && Directory.Exists(current)
             && !Directory.EnumerateFileSystemEntries(current).Any())
         {
+            ClearReadOnly(current);
             Directory.Delete(current);
             current = Path.GetDirectoryName(current)!;
+        }
+    }
+
+    // Windows refuses to delete read-only files and folders (OneDrive and some copy tools set the attribute).
+    private static void ClearReadOnly(string path)
+    {
+        var attributes = File.GetAttributes(path);
+        if (attributes.HasFlag(FileAttributes.ReadOnly))
+        {
+            File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
         }
     }
 
