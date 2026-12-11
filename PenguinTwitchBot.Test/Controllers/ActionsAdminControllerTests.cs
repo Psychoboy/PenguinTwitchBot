@@ -52,15 +52,6 @@ public class ActionsAdminControllerTests
     }
 
     [Fact]
-    public async Task ImportActions_RejectsMalformedJson()
-    {
-        var controller = new ActionTransferController(Substitute.For<IActionManagementService>());
-        var result = await controller.ImportActions(new ImportActionsRequest("{bad json"));
-        var obj = Assert.IsType<ObjectResult>(result.Result);
-        Assert.Equal(StatusCodes.Status400BadRequest, obj.StatusCode);
-    }
-
-    [Fact]
     public async Task DuplicateAction_CopiesActionAndSubActions()
     {
         var actionId = Guid.NewGuid();

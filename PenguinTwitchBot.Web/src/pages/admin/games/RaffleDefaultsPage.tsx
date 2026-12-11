@@ -183,13 +183,13 @@ export function RaffleDefaultsPage() {
           Announcement3: wizardDraft.announcement3.trim(),
         },
       }),
-    onSuccess: (created) => {
+    onSuccess: (result) => {
       setWizardOpen(false);
       setWizardError(null);
       void queryClient.invalidateQueries({ queryKey: ['admin-raffle-defaults'] });
       notifications.show({
         title: 'Timed Raffle Created',
-        message: `Created raffle commands and actions for '${created.name}'.`,
+        message: result.message,
         color: 'ptbSuccess',
       });
     },

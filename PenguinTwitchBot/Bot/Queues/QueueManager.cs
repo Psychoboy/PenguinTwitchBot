@@ -376,12 +376,6 @@ namespace PenguinTwitchBot.Bot.Queues
                 .ToList();
         }
 
-        public async Task StartAllQueuesAsync(CancellationToken cancellationToken)
-        {
-            var tasks = _queues.Values.Select(q => q.StartAsync(cancellationToken));
-            await Task.WhenAll(tasks);
-        }
-
         public async Task StopAllQueuesAsync()
         {
             var tasks = _queues.Values.Select(q => q.StopAsync());

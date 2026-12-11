@@ -17,7 +17,6 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         Task<UserFishingLoadout> SaveCurrentLoadout(string userId, string name);
         Task<FishingLoadoutApplyResult> ApplyLoadout(string userId, Guid loadoutId);
         Task DeleteLoadout(string userId, Guid loadoutId);
-        Task ConsumeItemUse(string userId, Guid userBoostId);
         Task ConsumeItemUses(string userId, IEnumerable<Guid> userBoostIds);
         Task<FishingSnapEvent> ConsumeItemsOnLineSnap(string userId, string username);
         Task<FishingSnapEvent> ConsumeItemsOnRodSnap(string userId, string username);

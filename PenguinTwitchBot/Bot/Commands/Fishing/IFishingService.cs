@@ -26,7 +26,6 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
         // Fish Catch Queries
         Task<List<FishCatch>> GetTopCatchesForFishType(Guid fishTypeId, int count = 10);
-        Task<List<FishCatch>> GetUserCatches(string userId, int count = 50);
         Task<FishCatch?> GetUserBestCatchForFishType(string userId, Guid fishTypeId);
         Task<int> GetUserCatchCountForFishType(string userId, Guid fishTypeId);
         Task<Dictionary<Guid, FishCatch>> GetUserBestCatchesForAllFishTypes(string userId);

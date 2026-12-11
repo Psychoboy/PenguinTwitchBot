@@ -72,22 +72,6 @@ namespace PenguinTwitchBot.Database.Repository.Repositories
             }
         }
 
-        public async Task<bool> DeleteByNameAsync(string name)
-        {
-            var normalizedName = NormalizeName(name);
-            var entity = await _context.GlobalVariables
-                .FirstOrDefaultAsync(variable => variable.Name == normalizedName);
-
-            if (entity == null)
-            {
-                return false;
-            }
-
-            _context.GlobalVariables.Remove(entity);
-            await _context.SaveChangesAsync();
-            return true;
-        }
-
         private static bool IsUniqueNameViolation(DbUpdateException exception)
         {
             if (exception.InnerException is SqliteException sqliteException)

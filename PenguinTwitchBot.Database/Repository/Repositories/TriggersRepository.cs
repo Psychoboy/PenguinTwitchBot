@@ -26,16 +26,6 @@ namespace PenguinTwitchBot.Database.Repository.Repositories
                 .ToListAsync();
         }
 
-        public async Task<List<TriggerType>> GetByTypeAsync(TriggerTypes type)
-        {
-            return await _context.Triggers
-                .Include(t => t.Action)
-                    .ThenInclude(a => a!.SubActions)
-                .Where(t => t.Type == type)
-                .OrderBy(t => t.Name)
-                .ToListAsync();
-        }
-
         public async Task<List<TriggerType>> GetTriggersForActionAsync(Guid actionId)
         {
             return await _context.Triggers

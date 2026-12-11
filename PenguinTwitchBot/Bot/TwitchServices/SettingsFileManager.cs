@@ -36,12 +36,6 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             await AddOrUpdateSettingsInFile([new KeyValuePair<string, object?>(sectionPathKey, value)], filePath, $"updating main setting '{sectionPathKey}'");
         }
 
-        public async Task AddOrUpdateMainAppSettings(IEnumerable<KeyValuePair<string, object?>> settings)
-        {
-            var filePath = Path.Combine(Directory.GetCurrentDirectory(), "appsettings.json");
-            await AddOrUpdateSettingsInFile(settings, filePath, "updating batch main settings");
-        }
-
         private async Task AddOrUpdateSettingsInFile(IEnumerable<KeyValuePair<string, object?>> settings, string filePath, string operationDescription)
         {
             var lockTaken = false;

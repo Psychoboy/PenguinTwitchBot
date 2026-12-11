@@ -125,18 +125,6 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             }
         }
 
-        public async Task<bool> IsOnCooldownAsync(string songIdOrUrl)
-        {
-            var songId = YouTubeUrlHelper.ExtractVideoId(songIdOrUrl) ?? songIdOrUrl;
-            if (string.IsNullOrWhiteSpace(songId)) return false;
-
-            var settings = await GetSettingsAsync();
-            if (!settings.Enabled) return false;
-
-            var active = await GetActiveCooldownAsync(songId);
-            return active != null;
-        }
-
         public async Task<SongCooldown?> GetActiveCooldownAsync(string songIdOrUrl)
         {
             var songId = YouTubeUrlHelper.ExtractVideoId(songIdOrUrl) ?? songIdOrUrl;

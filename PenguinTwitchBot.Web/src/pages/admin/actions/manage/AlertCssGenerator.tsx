@@ -262,6 +262,8 @@ function tryParseNum(val: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+export const defaultAlertCss = (): string => generateCss(PRESETS['Classic White with Outline']);
+
 function parseCss(css?: string | null): AlertCssOptions {
   if (!css || !css.trim()) {
     return { ...PRESETS['Classic White with Outline'] };

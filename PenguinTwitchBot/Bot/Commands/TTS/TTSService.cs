@@ -438,11 +438,6 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
             }).ToList();
         }
 
-        public async Task<bool> DownloadPiperVoice(string modelKey)
-        {
-            return await piperService.DownloadVoiceAsync(modelKey);
-        }
-
         public bool IsPiperVoiceDownloaded(string modelKey)
         {
             return piperService.IsModelDownloaded(modelKey);

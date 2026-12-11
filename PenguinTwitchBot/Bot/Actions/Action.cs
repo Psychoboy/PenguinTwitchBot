@@ -12,15 +12,6 @@ namespace PenguinTwitchBot.Bot.Actions
         IServiceScopeFactory scopeFactory, 
         IServiceBackbone serviceBackbone) : IAction
     {
-        public async Task<ActionType> AddAction(ActionType action)
-        {
-            await using var scope = scopeFactory.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            db.Actions.Add(action);
-            db.SaveChanges();
-            return action;
-        }
-
         public async Task EnqueueAction(ConcurrentDictionary<string, string> variables, ActionType action, Guid? parentLogId = null, int? parentSubActionIndex = null)
         {
             if(action.OnlineOnly && !serviceBackbone.IsOnline)

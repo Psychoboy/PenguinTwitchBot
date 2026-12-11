@@ -30,11 +30,6 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             return await unitOfWork.BannedSongs.GetBySongIdAsync(songId);
         }
 
-        public async Task<bool> IsBannedAsync(string songIdOrUrl)
-        {
-            return await GetBannedSongAsync(songIdOrUrl) != null;
-        }
-
         public async Task<BannedSong?> BanSongAsync(string songIdOrUrl, string? title, string reason, string bannedBy)
         {
             var songId = YouTubeUrlHelper.ExtractVideoId(songIdOrUrl);

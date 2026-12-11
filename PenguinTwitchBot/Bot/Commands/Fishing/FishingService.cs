@@ -183,18 +183,6 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 .ToListAsync();
         }
 
-        public async Task<List<FishCatch>> GetUserCatches(string userId, int count = 50)
-        {
-            using var scope = _scopeFactory.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            return await db.FishCatches
-                .Find(c => c.UserId == userId)
-                .Include(c => c.FishType)
-                .OrderByDescending(c => c.CaughtAt)
-                .Take(count)
-                .ToListAsync();
-        }
-
         public async Task<FishCatch?> GetUserBestCatchForFishType(string userId, Guid fishTypeId)
         {
             using var scope = _scopeFactory.CreateScope();

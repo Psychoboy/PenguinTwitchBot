@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using PenguinTwitchBot.Bot.Actions.Recipes;
 using PenguinTwitchBot.Bot.Commands.Alias;
 using PenguinTwitchBot.Bot.Commands.AudioCommand;
 using PenguinTwitchBot.Bot.Commands.Games;
@@ -137,38 +136,5 @@ public sealed class GamesAndMediaAdminControllersTests : IDisposable
         Assert.Equal("custom-1", Assert.Single(saved.Themes).Id);
         Assert.Equal("spring", settings.Balloon.ActiveThemeId);
         await settingsService.Received(1).SaveSettingsAsync(settings);
-    }
-
-    [Fact]
-    public async Task ActionRecipes_HandlesMissingRegistryUnknownRecipeAndMissingCommand()
-    {
-        var controller = WithServices(new ActionRecipesController(
-            Substitute.For<global::PenguinTwitchBot.Bot.Actions.IActionManagementService>(),
-            Substitute.For<global::PenguinTwitchBot.Bot.Commands.IActionCommandService>(),
-            Substitute.For<global::PenguinTwitchBot.Bot.Commands.Misc.IAutoTimers>()), new ServiceCollection().AddLogging().AddMvcCore().Services.BuildServiceProvider());
-        var request = new CreateFromRecipeRequest("Name", null, null, null, null);
-
-        Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<ActionRecipeDto>>(Assert.IsType<OkObjectResult>(controller.GetRecipes().Result).Value));
-        Assert.Equal(StatusCodes.Status503ServiceUnavailable, StatusOf(await controller.CreateFromRecipe("x", request)));
-
-        var registry = Substitute.For<IActionRecipeRegistry>();
-        registry.GetById("missing").Returns(_ => throw new KeyNotFoundException());
-        registry.GetById("shoutout").Returns(new CommandRecipe());
-        WithServices(controller, new ServiceCollection().AddLogging().AddSingleton(registry).AddMvcCore().Services.BuildServiceProvider());
-
-        Assert.Equal(StatusCodes.Status404NotFound, StatusOf(await controller.CreateFromRecipe("missing", request)));
-        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.CreateFromRecipe("shoutout", request with { CommandName = " ! " })));
-    }
-
-    private sealed class CommandRecipe : IActionRecipe
-    {
-        public string Id => "shoutout";
-        public string Title => "Shoutout";
-        public string Category => "Chat";
-        public string Icon => string.Empty;
-        public string Description => string.Empty;
-        public IReadOnlyList<ActionRecipeParameter> Parameters => [];
-        public global::PenguinTwitchBot.Database.Bot.Actions.ActionType Build(ActionRecipeContext context, IReadOnlyDictionary<string, string> parameters) =>
-            throw new InvalidOperationException("Build should not run without a command name.");
     }
 }

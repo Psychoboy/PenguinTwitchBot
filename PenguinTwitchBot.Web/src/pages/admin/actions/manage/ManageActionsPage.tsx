@@ -64,6 +64,8 @@ function ManageActionsContent() {
     setPendingActionSwitch,
     wizardOpen,
     setWizardOpen,
+    recipeParam,
+    setSearchParams,
     exportOpen,
     setExportOpen,
     importOpen,
@@ -257,8 +259,12 @@ function ManageActionsContent() {
 
       <ActionRecipeWizardModal
         opened={wizardOpen}
-        queueNames={boot.queueNames}
-        onClose={() => setWizardOpen(false)}
+        bootstrap={boot}
+        initialRecipeId={recipeParam}
+        onClose={() => {
+          setWizardOpen(false);
+          if (recipeParam) setSearchParams({}, { replace: true });
+        }}
         onCreated={(created) => {
           setWizardOpen(false);
           applyActionSelect(created.id);

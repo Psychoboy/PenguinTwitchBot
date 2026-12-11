@@ -9,8 +9,6 @@ namespace PenguinTwitchBot.Bot.Validation
         Task<ValidationResult> ValidateConfigurationAsync();
         /// <summary>Silences (or restores) one issue; ignored issues stay visible but no longer count as problems.</summary>
         Task SetIssueIgnoredAsync(string key, bool ignored);
-        Task MarkEntityWithIssueAsync(string entityType, Guid entityId, bool hasIssue);
-        Task ClearAllValidationMarksAsync();
         ValidationResult? GetLastValidationResult();
     }
 }

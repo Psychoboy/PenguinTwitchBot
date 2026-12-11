@@ -72,6 +72,10 @@ export type TimerGroupActionDto = ApiSchema<'TimerGroupActionDto'>;
 
 export type CounterAdminDto = ApiSchema<'CounterAdminDto'>;
 
+export type CounterCommandOptionsDto = ApiSchema<'CounterCommandOptionsDto'>;
+
+export type LinkedCounterCommandDto = ApiSchema<'LinkedCounterCommandDto'>;
+
 export type GlobalVariableDto = ApiSchema<'GlobalVariableDto'>;
 
 export type QueueAdminDto = ApiSchema<'QueueAdminDto'>;
@@ -205,11 +209,17 @@ export const deleteTimerGroup = (id: string) =>
 export const fetchCountersAdmin = (signal?: AbortSignal) =>
   apiFetch<CounterAdminDto[]>('/api/v1/admin/action-resources/counters', { signal });
 
-export const createCounter = (payload: Omit<CounterAdminDto, 'id'>) =>
+export const createCounter = (payload: Omit<CounterAdminDto, 'id'> & { command?: CounterCommandOptionsDto | null }) =>
   apiFetch<CounterAdminDto>('/api/v1/admin/action-resources/counters', { method: 'POST', body: JSON.stringify(payload) });
 
 export const updateCounter = (id: string, payload: Omit<CounterAdminDto, 'id'>) =>
   apiFetch<void>(`/api/v1/admin/action-resources/counters/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) });
+
+export const fetchCounterCommand = async (id: string, signal?: AbortSignal) =>
+  (await apiFetch<LinkedCounterCommandDto | undefined>(`/api/v1/admin/action-resources/counters/${encodeURIComponent(id)}/command`, { signal })) ?? null;
+
+export const createCounterCommand = (id: string, payload: CounterCommandOptionsDto) =>
+  apiFetch<void>(`/api/v1/admin/action-resources/counters/${encodeURIComponent(id)}/command`, { method: 'POST', body: JSON.stringify(payload) });
 
 export const adjustCounter = (id: string, delta: number) =>
   apiFetch<CounterAdminDto>(`/api/v1/admin/action-resources/counters/${encodeURIComponent(id)}/adjust`, {

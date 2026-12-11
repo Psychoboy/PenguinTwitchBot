@@ -867,23 +867,6 @@ namespace PenguinTwitchBot.Bot.Core.Points
             }
         }
 
-        public async Task<UserPointsWithRank> GetPointsWithRankByUsername(string name, Guid pointType)
-        {
-            var viewer = await viewerFeature.GetViewerByUserName(name);
-            if (viewer == null)
-            {
-                logger.LogWarning("Viewer not found for username {username}", name);
-                return new UserPointsWithRank
-                {
-                    UserId = "",
-                    Points = 0,
-                    Ranking = int.MaxValue,
-                    Username = ""
-                };
-            }
-            return await GetPointsWithRankByUserId(viewer.UserId, pointType);
-        }
-
         public async Task<UserPointsWithRank> GetPointsWithRankByUserId(string userId, Guid pointType)
         {
             await using var scope = scopeFactory.CreateAsyncScope();

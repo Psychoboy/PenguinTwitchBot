@@ -1,7 +1,7 @@
 import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CreditsPage } from './CreditsPage';
@@ -62,6 +62,37 @@ describe('CreditsPage', () => {
 
     renderPage();
     expect(await screen.findByRole('button', { name: /retry/i })).toBeInTheDocument();
+  });
+
+  it('exports the theme document and imports theme JSON', async () => {
+    const calls: { url: string; method: string; body: unknown }[] = [];
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const method = init?.method ?? 'GET';
+      if (method !== 'GET') calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null });
+      if (url.includes('/api/v1/app/bootstrap')) return Promise.resolve(bootstrap());
+      if (url.includes('/credits/state')) return Promise.resolve(state());
+      if (url.endsWith('/api/credits/export/theme/t1')) return Promise.resolve(json({ name: 'Classic', config: { headerColor: '#123456' } }));
+      if (url.endsWith('/credits/themes/import') && method === 'POST') {
+        return Promise.resolve(json({ ...theme, id: 't3', name: 'Shared', isBuiltIn: false }, 201));
+      }
+      return Promise.resolve(json([]));
+    });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: /themes & styling/i }));
+    const themesPanel = await screen.findByRole('tabpanel', { name: /themes & styling/i });
+    fireEvent.click(within(themesPanel).getByRole('button', { name: /^export$/i }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining('"headerColor": "#123456"')));
+
+    fireEvent.click(within(themesPanel).getByRole('button', { name: /^import$/i }));
+    fireEvent.change(await screen.findByLabelText('Theme JSON'), { target: { value: '{"name":"Shared"}' } });
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^import$/i }));
+
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/credits/themes/import'))).toBe(true));
+    expect(calls.find((c) => c.url.endsWith('/credits/themes/import'))?.body).toEqual({ json: '{"name":"Shared"}' });
   });
 
   it('creates a new theme from the current styling and assigns it to the profile', async () => {

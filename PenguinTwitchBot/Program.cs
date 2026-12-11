@@ -287,9 +287,6 @@ internal partial class Program
         });
 
         builder.Services.AddSignalR();
-        builder.Services.AddSingleton<PenguinTwitchBot.Bot.Hubs.IInProcessHubEventBus, PenguinTwitchBot.Bot.Hubs.InProcessHubEventBus>();
-        PenguinTwitchBot.Bot.Hubs.InProcessHubBridgeServiceCollectionExtensions.AddInProcessHubBridge<PenguinTwitchBot.Bot.Hubs.MainHub>(builder.Services);
-        PenguinTwitchBot.Bot.Hubs.InProcessHubBridgeServiceCollectionExtensions.AddInProcessHubBridge<PenguinTwitchBot.Bot.Commands.Music.YtHub>(builder.Services);
 
         builder.Services.AddSingleton<PenguinTwitchBot.Services.WebSessions.IpLog>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.WebSessions.IIpLog>(sp => sp.GetRequiredService<PenguinTwitchBot.Services.WebSessions.IpLog>());
@@ -321,7 +318,7 @@ internal partial class Program
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddSingleton<ICustomThemeService, CustomThemeService>();
         builder.Services.AddSingleton<IUserThemePreferenceService, UserThemePreferenceService>();
-        builder.Services.AddSingleton<IThemeMetricsService, ThemeMetricsService>();
+        builder.Services.AddHostedService<ThemeMetricsService>();
         builder.Services.AddScoped<PenguinTwitchBot.Services.HomepageLayoutService>();
         builder.Services.AddScoped<PenguinTwitchBot.Services.IHomepageLayoutService>(p => p.GetRequiredService<PenguinTwitchBot.Services.HomepageLayoutService>());
         builder.Services.AddScoped<PenguinTwitchBot.Services.IStreamerToolsService, PenguinTwitchBot.Services.StreamerToolsService>();

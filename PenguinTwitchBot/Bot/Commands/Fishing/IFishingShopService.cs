@@ -14,7 +14,6 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         Task<int> ApplyPriceMultiplier(double multiplier, bool permanentOnly = false, EquipmentSlot? slot = null);
         Task<Dictionary<Guid, EquipmentTier>> CalculateDynamicTiers();
         Dictionary<Guid, EquipmentTier> CalculateDynamicTiers(List<FishingShopItem> shopItems);
-        EquipmentTier GetDynamicTier(FishingShopItem item, List<FishingShopItem> allItems);
 
         /// <summary>
         /// Cached tier map covering every shop item; recomputed automatically after any mutation.

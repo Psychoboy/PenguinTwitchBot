@@ -1,6 +1,7 @@
 using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PenguinTwitchBot.Bot.Commands;
 using PenguinTwitchBot.Bot.Commands.Misc;
 using PenguinTwitchBot.Bot.Queues;
 using PenguinTwitchBot.Bot.Services;
@@ -163,9 +164,89 @@ public sealed class ActionResourcesController(
             Max = request.Max
         };
         ApplyCounterRanks(entity, request);
-        var created = await counterService.CreateCounterAsync(entity);
 
-        return StatusCode(StatusCodes.Status201Created, ToCounterDto(created));
+        CounterActionCreationOptions? options = null;
+        if (request.Command != null)
+        {
+            options = ToCommandOptions(request.Command, entity.CounterName, out var commandError);
+            if (options == null) return Problem(title: "Invalid command", detail: commandError, statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        try
+        {
+            var created = await counterService.CreateCounterWithActionAsync(entity, options);
+            return StatusCode(StatusCodes.Status201Created, ToCounterDto(created));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Problem(title: "Conflict", detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+    }
+
+    [HttpGet("counters/{id:guid}/command")]
+    [ProducesResponseType<LinkedCounterCommandDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<LinkedCounterCommandDto>> GetCounterCommand(Guid id, [FromServices] IActionCommandService commandService)
+    {
+        var counter = await counterService.GetCounterByIdAsync(id);
+        if (counter == null) return NotFound();
+
+        var command = await commandService.GetByCommandNameAsync(counter.CounterName);
+        if (command == null) return NoContent();
+        return Ok(new LinkedCounterCommandDto(command.Id, command.CommandName, command.MinimumRank.ToString(), command.UserCooldown));
+    }
+
+    [HttpPost("counters/{id:guid}/command")]
+    public async Task<IActionResult> CreateCounterCommand(Guid id, [FromBody] CounterCommandOptionsDto request)
+    {
+        var counter = await counterService.GetCounterByIdAsync(id);
+        if (counter == null) return NotFound();
+
+        var options = ToCommandOptions(request, counter.CounterName, out var commandError);
+        if (options == null) return Problem(title: "Invalid command", detail: commandError, statusCode: StatusCodes.Status400BadRequest);
+
+        try
+        {
+            await counterService.CreateActionForCounterAsync(counter, options);
+            return StatusCode(StatusCodes.Status201Created);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Problem(title: "Conflict", detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+    }
+
+    private static CounterActionCreationOptions? ToCommandOptions(CounterCommandOptionsDto dto, string counterName, out string error)
+    {
+        error = string.Empty;
+        var commandName = (string.IsNullOrWhiteSpace(dto.CommandName) ? counterName : dto.CommandName).Trim().TrimStart('!');
+        if (string.IsNullOrWhiteSpace(commandName))
+        {
+            error = "Command name is required when creating a chat command.";
+            return null;
+        }
+        if (commandName.Any(char.IsWhiteSpace))
+        {
+            error = "Command name cannot contain spaces.";
+            return null;
+        }
+        if (!Enum.TryParse<Rank>(dto.MinimumRank, true, out var rank))
+        {
+            error = $"Unknown rank '{dto.MinimumRank}'.";
+            return null;
+        }
+
+        return new CounterActionCreationOptions
+        {
+            CreateActionAndCommand = true,
+            CommandName = commandName.ToLowerInvariant(),
+            ResponseMessage = dto.ResponseMessage,
+            MinimumRank = rank,
+            UserCooldown = Math.Max(0, dto.UserCooldown),
+            GlobalCooldown = Math.Max(0, dto.GlobalCooldown),
+            Group = string.IsNullOrWhiteSpace(dto.Group) ? "Counters" : dto.Group.Trim()
+        };
     }
 
     [HttpPut("counters/{id:guid}")]

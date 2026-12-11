@@ -45,7 +45,6 @@ namespace PenguinTwitchBot.Bot.Core.Points
         Task<ViewerTimeWithRank> GetUserTimeAndRank(string name);
         Task<ViewerMessageCountWithRank> GetUserMessagesAndRank(string name);
         Task<UserPointsWithRank> GetPointsWithRankByUserId(string userId, Guid pointType);
-        Task<UserPointsWithRank> GetPointsWithRankByUsername(string username, Guid pointType);
         Task<List<PointGamePair>> GetPointTypesForGames();
         Task<List<PointCommand>> GetAllPointCommands();
         Task<PointType?> GetPointTypeByName(string name);

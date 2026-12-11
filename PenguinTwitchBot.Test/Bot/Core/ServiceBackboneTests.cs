@@ -147,68 +147,6 @@ public class ServiceBackboneTests
     }
 
     [Fact]
-    public async Task OnWhisperCommand_WithNullEvent_DoesNothing()
-    {
-        var command = new CommandEventArgs { Name = "testuser", Command = "test" };
-        await _serviceBackbone.OnWhisperCommand(command);
-        await _dispatcher.DidNotReceive().Publish(Arg.Any<SendBotMessage>());
-    }
-
-    [Fact]
-    public async Task OnWhisperCommand_WithBroadcaster_FiresEvent()
-    {
-        var command = new CommandEventArgs { Name = "testuser", Command = "test", MessageId = "msg1" };
-        _knownBots.IsStreamerOrBot("testuser").Returns(true);
-
-        bool eventFired = false;
-        _serviceBackbone.CommandEvent += (sender, args) => { eventFired = true; return Task.CompletedTask; };
-
-        await _serviceBackbone.OnWhisperCommand(command);
-
-        Assert.True(eventFired);
-    }
-
-    [Fact]
-    public async Task OnWhisperCommand_WithAllowedCommand_FiresEvent()
-    {
-        var command = new CommandEventArgs { Name = "regularuser", Command = "entries", MessageId = "msg1" };
-        _knownBots.IsStreamerOrBot("regularuser").Returns(false);
-
-        bool eventFired = false;
-        _serviceBackbone.CommandEvent += (sender, args) => { eventFired = true; return Task.CompletedTask; };
-
-        await _serviceBackbone.OnWhisperCommand(command);
-
-        Assert.True(eventFired);
-    }
-
-    [Fact]
-    public async Task OnWhisperCommand_WithRegularUserAndDisallowedCommand_DoesNotFireEvent()
-    {
-        var command = new CommandEventArgs { Name = "regularuser", Command = "badcommand" };
-        _knownBots.IsStreamerOrBot("regularuser").Returns(false);
-
-        bool eventFired = false;
-        _serviceBackbone.CommandEvent += (sender, args) => { eventFired = true; return Task.CompletedTask; };
-
-        await _serviceBackbone.OnWhisperCommand(command);
-
-        Assert.False(eventFired);
-    }
-
-    [Fact]
-    public async Task OnWhisperCommand_WhenEventThrows_DoesNotPropagateException()
-    {
-        var command = new CommandEventArgs { Name = "testuser", Command = "test" };
-        _knownBots.IsStreamerOrBot("testuser").Returns(true);
-
-        var backbone = new ServiceBackbone(_logger, _dispatcher, _knownBots, _configuration, _scopeFactory, _hubContext);
-        backbone.CommandEvent += (sender, args) => throw new InvalidOperationException("Test error");
-
-        await backbone.OnWhisperCommand(command);
-    }
-
-    [Fact]
     public async Task SendChatMessage_WithMessage_PublishesSendBotMessage()
     {
         await _serviceBackbone.SendChatMessage("Hello chat");
@@ -655,48 +593,6 @@ public class ServiceBackboneTests
         Assert.Equal("TestUser", capturedArgs.Sender);
         Assert.Equal("TestReward", capturedArgs.Title);
         Assert.Equal("my input", capturedArgs.UserInput);
-    }
-
-    [Fact]
-    public async Task OnUserJoined_WithNullEvent_DoesNothing()
-    {
-        await _serviceBackbone.OnUserJoined("TestUser");
-        bool eventFired = false;
-        _serviceBackbone.UserJoinedEvent += (sender, args) => { eventFired = true; return Task.CompletedTask; };
-        Assert.False(eventFired);
-    }
-
-    [Fact]
-    public async Task OnUserJoined_WithValidUsername_FiresEvent()
-    {
-        UserJoinedEventArgs? capturedArgs = null;
-        _serviceBackbone.UserJoinedEvent += (sender, args) => { capturedArgs = args; return Task.CompletedTask; };
-
-        await _serviceBackbone.OnUserJoined("TestUser");
-
-        Assert.NotNull(capturedArgs);
-        Assert.Equal("TestUser", capturedArgs.Username);
-    }
-
-    [Fact]
-    public async Task OnUserLeft_WithNullEvent_DoesNothing()
-    {
-        await _serviceBackbone.OnUserLeft("TestUser");
-        bool eventFired = false;
-        _serviceBackbone.UserLeftEvent += (sender, args) => { eventFired = true; return Task.CompletedTask; };
-        Assert.False(eventFired);
-    }
-
-    [Fact]
-    public async Task OnUserLeft_WithValidUsername_FiresEvent()
-    {
-        UserLeftEventArgs? capturedArgs = null;
-        _serviceBackbone.UserLeftEvent += (sender, args) => { capturedArgs = args; return Task.CompletedTask; };
-
-        await _serviceBackbone.OnUserLeft("TestUser");
-
-        Assert.NotNull(capturedArgs);
-        Assert.Equal("TestUser", capturedArgs.Username);
     }
 
     [Fact]

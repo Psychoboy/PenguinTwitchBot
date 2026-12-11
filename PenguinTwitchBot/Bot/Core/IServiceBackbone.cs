@@ -15,7 +15,6 @@ namespace PenguinTwitchBot.Bot.Core
         event AsyncEventHandler<AdBreakStartEventArgs>? AdBreakStartEvent;
         event AsyncEventHandler<ChannelPointRedeemEventArgs>? ChannelPointRedeemEvent;
         event AsyncEventHandler<CheerEventArgs>? CheerEvent;
-        event AsyncEventHandler<CommandEventArgs>? CommandEvent;
         event AsyncEventHandler<FollowEventArgs>? FollowEvent;
         event AsyncEventHandler<RaidEventArgs>? IncomingRaidEvent;
         event AsyncEventHandler<OutgoingRaidEventArgs>? OutgoingRaidEvent;
@@ -24,8 +23,6 @@ namespace PenguinTwitchBot.Bot.Core
         event AsyncEventHandler<SubscriptionEndEventArgs>? SubscriptionEndEvent;
         event AsyncEventHandler<SubscriptionEventArgs>? SubscriptionEvent;
         event AsyncEventHandler<SubscriptionGiftEventArgs>? SubscriptionGiftEvent;
-        event AsyncEventHandler<UserJoinedEventArgs>? UserJoinedEvent;
-        event AsyncEventHandler<UserLeftEventArgs>? UserLeftEvent;
         event AsyncEventHandler<BanEventArgs>? BanEvent;
         event AsyncEventHandler<BitsUseEventArgs>? BitsUseEvent;
         event AsyncEventHandler<ChatNotificationEventArgs>? ChatNotificationEvent;
@@ -47,9 +44,6 @@ namespace PenguinTwitchBot.Bot.Core
         Task OnSubscription(SubscriptionEventArgs eventArgs);
         Task OnSubscriptionEnd(string userName, string userId);
         Task OnSubscriptionGift(SubscriptionGiftEventArgs eventArgs);
-        Task OnUserJoined(string username);
-        Task OnUserLeft(string username);
-        Task OnWhisperCommand(CommandEventArgs command);
         Task RunCommand(CommandEventArgs eventArgs);
         Task SendChatMessage(string message);
         Task SendChatMessage(string message, bool sourceOnly);

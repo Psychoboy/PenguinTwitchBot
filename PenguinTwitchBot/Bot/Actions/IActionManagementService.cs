@@ -24,7 +24,6 @@ namespace PenguinTwitchBot.Bot.Actions
 
         // Trigger management (Triggers are now children of Actions)
         Task<List<TriggerType>> GetTriggersForActionAsync(Guid actionId);
-        Task<List<TriggerType>> GetAllTriggersAsync();
         Task<TriggerType?> GetTriggerByIdAsync(Guid id);
         Task<TriggerType> CreateTriggerAsync(TriggerType trigger);
         Task<TriggerType> UpdateTriggerAsync(TriggerType trigger);

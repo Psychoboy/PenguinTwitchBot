@@ -17,11 +17,7 @@ namespace PenguinTwitchBot.Bot.Queues
 
         IReadOnlyList<ActionExecutionLog> GetRecentLogs(int count = 100);
 
-        IReadOnlyList<ActionExecutionLog> GetLogsByQueue(string queueName, int count = 100);
-
         IReadOnlyList<ActionExecutionLog> GetLogsByState(ActionExecutionState state, int count = 100);
-
-        IReadOnlyList<ActionExecutionLog> GetLogs(DateTime since);
 
         void Clear();
 
@@ -44,7 +40,6 @@ namespace PenguinTwitchBot.Bot.Queues
 
         List<SubActionExecutionLog> GetSubActionLogsSnapshot(Guid actionLogId);
 
-        List<string> GetSubActionMessagesSnapshot(Guid actionLogId, int subActionIndex);
         int MaxLogCount();
     }
 }

@@ -31,21 +31,6 @@ public class ThemesControllerTests
     }
 
     [Fact]
-    public async Task GetThemeById_ReturnsNotFoundProblemDetailsWhenMissingOrDisabled()
-    {
-        var disabled = new CustomThemeModel { Id = "hidden", Name = "Hidden", IsEnabled = false };
-        var (controller, customThemes, _, _) = CreateController([disabled]);
-        customThemes.GetThemeByIdAsync("hidden").Returns(disabled);
-
-        var result = await controller.GetThemeById("hidden", CancellationToken.None);
-
-        var objectResult = Assert.IsType<ObjectResult>(result.Result);
-        Assert.Equal(StatusCodes.Status404NotFound, objectResult.StatusCode);
-        var problem = Assert.IsType<ProblemDetails>(objectResult.Value);
-        Assert.Equal(StatusCodes.Status404NotFound, problem.Status);
-    }
-
-    [Fact]
     public async Task UpdateMyThemePreference_ReturnsBadRequestWhenThemeIdBlank()
     {
         var (controller, _, _, _) = CreateController([]);

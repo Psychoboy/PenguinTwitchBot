@@ -1,6 +1,6 @@
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ActionHistoryPage } from '../actions/ActionHistoryPage';
@@ -133,6 +133,81 @@ describe('CP-3.1 Commands & Action Resources Pages', () => {
     await waitFor(() => {
       expect(screen.getByText('Action History')).toBeInTheDocument();
       expect(screen.getByText('Welcome Alert')).toBeInTheDocument();
+    });
+  });
+
+  describe('CountersPage chat command option', () => {
+    const counterRow = { id: 'cnt1', counterName: 'deaths', displayName: 'Deaths', amount: 42, initialValue: 0, step: 1 };
+
+    function mockCounterApi(linked: unknown) {
+      const calls: { url: string; method: string; body: unknown }[] = [];
+      vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        const method = init?.method ?? 'GET';
+        calls.push({ url, method, body: init?.body ? JSON.parse(init.body as string) : undefined });
+        if (url.includes('/api/v1/app/bootstrap')) return Promise.resolve(bootstrapJson());
+        if (url.endsWith('/counters/cnt1/command') && method === 'GET') {
+          return Promise.resolve(linked ? new Response(JSON.stringify(linked), { status: 200 }) : new Response(null, { status: 204 }));
+        }
+        if (method !== 'GET') return Promise.resolve(new Response(null, { status: 204 }));
+        return Promise.resolve(new Response(JSON.stringify([counterRow]), { status: 200 }));
+      });
+      return calls;
+    }
+
+    it('creates a counter with a chat command by default, using the counter name', async () => {
+      const calls = mockCounterApi(null);
+      renderWithProviders(<CountersPage />);
+      fireEvent.click(await screen.findByRole('button', { name: 'New Counter' }));
+      fireEvent.change(await screen.findByLabelText(/Counter Name/), { target: { value: 'Wins' } });
+      expect(screen.getByLabelText('Create chat command, action & subactions')).toBeChecked();
+      expect(screen.getByLabelText('Command Name')).toHaveValue('wins');
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => {
+        const post = calls.find((c) => c.method === 'POST' && c.url.endsWith('/counters'));
+        expect(post?.body).toMatchObject({
+          counterName: 'Wins',
+          command: { commandName: 'wins', minimumRank: 'Viewer', userCooldown: 5, globalCooldown: 0, group: 'Counters' },
+        });
+      });
+    });
+
+    it('blocks a command name with spaces', async () => {
+      const calls = mockCounterApi(null);
+      renderWithProviders(<CountersPage />);
+      fireEvent.click(await screen.findByRole('button', { name: 'New Counter' }));
+      fireEvent.change(await screen.findByLabelText(/Counter Name/), { target: { value: 'wins' } });
+      fireEvent.change(screen.getByLabelText('Command Name'), { target: { value: 'two words' } });
+
+      expect(await screen.findByText('Command name cannot contain spaces.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+      expect(calls.some((c) => c.method === 'POST')).toBe(false);
+    });
+
+    it('generates a command for an existing counter when toggled on', async () => {
+      const calls = mockCounterApi(null);
+      renderWithProviders(<CountersPage />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit deaths' }));
+      const toggle = await screen.findByLabelText('Generate chat command & action for this counter');
+      expect(toggle).not.toBeChecked();
+      fireEvent.click(toggle);
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => {
+        expect(calls.some((c) => c.method === 'PUT' && c.url.endsWith('/counters/cnt1'))).toBe(true);
+        const post = calls.find((c) => c.method === 'POST' && c.url.endsWith('/counters/cnt1/command'));
+        expect(post?.body).toMatchObject({ commandName: 'deaths' });
+      });
+    });
+
+    it('shows the linked command instead of the toggle when one exists', async () => {
+      mockCounterApi({ id: 'cmd1', commandName: 'deaths', minimumRank: 'Moderator', userCooldown: 7 });
+      renderWithProviders(<CountersPage />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit deaths' }));
+
+      expect(await screen.findByText('!deaths')).toBeInTheDocument();
+      expect(screen.queryByLabelText('Generate chat command & action for this counter')).not.toBeInTheDocument();
     });
   });
 });

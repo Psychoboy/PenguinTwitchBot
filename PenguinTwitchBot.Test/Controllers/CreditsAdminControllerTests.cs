@@ -59,6 +59,22 @@ public class CreditsAdminControllerTests
     }
 
     [Fact]
+    public async Task ImportTheme_ReturnsCreatedOrBadRequest()
+    {
+        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await _controller.ImportTheme(new ImportCreditJsonRequest(" "), CancellationToken.None)));
+
+        _credits.ImportThemeAsync("{bad", Arg.Any<CancellationToken>()).ThrowsAsync(new JsonException("Unexpected token"));
+        _credits.ImportThemeAsync("{}", Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("Theme configuration is missing."));
+        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await _controller.ImportTheme(new ImportCreditJsonRequest("{bad"), CancellationToken.None)));
+        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await _controller.ImportTheme(new ImportCreditJsonRequest("{}"), CancellationToken.None)));
+
+        var imported = new CreditTheme { Id = Guid.NewGuid(), Name = "Shared", ThemeJson = "{}" };
+        _credits.ImportThemeAsync("{\"name\":\"Shared\"}", Arg.Any<CancellationToken>()).Returns(imported);
+        var result = await _controller.ImportTheme(new ImportCreditJsonRequest("{\"name\":\"Shared\"}"), CancellationToken.None);
+        Assert.Equal(StatusCodes.Status201Created, StatusOf(result));
+    }
+
+    [Fact]
     public async Task Profiles_TrimNamesAndReportUndeletableProfilesAsConflict()
     {
         _credits.CreateProfileAsync("Main", null, Arg.Any<CreditsProfileConfig?>(), true, Arg.Any<CancellationToken>())

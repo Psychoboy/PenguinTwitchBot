@@ -492,7 +492,7 @@ dotnet publish PenguinTwitchBot/PenguinTwitchBot.csproj -c Release -r osx-arm64 
 
 | Project | Description |
 |---------|-------------|
-| `PenguinTwitchBot/` | Main bot service, Blazor Server web dashboard, REST v1 APIs, and HTML5/Canvas stream overlays |
+| `PenguinTwitchBot/` | Main bot service, REST v1 APIs that serve the React dashboard, and HTML5/Canvas stream overlays |
 | `PenguinTwitchBot.Web/` | React + TypeScript + Mantine SPA frontend (compiled into `PenguinTwitchBot/wwwroot/app/`) |
 | `PenguinTwitchBot.Database/` | EF Core database context, entities, repositories, and action/sub-action/trigger models |
 | `PenguinTwitchBot.Migrations.Sqlite/` | EF Core migrations for SQLite |

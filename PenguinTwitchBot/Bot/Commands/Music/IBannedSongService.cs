@@ -6,7 +6,6 @@ namespace PenguinTwitchBot.Bot.Commands.Music
     {
         Task<List<BannedSong>> GetBannedSongsAsync();
         Task<BannedSong?> GetBannedSongAsync(string songIdOrUrl);
-        Task<bool> IsBannedAsync(string songIdOrUrl);
 
         /// <summary>Bans a song. Returns null when the input could not be resolved to a YouTube video id.</summary>
         Task<BannedSong?> BanSongAsync(string songIdOrUrl, string? title, string reason, string bannedBy);
