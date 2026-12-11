@@ -269,16 +269,14 @@ export function AppShellLayout() {
             className="ptb-nav-link"
           />
 
-          {(isFeatureEnabled('Fishing', false) || isFeatureEnabled('DropGames', true)) && (
-            <NavLink
-              component={Link}
-              to="/play"
-              label="Live Games"
-              leftSection={<Gamepad2 size={16} />}
-              active={location.pathname === '/play'}
-              className="ptb-nav-link"
-            />
-          )}
+          <NavLink
+            component={Link}
+            to="/play"
+            label="Live Games"
+            leftSection={<Gamepad2 size={16} />}
+            active={location.pathname === '/play'}
+            className="ptb-nav-link"
+          />
 
           <NavLink
             component={Link}

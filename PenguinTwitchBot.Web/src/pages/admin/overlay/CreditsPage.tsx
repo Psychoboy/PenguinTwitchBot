@@ -261,27 +261,40 @@ function CreditsContent() {
         description: 'Custom credits theme',
         config: currentThemeConfig as unknown as Record<string, unknown>,
       });
-      if (activeProfile) {
-        await saveCreditProfile(activeProfile.id, {
-          name: activeProfile.name,
+      if (!activeProfile) return { created, assignedTo: null as string | null, assignError: null as string | null };
+      try {
+        const fresh = (await fetchCreditsAdminState()).profiles.find((p) => p.id === activeProfile.id);
+        if (!fresh) throw new Error('The selected profile no longer exists.');
+        await saveCreditProfile(fresh.id, {
+          name: fresh.name,
           themeId: created.id,
-          isDefault: activeProfile.isDefault,
-          config: activeProfile.config,
+          isDefault: fresh.isDefault,
+          config: fresh.config,
         });
+        return { created, assignedTo: fresh.name, assignError: null };
+      } catch (err) {
+        return { created, assignedTo: null, assignError: err instanceof Error ? err.message : 'Error' };
       }
-      return created;
     },
-    onSuccess: (created) => {
+    onSuccess: ({ created, assignedTo, assignError }) => {
       setNewThemeOpen(false);
       setNewThemeName('');
       setThemeConfigDraft(null);
       setSelectedThemeId(created.id);
       setPreviewNonce((n) => n + 1);
-      notifications.show({
-        title: 'Theme Created',
-        message: activeProfile ? `Created '${created.name}' and assigned it to '${activeProfile.name}'.` : `Created '${created.name}'.`,
-        color: 'ptbSuccess',
-      });
+      notifications.show(
+        assignError
+          ? {
+              title: 'Theme Created, Not Assigned',
+              message: `Created '${created.name}', but assigning it failed (${assignError}). Pick it under Active Theme for This Profile.`,
+              color: 'ptbWarning',
+            }
+          : {
+              title: 'Theme Created',
+              message: assignedTo ? `Created '${created.name}' and assigned it to '${assignedTo}'.` : `Created '${created.name}'.`,
+              color: 'ptbSuccess',
+            }
+      );
       invalidateState();
     },
     onError: (err) => {

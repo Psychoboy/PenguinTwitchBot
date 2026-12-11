@@ -132,6 +132,6 @@ public class ActionsToolsAndAutomationControllersTests
         var ok = Assert.IsType<PreviewAutomationAmountResponse>(Assert.IsType<OkObjectResult>(
             controller.PreviewAmount(new PreviewAutomationAmountRequest("x", "y", "add", "Pasties", "1500")).Result).Value);
         Assert.True(ok.Valid);
-        Assert.Contains("Add 1,500 Pasties", ok.Message);
+        Assert.Contains($"Add {1500:N0} Pasties", ok.Message);
     }
 }

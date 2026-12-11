@@ -3,6 +3,10 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const BUDGET_KB = Number(process.env.PTB_INITIAL_JS_BUDGET_KB ?? 240);
+if (!Number.isFinite(BUDGET_KB) || BUDGET_KB < 0) {
+  console.error(`Invalid PTB_INITIAL_JS_BUDGET_KB: ${process.env.PTB_INITIAL_JS_BUDGET_KB}`);
+  process.exit(1);
+}
 const outDir = path.resolve(import.meta.dirname, '../../PenguinTwitchBot/wwwroot/app');
 const html = readFileSync(path.join(outDir, 'index.html'), 'utf8');
 

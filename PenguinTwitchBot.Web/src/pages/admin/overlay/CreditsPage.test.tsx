@@ -92,4 +92,27 @@ describe('CreditsPage', () => {
     expect(assign?.body).toMatchObject({ name: 'Main', themeId: 't2', config: { sections: [] } });
     expect(calls.some((c) => c.url.includes('/clone'))).toBe(false);
   });
+  it('keeps the created theme and warns when assigning it fails', async () => {
+    const posts: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const method = init?.method ?? 'GET';
+      if (method === 'POST') posts.push(url);
+      if (url.includes('/api/v1/app/bootstrap')) return Promise.resolve(bootstrap());
+      if (url.includes('/credits/state')) return Promise.resolve(state());
+      if (url.endsWith('/credits/themes') && method === 'POST') {
+        return Promise.resolve(json({ ...theme, id: 't2', name: 'Classic (Custom)', isBuiltIn: false }, 201));
+      }
+      if (url.includes('/credits/profiles/p1') && method === 'PUT') return Promise.resolve(json({ title: 'Boom' }, 500));
+      return Promise.resolve(json([]));
+    });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: /themes & styling/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /new theme/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^create$/i }));
+
+    expect(await screen.findByText('Theme Created, Not Assigned')).toBeInTheDocument();
+    expect(posts.filter((u) => u.endsWith('/credits/themes'))).toHaveLength(1);
+  });
 });

@@ -51,6 +51,7 @@ public class DropGamesAdminControllersTests
         var saved = OkValue(await controller.SavePlinko(payload));
         Assert.Same(payload, saved.Settings);
         Assert.Equal("overlay-key", saved.OverlayKey);
+        await _settingsService.Received(1).SaveSettingsAsync(_settings);
         await plinko.Received(1).ClearSessionQueueAsync();
 
         Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.TestParachute(new DropGameTestActionRequest("explode"))));
@@ -88,6 +89,7 @@ public class DropGamesAdminControllersTests
 
         var payload = new RacingGameSettings { GameEnabled = false };
         Assert.Same(payload, OkValue(await controller.SaveRacing(payload)).Settings);
+        await _settingsService.Received(1).SaveSettingsAsync(_settings);
         await racing.Received(1).ClearSessionQueueAsync();
 
         Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.TestCurling(new DropGameTestActionRequest("explode"))));
