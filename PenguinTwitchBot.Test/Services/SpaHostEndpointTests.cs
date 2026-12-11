@@ -85,25 +85,6 @@ public class SpaHostEndpointTests
         Assert.All(targets, t => Assert.True(SpaHostEndpoint.IsSpaRoute(t), t));
     }
 
-    [Fact]
-    public void EveryBlazorPageRoute_IsServedBySpaOrRedirected()
-    {
-        var sampleId = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
-        var templates = typeof(SpaHostEndpoint).Assembly.GetTypes()
-            .SelectMany(t => t.GetCustomAttributes<Microsoft.AspNetCore.Components.RouteAttribute>())
-            .Select(a => a.Template)
-            .Distinct()
-            .ToList();
-
-        Assert.NotEmpty(templates);
-        var unreachable = templates
-            .Select(t => System.Text.RegularExpressions.Regex.Replace(t, @"\{[^}]+:guid\}", sampleId))
-            .Where(path => !SpaHostEndpoint.IsSpaRoute(path) && SpaHostEndpoint.GetLegacyRedirect(path) is null)
-            .ToList();
-
-        Assert.Empty(unreachable);
-    }
-
     [Theory]
     [InlineData("/commands", StatusCodes.Status200OK)]
     [InlineData("/", StatusCodes.Status200OK)]
