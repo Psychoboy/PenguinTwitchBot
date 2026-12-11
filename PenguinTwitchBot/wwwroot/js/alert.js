@@ -201,9 +201,12 @@ async function handleGifAlert(json) {
         }
     }
 
-    const explicitAudioFile = alertData && typeof alertData.audioFile === 'string' ? alertData.audioFile : '';
-    let audioPath = json._preloadedAudioUrl || explicitAudioFile;
-    if (explicitAudioFile) {
+    const suppressAudio = Boolean(alertData && alertData.suppressAudio);
+    const explicitAudioFile = !suppressAudio && alertData && typeof alertData.audioFile === 'string' ? alertData.audioFile : '';
+    let audioPath = suppressAudio ? '' : (json._preloadedAudioUrl || explicitAudioFile);
+    if (suppressAudio) {
+        hasAudio = false;
+    } else if (explicitAudioFile) {
         hasAudio = true;
     } else if (audioPath) {
         hasAudio = gifFile ? gifFile.substring(gifFile.lastIndexOf('.') + 1) !== audioPath.substring(audioPath.lastIndexOf('.') + 1) : true;
@@ -256,6 +259,10 @@ async function handleGifAlert(json) {
     }
 
     await sleep(500);
+
+    if (alertPreviewMode && window.parent !== window) {
+        window.parent.postMessage({ type: 'alert_preview_displaying' }, window.location.origin);
+    }
 
     // Append the custom text object to the page
     $('#alert-text').append(textObj).fadeIn(1e2).delay(gifDuration)

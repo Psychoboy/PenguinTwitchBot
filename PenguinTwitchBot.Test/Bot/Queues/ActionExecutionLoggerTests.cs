@@ -166,26 +166,6 @@ namespace PenguinTwitchBot.Test.Bot.Queues
         }
 
         [Fact]
-        public void GetLogsByQueue_ReturnsOnlyMatchingQueueLogs()
-        {
-            // Arrange
-            var logger = Substitute.For<ILogger<ActionExecutionLogger>>();
-            var hubContext = Substitute.For<IHubContext<MainHub>>();
-            var executionLogger = new ActionExecutionLogger(logger, hubContext);
-            
-            executionLogger.LogActionEnqueued("Action1", null, "queue1", new ConcurrentDictionary<string, string>());
-            executionLogger.LogActionEnqueued("Action2", null, "queue2", new ConcurrentDictionary<string, string>());
-            executionLogger.LogActionEnqueued("Action3", null, "queue1", new ConcurrentDictionary<string, string>());
-
-            // Act
-            var queue1Logs = executionLogger.GetLogsByQueue("queue1");
-
-            // Assert
-            Assert.Equal(2, queue1Logs.Count);
-            Assert.All(queue1Logs, log => Assert.Equal("queue1", log.QueueName));
-        }
-
-        [Fact]
         public void GetLogsByState_ReturnsOnlyMatchingStateLogs()
         {
             // Arrange
@@ -216,36 +196,6 @@ namespace PenguinTwitchBot.Test.Bot.Queues
             
             Assert.Single(failedLogs);
             Assert.Equal("Action2", failedLogs[0].ActionName);
-        }
-
-        [Fact]
-        public void GetLogs_ReturnsSinceSpecifiedDate()
-        {
-            // Arrange
-            var logger = Substitute.For<ILogger<ActionExecutionLogger>>();
-            var hubContext = Substitute.For<IHubContext<MainHub>>();
-            var executionLogger = new ActionExecutionLogger(logger, hubContext);
-            
-            var beforeTime = DateTime.UtcNow;
-            Thread.Sleep(10);
-            
-            executionLogger.LogActionEnqueued("Action1", null, "default", new ConcurrentDictionary<string, string>());
-            executionLogger.LogActionEnqueued("Action2", null, "default", new ConcurrentDictionary<string, string>());
-            
-            Thread.Sleep(10);
-            var afterFirstTwo = DateTime.UtcNow;
-            Thread.Sleep(10);
-            
-            executionLogger.LogActionEnqueued("Action3", null, "default", new ConcurrentDictionary<string, string>());
-
-            // Act
-            var allLogs = executionLogger.GetLogs(beforeTime);
-            var recentLogs = executionLogger.GetLogs(afterFirstTwo);
-
-            // Assert
-            Assert.Equal(3, allLogs.Count);
-            Assert.Single(recentLogs);
-            Assert.Equal("Action3", recentLogs[0].ActionName);
         }
 
         [Fact]

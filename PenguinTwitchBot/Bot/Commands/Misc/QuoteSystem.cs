@@ -6,7 +6,7 @@ using PenguinTwitchBot.Database.Repository;
 
 namespace PenguinTwitchBot.Bot.Commands.Misc
 {
-    public class QuoteSystem : BaseCommandService, IHostedService
+    public class QuoteSystem : BaseCommandService, IHostedService, IQuoteManagementService
     {
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<QuoteSystem> _logger;
@@ -78,7 +78,6 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
         {
             await using var scope = _scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var numbers = await GetNumbersAsync(db);
             var quotes = await db.Quotes.Find(_ => true)
                 .Select(q => new FilteredQuoteType
                 {
@@ -89,6 +88,7 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
                     Quote = q.Quote,
                 })
                 .ToListAsync();
+            var numbers = QuoteNumbering.Build(quotes.Select(q => q.Id));
             foreach (var quote in quotes)
                 quote.Number = numbers.GetValueOrDefault(quote.Id);
             return quotes;

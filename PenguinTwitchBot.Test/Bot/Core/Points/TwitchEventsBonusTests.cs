@@ -7,7 +7,6 @@ using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Bot.Events;
 using PenguinTwitchBot.Database.Bot.Models.Points;
 // using PenguinTwitchBot.Bot.Core;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using PenguinTwitchBot.Bot.Features;

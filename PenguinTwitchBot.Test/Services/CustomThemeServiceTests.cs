@@ -375,6 +375,8 @@ public class CustomThemeServiceTests : IDisposable
     [InlineData("not json")]
     [InlineData("{}")]
     [InlineData("[]")]
+    [InlineData("[null]")]
+    [InlineData("{\"themes\":[null]}")]
     public void ParseThemesFromJson_EmptyOrInvalid_ThrowsException(string invalidJson)
     {
         var service = new CustomThemeService(_scopeFactory);

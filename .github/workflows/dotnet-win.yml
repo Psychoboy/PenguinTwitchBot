@@ -7,6 +7,33 @@ on:
     branches: [ "main", "develop", "feature-*" ]
 
 jobs:
+  frontend:
+    permissions:
+      contents: read
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: PenguinTwitchBot.Web
+    steps:
+    - uses: actions/checkout@v4
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: 'npm'
+        cache-dependency-path: PenguinTwitchBot.Web/package-lock.json
+    - name: Install frontend dependencies
+      run: npm ci
+    - name: Typecheck
+      run: npm run typecheck
+    - name: Lint
+      run: npm run lint
+    - name: Test
+      run: npm run test
+    - name: Build
+      run: npm run build
+    - name: Bundle budget
+      run: npm run budget
   build:
     permissions:
       contents: read

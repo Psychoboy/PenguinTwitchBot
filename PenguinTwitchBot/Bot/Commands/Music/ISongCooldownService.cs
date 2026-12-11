@@ -16,7 +16,6 @@ namespace PenguinTwitchBot.Bot.Commands.Music
         Task<SongCooldownSettings> GetSettingsAsync();
         Task SaveSettingsAsync(SongCooldownSettings settings);
 
-        Task<bool> IsOnCooldownAsync(string songIdOrUrl);
         Task<SongCooldown?> GetActiveCooldownAsync(string songIdOrUrl);
         Task<List<SongCooldown>> GetActiveCooldownsAsync();
 

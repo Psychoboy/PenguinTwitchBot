@@ -182,6 +182,7 @@ namespace PenguinTwitchBot.CustomMiddleware
             services.AddSingleton<Bot.Actions.Recipes.IActionRecipeRegistry, Bot.Actions.Recipes.ActionRecipeRegistry>();
             services.AddScoped<Bot.Actions.Recipes.IActionRecipeTagStore, Bot.Actions.Recipes.ActionRecipeTagStore>();
             services.AddScoped<Bot.Actions.IRaffleSetupService, Bot.Actions.RaffleSetupService>();
+            services.AddScoped<Bot.Actions.Recipes.IActionRecipeCreationService, Bot.Actions.Recipes.ActionRecipeCreationService>();
             services.AddScoped<Bot.Commands.IActionCommandService, Bot.Commands.ActionCommandService>();
             services.AddScoped<Bot.Commands.IActionKeywordService, Bot.Commands.ActionKeywordService>();
             services.AddScoped<Bot.Services.ICounterService, Bot.Services.CounterService>();
@@ -291,7 +292,9 @@ namespace PenguinTwitchBot.CustomMiddleware
                 isCore: false,
                 description: "Quote commands and viewer quotes page."
                 );
+            services.AddSingleton<Bot.Commands.Misc.IQuoteManagementService>(p => p.GetRequiredService<Bot.Commands.Misc.QuoteSystem>());
             services.AddHostedApiService<Bot.Commands.Misc.RaidTracker>();
+            services.AddSingleton<Bot.Commands.Misc.IRaidTracker>(p => p.GetRequiredService<Bot.Commands.Misc.RaidTracker>());
             services.AddRuntimeFeatureService<Bot.Commands.Misc.Weather>(
                 FeatureKeys.Weather,
                 "Weather",
@@ -300,6 +303,7 @@ namespace PenguinTwitchBot.CustomMiddleware
                 description: "Weather lookup command."
             );
             services.AddHostedApiService<Bot.Commands.Misc.ShoutoutSystem>();
+            services.AddSingleton<Bot.Commands.Misc.IAutoShoutoutService>(p => p.GetRequiredService<Bot.Commands.Misc.ShoutoutSystem>());
             services.AddRuntimeFeatureService<IAutoTimers, AutoTimers>(
                 FeatureKeys.AutoTimer,
                 "Auto Timer",
@@ -379,8 +383,10 @@ namespace PenguinTwitchBot.CustomMiddleware
                 description: "YouTube music player, requests queue, and playback controls."
             );
             services.AddHostedApiService<Bot.Commands.Moderation.Blacklist>();
+            services.AddSingleton<Bot.Commands.Moderation.IBlacklistService>(p => p.GetRequiredService<Bot.Commands.Moderation.Blacklist>());
             services.AddSingleton<Bot.Commands.Moderation.IModeratorFilterService, Bot.Commands.Moderation.ModeratorFilterService>();
             services.AddHostedApiService<Bot.Commands.Moderation.Admin>();
+            services.AddSingleton<Bot.Commands.Moderation.IDatabaseBackupAdmin>(p => p.GetRequiredService<Bot.Commands.Moderation.Admin>());
             services.AddHostedApiService<Bot.Commands.Metrics.SongRequests>();
             services.AddHostedApiService<Bot.Commands.Moderation.BannedUsers>();
             services.AddRuntimeFeatureService<PenguinTwitchBot.Bot.Core.IDiscordService, PenguinTwitchBot.Bot.Core.DiscordService>(

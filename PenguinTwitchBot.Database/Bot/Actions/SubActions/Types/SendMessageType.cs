@@ -33,6 +33,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                     PropertyName = nameof(UseBot),
                     Label = "Use Bot Account",
                     FieldType = UIFieldType.Switch,
+                    HelperText = "Send as the bot account. When off, the message is sent as the broadcaster.",
                     SwitchColor = "Primary"
                 },
                 new()
@@ -40,13 +41,15 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                     PropertyName = nameof(FallBack),
                     Label = "Fall Back to Broadcaster",
                     FieldType = UIFieldType.Switch,
+                    HelperText = "If the bot account cannot send (not connected, or Twitch drops the message), send it as the broadcaster instead.",
                     SwitchColor = "Primary"
                 },
                 new()
                 {
                     PropertyName = nameof(StreamOnly),
-                    Label = "Stream Only",
+                    Label = "This Channel Only (Shared Chat)",
                     FieldType = UIFieldType.Switch,
+                    HelperText = "During a Shared Chat session, show bot messages only in this channel instead of every channel in the session.",
                     SwitchColor = "Primary"
                 },
                 new()

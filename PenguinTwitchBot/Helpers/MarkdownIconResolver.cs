@@ -1,6 +1,4 @@
 using System.Collections.Frozen;
-using System.Reflection;
-using MudBlazor;
 
 namespace PenguinTwitchBot.Helpers;
 
@@ -38,47 +36,33 @@ public static class MarkdownIconResolver
         dict["custom.brands.twitter"] = twitterSvg;
         dict["icons.custom.brands.twitter"] = twitterSvg;
 
-        // Discover all nested types in Icons.Custom (e.g. Brands, FileFormats, Uncategorized)
-        foreach (var nested in typeof(Icons.Custom).GetNestedTypes(BindingFlags.Public | BindingFlags.Static))
+        foreach (var subCategory in MaterialIconData.CustomCategories)
         {
-            var subCategory = nested.Name; // "Brands", "FileFormats", "Uncategorized"
-            foreach (var field in nested.GetFields(BindingFlags.Public | BindingFlags.Static))
+            foreach (var (name, val) in MaterialIconData.Custom(subCategory))
             {
-                if (field.FieldType == typeof(string))
+                var lowerName = name.ToLowerInvariant();
+                var snake = ToSnakeCase(name);
+
+                dict[$"icons.custom.{subCategory}.{name}"] = val;
+                dict[$"icons.custom.{subCategory}.{lowerName}"] = val;
+                dict[$"custom:{subCategory}:{name}"] = val;
+                dict[$"custom.{subCategory}.{name}"] = val;
+                dict[$"custom:{subCategory}:{lowerName}"] = val;
+                dict[$"custom.{subCategory}.{lowerName}"] = val;
+                dict[$"{subCategory}:{name}"] = val;
+                dict[$"{subCategory}.{name}"] = val;
+                dict[$"{subCategory}:{lowerName}"] = val;
+                dict[$"{subCategory}.{lowerName}"] = val;
+
+                dict.TryAdd(name, val);
+                dict.TryAdd(lowerName, val);
+
+                if (snake != lowerName)
                 {
-                    var val = field.GetValue(null) as string;
-                    if (!string.IsNullOrWhiteSpace(val))
-                    {
-                        var name = field.Name;
-                        var lowerName = name.ToLowerInvariant();
-                        var snake = ToSnakeCase(name);
-
-                        // E.g. Icons.Custom.Brands.Steam
-                        dict[$"icons.custom.{subCategory}.{name}"] = val;
-                        dict[$"icons.custom.{subCategory}.{lowerName}"] = val;
-                        // E.g. Custom:Brands:Steam, Custom.Brands.Steam
-                        dict[$"custom:{subCategory}:{name}"] = val;
-                        dict[$"custom.{subCategory}.{name}"] = val;
-                        dict[$"custom:{subCategory}:{lowerName}"] = val;
-                        dict[$"custom.{subCategory}.{lowerName}"] = val;
-                        // E.g. Brands:Steam, Brands.Steam
-                        dict[$"{subCategory}:{name}"] = val;
-                        dict[$"{subCategory}.{name}"] = val;
-                        dict[$"{subCategory}:{lowerName}"] = val;
-                        dict[$"{subCategory}.{lowerName}"] = val;
-
-                        // Direct field name: Steam, steam
-                        dict.TryAdd(name, val);
-                        dict.TryAdd(lowerName, val);
-
-                        if (snake != lowerName)
-                        {
-                            dict.TryAdd(snake, val);
-                            dict[$"{subCategory}:{snake}"] = val;
-                            dict[$"{subCategory}.{snake}"] = val;
-                            dict[$"custom:{subCategory}:{snake}"] = val;
-                        }
-                    }
+                    dict.TryAdd(snake, val);
+                    dict[$"{subCategory}:{snake}"] = val;
+                    dict[$"{subCategory}.{snake}"] = val;
+                    dict[$"custom:{subCategory}:{snake}"] = val;
                 }
             }
         }
@@ -175,26 +159,19 @@ public static class MarkdownIconResolver
 
     private static readonly Dictionary<MaterialIconStyle, Lazy<Dictionary<string, string>>> IconsByStyle = new()
     {
-        [MaterialIconStyle.Filled] = new(() => LoadIcons(typeof(Icons.Material.Filled))),
-        [MaterialIconStyle.Outlined] = new(() => LoadIcons(typeof(Icons.Material.Outlined))),
-        [MaterialIconStyle.Rounded] = new(() => LoadIcons(typeof(Icons.Material.Rounded))),
-        [MaterialIconStyle.Sharp] = new(() => LoadIcons(typeof(Icons.Material.Sharp))),
-        [MaterialIconStyle.TwoTone] = new(() => LoadIcons(typeof(Icons.Material.TwoTone))),
+        [MaterialIconStyle.Filled] = new(() => LoadIcons("Filled")),
+        [MaterialIconStyle.Outlined] = new(() => LoadIcons("Outlined")),
+        [MaterialIconStyle.Rounded] = new(() => LoadIcons("Rounded")),
+        [MaterialIconStyle.Sharp] = new(() => LoadIcons("Sharp")),
+        [MaterialIconStyle.TwoTone] = new(() => LoadIcons("TwoTone")),
     };
 
-    private static Dictionary<string, string> LoadIcons(Type type)
+    private static Dictionary<string, string> LoadIcons(string style)
     {
         var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static))
+        foreach (var (name, svg) in MaterialIconData.Material(style))
         {
-            if (field.FieldType == typeof(string))
-            {
-                var val = field.GetValue(null) as string;
-                if (!string.IsNullOrWhiteSpace(val))
-                {
-                    dict[field.Name] = val;
-                }
-            }
+            dict[name] = svg;
         }
         return dict;
     }
@@ -362,12 +339,12 @@ public static class MarkdownIconResolver
 
         return color.ToLowerInvariant() switch
         {
-            "primary" => "var(--mud-palette-primary)",
-            "secondary" => "var(--mud-palette-secondary)",
-            "success" => "var(--mud-palette-success)",
-            "warning" => "var(--mud-palette-warning)",
-            "error" => "var(--mud-palette-error)",
-            "info" => "var(--mud-palette-info)",
+            "primary" => "var(--ptb-primary)",
+            "secondary" => "var(--ptb-secondary)",
+            "success" => "var(--ptb-success)",
+            "warning" => "var(--ptb-warning)",
+            "error" => "var(--ptb-error)",
+            "info" => "var(--ptb-info)",
             _ => color
         };
     }
@@ -430,30 +407,21 @@ public static class MarkdownIconResolver
 
         // 2. Custom Brands (Icons.Custom.Brands + Twitch)
         AddIcon("twitch", "Twitch", "Brands", isMaterial: false);
-        foreach (var field in typeof(Icons.Custom.Brands).GetFields(BindingFlags.Public | BindingFlags.Static))
+        foreach (var iconName in MaterialIconData.Custom("Brands").Keys)
         {
-            if (field.FieldType == typeof(string))
-            {
-                AddIcon(field.Name, field.Name, "Brands", isMaterial: false);
-            }
+            AddIcon(iconName, iconName, "Brands", isMaterial: false);
         }
 
         // 3. Custom File Formats (Icons.Custom.FileFormats)
-        foreach (var field in typeof(Icons.Custom.FileFormats).GetFields(BindingFlags.Public | BindingFlags.Static))
+        foreach (var iconName in MaterialIconData.Custom("FileFormats").Keys)
         {
-            if (field.FieldType == typeof(string))
-            {
-                AddIcon(field.Name, field.Name, "File Formats", isMaterial: false);
-            }
+            AddIcon(iconName, iconName, "File Formats", isMaterial: false);
         }
 
         // 4. Custom Uncategorized (Icons.Custom.Uncategorized)
-        foreach (var field in typeof(Icons.Custom.Uncategorized).GetFields(BindingFlags.Public | BindingFlags.Static))
+        foreach (var iconName in MaterialIconData.Custom("Uncategorized").Keys)
         {
-            if (field.FieldType == typeof(string))
-            {
-                AddIcon(field.Name, field.Name, "Custom & Fun", isMaterial: false);
-            }
+            AddIcon(iconName, iconName, "Custom & Fun", isMaterial: false);
         }
 
         // 5. Curated Users, Communication, Status

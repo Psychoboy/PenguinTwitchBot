@@ -20,7 +20,40 @@ on:
         default: true
 
 jobs:
+  build-frontend:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: PenguinTwitchBot.Web
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: 'npm'
+        cache-dependency-path: PenguinTwitchBot.Web/package-lock.json
+    - name: Install frontend dependencies
+      run: npm ci
+    - name: Typecheck, lint, test, and build frontend
+      run: |
+        npm run typecheck
+        npm run lint
+        npm run test
+        npm run build
+        npm run budget
+    - name: Upload built frontend assets
+      uses: actions/upload-artifact@v4
+      with:
+        name: frontend-app
+        path: PenguinTwitchBot/wwwroot/app
+        if-no-files-found: error
+
   build:
+    needs: [build-frontend]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -40,6 +73,12 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@v4
+
+    - name: Download built frontend assets
+      uses: actions/download-artifact@v4
+      with:
+        name: frontend-app
+        path: PenguinTwitchBot/wwwroot/app
 
     - name: Setup .NET
       uses: actions/setup-dotnet@v4

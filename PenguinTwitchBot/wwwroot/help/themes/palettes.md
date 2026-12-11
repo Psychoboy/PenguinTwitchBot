@@ -1,6 +1,6 @@
 # Custom Theme Palettes
 
-Penguin Twitch Bot uses **MudBlazor** for its responsive user interface. The Theme Management system allows streamers to customize every aspect of the bot's visual presentation for both Light and Dark modes.
+The Theme Management system allows streamers to customize every aspect of the bot's visual presentation for both Light and Dark modes.
 
 ---
 

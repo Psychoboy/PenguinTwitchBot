@@ -153,6 +153,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         };
 
         private readonly Lock _lock = new();
+        // Without this, concurrent saves can publish an older document to the cache than the one persisted last.
+        private readonly SemaphoreSlim _saveLock = new(1, 1);
         private FishingOverlayDisplaySettings? _cached;
         private long _generation;
 
@@ -208,11 +210,19 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             var copy = settings.Clone();
             copy.Normalize();
             var json = JsonSerializer.Serialize(copy, JsonOptions);
-            await gameSettingsService.SaveSetting(GameName, SettingKey, json);
-            lock (_lock)
+            await _saveLock.WaitAsync();
+            try
             {
-                _generation++;
-                _cached = copy;
+                await gameSettingsService.SaveSetting(GameName, SettingKey, json);
+                lock (_lock)
+                {
+                    _generation++;
+                    _cached = copy;
+                }
+            }
+            finally
+            {
+                _saveLock.Release();
             }
 
             if (webSocketMessenger != null)

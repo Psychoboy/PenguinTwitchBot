@@ -49,26 +49,28 @@ namespace PenguinTwitchBot.Bot.Notifications
 
         public Task AddToQueue(string topic, string message) => Enqueue(topic, message);
 
+        public Task<bool> TryAddToQueue(string topic, string message) => Enqueue(topic, message);
+
         public Task AddToQueue(WsEvent evt)
             => Enqueue(WsTopics.Events, JsonSerializer.Serialize(evt, _serializerOptions));
 
-        private async Task Enqueue(string? topic, string message)
+        private async Task<bool> Enqueue(string? topic, string message)
         {
-            if (Paused) return;
+            if (Paused) return false;
+            await _semaphoreSlim.WaitAsync();
             try
             {
-                await _semaphoreSlim.WaitAsync();
                 if (websocketConnections.Count == 0)
                 {
                     _logger.LogDebug("No websockets connected. Not adding message to queue.");
-                    return;
+                    return false;
                 }
                 if (_queue.Reader.Count >= Volatile.Read(ref _maxQueueSize))
                 {
                     _logger.LogWarning("Queue is full. Not adding message to queue.");
-                    return;
+                    return false;
                 }
-                _queue.Writer.TryWrite(new QueuedMessage(topic, message));
+                return _queue.Writer.TryWrite(new QueuedMessage(topic, message));
             }
             finally { _semaphoreSlim.Release(); }
         }

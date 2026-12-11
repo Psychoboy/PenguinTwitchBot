@@ -7,7 +7,7 @@ using Timer = System.Timers.Timer;
 
 namespace PenguinTwitchBot.Bot.Commands.Misc
 {
-    public class RaidTracker : BaseCommandService, IHostedService
+    public class RaidTracker : BaseCommandService, IHostedService, IRaidTracker
     {
         private readonly ILogger<RaidTracker> _logger;
         private readonly ITwitchService _twitchService;
@@ -345,8 +345,9 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
                 if (!await _twitchService.RaidStreamer(user.Id))
                 {
                     // A failed start (e.g. 409 when a raid is already pending) must not announce.
+                    // The cooldown still applies so chat behavior is unchanged.
                     _logger.LogWarning("Raid to {DisplayName} did not start; skipping announcement.", user.DisplayName);
-                    return CommandResult.Ok();
+                    return CommandResult.Fail("Twitch did not start the raid. A raid may already be pending.", applyCooldown: true);
                 }
 
                 await _raidReward.AnnounceRaidInitiatedAsync(user.DisplayName);

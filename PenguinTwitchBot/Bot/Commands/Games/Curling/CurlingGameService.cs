@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -89,23 +90,20 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Curling
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Failed to queue {Description} message to topic {Topic}", description, topic);
+                logger.LogError(ex, "Failed to queue {Description} message to topic {Topic}", LogSanitizer.Clean(description), LogSanitizer.Clean(topic));
             }
         }
 
         public DropGameSessionDto? GetCurrentSession() => _sessionManager.GetCurrentSessionDto("curling");
 
-        public async Task<(int UsedEntries, int MaxEntries, bool CanEnter)> GetUserSessionEntryStatusAsync(string userId, string username)
+        public async Task<(int UsedEntries, int MaxEntries, bool CanEnter, string? BlockedReason)> GetUserSessionEntryStatusAsync(string userId, string username)
         {
             var settings = await settingsService.GetSettingsAsync();
             var cSettings = settings.Curling;
             var userKey = DropGameUserKey.Resolve(userId, username);
-            var (used, max, canEnter) = _sessionManager.GetUserEntryStatus(userKey, cSettings.MaxDropsPerUserPerSession);
-            if (canEnter && _sessionManager.IsWithinLastCallCutoff(cSettings.LastCallCutoffSeconds, out _))
-            {
-                canEnter = false;
-            }
-            return (used, max, canEnter);
+            return DropGameEntryBlock.Describe(
+                _sessionManager.GetUserEntryStatus(userKey, cSettings.MaxDropsPerUserPerSession),
+                _sessionManager.IsWithinLastCallCutoff(cSettings.LastCallCutoffSeconds, out _));
         }
 
         public int GetQueuedSessionCount() => _sessionManager.QueuedCount;
@@ -435,7 +433,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Curling
             // Check Last Call Cutoff if session is active
             if (_sessionManager.IsWithinLastCallCutoff(cSettings.LastCallCutoffSeconds, out var remainingSec))
             {
-                logger.LogInformation("Curling throw for {User} rejected due to Last Call cutoff ({Remaining:F1}s remaining)", eventArgs.DisplayName, remainingSec);
+                logger.LogInformation("Curling throw for {User} rejected due to Last Call cutoff ({Remaining:F1}s remaining)", LogSanitizer.Clean(eventArgs.DisplayName), remainingSec);
                 return string.Empty;
             }
 

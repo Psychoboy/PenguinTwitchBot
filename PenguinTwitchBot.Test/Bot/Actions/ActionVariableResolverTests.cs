@@ -60,7 +60,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions
                 isCatchSubAction: false);
 
             Assert.DoesNotContain(resultWithoutGetGlobal, v => v.Name.Equals("StreamGoal", System.StringComparison.OrdinalIgnoreCase));
-            Assert.Contains(resultWithoutGetGlobal, v => v.Name.Equals("$math", System.StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(resultWithoutGetGlobal, v => v.Name.Equals("$math()$", System.StringComparison.OrdinalIgnoreCase));
             Assert.Contains(resultWithoutGetGlobal, v => v.Name.Equals("bot", System.StringComparison.OrdinalIgnoreCase) && v.Category == "System");
             Assert.Contains(resultWithoutGetGlobal, v => v.Name.Equals("streamer", System.StringComparison.OrdinalIgnoreCase) && v.Category == "System");
             Assert.Contains(resultWithoutGetGlobal, v => v.Name.Equals("user", System.StringComparison.OrdinalIgnoreCase) && v.Category == "System");

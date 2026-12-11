@@ -1,6 +1,7 @@
-using PenguinTwitchBot.Application.ChatMessage.Notification;
 using PenguinTwitchBot.Bot.Actions.SubActions.Handlers;
+using PenguinTwitchBot.Bot.TwitchServices;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
+using PenguinTwitchBot.TwitchApi.Models.Chat;
 using NSubstitute;
 using System.Collections.Concurrent;
 
@@ -8,71 +9,65 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
 {
     public class SendMessageHandlerTests
     {
+        private readonly ITwitchChatBot _chatBot = Substitute.For<ITwitchChatBot>();
+        private readonly ITwitchService _twitchService = Substitute.For<ITwitchService>();
+
+        private SendMessageHandler CreateHandler() => new(_chatBot, _twitchService);
+
         [Fact]
-        public async Task ValidSendMessageType_PublishesSendBotMessage()
+        public async Task UseBot_SendsAsBotWithSourceOnlyFlag()
         {
-            // Arrange
-            var dispatcher = Substitute.For<PenguinTwitchBot.Application.Notifications.IPenguinDispatcher>();
-            var twitchService = Substitute.For<PenguinTwitchBot.Bot.TwitchServices.ITwitchService>();
-            var handler = new SendMessageHandler(dispatcher, twitchService);
+            _chatBot.SendMessage(Arg.Any<string>(), Arg.Any<bool>()).Returns(new SendChatMessageResult("1", true, null));
+            var type = new SendMessageType { Text = "Hello %user%!", UseBot = true, StreamOnly = false };
 
-            var sendMessageType = new SendMessageType
-            {
-                Text = "Hello %user%!",
-                UseBot = true,
-                StreamOnly = false
-            };
+            await CreateHandler().ExecuteAsync(type, new ConcurrentDictionary<string, string> { ["user"] = "TestUser" });
 
-            var variables = new ConcurrentDictionary<string, string> { ["user"] = "TestUser" };
-
-            // Act
-            await handler.ExecuteAsync(sendMessageType, variables);
-
-            // Assert
-            await dispatcher.Received(1).Publish(Arg.Is<SendBotMessage>(m =>
-                m.Message == "Hello TestUser!" &&
-                m.SourceOnly == false));
+            await _chatBot.Received(1).SendMessage("Hello TestUser!", false);
+            await _twitchService.DidNotReceive().SendMesssageAsStreamer(Arg.Any<string>());
         }
 
         [Fact]
-        public async Task UseBotFalse_DoesNotPublish()
+        public async Task UseBotFalse_SendsAsBroadcaster()
         {
-            // Arrange
-            var dispatcher = Substitute.For<PenguinTwitchBot.Application.Notifications.IPenguinDispatcher>();
-            var twitchService = Substitute.For<PenguinTwitchBot.Bot.TwitchServices.ITwitchService>();
-            var handler = new SendMessageHandler(dispatcher, twitchService);
+            var type = new SendMessageType { Text = "Test", UseBot = false };
 
-            var sendMessageType = new SendMessageType
-            {
-                Text = "Test",
-                UseBot = false
-            };
+            await CreateHandler().ExecuteAsync(type, new ConcurrentDictionary<string, string>());
 
-            var variables = new ConcurrentDictionary<string, string>();
+            await _chatBot.DidNotReceive().SendMessage(Arg.Any<string>(), Arg.Any<bool>());
+            await _twitchService.Received(1).SendMesssageAsStreamer("Test");
+        }
 
-            // Act
-            await handler.ExecuteAsync(sendMessageType, variables);
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task BotSendFails_FallsBackToBroadcasterOnlyWhenEnabled(bool fallBack)
+        {
+            _chatBot.SendMessage(Arg.Any<string>(), Arg.Any<bool>()).Returns(new SendChatMessageResult("1", false, new SendChatMessageDropReason("msg_rejected", "Rejected")));
+            var type = new SendMessageType { Text = "Hi", UseBot = true, FallBack = fallBack };
 
-            // Assert
-            await dispatcher.DidNotReceive().Publish(Arg.Any<SendBotMessage>());
+            await CreateHandler().ExecuteAsync(type, new ConcurrentDictionary<string, string>());
+
+            await _twitchService.Received(fallBack ? 1 : 0).SendMesssageAsStreamer("Hi");
         }
 
         [Fact]
-        public async Task WrongType_ThrowsException()
+        public async Task BotUnavailable_FallsBackToBroadcaster()
         {
-            // Arrange
-            var dispatcher = Substitute.For<PenguinTwitchBot.Application.Notifications.IPenguinDispatcher>();
-            var twitchService = Substitute.For<PenguinTwitchBot.Bot.TwitchServices.ITwitchService>();
-            var handler = new SendMessageHandler(dispatcher, twitchService);
+            _chatBot.SendMessage(Arg.Any<string>(), Arg.Any<bool>()).Returns((SendChatMessageResult?)null);
+            var type = new SendMessageType { Text = "Hi", UseBot = true, FallBack = true };
 
-            var wrongType = new CurrentTimeType();
-            var variables = new ConcurrentDictionary<string, string>();
+            await CreateHandler().ExecuteAsync(type, new ConcurrentDictionary<string, string>());
 
-            // Act & Assert
-            var exception = await handler.ExecuteAsync(wrongType, variables);
-            Assert.True(exception.IsFailure);
+            await _twitchService.Received(1).SendMesssageAsStreamer("Hi");
+        }
 
-            Assert.Contains("is not of SendMessageType class", exception.Message);
+        [Fact]
+        public async Task WrongType_ReturnsFailure()
+        {
+            var result = await CreateHandler().ExecuteAsync(new CurrentTimeType(), new ConcurrentDictionary<string, string>());
+
+            Assert.True(result.IsFailure);
+            Assert.Contains("is not of SendMessageType class", result.Message);
         }
     }
 }

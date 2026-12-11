@@ -32,7 +32,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                 new SubActionUIField
                 {
                     PropertyName = nameof(EnablePoint),
-                    Label = "Enable Point?",
+                    Label = "Enable Reward",
                     FieldType = UIFieldType.Switch,
                     Required = true,
                     HelperText = "Whether to enable or disable the channel point reward"

@@ -16,7 +16,6 @@ namespace PenguinTwitchBot.Bot.Overlay.Credits
         Task<CreditProfile> CreateProfileAsync(string name, Guid? themeId = null, CreditsProfileConfig? config = null, bool isDefault = false, CancellationToken cancellationToken = default);
         Task<CreditProfile> SaveProfileAsync(Guid id, string name, Guid? themeId, CreditsProfileConfig config, bool isDefault, CancellationToken cancellationToken = default);
         Task<CreditProfile> CloneProfileAsync(Guid sourceId, string newName, CancellationToken cancellationToken = default);
-        Task SetDefaultProfileAsync(Guid id, CancellationToken cancellationToken = default);
         Task<bool> DeleteProfileAsync(Guid id, CancellationToken cancellationToken = default);
 
         Task<List<CreditTheme>> GetThemesAsync(CancellationToken cancellationToken = default);
@@ -51,7 +50,6 @@ namespace PenguinTwitchBot.Bot.Overlay.Credits
         Task ResumeAsync(string? profileName = null);
         Task TogglePauseAsync(string? profileName = null);
         Task RestartAsync(string? profileName = null);
-        Task SetSpeedAsync(string? profileName, double multiplier);
         Task NotifyReloadAsync(string? profileName = null);
 
         Task<List<CreditStreamSession>> GetSessionsAsync(int limit = 50, CancellationToken cancellationToken = default);

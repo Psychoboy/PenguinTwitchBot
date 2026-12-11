@@ -50,10 +50,10 @@ namespace PenguinTwitchBot.Bot.TwitchServices
         event EventHandler<TwitchServiceStatus>? ServiceStatusChanged;
         Task<IEnumerable<Chatter>> GetCurrentChatters();
         Task<IEnumerable<ChannelPointReward>> GetChannelPointRewards();
-        Task UpdateChannelPointReward(string rewardId, UpdateCustomRewardRequest request);
+        Task<bool> UpdateChannelPointReward(string rewardId, UpdateCustomRewardRequest request);
         Task<IEnumerable<ChannelPointReward>> GetChannelPointRewards(bool onlyManageable);
         Task CreateChannelPointReward(CreateChannelPointRewardRequest request);
-        Task DeleteChannelPointReward(string rewardId);
+        Task<bool> DeleteChannelPointReward(string rewardId);
         Task<bool> WillBePermittedByAutomod(string message);
         Task<ChannelPointReward?> GetCustomReward(string id);
         void SetAccessToken(string accessToken);
@@ -66,7 +66,8 @@ namespace PenguinTwitchBot.Bot.TwitchServices
         Task<List<User?>?> GetUsers(List<string> userNames);
         Task<Dictionary<string, User>> GetUsersByIdsAsync(IEnumerable<string> userIds);
         Task<Dictionary<string, User>> GetUsersByLoginsAsync(IEnumerable<string> logins);
-        Task<List<ChannelEditor>> GetEditors();
+        Task<List<ChannelEditor>?> GetEditors();
+        Task<List<PenguinTwitchBot.TwitchApi.Models.Moderation.Moderator>?> GetModerators();
         Task DeleteMessage(string messageId);
         Task SendMesssageAsStreamer(string message);
         Task<string> GetUserBio(string userId);

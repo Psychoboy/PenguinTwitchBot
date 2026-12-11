@@ -17,13 +17,16 @@ namespace PenguinTwitchBot.Bot.Queues
         private readonly Timer _updateTimer;
         private readonly ConcurrentDictionary<Guid, byte> _pendingLogUpdates = new();
         private readonly Lock _updateLock = new();
+        private readonly Analytics.IUsageTracker? _usageTracker;
         private bool _updatePending;
 
         public ActionExecutionLogger(
             ILogger<ActionExecutionLogger> logger, 
             IHubContext<MainHub> hubContext,
-            int maxLogEntries = 1000)
+            int maxLogEntries = 1000,
+            Analytics.IUsageTracker? usageTracker = null)
         {
+            _usageTracker = usageTracker;
             _logger = logger;
             _hubContext = hubContext;
             _maxLogEntries = maxLogEntries;
@@ -52,8 +55,7 @@ namespace PenguinTwitchBot.Bot.Queues
             _logger.LogTrace("Logged action {ActionName} enqueued to {QueueName} with ID {LogId}", 
                 actionName, queueName, log.Id);
 
-            // Notify clients about new action log (send snapshot to prevent concurrent modification during serialization)
-            _ = _hubContext.Clients.All.SendAsync("ActionLogUpdated", CreateLogSnapshot(log));
+            NotifyLogUpdated();
 
             return log.Id;
         }
@@ -64,11 +66,11 @@ namespace PenguinTwitchBot.Bot.Queues
             {
                 log.State = ActionExecutionState.Running;
                 log.StartedAt = DateTime.UtcNow;
+                if (log.ActionId != null) _usageTracker?.Record(Analytics.UsageCategories.Action, log.ActionName);
 
                 _logger.LogTrace("Updated action {ActionName} to Running state", log.ActionName);
 
-                // Notify clients about action update (send snapshot to prevent concurrent modification during serialization)
-                _ = _hubContext.Clients.All.SendAsync("ActionLogUpdated", CreateLogSnapshot(log));
+                NotifyLogUpdated();
             }
         }
 
@@ -83,8 +85,7 @@ namespace PenguinTwitchBot.Bot.Queues
                 _logger.LogTrace("Updated action {ActionName} to Completed state in {Duration}ms", 
                     log.ActionName, log.ExecutionDuration?.TotalMilliseconds ?? 0);
 
-                // Notify clients about action completion (send snapshot to prevent concurrent modification during serialization)
-                _ = _hubContext.Clients.All.SendAsync("ActionLogUpdated", CreateLogSnapshot(log));
+                NotifyLogUpdated();
             }
         }
 
@@ -94,13 +95,13 @@ namespace PenguinTwitchBot.Bot.Queues
             {
                 log.State = ActionExecutionState.Failed;
                 log.CompletedAt = DateTime.UtcNow;
+                if (log.ActionId != null) _usageTracker?.Record(Analytics.UsageCategories.ActionFailure, log.ActionName);
                 log.ErrorMessage = errorMessage;
 
                 _logger.LogTrace("Updated action {ActionName} to Failed state: {ErrorMessage}", 
                     log.ActionName, errorMessage);
 
-                // Notify clients about action failure (send snapshot to prevent concurrent modification during serialization)
-                _ = _hubContext.Clients.All.SendAsync("ActionLogUpdated", CreateLogSnapshot(log));
+                NotifyLogUpdated();
             }
         }
 
@@ -110,14 +111,14 @@ namespace PenguinTwitchBot.Bot.Queues
             {
                 log.State = ActionExecutionState.Failed;
                 log.CompletedAt = DateTime.UtcNow;
+                if (log.ActionId != null) _usageTracker?.Record(Analytics.UsageCategories.ActionFailure, log.ActionName);
                 log.ErrorMessage = errorMessage;
                 log.VariablesAfter = new Dictionary<string, string>(variablesAfter);
 
                 _logger.LogTrace("Updated action {ActionName} to Failed state: {ErrorMessage}",
                     log.ActionName, errorMessage);
 
-                // Notify clients about action failure (send snapshot to prevent concurrent modification during serialization)
-                _ = _hubContext.Clients.All.SendAsync("ActionLogUpdated", CreateLogSnapshot(log));
+                NotifyLogUpdated();
             }
         }
 
@@ -131,8 +132,7 @@ namespace PenguinTwitchBot.Bot.Queues
 
                 _logger.LogTrace("Updated action {ActionName} to Cancelled state: {Reason}", log.ActionName, reason);
 
-                // Notify clients about action cancellation (send snapshot to prevent concurrent modification during serialization)
-                _ = _hubContext.Clients.All.SendAsync("ActionLogUpdated", CreateLogSnapshot(log));
+                NotifyLogUpdated();
             }
         }
 
@@ -146,62 +146,9 @@ namespace PenguinTwitchBot.Bot.Queues
             return _logIndex.TryGetValue(logId, out var log) ? log : null;
         }
 
-        /// <summary>
-        /// Creates a thread-safe deep snapshot of the entire ActionExecutionLog for SignalR transmission.
-        /// This prevents "Collection was modified" exceptions during SignalR serialization when
-        /// concurrent threads are modifying SubActionLogs, Messages, or ChildActionLogIds.
-        /// </summary>
-        private ActionExecutionLog CreateLogSnapshot(ActionExecutionLog log)
+        private void NotifyLogUpdated()
         {
-            var snapshot = new ActionExecutionLog
-            {
-                Id = log.Id,
-                ActionId = log.ActionId,
-                ActionName = log.ActionName,
-                State = log.State,
-                VariablesBefore = log.VariablesBefore,
-                VariablesAfter = log.VariablesAfter,
-                QueueName = log.QueueName,
-                EnqueuedAt = log.EnqueuedAt,
-                StartedAt = log.StartedAt,
-                CompletedAt = log.CompletedAt,
-                ErrorMessage = log.ErrorMessage,
-                ParentActionLogId = log.ParentActionLogId
-            };
-
-            // Deep copy SubActionLogs with locks
-            lock (log.SubActionLogs)
-            {
-                foreach (var subActionLog in log.SubActionLogs)
-                {
-                    List<string> messagesCopy;
-                    lock (subActionLog.Messages)
-                    {
-                        messagesCopy = [.. subActionLog.Messages];
-                    }
-
-                    snapshot.SubActionLogs.Add(new SubActionExecutionLog
-                    {
-                        SubActionType = subActionLog.SubActionType,
-                        Description = subActionLog.Description,
-                        StartedAt = subActionLog.StartedAt,
-                        CompletedAt = subActionLog.CompletedAt,
-                        IsSuccess = subActionLog.IsSuccess,
-                        ErrorMessage = subActionLog.ErrorMessage,
-                        Messages = messagesCopy,
-                        Depth = subActionLog.Depth,
-                        ChildActionLogId = subActionLog.ChildActionLogId
-                    });
-                }
-            }
-
-            // Deep copy ChildActionLogIds with lock
-            lock (log.ChildActionLogIds)
-            {
-                snapshot.ChildActionLogIds = [.. log.ChildActionLogIds];
-            }
-
-            return snapshot;
+            _ = _hubContext.Clients.Group(MainHub.StaffGroupName).SendAsync("ActionLogUpdated");
         }
 
         /// <summary>
@@ -244,58 +191,12 @@ namespace PenguinTwitchBot.Bot.Queues
             return [];
         }
 
-        /// <summary>
-        /// Creates a thread-safe snapshot of messages for a specific SubAction.
-        /// This prevents concurrent modification exceptions when the UI renders messages
-        /// while background threads are adding new ones.
-        /// </summary>
-        public List<string> GetSubActionMessagesSnapshot(Guid actionLogId, int subActionIndex)
-        {
-            if (_logIndex.TryGetValue(actionLogId, out var log))
-            {
-                SubActionExecutionLog? subActionLog = null;
-                lock (log.SubActionLogs)
-                {
-                    if (subActionIndex >= 0 && subActionIndex < log.SubActionLogs.Count)
-                    {
-                        subActionLog = log.SubActionLogs[subActionIndex];
-                    }
-                }
-
-                if (subActionLog != null)
-                {
-                    lock (subActionLog.Messages)
-                    {
-                        return [.. subActionLog.Messages];
-                    }
-                }
-            }
-            return [];
-        }
-
-        public IReadOnlyList<ActionExecutionLog> GetLogsByQueue(string queueName, int count = 100)
-        {
-            return _logs
-                .Where(log => log.QueueName.Equals(queueName, StringComparison.OrdinalIgnoreCase))
-                .Reverse()
-                .Take(count)
-                .ToList();
-        }
-
         public IReadOnlyList<ActionExecutionLog> GetLogsByState(ActionExecutionState state, int count = 100)
         {
             return _logs
                 .Where(log => log.State == state)
                 .Reverse()
                 .Take(count)
-                .ToList();
-        }
-
-        public IReadOnlyList<ActionExecutionLog> GetLogs(DateTime since)
-        {
-            return _logs
-                .Where(log => log.EnqueuedAt >= since)
-                .Reverse()
                 .ToList();
         }
 
@@ -320,6 +221,7 @@ namespace PenguinTwitchBot.Bot.Queues
         {
             if (_logIndex.TryGetValue(actionLogId, out var log))
             {
+                if (log.ActionId != null) _usageTracker?.Record(Analytics.UsageCategories.SubAction, subActionType);
                 var subActionLog = new SubActionExecutionLog
                 {
                     SubActionType = subActionType,
@@ -543,16 +445,10 @@ namespace PenguinTwitchBot.Bot.Queues
             var pendingLogIds = _pendingLogUpdates.Keys.ToArray();
             _pendingLogUpdates.Clear();
 
-            // Send updates for all pending logs
-            foreach (var logId in pendingLogIds)
+            if (pendingLogIds.Length > 0)
             {
-                if (_logIndex.TryGetValue(logId, out var log))
-                {
-                    // Fire and forget - we don't need to await this
-                    _ = _hubContext.Clients.All.SendAsync("ActionLogUpdated", CreateLogSnapshot(log));
-                }
+                NotifyLogUpdated();
             }
-
         }
 
         /// <summary>

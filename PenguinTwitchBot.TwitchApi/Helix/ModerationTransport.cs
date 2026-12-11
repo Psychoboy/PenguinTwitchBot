@@ -46,10 +46,10 @@ public sealed class ModerationTransport : IModerationTransport
         return new GetBannedUsersResponse(users, payload?.Pagination?.Cursor);
     }
 
-    public async Task<GetModeratorsResponse> GetModeratorsAsync(string clientId, string? accessToken, string broadcasterId, List<string> userIds)
+    public async Task<GetModeratorsResponse> GetModeratorsAsync(string clientId, string? accessToken, string broadcasterId, List<string> userIds, string? after = null)
     {
         using var http = HelixHttp.CreateClient(_httpClientFactory, clientId, accessToken);
-        var url = BuildModeratorsUrl(broadcasterId, userIds);
+        var url = BuildModeratorsUrl(broadcasterId, userIds, after);
         using var response = await http.GetAsync(url);
         response.EnsureSuccessStatusCode();
 
@@ -152,7 +152,7 @@ public sealed class ModerationTransport : IModerationTransport
         });
     }
 
-    private static string BuildModeratorsUrl(string broadcasterId, List<string> userIds)
+    private static string BuildModeratorsUrl(string broadcasterId, List<string> userIds, string? after)
     {
         var parameters = new List<(string Key, string? Value)>
         {
@@ -160,6 +160,11 @@ public sealed class ModerationTransport : IModerationTransport
         };
 
         parameters.AddRange(HelixQuery.Repeat("user_id", userIds));
+        if (userIds.Count == 0)
+        {
+            parameters.Add(("first", "100"));
+            parameters.Add(("after", after));
+        }
 
         return HelixQuery.Build("moderation/moderators", parameters);
     }

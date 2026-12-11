@@ -16,12 +16,6 @@ public class CounterActionCreationOptions
     public string Group { get; set; } = "Counters";
 }
 
-public class CreateCounterDialogResult
-{
-    public Counter Counter { get; set; } = new();
-    public CounterActionCreationOptions? ActionOptions { get; set; }
-}
-
 public class CounterResult
 {
     public bool Success { get; set; }

@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Bot.TwitchServices.TwitchModels;
 using PenguinTwitchBot.TwitchApi.Auth;
 using PenguinTwitchBot.TwitchApi.Helix;
@@ -104,17 +105,17 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Failed to send message. {message}", message);
+                logger.LogError(ex, "Failed to send message. {message}", LogSanitizer.Clean(message));
                 return null;
             }
         }
 
-        public async Task ReplyToMessage(string name, string messageId, string message, bool sourceOnly = true)
+        public async Task<bool> ReplyToMessage(string name, string messageId, string message, bool sourceOnly = true)
         {
             if (message.Length == 0)
             {
                 logger.LogWarning("Message is empty, not sending");
-                return;
+                return false;
             }
             
             try
@@ -142,24 +143,26 @@ namespace PenguinTwitchBot.Bot.TwitchServices
                     if (first == null)
                     {
                         logger.LogWarning("Reply failed to send: no response payload");
-                        return;
+                        return false;
                     }
 
                     messageIdTracker.AddMessageId(first.MessageId);
                     if (first.IsSent == false)
                     {
                         logger.LogWarning("Message failed to send: {reason}", first.DropReason?.Message);
-                        return;
+                        return false;
                     }
                     else
                     {
                         logger.LogInformation("BOTREPLYCHATMSG: {name} - {message}", name, chunk.Replace(Environment.NewLine, ""));
                     }
                 }
+                return true;
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Failed to send message. {message}", message);
+                return false;
             }
         }
 

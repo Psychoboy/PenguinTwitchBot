@@ -60,7 +60,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                     PropertyName = nameof(Text),
                     Label = "Alert Text",
                     FieldType = UIFieldType.Text,
-                    Required = true
+                    Required = false
                 },
                 new()
                 {
@@ -154,8 +154,11 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
 
         public string? Validate(Dictionary<string, object?> values)
         {
-            if (!values.TryGetValue(nameof(Text), out var text) || string.IsNullOrWhiteSpace(text as string))
-                return "Alert text is required";
+            var text = values.TryGetValue(nameof(Text), out var textObj) ? textObj as string : null;
+            var file = values.TryGetValue(nameof(File), out var fileObj) ? fileObj as string : null;
+            var audioFile = values.TryGetValue(nameof(AudioFile), out var audioObj) ? audioObj as string : null;
+            if (string.IsNullOrWhiteSpace(text) && string.IsNullOrWhiteSpace(file) && string.IsNullOrWhiteSpace(audioFile))
+                return "Alert requires text, a media file, or an audio file";
 
             var duration = values.TryGetValue(nameof(Duration), out var durationObj) ? (durationObj as int? ?? 3) : 3;
             if (duration < 1 || duration > 60)

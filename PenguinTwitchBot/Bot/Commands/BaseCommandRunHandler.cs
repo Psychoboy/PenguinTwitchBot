@@ -29,7 +29,8 @@ namespace PenguinTwitchBot.Bot.Commands
         IStarshipExpeditionService starshipExpeditionService,
         IStarshipExpeditionSettingsStore starshipSettingsStore,
         ILogger<BaseCommandRunHandler> logger,
-        IRacingGameService? racingGameService = null) : Application.Notifications.INotificationHandler<RunCommandNotification>
+        IRacingGameService? racingGameService = null,
+        Analytics.IUsageTracker? usageTracker = null) : Application.Notifications.INotificationHandler<RunCommandNotification>
     {
         public async Task Handle(RunCommandNotification notification, CancellationToken cancellationToken)
         {
@@ -54,6 +55,13 @@ namespace PenguinTwitchBot.Bot.Commands
                     dc.ModuleName is "ParachuteDrop" or "PlinkoDrop" or "BalloonAscent" or "Curling" or "Golf" or "Racing" or "Fishing")
                 {
                     eventArgs.SkipLock = true;
+                }
+
+                if (commandService.CommandProperties is DefaultCommand gameCommand &&
+                    Analytics.UsageGameNames.Resolve(gameCommand.ModuleName) is { } gameName &&
+                    !Analytics.UsageGameNames.IsControlArgument(eventArgs.Args.FirstOrDefault()))
+                {
+                    usageTracker?.Record(Analytics.UsageCategories.Minigame, gameName, eventArgs.Name);
                 }
 
                 var action = new ActionType

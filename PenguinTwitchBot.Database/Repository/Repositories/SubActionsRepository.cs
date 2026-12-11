@@ -10,11 +10,6 @@ namespace PenguinTwitchBot.Database.Repository.Repositories
         public SubActionsRepository(ApplicationDbContext context) : base(context)
         {
         }
-
-        public Task<Guid> GetNextIdAsync()
-        {
-            return Task.FromResult(Guid.CreateVersion7());
-        }
     }
 
     // Custom JsonTypeInfoResolver for SubActionType polymorphism

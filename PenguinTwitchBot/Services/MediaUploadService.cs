@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -477,7 +478,7 @@ namespace PenguinTwitchBot.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to upload alert companion audio for media {AlertMediaFileName}", alertMediaFileName);
+                _logger.LogError(ex, "Failed to upload alert companion audio for media {AlertMediaFileName}", LogSanitizer.Clean(alertMediaFileName));
                 return MediaUploadResult.Fail($"Upload failed: {ex.Message}");
             }
         }
@@ -628,7 +629,7 @@ namespace PenguinTwitchBot.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to delete media file {FileName}", fileName);
+                _logger.LogError(ex, "Failed to delete media file {FileName}", LogSanitizer.Clean(fileName));
                 return false;
             }
         }

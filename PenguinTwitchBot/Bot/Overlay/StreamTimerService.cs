@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using Microsoft.AspNetCore.SignalR;
 using PenguinTwitchBot.Bot.Hubs;
 using PenguinTwitchBot.Database.Bot.Models;
@@ -303,7 +304,7 @@ namespace PenguinTwitchBot.Bot.Overlay
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Failed broadcasting stream timer state for {Timer}", state.Name);
+                logger.LogError(ex, "Failed broadcasting stream timer state for {Timer}", LogSanitizer.Clean(state.Name));
             }
         }
 

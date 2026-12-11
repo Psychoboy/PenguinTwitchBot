@@ -424,6 +424,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games
             dbContext.GameSettings.Update(setting);
             await dbContext.SaveChangesAsync();
             var pointTypeCacheKey = BuildPointTypeCacheKey(gameName);
+            cache.Remove(pointTypeCacheKey);
             cache.Set(pointTypeCacheKey, await GetPointTypeForGame(gameName));
         }
     }

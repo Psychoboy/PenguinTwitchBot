@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.Extensions.Caching.Memory;
@@ -481,7 +482,7 @@ public class EmoteService(
         }
         catch (Exception ex)
         {
-            logger.LogDebug(ex, "Failed to refresh emote cache while resolving '{EmoteName}'", cleanName);
+            logger.LogDebug(ex, "Failed to refresh emote cache while resolving '{EmoteName}'", LogSanitizer.Clean(cleanName));
         }
 
         return null;

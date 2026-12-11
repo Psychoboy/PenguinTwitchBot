@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using Markdig;
@@ -13,6 +14,14 @@ public static partial class GitHubMarkdownRenderer
         .UseEmojiAndSmiley()
         .Build();
     private static readonly MarkdownPipeline SafePipeline = new MarkdownPipelineBuilder()
+        .UseAlertBlocks()
+        .UseAutoIdentifiers()
+        .UseAbbreviations()
+        .UseDefinitionLists()
+        .UseFootnotes()
+        .UseFigures()
+        .UseGridTables()
+        .UseListExtras()
         .UseAutoLinks()
         .UsePipeTables()
         .UseTaskLists()
@@ -70,7 +79,7 @@ public static partial class GitHubMarkdownRenderer
             var renderer = new Markdig.Renderers.HtmlRenderer(writer);
             SafePipeline.Setup(renderer);
             renderer.Render(document);
-            html = writer.ToString();
+            html = RestoreSafeImageTags(writer.ToString());
         }
         else
         {
@@ -88,6 +97,49 @@ public static partial class GitHubMarkdownRenderer
 
         return html;
     }
+
+    /// <summary>
+    /// Safe mode escapes raw HTML, which also escapes the img tags GitHub inserts for pasted screenshots.
+    /// Rebuilds those tags outside code and outside other tags' attributes, keeping only src, alt, width, and height for safe sources.
+    /// </summary>
+    private static string RestoreSafeImageTags(string html)
+    {
+        return EscapedImageOrCodeRegex().Replace(html, match =>
+        {
+            if (!match.Groups["img"].Success) return match.Value;
+
+            var attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Match attr in HtmlAttributeRegex().Matches(WebUtility.HtmlDecode(match.Groups["attrs"].Value)))
+            {
+                var value = attr.Groups["dq"].Success ? attr.Groups["dq"].Value
+                    : attr.Groups["sq"].Success ? attr.Groups["sq"].Value
+                    : attr.Groups["bare"].Value;
+                attributes.TryAdd(attr.Groups["name"].Value, value);
+            }
+
+            if (!attributes.TryGetValue("src", out var src) || src.Any(char.IsWhiteSpace) || !IsSafeLink(src)) return match.Value;
+
+            var sb = new StringBuilder("<img src=\"").Append(WebUtility.HtmlEncode(src)).Append('"');
+            sb.Append(" alt=\"").Append(WebUtility.HtmlEncode(attributes.GetValueOrDefault("alt", string.Empty))).Append('"');
+            foreach (var dimension in new[] { "width", "height" })
+            {
+                if (attributes.TryGetValue(dimension, out var size) && ImageDimensionRegex().IsMatch(size))
+                {
+                    sb.Append(' ').Append(dimension).Append("=\"").Append(size).Append('"');
+                }
+            }
+            return sb.Append(" />").ToString();
+        });
+    }
+
+    [GeneratedRegex(@"(?<code><(?<tag>pre|code)\b[^>]*>[\s\S]*?</\k<tag>>)|(?<tag2><[^>]*>)|(?<img>&lt;img\b(?<attrs>(?:(?!&gt;).)*?)/?&gt;)", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex EscapedImageOrCodeRegex();
+
+    [GeneratedRegex(@"(?<name>[a-zA-Z-]+)\s*=\s*(?:""(?<dq>[^""]*)""|'(?<sq>[^']*)'|(?<bare>[^\s""'>]+))")]
+    private static partial Regex HtmlAttributeRegex();
+
+    [GeneratedRegex(@"^\d{1,4}(px|%)?$")]
+    private static partial Regex ImageDimensionRegex();
 
     /// <summary>Allows relative paths and HTTP(S) URLs without protocol-relative or control-character escapes.</summary>
     private static bool IsSafeLink(string? url)

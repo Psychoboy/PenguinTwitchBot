@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using PenguinTwitchBot.Database.Bot.Models;
 using PenguinTwitchBot.Database.Repository;
+using PenguinTwitchBot.Helpers;
 
 namespace PenguinTwitchBot.Services;
 
@@ -22,7 +23,16 @@ public sealed class Announcement
         (!EndDate.HasValue || localNow.Date <= EndDate.Value.Date);
 }
 
-public sealed class AnnouncementService(IServiceScopeFactory scopeFactory)
+public sealed class AnnouncementConflictException(string message) : InvalidOperationException(message);
+
+public interface IAnnouncementAdminService
+{
+    Task<List<Announcement>> GetAnnouncementsAsync();
+    Task SaveAsync(ClaimsPrincipal user, Announcement announcement, Guid? expectedRevision = null);
+    Task<bool> DeleteAsync(ClaimsPrincipal user, Guid id);
+}
+
+public sealed class AnnouncementService(IServiceScopeFactory scopeFactory) : IAnnouncementAdminService
 {
     private const string AnnouncementsKey = "announcements.v1";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -30,9 +40,7 @@ public sealed class AnnouncementService(IServiceScopeFactory scopeFactory)
     public event Action? Changed;
 
     /// <summary>Returns the authenticated account identifier used for dismissal storage.</summary>
-    private static string? UserId(ClaimsPrincipal user) => user.Identity?.IsAuthenticated == true
-        ? user.FindFirst("UserId")?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value
-        : null;
+    private static string? UserId(ClaimsPrincipal user) => user.GetTwitchUserId();
 
     /// <summary>Loads all announcements, including scheduled and expired entries.</summary>
     public async Task<List<Announcement>> GetAnnouncementsAsync()
@@ -75,7 +83,7 @@ public sealed class AnnouncementService(IServiceScopeFactory scopeFactory)
     }
 
     /// <summary>Creates or updates an announcement as the streamer, assigning a new revision.</summary>
-    public async Task SaveAsync(ClaimsPrincipal user, Announcement announcement)
+    public async Task SaveAsync(ClaimsPrincipal user, Announcement announcement, Guid? expectedRevision = null)
     {
         RequireStreamer(user);
         ArgumentNullException.ThrowIfNull(announcement);
@@ -86,8 +94,14 @@ public sealed class AnnouncementService(IServiceScopeFactory scopeFactory)
         try
         {
             var announcements = await GetAnnouncementsAsync();
-            announcement.Revision = Guid.CreateVersion7();
             var index = announcements.FindIndex(item => item.Id == announcement.Id);
+            if (expectedRevision is { } expected)
+            {
+                if (index < 0) throw new KeyNotFoundException("That announcement no longer exists.");
+                if (announcements[index].Revision != expected)
+                    throw new AnnouncementConflictException("This announcement was changed by someone else. Reload and try again.");
+            }
+            announcement.Revision = Guid.CreateVersion7();
             if (index < 0) announcements.Add(announcement);
             else announcements[index] = announcement;
             await WriteAsync(AnnouncementsKey, announcements);
@@ -97,18 +111,19 @@ public sealed class AnnouncementService(IServiceScopeFactory scopeFactory)
     }
 
     /// <summary>Deletes an announcement when requested by the streamer.</summary>
-    public async Task DeleteAsync(ClaimsPrincipal user, Guid id)
+    public async Task<bool> DeleteAsync(ClaimsPrincipal user, Guid id)
     {
         RequireStreamer(user);
         await _gate.WaitAsync();
         try
         {
             var announcements = await GetAnnouncementsAsync();
-            announcements.RemoveAll(item => item.Id == id);
+            if (announcements.RemoveAll(item => item.Id == id) == 0) return false;
             await WriteAsync(AnnouncementsKey, announcements);
         }
         finally { _gate.Release(); }
         Changed?.Invoke();
+        return true;
     }
 
     /// <summary>Rejects announcement changes from unauthenticated users and non-streamers.</summary>

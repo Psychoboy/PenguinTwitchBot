@@ -231,6 +231,9 @@ internal static class Program
             {
                 File.Move(temp, dest, overwrite: true);
             }
+
+            // Phase 3: prune stale hashed SPA assets in wwwroot/app/assets/ when this update includes SPA assets.
+            PruneStaleSpaAssets(appRoot, safeEntries);
         }
         finally
         {
@@ -256,7 +259,20 @@ internal static class Program
             Files = []
         };
 
-        foreach (var relativePath in entries)
+        var recoveryPaths = new HashSet<string>(entries, StringComparer.OrdinalIgnoreCase);
+        if (entries.Any(e => e.Replace('\\', '/').StartsWith("wwwroot/app/", StringComparison.OrdinalIgnoreCase)))
+        {
+            var existingSpaDir = Path.Combine(appRoot, "wwwroot", "app");
+            if (Directory.Exists(existingSpaDir))
+            {
+                foreach (var existingFile in Directory.GetFiles(existingSpaDir, "*", SearchOption.AllDirectories))
+                {
+                    recoveryPaths.Add(Path.GetRelativePath(appRoot, existingFile));
+                }
+            }
+        }
+
+        foreach (var relativePath in recoveryPaths)
         {
             var sourceFile = GetSafeDestinationPath(appRoot, relativePath);
             if (!File.Exists(sourceFile))
@@ -285,6 +301,45 @@ internal static class Program
         var manifestEntry = recoveryArchive.CreateEntry(RecoveryManifestName, CompressionLevel.Optimal);
         using var stream = manifestEntry.Open();
         JsonSerializer.Serialize(stream, manifest, new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    private static void PruneStaleSpaAssets(string appRoot, IReadOnlyList<string> safeEntries)
+    {
+        const string spaAssetsPrefix = "wwwroot/app/assets/";
+        var incomingAssets = new HashSet<string>(
+            safeEntries
+                .Select(e => e.Replace('\\', '/'))
+                .Where(e => e.StartsWith(spaAssetsPrefix, StringComparison.OrdinalIgnoreCase)),
+            StringComparer.OrdinalIgnoreCase);
+
+        if (incomingAssets.Count == 0)
+        {
+            return;
+        }
+
+        var assetsDir = Path.Combine(appRoot, "wwwroot", "app", "assets");
+        if (!Directory.Exists(assetsDir))
+        {
+            return;
+        }
+
+        foreach (var existingFile in Directory.GetFiles(assetsDir, "*", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(appRoot, existingFile).Replace('\\', '/');
+            if (incomingAssets.Contains(rel))
+            {
+                continue;
+            }
+
+            try
+            {
+                File.Delete(existingFile);
+            }
+            catch (Exception ex)
+            {
+                Log($"Warning: failed to remove stale SPA asset '{rel}': {ex.Message}", isError: true);
+            }
+        }
     }
 
     private static void CleanupAppliedPackage(string packagePath)

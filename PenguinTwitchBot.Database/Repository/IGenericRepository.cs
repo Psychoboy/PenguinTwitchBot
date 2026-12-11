@@ -21,7 +21,6 @@ namespace PenguinTwitchBot.Database.Repository
         void RemoveRange(IEnumerable<T> entities);
         void Update(T entity);
         void UpdateRange(IEnumerable<T> entities);
-        int ExecuteDeleteAll();
         Task<int> ExecuteDeleteAllAsync();
         IEnumerable<T> Get(
            Expression<Func<T, bool>>? filter = null,

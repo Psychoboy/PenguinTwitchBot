@@ -1,8 +1,3 @@
-using Bunit;
-using Microsoft.AspNetCore.Components;
-using MudBlazor;
-using MudBlazor.Services;
-using MudBlazor.Utilities;
 using PenguinTwitchBot.Models.Themes;
 using Xunit;
 
@@ -10,45 +5,6 @@ namespace PenguinTwitchBot.Test.Services;
 
 public class CustomThemeModelTests
 {
-    [Fact]
-    public void ToMudTheme_AppliesLightAndDarkPaletteColors()
-    {
-        var model = new CustomThemeModel
-        {
-            Name = "Test Theme",
-            LightPalette = new ThemePaletteModel
-            {
-                Primary = "#123456",
-                Secondary = "#654321",
-                Background = "#FFFFFF",
-                AppbarBackground = "#112233"
-            },
-            DarkPalette = new ThemePaletteModel
-            {
-                Primary = "#ABCDEF",
-                Secondary = "#FEDCBA",
-                Background = "#1A1A27",
-                AppbarBackground = "#223344"
-            }
-        };
-
-        var mudTheme = model.ToMudTheme();
-
-        Assert.NotNull(mudTheme);
-        Assert.NotNull(mudTheme.PaletteLight);
-        Assert.NotNull(mudTheme.PaletteDark);
-
-        Assert.Equal("#123456", mudTheme.PaletteLight.Primary.ToString(MudColorOutputFormats.Hex));
-        Assert.Equal("#654321", mudTheme.PaletteLight.Secondary.ToString(MudColorOutputFormats.Hex));
-        Assert.Equal("#ffffff", mudTheme.PaletteLight.Background.ToString(MudColorOutputFormats.Hex).ToLowerInvariant());
-        Assert.Equal("#112233", mudTheme.PaletteLight.AppbarBackground.ToString(MudColorOutputFormats.Hex).ToLowerInvariant());
-
-        Assert.Equal("#abcdef", mudTheme.PaletteDark.Primary.ToString(MudColorOutputFormats.Hex).ToLowerInvariant());
-        Assert.Equal("#fedcba", mudTheme.PaletteDark.Secondary.ToString(MudColorOutputFormats.Hex).ToLowerInvariant());
-        Assert.Equal("#1a1a27", mudTheme.PaletteDark.Background.ToString(MudColorOutputFormats.Hex).ToLowerInvariant());
-        Assert.Equal("#223344", mudTheme.PaletteDark.AppbarBackground.ToString(MudColorOutputFormats.Hex).ToLowerInvariant());
-    }
-
     [Fact]
     public void Clone_CreatesDeepCopy_WithNewId()
     {
@@ -78,42 +34,20 @@ public class CustomThemeModelTests
     }
 
     [Fact]
-    public void FromPalette_ExtractsHexColorsCorrectly()
+    public void DefaultPalettes_UseTheOriginalDefaultColors()
     {
-        var palette = new PaletteLight
-        {
-            Primary = new MudBlazor.Utilities.MudColor("#FF0055"),
-            Secondary = new MudBlazor.Utilities.MudColor("#00AAFF")
-        };
+        var light = ThemePaletteModel.DefaultLight();
+        var dark = ThemePaletteModel.DefaultDark();
 
-        var model = ThemePaletteModel.FromPalette(palette);
+        Assert.Equal(("#594ae2", "#ffffff", "#00000089"), (light.Primary, light.Background, light.TextSecondary));
+        Assert.Equal(("#776be7", "#32333d", "#ffffffb2"), (dark.Primary, dark.Background, dark.TextPrimary));
 
-        Assert.Equal("#ff0055", model.Primary?.ToLowerInvariant());
-        Assert.Equal("#00aaff", model.Secondary?.ToLowerInvariant());
-    }
-
-    [Fact]
-    public void FromPalette_PreservesAlphaWhenLessThan255()
-    {
-        var palette = new PaletteDark
-        {
-            TextPrimary = new MudColor("rgba(255, 255, 255, 0.7)"),
-            TextSecondary = new MudColor("rgba(255, 255, 255, 0.5)")
-        };
-
-        var model = ThemePaletteModel.FromPalette(palette);
-
-        Assert.NotNull(model.TextPrimary);
-        // Should format as HexA (#ffffffb2 or #ffffffb3) instead of unrounded rgba decimal
-        Assert.StartsWith("#ffffff", model.TextPrimary);
-        Assert.Equal(9, model.TextPrimary.Length);
-
-        // Verify applying it back preserves the alpha
-        var targetPalette = new PaletteDark();
-        model.ApplyTo(targetPalette);
-
-        Assert.True(targetPalette.TextPrimary.A < 255);
-        Assert.InRange(targetPalette.TextPrimary.A, 175, 180);
+        var colors = new[] { light, dark }
+            .SelectMany(palette => typeof(ThemePaletteModel).GetProperties().Select(property => property.GetValue(palette) as string))
+            .OfType<string>()
+            .ToList();
+        Assert.Equal(58, colors.Count);
+        Assert.All(colors, color => Assert.Equal(color, ThemePaletteModel.NormalizeColor(color)));
     }
 
     [Fact]
@@ -136,46 +70,37 @@ public class CustomThemeModelTests
     [Fact]
     public void ToRoundedRgbaString_RoundsAlphaCorrectly()
     {
-        var color = new MudColor("rgba(255, 255, 255, 0.69999999)");
+        var color = ThemeColor.Parse("rgba(255, 255, 255, 0.69999999)");
         var rounded = ThemePaletteModel.ToRoundedRgbaString(color, 2);
 
         Assert.Equal("rgba(255,255,255,0.7)", rounded.Replace(" ", ""));
     }
 
-    [Fact]
-    public void MudColor_HexA_Behavior()
+    [Theory]
+    [InlineData("#123", "#112233ff")]
+    [InlineData("#1234", "#11223344")]
+    [InlineData("ABCDEF", "#abcdefff")]
+    [InlineData("  #12345678  ", "#12345678")]
+    [InlineData("rgb( 10 , 20 , 30 )", "#0a141eff")]
+    [InlineData("RGBA(1,2,3,.5)", "#0102037f")]
+    [InlineData("rgba(255,255,255,0.7)", "#ffffffb2")]
+    [InlineData("rgba(1,2,3,1.5)", "#010203ff")]
+    public void ThemeColor_ParsesSupportedFormats(string input, string expectedHexA)
     {
-        var color = new MudColor("rgba(255, 255, 255, 0.7)");
-        var hexA = color.ToString(MudColorOutputFormats.HexA);
-        var hex = color.ToString(MudColorOutputFormats.Hex);
-        var fromHexA = new MudColor(hexA);
-        Assert.StartsWith("#ffffff", hexA);
-        Assert.Equal(color.A, fromHexA.A);
+        Assert.Equal(expectedHexA, ThemeColor.Parse(input).ToHexA());
     }
 
-    [Fact]
-    public async Task MudColorPicker_LoadsInitialValue_AndUpdatesOnValueChanged()
+    [Theory]
+    [InlineData("##123456")]
+    [InlineData("#12345")]
+    [InlineData("#gggggg")]
+    [InlineData("red")]
+    [InlineData("rgba(300,2,3,0.5)")]
+    [InlineData("rgb(1,2,3,0.5)")]
+    [InlineData("rgba(1,2,3)")]
+    public void ThemeColor_RejectsUnsupportedValues(string input)
     {
-        await using var ctx = new BunitContext();
-        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
-        ctx.Services.AddMudServices();
-
-        string currentHex = "#38BDF8";
-        var mudColor = new MudColor(currentHex);
-
-#pragma warning disable CS8619
-        var comp = ctx.Render<MudColorPicker>(builder => builder
-            .Add(p => p.Value, mudColor)
-            .Add(p => p.ValueChanged, (Action<MudColor>)(c => currentHex = ThemePaletteModel.ColorToString(c)))
-            .Add(p => p.Text, currentHex)
-            .Add(p => p.TextChanged, (Action<string>)(s => currentHex = s)));
-#pragma warning restore CS8619
-
-#pragma warning disable MUD0012
-        var val = comp.Instance.Value;
-#pragma warning restore MUD0012
-        Assert.NotNull(val);
-        Assert.Equal("#38bdf8", val.ToString(MudColorOutputFormats.Hex).ToLowerInvariant());
+        Assert.False(ThemeColor.TryParse(input, out _));
     }
 
     [Theory]
@@ -191,23 +116,5 @@ public class CustomThemeModelTests
     {
         var result = ThemePaletteModel.NormalizeColor(input);
         Assert.Equal(expected, result);
-    }
-
-    [Fact]
-    public void ApplyTo_RetainsPaletteDefaults_WhenModelContainsMalformedColors()
-    {
-        var palette = new PaletteDark();
-        var defaultPrimary = palette.Primary;
-
-        var model = new ThemePaletteModel
-        {
-            Primary = "#invalid_color_value",
-            Secondary = "completely_broken"
-        };
-
-        // Should not throw exception and should retain default palette colors
-        model.ApplyTo(palette);
-
-        Assert.Equal(defaultPrimary, palette.Primary);
     }
 }

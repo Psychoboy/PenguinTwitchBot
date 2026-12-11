@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Application.Alert.Notification;
 using PenguinTwitchBot.Application.TTS;
 using PenguinTwitchBot.Bot.Alerts;
@@ -141,9 +142,11 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
             await dispatcher.Publish(new TTSCreateNotification(request));
         }
 
-        public async Task<string> PreviewVoice(BaseVoice voice)
+        public Task<string> PreviewVoice(BaseVoice voice) => PreviewVoice(voice, null);
+
+        public async Task<string> PreviewVoice(BaseVoice voice, string? text)
         {
-            var previewText = $"This is a preview of the {voice.Name} voice.";
+            var previewText = string.IsNullOrWhiteSpace(text) ? $"This is a preview of the {voice.Name} voice." : text.Trim();
             var request = new TTSRequest
             {
                 Message = previewText,
@@ -203,20 +206,7 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
 
             try
             {
-                var credentials = await environment.LoadGoogleCredentialAsync();
-                var builder = new TextToSpeechClientBuilder
-                {
-                    Credential = credentials
-                };
-                var tts = await builder.BuildAsync();
-                var gvoices = await tts.ListVoicesAsync("");
-                voiceList.AddRange(gvoices.Voices.Select(x => new RegisteredVoice
-                {
-                    Type = RegisteredVoice.VoiceType.Google,
-                    Name = x.Name,
-                    LanguageCode = x.LanguageCodes.First(),
-                    Sex = (RegisteredVoice.SexType)x.SsmlGender
-                }));
+                voiceList.AddRange(await FetchGoogleVoicesAsync());
             }
             catch (Exception ex)
             {
@@ -224,6 +214,24 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
             }
 
             return voiceList;
+        }
+
+        public async Task<List<RegisteredVoice>> FetchGoogleVoicesAsync()
+        {
+            var credentials = await environment.LoadGoogleCredentialAsync();
+            var builder = new TextToSpeechClientBuilder
+            {
+                Credential = credentials
+            };
+            var tts = await builder.BuildAsync();
+            var gvoices = await tts.ListVoicesAsync("");
+            return gvoices.Voices.Select(x => new RegisteredVoice
+            {
+                Type = RegisteredVoice.VoiceType.Google,
+                Name = x.Name,
+                LanguageCode = x.LanguageCodes.First(),
+                Sex = (RegisteredVoice.SexType)x.SsmlGender
+            }).ToList();
         }
 
         // ITTSService keeps the original signature for compatibility; defaults to Kokoro-only.
@@ -236,7 +244,7 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
             var voiceExists = await db.RegisteredVoices.Find(x => x.Name.Equals(voice.Name)).FirstOrDefaultAsync();
             if (voiceExists != null)
             {
-                logger.LogWarning("{Name} voice already exists.", voice.Name);
+                logger.LogWarning("{Name} voice already exists.", LogSanitizer.Clean(voice.Name));
                 return;
             }
             await db.RegisteredVoices.AddAsync(voice);
@@ -429,11 +437,6 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
                 LanguageCode = p.LanguageCode,
                 Sex = p.Sex
             }).ToList();
-        }
-
-        public async Task<bool> DownloadPiperVoice(string modelKey)
-        {
-            return await piperService.DownloadVoiceAsync(modelKey);
         }
 
         public bool IsPiperVoiceDownloaded(string modelKey)

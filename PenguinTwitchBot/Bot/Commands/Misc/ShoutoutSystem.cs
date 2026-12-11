@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Bot.Ai;
 using PenguinTwitchBot.Bot.Commands.Shoutout;
 using PenguinTwitchBot.Bot.Core;
@@ -7,7 +8,7 @@ using PenguinTwitchBot.Database.Repository;
 
 namespace PenguinTwitchBot.Bot.Commands.Misc
 {
-    public class ShoutoutSystem : BaseCommandService, IHostedService
+    public class ShoutoutSystem : BaseCommandService, IHostedService, IAutoShoutoutService
     {
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ITwitchService _twitchService;
@@ -47,7 +48,7 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             var autoShoutExists = await db.AutoShoutouts.Find(x => x.Name.Equals(normalizedName)).FirstOrDefaultAsync();
             if (autoShoutExists != null)
             {
-                _logger.LogWarning("{name} autoshoutout already exists.", normalizedName);
+                _logger.LogWarning("{name} autoshoutout already exists.", LogSanitizer.Clean(normalizedName));
                 return;
             }
             autoShoutout.Name = normalizedName;

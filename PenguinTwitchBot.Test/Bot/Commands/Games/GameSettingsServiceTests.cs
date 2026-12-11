@@ -81,5 +81,44 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
 
             Assert.Same(alphaLowId, result);
         }
-    }
+
+        [Fact]
+        public async Task SetPointTypeForGame_ReplacesCachedPointType()
+        {
+            var logger = Substitute.For<ILogger<GameSettingsService>>();
+            var scopeFactory = Substitute.For<IServiceScopeFactory>();
+            var scope = Substitute.For<IServiceScope>();
+            var serviceProvider = Substitute.For<IServiceProvider>();
+            var unitOfWork = Substitute.For<IUnitOfWork>();
+            var gameSettingsRepository = Substitute.For<IGameSettingsRepository>();
+            var pointTypesRepository = Substitute.For<IPointTypesRepository>();
+            var cache = new MemoryCache(new MemoryCacheOptions());
+            var pointsType = new PointType { Id = Guid.CreateVersion7(), Name = "Points" };
+            var ticketsType = new PointType { Id = Guid.CreateVersion7(), Name = "Tickets" };
+            GameSetting? stored = null;
+
+            scopeFactory.CreateScope().Returns(scope);
+            scope.ServiceProvider.Returns(serviceProvider);
+            serviceProvider.GetService(typeof(IUnitOfWork)).Returns(unitOfWork);
+            unitOfWork.GameSettings.Returns(gameSettingsRepository);
+            unitOfWork.PointTypes.Returns(pointTypesRepository);
+            gameSettingsRepository
+                .GetAsync(Arg.Any<System.Linq.Expressions.Expression<Func<GameSetting, bool>>>(),
+                    Arg.Any<Func<IQueryable<GameSetting>, IOrderedQueryable<GameSetting>>>(),
+                    Arg.Any<int?>(),
+                    Arg.Any<int?>(),
+                    Arg.Any<string>())
+                .ReturnsForAnyArgs(_ => Task.FromResult(stored is null ? new List<GameSetting>() : [stored]));
+            gameSettingsRepository.When(r => r.Update(Arg.Any<GameSetting>())).Do(call => stored = call.Arg<GameSetting>());
+            pointTypesRepository.GetByIdAsync(Arg.Any<Guid>())
+                .Returns(call => Task.FromResult<PointType?>(new[] { pointsType, ticketsType }.FirstOrDefault(p => p.Id == call.Arg<Guid>())));
+
+            var service = new GameSettingsService(logger, scopeFactory, cache);
+
+            await service.SetPointTypeForGame("AddActive", pointsType.Id);
+            await service.SetPointTypeForGame("AddActive", ticketsType.Id);
+
+            Assert.Same(ticketsType, await service.GetPointTypeForGame("AddActive"));
+        }
+}
 }

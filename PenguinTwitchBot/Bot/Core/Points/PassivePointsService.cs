@@ -56,12 +56,6 @@ namespace PenguinTwitchBot.Bot.Core.Points
             return Task.CompletedTask;
         }
 
-        public void ResetScheduleForPointType(Guid pointTypeId)
-        {
-            if (pointTypeId == Guid.Empty) return;
-            _lastAwardedUtc[pointTypeId] = _timeProvider.GetUtcNow().UtcDateTime;
-        }
-
         private Task OnStreamStarted(object? sender, EventArgs _)
         {
             var now = _timeProvider.GetUtcNow().UtcDateTime;

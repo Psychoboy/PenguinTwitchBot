@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Bot.Commands.Games.Common;
 using System.Collections.Concurrent;
 using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Commands;
@@ -44,7 +45,8 @@ public sealed record LiveDropGameItem(
     bool CanEnter = true,
     string? ContextSummary = null,
     bool IsClosed = false,
-    int CloseRemainingSeconds = 0);
+    int CloseRemainingSeconds = 0,
+    string? EntryBlockedReason = null);
 
 public sealed record LiveStarshipChoiceItem(
     string ChoiceId,
@@ -140,7 +142,8 @@ public sealed class ViewerGameActionService(
     IEmoteService? emoteService = null,
     IServiceScopeFactory? scopeFactory = null,
     IServiceBackbone? serviceBackbone = null,
-    ILiveGamesNotifier? liveGamesNotifier = null) : IViewerGameActionService
+    ILiveGamesNotifier? liveGamesNotifier = null,
+    Bot.Analytics.IUsageTracker? usageTracker = null) : IViewerGameActionService
 {
     private static readonly KeyedSemaphore FishingCastLocks = new(StringComparer.OrdinalIgnoreCase);
     private static readonly KeyedSemaphore DropJoinLocks = new(StringComparer.OrdinalIgnoreCase);
@@ -179,7 +182,7 @@ public sealed class ViewerGameActionService(
         bool SupportsEmote,
         bool SupportsPower,
         Func<DropGameSessionDto?> GetSession,
-        Func<string, string, Task<(int UsedEntries, int MaxEntries, bool CanEnter)>> GetEntryStatusAsync,
+        Func<string, string, Task<(int UsedEntries, int MaxEntries, bool CanEnter, string? BlockedReason)>> GetEntryStatusAsync,
         Func<CommandEventArgs, string?, string, Task<string>> TriggerAsync,
         Func<string, string, Task<string?>>? GetLiveContextAsync = null);
 
@@ -707,6 +710,7 @@ public sealed class ViewerGameActionService(
 
         try
         {
+            usageTracker?.Record(Bot.Analytics.UsageCategories.Minigame, Bot.Analytics.UsageGameNames.Resolve("fishing"), username);
             if (scopeFactory != null)
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
@@ -861,12 +865,19 @@ public sealed class ViewerGameActionService(
         using (await DropJoinLocks.AcquireAsync(lockKey, ct))
         {
             // Enforce the exact same per-user round entry limit as chat commands
-            var (usedEntries, maxEntries, canEnter) = await adapter.GetEntryStatusAsync(userId, username);
+            var (usedEntries, maxEntries, canEnter, blockedReason) = await adapter.GetEntryStatusAsync(userId, username);
             if (!canEnter)
             {
-                var limitMsg = maxEntries == 1
-                    ? "You have already joined this round."
-                    : $"You have already used all {usedEntries}/{maxEntries} entries for this round.";
+                var limitMsg = blockedReason switch
+                {
+                    DropGameEntryBlock.Closing => "Entries for this round are closing.",
+                    DropGameEntryBlock.LastCall => "Last call has passed for this round.",
+                    DropGameEntryBlock.BallInMotion => "Wait for your ball to stop before your next stroke.",
+                    DropGameEntryBlock.BallSunk => "Your ball is already in the hole.",
+                    _ => maxEntries == 1
+                        ? "You have already joined this round."
+                        : $"You have already used all {usedEntries}/{maxEntries} entries for this round."
+                };
                 return new ViewerGameActionResult(false, limitMsg);
             }
 
@@ -900,7 +911,8 @@ public sealed class ViewerGameActionService(
                 }
 
                 logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}, Param: {Param}",
-                    "DropGameJoin", adapter.GameType, username, userId, "Joined", string.IsNullOrWhiteSpace(trimmedParam) ? "(none)" : trimmedParam);
+                    "DropGameJoin", adapter.GameType, LogSanitizer.Clean(username), LogSanitizer.Clean(userId), "Joined", string.IsNullOrWhiteSpace(trimmedParam) ? "(none)" : LogSanitizer.Clean(trimmedParam));
+                usageTracker?.Record(Bot.Analytics.UsageCategories.Minigame, Bot.Analytics.UsageGameNames.Resolve(adapter.GameType), username);
                 liveGamesNotifier?.NotifyStateChanged();
                 return new ViewerGameActionResult(true, "You're in! Watch the stream overlay.");
             }
@@ -924,12 +936,13 @@ public sealed class ViewerGameActionService(
         {
             logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} - Outcome: {Outcome}",
                 "RaffleEnter", result.RaffleName, username, "Entered");
+            usageTracker?.Record(Bot.Analytics.UsageCategories.Minigame, Bot.Analytics.UsageGameNames.Resolve("raffle"), username);
             liveGamesNotifier?.NotifyStateChanged();
             return new ViewerGameActionResult(true, $"Entered {result.RaffleName}!");
         }
 
         logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} - Outcome: {Outcome}",
-            "RaffleEnter", raffleKey, username, result.Status);
+            "RaffleEnter", LogSanitizer.Clean(raffleKey), LogSanitizer.Clean(username), LogSanitizer.Clean(result.Status));
         return result.Status switch
         {
             "already_entered" => new ViewerGameActionResult(false, $"You're already entered in {result.RaffleName}."),
@@ -964,6 +977,7 @@ public sealed class ViewerGameActionService(
             liveGamesNotifier?.NotifyStateChanged();
             logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}",
                 "StarshipJoin", "starship", username, userId, "Joined");
+            usageTracker?.Record(Bot.Analytics.UsageCategories.Minigame, Bot.Analytics.UsageGameNames.Resolve("starship"), username);
             return new ViewerGameActionResult(true, "Welcome aboard the Starship crew!");
         }
         catch (InvalidOperationException ex)
@@ -1004,7 +1018,7 @@ public sealed class ViewerGameActionService(
                 InvalidateSharedState();
                 liveGamesNotifier?.NotifyStateChanged();
                 logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}, Choice: {ChoiceId}",
-                    "StarshipVote", "starship", username, userId, "RiskConfirmed", choiceId);
+                    "StarshipVote", "starship", LogSanitizer.Clean(username), LogSanitizer.Clean(userId), "RiskConfirmed", LogSanitizer.Clean(choiceId));
                 return new ViewerGameActionResult(true, "Risky action confirmed!");
             }
 
@@ -1017,7 +1031,7 @@ public sealed class ViewerGameActionService(
             if (pending != null)
             {
                 logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}, Choice: {ChoiceId}",
-                    "StarshipVote", "starship", username, userId, "PendingRiskConfirmation", choiceId);
+                    "StarshipVote", "starship", LogSanitizer.Clean(username), LogSanitizer.Clean(userId), "PendingRiskConfirmation", LogSanitizer.Clean(choiceId));
                 return new ViewerGameActionResult(
                     Success: true,
                     Message: $"Confirm risky choice (up to {pending.MaximumLoss:N0} {pending.PointTypeName} at risk).",
@@ -1027,7 +1041,7 @@ public sealed class ViewerGameActionService(
             }
 
             logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}, Choice: {ChoiceId}",
-                "StarshipVote", "starship", username, userId, "Voted", choiceId);
+                "StarshipVote", "starship", LogSanitizer.Clean(username), LogSanitizer.Clean(userId), "Voted", LogSanitizer.Clean(choiceId));
             return new ViewerGameActionResult(true, $"Vote recorded for choice {choiceId}!");
         }
         catch (InvalidOperationException ex)
@@ -1051,14 +1065,14 @@ public sealed class ViewerGameActionService(
         bool supportsPower,
         string? userId,
         string? username,
-        Func<Task<(int UsedEntries, int MaxEntries, bool CanEnter)>> entryStatusFactory,
+        Func<Task<(int UsedEntries, int MaxEntries, bool CanEnter, string? BlockedReason)>> entryStatusFactory,
         Func<Task<string?>>? contextFactory = null)
     {
         if (session is { IsActive: true } && session.RemainingSeconds > 0)
         {
-            var (used, max, canEnter) = !string.IsNullOrWhiteSpace(userId) || !string.IsNullOrWhiteSpace(username)
+            var (used, max, canEnter, blockedReason) = !string.IsNullOrWhiteSpace(userId) || !string.IsNullOrWhiteSpace(username)
                 ? await entryStatusFactory()
-                : (0, 1, true);
+                : (0, 1, true, null);
             var contextSummary = contextFactory != null ? await contextFactory() : null;
 
             _recentlyClosedDropGames.TryRemove(gameType, out _);
@@ -1083,7 +1097,8 @@ public sealed class ViewerGameActionService(
                 used,
                 max,
                 canEnter,
-                contextSummary));
+                contextSummary,
+                EntryBlockedReason: blockedReason));
             return;
         }
 

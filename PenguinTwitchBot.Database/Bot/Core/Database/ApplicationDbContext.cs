@@ -77,6 +77,7 @@ namespace PenguinTwitchBot.Database.Bot.Core.Database
         public DbSet<FishCatch> FishCatches { get; set; } = null!;
         public DbSet<FishingSnapEvent> FishingSnapEvents { get; set; } = null!;
         public DbSet<FishingRepairEvent> FishingRepairEvents { get; set; } = null!;
+        public DbSet<Models.Analytics.UsageDailyCount> UsageDailyCounts { get; set; } = null!;
         public DbSet<FishingGold> FishingGolds { get; set; } = null!;
         public DbSet<FishingShopItem> FishingShopItems { get; set; } = null!;
         public DbSet<UserFishingBoost> UserFishingBoosts { get; set; } = null!;
@@ -299,6 +300,13 @@ namespace PenguinTwitchBot.Database.Bot.Core.Database
             modelBuilder.Entity<FishingSnapEvent>()
                 .HasIndex(e => new { e.SnapType, e.SnappedAt })
                 .HasDatabaseName("IX_FishingSnapEvents_SnapType_SnappedAt");
+
+            modelBuilder.Entity<Models.Analytics.UsageDailyCount>()
+                .HasIndex(e => new { e.Day, e.Category, e.Item, e.Viewer })
+                .IsUnique();
+
+            modelBuilder.Entity<Models.Analytics.UsageDailyCount>()
+                .HasIndex(e => new { e.Category, e.Day });
 
             modelBuilder.Entity<FishingRepairEvent>()
                 .Property(e => e.UserId)

@@ -95,35 +95,25 @@ namespace PenguinTwitchBot.Test.Services
         }
 
         [Fact]
-        public async Task IsOnCooldownAsync_ReturnsFalse_WhenDisabled()
-        {
-            var service = new SongCooldownService(_scopeFactory, Substitute.For<IConfiguration>(), Substitute.For<ILogger<SongCooldownService>>());
-            await service.AddCooldownAsync("dQw4w9WgXcQ", "Never Gonna Give You Up", TimeSpan.FromMinutes(60));
-
-            var result = await service.IsOnCooldownAsync("dQw4w9WgXcQ");
-            Assert.False(result); // Default enabled is false
-        }
-
-        [Fact]
-        public async Task IsOnCooldownAsync_ReturnsTrue_WhenEnabledAndActive()
+        public async Task GetActiveCooldownAsync_NormalizesUrlAndReturnsActiveCooldown()
         {
             var service = new SongCooldownService(_scopeFactory, Substitute.For<IConfiguration>(), Substitute.For<ILogger<SongCooldownService>>());
             await service.SaveSettingsAsync(new SongCooldownSettings { Enabled = true, CooldownMinutes = 60 });
 
             await service.AddCooldownAsync("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "Never Gonna Give You Up", TimeSpan.FromMinutes(60));
 
-            var result = await service.IsOnCooldownAsync("dQw4w9WgXcQ");
-            Assert.True(result);
+            var result = await service.GetActiveCooldownAsync("dQw4w9WgXcQ");
+            Assert.NotNull(result);
         }
 
         [Fact]
-        public async Task IsOnCooldownAsync_ReturnsFalseAndExcludesExpiredCooldown()
+        public async Task GetActiveCooldownAsync_ExcludesExpiredCooldown()
         {
             var service = new SongCooldownService(_scopeFactory, Substitute.For<IConfiguration>(), Substitute.For<ILogger<SongCooldownService>>());
             await service.SaveSettingsAsync(new SongCooldownSettings { Enabled = true, CooldownMinutes = 60 });
             await service.AddCooldownAsync("dQw4w9WgXcQ", "Expired Song", TimeSpan.FromMinutes(-1));
 
-            Assert.False(await service.IsOnCooldownAsync("dQw4w9WgXcQ"));
+            Assert.Null(await service.GetActiveCooldownAsync("dQw4w9WgXcQ"));
             Assert.Empty(await service.GetActiveCooldownsAsync());
         }
 
@@ -134,11 +124,11 @@ namespace PenguinTwitchBot.Test.Services
             await service.SaveSettingsAsync(new SongCooldownSettings { Enabled = true, CooldownMinutes = 60 });
             await service.AddCooldownAsync("dQw4w9WgXcQ", "Test Song", TimeSpan.FromMinutes(60));
 
-            Assert.True(await service.IsOnCooldownAsync("dQw4w9WgXcQ"));
+            Assert.NotNull(await service.GetActiveCooldownAsync("dQw4w9WgXcQ"));
 
             await service.ClearCooldownAsync("dQw4w9WgXcQ");
 
-            Assert.False(await service.IsOnCooldownAsync("dQw4w9WgXcQ"));
+            Assert.Null(await service.GetActiveCooldownAsync("dQw4w9WgXcQ"));
         }
 
         [Fact]
@@ -157,6 +147,30 @@ namespace PenguinTwitchBot.Test.Services
 
             var listAfter = await service.GetActiveCooldownsAsync();
             Assert.Empty(listAfter);
+        }
+
+        [Theory]
+        [InlineData("{0} is on cooldown for {1}", true)]
+        [InlineData("Wait {1,-10} for {0:G}", true)]
+        [InlineData("Literal {{braces}} and {0}", true)]
+        [InlineData("No placeholders at all", true)]
+        [InlineData("{2} is out of range", false)]
+        [InlineData("{10}", false)]
+        [InlineData("Unclosed {0", false)]
+        [InlineData("Stray } brace", false)]
+        [InlineData("{}", false)]
+        [InlineData("{name}", false)]
+        [InlineData("{0:{1}}", false)]
+        [InlineData("   ", false)]
+        public void IsValidCooldownMessageTemplate_MatchesStringFormat(string template, bool expected)
+        {
+            var valid = SongCooldownService.IsValidCooldownMessageTemplate(template);
+
+            Assert.Equal(expected, valid);
+            if (valid)
+            {
+                _ = string.Format(template, "Song title", "5 minutes");
+            }
         }
     }
 }

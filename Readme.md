@@ -450,6 +450,7 @@ Contributions are welcome. The project is cross-platform and builds on Windows, 
 ### Prerequisites
 
 - [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
+- [Node.js 22+](https://nodejs.org/) (for building the React/Vite SPA in `PenguinTwitchBot.Web/`)
 - Git
 
 ### Clone and Build
@@ -457,6 +458,10 @@ Contributions are welcome. The project is cross-platform and builds on Windows, 
 ```bash
 git clone https://github.com/Psychoboy/PenguinTwitchBot.git
 cd PenguinTwitchBot
+
+# Build the SPA frontend into PenguinTwitchBot/wwwroot/app
+npm --prefix PenguinTwitchBot.Web ci
+npm --prefix PenguinTwitchBot.Web run build
 
 # Restore and build
 dotnet build PenguinTwitchBot/PenguinTwitchBot.csproj
@@ -469,6 +474,8 @@ dotnet run --project PenguinTwitchBot/PenguinTwitchBot.csproj
 ```
 
 ### Publish (Self-Contained)
+
+Run the frontend build step above (or use `./publish.sh`, which builds `PenguinTwitchBot.Web` automatically before publishing) so `PenguinTwitchBot/wwwroot/app/index.html` is included in the published output:
 
 ```bash
 # Windows x64
@@ -485,7 +492,8 @@ dotnet publish PenguinTwitchBot/PenguinTwitchBot.csproj -c Release -r osx-arm64 
 
 | Project | Description |
 |---------|-------------|
-| `PenguinTwitchBot/` | Main bot service, Blazor Server web dashboard, and HTML5/Canvas stream overlays |
+| `PenguinTwitchBot/` | Main bot service, REST v1 APIs that serve the React dashboard, and HTML5/Canvas stream overlays |
+| `PenguinTwitchBot.Web/` | React + TypeScript + Mantine SPA frontend (compiled into `PenguinTwitchBot/wwwroot/app/`) |
 | `PenguinTwitchBot.Database/` | EF Core database context, entities, repositories, and action/sub-action/trigger models |
 | `PenguinTwitchBot.Migrations.Sqlite/` | EF Core migrations for SQLite |
 | `PenguinTwitchBot.Migrations.Postgres/` | EF Core migrations for PostgreSQL |
@@ -498,6 +506,7 @@ dotnet publish PenguinTwitchBot/PenguinTwitchBot.csproj -c Release -r osx-arm64 
 
 ```bash
 dotnet test PenguinTwitchBot.Test/PenguinTwitchBot.Test.csproj
+npm --prefix PenguinTwitchBot.Web run test
 ```
 
 ### Docker

@@ -46,12 +46,6 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             await Task.WhenAll(groups.Select(async x => await UpdateNextRun(x)));
         }
 
-        private Task CommandMessage(object? sender, CommandEventArgs e)
-        {
-            MessageCounter++;
-            return Task.CompletedTask;
-        }
-
         public Task OnChatMessage()
         {
             MessageCounter++;
@@ -390,7 +384,6 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
 
             _logger.LogInformation("Starting {moduledname}", ModuleName);
             _intervalTimer.Elapsed += ElapseTimer;
-            _serviceBackbone.CommandEvent += CommandMessage;
             _serviceBackbone.StreamStarted += StreamStarted;
             _intervalTimer.Start();
             return Task.CompletedTask;
@@ -407,7 +400,6 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
 
             _intervalTimer.Stop();
             _intervalTimer.Elapsed -= ElapseTimer;
-            _serviceBackbone.CommandEvent -= CommandMessage;
             _serviceBackbone.StreamStarted -= StreamStarted;
             if (timerLock != null)
             {

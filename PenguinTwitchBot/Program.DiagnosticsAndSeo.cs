@@ -1,8 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Components;
 using Serilog;
-using Serilog.Events;
-using System.Reflection;
 using System.Xml.Linq;
 
 internal partial class Program
@@ -11,8 +7,7 @@ internal partial class Program
     {
         TaskScheduler.UnobservedTaskException += (_, eventArgs) =>
         {
-            if (IsExpectedBackgroundConnectionRefusal(eventArgs.Exception) ||
-                IsExpectedBlazorInteropRegistrationRace(eventArgs.Exception))
+            if (IsExpectedBackgroundConnectionRefusal(eventArgs.Exception))
             {
                 Log.Debug(eventArgs.Exception, "Observed expected unobserved task exception during transient shutdown/reconnect flow");
                 eventArgs.SetObserved();
@@ -84,73 +79,10 @@ internal partial class Program
         return false;
     }
 
-    private static bool IsExpectedBlazorInteropRegistrationRace(Exception exception)
-    {
-        var aggregate = exception as AggregateException;
-        var all = aggregate?.Flatten().InnerExceptions ?? [exception];
-
-        foreach (var inner in all)
-        {
-            var message = inner.ToString();
-            if (message.Contains("Interop methods are already registered for renderer", StringComparison.OrdinalIgnoreCase) &&
-                message.Contains("attachWebRendererInterop", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static bool IsExpectedTransientBlazorException(Exception? exception, IReadOnlyDictionary<string, LogEventPropertyValue> properties)
-    {
-        if (exception is null || !properties.TryGetValue("SourceContext", out var sourceContext))
-        {
-            return false;
-        }
-
-        var context = sourceContext.ToString().Trim('"');
-        var isBlazorCircuitContext = context.StartsWith("Microsoft.AspNetCore.Components.Server.Circuits.RemoteNavigationManager", StringComparison.Ordinal) ||
-                                     context.StartsWith("Microsoft.AspNetCore.Components.Server.Circuits.CircuitHost", StringComparison.Ordinal) ||
-                                     context.StartsWith("Microsoft.AspNetCore.Components.Server.ComponentHub", StringComparison.Ordinal) ||
-                                     context.StartsWith("Microsoft.AspNetCore.Components.Server.Circuits.RemoteJSRuntime", StringComparison.Ordinal);
-
-        if (!isBlazorCircuitContext)
-        {
-            return false;
-        }
-
-        var aggregate = exception as AggregateException;
-        var all = aggregate?.Flatten().InnerExceptions ?? [exception];
-
-        foreach (var inner in all)
-        {
-            if (inner is TaskCanceledException ||
-                inner is OperationCanceledException ||
-                inner is ObjectDisposedException ||
-                inner is Microsoft.JSInterop.JSDisconnectedException)
-            {
-                continue;
-            }
-
-            var message = inner.ToString();
-            if (message.Contains("circuit has disconnected and is being disposed", StringComparison.OrdinalIgnoreCase) ||
-                message.Contains("JavaScript interop calls cannot be issued at this time", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            return false; // at least one non-transient exception — don't suppress
-        }
-
-        return true; // all inner exceptions are expected transient types
-    }
-
-
     private static string BuildSitemapXml(string origin)
     {
         var normalizedOrigin = origin.TrimEnd('/');
-        var routes = GetPublicBlazorRoutes();
+        var routes = PublicSitemapRoutes;
         XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
 
         var urlSet = new XElement(ns + "urlset",
@@ -170,54 +102,20 @@ internal partial class Program
         return document.ToString(SaveOptions.DisableFormatting);
     }
 
-    private static IReadOnlyList<string> GetPublicBlazorRoutes()
-    {
-        var appAssembly = typeof(Program).Assembly;
-        var routes = appAssembly.GetTypes()
-            .Where(IsPublicRoutableComponent)
-            .SelectMany(type => type.GetCustomAttributes<RouteAttribute>(inherit: true))
-            .Select(attribute => NormalizeRoute(attribute.Template))
-            .Where(static route => !string.IsNullOrWhiteSpace(route))
-            .Where(static route => !route.Contains('{'))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(static route => route, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        return routes;
-    }
-
-    private static bool IsPublicRoutableComponent(Type type)
-    {
-        if (!typeof(IComponent).IsAssignableFrom(type) || type.IsAbstract || type.IsGenericTypeDefinition)
-        {
-            return false;
-        }
-
-        if (!type.IsDefined(typeof(RouteAttribute), inherit: true))
-        {
-            return false;
-        }
-
-        if (type.Namespace?.Contains(".Pages.LegacyRoutes", StringComparison.Ordinal) == true)
-        {
-            return false;
-        }
-
-        var hasAuthorize = type.IsDefined(typeof(AuthorizeAttribute), inherit: true);
-        var hasAllowAnonymous = type.IsDefined(typeof(AllowAnonymousAttribute), inherit: true);
-        return !hasAuthorize || hasAllowAnonymous;
-    }
-
-    private static string NormalizeRoute(string template)
-    {
-        if (string.IsNullOrWhiteSpace(template))
-        {
-            return "/";
-        }
-
-        var route = template.StartsWith("/", StringComparison.Ordinal) ? template : $"/{template}";
-        return route == string.Empty ? "/" : route;
-    }
+    private static readonly string[] PublicSitemapRoutes =
+    [
+        "/",
+        "/acommands",
+        "/commands",
+        "/fishing/help",
+        "/fishing/leaderboard",
+        "/fishing/tournaments",
+        "/giveaway",
+        "/leaderboards",
+        "/play",
+        "/quotes",
+        "/songrequests",
+    ];
 
     private static Uri BuildOtlpHttpSignalEndpoint(string endpoint, string signal)
     {

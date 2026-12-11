@@ -7,7 +7,7 @@ namespace PenguinTwitchBot.Services;
 public interface IUserThemePreferenceService
 {
     Task<UserThemePreference?> GetPreferenceAsync(string userId);
-    Task SavePreferenceAsync(string userId, string themeId, bool isDarkMode);
+    Task<bool> SavePreferenceAsync(string userId, string themeId, bool isDarkMode);
     Task<List<ThemeUsageCount>> GetThemePreferenceCountsAsync();
 }
 

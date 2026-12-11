@@ -245,6 +245,20 @@ namespace PenguinTwitchBot.Tests.Bot.Commands
         }
 
         [Fact]
+        public async Task CheckPermission_RecordsDeniedCommandsButNotKeywords()
+        {
+            var tracker = Substitute.For<PenguinTwitchBot.Bot.Analytics.IUsageTracker>();
+            var handler = new CommandHandler(_loggerMock.Object, _scopeFactoryMock.Object, _knownBotsMock.Object, usageTracker: tracker);
+            var eventArgs = new CommandEventArgs { Name = "testuser", Command = "secret" };
+
+            Assert.False(await handler.CheckPermission(new BaseCommandProperties { CommandName = "secret", SpecificUserOnly = "other" }, eventArgs));
+            Assert.False(await handler.CheckPermission(new ActionKeyword { CommandName = "magic", SpecificUserOnly = "other" }, new CommandEventArgs { Name = "testuser" }));
+
+            tracker.Received(1).Record(PenguinTwitchBot.Bot.Analytics.UsageCategories.CommandDenied, "secret", "testuser");
+            tracker.DidNotReceive().Record(PenguinTwitchBot.Bot.Analytics.UsageCategories.CommandDenied, "magic", Arg.Any<string?>(), Arg.Any<long>());
+        }
+
+        [Fact]
         public async Task CheckPermission_ShouldFail_ForNonSpecificUser()
         {
             var commandProperties = new BaseCommandProperties

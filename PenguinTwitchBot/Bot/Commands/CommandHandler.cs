@@ -1,3 +1,5 @@
+using PenguinTwitchBot.Helpers;
+using PenguinTwitchBot.Bot.Analytics;
 using PenguinTwitchBot.Bot.Commands.Moderation;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Models.Commands;
@@ -11,7 +13,8 @@ namespace PenguinTwitchBot.Bot.Commands
         ILogger<CommandHandler> logger,
         IServiceScopeFactory scopeFactory,
         IKnownBots knownBots,
-        IChatNoiseSettingsService? chatNoiseSettings = null) : ICommandHandler
+        IChatNoiseSettingsService? chatNoiseSettings = null,
+        IUsageTracker? usageTracker = null) : ICommandHandler
     {
         readonly ConcurrentDictionary<string, Command> Commands = new();
 
@@ -95,7 +98,7 @@ namespace PenguinTwitchBot.Bot.Commands
             var command = GetCommand(defaultCommand.CustomCommandName);
             if (command == null)
             {
-                logger.LogWarning("Could not get command: {CustomCommandName}", defaultCommand.CustomCommandName);
+                logger.LogWarning("Could not get command: {CustomCommandName}", LogSanitizer.Clean(defaultCommand.CustomCommandName));
                 return;
             }
             command.CommandProperties = defaultCommand;
@@ -224,6 +227,7 @@ namespace PenguinTwitchBot.Bot.Commands
         {
             if (!await IsCoolDownExpired(user, command))
             {
+                usageTracker?.Record(UsageCategories.CommandCooldown, command.ToLowerInvariant(), user);
                 if (chatNoiseSettings != null && await chatNoiseSettings.GetSuppressCooldownChatMessagesAsync())
                 {
                     return false;
@@ -242,6 +246,7 @@ namespace PenguinTwitchBot.Bot.Commands
         {
             if (!await IsCoolDownExpired(user, command.CommandName))
             {
+                usageTracker?.Record(UsageCategories.CommandCooldown, command.CommandName.ToLowerInvariant(), user);
                 if (chatNoiseSettings != null && await chatNoiseSettings.GetSuppressCooldownChatMessagesAsync())
                 {
                     return false;
@@ -428,6 +433,10 @@ namespace PenguinTwitchBot.Bot.Commands
                 {
                     passed = false;
                 }
+            }
+            if (!passed && commandProperties is not ActionKeyword and not KeywordType)
+            {
+                usageTracker?.Record(UsageCategories.CommandDenied, (eventArgs.Command ?? commandProperties.CommandName).ToLowerInvariant(), eventArgs.Name);
             }
             return passed;
         }

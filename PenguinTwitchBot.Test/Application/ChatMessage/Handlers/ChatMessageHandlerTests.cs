@@ -58,7 +58,18 @@ namespace PenguinTwitchBot.Test.Application.ChatMessage.Handlers
 
             await handler.Handle(notification, CancellationToken.None);
 
-            await chatBot.Received(1).ReplyToMessage(name, messageId, message);
+            await chatBot.Received(1).ReplyToMessage(name, messageId, message, true);
+        }
+
+        [Fact]
+        public async Task Handle_PassesSourceOnlyThrough()
+        {
+            var chatBot = Substitute.For<ITwitchChatBot>();
+            var handler = new ReplyToMessageHandler(chatBot);
+
+            await handler.Handle(new ReplyToMessage("viewer", "msg1", "Shared reply", sourceOnly: false), CancellationToken.None);
+
+            await chatBot.Received(1).ReplyToMessage("viewer", "msg1", "Shared reply", false);
         }
 
         [Fact]

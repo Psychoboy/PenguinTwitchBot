@@ -76,6 +76,48 @@ public class SubActionUIFieldEnhancerTests
     }
 
     [Fact]
+    public async Task GetEnhancedFields_RaffleFollowUp_OffersKeysFromExistingRaffles()
+    {
+        var unitOfWork = Substitute.For<PenguinTwitchBot.Database.Repository.IUnitOfWork>();
+        unitOfWork.Actions.GetAllWithDetailsAsync().Returns(
+        [
+            new PenguinTwitchBot.Database.Bot.Actions.ActionType { SubActions = [new RaffleStartType { RaffleKey = "weekly" }] },
+            new PenguinTwitchBot.Database.Bot.Actions.ActionType
+            {
+                SubActions = [new LogicIfElseType { TrueSubActions = [new RaffleEndType { RaffleKey = "Daily" }], FalseSubActions = [new RaffleEnterType { RaffleKey = "WEEKLY" }] }]
+            },
+        ]);
+        var services = new ServiceCollection();
+        services.AddSingleton(unitOfWork);
+
+        var fields = await SubActionUIFieldEnhancer.GetEnhancedFieldsAsync(new RaffleEnterType(), services.BuildServiceProvider());
+
+        var keyField = fields.Single(f => f.PropertyName == nameof(RaffleEnterType.RaffleKey));
+        Assert.Equal(UIFieldType.Select, keyField.FieldType);
+        Assert.True(keyField.AllowCustomValue);
+        Assert.Equal(["Daily", "weekly"], keyField.Options!);
+    }
+
+    [Fact]
+    public async Task GetEnhancedFields_MultiCounter_OffersExistingCounterNames()
+    {
+        var counterService = Substitute.For<PenguinTwitchBot.Bot.Services.ICounterService>();
+        counterService.GetAllCountersAsync().Returns(
+        [
+            new PenguinTwitchBot.Database.Bot.Models.Counter { CounterName = "deaths" },
+            new PenguinTwitchBot.Database.Bot.Models.Counter { CounterName = "Boss" },
+        ]);
+        var services = new ServiceCollection();
+        services.AddSingleton(counterService);
+
+        var fields = await SubActionUIFieldEnhancer.GetEnhancedFieldsAsync(new MultiCounterType(), services.BuildServiceProvider());
+
+        var nameField = fields.Single(f => f.PropertyName == nameof(MultiCounterType.Name));
+        Assert.True(nameField.AllowCustomValue);
+        Assert.Equal(["Boss", "deaths"], nameField.Options!);
+    }
+
+    [Fact]
     public async Task GetEnhancedFields_ObsBrowserSource_UsesOptionalObsInputListMethod()
     {
         var services = new ServiceCollection();

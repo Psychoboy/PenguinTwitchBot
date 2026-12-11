@@ -24,11 +24,12 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
         Task<List<UserRegisteredVoice>> GetUserRegisteredVoices();
         Task SayMessage(BaseVoice? voice, string message);
         Task<string> PreviewVoice(BaseVoice voice);
+        Task<string> PreviewVoice(BaseVoice voice, string? text);
+        Task<List<RegisteredVoice>> FetchGoogleVoicesAsync();
         void DeleteTTSFile(string fileNameOrRelativeUrl);
         Task<BaseVoice?> GetRandomVoice();
         Task<BaseVoice?> GetRandomVoice(string name);
         Task<List<RegisteredVoice>> GetPiperVoices();
-        Task<bool> DownloadPiperVoice(string modelKey);
         bool IsPiperVoiceDownloaded(string modelKey);
         bool IsPiperVoiceCompatible(string modelKey);
         Task<int> GetKokoroThreads();

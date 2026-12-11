@@ -265,11 +265,11 @@ var issue = ""#999"";
     {
         // 1. Direct name "Check"
         Assert.True(MarkdownIconResolver.TryResolveIcon("Check", out var checkSvg));
-        Assert.Equal(MudBlazor.Icons.Material.Filled.Check, checkSvg);
+        Assert.Equal(MaterialIconData.Material("Filled")["Check"], checkSvg);
 
         // 2. Full C# path "Icons.Material.Filled.Check"
         Assert.True(MarkdownIconResolver.TryResolveIcon("Icons.Material.Filled.Check", out var fullPathSvg));
-        Assert.Equal(MudBlazor.Icons.Material.Filled.Check, fullPathSvg);
+        Assert.Equal(MaterialIconData.Material("Filled")["Check"], fullPathSvg);
 
         // 3. Search for "Check" in "All Material Icons"
         var results = MarkdownIconResolver.SearchIcons("Check", "All Material Icons").ToList();
@@ -280,7 +280,7 @@ var issue = ""#999"";
         Assert.Contains(pathResults, i => i.Name.Equals("Check", StringComparison.OrdinalIgnoreCase));
 
         // 5. Check differs from CheckCircle
-        Assert.NotEqual(MudBlazor.Icons.Material.Filled.CheckCircle, checkSvg);
+        Assert.NotEqual(MaterialIconData.Material("Filled")["CheckCircle"], checkSvg);
     }
 
     [Fact]
@@ -311,24 +311,24 @@ Normal icon outside: [icon:heart #f85149]";
     {
         // "crown" should resolve to the 5-pointed jewel crown (ChessQueen), not MilitaryTech
         Assert.True(MarkdownIconResolver.TryResolveIcon("crown", out var crownSvg));
-        Assert.Equal(MudBlazor.Icons.Custom.Uncategorized.ChessQueen, crownSvg);
-        Assert.NotEqual(MudBlazor.Icons.Material.Filled.MilitaryTech, crownSvg);
+        Assert.Equal(MaterialIconData.Custom("Uncategorized")["ChessQueen"], crownSvg);
+        Assert.NotEqual(MaterialIconData.Material("Filled")["MilitaryTech"], crownSvg);
 
         // "queen" should also resolve to ChessQueen
         Assert.True(MarkdownIconResolver.TryResolveIcon("queen", out var queenSvg));
-        Assert.Equal(MudBlazor.Icons.Custom.Uncategorized.ChessQueen, queenSvg);
+        Assert.Equal(MaterialIconData.Custom("Uncategorized")["ChessQueen"], queenSvg);
 
         // "medal" / "ribbon" should resolve to MilitaryTech
         Assert.True(MarkdownIconResolver.TryResolveIcon("medal", out var medalSvg));
-        Assert.Equal(MudBlazor.Icons.Material.Filled.MilitaryTech, medalSvg);
+        Assert.Equal(MaterialIconData.Material("Filled")["MilitaryTech"], medalSvg);
 
         Assert.True(MarkdownIconResolver.TryResolveIcon("ribbon", out var ribbonSvg));
-        Assert.Equal(MudBlazor.Icons.Material.Filled.MilitaryTech, ribbonSvg);
+        Assert.Equal(MaterialIconData.Material("Filled")["MilitaryTech"], ribbonSvg);
 
         // Render HTML checks
         var crownHtml = GitHubMarkdownRenderer.RenderToHtml("[icon:crown #ffc107 1.5em]");
         Assert.Contains(crownSvg, crownHtml);
-        Assert.DoesNotContain(MudBlazor.Icons.Material.Filled.MilitaryTech, crownHtml);
+        Assert.DoesNotContain(MaterialIconData.Material("Filled")["MilitaryTech"], crownHtml);
 
         var medalHtml = GitHubMarkdownRenderer.RenderToHtml("[icon:medal #ffd700 1.5em]");
         Assert.Contains(medalSvg, medalHtml);
@@ -420,4 +420,95 @@ Normal icon outside: [icon:heart #f85149]";
         Assert.Contains(@"target=""_blank""", html);
         Assert.Contains(@"<img src=""/media/ps5_console.png"" alt=""Giveaway Prize""", html);
     }
+
+    [Theory]
+    [InlineData("NOTE")]
+    [InlineData("TIP")]
+    [InlineData("IMPORTANT")]
+    [InlineData("WARNING")]
+    [InlineData("CAUTION")]
+    public void SafeRenderingMatchesFullRenderingForGitHubAlerts(string type)
+    {
+        var markdown = $"> [!{type}]\n> Fishing now has a default command.\n\n## New Features\n\n- One";
+
+        var safe = GitHubMarkdownRenderer.RenderToHtml(markdown, safe: true);
+
+        Assert.Equal(GitHubMarkdownRenderer.RenderToHtml(markdown), safe);
+        Assert.Contains($"markdown-alert-{type.ToLowerInvariant()}", safe);
+        Assert.Contains("markdown-alert-title", safe);
+        Assert.DoesNotContain($"[!{type}]", safe);
+    }
+
+    [Fact]
+    public void SafeRenderingStillEscapesRawHtmlInsideAlerts()
+    {
+        var html = GitHubMarkdownRenderer.RenderToHtml("> [!WARNING]\n> <script>alert(1)</script>", safe: true);
+
+        Assert.Contains("markdown-alert-warning", html);
+        Assert.DoesNotContain("<script>", html, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void SafeRenderingKeepsMarkdownAndGitHubHtmlImages()
+    {
+        const string markdown = "![shot](https://github.com/user-attachments/assets/abc)\n\n" +
+            "<img width=\"600\" alt=\"Screenshot\" src=\"https://github.com/user-attachments/assets/def\" />\n\n" +
+            "Inline <img src='https://example.com/a.png?x=1&y=2' alt=\"a\"> image.";
+
+        var html = GitHubMarkdownRenderer.RenderToHtml(markdown, safe: true);
+
+        Assert.Contains(@"<img src=""https://github.com/user-attachments/assets/abc"" alt=""shot"" />", html);
+        Assert.Contains(@"<img src=""https://github.com/user-attachments/assets/def"" alt=""Screenshot"" width=""600"" />", html);
+        Assert.Contains(@"<img src=""https://example.com/a.png?x=1&amp;y=2"" alt=""a"" />", html);
+        Assert.DoesNotContain("&lt;img", html);
+    }
+
+    [Theory]
+    [InlineData("<img src=\"javascript:alert(1)\">")]
+    [InlineData("<img src=\"//evil.example/a.png\">")]
+    [InlineData("<img alt=\"no source\">")]
+    public void SafeRenderingLeavesUnsafeImageTagsEscaped(string markdown)
+    {
+        var html = GitHubMarkdownRenderer.RenderToHtml(markdown, safe: true);
+
+        Assert.DoesNotContain("<img", html);
+        Assert.Contains("&lt;img", html);
+    }
+
+    [Fact]
+    public void SafeRenderingDropsExtraImageAttributesAndBadDimensions()
+    {
+        var html = GitHubMarkdownRenderer.RenderToHtml("<img src=\"https://example.com/a.png\" onerror=\"alert(1)\" style=\"x\" width=\"100;x\" height=\"50%\">", safe: true);
+
+        Assert.Equal(@"<img src=""https://example.com/a.png"" alt="""" height=""50%"" />", html.Trim().Replace("<p>", "").Replace("</p>", ""));
+    }
+
+    [Fact]
+    public void SafeRenderingKeepsImageTagsInsideCodeEscaped()
+    {
+        var html = GitHubMarkdownRenderer.RenderToHtml("`<img src=\"https://example.com/a.png\">`\n\n```html\n<img src=\"https://example.com/b.png\">\n```", safe: true);
+
+        Assert.DoesNotContain("<img", html);
+    }
+
+    [Theory]
+    [InlineData("[x](/ \"<img src='https://example.com/ onmouseover=alert(1)//'>\")")]
+    [InlineData("[x](/ \"<img src='https://example.com/a.png'>\")")]
+    [InlineData("![<img src='https://example.com/ onmouseover=alert(1)//'>](https://example.com/b.png)")]
+    public void SafeRenderingNeverRestoresImageTagsInsideAttributes(string markdown)
+    {
+        var html = GitHubMarkdownRenderer.RenderToHtml(markdown, safe: true);
+
+        Assert.Contains("&lt;img", html);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "<(a|img) "));
+    }
+
+    [Fact]
+    public void SafeRenderingRejectsImageSourcesWithWhitespace()
+    {
+        var html = GitHubMarkdownRenderer.RenderToHtml("<img src='https://example.com/ onmouseover=alert(1)//'>", safe: true);
+
+        Assert.DoesNotContain("<img", html);
+    }
 }
+

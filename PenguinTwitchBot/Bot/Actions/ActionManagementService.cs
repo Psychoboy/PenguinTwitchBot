@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
 
 namespace PenguinTwitchBot.Bot.Actions
@@ -63,7 +64,7 @@ namespace PenguinTwitchBot.Bot.Actions
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error creating action {ActionName}", action.Name);
+                _logger.LogError(ex, "Error creating action {ActionName}", LogSanitizer.Clean(action.Name));
                 throw;
             }
         }
@@ -79,7 +80,7 @@ namespace PenguinTwitchBot.Bot.Actions
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error updating action {ActionName}", action.Name);
+                _logger.LogError(ex, "Error updating action {ActionName}", LogSanitizer.Clean(action.Name));
                 throw;
             }
         }
@@ -120,7 +121,7 @@ namespace PenguinTwitchBot.Bot.Actions
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error getting actions by trigger type {TriggerType} and name {TriggerName}", triggerType, triggerName);
+                _logger.LogError(ex, "Error getting actions by trigger type {TriggerType} and name {TriggerName}", triggerType, LogSanitizer.Clean(triggerName));
                 throw;
             }
         }
@@ -185,13 +186,6 @@ namespace PenguinTwitchBot.Bot.Actions
             return await unitOfWork.Triggers.GetTriggersForActionAsync(actionId);
         }
 
-        public async Task<List<TriggerType>> GetAllTriggersAsync()
-        {
-            using var scope = _serviceScopeFactory.CreateScope();
-            var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            return await unitOfWork.Triggers.GetAllAsync();
-        }
-
         public async Task<TriggerType?> GetTriggerByIdAsync(Guid id)
         {
             using var scope = _serviceScopeFactory.CreateScope();
@@ -210,7 +204,7 @@ namespace PenguinTwitchBot.Bot.Actions
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error creating trigger {TriggerName}", trigger.Name);
+                _logger.LogError(ex, "Error creating trigger {TriggerName}", LogSanitizer.Clean(trigger.Name));
                 throw;
             }
         }
@@ -226,7 +220,7 @@ namespace PenguinTwitchBot.Bot.Actions
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error updating trigger {TriggerName}", trigger.Name);
+                _logger.LogError(ex, "Error updating trigger {TriggerName}", LogSanitizer.Clean(trigger.Name));
                 throw;
             }
         }
