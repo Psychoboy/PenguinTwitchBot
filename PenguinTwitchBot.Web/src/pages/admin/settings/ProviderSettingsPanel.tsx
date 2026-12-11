@@ -78,7 +78,7 @@ export function ProviderSettingsPanel({ providerId }: { providerId: string }) {
   });
 
   if (query.isLoading) return <Skeleton height={240} />;
-  if (query.isError || !data) {
+  if (!data) {
     return <QueryErrorAlert title="Could not load settings" error={query.error} onRetry={() => void query.refetch()} />;
   }
 

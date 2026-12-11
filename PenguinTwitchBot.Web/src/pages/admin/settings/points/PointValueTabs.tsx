@@ -79,9 +79,9 @@ export function MiscAssignmentsTab() {
       </Text>
       {query.isLoading || typesQuery.isLoading ? (
         <Stack gap="xs">{[0, 1, 2].map((i) => <Skeleton key={i} height={36} />)}</Stack>
-      ) : query.isError ? (
+      ) : query.isError && !query.data ? (
         <QueryErrorAlert title="Could not load point assignments" error={query.error} onRetry={() => void query.refetch()} />
-      ) : typesQuery.isError ? (
+      ) : typesQuery.isError && !typesQuery.data ? (
         <QueryErrorAlert title="Could not load point types" error={typesQuery.error} onRetry={() => void typesQuery.refetch()} />
       ) : (query.data ?? []).length === 0 ? (
         <Text size="sm" c="dimmed" ta="center" py="lg">
@@ -159,7 +159,7 @@ export function MaxBetTab() {
       </Text>
       {query.isLoading ? (
         <Stack gap="xs">{[0, 1].map((i) => <Skeleton key={i} height={40} />)}</Stack>
-      ) : query.isError || !query.data ? (
+      ) : !query.data ? (
         <QueryErrorAlert title="Could not load max bet settings" error={query.error} onRetry={() => void query.refetch()} />
       ) : query.data.entries.length === 0 ? (
         <Text size="sm" c="dimmed" ta="center" py="lg">No point types found.</Text>
@@ -249,7 +249,7 @@ export function TaxTab() {
       </Text>
       {query.isLoading ? (
         <Stack gap="xs">{[0, 1].map((i) => <Skeleton key={i} height={40} />)}</Stack>
-      ) : query.isError ? (
+      ) : query.isError && !query.data ? (
         <QueryErrorAlert title="Could not load tax settings" error={query.error} onRetry={() => void query.refetch()} />
       ) : (query.data ?? []).length === 0 ? (
         <Text size="sm" c="dimmed" ta="center" py="lg">No point types found.</Text>
@@ -417,9 +417,9 @@ export function TopTab() {
       </Text>
       {query.isLoading || typesQuery.isLoading ? (
         <Skeleton height={60} maw={420} />
-      ) : query.isError ? (
+      ) : query.isError && !query.data ? (
         <QueryErrorAlert title="Could not load Top settings" error={query.error} onRetry={() => void query.refetch()} />
-      ) : typesQuery.isError ? (
+      ) : typesQuery.isError && !typesQuery.data ? (
         <QueryErrorAlert title="Could not load point types" error={typesQuery.error} onRetry={() => void typesQuery.refetch()} />
       ) : (
         <Group align="flex-end" gap="sm" wrap="wrap">
@@ -457,7 +457,7 @@ export function PassivePointsTab() {
       </Text>
       {query.isLoading ? (
         <SimpleGrid cols={{ base: 1, md: 2 }}>{[0, 1].map((i) => <Skeleton key={i} height={300} />)}</SimpleGrid>
-      ) : query.isError ? (
+      ) : query.isError && !query.data ? (
         <QueryErrorAlert title="Could not load point types" error={query.error} onRetry={() => void query.refetch()} />
       ) : (query.data ?? []).length === 0 ? (
         <Text size="sm" c="dimmed" ta="center" py="lg">No point types found.</Text>

@@ -311,7 +311,7 @@ export function MediaLibraryView({
             <Skeleton key={i} height={compact ? 170 : 220} radius="sm" />
           ))}
         </SimpleGrid>
-      ) : mediaQuery.isError ? (
+      ) : mediaQuery.isError && !mediaQuery.data ? (
         <Alert color="ptbError" icon={<AlertCircle size={16} />}>
           <Group justify="space-between" wrap="wrap" gap="xs">
             <Text size="sm">

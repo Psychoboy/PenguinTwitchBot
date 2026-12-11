@@ -21,7 +21,7 @@ export function GeneralSettingsTab() {
   const settings = query.data;
 
   if (query.isLoading) return <Skeleton height={260} />;
-  if (query.isError || !settings) {
+  if (!settings) {
     return <QueryErrorAlert title="Could not load general settings" error={query.error} onRetry={() => void query.refetch()} />;
   }
 

@@ -348,7 +348,7 @@ export function GameThemesPage() {
 
           {query.isLoading ? (
             <Skeleton height={360} />
-          ) : query.isError ? (
+          ) : query.isError && !query.data ? (
             <QueryErrorAlert title="Could not load themes" error={query.error} onRetry={() => void query.refetch()} />
           ) : query.data && !query.data.dropGamesEnabled ? (
             <Alert color="ptbWarning" icon={<AlertCircle size={16} />}>

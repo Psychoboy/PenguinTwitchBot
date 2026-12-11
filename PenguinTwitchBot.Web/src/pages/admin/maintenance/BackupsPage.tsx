@@ -195,7 +195,7 @@ function BackupsContent() {
             )}
             {listQuery.isLoading ? (
               <Skeleton height={200} />
-            ) : listQuery.isError || !list ? (
+            ) : !list ? (
               <QueryErrorAlert title="Could not load backups" error={listQuery.error} onRetry={() => void listQuery.refetch()} />
             ) : list.backups.length === 0 ? (
               <Stack align="center" gap={4} py="lg">
@@ -376,7 +376,7 @@ function RetentionCard() {
         </Stack>
         {query.isLoading ? (
           <Skeleton height={80} />
-        ) : query.isError || !values ? (
+        ) : !values ? (
           <QueryErrorAlert title="Could not load retention settings" error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <>

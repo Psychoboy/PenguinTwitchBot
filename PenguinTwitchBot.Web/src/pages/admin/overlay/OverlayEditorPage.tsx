@@ -376,7 +376,7 @@ function OverlayEditorContent() {
       </Container>
     );
   }
-  if (bootQuery.isError || !bootQuery.data) {
+  if (!bootQuery.data) {
     return (
       <Container fluid py="md">
         <QueryErrorAlert title="Unable to load overlay editor" error={bootQuery.error} onRetry={() => void bootQuery.refetch()} />
@@ -643,7 +643,7 @@ function OverlayEditorContent() {
         </Group>
 
         {/* Scrollable Canvas Viewport */}
-        {layoutQuery.isError ? (
+        {layoutQuery.isError && !layoutQuery.data ? (
           <Box p="md">
             <QueryErrorAlert title="Unable to load layout" error={layoutQuery.error} onRetry={() => void layoutQuery.refetch()} />
           </Box>

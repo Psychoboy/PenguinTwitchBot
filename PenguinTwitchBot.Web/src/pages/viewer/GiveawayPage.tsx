@@ -83,7 +83,7 @@ export function GiveawayPage() {
     );
   }
 
-  if (giveawayQuery.isError || !data) {
+  if (!data) {
     return (
       <Container size="md" py="md">
         <QueryErrorAlert title="Could not load giveaway" error={giveawayQuery.error} onRetry={() => void giveawayQuery.refetch()} />
@@ -107,6 +107,11 @@ export function GiveawayPage() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
+        {giveawayQuery.isError && (
+          <Text size="xs" c="ptbWarning">
+            Could not refresh the giveaway. Showing the last update; it will retry automatically.
+          </Text>
+        )}
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
           <Stack gap="md">
             {data.bonus.enabled && <BonusClaimCard bonus={data.bonus} />}

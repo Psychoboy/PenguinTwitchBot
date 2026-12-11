@@ -94,7 +94,7 @@ export function ActionExecutionDetailsModal({
     >
       {query.isLoading ? (
         <Skeleton height={240} />
-      ) : query.isError || !detail ? (
+      ) : !detail ? (
         <QueryErrorAlert
           title={query.error instanceof ApiError && query.error.status === 404 ? 'Execution log not found or expired from memory' : 'Failed to load execution log'}
           error={query.error}

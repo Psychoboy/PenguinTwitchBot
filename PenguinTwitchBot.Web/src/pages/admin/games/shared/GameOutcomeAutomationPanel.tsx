@@ -218,7 +218,7 @@ export function GameOutcomeAutomationPanel({
           <Skeleton height={34} />
           <Skeleton height={34} />
         </Stack>
-      ) : automationsQuery.isError ? (
+      ) : automationsQuery.isError && !automationsQuery.data ? (
         <Alert color="ptbError" icon={<AlertCircle size={16} />}>
           <Group justify="space-between" gap="xs">
             <Text size="xs">

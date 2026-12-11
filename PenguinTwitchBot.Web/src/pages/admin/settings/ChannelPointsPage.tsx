@@ -267,7 +267,7 @@ function ChannelPointsContent() {
               <SimpleGrid cols={{ base: 1, sm: 2, lg: 3, xl: 4 }}>
                 {[0, 1, 2, 3].map((i) => <Skeleton key={i} height={150} />)}
               </SimpleGrid>
-            ) : query.isError ? (
+            ) : query.isError && !query.data ? (
               <QueryErrorAlert title="Could not load rewards" error={query.error} onRetry={() => void query.refetch()} />
             ) : filtered.length === 0 ? (
               <Text size="sm" c="dimmed" ta="center" py="lg">

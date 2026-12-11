@@ -215,7 +215,7 @@ function ObsConnectionsContent() {
         <Card withBorder className="ptb-surface" padding="md">
           {query.isLoading ? (
             <Stack gap="xs">{[0, 1, 2].map((i) => <Skeleton key={i} height={40} />)}</Stack>
-          ) : query.isError ? (
+          ) : query.isError && !query.data ? (
             <QueryErrorAlert title="Could not load OBS connections" error={query.error} onRetry={() => void query.refetch()} />
           ) : connections.length === 0 ? (
             <Text size="sm" c="dimmed" ta="center" py="lg">

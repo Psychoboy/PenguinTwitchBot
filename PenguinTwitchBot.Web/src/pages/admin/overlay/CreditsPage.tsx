@@ -431,7 +431,7 @@ function CreditsContent() {
       </Container>
     );
   }
-  if (stateQuery.isError || !stateQuery.data) {
+  if (!stateQuery.data) {
     return (
       <Container fluid py="md">
         <QueryErrorAlert title="Unable to load Stream Credits" error={stateQuery.error} onRetry={() => void stateQuery.refetch()} />
@@ -828,7 +828,7 @@ function CreditsContent() {
 
                     {eventsQuery.isLoading ? (
                       <Skeleton height={160} />
-                    ) : eventsQuery.isError ? (
+                    ) : eventsQuery.isError && !eventsQuery.data ? (
                       <QueryErrorAlert title="Could not load credit events" error={eventsQuery.error} onRetry={() => void eventsQuery.refetch()} />
                     ) : (eventsQuery.data ?? []).filter((e) => !eventTypeFilter || e.eventType === eventTypeFilter).length === 0 ? (
                       <Text size="sm" c="dimmed">No credit events in this time window.</Text>

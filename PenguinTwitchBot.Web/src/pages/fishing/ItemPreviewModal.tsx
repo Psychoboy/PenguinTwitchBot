@@ -38,7 +38,7 @@ export function ItemPreviewModal({ shopItemId, onClose }: ItemPreviewModalProps)
           <Skeleton height={28} />
           <Skeleton height={120} />
         </Stack>
-      ) : query.isError ? (
+      ) : query.isError && !query.data ? (
         <QueryErrorAlert title="Unable to load item preview" error={query.error} onRetry={() => void query.refetch()} />
       ) : item ? (
         <Stack gap="md">

@@ -105,7 +105,7 @@ export function CountersWidget({ widgetId, title, isStreamer }: { widgetId: stri
           )}
         </Group>
         <Divider color="var(--ptb-divider)" />
-        {query.isError ? (
+        {query.isError && !query.data ? (
           <QueryErrorAlert title="Could not load counters" error={query.error} onRetry={() => void query.refetch()} />
         ) : query.isLoading || !data ? (
           <Skeleton height={90} />

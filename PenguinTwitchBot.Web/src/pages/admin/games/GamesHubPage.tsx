@@ -260,7 +260,7 @@ export function GamesHubPage() {
               <Skeleton height={130} />
               <Skeleton height={240} />
             </Stack>
-          ) : hubQuery.isError || !data ? (
+          ) : !data ? (
             <Alert color="ptbError" icon={<AlertCircle size={16} />}>
               <Group justify="space-between" gap="xs">
                 <Text size="sm">

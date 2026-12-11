@@ -242,7 +242,7 @@ function RaidHistoryContent() {
 
         {query.isLoading ? (
           <Skeleton height={360} />
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <QueryErrorAlert title="Could not load raid history" error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <>

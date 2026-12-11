@@ -359,7 +359,7 @@ export function AdminNavSection({
               />
               {debouncedQuery.trim().length > 0 && !searchQuery.isFetching && (
                 <Stack gap={4} mah={340} style={{ overflowY: 'auto' }}>
-                  {searchQuery.isError ? (
+                  {searchQuery.isError && !searchQuery.data ? (
                     <Group justify="space-between" align="center" px={4} gap="xs">
                       <Text size="xs" c="ptbError">
                         Search failed.

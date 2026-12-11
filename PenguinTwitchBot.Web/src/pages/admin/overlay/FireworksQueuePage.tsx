@@ -106,7 +106,7 @@ function FireworksQueueContent() {
     );
   }
 
-  if (query.isError || !query.data) {
+  if (!query.data) {
     return (
       <Container fluid py="md">
         <QueryErrorAlert title="Could not load Fireworks Queue" error={query.error} onRetry={() => void query.refetch()} />

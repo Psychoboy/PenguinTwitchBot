@@ -72,7 +72,7 @@ export function ScheduledJobsTab() {
   });
 
   if (query.isLoading) return <Skeleton height={420} />;
-  if (query.isError || !catalog || !rows) {
+  if (!catalog || !rows) {
     return <QueryErrorAlert title="Could not load scheduled jobs" error={query.error} onRetry={() => void query.refetch()} />;
   }
 

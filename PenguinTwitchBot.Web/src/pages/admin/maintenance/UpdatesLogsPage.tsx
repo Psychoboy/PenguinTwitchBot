@@ -161,7 +161,7 @@ function UpdatesLogsContent() {
 
         {statusQuery.isLoading ? (
           <Skeleton height={360} />
-        ) : statusQuery.isError || !status ? (
+        ) : !status ? (
           <QueryErrorAlert title="Could not load update status" error={statusQuery.error} onRetry={() => void statusQuery.refetch()} />
         ) : (
           <>

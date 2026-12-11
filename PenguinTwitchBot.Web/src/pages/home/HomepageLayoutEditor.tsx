@@ -363,7 +363,7 @@ export function HomepageLayoutEditor({ layout, onDone }: { layout: HomepageLayou
                                   searchable
                                   disabled={busy}
                                   w={180}
-                                  error={countersQuery.isError ? 'Could not load counters' : undefined}
+                                  error={countersQuery.isError && !countersQuery.data ? 'Could not load counters' : undefined}
                                   onChange={(v) => updateCounter(index, counterIndex, { counterName: v ?? '' })}
                                 />
                               )}

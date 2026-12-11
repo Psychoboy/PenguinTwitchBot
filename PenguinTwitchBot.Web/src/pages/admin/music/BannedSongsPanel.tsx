@@ -144,7 +144,7 @@ export function BannedSongsPanel() {
 
           {query.isLoading ? (
             <Skeleton height={160} />
-          ) : query.isError ? (
+          ) : query.isError && !query.data ? (
             <QueryErrorAlert title="Unable to load banned songs" error={query.error} onRetry={() => void query.refetch()} />
           ) : filtered.length === 0 ? (
             <Text size="sm" c="dimmed">No songs are banned.</Text>

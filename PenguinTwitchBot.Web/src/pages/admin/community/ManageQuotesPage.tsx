@@ -202,7 +202,7 @@ function ManageQuotesContent() {
 
         {query.isLoading ? (
           <Skeleton height={320} />
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <QueryErrorAlert title="Could not load quotes" error={query.error} onRetry={() => void query.refetch()} />
         ) : !featureEnabled ? (
           <Alert color="ptbWarning" title="Feature disabled">

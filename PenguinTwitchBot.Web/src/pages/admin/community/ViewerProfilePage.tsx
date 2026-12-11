@@ -111,7 +111,7 @@ function ViewerProfileContent() {
           <Alert color="ptbWarning" title="Viewer not found">
             No viewer named '{lookup}' was found.
           </Alert>
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <QueryErrorAlert title="Could not load viewer" error={query.error} onRetry={() => void query.refetch()} />
         ) : query.data ? (
           <ProfileView key={query.data.id} viewer={query.data} />
@@ -326,7 +326,7 @@ function ChatHistory({ viewerId }: { viewerId: string }) {
       </Group>
       {query.isLoading ? (
         <Skeleton height={240} />
-      ) : query.isError ? (
+      ) : query.isError && !query.data ? (
         <QueryErrorAlert title="Could not load chat history" error={query.error} onRetry={() => void query.refetch()} />
       ) : !query.data || query.data.items.length === 0 ? (
         <Text size="sm" c="dimmed" ta="center" py="lg">No chat messages found.</Text>

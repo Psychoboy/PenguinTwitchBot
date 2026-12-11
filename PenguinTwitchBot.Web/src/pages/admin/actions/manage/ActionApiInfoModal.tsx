@@ -115,7 +115,7 @@ export function ActionApiInfoModal({
 
         {query.isLoading ? (
           <Skeleton height={56} />
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <QueryErrorAlert title="Failed to load webauth configuration" error={query.error} onRetry={() => void query.refetch()} />
         ) : info && !info.isStreamer ? (
           <Alert color="ptbInfo" variant="light">

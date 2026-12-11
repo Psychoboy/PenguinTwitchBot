@@ -72,7 +72,7 @@ export function RetentionTab() {
         </Stack>
         {query.isLoading ? (
           <Skeleton height={160} />
-        ) : query.isError || !values ? (
+        ) : !values ? (
           <QueryErrorAlert title="Could not load retention settings" error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <>

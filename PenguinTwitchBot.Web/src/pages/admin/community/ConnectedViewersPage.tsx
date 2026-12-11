@@ -115,7 +115,7 @@ function ConnectedViewersContent() {
 
         {query.isLoading ? (
           <Skeleton height={320} />
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <QueryErrorAlert title="Could not load connected viewers" error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <>

@@ -37,7 +37,7 @@ export function MarkdownGuideDialog({ opened, onClose }: MarkdownGuideDialogProp
       <Stack gap="md">
         {query.isLoading ? (
           <Skeleton height={260} />
-        ) : query.isError || !guide ? (
+        ) : !guide ? (
           <QueryErrorAlert title="Could not load the Markdown guide" error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <Tabs defaultValue="0" keepMounted={false}>

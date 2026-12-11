@@ -280,7 +280,7 @@ export function ChatGameSettingsPage() {
 
             {hubQuery.isLoading ? (
               <Skeleton height={220} />
-            ) : hubQuery.isError ? (
+            ) : hubQuery.isError && !hubQuery.data ? (
               <QueryErrorAlert title="Failed to load chat games" error={hubQuery.error} onRetry={() => void hubQuery.refetch()} />
             ) : (
               <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="sm">
@@ -328,7 +328,7 @@ export function ChatGameSettingsPage() {
               <Skeleton height={80} />
               <Skeleton height={260} />
             </Stack>
-          ) : gameQuery.isError || !data ? (
+          ) : !data ? (
             <QueryErrorAlert title="Could not load game settings" error={gameQuery.error} onRetry={() => void gameQuery.refetch()} />
           ) : (
             <>

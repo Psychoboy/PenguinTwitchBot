@@ -149,7 +149,7 @@ function ThemeSettingsContent() {
           <Card withBorder className="ptb-surface" padding="md">
             {query.isLoading ? (
               <Skeleton height={260} />
-            ) : query.isError || !themes ? (
+            ) : !themes ? (
               <QueryErrorAlert title="Could not load themes" error={query.error} onRetry={() => void query.refetch()} />
             ) : themes.length === 0 ? (
               <Text c="dimmed" ta="center" py="lg">

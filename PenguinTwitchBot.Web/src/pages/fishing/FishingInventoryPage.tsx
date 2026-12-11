@@ -279,7 +279,7 @@ export function FishingInventoryPage() {
             <Skeleton height={120} />
             <Skeleton height={280} />
           </Stack>
-        ) : invQuery.isError ? (
+        ) : invQuery.isError && !invQuery.data ? (
           <QueryErrorAlert
             title="Could not load inventory"
             error={invQuery.error}
@@ -405,7 +405,7 @@ export function FishingInventoryPage() {
       >
         {catchRatesQuery.isLoading ? (
           <Skeleton height={160} />
-        ) : catchRatesQuery.isError ? (
+        ) : catchRatesQuery.isError && !catchRatesQuery.data ? (
           <QueryErrorAlert title="Unable to load catch rates" error={catchRatesQuery.error} onRetry={() => void catchRatesQuery.refetch()} />
         ) : catchRatesQuery.data ? (
           <Stack gap="md">

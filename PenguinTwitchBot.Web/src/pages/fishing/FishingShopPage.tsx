@@ -289,7 +289,7 @@ export function FishingShopPage() {
             <Skeleton height={110} />
             <Skeleton height={280} />
           </Stack>
-        ) : shopQuery.isError ? (
+        ) : shopQuery.isError && !shopQuery.data ? (
           <QueryErrorAlert title="Could not load shop" error={shopQuery.error} onRetry={() => void shopQuery.refetch()} />
         ) : !data?.featureEnabled ? (
           <Alert color="ptbWarning">Fishing is currently disabled by the streamer.</Alert>

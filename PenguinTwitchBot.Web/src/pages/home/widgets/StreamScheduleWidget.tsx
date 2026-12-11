@@ -37,7 +37,7 @@ export function StreamScheduleWidget() {
           </Text>
         </Group>
         <Divider color="var(--ptb-divider)" />
-        {query.isError ? (
+        {query.isError && !query.data ? (
           <QueryErrorAlert title="Could not load the schedule" error={query.error} onRetry={() => void query.refetch()} />
         ) : query.isLoading ? (
           <Skeleton height={120} />

@@ -111,7 +111,7 @@ export function ActionRecipeWizardModal({ opened, bootstrap, initialRecipeId, on
     createMutation.reset();
     onClose();
   };
-  const loadError = recipesQuery.isError ? recipesQuery : contextQuery.isError ? contextQuery : null;
+  const loadError = recipesQuery.isError && !recipesQuery.data ? recipesQuery : contextQuery.isError && !contextQuery.data ? contextQuery : null;
 
   return (
     <Modal

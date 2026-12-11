@@ -137,7 +137,7 @@ export function LibraryCard<T extends VoiceDto>({ title, description, query, act
         )}
         {query.isLoading ? (
           <Skeleton height={240} />
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <QueryErrorAlert title={`Could not load ${title.toLowerCase()}`} error={query.error} onRetry={() => void query.refetch()} />
         ) : voices.length === 0 ? (
           <Text size="sm" c="dimmed" ta="center" py="md">{emptyText ?? 'No voices available.'}</Text>

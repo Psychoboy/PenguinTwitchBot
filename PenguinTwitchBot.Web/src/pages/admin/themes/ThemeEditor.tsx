@@ -211,7 +211,7 @@ export function ThemeEditor({ initial, onClose }: ThemeEditorProps) {
                     raw={draft[paletteSide]}
                     resolved={resolved ? (paletteSide === 'darkPalette' ? resolved.darkPalette : resolved.lightPalette) : null}
                     lowContrast={paletteSide === 'darkPalette' ? preview.data?.darkLowContrast : preview.data?.lightLowContrast}
-                    previewError={preview.isError ? errorMessage(preview.error) : null}
+                    previewError={preview.isError && !preview.data ? errorMessage(preview.error) : null}
                     label={paletteSide === 'darkPalette' ? 'Dark' : 'Light'}
                     onChange={(key, value) => setColor(paletteSide, key, value)}
                   />

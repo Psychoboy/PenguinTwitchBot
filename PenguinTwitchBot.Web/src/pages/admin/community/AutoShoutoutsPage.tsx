@@ -204,7 +204,7 @@ function AutoShoutoutsContent() {
 
         {query.isLoading ? (
           <Skeleton height={320} />
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <QueryErrorAlert title="Could not load auto shoutouts" error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <>

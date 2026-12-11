@@ -122,7 +122,7 @@ export function TopSubscribersCard({
         </Group>
       </Group>
 
-      {query.isError ? (
+      {query.isError && !query.data ? (
         <QueryErrorAlert title="Could not load subscribers" error={query.error} onRetry={() => void query.refetch()} />
       ) : query.isLoading ? (
         <Stack gap="xs">

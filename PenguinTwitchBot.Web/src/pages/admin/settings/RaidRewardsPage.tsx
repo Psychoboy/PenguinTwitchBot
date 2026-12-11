@@ -118,7 +118,7 @@ function RaidRewardsContent() {
       </Container>
     );
   }
-  if (query.isError || !query.data) {
+  if (!query.data) {
     return (
       <Container fluid py="sm">
         <Stack gap="md">
@@ -272,7 +272,7 @@ function RaidRewardPreview({ settings, pointTypes }: { settings: RaidRewardSetti
       <Text size="sm" fw={700} mb={6}>
         Preview
       </Text>
-      {preview.isError ? (
+      {preview.isError && !preview.data ? (
         <Text size="sm">{text}</Text>
       ) : !preview.data ? (
         <Skeleton height={20} />

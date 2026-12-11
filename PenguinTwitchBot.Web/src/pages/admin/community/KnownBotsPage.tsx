@@ -129,7 +129,7 @@ function KnownBotsContent() {
 
         {query.isLoading ? (
           <Skeleton height={280} />
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <QueryErrorAlert title="Could not load known bots" error={query.error} onRetry={() => void query.refetch()} />
         ) : (
           <Card withBorder className="ptb-surface" padding="md">
