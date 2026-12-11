@@ -12,8 +12,9 @@ import {
   Title,
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Coins, Shield, Timer, Wrench } from 'lucide-react';
+import { Coins, Shield, Timer, Wrench } from 'lucide-react';
 import { fetchFishingItemPreview } from '../../api/fishingApi';
+import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 
 interface ItemPreviewModalProps {
   shopItemId: string | null;
@@ -38,9 +39,7 @@ export function ItemPreviewModal({ shopItemId, onClose }: ItemPreviewModalProps)
           <Skeleton height={120} />
         </Stack>
       ) : query.isError ? (
-        <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-          {query.error instanceof Error ? query.error.message : 'Unable to load item preview.'}
-        </Alert>
+        <QueryErrorAlert title="Unable to load item preview" error={query.error} onRetry={() => void query.refetch()} />
       ) : item ? (
         <Stack gap="md">
           <div>

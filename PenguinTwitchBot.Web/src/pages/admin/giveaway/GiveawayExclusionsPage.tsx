@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Anchor,
   Button,
   Card,
@@ -17,7 +16,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Plus, Trash2, UserX } from 'lucide-react';
+import { Plus, Trash2, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -29,6 +28,7 @@ import {
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 export function GiveawayExclusionsPage() {
   return (
@@ -90,9 +90,7 @@ function GiveawayExclusionsContent() {
   if (query.isError) {
     return (
       <Container fluid py="md">
-        <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load exclusions">
-          {query.error instanceof Error ? query.error.message : 'Unexpected error'}
-        </Alert>
+        <QueryErrorAlert title="Could not load exclusions" error={query.error} onRetry={() => void query.refetch()} />
       </Container>
     );
   }

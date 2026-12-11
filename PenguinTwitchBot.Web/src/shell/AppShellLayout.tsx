@@ -46,6 +46,7 @@ import { useSignalR } from '../realtime/SignalRProvider';
 import { usePtbTheme } from '../theme/ThemeProvider';
 import { AdminNavSection } from './AdminNavSection';
 import { AnnouncementBanners } from './AnnouncementBanners';
+import { AppUpdateBanner } from './AppUpdateBanner';
 
 export function AppShellLayout() {
   const [mobileOpened, { toggle: toggleMobile, close: closeMobile }] = useDisclosure();
@@ -268,14 +269,16 @@ export function AppShellLayout() {
             className="ptb-nav-link"
           />
 
-          <NavLink
-            component={Link}
-            to="/play"
-            label="Live Games"
-            leftSection={<Gamepad2 size={16} />}
-            active={location.pathname === '/play'}
-            className="ptb-nav-link"
-          />
+          {(isFeatureEnabled('Fishing', false) || isFeatureEnabled('DropGames', true)) && (
+            <NavLink
+              component={Link}
+              to="/play"
+              label="Live Games"
+              leftSection={<Gamepad2 size={16} />}
+              active={location.pathname === '/play'}
+              className="ptb-nav-link"
+            />
+          )}
 
           <NavLink
             component={Link}
@@ -436,6 +439,7 @@ export function AppShellLayout() {
       </AppShell.Navbar>
 
       <AppShell.Main className="ptb-main">
+        <AppUpdateBanner />
         <AnnouncementBanners />
         <Outlet />
       </AppShell.Main>

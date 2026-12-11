@@ -15,7 +15,6 @@ import {
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import {
-  AlertCircle,
   Backpack,
   Coins,
   Diamond,
@@ -30,6 +29,7 @@ import {
 import { fetchFishingHelp } from '../../api/fishingApi';
 import { FishingNavBar } from './FishingNavBar';
 import { getRarityColor } from './fishingHelpers';
+import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 
 const RARITY_ORDER = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythical'];
 
@@ -67,9 +67,7 @@ export function FishingHelpPage() {
             <Skeleton height={220} />
           </Stack>
         ) : query.isError ? (
-          <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load fishing guide">
-            {query.error instanceof Error ? query.error.message : 'Unexpected error'}
-          </Alert>
+          <QueryErrorAlert title="Could not load fishing guide" error={query.error} onRetry={() => void query.refetch()} />
         ) : !resp?.featureEnabled || !help ? (
           <Alert color="ptbWarning">Fishing is currently disabled by the streamer.</Alert>
         ) : (

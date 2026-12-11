@@ -16,11 +16,12 @@ import {
   Title,
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, History, Radio, RefreshCw, TrendingUp, Trophy } from 'lucide-react';
+import { History, Radio, RefreshCw, TrendingUp, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { fetchFishingTournaments, type FishingTournamentDto } from '../../api/fishingApi';
 import { FishingNavBar } from './FishingNavBar';
 import { formatLocalDateTime, formatScore } from './fishingHelpers';
+import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 
 const ELIGIBLE_FISH_COLLAPSED_COUNT = 5;
 
@@ -255,9 +256,7 @@ export function FishingTournamentsPage() {
             {query.isLoading ? (
               <Skeleton height={220} />
             ) : query.isError ? (
-              <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load tournaments">
-                {query.error instanceof Error ? query.error.message : 'Unexpected error'}
-              </Alert>
+              <QueryErrorAlert title="Could not load tournaments" error={query.error} onRetry={() => void query.refetch()} />
             ) : !query.data?.featureEnabled ? (
               <Alert color="ptbWarning">Fishing is currently disabled by the streamer.</Alert>
             ) : (

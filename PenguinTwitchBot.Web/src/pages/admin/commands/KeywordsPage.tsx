@@ -40,6 +40,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 type KeywordDraft = Omit<KeywordAdminDto, 'id'> & { id?: string };
 
@@ -244,7 +245,7 @@ function KeywordsContent() {
         : '';
 
   if (query.isLoading) return <Container fluid py="md"><Skeleton height={360} /></Container>;
-  if (query.isError) return <Container fluid py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
+  if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load keywords" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   return (
     <Container fluid py="sm">
@@ -383,9 +384,7 @@ function KeywordsContent() {
                           {linkedActionsQuery.isLoading ? (
                             <Skeleton height={48} />
                           ) : linkedActionsQuery.isError ? (
-                            <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-                              Failed to load triggered actions.
-                            </Alert>
+                            <QueryErrorAlert title="Failed to load triggered actions" error={linkedActionsQuery.error} onRetry={() => void linkedActionsQuery.refetch()} />
                           ) : (linkedActionsQuery.data?.length ?? 0) === 0 ? (
                             <Alert color="ptbInfo" variant="light">
                               This keyword does not trigger any actions yet. You can associate actions with this keyword by adding Keyword triggers in{' '}

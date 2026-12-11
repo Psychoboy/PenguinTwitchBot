@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Badge,
   Button,
   Card,
@@ -20,7 +19,6 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   ArrowDown,
   ArrowRight,
   ArrowUp,
@@ -566,9 +564,7 @@ export function LeaderboardsPage() {
         )}
 
         {layoutQuery.isError && (
-          <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load leaderboards">
-            {layoutQuery.error instanceof Error ? layoutQuery.error.message : 'Unexpected error'}
-          </Alert>
+          <QueryErrorAlert title="Could not load leaderboards" error={layoutQuery.error} onRetry={() => void layoutQuery.refetch()} />
         )}
 
         {layoutQuery.isLoading ? (

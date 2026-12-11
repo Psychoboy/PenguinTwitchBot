@@ -18,7 +18,6 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   ArrowDownLeft,
   ArrowUpRight,
   Eye,
@@ -38,6 +37,7 @@ import { useHubEvent } from '../../../realtime/SignalRProvider';
 import { ActionExecutionDetailsModal } from './ActionExecutionDetailsModal';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { formatMilliseconds } from '../../../utils/format';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 function formatShortTimestamp(iso?: string | null): string {
   if (!iso) return '-';
@@ -157,7 +157,7 @@ function ActionHistoryContent() {
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   if (query.isLoading) return <Container fluid py="md"><Skeleton height={280} /></Container>;
-  if (query.isError || !query.data) return <Container fluid py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
+  if (query.isError || !query.data) return <Container fluid py="md"><QueryErrorAlert title="Failed to load action history" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   const totalCount = query.data.totalCount;
   const maxLogs = query.data.maxLogs;

@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Badge,
   Button,
   Card,
@@ -17,7 +16,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Globe, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Globe, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import {
   createExternalCommand,
@@ -32,6 +31,7 @@ import { RankBadge } from '../../../components/RankBadge';
 import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { EditorModal } from '../../../components/EditorModal';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 const EMPTY_EXT: Omit<ExternalCommandAdminDto, 'id'> = {
   commandName: '',
@@ -88,7 +88,7 @@ function ExternalCommandsContent() {
   }, [raw, search]);
 
   if (query.isLoading) return <Container fluid py="md"><Skeleton height={240} /></Container>;
-  if (query.isError) return <Container fluid py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
+  if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load external commands" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   return (
     <Container fluid py="sm">

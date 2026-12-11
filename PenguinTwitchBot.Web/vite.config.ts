@@ -14,7 +14,6 @@ export default defineConfig(({ command }) => ({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/@mantine/')) return 'mantine-vendor';
           if (id.includes('node_modules/@microsoft/signalr')) return 'signalr-vendor';
           if (id.includes('node_modules/@tanstack/')) return 'query-vendor';
           if (

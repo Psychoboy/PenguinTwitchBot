@@ -17,7 +17,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ExternalLink, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { ExternalLink, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import {
   cancelFireworksJob,
@@ -27,6 +27,7 @@ import {
   updateFireworksGlobalCap,
 } from '../../../api/liveToolsApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 export function FireworksQueuePage() {
   return (
@@ -108,9 +109,7 @@ function FireworksQueueContent() {
   if (query.isError || !query.data) {
     return (
       <Container fluid py="md">
-        <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load Fireworks Queue">
-          {query.error instanceof Error ? query.error.message : 'Unexpected error'}
-        </Alert>
+        <QueryErrorAlert title="Could not load Fireworks Queue" error={query.error} onRetry={() => void query.refetch()} />
       </Container>
     );
   }

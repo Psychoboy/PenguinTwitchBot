@@ -65,8 +65,11 @@ public class AppBootstrapControllerTests
                 "Cookies"))
         };
 
+        var buildVersion = Substitute.For<ISpaBuildVersionProvider>();
+        buildVersion.GetBuildId().Returns("abc123");
+
         var controller = new AppBootstrapController(
-            config, backbone, twitchService, features, resolver, revocation, versionCheck)
+            config, backbone, twitchService, features, resolver, revocation, versionCheck, buildVersion)
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext }
         };
@@ -76,6 +79,7 @@ public class AppBootstrapControllerTests
         var ok = Assert.IsType<OkObjectResult>(result.Result);
         var dto = Assert.IsType<AppBootstrapDto>(ok.Value);
         Assert.Equal("My Channel Bot", dto.ApplicationTitle);
+        Assert.Equal("abc123", dto.FrontendBuildId);
         Assert.True(dto.StreamOnline);
         Assert.Equal("Connected", dto.TwitchServiceStatus);
         Assert.False(dto.SessionRevoked);
@@ -112,7 +116,7 @@ public class AppBootstrapControllerTests
         versionCheck.IsUpToDate.Returns(true);
 
         var controller = new AppBootstrapController(
-            config, backbone, twitchService, features, resolver, revocation, versionCheck)
+            config, backbone, twitchService, features, resolver, revocation, versionCheck, Substitute.For<ISpaBuildVersionProvider>())
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };

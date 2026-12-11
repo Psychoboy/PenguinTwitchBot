@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Badge,
   Card,
   Container,
@@ -14,7 +13,7 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Code, Pencil, Search } from 'lucide-react';
+import { Code, Pencil, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   fetchDefaultCommandsAdmin,
@@ -25,6 +24,7 @@ import { RankBadge } from '../../../components/RankBadge';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
 import { DefaultCommandEditorModal } from './DefaultCommandEditorModal';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 export function DefaultCommandsPage() {
   return (
@@ -63,7 +63,7 @@ function DefaultCommandsContent() {
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   if (query.isLoading) return <Container fluid py="md"><Skeleton height={300} /></Container>;
-  if (query.isError) return <Container fluid py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
+  if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load default commands" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   return (
     <Container fluid py="sm">

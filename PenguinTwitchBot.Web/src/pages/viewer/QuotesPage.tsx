@@ -13,10 +13,11 @@ import {
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, PowerOff, Quote, Search } from 'lucide-react';
+import { PowerOff, Quote, Search } from 'lucide-react';
 import { useState } from 'react';
 import { fetchQuotes } from '../../api/viewerApi';
 import { TablePaginationFooter } from '../../components/TablePaginationFooter';
+import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 
 function formatLocalDate(iso: string): string {
   const date = new Date(iso);
@@ -92,9 +93,7 @@ export function QuotesPage() {
           </Group>
 
           {query.isError && (
-            <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load quotes">
-              {query.error instanceof Error ? query.error.message : 'Unexpected error'}
-            </Alert>
+            <QueryErrorAlert title="Could not load quotes" error={query.error} onRetry={() => void query.refetch()} />
           )}
 
           {query.isLoading ? (

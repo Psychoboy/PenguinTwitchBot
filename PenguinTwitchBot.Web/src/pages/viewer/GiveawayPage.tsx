@@ -18,7 +18,6 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   FileText,
   Gavel,
   Gem,
@@ -37,6 +36,7 @@ import { enterGiveaway, fetchGiveawayState } from '../../api/viewerApi';
 import { MarkdownContent } from '../../components/MarkdownContent';
 import { useAppBootstrap } from '../../hooks/useAppBootstrap';
 import { BonusClaimCard } from './BonusClaimCard';
+import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 
 export function GiveawayPage() {
   const queryClient = useQueryClient();
@@ -86,9 +86,7 @@ export function GiveawayPage() {
   if (giveawayQuery.isError || !data) {
     return (
       <Container size="md" py="md">
-        <Alert color="ptbError" icon={<AlertCircle size={18} />} title="Could not load giveaway">
-          {giveawayQuery.error instanceof Error ? giveawayQuery.error.message : 'Unexpected error'}
-        </Alert>
+        <QueryErrorAlert title="Could not load giveaway" error={giveawayQuery.error} onRetry={() => void giveawayQuery.refetch()} />
       </Container>
     );
   }

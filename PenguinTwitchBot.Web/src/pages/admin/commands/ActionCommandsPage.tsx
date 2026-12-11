@@ -22,7 +22,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ChevronDown, ChevronRight, Folder, Play, Plus, Save, Search, Terminal, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Folder, Play, Plus, Save, Search, Terminal, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -38,6 +38,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 type ActionCommandDraft = Omit<ActionCommandAdminDto, 'id'> & { id?: string };
 
@@ -196,7 +197,7 @@ function ActionCommandsContent() {
     !(currentDraft.cost > 0 && !currentDraft.pointTypeId);
 
   if (query.isLoading) return <Container fluid py="md"><Skeleton height={360} /></Container>;
-  if (query.isError) return <Container fluid py="md"><Alert color="ptbError" icon={<AlertCircle size={16} />}>{query.error instanceof Error ? query.error.message : 'Error'}</Alert></Container>;
+  if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load commands" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   return (
     <Container fluid px="md" py="sm">

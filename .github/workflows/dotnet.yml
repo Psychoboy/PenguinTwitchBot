@@ -35,6 +35,8 @@ jobs:
       run: npm run test
     - name: Build
       run: npm run build
+    - name: Bundle budget
+      run: npm run budget
 
   build:
     permissions:

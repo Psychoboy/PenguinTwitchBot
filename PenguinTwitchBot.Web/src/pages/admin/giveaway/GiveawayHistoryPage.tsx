@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Button,
   Card,
   Container,
@@ -17,7 +16,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ArrowDown, ArrowUp, Eye, EyeOff, History, Pencil, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, EyeOff, History, Pencil, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   fetchGiveawayWinnersAdmin,
@@ -26,6 +25,7 @@ import {
 } from '../../../api/liveToolsApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 export function GiveawayHistoryPage() {
   return (
@@ -112,9 +112,7 @@ function GiveawayHistoryContent() {
   if (query.isError) {
     return (
       <Container fluid py="md">
-        <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load giveaway history">
-          {query.error instanceof Error ? query.error.message : 'Unexpected error'}
-        </Alert>
+        <QueryErrorAlert title="Could not load giveaway history" error={query.error} onRetry={() => void query.refetch()} />
       </Container>
     );
   }

@@ -20695,6 +20695,7 @@
           "twitchServiceStatus",
           "sessionRevoked",
           "currentVersion",
+          "frontendBuildId",
           "upgradeAvailable",
           "supportLinks",
           "user",
@@ -20716,6 +20717,9 @@
             "type": "boolean"
           },
           "currentVersion": {
+            "type": "string"
+          },
+          "frontendBuildId": {
             "type": "string"
           },
           "upgradeAvailable": {

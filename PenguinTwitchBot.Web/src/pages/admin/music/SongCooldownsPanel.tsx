@@ -20,7 +20,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Clock, RefreshCw, Save, Search, Trash2 } from 'lucide-react';
+import { Clock, RefreshCw, Save, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   addManualSongCooldown,
@@ -32,6 +32,7 @@ import {
 } from '../../../api/musicApi';
 import { formatLocalDateTime } from '../../fishing/fishingHelpers';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 function formatTimeRemaining(expiresUtc: string): string {
   const diffMs = new Date(expiresUtc).getTime() - Date.now();
@@ -150,9 +151,7 @@ export function SongCooldownsPanel() {
 
   if (query.isError) {
     return (
-      <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-        {query.error instanceof Error ? query.error.message : 'Unable to load song cooldowns.'}
-      </Alert>
+      <QueryErrorAlert title="Unable to load song cooldowns" error={query.error} onRetry={() => void query.refetch()} />
     );
   }
 

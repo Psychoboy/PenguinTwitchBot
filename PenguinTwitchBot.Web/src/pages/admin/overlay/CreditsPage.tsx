@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Badge,
   Box,
   Button,
@@ -24,7 +23,6 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   Copy,
   Download,
   ExternalLink,
@@ -47,6 +45,7 @@ import {
   addManualCreditEvent,
   cloneCreditProfile,
   cloneCreditTheme,
+  createCreditTheme,
   controlCreditsRoll,
   createCreditProfile,
   createCreditsCheckpoint,
@@ -255,17 +254,38 @@ function CreditsContent() {
   });
 
   const createThemeMutation = useMutation({
-    mutationFn: (name: string) => {
-      const sourceId = activeTheme?.id ?? themes[0]?.id;
-      if (!sourceId) throw new Error('No base theme available to clone.');
-      return cloneCreditTheme(sourceId, name);
+    mutationFn: async (name: string) => {
+      if (!currentThemeConfig) throw new Error('No theme styling available to copy.');
+      const created = await createCreditTheme({
+        name,
+        description: 'Custom credits theme',
+        config: currentThemeConfig as unknown as Record<string, unknown>,
+      });
+      if (activeProfile) {
+        await saveCreditProfile(activeProfile.id, {
+          name: activeProfile.name,
+          themeId: created.id,
+          isDefault: activeProfile.isDefault,
+          config: activeProfile.config,
+        });
+      }
+      return created;
     },
     onSuccess: (created) => {
       setNewThemeOpen(false);
       setNewThemeName('');
       setThemeConfigDraft(null);
       setSelectedThemeId(created.id);
-      notifications.show({ title: 'Theme Created', message: `Created '${created.name}'.`, color: 'ptbSuccess' });
+      setPreviewNonce((n) => n + 1);
+      notifications.show({
+        title: 'Theme Created',
+        message: activeProfile ? `Created '${created.name}' and assigned it to '${activeProfile.name}'.` : `Created '${created.name}'.`,
+        color: 'ptbSuccess',
+      });
+      invalidateState();
+    },
+    onError: (err) => {
+      notifications.show({ title: 'Theme Create Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' });
       invalidateState();
     },
   });
@@ -383,9 +403,7 @@ function CreditsContent() {
   if (stateQuery.isError || !stateQuery.data) {
     return (
       <Container fluid py="md">
-        <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-          {stateQuery.error instanceof Error ? stateQuery.error.message : 'Unable to load Stream Credits.'}
-        </Alert>
+        <QueryErrorAlert title="Unable to load Stream Credits" error={stateQuery.error} onRetry={() => void stateQuery.refetch()} />
       </Container>
     );
   }
@@ -633,7 +651,10 @@ function CreditsContent() {
                         }}
                       />
                       <Group gap="xs" wrap="wrap">
-                        <Button size="xs" variant="outline" leftSection={<Plus size={13} />} onClick={() => setNewThemeOpen(true)}>
+                        <Button size="xs" variant="outline" leftSection={<Plus size={13} />} onClick={() => {
+                            setNewThemeName(activeTheme ? `${activeTheme.name} (Custom)` : '');
+                            setNewThemeOpen(true);
+                          }}>
                           New Theme
                         </Button>
                         {activeTheme && currentThemeConfig && !activeTheme.isBuiltIn && (
@@ -936,6 +957,7 @@ function CreditsContent() {
         onSubmit={() => createThemeMutation.mutate(newThemeName.trim())}
       >
         <Stack gap="md">
+          <Text size="sm" c="dimmed">Creates a theme from the current styling, including unsaved edits, and assigns it to the selected profile.</Text>
           <TextInput label="Theme Name" required value={newThemeName} onChange={(e) => setNewThemeName(e.currentTarget.value)} />
         </Stack>
       </EditorModal>

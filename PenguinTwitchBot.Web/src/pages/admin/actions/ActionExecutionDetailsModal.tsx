@@ -19,6 +19,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, CheckCircle2, ChevronRight, XCircle } from 'lucide-react';
 import { fetchActionHistoryDetail } from '../../../api/commandsAdminApi';
 import { formatMilliseconds } from '../../../utils/format';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 function formatTimeMs(iso?: string | null): string {
   if (!iso) return '';
@@ -93,9 +94,7 @@ export function ActionExecutionDetailsModal({
       {query.isLoading ? (
         <Skeleton height={240} />
       ) : query.isError || !detail ? (
-        <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-          {query.error instanceof Error ? query.error.message : 'Execution log not found or expired from memory.'}
-        </Alert>
+        <QueryErrorAlert title="Execution log not found or expired from memory" error={query.error} onRetry={() => void query.refetch()} />
       ) : (
         <ScrollArea.Autosize mah="76vh" pr="xs">
           <Stack gap="md">

@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Badge,
   Box,
   Button,
@@ -20,7 +19,6 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   AlignHorizontalJustifyCenter,
   AlignVerticalJustifyCenter,
   ArrowDown,
@@ -66,6 +64,7 @@ import { getWidgetTileColor, OverlayWidgetTilePreview } from './OverlayWidgetTil
 import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 type DragMode =
   | { kind: 'move'; widgetId: string; startX: number; startY: number; origX: number; origY: number }
@@ -380,9 +379,7 @@ function OverlayEditorContent() {
   if (bootQuery.isError || !bootQuery.data) {
     return (
       <Container fluid py="md">
-        <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-          {bootQuery.error instanceof Error ? bootQuery.error.message : 'Unable to load overlay editor.'}
-        </Alert>
+        <QueryErrorAlert title="Unable to load overlay editor" error={bootQuery.error} onRetry={() => void bootQuery.refetch()} />
       </Container>
     );
   }
@@ -648,9 +645,7 @@ function OverlayEditorContent() {
         {/* Scrollable Canvas Viewport */}
         {layoutQuery.isError ? (
           <Box p="md">
-            <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-              {layoutQuery.error instanceof Error ? layoutQuery.error.message : 'Unable to load layout.'}
-            </Alert>
+            <QueryErrorAlert title="Unable to load layout" error={layoutQuery.error} onRetry={() => void layoutQuery.refetch()} />
           </Box>
         ) : layoutQuery.isLoading || !layoutReady ? (
           <Box p="md" style={{ flex: 1 }}>

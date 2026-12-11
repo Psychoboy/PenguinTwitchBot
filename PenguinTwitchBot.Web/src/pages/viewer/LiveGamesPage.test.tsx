@@ -110,6 +110,9 @@ describe('LiveGamesPage', () => {
       expect(screen.getByText('Parachute Drop')).toBeInTheDocument();
       expect(screen.getByText('Bacon Raffle')).toBeInTheDocument();
     });
+    expect(screen.getByRole('link', { name: 'Tournaments' })).toHaveAttribute('href', '/fishing/tournaments');
+    expect(screen.getByRole('link', { name: 'Inventory' })).toHaveAttribute('href', '/fishing/inventory');
+    expect(screen.getByRole('button', { name: 'Join (!drop)' })).toBeInTheDocument();
 
     const emoteInput = screen.getByPlaceholderText('Search emote (optional)') as HTMLInputElement;
     fireEvent.change(emoteInput, { target: { value: 'penguinWave' } });

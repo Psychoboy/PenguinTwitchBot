@@ -358,6 +358,7 @@ internal partial class Program
         builder.Services.AddScoped<PenguinTwitchBot.Services.HomepageLayoutService>();
         builder.Services.AddScoped<PenguinTwitchBot.Services.IHomepageLayoutService>(p => p.GetRequiredService<PenguinTwitchBot.Services.HomepageLayoutService>());
         builder.Services.AddScoped<PenguinTwitchBot.Services.IStreamerToolsService, PenguinTwitchBot.Services.StreamerToolsService>();
+        builder.Services.AddSingleton<PenguinTwitchBot.Services.ISpaBuildVersionProvider, PenguinTwitchBot.Services.SpaBuildVersionProvider>();
         builder.Services.AddScoped<PenguinTwitchBot.Controllers.Api.V1.StarshipAdminStateBuilder>();
         builder.Services.AddScoped<IActionPackageService, ActionPackageService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.AnnouncementService>();

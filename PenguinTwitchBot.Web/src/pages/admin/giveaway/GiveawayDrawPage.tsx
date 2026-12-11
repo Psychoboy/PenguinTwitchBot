@@ -1,6 +1,5 @@
 import {
   Accordion,
-  Alert,
   Badge,
   Button,
   Card,
@@ -18,7 +17,6 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   Dices,
   Gift,
   Heart,
@@ -42,6 +40,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { useHubEvent } from '../../../realtime/SignalRProvider';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 interface LiveWinnerPayload {
   username?: string;
@@ -131,9 +130,7 @@ function GiveawayDrawContent() {
   if (query.isError || !query.data) {
     return (
       <Container fluid py="md">
-        <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Could not load giveaway draw state">
-          {query.error instanceof Error ? query.error.message : 'Unexpected error'}
-        </Alert>
+        <QueryErrorAlert title="Could not load giveaway draw state" error={query.error} onRetry={() => void query.refetch()} />
       </Container>
     );
   }
