@@ -1,4 +1,4 @@
-import { Button, Group, Modal, Stack, Text, Tooltip, type ModalProps } from '@mantine/core';
+import { Button, Fieldset, Group, Modal, Stack, Text, Tooltip, type ModalProps } from '@mantine/core';
 import type { ReactNode } from 'react';
 
 interface EditorModalProps {
@@ -36,7 +36,9 @@ export function EditorModal({
       withCloseButton={!pending}
     >
       <Stack gap="sm">
-        {children}
+        <Fieldset variant="unstyled" disabled={pending} p={0} m={0}>
+          <Stack gap="sm">{children}</Stack>
+        </Fieldset>
         <Group justify="space-between" mt="xs" wrap="nowrap" gap="sm">
           <Text size="xs" c="dimmed" role={validationError ? 'status' : undefined}>
             {validationError}

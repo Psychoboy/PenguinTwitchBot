@@ -165,9 +165,11 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Misc
             var raidTracker = new RaidTracker(Substitute.For<ILogger<RaidTracker>>(), scopeFactory, twitchService, serviceBackbone, dispatcherSubstitute, Substitute.For<ICommandHandler>(), raidReward);
 
             //Act
-            await raidTracker.Raid("");
+            var result = await raidTracker.Raid("");
 
             //Assert
+            Assert.True(result.IsFailure);
+            Assert.True(result.ShouldApplyCooldown);
             await raidReward.DidNotReceive().AnnounceRaidInitiatedAsync(Arg.Any<string>());
             dbContext.RaidHistory.DidNotReceive().Update(Arg.Any<RaidHistoryEntry>());
             await serviceBackbone.DidNotReceive().SendChatMessage(Arg.Is<string>(m => m.Contains("Starting a raid")));

@@ -54,6 +54,7 @@ import {
 } from '../../../../api/actionsAdminApi';
 import { AlertSubActionEditor, type AlertSubActionValues } from './AlertSubActionEditor';
 import { PlaySoundSubActionEditor } from './PlaySoundSubActionEditor';
+import { QueryErrorAlert } from '../../../../components/QueryErrorAlert';
 
 type WizardStep = 'SelectCategory' | 'SelectSubAction' | 'Configure';
 
@@ -686,7 +687,13 @@ export function SubActionEditorModal({
               onChange={(e) => setSearchText(e.currentTarget.value)}
             />
 
-            {catalogQuery.isLoading ? (
+            {catalogQuery.isError && !catalogQuery.data ? (
+              <QueryErrorAlert
+                title="Could not load sub-actions"
+                error={catalogQuery.error}
+                onRetry={() => void catalogQuery.refetch()}
+              />
+            ) : catalogQuery.isLoading ? (
               <Group justify="center" py="lg">
                 <Loader size="sm" />
                 <Text size="sm" c="dimmed">
@@ -960,6 +967,12 @@ export function SubActionEditorModal({
                 values={alertValues}
                 onChange={(patch) => updateMultipleValues(patch as Record<string, unknown>)}
               />
+            ) : schemaQuery.isError && !schemaQuery.data ? (
+              <QueryErrorAlert
+                title="Could not load sub-action fields"
+                error={schemaQuery.error}
+                onRetry={() => void schemaQuery.refetch()}
+              />
             ) : schemaQuery.isLoading ? (
               <Group justify="center" py="md">
                 <Loader size="sm" />
@@ -1040,7 +1053,7 @@ export function SubActionEditorModal({
             {step === 'Configure' && (
               <Button
                 onClick={handleSubmit}
-                disabled={schemaQuery.isLoading || Boolean(localValidationError)}
+                disabled={schemaQuery.isLoading || (schemaQuery.isError && !schemaQuery.data) || Boolean(localValidationError)}
               >
                 {isEditMode ? 'Update SubAction' : 'Add SubAction'}
               </Button>

@@ -112,6 +112,20 @@ public class UfoClawTests
     }
 
     [Fact]
+    public async Task UpdateSettingsAppliesChangesAtomicallyAndRejectsInvalidValues()
+    {
+        var store = new MemoryStore();
+        var service = CreateService(store, new FakeTimeProvider(DateTimeOffset.UtcNow));
+        await service.SaveSettingsAsync(Settings());
+
+        await service.UpdateSettingsAsync(settings => settings.Volume = 0.25);
+        await Assert.ThrowsAsync<ArgumentException>(() => service.UpdateSettingsAsync(settings => settings.Volume = 5));
+
+        Assert.Equal(0.25, store.Document.Settings.Volume);
+        Assert.Equal("Test prizes", store.Document.Settings.PrizeSets.Single().Name);
+    }
+
+    [Fact]
     public async Task HiddenGrabSettlesOnceAfterRecoveryAndPreservesFrozenResultVariables()
     {
         var store = new MemoryStore();

@@ -114,7 +114,11 @@ public class UfoClawAdminControllerTests
         clawService.GetAsync().Returns(doc);
 
         UfoClawSettings? saved = null;
-        clawService.SaveSettingsAsync(Arg.Do<UfoClawSettings>(s => saved = s)).Returns(Task.CompletedTask);
+        clawService.UpdateSettingsAsync(Arg.Do<Action<UfoClawSettings>>(update =>
+        {
+            update(doc.Settings);
+            saved = doc.Settings;
+        })).Returns(Task.CompletedTask);
 
         var patch = new UfoClawWidgetSettingsPatchRequest(
             SoundEnabled: false,

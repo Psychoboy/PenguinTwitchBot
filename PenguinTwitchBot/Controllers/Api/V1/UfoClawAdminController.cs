@@ -66,18 +66,18 @@ public sealed class UfoClawAdminController(
 
         try
         {
-            var current = (await clawService.GetAsync()).Settings;
-            current.SoundEnabled = patch.SoundEnabled;
-            current.Volume = patch.Volume;
-            current.Tease = patch.Tease;
-            current.SlipChancePercent = patch.SlipChancePercent;
-            current.MaxSuspenseDrops = patch.MaxSuspenseDrops;
-            current.AutoHide = patch.AutoHide;
-            current.PitBackgroundEnabled = patch.PitBackgroundEnabled;
-            current.LeftSafeGapPixels = patch.LeftSafeGapPixels;
-            current.RightSafeGapPixels = patch.RightSafeGapPixels;
-
-            await clawService.SaveSettingsAsync(current);
+            await clawService.UpdateSettingsAsync(current =>
+            {
+                current.SoundEnabled = patch.SoundEnabled;
+                current.Volume = patch.Volume;
+                current.Tease = patch.Tease;
+                current.SlipChancePercent = patch.SlipChancePercent;
+                current.MaxSuspenseDrops = patch.MaxSuspenseDrops;
+                current.AutoHide = patch.AutoHide;
+                current.PitBackgroundEnabled = patch.PitBackgroundEnabled;
+                current.LeftSafeGapPixels = patch.LeftSafeGapPixels;
+                current.RightSafeGapPixels = patch.RightSafeGapPixels;
+            });
             var doc = await clawService.GetAsync();
             return Ok(await BuildStateAsync(doc));
         }

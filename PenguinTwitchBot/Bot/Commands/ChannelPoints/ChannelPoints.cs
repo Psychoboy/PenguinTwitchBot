@@ -21,12 +21,12 @@ namespace PenguinTwitchBot.Bot.Commands.ChannelPoints
             return twitchService.CreateChannelPointReward(request);
         }
 
-        public Task DeleteChannelPointReward(string channelPointRewardId)
+        public Task<bool> DeleteChannelPointReward(string channelPointRewardId)
         {
             return twitchService.DeleteChannelPointReward(channelPointRewardId);
         }
 
-        public Task UpdateChannelPointReward(string rewardId, UpdateCustomRewardRequest request)
+        public Task<bool> UpdateChannelPointReward(string rewardId, UpdateCustomRewardRequest request)
         {
             return twitchService.UpdateChannelPointReward(rewardId, request);
         }

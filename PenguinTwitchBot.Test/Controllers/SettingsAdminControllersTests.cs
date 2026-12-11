@@ -77,6 +77,7 @@ public class SettingsAdminControllersTests
     {
         var channelPoints = Substitute.For<IChannelPoints>();
         channelPoints.GetOwnedChannelPoints().Returns([Reward("a", "Mine")]);
+        channelPoints.UpdateChannelPointReward(default!, default!).ReturnsForAnyArgs(true);
         var controller = CreateChannelPoints(channelPoints);
 
         var result = await controller.Update("a", RewardRequest(maxPerStream: 5, cooldownEnabled: true, cooldown: 60, color: "#9146ff"));
@@ -84,6 +85,34 @@ public class SettingsAdminControllersTests
         Assert.IsType<NoContentResult>(result);
         await channelPoints.Received(1).UpdateChannelPointReward("a", Arg.Is<UpdateCustomRewardRequest>(r =>
             r.MaxPerStream == null && r.GlobalCooldownSeconds == 60 && r.BackgroundColor == "#9146FF"));
+    }
+
+    [Fact]
+    public async Task ChannelPoints_UpdateAndDelete_MapTwitchFailureToBadGateway()
+    {
+        var channelPoints = Substitute.For<IChannelPoints>();
+        channelPoints.GetOwnedChannelPoints().Returns([Reward("a", "Mine")]);
+        channelPoints.UpdateChannelPointReward(default!, default!).ReturnsForAnyArgs(false);
+        channelPoints.DeleteChannelPointReward(default!).ReturnsForAnyArgs(false);
+        var controller = CreateChannelPoints(channelPoints);
+
+        var update = await controller.Update("a", RewardRequest());
+        var delete = await controller.Delete("a");
+
+        Assert.Equal(StatusCodes.Status502BadGateway, StatusOf(update));
+        Assert.Equal(StatusCodes.Status502BadGateway, StatusOf(delete));
+    }
+
+    [Fact]
+    public async Task ChannelPoints_Delete_ReturnsNoContentWhenTwitchAccepts()
+    {
+        var channelPoints = Substitute.For<IChannelPoints>();
+        channelPoints.GetOwnedChannelPoints().Returns([Reward("a", "Mine")]);
+        channelPoints.DeleteChannelPointReward("a").Returns(true);
+
+        var result = await CreateChannelPoints(channelPoints).Delete("a");
+
+        Assert.IsType<NoContentResult>(result);
     }
 
     [Theory]
