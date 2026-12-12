@@ -262,6 +262,13 @@ export function useManageActions() {
     clearSelection();
   };
 
+  const cancelActionSwitch = () => {
+    setPendingActionSwitch(null);
+    if (searchParams.get('actionId') !== (isNewAction ? null : selectedId)) {
+      setSearchParams(!isNewAction && selectedId ? { actionId: selectedId } : {}, { replace: true });
+    }
+  };
+
   const confirmDiscardAndProceed = () => {
     const pending = pendingActionSwitch;
     setPendingActionSwitch(null);
@@ -472,6 +479,7 @@ export function useManageActions() {
     requestNewAction,
     clearSelection,
     requestCancelEdit,
+    cancelActionSwitch,
     confirmDiscardAndProceed,
     subActionsList,
     subDrag,

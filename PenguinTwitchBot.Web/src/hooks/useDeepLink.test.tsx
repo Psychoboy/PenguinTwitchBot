@@ -4,9 +4,12 @@ import { Link, MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { useDeepLink } from './useDeepLink';
 
-function Harness({ ready }: { ready: boolean }) {
+function Harness({ ready, known }: { ready: boolean; known?: string[] }) {
   const [opened, setOpened] = useState<string[]>([]);
-  const clear = useDeepLink('itemId', ready, (id) => setOpened((prev) => [...prev, id]));
+  const clear = useDeepLink('itemId', ready, (id) => {
+    if (known && !known.includes(id)) return false;
+    setOpened((prev) => [...prev, id]);
+  });
   const location = useLocation();
 
   return (
@@ -56,5 +59,21 @@ describe('useDeepLink', () => {
       </MemoryRouter>
     );
     expect(screen.getByTestId('opened')).toHaveTextContent('a');
+  });
+
+  it('keeps the link pending until the record is loaded', () => {
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/page?itemId=new']}>
+        <Harness ready known={['old']} />
+      </MemoryRouter>
+    );
+    expect(screen.getByTestId('opened')).toHaveTextContent('');
+
+    rerender(
+      <MemoryRouter initialEntries={['/page?itemId=new']}>
+        <Harness ready known={['old', 'new']} />
+      </MemoryRouter>
+    );
+    expect(screen.getByTestId('opened')).toHaveTextContent('new');
   });
 });

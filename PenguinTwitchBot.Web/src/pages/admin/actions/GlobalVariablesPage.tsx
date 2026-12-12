@@ -102,6 +102,7 @@ function GlobalVariablesContent() {
   const clearLink = useDeepLink('variableId', Boolean(query.data), (id) => {
     const match = query.data?.find((v) => v.id === id);
     if (match) openEdit(match);
+    return Boolean(match);
   });
 
   if (query.isLoading) return <Container fluid py="md"><Skeleton height={240} /></Container>;

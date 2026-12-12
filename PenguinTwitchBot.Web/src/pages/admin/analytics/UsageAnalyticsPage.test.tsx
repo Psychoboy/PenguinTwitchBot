@@ -83,8 +83,11 @@ describe('UsageAnalyticsPage', () => {
     expect(screen.getAllByText('Channel Point Redemptions').length).toBeGreaterThan(0);
     expect(screen.getByText('Hydrate')).toBeInTheDocument();
     expect(screen.getAllByTestId('trend-bar')).toHaveLength(30);
-    expect(screen.getByText('14 total | Peak 14 on Dec 10')).toBeInTheDocument();
-    expect(screen.getByLabelText('Dec 10, 2026: 14')).toHaveTextContent('14');
+    const day = new Date('2026-12-10T00:00:00Z');
+    const short = day.toLocaleDateString(undefined, { timeZone: 'UTC', month: 'short', day: 'numeric' });
+    const full = day.toLocaleDateString(undefined, { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+    expect(screen.getByText(`14 total | Peak 14 on ${short}`)).toBeInTheDocument();
+    expect(screen.getByLabelText(`${full}: 14`)).toHaveTextContent('14');
   });
 
   it('shows emote images when the emote is known', async () => {

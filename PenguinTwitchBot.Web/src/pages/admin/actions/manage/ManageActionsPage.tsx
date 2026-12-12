@@ -61,7 +61,7 @@ function ManageActionsContent() {
     setNewTriggers,
     setDraftRev,
     pendingActionSwitch,
-    setPendingActionSwitch,
+    cancelActionSwitch,
     wizardOpen,
     setWizardOpen,
     recipeParam,
@@ -193,11 +193,11 @@ function ManageActionsContent() {
         </Grid>
       </Stack>
 
-      <Modal opened={Boolean(pendingActionSwitch)} onClose={() => setPendingActionSwitch(null)} title="Unsaved Changes" centered>
+      <Modal opened={Boolean(pendingActionSwitch)} onClose={cancelActionSwitch} title="Unsaved Changes" centered>
         <Stack gap="md">
           <Text size="sm">You have unsaved changes. Discard them?</Text>
           <Group justify="flex-end">
-            <Button variant="default" onClick={() => setPendingActionSwitch(null)}>Stay</Button>
+            <Button variant="default" onClick={cancelActionSwitch}>Stay</Button>
             <Button color="ptbError" onClick={confirmDiscardAndProceed}>Discard</Button>
           </Group>
         </Stack>

@@ -87,6 +87,7 @@ function ExternalCommandsContent() {
   const clearLink = useDeepLink('commandId', Boolean(raw), (id) => {
     const match = raw?.find((c) => c.id === id);
     if (match) openEditor({ ...match });
+    return Boolean(match);
   });
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();

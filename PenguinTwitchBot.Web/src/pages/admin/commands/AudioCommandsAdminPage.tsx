@@ -97,8 +97,9 @@ function AudioCommandsAdminContent() {
     return () => {
       audioRef.current?.pause();
       audioRef.current = null;
+      setIsPreviewPlaying(false);
     };
-  }, []);
+  }, [selectedId]);
 
   const query = useQuery({
     queryKey: ['admin-audio-commands'],

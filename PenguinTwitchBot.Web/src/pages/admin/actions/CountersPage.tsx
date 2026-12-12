@@ -132,6 +132,7 @@ function CountersContent() {
   const clearLink = useDeepLink('counterId', Boolean(query.data), (id) => {
     const match = query.data?.find((c) => c.id === id);
     if (match) openEditor({ ...match });
+    return Boolean(match);
   });
 
   const saveMutation = useMutation({

@@ -94,9 +94,12 @@ public sealed class UsageTracker(
                 {
                     await WriteAsync(pending, pendingImages, cancellationToken);
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (Exception ex)
                 {
-                    logger.LogError(ex, "Failed to write usage analytics; keeping counts for the next attempt");
+                    if (ex is not OperationCanceledException)
+                    {
+                        logger.LogError(ex, "Failed to write usage analytics; keeping counts for the next attempt");
+                    }
                     lock (_bufferLock)
                     {
                         foreach (var (key, count) in pending)
@@ -107,6 +110,10 @@ public sealed class UsageTracker(
                         {
                             _emoteImages.TryAdd(name, url);
                         }
+                    }
+                    if (ex is OperationCanceledException)
+                    {
+                        throw;
                     }
                 }
             }

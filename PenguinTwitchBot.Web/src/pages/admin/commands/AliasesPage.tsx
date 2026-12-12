@@ -60,6 +60,7 @@ function AliasesContent() {
         setEditingId(null);
         setAliasName('');
         setCommandName('');
+        clearLink();
       }
       notifications.show({ title: 'Saved', message: 'Alias saved.', color: 'ptbSuccess' });
       invalidate();
@@ -83,9 +84,9 @@ function AliasesContent() {
     );
   }, [query.data, search]);
 
-  useDeepLink('aliasId', Boolean(query.data), (id) => {
+  const clearLink = useDeepLink('aliasId', Boolean(query.data), (id) => {
     const match = query.data?.find((a) => a.id === id);
-    if (!match) return;
+    if (!match) return false;
     sessionSeqRef.current += 1;
     setEditingId(match.id);
     setAliasName(match.aliasName);
@@ -171,7 +172,7 @@ function AliasesContent() {
                   >
                     {editingId ? 'Update Alias' : 'Add Alias'}
                   </Button>
-                  {editingId && <Button variant="default" onClick={() => { sessionSeqRef.current += 1; setEditingId(null); setAliasName(''); setCommandName(''); }}>Cancel</Button>}
+                  {editingId && <Button variant="default" onClick={() => { sessionSeqRef.current += 1; setEditingId(null); setAliasName(''); setCommandName(''); clearLink(); }}>Cancel</Button>}
                 </Group>
               </Stack>
             </Card>

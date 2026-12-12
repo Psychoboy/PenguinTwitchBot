@@ -332,6 +332,7 @@ function CategoryCard({ category }: { category: AnalyticsCategoryDto }) {
                   {item.imageUrl ? (
                     <Group gap={8} wrap="nowrap">
                       <img
+                        key={item.imageUrl}
                         src={item.imageUrl}
                         alt=""
                         width={28}

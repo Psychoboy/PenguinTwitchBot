@@ -50,6 +50,7 @@ function DefaultCommandsContent() {
   const clearLink = useDeepLink('commandId', Boolean(raw), (id) => {
     const match = raw?.find((c) => c.id === id);
     if (match) setEditingCommand(match);
+    return Boolean(match);
   });
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
