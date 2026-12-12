@@ -8,6 +8,7 @@ namespace PenguinTwitchBot.Bot.Analytics;
 public interface IUsageTracker
 {
     void Record(string category, string? item, string? viewer = null, long count = 1);
+    void RecordEmoteImage(string name, string? imageUrl);
     Task FlushAsync(CancellationToken cancellationToken = default);
     DateTime Today();
     DateTime LocalDayStartUtc(DateTime day);
@@ -23,6 +24,7 @@ public sealed class UsageTracker(
 {
     public const int MaxItemLength = 128;
     public const int MaxViewerLength = 64;
+    public const int MaxImageUrlLength = 512;
     public const int MaxBufferedKeys = 50_000;
     private static readonly TimeSpan FlushInterval = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan CleanupInterval = TimeSpan.FromHours(6);
@@ -31,6 +33,7 @@ public sealed class UsageTracker(
     private readonly SemaphoreSlim _flushLock = new(1, 1);
     private readonly Lock _bufferLock = new();
     private ConcurrentDictionary<UsageKey, long> _buffer = new();
+    private ConcurrentDictionary<string, string> _emoteImages = new(StringComparer.Ordinal);
     private DateTimeOffset _lastCleanup = DateTimeOffset.MinValue;
     private int _droppedWarningLogged;
 
@@ -55,33 +58,62 @@ public sealed class UsageTracker(
         }
     }
 
+    public void RecordEmoteImage(string name, string? imageUrl)
+    {
+        if (!settingsService.Current.Emotes || string.IsNullOrWhiteSpace(name) || name.Trim().Length > MaxItemLength) return;
+        if (string.IsNullOrWhiteSpace(imageUrl) || imageUrl.Length > MaxImageUrlLength) return;
+        if (!Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return;
+
+        lock (_bufferLock)
+        {
+            if (_emoteImages.Count < MaxBufferedKeys || _emoteImages.ContainsKey(name.Trim()))
+            {
+                _emoteImages[name.Trim()] = imageUrl;
+            }
+        }
+    }
+
     public async Task FlushAsync(CancellationToken cancellationToken = default)
     {
         await _flushLock.WaitAsync(cancellationToken);
         try
         {
             ConcurrentDictionary<UsageKey, long> pending;
+            ConcurrentDictionary<string, string> pendingImages;
             lock (_bufferLock)
             {
                 pending = _buffer;
                 _buffer = new ConcurrentDictionary<UsageKey, long>();
+                pendingImages = _emoteImages;
+                _emoteImages = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
             }
             Interlocked.Exchange(ref _droppedWarningLogged, 0);
-            if (!pending.IsEmpty)
+            if (!pending.IsEmpty || !pendingImages.IsEmpty)
             {
                 try
                 {
-                    await WriteAsync(pending, cancellationToken);
+                    await WriteAsync(pending, pendingImages, cancellationToken);
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (Exception ex)
                 {
-                    logger.LogError(ex, "Failed to write usage analytics; keeping counts for the next attempt");
+                    if (ex is not OperationCanceledException)
+                    {
+                        logger.LogError(ex, "Failed to write usage analytics; keeping counts for the next attempt");
+                    }
                     lock (_bufferLock)
                     {
                         foreach (var (key, count) in pending)
                         {
                             _buffer.AddOrUpdate(key, count, (_, existing) => existing + count);
                         }
+                        foreach (var (name, url) in pendingImages)
+                        {
+                            _emoteImages.TryAdd(name, url);
+                        }
+                    }
+                    if (ex is OperationCanceledException)
+                    {
+                        throw;
                     }
                 }
             }
@@ -135,10 +167,29 @@ public sealed class UsageTracker(
         }
     }
 
-    private async Task WriteAsync(ConcurrentDictionary<UsageKey, long> pending, CancellationToken cancellationToken)
+    private async Task WriteAsync(ConcurrentDictionary<UsageKey, long> pending, ConcurrentDictionary<string, string> pendingImages, CancellationToken cancellationToken)
     {
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        if (!pendingImages.IsEmpty)
+        {
+            var names = pendingImages.Keys.ToList();
+            var existingImages = await db.UsageEmoteImages.Where(e => names.Contains(e.Name)).ToDictionaryAsync(e => e.Name, StringComparer.Ordinal, cancellationToken);
+            var seenAt = _time.GetUtcNow().UtcDateTime;
+            foreach (var (name, url) in pendingImages)
+            {
+                if (existingImages.TryGetValue(name, out var image))
+                {
+                    image.ImageUrl = url;
+                    image.LastSeenUtc = seenAt;
+                }
+                else
+                {
+                    db.UsageEmoteImages.Add(new UsageEmoteImage { Name = name, ImageUrl = url, LastSeenUtc = seenAt });
+                }
+            }
+        }
 
         foreach (var group in pending.GroupBy(p => (p.Key.Day, p.Key.Category)))
         {
@@ -174,6 +225,9 @@ public sealed class UsageTracker(
             using var scope = scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var removed = await db.UsageDailyCounts.Where(r => r.Day < cutoff).ExecuteDeleteAsync(cancellationToken);
+            await db.UsageEmoteImages
+                .Where(e => !db.UsageDailyCounts.Any(r => r.Category == UsageCategories.Emote && r.Item == e.Name))
+                .ExecuteDeleteAsync(cancellationToken);
             if (removed > 0)
             {
                 logger.LogInformation("Removed {Count} usage analytics rows older than {Cutoff:yyyy-MM-dd}", removed, cutoff);

@@ -228,6 +228,17 @@ function AreaPanel({ area, description, days }: { area: AnalyticsArea; descripti
   );
 }
 
+const LABELLED_BAR_LIMIT = 31;
+
+function formatDay(day: string, withYear = false) {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {
+    timeZone: 'UTC',
+    month: 'short',
+    day: 'numeric',
+    ...(withYear ? { year: 'numeric' } : {}),
+  });
+}
+
 function TrendCard({ summary }: { summary: AnalyticsSummaryDto }) {
   const byDay = new Map(summary.daily.map((d) => [d.day, d.count]));
   const points: { day: string; count: number }[] = [];
@@ -238,27 +249,65 @@ function TrendCard({ summary }: { summary: AnalyticsSummaryDto }) {
     points.push({ day, count: byDay.get(day) ?? 0 });
   }
   const max = Math.max(1, ...points.map((p) => p.count));
+  const total = points.reduce((sum, p) => sum + p.count, 0);
+  const peak = points.reduce((best, p) => (p.count > best.count ? p : best), points[0]);
+  const showLabels = points.length <= LABELLED_BAR_LIMIT;
 
   return (
     <Card withBorder className="ptb-surface" padding="md">
       <Stack gap="xs">
-        <Text fw={700}>Daily Activity</Text>
-        <Box style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 80 }} aria-label="Daily activity chart">
-          {points.map((p) => (
-            <Tooltip key={p.day} label={`${p.day}: ${numberFormat.format(p.count)}`} withinPortal>
-              <Box
-                data-testid="trend-bar"
-                style={{
-                  flex: 1,
-                  minWidth: 1,
-                  height: `${Math.max(2, (p.count / max) * 100)}%`,
-                  background: p.count > 0 ? 'var(--mantine-primary-color-filled)' : 'var(--mantine-color-default-border)',
-                  borderRadius: 2,
-                }}
-              />
-            </Tooltip>
-          ))}
-        </Box>
+        <Group justify="space-between" align="baseline" wrap="wrap">
+          <Text fw={700}>Daily Activity</Text>
+          <Text size="xs" c="dimmed">
+            {numberFormat.format(total)} total
+            {peak && peak.count > 0 && ` | Peak ${numberFormat.format(peak.count)} on ${formatDay(peak.day)}`}
+          </Text>
+        </Group>
+        <Group gap={6} align="stretch" wrap="nowrap">
+          <Stack justify="space-between" gap={0} pb={2} style={{ height: 120 }}>
+            <Text size="10px" c="dimmed" ta="right">
+              {numberFormat.format(max)}
+            </Text>
+            <Text size="10px" c="dimmed" ta="right">
+              0
+            </Text>
+          </Stack>
+          <Box style={{ display: 'flex', gap: 2, height: 120, flex: 1, minWidth: 0 }} aria-label="Daily activity chart">
+            {points.map((p) => (
+              <Tooltip key={p.day} label={`${formatDay(p.day, true)}: ${numberFormat.format(p.count)}`} withinPortal events={{ hover: true, focus: true, touch: true }}>
+                <Box
+                  data-testid="trend-day"
+                  aria-label={`${formatDay(p.day, true)}: ${numberFormat.format(p.count)}`}
+                  tabIndex={0}
+                  style={{ flex: 1, minWidth: 1, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', cursor: 'default' }}
+                >
+                  {showLabels && p.count > 0 && (
+                    <Text size="9px" c="dimmed" lh={1.2} style={{ whiteSpace: 'nowrap' }}>
+                      {numberFormat.format(p.count)}
+                    </Text>
+                  )}
+                  <Box
+                    data-testid="trend-bar"
+                    style={{
+                      width: '100%',
+                      height: `${Math.max(2, (p.count / max) * (showLabels ? 85 : 100))}%`,
+                      background: p.count > 0 ? 'var(--mantine-primary-color-filled)' : 'var(--mantine-color-default-border)',
+                      borderRadius: 2,
+                    }}
+                  />
+                </Box>
+              </Tooltip>
+            ))}
+          </Box>
+        </Group>
+        <Group justify="space-between" pl={28}>
+          <Text size="10px" c="dimmed">
+            {formatDay(summary.from)}
+          </Text>
+          <Text size="10px" c="dimmed">
+            {formatDay(summary.to)}
+          </Text>
+        </Group>
       </Stack>
     </Card>
   );
@@ -279,7 +328,28 @@ function CategoryCard({ category }: { category: AnalyticsCategoryDto }) {
           <Table.Tbody>
             {category.topItems.map((item) => (
               <Table.Tr key={item.name}>
-                <Table.Td style={{ wordBreak: 'break-word' }}>{item.name}</Table.Td>
+                <Table.Td style={{ wordBreak: 'break-word' }}>
+                  {item.imageUrl ? (
+                    <Group gap={8} wrap="nowrap">
+                      <img
+                        key={item.imageUrl}
+                        src={item.imageUrl}
+                        alt=""
+                        width={28}
+                        height={28}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        style={{ objectFit: 'contain', flexShrink: 0 }}
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                      <span>{item.name}</span>
+                    </Group>
+                  ) : (
+                    item.name
+                  )}
+                </Table.Td>
                 <Table.Td w="40%">
                   <Box
                     style={{

@@ -17,13 +17,13 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211160726_AddUsageAnalytics";
+    public override string LastMigrationId => "20261212210257_AddUsageEmoteImages";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -226,6 +226,25 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("UsageDailyCounts");
+            });
+
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Analytics.UsageEmoteImage", b =>
+            {
+                b.Property<string>("Name")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
+
+                b.Property<string>("ImageUrl")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)");
+
+                b.Property<DateTime>("LastSeenUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Name");
+
+                b.ToTable("UsageEmoteImages");
             });
 
         modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.AutoShoutout", b =>

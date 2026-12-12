@@ -32,6 +32,7 @@ import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFie
 import { HelpButton } from '../../../components/help/HelpButton';
 import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
+import { useDeepLink } from '../../../hooks/useDeepLink';
 
 const EMPTY_EXT: Omit<ExternalCommandAdminDto, 'id'> = {
   commandName: '',
@@ -67,6 +68,7 @@ function ExternalCommandsContent() {
     },
     onSuccess: (_data, vars) => {
       setEditing((prev) => (prev && prev.sessionId === vars.sessionId ? null : prev));
+      clearLink();
       notifications.show({ title: 'Saved', message: 'External command saved.', color: 'ptbSuccess' });
       invalidate();
     },
@@ -82,6 +84,11 @@ function ExternalCommandsContent() {
   });
 
   const raw = query.data;
+  const clearLink = useDeepLink('commandId', Boolean(raw), (id) => {
+    const match = raw?.find((c) => c.id === id);
+    if (match) openEditor({ ...match });
+    return Boolean(match);
+  });
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return (raw ?? []).filter((c) => !term || c.commandName.toLowerCase().includes(term) || c.description.toLowerCase().includes(term));
@@ -151,7 +158,10 @@ function ExternalCommandsContent() {
         validationError={!editing
           ? null
           : !editing.commandName.trim() ? 'A command name is required.' : null}
-        onClose={() => setEditing(null)}
+        onClose={() => {
+          setEditing(null);
+          clearLink();
+        }}
         onSubmit={() => editing && saveMutation.mutate(editing)}
       >
         {editing && (

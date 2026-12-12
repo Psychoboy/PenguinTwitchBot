@@ -1,7 +1,7 @@
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ActionApiInfoModal } from './ActionApiInfoModal';
 import { AvailableVariablesModal } from './AvailableVariablesModal';
@@ -19,6 +19,32 @@ function renderWithProviders(ui: React.ReactElement, initialEntries: string[] = 
       </MantineProvider>
     </QueryClientProvider>
   );
+}
+
+function LocationProbe() {
+  const location = useLocation();
+  return (
+    <>
+      <span data-testid="location-search">{location.search}</span>
+      <Link to="/actions/manage?actionId=a2">Jump to a2</Link>
+    </>
+  );
+}
+
+function actionFixture(id: string, name: string) {
+  return {
+    id,
+    name,
+    group: 'Chat',
+    enabled: true,
+    randomAction: false,
+    concurrentAction: false,
+    onlineOnly: false,
+    queueName: 'default',
+    triggers: [],
+    subActions: [],
+    catchSubActions: [],
+  };
 }
 
 describe('ManageActionsPage (CP-3.2 / 3.3 / 3.4)', () => {
@@ -241,5 +267,66 @@ describe('ManageActionsPage (CP-3.2 / 3.3 / 3.4)', () => {
     const before = actionsCalls;
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(actionsCalls).toBeGreaterThan(before));
+  });
+
+  it('keeps the current action and its link when a Quick Jump is dismissed with Stay', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/executions')) return Promise.resolve(new Response('[]', { status: 200 }));
+      if (url.includes('/api/v1/app/bootstrap')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              applicationTitle: 'Test Bot',
+              streamOnline: true,
+              twitchServiceStatus: 'Connected',
+              sessionRevoked: false,
+              currentVersion: '1.0.0',
+              upgradeAvailable: false,
+              supportLinks: { gitHubUrl: 'https://example.com', starCitizenReferralUrl: 'https://example.com' },
+              user: { isAuthenticated: true, userId: 'u1', username: 'Streamer1', roles: ['Streamer'] },
+              features: {},
+              themePreference: { themeId: 'default', isDarkMode: true },
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            actions: [actionFixture('a1', 'First Action'), actionFixture('a2', 'Second Action')],
+            queueNames: ['default'],
+            triggerTypes: [],
+            subActionTypes: [],
+            actionCommands: [],
+            defaultCommands: [],
+            keywords: [],
+            timerGroups: [],
+            pointTypes: [],
+            audioFiles: [],
+            counterNames: [],
+          }),
+          { status: 200 }
+        )
+      );
+    });
+
+    renderWithProviders(
+      <>
+        <ManageActionsPage />
+        <LocationProbe />
+      </>,
+      ['/actions/manage?actionId=a1']
+    );
+
+    const name = await screen.findByLabelText(/Action Name/);
+    fireEvent.change(name, { target: { value: 'First Action edited' } });
+    fireEvent.click(screen.getByText('Jump to a2'));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Stay' }));
+
+    await waitFor(() => expect(screen.getByTestId('location-search')).toHaveTextContent('?actionId=a1'));
+    expect(screen.getByLabelText(/Action Name/)).toHaveValue('First Action edited');
   });
 });

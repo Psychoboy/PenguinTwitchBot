@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using MockQueryable.NSubstitute;
 using NSubstitute;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Database.Bot.Actions;
@@ -43,6 +44,11 @@ public class QuickSearchServiceTests
         _unitOfWork.ExternalCommands.GetAllAsync().Returns(new List<ExternalCommands>());
         _unitOfWork.ActionKeywords.GetAllAsync().Returns(new List<ActionKeyword>());
         _unitOfWork.Counters.GetAllAsync().Returns(new List<Counter>());
+        _unitOfWork.Aliases.GetAllAsync().Returns(new List<AliasModel>());
+        _unitOfWork.GlobalVariables.GetAllAsync().Returns(new List<GlobalVariable>());
+        _unitOfWork.Playlists.GetAllAsync().Returns(new List<MusicPlaylist>());
+        var noViewers = new List<Viewer>().BuildMockDbSet();
+        _unitOfWork.Viewers.Query().Returns(noViewers);
     }
 
     [Theory]
@@ -51,47 +57,9 @@ public class QuickSearchServiceTests
     [InlineData(null)]
     public async Task SearchAsync_EmptyOrWhitespaceQuery_ReturnsEmptyList(string? query)
     {
-        var pageLinks = new List<QuickSearchResult>
-        {
-            new("Raid History", "/raidhistory", "icon", "Pages", QuickSearchResultType.Page, "Stream Tools")
-        };
-
-        var results = await _service.SearchAsync(query!, pageLinks);
+        var results = await _service.SearchAsync(query!);
 
         Assert.Empty(results);
-    }
-
-    [Fact]
-    public async Task SearchAsync_MatchesPageLinks()
-    {
-        var pageLinks = new List<QuickSearchResult>
-        {
-            new("Raid History", "/raidhistory", "icon", "Pages", QuickSearchResultType.Page, "Stream Tools"),
-            new("Music Player", "/musicplayer", "icon", "Pages", QuickSearchResultType.Page, "Stream Tools"),
-            new("Point Settings", "/settings/points", "icon", "Pages", QuickSearchResultType.Page, "Configuration")
-        };
-
-        var results = await _service.SearchAsync("raid", pageLinks);
-
-        Assert.Single(results);
-        Assert.Equal("Raid History", results[0].Title);
-        Assert.Equal("/raidhistory", results[0].Href);
-    }
-
-    [Fact]
-    public async Task SearchAsync_MatchesPageLinksBySearchTextKeywords()
-    {
-        var pageLinks = new List<QuickSearchResult>
-        {
-            new("Stream Credits", "/overlay/credits", "icon", "Pages", QuickSearchResultType.Page, "Overlays", "credits roll end stream cast star wars crawl"),
-            new("Music Player", "/musicplayer", "icon", "Pages", QuickSearchResultType.Page, "Stream Tools", "songs playlist")
-        };
-
-        var results = await _service.SearchAsync("crawl", pageLinks);
-
-        var match = Assert.Single(results);
-        Assert.Equal("Stream Credits", match.Title);
-        Assert.Equal("/overlay/credits", match.Href);
     }
 
     [Fact]
@@ -105,7 +73,7 @@ public class QuickSearchServiceTests
             new() { Id = actionId2, Name = "Song Request Action", Group = "Music", Enabled = false }
         });
 
-        var results = await _service.SearchAsync("raid", []);
+        var results = await _service.SearchAsync("raid");
 
         var actionResult = results.FirstOrDefault(r => r.ResultType == QuickSearchResultType.Action);
         Assert.NotNull(actionResult);
@@ -124,7 +92,7 @@ public class QuickSearchServiceTests
             new() { Id = timerId, Name = "Hydration Reminder", Active = true, IntervalMinimumSeconds = 600, IntervalMaximumSeconds = 600 }
         });
 
-        var results = await _service.SearchAsync("hydration", []);
+        var results = await _service.SearchAsync("hydration");
 
         var timerResult = results.FirstOrDefault(r => r.ResultType == QuickSearchResultType.Timer);
         Assert.NotNull(timerResult);
@@ -142,7 +110,7 @@ public class QuickSearchServiceTests
             new() { Id = timerId, Name = "Hydration Reminder", Active = true }
         });
 
-        var results = await _service.SearchAsync("hydration", []);
+        var results = await _service.SearchAsync("hydration");
 
         Assert.DoesNotContain(results, r => r.ResultType == QuickSearchResultType.Timer);
     }
@@ -157,11 +125,11 @@ public class QuickSearchServiceTests
         });
 
         // Search with exclamation prefix
-        var resultsWithPrefix = await _service.SearchAsync("!discord", []);
+        var resultsWithPrefix = await _service.SearchAsync("!discord");
         Assert.Contains(resultsWithPrefix, r => r.Title == "!discord" && r.Href == $"/actions/commands?commandId={commandId}");
 
         // Search without prefix
-        var resultsWithoutPrefix = await _service.SearchAsync("discord", []);
+        var resultsWithoutPrefix = await _service.SearchAsync("discord");
         Assert.Contains(resultsWithoutPrefix, r => r.Title == "!discord" && r.Href == $"/actions/commands?commandId={commandId}");
     }
 
@@ -174,9 +142,9 @@ public class QuickSearchServiceTests
             new() { Id = commandId, CommandName = "help", CustomCommandName = "help", ModuleName = "General", Disabled = false }
         });
 
-        var results = await _service.SearchAsync("help", []);
+        var results = await _service.SearchAsync("help");
 
-        var defaultCmdResult = results.FirstOrDefault(r => r.Href == $"/commands/default/{commandId}");
+        var defaultCmdResult = results.FirstOrDefault(r => r.Href == $"/commands/default?commandId={commandId}");
         Assert.NotNull(defaultCmdResult);
         Assert.Equal("!help", defaultCmdResult.Title);
         Assert.Contains("General", defaultCmdResult.Subtitle);
@@ -191,7 +159,7 @@ public class QuickSearchServiceTests
             new() { Id = commandId, CommandName = "airhorn", AudioFile = "airhorn.mp3", Disabled = false }
         });
 
-        var results = await _service.SearchAsync("airhorn", []);
+        var results = await _service.SearchAsync("airhorn");
 
         var audioCmdResult = results.FirstOrDefault(r => r.Href == $"/actions/audiocommands?commandId={commandId}");
         Assert.NotNull(audioCmdResult);
@@ -208,7 +176,7 @@ public class QuickSearchServiceTests
             new() { Id = keywordId, CommandName = "gg", Category = "Chat", Disabled = false }
         });
 
-        var results = await _service.SearchAsync("gg", []);
+        var results = await _service.SearchAsync("gg");
 
         var keywordResult = results.FirstOrDefault(r => r.Href == $"/actions/keywords?keywordId={keywordId}");
         Assert.NotNull(keywordResult);
@@ -224,12 +192,56 @@ public class QuickSearchServiceTests
             new() { Id = counterId, CounterName = "death", DisplayName = "Death Counter", Amount = 14 }
         });
 
-        var results = await _service.SearchAsync("death", []);
+        var results = await _service.SearchAsync("death");
 
         var counterResult = results.FirstOrDefault(r => r.Href == $"/actions/counters?counterId={counterId}");
         Assert.NotNull(counterResult);
         Assert.Equal("Death Counter", counterResult.Title);
         Assert.Contains("14", counterResult.Subtitle);
     }
-}
 
+    [Fact]
+    public async Task SearchAsync_Aliases_OnlyWhenFeatureEnabled()
+    {
+        var aliasId = Guid.CreateVersion7();
+        _unitOfWork.Aliases.GetAllAsync().Returns(new List<AliasModel> { new() { Id = aliasId, AliasName = "dc", CommandName = "discord" } });
+
+        Assert.DoesNotContain(await _service.SearchAsync("!dc"), r => r.ResultType == QuickSearchResultType.Alias);
+
+        _featureCoordinator.IsEnabled(FeatureKeys.Alias).Returns(true);
+        var alias = Assert.Single(await _service.SearchAsync("!dc"), r => r.ResultType == QuickSearchResultType.Alias);
+        Assert.Equal($"/commands/aliases?aliasId={aliasId}", alias.Href);
+        Assert.Equal("Alias for !discord", alias.Subtitle);
+    }
+
+    [Fact]
+    public async Task SearchAsync_GlobalVariablesAndPlaylists_DeepLink()
+    {
+        var variableId = Guid.CreateVersion7();
+        var playlistId = Guid.CreateVersion7();
+        _unitOfWork.GlobalVariables.GetAllAsync().Returns(new List<GlobalVariable> { new() { Id = variableId, Name = "chill_mode", Value = "on" } });
+        _unitOfWork.Playlists.GetAllAsync().Returns(new List<MusicPlaylist> { new() { Id = playlistId, Name = "Chill Vibes" } });
+
+        var results = await _service.SearchAsync("chill");
+
+        Assert.Contains(results, r => r.Href == $"/actions/globalvariables?variableId={variableId}" && r.Subtitle == "Global Variable • on");
+        Assert.Contains(results, r => r.Href == $"/viewplaylist/{playlistId}" && r.Title == "Chill Vibes");
+    }
+
+    [Fact]
+    public async Task SearchAsync_Viewers_MatchUsernameAndLinkToProfile()
+    {
+        var viewers = new List<Viewer>
+        {
+            new() { Username = "penguinfan", DisplayName = "PenguinFan" },
+            new() { Username = "someoneelse", DisplayName = "SomeoneElse" }
+        }.BuildMockDbSet();
+        _unitOfWork.Viewers.Query().Returns(viewers);
+
+        var viewer = Assert.Single(await _service.SearchAsync("@Penguin"), r => r.ResultType == QuickSearchResultType.Viewer);
+
+        Assert.Equal("PenguinFan", viewer.Title);
+        Assert.Equal("/community/viewers/edit?name=penguinfan", viewer.Href);
+        Assert.DoesNotContain(await _service.SearchAsync("p"), r => r.ResultType == QuickSearchResultType.Viewer);
+    }
+}

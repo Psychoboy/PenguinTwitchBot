@@ -1,6 +1,6 @@
 namespace PenguinTwitchBot.Models.Api.V1;
 
-public sealed record AnalyticsItemCountDto(string Name, long Count);
+public sealed record AnalyticsItemCountDto(string Name, long Count, string? ImageUrl = null);
 
 public sealed record AnalyticsDailyPointDto(string Day, long Count);
 

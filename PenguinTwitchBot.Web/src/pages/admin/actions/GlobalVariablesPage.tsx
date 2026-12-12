@@ -30,6 +30,7 @@ import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
+import { useDeepLink } from '../../../hooks/useDeepLink';
 
 export function GlobalVariablesPage() {
   return (
@@ -58,6 +59,7 @@ function GlobalVariablesContent() {
     },
     onSuccess: () => {
       setModalOpen(false);
+      clearLink();
       setEditingId(null);
       setName('');
       setValue('');
@@ -96,6 +98,12 @@ function GlobalVariablesContent() {
     setValue(v.value);
     setModalOpen(true);
   };
+
+  const clearLink = useDeepLink('variableId', Boolean(query.data), (id) => {
+    const match = query.data?.find((v) => v.id === id);
+    if (match) openEdit(match);
+    return Boolean(match);
+  });
 
   if (query.isLoading) return <Container fluid py="md"><Skeleton height={240} /></Container>;
   if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load global variables" error={query.error} onRetry={() => void query.refetch()} /></Container>;
@@ -173,7 +181,10 @@ function GlobalVariablesContent() {
         pending={saveMutation.isPending}
         submitLabel={editingId ? 'Save Changes' : 'Add Variable'}
         validationError={!name.trim() ? 'A variable name is required.' : null}
-        onClose={() => setModalOpen(false)}
+        onClose={() => {
+          setModalOpen(false);
+          clearLink();
+        }}
         onSubmit={() => saveMutation.mutate()}
       >
         <Stack gap="sm">

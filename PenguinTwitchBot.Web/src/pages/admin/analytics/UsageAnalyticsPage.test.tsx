@@ -83,6 +83,33 @@ describe('UsageAnalyticsPage', () => {
     expect(screen.getAllByText('Channel Point Redemptions').length).toBeGreaterThan(0);
     expect(screen.getByText('Hydrate')).toBeInTheDocument();
     expect(screen.getAllByTestId('trend-bar')).toHaveLength(30);
+    const day = new Date('2026-12-10T00:00:00Z');
+    const short = day.toLocaleDateString(undefined, { timeZone: 'UTC', month: 'short', day: 'numeric' });
+    const full = day.toLocaleDateString(undefined, { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+    expect(screen.getByText(`14 total | Peak 14 on ${short}`)).toBeInTheDocument();
+    expect(screen.getByLabelText(`${full}: 14`)).toHaveTextContent('14');
+  });
+
+  it('shows emote images when the emote is known', async () => {
+    mockFetch((url) =>
+      url.includes('/admin/analytics/summary/')
+        ? json({
+            ...commandsSummary,
+            area: 'Emotes',
+            categories: [{ category: 'Emote', total: 5, topItems: [{ name: 'LUL', count: 4, imageUrl: 'https://img/lul.png' }, { name: 'Mystery', count: 1, imageUrl: null }] }],
+            unused: [],
+          })
+        : undefined
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Emotes' }));
+
+    const row = (await screen.findByText('LUL')).closest('tr')!;
+    const image = row.querySelector('img')!;
+    expect(image).toHaveAttribute('src', 'https://img/lul.png');
+    fireEvent.error(image);
+    expect(image).not.toBeVisible();
+    expect(screen.getByText('Mystery').closest('tr')!.querySelector('img')).toBeNull();
   });
 
   it('refetches with the chosen date range', async () => {

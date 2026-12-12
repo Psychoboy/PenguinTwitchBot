@@ -25,6 +25,7 @@ import { TablePaginationFooter } from '../../../components/TablePaginationFooter
 import { DefaultCommandEditorModal } from './DefaultCommandEditorModal';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
+import { useDeepLink } from '../../../hooks/useDeepLink';
 
 export function DefaultCommandsPage() {
   return (
@@ -46,6 +47,11 @@ function DefaultCommandsContent() {
   });
 
   const raw = query.data;
+  const clearLink = useDeepLink('commandId', Boolean(raw), (id) => {
+    const match = raw?.find((c) => c.id === id);
+    if (match) setEditingCommand(match);
+    return Boolean(match);
+  });
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return (raw ?? []).filter(
@@ -142,7 +148,10 @@ function DefaultCommandsContent() {
 
       <DefaultCommandEditorModal
         command={editingCommand}
-        onClose={() => setEditingCommand(null)}
+        onClose={() => {
+          setEditingCommand(null);
+          clearLink();
+        }}
       />
     </Container>
   );

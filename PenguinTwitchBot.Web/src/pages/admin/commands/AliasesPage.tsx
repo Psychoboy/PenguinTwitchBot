@@ -28,6 +28,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
+import { useDeepLink } from '../../../hooks/useDeepLink';
 
 export function AliasesPage() {
   return (
@@ -59,6 +60,7 @@ function AliasesContent() {
         setEditingId(null);
         setAliasName('');
         setCommandName('');
+        clearLink();
       }
       notifications.show({ title: 'Saved', message: 'Alias saved.', color: 'ptbSuccess' });
       invalidate();
@@ -81,6 +83,15 @@ function AliasesContent() {
       (a) => !term || a.aliasName.toLowerCase().includes(term) || a.commandName.toLowerCase().includes(term),
     );
   }, [query.data, search]);
+
+  const clearLink = useDeepLink('aliasId', Boolean(query.data), (id) => {
+    const match = query.data?.find((a) => a.id === id);
+    if (!match) return false;
+    sessionSeqRef.current += 1;
+    setEditingId(match.id);
+    setAliasName(match.aliasName);
+    setCommandName(match.commandName);
+  });
 
   if (query.isLoading) return <Container fluid py="md"><Skeleton height={240} /></Container>;
   if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load aliases" error={query.error} onRetry={() => void query.refetch()} /></Container>;
@@ -161,7 +172,7 @@ function AliasesContent() {
                   >
                     {editingId ? 'Update Alias' : 'Add Alias'}
                   </Button>
-                  {editingId && <Button variant="default" onClick={() => { sessionSeqRef.current += 1; setEditingId(null); setAliasName(''); setCommandName(''); }}>Cancel</Button>}
+                  {editingId && <Button variant="default" onClick={() => { sessionSeqRef.current += 1; setEditingId(null); setAliasName(''); setCommandName(''); clearLink(); }}>Cancel</Button>}
                 </Group>
               </Stack>
             </Card>

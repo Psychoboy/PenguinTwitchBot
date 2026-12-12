@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PenguinTwitchBot.Bot.Commands.ChannelPoints;
 using PenguinTwitchBot.Database.Bot.Core.Database;
 using PenguinTwitchBot.Models.Api.V1;
+using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Bot.Analytics;
 
@@ -16,7 +17,8 @@ public sealed class UsageAnalyticsQueryService(
     IUsageTracker tracker,
     IUsageAnalyticsSettingsService settingsService,
     ILogger<UsageAnalyticsQueryService> logger,
-    IChannelPoints? channelPoints = null) : IUsageAnalyticsQueryService
+    IChannelPoints? channelPoints = null,
+    IEmoteService? emoteService = null) : IUsageAnalyticsQueryService
 {
     public const string FishCaughtCategory = "FishCaught";
 
@@ -35,9 +37,9 @@ public sealed class UsageAnalyticsQueryService(
             .Select(g => new { g.Key.Category, g.Key.Item, Count = g.Sum(r => r.Count) })
             .ToListAsync(ct);
 
-        var categoryDtos = categories
+        var categoryDtos = await AttachEmoteImagesAsync(db, categories
             .Select(c => BuildCategory(c, itemTotals.Where(i => i.Category == c).Select(i => (i.Item, i.Count)), top))
-            .ToList();
+            .ToList(), ct);
 
         var daily = await rows.GroupBy(r => r.Day).Select(g => new { Day = g.Key, Count = g.Sum(r => r.Count) }).ToListAsync(ct);
         var dailyDtos = daily.OrderBy(d => d.Day).Select(d => new AnalyticsDailyPointDto(d.Day.ToString("yyyy-MM-dd"), d.Count)).ToList();
@@ -115,11 +117,11 @@ public sealed class UsageAnalyticsQueryService(
             .Select(g => new { g.Key.Category, g.Key.Item, Count = g.Sum(r => r.Count) })
             .ToListAsync(ct);
 
-        var categories = totals
+        var categories = await AttachEmoteImagesAsync(db, totals
             .GroupBy(t => t.Category)
             .Select(g => BuildCategory(g.Key, g.Select(i => (i.Item, i.Count)), top))
             .OrderByDescending(c => c.Total)
-            .ToList();
+            .ToList(), ct);
         return new AnalyticsViewerDto(name, from.ToString("yyyy-MM-dd"), to.ToString("yyyy-MM-dd"), categories);
     }
 
@@ -149,6 +151,41 @@ public sealed class UsageAnalyticsQueryService(
         {
             logger.LogWarning(ex, "Could not load channel point rewards for usage analytics");
         }
+    }
+
+    private async Task<List<AnalyticsCategoryDto>> AttachEmoteImagesAsync(ApplicationDbContext db, List<AnalyticsCategoryDto> categories, CancellationToken ct)
+    {
+        var names = categories.Where(c => c.Category == UsageCategories.Emote).SelectMany(c => c.TopItems).Select(i => i.Name).Distinct().ToList();
+        if (names.Count == 0)
+        {
+            return categories;
+        }
+
+        var images = await db.UsageEmoteImages.AsNoTracking()
+            .Where(e => names.Contains(e.Name))
+            .ToDictionaryAsync(e => e.Name, e => e.ImageUrl, StringComparer.Ordinal, ct);
+
+        if (emoteService != null && names.Any(n => !images.ContainsKey(n)))
+        {
+            try
+            {
+                foreach (var (name, url) in await emoteService.GetEmotesAsync())
+                {
+                    images.TryAdd(name, url);
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Could not load emote images for usage analytics");
+            }
+        }
+
+        return categories
+            .Select(c => c.Category != UsageCategories.Emote ? c : c with
+            {
+                TopItems = c.TopItems.Select(i => i with { ImageUrl = images.GetValueOrDefault(i.Name) }).ToList()
+            })
+            .ToList();
     }
 
     private (DateTime From, DateTime To) Range(int days)

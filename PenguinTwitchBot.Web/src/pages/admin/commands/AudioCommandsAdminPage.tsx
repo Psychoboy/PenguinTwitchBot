@@ -51,6 +51,7 @@ import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFie
 import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
+import { useDeepLink } from '../../../hooks/useDeepLink';
 
 type AudioCommandDraft = Omit<AudioCommandAdminDto, 'id' | 'previewUrl'> & { id?: string };
 
@@ -96,8 +97,9 @@ function AudioCommandsAdminContent() {
     return () => {
       audioRef.current?.pause();
       audioRef.current = null;
+      setIsPreviewPlaying(false);
     };
-  }, []);
+  }, [selectedId]);
 
   const query = useQuery({
     queryKey: ['admin-audio-commands'],
@@ -139,6 +141,13 @@ function AudioCommandsAdminContent() {
             sourceOnly: selectedCommand.sourceOnly,
           }
         : null;
+
+  useDeepLink('commandId', true, (id) => {
+    if (id === selectedId) return;
+    setIsNew(false);
+    setSelectedId(id);
+    setDraft(null);
+  });
 
   const selectCommand = (c: AudioCommandAdminDto) => {
     stopPreview();

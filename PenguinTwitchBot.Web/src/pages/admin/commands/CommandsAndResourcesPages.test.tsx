@@ -5,15 +5,16 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ActionHistoryPage } from '../actions/ActionHistoryPage';
 import { CountersPage } from '../actions/CountersPage';
+import { GlobalVariablesPage } from '../actions/GlobalVariablesPage';
 import { AliasesPage } from './AliasesPage';
 import { DefaultCommandsPage } from './DefaultCommandsPage';
 
-function renderWithProviders(ui: React.ReactElement) {
+function renderWithProviders(ui: React.ReactElement, path = '/') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <MantineProvider>
-        <MemoryRouter>{ui}</MemoryRouter>
+        <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
       </MantineProvider>
     </QueryClientProvider>
   );
@@ -88,6 +89,32 @@ describe('CP-3.1 Commands & Action Resources Pages', () => {
       expect(screen.getByText('Command Aliases')).toBeInTheDocument();
       expect(screen.getByText('!sr')).toBeInTheDocument();
     });
+  });
+
+  it('opens records linked from Quick Jump', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const ok = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+      if (url.includes('/api/v1/app/bootstrap')) return Promise.resolve(bootstrapJson());
+      if (url.includes('/aliases')) return ok([{ id: 'a1', aliasName: 'sr', commandName: 'songrequest' }]);
+      if (url.endsWith('/action-resources/variables')) return ok([{ id: 'v1', name: 'chill_mode', value: 'on' }]);
+      if (url.endsWith('/action-resources/counters')) {
+        return ok([{ id: 'cnt1', counterName: 'deaths', displayName: 'Deaths', amount: 3, initialValue: 0, step: 1, min: null, max: null }]);
+      }
+      return ok([]);
+    });
+
+    const aliases = renderWithProviders(<AliasesPage />, '/commands/aliases?aliasId=a1');
+    expect(await screen.findByDisplayValue('songrequest')).toBeInTheDocument();
+    aliases.unmount();
+
+    const variables = renderWithProviders(<GlobalVariablesPage />, '/actions/globalvariables?variableId=v1');
+    expect(await screen.findByText('Edit Global Variable')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('chill_mode')).toBeInTheDocument();
+    variables.unmount();
+
+    renderWithProviders(<CountersPage />, '/actions/counters?counterId=cnt1');
+    expect(await screen.findByText('Edit Counter')).toBeInTheDocument();
   });
 
   it('renders CountersPage and ActionHistoryPage', async () => {

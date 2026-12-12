@@ -42,6 +42,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
+import { useDeepLink } from '../../../hooks/useDeepLink';
 
 type TimerDraft = Omit<TimerGroupAdminDto, 'id' | 'lastRunUtc' | 'nextRunUtc'> & { id?: string };
 
@@ -135,6 +136,13 @@ function TimersContent() {
   const invalidateTimerActions = (id?: string) => {
     if (id) void queryClient.invalidateQueries({ queryKey: ['admin-timer-actions', id] });
   };
+
+  useDeepLink('timerGroupId', true, (id) => {
+    if (id === selectedId) return;
+    setIsNew(false);
+    setSelectedId(id);
+    setDraft(null);
+  });
 
   const selectTimer = (t: TimerGroupAdminDto) => {
     setIsNew(false);

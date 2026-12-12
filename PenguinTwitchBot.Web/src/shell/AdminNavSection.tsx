@@ -89,9 +89,10 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { fetchQuickSearch, type QuickSearchItemDto } from '../api/appApi';
+import { CHAT_GAME_NAV_ITEMS, OVERLAY_GAME_NAV_ITEMS, searchNavPages } from './navSearchCatalog';
 
 const SPA_ROUTE_PREFIXES = [
   '/commands',
@@ -262,37 +263,6 @@ function navIcon(href: string) {
   return Icon ? <Icon size={16} /> : undefined;
 }
 
-interface NavGameItem {
-  label: string;
-  href: string;
-  featureKey: string;
-}
-
-const OVERLAY_GAME_NAV_ITEMS: NavGameItem[] = [
-  { label: 'Parachute Drop', href: '/games/parachute', featureKey: 'DropGames' },
-  { label: 'Plinko Bounce', href: '/games/plinko', featureKey: 'DropGames' },
-  { label: 'Balloon Ascent', href: '/games/balloon', featureKey: 'DropGames' },
-  { label: 'Curling / Shuffleboard', href: '/games/curling', featureKey: 'DropGames' },
-  { label: 'Golf (Chip & Putt)', href: '/games/golf', featureKey: 'DropGames' },
-  { label: 'Racing', href: '/games/racing', featureKey: 'DropGames' },
-  { label: 'Starship Expedition', href: '/games/starship', featureKey: 'DropGames' },
-  { label: 'UFO Claw', href: '/games/ufoclaw', featureKey: 'DropGames' },
-  { label: 'Wheel Spin', href: '/wheelspin', featureKey: 'WheeledGame' },
-];
-
-const CHAT_GAME_NAV_ITEMS: NavGameItem[] = [
-  { label: 'Defuse', href: '/games/chat-settings?game=defuse', featureKey: 'Defuse' },
-  { label: 'Heist', href: '/games/chat-settings?game=heist', featureKey: 'Heist' },
-  { label: 'Gamble', href: '/games/chat-settings?game=gamble', featureKey: 'Gamble' },
-  { label: 'Slots', href: '/games/chat-settings?game=slots', featureKey: 'Slots' },
-  { label: 'Roulette', href: '/games/chat-settings?game=roulette', featureKey: 'Roulette' },
-  { label: 'FFA', href: '/games/chat-settings?game=ffa', featureKey: 'FFA' },
-  { label: 'Duel', href: '/games/chat-settings?game=duelgame', featureKey: 'DuelGame' },
-  { label: 'Dice Roll', href: '/games/chat-settings?game=roll', featureKey: 'Roll' },
-  { label: 'Steal', href: '/games/chat-settings?game=steal', featureKey: 'Steal' },
-  { label: 'First', href: '/games/chat-settings?game=first', featureKey: 'First' },
-];
-
 const CONFIG_SETTINGS_PATHS = [
   '/settings/bot-auth',
   '/settings/app',
@@ -330,12 +300,30 @@ export function AdminNavSection({
   const [searchText, setSearchText] = useState('');
   const [debouncedQuery] = useDebouncedValue(searchText, 250);
 
+  const trimmedSearch = searchText.trim();
   const searchQuery = useQuery({
     queryKey: ['quick-search', debouncedQuery.trim()],
     queryFn: ({ signal }) => fetchQuickSearch(debouncedQuery.trim(), signal),
     enabled: isEditorOrStreamer && debouncedQuery.trim().length > 0,
     staleTime: 30 * 1000,
   });
+  const searchPending = searchQuery.isFetching || debouncedQuery.trim() !== trimmedSearch;
+
+  const resultGroups = useMemo(() => {
+    const pages: QuickSearchItemDto[] = searchNavPages(trimmedSearch, { isStreamer, isFeatureEnabled }).map((p) => ({
+      title: p.title,
+      href: p.href,
+      category: 'Pages',
+      resultType: 'Page',
+      subtitle: p.path,
+    }));
+    const records = debouncedQuery.trim() === trimmedSearch ? (searchQuery.data?.results ?? []) : [];
+    const groups = new Map<string, QuickSearchItemDto[]>();
+    for (const item of [...pages, ...records]) {
+      groups.set(item.category, [...(groups.get(item.category) ?? []), item]);
+    }
+    return Array.from(groups);
+  }, [trimmedSearch, debouncedQuery, searchQuery.data, isStreamer, isFeatureEnabled]);
 
   if (!isEditorOrStreamer && !isModeratorOrStreamer) {
     return null;
@@ -360,8 +348,47 @@ export function AdminNavSection({
                 onChange={(e) => setSearchText(e.currentTarget.value)}
                 aria-label="Quick Jump search"
               />
-              {debouncedQuery.trim().length > 0 && !searchQuery.isFetching && (
+              {trimmedSearch.length > 0 && (
                 <Stack gap={4} mah={340} style={{ overflowY: 'auto' }}>
+                  {resultGroups.map(([category, items]) => (
+                    <Stack key={category} gap={2}>
+                      <Text
+                        size="xs"
+                        fw={700}
+                        tt="uppercase"
+                        px={6}
+                        pt={4}
+                        style={{ color: 'var(--ptb-primary)', fontSize: '0.68rem', letterSpacing: '0.5px' }}
+                      >
+                        {category}
+                      </Text>
+                      {items.map((item, idx) =>
+                        isSpaHref(item.href) ? (
+                          <NavLink
+                            key={`${item.href}-${idx}`}
+                            component={Link}
+                            to={item.href}
+                            label={item.title}
+                            description={item.subtitle || undefined}
+                            onClick={() => setSearchText('')}
+                            className="ptb-nav-link"
+                            py={4}
+                          />
+                        ) : (
+                          <NavLink
+                            key={`${item.href}-${idx}`}
+                            component="a"
+                            href={item.href}
+                            label={item.title}
+                            description={item.subtitle || undefined}
+                            onClick={() => setSearchText('')}
+                            className="ptb-nav-link"
+                            py={4}
+                          />
+                        )
+                      )}
+                    </Stack>
+                  ))}
                   {searchQuery.isError && !searchQuery.data ? (
                     <Group justify="space-between" align="center" px={4} gap="xs">
                       <Text size="xs" c="ptbError">
@@ -371,57 +398,13 @@ export function AdminNavSection({
                         Retry
                       </Button>
                     </Group>
-                  ) : (searchQuery.data?.results ?? []).length === 0 ? (
-                    <Text size="xs" c="dimmed" px={4}>
-                      No matching items found.
-                    </Text>
                   ) : (
-                    Array.from(
-                      searchQuery.data!.results.reduce((map, item) => {
-                        const list = map.get(item.category) ?? [];
-                        list.push(item);
-                        map.set(item.category, list);
-                        return map;
-                      }, new Map<string, QuickSearchItemDto[]>())
-                    ).map(([category, items]) => (
-                      <Stack key={category} gap={2}>
-                        <Text
-                          size="xs"
-                          fw={700}
-                          tt="uppercase"
-                          px={6}
-                          pt={4}
-                          style={{ color: 'var(--ptb-primary)', fontSize: '0.68rem', letterSpacing: '0.5px' }}
-                        >
-                          {category}
-                        </Text>
-                        {items.map((item, idx) =>
-                          isSpaHref(item.href) ? (
-                            <NavLink
-                              key={`${item.href}-${idx}`}
-                              component={Link}
-                              to={item.href}
-                              label={item.title}
-                              description={item.subtitle || undefined}
-                              onClick={() => setSearchText('')}
-                              className="ptb-nav-link"
-                              py={4}
-                            />
-                          ) : (
-                            <NavLink
-                              key={`${item.href}-${idx}`}
-                              component="a"
-                              href={item.href}
-                              label={item.title}
-                              description={item.subtitle || undefined}
-                              onClick={() => setSearchText('')}
-                              className="ptb-nav-link"
-                              py={4}
-                            />
-                          )
-                        )}
-                      </Stack>
-                    ))
+                    !searchPending &&
+                    resultGroups.length === 0 && (
+                      <Text size="xs" c="dimmed" px={4}>
+                        No matching items found.
+                      </Text>
+                    )
                   )}
                 </Stack>
               )}

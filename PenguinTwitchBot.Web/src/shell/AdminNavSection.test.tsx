@@ -1,9 +1,10 @@
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdminNavSection } from './AdminNavSection';
+import { NAV_SEARCH_PAGES, searchNavPages } from './navSearchCatalog';
 
 interface NavRoles {
   isStreamer: boolean;
@@ -27,6 +28,8 @@ function renderNav(path: string, isFeatureEnabled: (key: string) => boolean = ()
 }
 
 describe('AdminNavSection', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('keeps fishing administration outside the overlay games menu', async () => {
     const queryClient = new QueryClient();
     render(
@@ -161,5 +164,52 @@ describe('AdminNavSection', () => {
     expect(screen.getByRole('link', { name: 'Manage Quotes' })).toHaveAttribute('href', '/community/quotes');
     expect(screen.queryByRole('link', { name: 'Viewers' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Known Bots' })).not.toBeInTheDocument();
+  });
+
+  it('can find every page in the menu through Quick Jump', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ results: [] }), { status: 200 }));
+    renderNav('/');
+
+    const opened = new Set<Element>();
+    for (let pass = 0; pass < 5; pass++) {
+      const collapsed = screen.queryAllByRole('button', { hidden: true }).filter((b) => b.classList.contains('ptb-nav-link') && !opened.has(b));
+      if (collapsed.length === 0) break;
+      for (const button of collapsed) {
+        opened.add(button);
+        if (!button.hasAttribute('data-expanded')) await act(async () => fireEvent.click(button));
+      }
+    }
+
+    const links = screen.getAllByRole('link', { hidden: true }).map((l) => ({ name: l.textContent ?? '', href: l.getAttribute('href') ?? '' }));
+    expect(links.length).toBeGreaterThan(40);
+    const missing = links.filter((l) => !NAV_SEARCH_PAGES.some((p) => p.href === l.href && p.title === l.name));
+    expect(missing).toEqual([]);
+  });
+
+  it('shows menu pages with their submenu path, filtered by role and feature', () => {
+    const ctx = { isStreamer: false, isFeatureEnabled: (key: string) => key !== 'TTS' };
+
+    const analytics = searchNavPages('tools analytics', ctx);
+    expect(analytics.map((p) => [p.title, p.path])).toEqual([['Usage Analytics', 'Configuration > Tools']]);
+    expect(searchNavPages('backups', ctx)).toEqual([]);
+    expect(searchNavPages('voices', ctx)).toEqual([]);
+    expect(searchNavPages('heist', ctx).map((p) => p.href)).toEqual(['/games/chat-settings?game=heist']);
+    expect(searchNavPages('backups', { ...ctx, isStreamer: true }).map((p) => p.href)).toEqual(['/backups']);
+  });
+
+  it('lists matching pages right away and adds records from the server', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({ results: [{ title: 'Analytics Bonus', href: '/actions/manage?actionId=a1', category: 'Actions', resultType: 'Action', subtitle: 'Action' }] }),
+        { status: 200 }
+      )
+    );
+    renderNav('/');
+
+    fireEvent.change(screen.getByLabelText('Quick Jump search'), { target: { value: 'analytics' } });
+
+    expect(screen.getByRole('link', { name: /Usage Analytics/ })).toHaveAttribute('href', '/tools/analytics');
+    expect(screen.getByText('Configuration > Tools')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Analytics Bonus/ })).toHaveAttribute('href', '/actions/manage?actionId=a1');
   });
 });

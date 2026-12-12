@@ -21,6 +21,7 @@ import {
 } from '../../../../api/actionsAdminApi';
 import { useDragReorder } from '../../../../hooks/useDragReorder';
 import { buildSummaryLookups } from './actionSummaries';
+import { useDeepLink } from '../../../../hooks/useDeepLink';
 
 export function useManageActions() {
   const queryClient = useQueryClient();
@@ -219,6 +220,21 @@ export function useManageActions() {
     applyActionSelect(id);
   };
 
+  useDeepLink('actionId', true, (id) => {
+    if (id === selectedId) return;
+    if (hasUnsavedChanges) {
+      setPendingActionSwitch({ type: 'select', id });
+      return;
+    }
+    setIsNewAction(false);
+    setNewTriggers([]);
+    setDraft(null);
+    setDraftRev(0);
+    setSelectedId(id);
+    setExecSearch('');
+    setExecStateFilter(null);
+  });
+
   const requestNewAction = () => {
     if (hasUnsavedChanges) {
       setPendingActionSwitch({ type: 'new' });
@@ -244,6 +260,13 @@ export function useManageActions() {
       return;
     }
     clearSelection();
+  };
+
+  const cancelActionSwitch = () => {
+    setPendingActionSwitch(null);
+    if (searchParams.get('actionId') !== (isNewAction ? null : selectedId)) {
+      setSearchParams(!isNewAction && selectedId ? { actionId: selectedId } : {}, { replace: true });
+    }
   };
 
   const confirmDiscardAndProceed = () => {
@@ -456,6 +479,7 @@ export function useManageActions() {
     requestNewAction,
     clearSelection,
     requestCancelEdit,
+    cancelActionSwitch,
     confirmDiscardAndProceed,
     subActionsList,
     subDrag,
