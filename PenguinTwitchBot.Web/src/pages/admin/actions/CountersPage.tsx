@@ -42,6 +42,7 @@ import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
+import { useDeepLink } from '../../../hooks/useDeepLink';
 
 type CounterDraft = Omit<CounterAdminDto, 'id'> & { id?: string };
 
@@ -128,6 +129,11 @@ function CountersContent() {
     setEditing(draft);
   };
 
+  const clearLink = useDeepLink('counterId', Boolean(query.data), (id) => {
+    const match = query.data?.find((c) => c.id === id);
+    if (match) openEditor({ ...match });
+  });
+
   const saveMutation = useMutation({
     mutationFn: async ({ counter, options }: { counter: CounterDraft; options: CounterCommandOptionsDto | null }) => {
       if (counter.id) {
@@ -139,6 +145,7 @@ function CountersContent() {
     },
     onSuccess: (_, { counter, options }) => {
       setEditing(null);
+      clearLink();
       notifications.show({
         title: 'Saved',
         message: options ? `Counter saved with command '!${options.commandName}'.` : 'Counter saved.',
@@ -262,7 +269,10 @@ function CountersContent() {
               : canCreateCommand
                 ? commandValidationError(editing, command)
                 : null}
-        onClose={() => setEditing(null)}
+        onClose={() => {
+          setEditing(null);
+          clearLink();
+        }}
         onSubmit={() => editing && saveMutation.mutate({
           counter: editing,
           options: canCreateCommand && command.enabled ? toCommandOptions(editing, command) : null,

@@ -41,6 +41,7 @@ import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFie
 import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
+import { useDeepLink } from '../../../hooks/useDeepLink';
 
 type KeywordDraft = Omit<KeywordAdminDto, 'id'> & { id?: string };
 
@@ -113,6 +114,14 @@ function KeywordsContent() {
     setTestResult(null);
     setTestError(null);
   };
+
+  useDeepLink('keywordId', true, (id) => {
+    if (id === selectedId) return;
+    setIsNew(false);
+    setSelectedId(id);
+    setDraft(null);
+    resetTestState();
+  });
 
   const selectKeyword = (k: KeywordAdminDto) => {
     setIsNew(false);

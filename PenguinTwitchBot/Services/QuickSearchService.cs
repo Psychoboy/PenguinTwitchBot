@@ -1,5 +1,6 @@
 namespace PenguinTwitchBot.Services;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Database.Repository;
@@ -19,7 +20,6 @@ public class QuickSearchService : IQuickSearchService
 
     public async Task<List<QuickSearchResult>> SearchAsync(
         string query,
-        IEnumerable<QuickSearchResult> pageLinks,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(query))
@@ -32,20 +32,6 @@ public class QuickSearchService : IQuickSearchService
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        // 1. Pages (in-memory)
-        var matchedPages = pageLinks
-            .Where(p => p.Title.Contains(cleanQuery, StringComparison.OrdinalIgnoreCase) ||
-                        (!string.IsNullOrWhiteSpace(p.Subtitle) && p.Subtitle.Contains(cleanQuery, StringComparison.OrdinalIgnoreCase)) ||
-                        (!string.IsNullOrWhiteSpace(p.SearchText) && p.SearchText.Contains(cleanQuery, StringComparison.OrdinalIgnoreCase)))
-            .OrderBy(p => p.Title.StartsWith(cleanQuery, StringComparison.OrdinalIgnoreCase) ? 0 :
-                          p.Title.Contains(cleanQuery, StringComparison.OrdinalIgnoreCase) ? 1 : 2)
-            .ThenBy(p => p.Title)
-            .Take(5)
-            .ToList();
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        // 2. Database queries
         await using var scope = _scopeFactory.CreateAsyncScope();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
@@ -134,7 +120,7 @@ public class QuickSearchService : IQuickSearchService
             {
                 Item = new QuickSearchResult(
                     Title: $"!{c.CustomCommandName}",
-                    Href: $"/commands/default/{c.Id}",
+                    Href: $"/commands/default?commandId={c.Id}",
                     Icon: "Terminal",
                     Category: "Commands",
                     ResultType: QuickSearchResultType.Command,
@@ -239,14 +225,91 @@ public class QuickSearchService : IQuickSearchService
             ))
             .ToList();
 
+        List<QuickSearchResult> matchedAliases = [];
+        if (_featureRuntimeCoordinator.IsEnabled(FeatureKeys.Alias))
+        {
+            var allAliases = await unitOfWork.Aliases.GetAllAsync();
+            cancellationToken.ThrowIfCancellationRequested();
+
+            matchedAliases = allAliases
+                .Where(a => a.AliasName.Contains(commandQuery, StringComparison.OrdinalIgnoreCase) ||
+                            a.CommandName.Contains(commandQuery, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(a => a.AliasName.StartsWith(commandQuery, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ThenBy(a => a.AliasName)
+                .Take(4)
+                .Select(a => new QuickSearchResult(
+                    Title: $"!{a.AliasName}",
+                    Href: $"/commands/aliases?aliasId={a.Id}",
+                    Icon: "ArrowLeftRight",
+                    Category: "Aliases",
+                    ResultType: QuickSearchResultType.Alias,
+                    Subtitle: $"Alias for !{a.CommandName}"))
+                .ToList();
+        }
+
+        var allVariables = await unitOfWork.GlobalVariables.GetAllAsync();
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var matchedVariables = allVariables
+            .Where(v => v.Name.Contains(cleanQuery, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(v => v.Name.StartsWith(cleanQuery, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(v => v.Name)
+            .Take(4)
+            .Select(v => new QuickSearchResult(
+                Title: v.Name,
+                Href: $"/actions/globalvariables?variableId={v.Id}",
+                Icon: "Database",
+                Category: "Global Variables",
+                ResultType: QuickSearchResultType.GlobalVariable,
+                Subtitle: "Global Variable • " + (v.Value.Length > 40 ? v.Value[..40] + "..." : v.Value)))
+            .ToList();
+
+        var allPlaylists = await unitOfWork.Playlists.GetAllAsync();
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var matchedPlaylists = allPlaylists
+            .Where(p => p.Name.Contains(cleanQuery, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(p => p.Name)
+            .Take(3)
+            .Select(p => new QuickSearchResult(
+                Title: p.Name,
+                Href: $"/viewplaylist/{p.Id}",
+                Icon: "ListMusic",
+                Category: "Playlists",
+                ResultType: QuickSearchResultType.Playlist,
+                Subtitle: "Playlist"))
+            .ToList();
+
+        var viewerQuery = cleanQuery.TrimStart('@').ToLowerInvariant();
+        var matchedViewers = viewerQuery.Length < 2
+            ? []
+            : (await unitOfWork.Viewers.Query()
+                .Where(v => v.Username.Contains(viewerQuery))
+                .OrderBy(v => v.Username.Length)
+                .ThenBy(v => v.Username)
+                .Take(5)
+                .Select(v => new { v.Username, v.DisplayName })
+                .ToListAsync(cancellationToken))
+              .Select(v => new QuickSearchResult(
+                  Title: string.IsNullOrWhiteSpace(v.DisplayName) ? v.Username : v.DisplayName,
+                  Href: $"/community/viewers/edit?name={Uri.EscapeDataString(v.Username)}",
+                  Icon: "Users",
+                  Category: "Viewers",
+                  ResultType: QuickSearchResultType.Viewer,
+                  Subtitle: "Viewer"))
+              .ToList();
+
         // Assemble ordered results
         var results = new List<QuickSearchResult>();
-        results.AddRange(matchedPages);
         results.AddRange(matchedCommands);
         results.AddRange(matchedActions);
         results.AddRange(matchedTimers);
         results.AddRange(matchedKeywords);
         results.AddRange(matchedCounters);
+        results.AddRange(matchedAliases);
+        results.AddRange(matchedVariables);
+        results.AddRange(matchedPlaylists);
+        results.AddRange(matchedViewers);
 
         return results;
     }

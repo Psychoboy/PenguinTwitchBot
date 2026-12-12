@@ -171,6 +171,98 @@ public sealed class UsageAnalyticsTests : IDisposable
     }
 
     [Fact]
+    public async Task Summary_AttachesEmoteImagesByExactName()
+    {
+        _tracker.Record(UsageCategories.Emote, "LUL", "alice", 2);
+        _tracker.Record(UsageCategories.Emote, "lul", "alice");
+        _tracker.Record(UsageCategories.Emote, "Unknown", "alice");
+        var emotes = Substitute.For<PenguinTwitchBot.Services.IEmoteService>();
+        emotes.GetEmotesAsync().Returns(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["LUL"] = "https://img/lul.png" });
+        var query = new UsageAnalyticsQueryService(_services.GetRequiredService<IServiceScopeFactory>(), _tracker, _settings, NullLogger<UsageAnalyticsQueryService>.Instance, emoteService: emotes);
+
+        var items = (await query.GetSummaryAsync(UsageArea.Emotes, 7, 10)).Categories.Single(c => c.Category == UsageCategories.Emote).TopItems;
+        var viewerItems = (await query.GetViewerAsync("alice", 7, 10)).Categories.Single().TopItems;
+
+        Assert.Equal("https://img/lul.png", items.Single(i => i.Name == "LUL").ImageUrl);
+        Assert.Null(items.Single(i => i.Name == "lul").ImageUrl);
+        Assert.Null(items.Single(i => i.Name == "Unknown").ImageUrl);
+        Assert.Equal("https://img/lul.png", viewerItems.Single(i => i.Name == "LUL").ImageUrl);
+    }
+
+    [Fact]
+    public async Task EmoteImagesSeenInChatArePersistedAndPreferred()
+    {
+        _tracker.Record(UsageCategories.Emote, "Kappa", "alice");
+        _tracker.RecordEmoteImage("Kappa", "https://cdn/old.png");
+        await _tracker.FlushAsync();
+        _tracker.RecordEmoteImage("Kappa", "https://cdn/kappa.png");
+        _tracker.RecordEmoteImage("Unsafe", "javascript:alert(1)");
+        _tracker.RecordEmoteImage("Plain", "http://cdn/plain.png");
+        await _tracker.FlushAsync();
+
+        var stored = await Db().UsageEmoteImages.ToListAsync();
+        Assert.Equal(("Kappa", "https://cdn/kappa.png"), (Assert.Single(stored).Name, stored[0].ImageUrl));
+
+        var emotes = Substitute.For<PenguinTwitchBot.Services.IEmoteService>();
+        emotes.GetEmotesAsync().Returns(new Dictionary<string, string> { ["Kappa"] = "https://other/kappa.png" });
+        var query = new UsageAnalyticsQueryService(_services.GetRequiredService<IServiceScopeFactory>(), _tracker, _settings, NullLogger<UsageAnalyticsQueryService>.Instance, emoteService: emotes);
+
+        var item = (await query.GetSummaryAsync(UsageArea.Emotes, 7, 10)).Categories.Single(c => c.Category == UsageCategories.Emote).TopItems.Single();
+        Assert.Equal("https://cdn/kappa.png", item.ImageUrl);
+        await emotes.DidNotReceive().GetEmotesAsync();
+    }
+
+    [Fact]
+    public async Task EmoteImagesAreNotRecordedWhenEmoteTrackingIsOff()
+    {
+        _settings.Current.Returns(new UsageAnalyticsSettings { Emotes = false });
+
+        _tracker.RecordEmoteImage("Kappa", "https://cdn/kappa.png");
+        await _tracker.FlushAsync();
+
+        Assert.Empty(await Db().UsageEmoteImages.ToListAsync());
+    }
+
+    [Fact]
+    public async Task EmoteHandler_RecordsImageUrlsFromFragmentsAndKnownEmotes()
+    {
+        var tracker = Substitute.For<IUsageTracker>();
+        var emotes = Substitute.For<PenguinTwitchBot.Services.IEmoteService>();
+        emotes.GetEmotesAsync().Returns(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["catJAM"] = "https://7tv/catjam.webp" });
+        var message = new PenguinTwitchBot.Application.ChatMessage.Notifications.ReceivedChatMessage
+        {
+            EventArgs = new ChatMessageEventArgs
+            {
+                Name = "alice",
+                Fragments =
+                [
+                    new PenguinTwitchBot.Bot.Models.Chat.ChatOverlayFragment { Type = "emote", Text = "Kappa", EmoteUrl = "https://twitch/kappa.png" },
+                    new PenguinTwitchBot.Bot.Models.Chat.ChatOverlayFragment { Type = "text", Text = " catJAM catjam" },
+                ],
+            },
+        };
+
+        await new UsageEmoteHandler(tracker, _settings, emotes).Handle(message, default);
+
+        tracker.Received(1).RecordEmoteImage("Kappa", "https://twitch/kappa.png");
+        tracker.Received(1).RecordEmoteImage("catJAM", "https://7tv/catjam.webp");
+        tracker.ReceivedWithAnyArgs(2).RecordEmoteImage(default!, default);
+    }
+
+    [Fact]
+    public async Task Summary_StillLoadsWhenEmotesCannotBeFetched()
+    {
+        _tracker.Record(UsageCategories.Emote, "LUL", "alice");
+        var emotes = Substitute.For<PenguinTwitchBot.Services.IEmoteService>();
+        emotes.GetEmotesAsync().Returns<Dictionary<string, string>>(_ => throw new HttpRequestException("down"));
+        var query = new UsageAnalyticsQueryService(_services.GetRequiredService<IServiceScopeFactory>(), _tracker, _settings, NullLogger<UsageAnalyticsQueryService>.Instance, emoteService: emotes);
+
+        var item = (await query.GetSummaryAsync(UsageArea.Emotes, 7, 10)).Categories.Single(c => c.Category == UsageCategories.Emote).TopItems.Single();
+
+        Assert.Equal(("LUL", 1L, (string?)null), (item.Name, item.Count, item.ImageUrl));
+    }
+
+    [Fact]
     public async Task EmoteHandler_CountsOnlyExactEmoteNames()
     {
         var tracker = Substitute.For<IUsageTracker>();

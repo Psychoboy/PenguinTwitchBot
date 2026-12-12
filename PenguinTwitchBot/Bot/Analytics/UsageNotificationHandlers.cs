@@ -31,6 +31,7 @@ public sealed class UsageEmoteHandler(IUsageTracker tracker, IUsageAnalyticsSett
             if (fragment.Type == "emote")
             {
                 tracker.Record(UsageCategories.Emote, fragment.Text, e.Name);
+                tracker.RecordEmoteImage(fragment.Text, fragment.EmoteUrl);
                 continue;
             }
             if (fragment.Type != "text" || string.IsNullOrWhiteSpace(fragment.Text)) continue;
@@ -38,11 +39,12 @@ public sealed class UsageEmoteHandler(IUsageTracker tracker, IUsageAnalyticsSett
             knownEmotes ??= await emoteService.GetEmotesAsync();
             foreach (var word in fragment.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
-                if (!knownEmotes.ContainsKey(word)) continue;
+                if (!knownEmotes.TryGetValue(word, out var url)) continue;
                 exactNames ??= new HashSet<string>(knownEmotes.Keys, StringComparer.Ordinal);
                 if (exactNames.Contains(word))
                 {
                     tracker.Record(UsageCategories.Emote, word, e.Name);
+                    tracker.RecordEmoteImage(word, url);
                 }
             }
         }

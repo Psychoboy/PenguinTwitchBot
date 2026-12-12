@@ -28,6 +28,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
+import { useDeepLink } from '../../../hooks/useDeepLink';
 
 export function AliasesPage() {
   return (
@@ -81,6 +82,15 @@ function AliasesContent() {
       (a) => !term || a.aliasName.toLowerCase().includes(term) || a.commandName.toLowerCase().includes(term),
     );
   }, [query.data, search]);
+
+  useDeepLink('aliasId', Boolean(query.data), (id) => {
+    const match = query.data?.find((a) => a.id === id);
+    if (!match) return;
+    sessionSeqRef.current += 1;
+    setEditingId(match.id);
+    setAliasName(match.aliasName);
+    setCommandName(match.commandName);
+  });
 
   if (query.isLoading) return <Container fluid py="md"><Skeleton height={240} /></Container>;
   if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load aliases" error={query.error} onRetry={() => void query.refetch()} /></Container>;

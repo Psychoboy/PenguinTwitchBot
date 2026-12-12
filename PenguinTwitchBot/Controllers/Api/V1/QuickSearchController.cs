@@ -1,7 +1,6 @@
 using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using PenguinTwitchBot.Bot.Features;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
 
@@ -9,9 +8,7 @@ namespace PenguinTwitchBot.Controllers.Api.V1;
 [Route("api/v1/quick-search")]
 [Produces("application/json")]
 [Authorize(Roles = "Streamer, Editor")]
-public sealed class QuickSearchController(
-    IQuickSearchService quickSearchService,
-    IFeatureRuntimeCoordinator featureRuntimeCoordinator) : ControllerBase
+public sealed class QuickSearchController(IQuickSearchService quickSearchService) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(QuickSearchResponseDto), StatusCodes.Status200OK)]
@@ -24,9 +21,7 @@ public sealed class QuickSearchController(
             return Ok(new QuickSearchResponseDto([]));
         }
 
-        var isStreamer = User?.IsInRole("Streamer") == true;
-        var pageLinks = QuickSearchPageCatalog.BuildPageLinks(featureRuntimeCoordinator, isStreamer);
-        var results = await quickSearchService.SearchAsync(q.Trim(), pageLinks, cancellationToken);
+        var results = await quickSearchService.SearchAsync(q.Trim(), cancellationToken);
         var items = results
             .Select(r => new QuickSearchItemDto(
                 Title: r.Title,

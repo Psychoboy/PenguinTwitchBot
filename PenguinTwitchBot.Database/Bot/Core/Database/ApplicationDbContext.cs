@@ -78,6 +78,7 @@ namespace PenguinTwitchBot.Database.Bot.Core.Database
         public DbSet<FishingSnapEvent> FishingSnapEvents { get; set; } = null!;
         public DbSet<FishingRepairEvent> FishingRepairEvents { get; set; } = null!;
         public DbSet<Models.Analytics.UsageDailyCount> UsageDailyCounts { get; set; } = null!;
+        public DbSet<Models.Analytics.UsageEmoteImage> UsageEmoteImages { get; set; } = null!;
         public DbSet<FishingGold> FishingGolds { get; set; } = null!;
         public DbSet<FishingShopItem> FishingShopItems { get; set; } = null!;
         public DbSet<UserFishingBoost> UserFishingBoosts { get; set; } = null!;

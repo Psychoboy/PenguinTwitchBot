@@ -21132,6 +21132,12 @@
           "count": {
             "type": "integer",
             "format": "int64"
+          },
+          "imageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
