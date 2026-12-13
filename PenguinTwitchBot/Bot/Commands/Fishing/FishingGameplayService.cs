@@ -363,14 +363,14 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 if (eligibleTournaments.Count > 0)
                 {
                     // Snapshot previous #1 leader per eligible tournament before recording this catch
-                    var previousLeaderByTournament = new Dictionary<Guid, (string UserId, string Username)?>();
+                    var previousLeaderByTournament = new Dictionary<Guid, (string UserId, string DisplayName)?>();
                     foreach (var tournament in eligibleTournaments)
                     {
                         try
                         {
                             var prevTop = (await _fishingService.GetFishingTournamentStandings(tournament.Id, 1)).FirstOrDefault();
                             previousLeaderByTournament[tournament.Id] = prevTop != null
-                                ? (prevTop.UserId, prevTop.Username)
+                                ? (prevTop.UserId, prevTop.DisplayName)
                                 : null;
                         }
                         catch (Exception ex)
@@ -415,13 +415,13 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                                 NewRank = playerStanding.Rank,
                                 IsLeader = playerStanding.Rank == 1,
                                 TookLead = tookLead,
-                                PreviousLeaderUsername = tookLead ? prevLeader?.Username : null,
+                                PreviousLeaderUsername = tookLead ? prevLeader?.DisplayName : null,
                                 Score = playerStanding.Score
                             });
 
                             if (tookLead)
                             {
-                                await BroadcastTournamentLeadChangeAsync(tournament.Name, username, prevLeader?.Username, playerStanding.Score, settings);
+                                await BroadcastTournamentLeadChangeAsync(tournament.Name, playerStanding.DisplayName, prevLeader?.DisplayName, playerStanding.Score, settings);
                             }
                         }
                         catch (Exception ex)

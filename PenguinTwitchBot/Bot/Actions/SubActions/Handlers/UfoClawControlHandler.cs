@@ -15,10 +15,12 @@ public sealed class UfoClawControlHandler(IUfoClawService service) : SubActionHa
         await service.ControlAsync(control.Operation, control.Mode, VariableReplacer.ReplaceVariables(control.PrizeSetId, variables), new CommandEventArgs
         {
             UserId = variables.GetValueOrDefault("UserId") ?? "",
-            Name = variables.GetValueOrDefault("User") ?? variables.GetValueOrDefault("Name") ?? "system",
+            Name = NonEmpty(variables.GetValueOrDefault("Name")) ?? NonEmpty(variables.GetValueOrDefault("User")) ?? "system",
             DisplayName = variables.GetValueOrDefault("DisplayName") ?? "System"
         });
         context?.LogMessage(subActionIndex, $"UFO Claw: {control.Operation}");
         return SubActionResult.Completed();
     }
+
+    private static string? NonEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 }

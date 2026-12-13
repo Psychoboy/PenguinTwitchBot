@@ -266,7 +266,7 @@ namespace PenguinTwitchBot.Bot.Core
 
         public async Task OnChannelPointRedeem(string userId, string userName, string title, string userInput)
         {
-            usageTracker?.Record(Analytics.UsageCategories.Reward, title, userName);
+            usageTracker?.Record(Analytics.UsageCategories.Reward, title, userId);
             if (ChannelPointRedeemEvent != null)
             {
                 await ChannelPointRedeemEvent(this, new ChannelPointRedeemEventArgs

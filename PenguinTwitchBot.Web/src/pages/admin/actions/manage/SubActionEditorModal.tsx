@@ -5,6 +5,7 @@ import {
   Badge,
   Box,
   Button,
+  type ComboboxItem,
   Divider,
   Group,
   Loader,
@@ -587,14 +588,32 @@ export function SubActionEditorModal({
           }
         }
         const uniqueValues = Array.from(labelByValue.keys());
+        const selectedLabel = labelByValue.get(strVal);
+        const showSelected = selectedLabel !== undefined && selectedLabel !== strVal;
         return (
           <Autocomplete
             key={field.propertyName}
             label={field.label}
-            description={field.helperText ?? undefined}
+            description={
+              showSelected ? (
+                <>
+                  {field.helperText ? <>{field.helperText}<br /></> : null}
+                  Selected: {selectedLabel}
+                </>
+              ) : (field.helperText ?? undefined)
+            }
             required={field.required}
             limit={200}
             data={uniqueValues}
+            filter={({ options, search, limit }) => {
+              const term = search.trim().toLowerCase();
+              const matches = term
+                ? (options as ComboboxItem[]).filter(
+                    (o) => o.value.toLowerCase().includes(term) || (labelByValue.get(o.value) ?? '').toLowerCase().includes(term),
+                  )
+                : (options as ComboboxItem[]);
+              return matches.slice(0, limit);
+            }}
             renderOption={({ option }) => {
               const display = labelByValue.get(option.value);
               return display && display !== option.value ? (

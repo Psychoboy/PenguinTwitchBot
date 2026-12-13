@@ -15,7 +15,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212210255_AddUsageEmoteImages";
+    public override string LastMigrationId => "20261213115217_UsageAnalyticsUserId";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -207,7 +207,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(128)
                     .HasColumnType("TEXT");
 
-                b.Property<string>("Viewer")
+                b.Property<string>("UserId")
                     .IsRequired()
                     .HasMaxLength(64)
                     .HasColumnType("TEXT");
@@ -216,7 +216,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Category", "Day");
 
-                b.HasIndex("Day", "Category", "Item", "Viewer")
+                b.HasIndex("Day", "Category", "Item", "UserId")
                     .IsUnique();
 
                 b.ToTable("UsageDailyCounts");

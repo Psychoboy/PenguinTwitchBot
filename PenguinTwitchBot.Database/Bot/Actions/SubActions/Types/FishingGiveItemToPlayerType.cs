@@ -18,7 +18,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
         }
 
         [Column("PlayerUsername")]
-        public string TargetName { get; set; } = "%user%";
+        public string TargetName { get; set; } = "%userid%";
 
         // Keep this mapped for backward compatibility with existing saved rows.
         public string PlayerUserId { get; set; } = string.Empty;
@@ -32,10 +32,10 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                 new()
                 {
                     PropertyName = nameof(TargetName),
-                    Label = "Target Username",
+                    Label = "Target User",
                     FieldType = UIFieldType.Text,
                     Required = true,
-                    HelperText = "Who should receive the item. You can use variables like %target% or %user%."
+                    HelperText = "Who should receive the item: a user ID variable like %userid%, id:<user id>, or a username."
                 },
                 new()
                 {
@@ -101,7 +101,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
             if (!values.TryGetValue(nameof(TargetName), out var targetName)
                 || string.IsNullOrWhiteSpace(targetName?.ToString()))
             {
-                return "Target Username is required";
+                return "Target User is required";
             }
 
             if (!values.TryGetValue(nameof(ShopItemId), out var shopItemId)

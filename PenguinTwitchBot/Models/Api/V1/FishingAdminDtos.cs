@@ -43,7 +43,8 @@ public sealed record FishingShopItemAdminDto(
 public sealed record FishingPlayerGoldDto(
     string UserId,
     string Username,
-    int TotalGold);
+    int TotalGold,
+    string? DisplayName = null);
 
 public sealed record FishingFrenzyStateDto(
     string Name,

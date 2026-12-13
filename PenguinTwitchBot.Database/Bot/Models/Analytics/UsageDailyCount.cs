@@ -16,7 +16,7 @@ namespace PenguinTwitchBot.Database.Bot.Models.Analytics
         public string Item { get; set; } = string.Empty;
 
         [MaxLength(64)]
-        public string Viewer { get; set; } = string.Empty;
+        public string UserId { get; set; } = string.Empty;
 
         public long Count { get; set; }
     }

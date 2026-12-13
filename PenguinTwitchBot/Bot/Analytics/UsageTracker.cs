@@ -7,14 +7,14 @@ namespace PenguinTwitchBot.Bot.Analytics;
 
 public interface IUsageTracker
 {
-    void Record(string category, string? item, string? viewer = null, long count = 1);
+    void Record(string category, string? item, string? userId = null, long count = 1);
     void RecordEmoteImage(string name, string? imageUrl);
     Task FlushAsync(CancellationToken cancellationToken = default);
     DateTime Today();
     DateTime LocalDayStartUtc(DateTime day);
 }
 
-public readonly record struct UsageKey(DateTime Day, string Category, string Item, string Viewer);
+public readonly record struct UsageKey(DateTime Day, string Category, string Item, string UserId);
 
 public sealed class UsageTracker(
     IServiceScopeFactory scopeFactory,
@@ -23,7 +23,7 @@ public sealed class UsageTracker(
     TimeProvider? timeProvider = null) : BackgroundService, IUsageTracker
 {
     public const int MaxItemLength = 128;
-    public const int MaxViewerLength = 64;
+    public const int MaxUserIdLength = 64;
     public const int MaxImageUrlLength = 512;
     public const int MaxBufferedKeys = 50_000;
     private static readonly TimeSpan FlushInterval = TimeSpan.FromMinutes(1);
@@ -37,13 +37,13 @@ public sealed class UsageTracker(
     private DateTimeOffset _lastCleanup = DateTimeOffset.MinValue;
     private int _droppedWarningLogged;
 
-    public void Record(string category, string? item, string? viewer = null, long count = 1)
+    public void Record(string category, string? item, string? userId = null, long count = 1)
     {
         if (count <= 0 || string.IsNullOrWhiteSpace(item)) return;
         if (!UsageCategories.AreaByCategory.TryGetValue(category, out var area)) return;
         if (!settingsService.Current.IsEnabled(area)) return;
 
-        var key = new UsageKey(Today(), category, Truncate(item.Trim(), MaxItemLength), Truncate(viewer?.Trim().ToLowerInvariant() ?? string.Empty, MaxViewerLength));
+        var key = new UsageKey(Today(), category, Truncate(item.Trim(), MaxItemLength), Truncate(userId?.Trim() ?? string.Empty, MaxUserIdLength));
         lock (_bufferLock)
         {
             if (!_buffer.ContainsKey(key) && _buffer.Count >= MaxBufferedKeys)
@@ -197,19 +197,19 @@ public sealed class UsageTracker(
             var existing = await db.UsageDailyCounts
                 .Where(r => r.Day == group.Key.Day && r.Category == group.Key.Category && items.Contains(r.Item))
                 .ToListAsync(cancellationToken);
-            var byKey = existing.ToDictionary(r => (r.Item, r.Viewer));
+            var byKey = existing.ToDictionary(r => (r.Item, r.UserId));
 
             foreach (var (key, count) in group)
             {
-                if (byKey.TryGetValue((key.Item, key.Viewer), out var row))
+                if (byKey.TryGetValue((key.Item, key.UserId), out var row))
                 {
                     row.Count += count;
                 }
                 else
                 {
-                    var added = new UsageDailyCount { Day = key.Day, Category = key.Category, Item = key.Item, Viewer = key.Viewer, Count = count };
+                    var added = new UsageDailyCount { Day = key.Day, Category = key.Category, Item = key.Item, UserId = key.UserId, Count = count };
                     db.UsageDailyCounts.Add(added);
-                    byKey[(key.Item, key.Viewer)] = added;
+                    byKey[(key.Item, key.UserId)] = added;
                 }
             }
         }

@@ -62,7 +62,7 @@ const commandsSummary = {
     { category: 'Reward', total: 2, topItems: [{ name: 'Hydrate', count: 2 }] },
   ],
   daily: [{ day: '2026-12-10', count: 14 }],
-  topViewers: [{ name: 'alice', count: 10 }],
+  topViewers: [{ name: '101', displayName: 'Alice', count: 10 }],
   unused: [
     { label: 'Commands nobody used', items: ['quiet'] },
     { label: 'Typed but not a command (typos?)', items: ['helo'] },
@@ -125,16 +125,17 @@ describe('UsageAnalyticsPage', () => {
   it('opens a viewer drill-down', async () => {
     mockFetch((url) => {
       if (url.includes('/admin/analytics/summary/')) return json(commandsSummary);
-      if (url.includes('/admin/analytics/viewer/alice')) {
-        return json({ viewer: 'alice', from: '2026-11-12', to: '2026-12-11', categories: [{ category: 'Minigame', total: 4, topItems: [{ name: 'Plinko', count: 4 }] }] });
+      if (url.includes('/admin/analytics/viewer/101')) {
+        return json({ userId: '101', displayName: 'Alice', from: '2026-11-12', to: '2026-12-11', categories: [{ category: 'Minigame', total: 4, topItems: [{ name: 'Plinko', count: 4 }] }] });
       }
       return undefined;
     });
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'alice (10)' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Alice (10)' }));
 
     const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Usage for Alice')).toBeInTheDocument();
     expect(await within(dialog).findByText('Plinko')).toBeInTheDocument();
     expect(within(dialog).getByText('Games Played')).toBeInTheDocument();
   });

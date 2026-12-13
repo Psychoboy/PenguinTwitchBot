@@ -59,10 +59,10 @@ function downloadReportCsv(report: GiveawayFairnessReportDto): void {
     'GeneratedAtUtc,Iterations,TotalTickets,MaxAbsoluteDeltaPercent',
     `${esc(report.generatedAtUtc)},${report.iterations},${report.totalTickets},${report.maxAbsoluteDeltaPercent.toFixed(4)}`,
     '',
-    'Username,Tickets,ExpectedPercent,ObservedPercent,AbsoluteDeltaPercent',
+    'Username,DisplayName,Tickets,ExpectedPercent,ObservedPercent,AbsoluteDeltaPercent',
     ...report.results.map(
       (r) =>
-        `${esc(r.username)},${r.tickets},${r.expectedPercent.toFixed(4)},${r.observedPercent.toFixed(4)},${r.absoluteDeltaPercent.toFixed(4)}`
+        `${esc(r.username)},${esc(r.displayName || r.username)},${r.tickets},${r.expectedPercent.toFixed(4)},${r.observedPercent.toFixed(4)},${r.absoluteDeltaPercent.toFixed(4)}`
     ),
   ];
   const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -440,7 +440,7 @@ function GiveawaySettingsContent() {
                             <Table.Tbody>
                               {report.results.map((r) => (
                                 <Table.Tr key={r.username}>
-                                  <Table.Td><Text size="xs">{r.username}</Text></Table.Td>
+                                  <Table.Td><Text size="xs">{r.displayName || r.username}</Text></Table.Td>
                                   <Table.Td><Text size="xs">{r.tickets}</Text></Table.Td>
                                   <Table.Td><Text size="xs">{r.expectedPercent.toFixed(4)}</Text></Table.Td>
                                   <Table.Td><Text size="xs">{r.observedPercent.toFixed(4)}</Text></Table.Td>

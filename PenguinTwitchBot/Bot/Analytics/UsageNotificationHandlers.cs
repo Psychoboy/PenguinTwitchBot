@@ -11,7 +11,7 @@ public sealed class UsageCommandHandler(IUsageTracker tracker) : Application.Not
         var e = notification.EventArgs;
         if (e != null && !string.IsNullOrWhiteSpace(e.Command))
         {
-            tracker.Record(UsageCategories.Command, e.Command.ToLowerInvariant(), e.Name);
+            tracker.Record(UsageCategories.Command, e.Command.ToLowerInvariant(), e.UserId);
         }
         return Task.CompletedTask;
     }
@@ -30,7 +30,7 @@ public sealed class UsageEmoteHandler(IUsageTracker tracker, IUsageAnalyticsSett
         {
             if (fragment.Type == "emote")
             {
-                tracker.Record(UsageCategories.Emote, fragment.Text, e.Name);
+                tracker.Record(UsageCategories.Emote, fragment.Text, e.UserId);
                 tracker.RecordEmoteImage(fragment.Text, fragment.EmoteUrl);
                 continue;
             }
@@ -43,7 +43,7 @@ public sealed class UsageEmoteHandler(IUsageTracker tracker, IUsageAnalyticsSett
                 exactNames ??= new HashSet<string>(knownEmotes.Keys, StringComparer.Ordinal);
                 if (exactNames.Contains(word))
                 {
-                    tracker.Record(UsageCategories.Emote, word, e.Name);
+                    tracker.Record(UsageCategories.Emote, word, e.UserId);
                     tracker.RecordEmoteImage(word, url);
                 }
             }

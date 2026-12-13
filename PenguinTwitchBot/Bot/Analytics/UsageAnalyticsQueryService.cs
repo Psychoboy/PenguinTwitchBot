@@ -9,7 +9,7 @@ namespace PenguinTwitchBot.Bot.Analytics;
 public interface IUsageAnalyticsQueryService
 {
     Task<AnalyticsSummaryDto> GetSummaryAsync(UsageArea area, int days, int top, CancellationToken ct = default);
-    Task<AnalyticsViewerDto> GetViewerAsync(string viewer, int days, int top, CancellationToken ct = default);
+    Task<AnalyticsViewerDto> GetViewerAsync(string userId, int days, int top, CancellationToken ct = default);
 }
 
 public sealed class UsageAnalyticsQueryService(
@@ -18,7 +18,8 @@ public sealed class UsageAnalyticsQueryService(
     IUsageAnalyticsSettingsService settingsService,
     ILogger<UsageAnalyticsQueryService> logger,
     IChannelPoints? channelPoints = null,
-    IEmoteService? emoteService = null) : IUsageAnalyticsQueryService
+    IEmoteService? emoteService = null,
+    IDisplayNameResolver? displayNameResolver = null) : IUsageAnalyticsQueryService
 {
     public const string FishCaughtCategory = "FishCaught";
 
@@ -45,13 +46,14 @@ public sealed class UsageAnalyticsQueryService(
         var dailyDtos = daily.OrderBy(d => d.Day).Select(d => new AnalyticsDailyPointDto(d.Day.ToString("yyyy-MM-dd"), d.Count)).ToList();
 
         var viewers = await rows
-            .Where(r => r.Viewer != "")
-            .GroupBy(r => r.Viewer)
-            .Select(g => new { Viewer = g.Key, Count = g.Sum(r => r.Count) })
+            .Where(r => r.UserId != "")
+            .GroupBy(r => r.UserId)
+            .Select(g => new { UserId = g.Key, Count = g.Sum(r => r.Count) })
             .OrderByDescending(v => v.Count)
             .Take(top)
             .ToListAsync(ct);
-        var viewerDtos = viewers.Select(v => new AnalyticsItemCountDto(v.Viewer, v.Count)).ToList();
+        var viewerNames = displayNameResolver == null ? new Dictionary<string, string>() : await displayNameResolver.ByUserIdsAsync(viewers.Select(v => v.UserId), ct);
+        var viewerDtos = viewers.Select(v => new AnalyticsItemCountDto(v.UserId, v.Count, DisplayName: viewerNames.Get(v.UserId))).ToList();
 
         var usedByCategory = itemTotals
             .GroupBy(i => i.Category)
@@ -103,16 +105,16 @@ public sealed class UsageAnalyticsQueryService(
             unused);
     }
 
-    public async Task<AnalyticsViewerDto> GetViewerAsync(string viewer, int days, int top, CancellationToken ct = default)
+    public async Task<AnalyticsViewerDto> GetViewerAsync(string userId, int days, int top, CancellationToken ct = default)
     {
         await tracker.FlushAsync(ct);
         var (from, to) = Range(days);
-        var name = viewer.Trim().ToLowerInvariant();
+        var id = userId.Trim();
 
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var totals = await db.UsageDailyCounts.AsNoTracking()
-            .Where(r => r.Day >= from && r.Day <= to && r.Viewer == name)
+            .Where(r => r.Day >= from && r.Day <= to && r.UserId == id)
             .GroupBy(r => new { r.Category, r.Item })
             .Select(g => new { g.Key.Category, g.Key.Item, Count = g.Sum(r => r.Count) })
             .ToListAsync(ct);
@@ -122,7 +124,8 @@ public sealed class UsageAnalyticsQueryService(
             .Select(g => BuildCategory(g.Key, g.Select(i => (i.Item, i.Count)), top))
             .OrderByDescending(c => c.Total)
             .ToList(), ct);
-        return new AnalyticsViewerDto(name, from.ToString("yyyy-MM-dd"), to.ToString("yyyy-MM-dd"), categories);
+        var displayName = displayNameResolver == null ? id : await displayNameResolver.ForUserIdAsync(id, id, ct);
+        return new AnalyticsViewerDto(id, displayName, from.ToString("yyyy-MM-dd"), to.ToString("yyyy-MM-dd"), categories);
     }
 
     private async Task AddCommandGroupsAsync(ApplicationDbContext db, HashSet<string> usedCommands, HashSet<string> usedRewards, List<AnalyticsUnusedGroupDto> unused, CancellationToken ct)

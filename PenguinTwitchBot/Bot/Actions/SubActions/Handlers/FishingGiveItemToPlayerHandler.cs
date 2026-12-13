@@ -7,7 +7,7 @@ using System.Collections.Concurrent;
 
 namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
-    public class FishingGiveItemToPlayerHandler(
+    public partial class FishingGiveItemToPlayerHandler(
         IFishingInventoryService fishingInventoryService,
         IFishingShopService fishingShopService,
         IViewerFeature viewerFeature,
@@ -20,7 +20,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             var targetName = VariableReplacer.ReplaceVariables(giveItem.TargetName, variables).Trim();
             if (string.IsNullOrWhiteSpace(targetName))
             {
-                return SubActionResult.UserFacingFailure(giveItem, "Target Username is required.");
+                return SubActionResult.UserFacingFailure(giveItem, "Target User is required.");
             }
 
             if (!giveItem.ShopItemId.HasValue || giveItem.ShopItemId.Value == Guid.Empty)
@@ -28,7 +28,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 return SubActionResult.Failure(giveItem, "A fishing item is required");
             }
 
-            var targetViewer = await viewerFeature.GetViewerByUserName(targetName);
+            var targetViewer = TryGetUserId(giveItem.TargetName, targetName, out var targetUserIdInput)
+                ? await viewerFeature.GetViewerByUserId(targetUserIdInput)
+                : await viewerFeature.GetViewerByUserName(targetName);
             if (targetViewer == null)
             {
                 return SubActionResult.UserFacingFailure(giveItem, "Target user not found: {0}", targetName);
@@ -57,5 +59,22 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             return SubActionResult.Completed();
         }
+
+        public const string UserIdPrefix = "id:";
+
+        internal static bool TryGetUserId(string? template, string resolved, out string userId)
+        {
+            if (resolved.StartsWith(UserIdPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                userId = resolved[UserIdPrefix.Length..].Trim();
+                return true;
+            }
+
+            userId = resolved;
+            return UserIdTemplate().IsMatch(template?.Trim() ?? string.Empty);
+        }
+
+        [System.Text.RegularExpressions.GeneratedRegex("^%[a-z]*_?user_?id%$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+        private static partial System.Text.RegularExpressions.Regex UserIdTemplate();
     }
 }

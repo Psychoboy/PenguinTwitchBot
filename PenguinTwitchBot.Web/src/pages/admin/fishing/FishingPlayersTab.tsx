@@ -23,6 +23,15 @@ import {
   type FishingShopItemAdminDto,
 } from '../../../api/fishingAdminApi';
 
+function playerName(player: FishingPlayerGoldDto) {
+  return player.displayName || player.username;
+}
+
+function playerLabel(player: FishingPlayerGoldDto) {
+  const name = playerName(player);
+  return name.toLowerCase() === player.username.toLowerCase() ? name : `${name} (@${player.username})`;
+}
+
 interface FishingPlayersTabProps {
   players: FishingPlayerGoldDto[];
   shopItems: FishingShopItemAdminDto[];
@@ -68,7 +77,7 @@ export function FishingPlayersTab({
       setPendingGoldAction(null);
       notifications.show({
         color: 'ptbSuccess',
-        message: `Updated ${updated.username}'s gold balance to ${updated.totalGold.toLocaleString()}g.`,
+        message: `Updated ${playerName(updated)}'s gold balance to ${updated.totalGold.toLocaleString()}g.`,
       });
       onRefresh();
     },
@@ -88,7 +97,7 @@ export function FishingPlayersTab({
       const itemName = enabledShopItems.find((i) => i.id === selectedItemId)?.name ?? 'item';
       notifications.show({
         color: 'ptbSuccess',
-        message: `Gave '${itemName}' to ${selectedPlayer?.username}.`,
+        message: `Gave '${itemName}' to ${selectedPlayer ? playerName(selectedPlayer) : 'player'}.`,
       });
       setSelectedItemId(null);
       onRefresh();
@@ -116,10 +125,10 @@ export function FishingPlayersTab({
             size="xs"
             searchable
             clearable
-            placeholder="Search player by username or user ID..."
+            placeholder="Search player by display name, username or user ID..."
             data={players.map((p) => ({
               value: p.userId,
-              label: `${p.username} (${p.totalGold.toLocaleString()}g) - ${p.userId}`,
+              label: `${playerLabel(p)} (${p.totalGold.toLocaleString()}g) - ${p.userId}`,
             }))}
             value={selectedUserId}
             onChange={setSelectedUserId}
@@ -134,7 +143,7 @@ export function FishingPlayersTab({
             <Stack gap="sm">
               <Group justify="space-between">
                 <div>
-                  <Text fw={700} size="sm">{selectedPlayer.username}</Text>
+                  <Text fw={700} size="sm">{playerLabel(selectedPlayer)}</Text>
                   <Text size="xs" c="dimmed" ff="monospace">{selectedPlayer.userId}</Text>
                 </div>
                 <Badge size="md" variant="light" color="yellow" leftSection={<Coins size={13} />}>
@@ -242,10 +251,10 @@ export function FishingPlayersTab({
         <Stack gap="md">
           <Text size="sm">
             {pendingGoldAction === 'add'
-              ? `Add ${parsedAmount.toLocaleString()}g to ${selectedPlayer?.username}?`
+              ? `Add ${parsedAmount.toLocaleString()}g to ${selectedPlayer ? playerName(selectedPlayer) : 'player'}?`
               : pendingGoldAction === 'remove'
-                ? `Remove ${parsedAmount.toLocaleString()}g from ${selectedPlayer?.username}?`
-                : `Set ${selectedPlayer?.username}'s gold to ${parsedAmount.toLocaleString()}g?`}
+                ? `Remove ${parsedAmount.toLocaleString()}g from ${selectedPlayer ? playerName(selectedPlayer) : 'player'}?`
+                : `Set ${selectedPlayer ? playerName(selectedPlayer) : 'player'}'s gold to ${parsedAmount.toLocaleString()}g?`}
           </Text>
           <Text size="xs" c="dimmed">
             Current: {selectedPlayer?.totalGold.toLocaleString()}g -&gt; Projected: {projectedGold().toLocaleString()}g

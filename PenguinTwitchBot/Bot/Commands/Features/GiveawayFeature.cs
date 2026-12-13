@@ -145,17 +145,17 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                     }
                 case "entries":
                     {
-                        await Entries(e.Name);
+                        await Entries(e.Name, e.DisplayName);
                         return CommandResult.Ok();
                     }
             }
             return CommandResult.NoOp();
         }
 
-        private async Task Entries(string name)
+        private async Task Entries(string name, string displayName)
         {
             var entries = await GetEntriesCount(name);
-            await ServiceBackbone.SendChatMessage($"{name} has {entries} entries into the giveaway.");
+            await ServiceBackbone.SendChatMessage($"{(string.IsNullOrWhiteSpace(displayName) ? name : displayName)} has {entries} entries into the giveaway.");
         }
 
         public async Task<string> GetPrize()

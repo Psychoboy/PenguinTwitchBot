@@ -6,7 +6,8 @@ public sealed record WebSessionDto(
     string UserId,
     string LastPage,
     DateTime LastSeenUtc,
-    string? Ip);
+    string? Ip,
+    string? DisplayName = null);
 
 public sealed record ExtensionSessionDto(
     string SessionKey,
@@ -19,7 +20,8 @@ public sealed record ExtensionSessionDto(
     DateTime FirstSeenUtc,
     DateTime LastSeenUtc,
     string? Ip,
-    long RequestCount);
+    long RequestCount,
+    string? DisplayName = null);
 
 public sealed record ConnectedViewersDto(IReadOnlyList<WebSessionDto> WebSessions, IReadOnlyList<ExtensionSessionDto> ExtensionSessions);
 

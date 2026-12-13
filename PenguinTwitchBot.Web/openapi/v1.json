@@ -1864,14 +1864,14 @@
         }
       }
     },
-    "/api/v1/admin/analytics/viewer/{name}": {
+    "/api/v1/admin/analytics/viewer/{userId}": {
       "get": {
         "tags": [
           "Analytics"
         ],
         "parameters": [
           {
-            "name": "name",
+            "name": "userId",
             "in": "path",
             "required": true,
             "schema": {
@@ -21138,6 +21138,12 @@
               "null",
               "string"
             ]
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -21248,14 +21254,18 @@
       },
       "AnalyticsViewerDto": {
         "required": [
-          "viewer",
+          "userId",
+          "displayName",
           "from",
           "to",
           "categories"
         ],
         "type": "object",
         "properties": {
-          "viewer": {
+          "userId": {
+            "type": "string"
+          },
+          "displayName": {
             "type": "string"
           },
           "from": {
@@ -25922,6 +25932,12 @@
           "requestCount": {
             "type": "integer",
             "format": "int64"
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -27697,6 +27713,12 @@
           "totalGold": {
             "type": "integer",
             "format": "int32"
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -29441,6 +29463,12 @@
           "absoluteDeltaPercent": {
             "type": "number",
             "format": "double"
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -44649,6 +44677,12 @@
             "format": "date-time"
           },
           "ip": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "displayName": {
             "type": [
               "null",
               "string"

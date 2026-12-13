@@ -23,7 +23,8 @@ public sealed record GiveawayFairnessRowDto(
     long Tickets,
     decimal ExpectedPercent,
     decimal ObservedPercent,
-    decimal AbsoluteDeltaPercent);
+    decimal AbsoluteDeltaPercent,
+    string? DisplayName = null);
 
 public sealed record GiveawayFairnessReportDto(
     DateTime GeneratedAtUtc,
