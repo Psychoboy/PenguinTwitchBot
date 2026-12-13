@@ -21,26 +21,27 @@ public partial class _20261213115215_UsageAnalyticsUserId : Migration
 
         migrationBuilder.Sql("""
             UPDATE "UsageDailyCounts"
-            SET "UserId" = (SELECT v."UserId" FROM "Viewers" v WHERE lower(v."Username") = lower("UsageDailyCounts"."UserId") LIMIT 1)
-            WHERE "UserId" <> '' AND EXISTS (SELECT 1 FROM "Viewers" v WHERE lower(v."Username") = lower("UsageDailyCounts"."UserId"));
+            SET "UserId" = m."UserId"
+            FROM (SELECT lower("Username") AS "Login", MIN("UserId") AS "UserId" FROM "Viewers" GROUP BY lower("Username")) m
+            WHERE "UsageDailyCounts"."UserId" <> '' AND lower("UsageDailyCounts"."UserId") = m."Login";
             """);
 
         migrationBuilder.Sql("""
             UPDATE "UsageDailyCounts"
-            SET "Count" = (SELECT SUM(d."Count") FROM "UsageDailyCounts" d
-                WHERE d."Day" = "UsageDailyCounts"."Day" AND d."Category" = "UsageDailyCounts"."Category"
-                  AND d."Item" = "UsageDailyCounts"."Item" AND d."UserId" = "UsageDailyCounts"."UserId")
-            WHERE "Id" IN (SELECT r."Id" FROM (
-                SELECT "Id", ROW_NUMBER() OVER (PARTITION BY "Day", "Category", "Item", "UserId" ORDER BY "Id") AS rn,
-                       COUNT(*) OVER (PARTITION BY "Day", "Category", "Item", "UserId") AS n
-                FROM "UsageDailyCounts") r WHERE r.rn = 1 AND r.n > 1);
+            SET "Count" = r."Total"
+            FROM (SELECT "Id",
+                    SUM("Count") OVER (PARTITION BY "Day", "Category", "Item", "UserId") AS "Total",
+                    ROW_NUMBER() OVER (PARTITION BY "Day", "Category", "Item", "UserId" ORDER BY "Id") AS "Rn",
+                    COUNT(*) OVER (PARTITION BY "Day", "Category", "Item", "UserId") AS "N"
+                  FROM "UsageDailyCounts") r
+            WHERE "UsageDailyCounts"."Id" = r."Id" AND r."Rn" = 1 AND r."N" > 1;
             """);
 
         migrationBuilder.Sql("""
             DELETE FROM "UsageDailyCounts"
             WHERE "Id" IN (SELECT r."Id" FROM (
-                SELECT "Id", ROW_NUMBER() OVER (PARTITION BY "Day", "Category", "Item", "UserId" ORDER BY "Id") AS rn
-                FROM "UsageDailyCounts") r WHERE r.rn > 1);
+                SELECT "Id", ROW_NUMBER() OVER (PARTITION BY "Day", "Category", "Item", "UserId" ORDER BY "Id") AS "Rn"
+                FROM "UsageDailyCounts") r WHERE r."Rn" > 1);
             """);
 
         migrationBuilder.CreateIndex(
