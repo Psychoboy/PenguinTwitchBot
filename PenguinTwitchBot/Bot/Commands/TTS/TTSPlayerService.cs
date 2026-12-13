@@ -3,6 +3,7 @@ using Google.Cloud.TextToSpeech.V1;
 using Grpc.Core;
 using KokoroSharp;
 using PenguinTwitchBot.Extensions;
+using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Bot.Commands.TTS
 {
@@ -95,6 +96,14 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
         public async Task<string> CreateTTSFile(TTSRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.Message)) return string.Empty;
+
+            var pronunciations = await ttsSettingsService.GetPronunciationsAsync();
+            request = new TTSRequest
+            {
+                Message = TtsPronunciationApplier.Apply(request.Message, pronunciations),
+                RegisteredVoice = request.RegisteredVoice
+            };
+
             if (!Directory.Exists("wwwroot/tts/"))
             {
                 Directory.CreateDirectory("wwwroot/tts/");

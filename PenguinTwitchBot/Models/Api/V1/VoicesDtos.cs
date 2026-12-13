@@ -19,13 +19,18 @@ public sealed record VoicesStateDto(
     IReadOnlyList<RegisteredVoiceDto> RegisteredVoices,
     IReadOnlyList<UserVoiceDto> UserVoices,
     GoogleEngineStatusDto Google,
-    IReadOnlyList<PiperCachedModelDto> PiperCachedModels);
+    IReadOnlyList<PiperCachedModelDto> PiperCachedModels,
+    IReadOnlyList<TtsPronunciationDto> Pronunciations);
 
 public sealed record GoogleVoiceCatalogDto(bool Configured, DateTime? RefreshedUtc, IReadOnlyList<VoiceDto> Voices);
 
 public sealed record AssignUserVoiceRequest(string Username, VoiceDto Voice);
 
 public sealed record UpdateKokoroThreadsRequest(int Threads);
+
+public sealed record TtsPronunciationDto(string Word, string SpokenAs);
+
+public sealed record UpdatePronunciationsRequest(IReadOnlyList<TtsPronunciationDto> Pronunciations);
 
 public sealed record PreviewVoiceRequest(string Type, string Name, string? LanguageCode, string Sex, string? Text);
 

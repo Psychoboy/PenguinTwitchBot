@@ -15,7 +15,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HardDrive, Mic, UserPlus, Users, Volume2 } from 'lucide-react';
+import { HardDrive, Mic, SpellCheck, UserPlus, Users, Volume2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   deleteRegisteredVoice,
@@ -33,6 +33,9 @@ import { STATE_KEY, voiceKey, EngineBadge, buildUsage, useVoicePreview, type Pre
 import { InUseTab } from './voices/VoicesInUseTab';
 import { EnginesTab } from './voices/VoiceEnginesTab';
 import { AssignVoiceDialog } from './voices/AssignVoiceDialog';
+import { PronunciationsTab } from './voices/PronunciationsTab';
+
+const FALLBACK_TEST_VOICE: VoiceDto = { type: 'Kokoro', name: 'af_heart', languageCode: 'en-US', sex: 'Female' };
 
 export function VoicesPage() {
   return (
@@ -120,12 +123,21 @@ function VoicesContent() {
             <Tabs.List mb="md">
               <Tabs.Tab value="in-use" leftSection={<Users size={14} />}>In Use</Tabs.Tab>
               <Tabs.Tab value="engines" leftSection={<HardDrive size={14} />}>Engines</Tabs.Tab>
+              <Tabs.Tab value="pronunciations" leftSection={<SpellCheck size={14} />}>Pronunciations</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="in-use">
               <InUseTab state={state} actions={actions} onRemove={setRemoveTarget} onAssign={() => setAssignTarget({ voice: null })} />
             </Tabs.Panel>
             <Tabs.Panel value="engines">
               <EnginesTab state={state} actions={actions} onChanged={invalidate} />
+            </Tabs.Panel>
+            <Tabs.Panel value="pronunciations">
+              <PronunciationsTab
+                state={state}
+                onChanged={invalidate}
+                testing={preview.loadingKey !== null}
+                onTest={(text) => void preview.start(state.registeredVoices[0] ?? FALLBACK_TEST_VOICE, text)}
+              />
             </Tabs.Panel>
           </Tabs>
         )}

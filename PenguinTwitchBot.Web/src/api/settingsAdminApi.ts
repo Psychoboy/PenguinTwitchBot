@@ -54,7 +54,11 @@ export type VoicesStateDto = ApiSchema<'VoicesStateDto'>;
 
 export type GoogleVoiceCatalogDto = ApiSchema<'GoogleVoiceCatalogDto'>;
 
+export type TtsPronunciationDto = ApiSchema<'TtsPronunciationDto'>;
+
 export const VOICE_PREVIEW_TEXT_MAX = 200;
+export const PRONUNCIATION_WORD_MAX = 100;
+export const PRONUNCIATION_SPOKEN_AS_MAX = 200;
 
 export function fetchVoicesState(signal?: AbortSignal): Promise<VoicesStateDto> {
   return apiFetch<VoicesStateDto>('/api/v1/voices', { signal });
@@ -107,6 +111,13 @@ export function updateKokoroThreads(threads: number): Promise<void> {
   return apiFetch<void>('/api/v1/voices/settings/kokoro-threads', {
     method: 'PUT',
     body: JSON.stringify({ threads }),
+  });
+}
+
+export function updatePronunciations(pronunciations: TtsPronunciationDto[]): Promise<void> {
+  return apiFetch<void>('/api/v1/voices/settings/pronunciations', {
+    method: 'PUT',
+    body: JSON.stringify({ pronunciations }),
   });
 }
 

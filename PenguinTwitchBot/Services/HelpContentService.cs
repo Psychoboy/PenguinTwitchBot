@@ -167,6 +167,7 @@ public class HelpContentService(IWebHostEnvironment environment) : IHelpContentS
             [
                 ("TTS Engines", "SettingsVoice", "voices/engines.md"),
                 ("User Assigned Voices", "Person", "voices/user-voices.md"),
+                ("Pronunciations", "Spellcheck", "voices/pronunciations.md"),
                 ("Commands & Sub-Actions", "Bolt", "voices/commands.md")
             ]
         ),

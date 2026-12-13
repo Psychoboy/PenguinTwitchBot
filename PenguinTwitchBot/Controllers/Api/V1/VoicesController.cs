@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Commands.TTS;
 using PenguinTwitchBot.Bot.Features;
+using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
 
@@ -15,9 +16,13 @@ public sealed class VoicesController(
     IPiperService piperService,
     IGoogleVoiceCatalogService googleCatalog,
     IFeatureRuntimeCoordinator featureRuntimeCoordinator,
+    ITTSSettingsService ttsSettingsService,
     ILogger<VoicesController> logger) : ControllerBase
 {
     public const int MaxPreviewTextLength = 200;
+    public const int MaxPronunciations = 500;
+    public const int MaxPronunciationWordLength = 100;
+    public const int MaxPronunciationSpokenAsLength = 200;
     private const string GoogleNotConfigured = "Google is not configured. Add a gtts.json service account key to the application folder.";
     private static readonly SemaphoreSlim RegisterLock = new(1, 1);
 
@@ -29,6 +34,7 @@ public sealed class VoicesController(
         var userVoices = await ttsService.GetUserRegisteredVoices();
         var threads = await ttsService.GetKokoroThreads();
         var catalog = await googleCatalog.GetAsync();
+        var pronunciations = await ttsSettingsService.GetPronunciationsAsync();
         return Ok(new VoicesStateDto(
             featureRuntimeCoordinator.IsEnabled(FeatureKeys.TTS),
             threads,
@@ -36,7 +42,8 @@ public sealed class VoicesController(
             registered.Select(v => new RegisteredVoiceDto(v.Id, v.Type.ToString(), v.Name, v.LanguageCode, v.Sex.ToString())).ToList(),
             userVoices.Select(v => new UserVoiceDto(v.Id, v.Username, v.Type.ToString(), v.Name, v.LanguageCode, v.Sex.ToString())).ToList(),
             new GoogleEngineStatusDto(googleCatalog.IsConfigured, catalog.Voices.Count, catalog.RefreshedUtc),
-            piperService.GetCachedModels().Select(m => new PiperCachedModelDto(m.Key, m.SizeBytes)).ToList()));
+            piperService.GetCachedModels().Select(m => new PiperCachedModelDto(m.Key, m.SizeBytes)).ToList(),
+            pronunciations.Select(p => new TtsPronunciationDto(p.Word, p.SpokenAs)).ToList()));
     }
 
     [HttpGet("library/kokoro")]
@@ -66,6 +73,7 @@ public sealed class VoicesController(
     public async Task<ActionResult<GoogleVoiceCatalogDto>> GetGoogleVoices()
     {
         var catalog = await googleCatalog.GetAsync();
+        var pronunciations = await ttsSettingsService.GetPronunciationsAsync();
         return Ok(MapCatalog(catalog));
     }
 
@@ -225,6 +233,45 @@ public sealed class VoicesController(
         }
 
         await ttsService.SetKokoroThreads(request.Threads);
+        return NoContent();
+    }
+
+    [HttpPut("settings/pronunciations")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UpdatePronunciations([FromBody] UpdatePronunciationsRequest? request)
+    {
+        var entries = request?.Pronunciations ?? [];
+        if (entries.Count > MaxPronunciations)
+        {
+            return BadRequestProblem($"At most {MaxPronunciations} pronunciations are allowed.");
+        }
+
+        var cleaned = new List<TtsPronunciation>(entries.Count);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in entries)
+        {
+            var word = entry?.Word?.Trim().TrimStart('@') ?? string.Empty;
+            var spokenAs = entry?.SpokenAs?.Trim() ?? string.Empty;
+            if (word.Length == 0 || spokenAs.Length == 0)
+            {
+                return BadRequestProblem("Each pronunciation needs a word and how to say it.");
+            }
+
+            if (word.Length > MaxPronunciationWordLength || spokenAs.Length > MaxPronunciationSpokenAsLength)
+            {
+                return BadRequestProblem($"Words are limited to {MaxPronunciationWordLength} characters and replacements to {MaxPronunciationSpokenAsLength}.");
+            }
+
+            if (!seen.Add(word))
+            {
+                return BadRequestProblem($"'{word}' is listed more than once.");
+            }
+
+            cleaned.Add(new TtsPronunciation(word, spokenAs));
+        }
+
+        await ttsSettingsService.SetPronunciationsAsync(cleaned);
         return NoContent();
     }
 

@@ -19283,6 +19283,71 @@
         }
       }
     },
+    "/api/v1/voices/settings/pronunciations": {
+      "put": {
+        "tags": [
+          "Voices"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/UpdatePronunciationsRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/UpdatePronunciationsRequest"
+                  }
+                ]
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/UpdatePronunciationsRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/voices/preview": {
       "post": {
         "tags": [
@@ -42889,6 +42954,21 @@
           }
         }
       },
+      "TtsPronunciationDto": {
+        "required": [
+          "word",
+          "spokenAs"
+        ],
+        "type": "object",
+        "properties": {
+          "word": {
+            "type": "string"
+          },
+          "spokenAs": {
+            "type": "string"
+          }
+        }
+      },
       "TwitchEventMetaDto": {
         "required": [
           "name",
@@ -43550,6 +43630,20 @@
                 "$ref": "#/components/schemas/ManualUpdateOutcome"
               }
             ]
+          }
+        }
+      },
+      "UpdatePronunciationsRequest": {
+        "required": [
+          "pronunciations"
+        ],
+        "type": "object",
+        "properties": {
+          "pronunciations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TtsPronunciationDto"
+            }
           }
         }
       },
@@ -44581,7 +44675,8 @@
           "registeredVoices",
           "userVoices",
           "google",
-          "piperCachedModels"
+          "piperCachedModels",
+          "pronunciations"
         ],
         "type": "object",
         "properties": {
@@ -44615,6 +44710,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PiperCachedModelDto"
+            }
+          },
+          "pronunciations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TtsPronunciationDto"
             }
           }
         }

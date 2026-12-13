@@ -79,6 +79,7 @@ function voicesState(overrides: Record<string, unknown> = {}) {
     userVoices: [],
     google: { configured: true, voiceCount: 0, refreshedUtc: null },
     piperCachedModels: [],
+    pronunciations: [],
     ...overrides,
   };
 }
@@ -256,6 +257,32 @@ describe('CP-3.7 Settings pages', () => {
       expect(JSON.parse(String(call![1]!.body))).toEqual({
         username: 'Viewer2',
         voice: { type: 'Kokoro', name: 'am_adam', languageCode: 'en-US', sex: 'Male' },
+      });
+    });
+  });
+
+  it('VoicesPage adds a pronunciation to the existing list', async () => {
+    const fetchSpy = mockFetch((url, init) => {
+      if (url.endsWith('/api/v1/voices/settings/pronunciations') && init?.method === 'PUT') return noContent();
+      if (url.endsWith('/api/v1/voices')) return json(voicesState({ pronunciations: [{ word: 'gg', spokenAs: 'good game' }] }));
+      return undefined;
+    });
+
+    renderWithProviders(<VoicesPage />);
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Pronunciations' }));
+    expect(await screen.findByText('good game')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Word or name'), { target: { value: '@bu11etman' } });
+    fireEvent.change(screen.getByLabelText('Say it as'), { target: { value: 'bulletman' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    await waitFor(() => {
+      const call = fetchSpy.mock.calls.find(([u, i]) => String(u).endsWith('/voices/settings/pronunciations') && i?.method === 'PUT');
+      expect(JSON.parse(String(call![1]!.body))).toEqual({
+        pronunciations: [
+          { word: 'gg', spokenAs: 'good game' },
+          { word: 'bu11etman', spokenAs: 'bulletman' },
+        ],
       });
     });
   });

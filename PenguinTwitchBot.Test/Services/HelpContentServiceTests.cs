@@ -112,7 +112,7 @@ public class HelpContentServiceTests
     [InlineData("backups", "Backups Guide", 2)]
     [InlineData("updates-logs", "Updates & Logs Guide", 3)]
     [InlineData("validation-status", "Validation Status Guide", 3)]
-    [InlineData("voices", "Voices Guide", 3)]
+    [InlineData("voices", "Voices Guide", 4)]
     [InlineData("obs-connections", "OBS Connections Guide", 3)]
     [InlineData("channel-points", "Channel Points Guide", 2)]
     [InlineData("point-settings", "Point Settings Guide", 4)]
