@@ -145,7 +145,7 @@ public class SettingsAdminControllersTests
         Assert.Equal(StatusCodes.Status502BadGateway, StatusOf(result));
     }
 
-    private sealed record VoicesFixture(VoicesController Controller, ITTSService Tts, IPiperService Piper, IGoogleVoiceCatalogService Google);
+    private sealed record VoicesFixture(VoicesController Controller, ITTSService Tts, IPiperService Piper, IGoogleVoiceCatalogService Google, ITTSSettingsService Settings);
 
     private static VoicesFixture CreateVoicesFixture(bool ttsEnabled = true, bool googleConfigured = true)
     {
@@ -157,8 +157,10 @@ public class SettingsAdminControllersTests
         var features = Substitute.For<IFeatureRuntimeCoordinator>();
         features.IsEnabled(FeatureKeys.TTS).Returns(ttsEnabled);
         tts.IsPiperVoiceCompatible(Arg.Any<string>()).Returns(true);
-        var controller = new VoicesController(tts, piper, google, features, NullLogger<VoicesController>.Instance);
-        return new VoicesFixture(controller, tts, piper, google);
+        var settings = Substitute.For<ITTSSettingsService>();
+        settings.GetPronunciationsAsync().Returns(Array.Empty<TtsPronunciation>());
+        var controller = new VoicesController(tts, piper, google, features, settings, NullLogger<VoicesController>.Instance);
+        return new VoicesFixture(controller, tts, piper, google, settings);
     }
 
     private static (VoicesController Controller, ITTSService Tts) CreateVoices(bool ttsEnabled = true)
@@ -169,6 +171,42 @@ public class SettingsAdminControllersTests
 
     private static PreviewVoiceRequest Preview(string type = "Kokoro", string name = "af_heart", string? text = null) =>
         new(type, name, null, "Female", text);
+
+    [Fact]
+    public async Task Voices_UpdatePronunciations_TrimsAndStripsAtSign()
+    {
+        var fixture = CreateVoicesFixture();
+
+        var result = await fixture.Controller.UpdatePronunciations(new UpdatePronunciationsRequest([new TtsPronunciationDto(" @bu11etman ", " bulletman ")]));
+
+        Assert.IsType<NoContentResult>(result);
+        await fixture.Settings.Received(1).SetPronunciationsAsync(Arg.Is<IReadOnlyList<TtsPronunciation>>(l =>
+            l.Count == 1 && l[0].Word == "bu11etman" && l[0].SpokenAs == "bulletman"));
+    }
+
+    [Theory]
+    [InlineData("", "bulletman")]
+    [InlineData("bu11etman", " ")]
+    public async Task Voices_UpdatePronunciations_RejectsBlankEntries(string word, string spokenAs)
+    {
+        var fixture = CreateVoicesFixture();
+
+        var result = await fixture.Controller.UpdatePronunciations(new UpdatePronunciationsRequest([new TtsPronunciationDto(word, spokenAs)]));
+
+        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(result));
+        await fixture.Settings.DidNotReceiveWithAnyArgs().SetPronunciationsAsync(default!);
+    }
+
+    [Fact]
+    public async Task Voices_UpdatePronunciations_RejectsDuplicateWordsIgnoringCase()
+    {
+        var fixture = CreateVoicesFixture();
+
+        var result = await fixture.Controller.UpdatePronunciations(new UpdatePronunciationsRequest(
+            [new TtsPronunciationDto("Bu11etman", "bulletman"), new TtsPronunciationDto("bu11etman", "bullet man")]));
+
+        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(result));
+    }
 
     [Fact]
     public async Task Voices_GetState_ReportsFeatureFlagAndMapsEnumsToStrings()

@@ -1,5 +1,6 @@
 import { createElement } from 'react';
 import {
+  SpellCheck,
   ArchiveRestore,
   AudioLines,
   BadgeCheck,
@@ -202,6 +203,7 @@ const HELP_ICONS: Record<string, LucideIcon> = {
   SettingsSuggest: Settings2,
   SettingsVoice: MicVocal,
   Shortcut: GitBranch,
+  Spellcheck: SpellCheck,
   SmartToy: Bot,
   SportsEsports: Gamepad2,
   SportsHockey: CircleDot,
