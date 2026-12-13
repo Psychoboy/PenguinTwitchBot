@@ -31,17 +31,17 @@ public sealed class AnalyticsController(
         return Ok(await queryService.GetSummaryAsync(parsed, days ?? DefaultDays, Math.Clamp(top ?? DefaultTop, 1, MaxTop), ct));
     }
 
-    [HttpGet("viewer/{name}")]
+    [HttpGet("viewer/{userId}")]
     [ProducesResponseType(typeof(AnalyticsViewerDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<AnalyticsViewerDto>> GetViewer(string name, [FromQuery] int? days, [FromQuery] int? top, CancellationToken ct)
+    public async Task<ActionResult<AnalyticsViewerDto>> GetViewer(string userId, [FromQuery] int? days, [FromQuery] int? top, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 64)
+        if (string.IsNullOrWhiteSpace(userId) || userId.Trim().Length > 64)
         {
-            return Problem(title: "Invalid viewer", detail: "A viewer name of up to 64 characters is required.", statusCode: StatusCodes.Status400BadRequest);
+            return Problem(title: "Invalid viewer", detail: "A viewer user ID of up to 64 characters is required.", statusCode: StatusCodes.Status400BadRequest);
         }
 
-        return Ok(await queryService.GetViewerAsync(name, days ?? DefaultDays, Math.Clamp(top ?? DefaultTop, 1, MaxTop), ct));
+        return Ok(await queryService.GetViewerAsync(userId, days ?? DefaultDays, Math.Clamp(top ?? DefaultTop, 1, MaxTop), ct));
     }
 
     [HttpGet("settings")]

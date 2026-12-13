@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Services;
 using PenguinTwitchBot.Bot.Commands.Features;
 using PenguinTwitchBot.Bot.Commands.Fishing;
 using PenguinTwitchBot.Bot.Commands.Games;
@@ -17,7 +18,8 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
         Application.Notifications.IPenguinDispatcher dispatcher,
         IPointsSystem pointsSystem,
         IFishingService fishingService,
-        IGameSettingsService gameSettingsService
+        IGameSettingsService gameSettingsService,
+        IDisplayNameResolver? displayNameResolver = null
             ) : BaseCommandService(serviceBackbone, commandHandler, "Top", dispatcher), IHostedService
     {
         public override async Task Register()
@@ -60,6 +62,9 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             return CommandResult.Ok();
         }
 
+        private async Task<IReadOnlyDictionary<string, string>> NamesAsync(IEnumerable<string> userIds) =>
+            displayNameResolver == null ? new Dictionary<string, string>() : await displayNameResolver.ByUserIdsAsync(userIds);
+
         private async Task SayActiveTournamentStandingsTopN(int topN)
         {
             var tournaments = await fishingService.GetCurrentFishingTournaments();
@@ -82,7 +87,7 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
                     continue;
                 }
 
-                var names = string.Join(", ", standings.Select(s => $"{s.Rank}. {s.Username} ({s.Score:N2})"));
+                var names = string.Join(", ", standings.Select(s => $"{s.Rank}. {s.DisplayName} ({s.Score:N2})"));
                 var timeRemaining = tournament.EndsAtUtc.HasValue ? $"Time remaining: {(tournament.EndsAtUtc.Value - DateTime.UtcNow).ToString(@"dd\.hh\:mm\:ss")}" : "No end time set.";
                 await ServiceBackbone.SendChatMessage($"{tournament.Name} top {topN}: {names}. {timeRemaining}");
             }
@@ -93,7 +98,8 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             await using var scope = scopeFactory.CreateAsyncScope();
             var loyalty = scope.ServiceProvider.GetRequiredService<ILoyaltyFeature>();
             var top = await loyalty.GetTopNLoudest(topN);
-            var names = string.Join(", ", top.Select(x => x.Ranking.ToString() + ". " + x.Username + " " + x.MessageCount.ToString("N0")));
+            var shown = await NamesAsync(top.Select(x => x.UserId));
+            var names = string.Join(", ", top.Select(x => x.Ranking.ToString() + ". " + shown.Get(x.UserId, x.Username) + " " + x.MessageCount.ToString("N0")));
             await ServiceBackbone.SendChatMessage(string.Format("Top {0} Loudest: {1}", topN, names));
         }
 
@@ -112,7 +118,8 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
             var top = await db.UserPoints.GetRankedPoints(pointType.Id, limit: topN).ToListAsync();
-            var names = string.Join(", ", top.Select(x => x.Ranking + ". " + x.Username + " " + x.Points.ToString("N0")));
+            var shown = await NamesAsync(top.Select(x => x.UserId));
+            var names = string.Join(", ", top.Select(x => x.Ranking + ". " + shown.Get(x.UserId, x.Username) + " " + x.Points.ToString("N0")));
             await ServiceBackbone.SendChatMessage(string.Format("Top {0} in {1}: {2}", topN, pointType.Name, names));
         }
 
@@ -127,7 +134,8 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             var botName = ServiceBackbone.BotName ?? "";
             var top = await db.ViewersTime.GetRankedTime(filter: x => !broadcasterName.Equals(x.Username) && !botName.Equals(x.Username), limit: topN).ToListAsyncLinqToDB();
             var rank = 1;
-            var names = string.Join(", ", top.Select(x => (rank++).ToString() + ". " + x.Username + " " + StaticTools.ConvertToCompoundDuration(x.Time)));
+            var shown = await NamesAsync(top.Select(x => x.UserId));
+            var names = string.Join(", ", top.Select(x => (rank++).ToString() + ". " + shown.Get(x.UserId, x.Username) + " " + StaticTools.ConvertToCompoundDuration(x.Time)));
             await ServiceBackbone.SendChatMessage(string.Format("Top {0} in Time: {1}", topN, names));
         }
 

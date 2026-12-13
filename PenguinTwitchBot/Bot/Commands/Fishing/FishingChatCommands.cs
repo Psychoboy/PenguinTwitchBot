@@ -202,7 +202,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                     return;
                 }
 
-                var cost = await inventoryService.RepairAllEquippedItems(e.UserId, multiplier, e.DisplayName);
+                var cost = await inventoryService.RepairAllEquippedItems(e.UserId, multiplier, e.Name);
                 if (cost <= 0)
                 {
                     var noneMsg = FishingMessageSettings.Format(msgs.RepairNoneNeededResponse, ("user", e.DisplayName));
@@ -380,7 +380,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             {
                 var standings = await fishingService.GetFishingTournamentStandings(t.Id, 3);
                 var topText = standings.Count > 0
-                    ? string.Join(", ", standings.Select(s => $"#{s.Rank} {s.Username} ({FishingFormatHelper.FormatCompactNumber(s.Score)})"))
+                    ? string.Join(", ", standings.Select(s => $"#{s.Rank} {s.DisplayName} ({FishingFormatHelper.FormatCompactNumber(s.Score)})"))
                     : "No catches yet";
                 var timeText = t.EndsAtUtc.HasValue
                     ? FormatRemaining(t.EndsAtUtc.Value - DateTime.UtcNow)

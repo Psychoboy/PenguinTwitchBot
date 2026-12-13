@@ -81,6 +81,10 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 return SubActionResult.Failure(fishingAction, "User variable is required for fishing");
             }
 
+            var login = variables.TryGetValue("name", out var nameValue) && !string.IsNullOrWhiteSpace(nameValue) ? nameValue
+                : variables.TryGetValue("Name", out nameValue) && !string.IsNullOrWhiteSpace(nameValue) ? nameValue
+                : username;
+
             if (!variables.TryGetValue("userid", out var userId) || string.IsNullOrEmpty(userId))
             {
                 return SubActionResult.Failure(fishingAction, "UserId variable is required for fishing");
@@ -167,8 +171,8 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 try
                 {
                     attemptResult = useRegisteredOverlay
-                        ? await _fishingGameplayService.PerformFishingAttempt(userId, username, deferRewards: true)
-                        : await _fishingGameplayService.PerformFishingAttempt(userId, username);
+                        ? await _fishingGameplayService.PerformFishingAttempt(userId, login, deferRewards: true)
+                        : await _fishingGameplayService.PerformFishingAttempt(userId, login);
 
                     if (attemptResult.Outcome != FishingAttemptOutcome.CaughtFish)
                     {
@@ -357,7 +361,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     }
 
                     var awardedPoints = useRegisteredOverlay
-                        ? await _fishingGameplayService.AwardDeferredCatchRewardsAsync(fishCatch.Id, userId, username, fishCatch.GoldEarned, attemptResult.PointRewardsAwarded)
+                        ? await _fishingGameplayService.AwardDeferredCatchRewardsAsync(fishCatch.Id, userId, login, fishCatch.GoldEarned, attemptResult.PointRewardsAwarded)
                         : attemptResult.PointRewardsAwarded;
                     deferredRewardsSettled = true;
 
@@ -403,7 +407,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                             await _fishingGameplayService.AwardDeferredCatchRewardsAsync(
                                 attemptResult.FishCatch.Id,
                                 userId,
-                                username,
+                                login,
                                 attemptResult.FishCatch.GoldEarned,
                                 attemptResult.PointRewardsAwarded);
                             deferredRewardsSettled = true;

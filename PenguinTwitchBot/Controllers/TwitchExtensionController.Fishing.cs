@@ -28,7 +28,7 @@ public partial class TwitchExtensionController
                 tournament.PrimaryScoreCategory.ToString(),
                 standings.Select(s => new ExtensionTournamentStandingResponse(
                     s.Rank,
-                    s.Username,
+                    s.DisplayName,
                     s.Score,
                     s.CatchCount)).ToList()));
         }

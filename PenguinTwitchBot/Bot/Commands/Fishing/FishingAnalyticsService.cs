@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Services;
 using PenguinTwitchBot.Database.Bot.Core.Database;
 using PenguinTwitchBot.Database.Bot.Models.Fishing;
 using PenguinTwitchBot.Models;
@@ -971,7 +972,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 var heaviest = catches.OrderByDescending(c => c.Weight).First();
                 real.HeaviestFishName = heaviest.FishType?.Name ?? "Unknown";
                 real.HeaviestFishWeight = Math.Round(heaviest.Weight, 2);
-                real.HeaviestFishCatcher = heaviest.Username;
+                var nameResolver = scope.ServiceProvider.GetService<IDisplayNameResolver>();
+                real.HeaviestFishCatcher = nameResolver == null ? heaviest.Username : await nameResolver.ForUserIdAsync(heaviest.UserId, heaviest.Username);
                 real.HeaviestFishStars = heaviest.Stars;
                 real.HeaviestFishRarity = heaviest.FishType?.Rarity;
             }

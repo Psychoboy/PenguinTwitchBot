@@ -119,7 +119,7 @@ public interface IViewerGameActionService
     Task<FishingCooldownStatus> GetEffectiveFishingCooldownStatusAsync(string userId, string? username);
     Task<(bool CanCast, string? UnavailableReason)> GetFishingAvailabilityAsync();
     Task<ViewerGameActionResult> JoinDropGameAsync(string gameType, string userId, string username, string displayName, string? inputParam = null, CancellationToken ct = default);
-    Task<ViewerGameActionResult> EnterRaffleAsync(string raffleKey, string username, CancellationToken ct = default);
+    Task<ViewerGameActionResult> EnterRaffleAsync(string raffleKey, string userId, string username, CancellationToken ct = default);
     Task<ViewerGameActionResult> JoinStarshipAsync(string userId, string username, string displayName, CancellationToken ct = default);
     Task<ViewerGameActionResult> VoteStarshipAsync(string userId, string username, string displayName, string choiceId, bool confirmRisk = false, CancellationToken ct = default);
 }
@@ -710,7 +710,8 @@ public sealed class ViewerGameActionService(
 
         try
         {
-            usageTracker?.Record(Bot.Analytics.UsageCategories.Minigame, Bot.Analytics.UsageGameNames.Resolve("fishing"), username);
+            usageTracker?.Record(Bot.Analytics.UsageCategories.Minigame, Bot.Analytics.UsageGameNames.Resolve("fishing"), userId);
+            var shownName = string.IsNullOrWhiteSpace(displayName) ? username : displayName;
             if (scopeFactory != null)
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
@@ -719,9 +720,10 @@ public sealed class ViewerGameActionService(
                 {
                     var variables = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                     {
-                        ["user"] = username,
+                        ["user"] = shownName,
+                        ["name"] = username,
                         ["userid"] = userId,
-                        ["displayname"] = string.IsNullOrWhiteSpace(displayName) ? username : displayName,
+                        ["displayname"] = shownName,
                         [Bot.Actions.SubActions.Handlers.FishingHandler.CooldownAlreadyAcquiredKey] = "true"
                     };
 
@@ -912,7 +914,7 @@ public sealed class ViewerGameActionService(
 
                 logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}, Param: {Param}",
                     "DropGameJoin", adapter.GameType, LogSanitizer.Clean(username), LogSanitizer.Clean(userId), "Joined", string.IsNullOrWhiteSpace(trimmedParam) ? "(none)" : LogSanitizer.Clean(trimmedParam));
-                usageTracker?.Record(Bot.Analytics.UsageCategories.Minigame, Bot.Analytics.UsageGameNames.Resolve(adapter.GameType), username);
+                usageTracker?.Record(Bot.Analytics.UsageCategories.Minigame, Bot.Analytics.UsageGameNames.Resolve(adapter.GameType), userId);
                 liveGamesNotifier?.NotifyStateChanged();
                 return new ViewerGameActionResult(true, "You're in! Watch the stream overlay.");
             }
@@ -924,7 +926,7 @@ public sealed class ViewerGameActionService(
         }
     }
 
-    public async Task<ViewerGameActionResult> EnterRaffleAsync(string raffleKey, string username, CancellationToken ct = default)
+    public async Task<ViewerGameActionResult> EnterRaffleAsync(string raffleKey, string userId, string username, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(username))
         {
@@ -936,7 +938,7 @@ public sealed class ViewerGameActionService(
         {
             logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} - Outcome: {Outcome}",
                 "RaffleEnter", result.RaffleName, username, "Entered");
-            usageTracker?.Record(Bot.Analytics.UsageCategories.Minigame, Bot.Analytics.UsageGameNames.Resolve("raffle"), username);
+            usageTracker?.Record(Bot.Analytics.UsageCategories.Minigame, Bot.Analytics.UsageGameNames.Resolve("raffle"), userId);
             liveGamesNotifier?.NotifyStateChanged();
             return new ViewerGameActionResult(true, $"Entered {result.RaffleName}!");
         }
@@ -977,7 +979,7 @@ public sealed class ViewerGameActionService(
             liveGamesNotifier?.NotifyStateChanged();
             logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome}",
                 "StarshipJoin", "starship", username, userId, "Joined");
-            usageTracker?.Record(Bot.Analytics.UsageCategories.Minigame, Bot.Analytics.UsageGameNames.Resolve("starship"), username);
+            usageTracker?.Record(Bot.Analytics.UsageCategories.Minigame, Bot.Analytics.UsageGameNames.Resolve("starship"), userId);
             return new ViewerGameActionResult(true, "Welcome aboard the Starship crew!");
         }
         catch (InvalidOperationException ex)

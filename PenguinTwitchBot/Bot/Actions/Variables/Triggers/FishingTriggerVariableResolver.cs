@@ -111,20 +111,20 @@ public class FishingTriggerVariableResolver : ITriggerVariableResolver
                 if (isEnd)
                 {
                     variables.SetVariable("fishing_tournament_reward_winner_count", "Total number of rewarded winners", source, category, "3");
-                    variables.SetVariable("fishing_tournament_reward_winner_names", "Comma-separated usernames of tournament winners", source, category, "angler1, angler2, angler3");
+                    variables.SetVariable("fishing_tournament_reward_winner_names", "Comma-separated display names of tournament winners", source, category, "angler1, angler2, angler3");
                     variables.SetVariable("fishing_tournament_reward_winner_ids", "Comma-separated user IDs of tournament winners", source, category, "101,102,103");
                     variables.SetVariable("fishing_tournament_reward_summary", "Grouped per-placement reward summary", source, category, "#1 angler1 won 1B Coins + 20 Tickets");
                     variables.SetVariable("fishing_tournament_podium_summary", "Friendly podium summary with scores and rewards", source, category, "🥇 angler1 (42.50) won 1B Coins + 20 Tickets");
                     variables.SetVariable("fishing_tournament_end_message", "Customizable tournament-ended chat message", source, category, "🏆 Weekend Derby has ended! 🥇 angler1 (42.50) won 1B Coins");
                     variables.SetVariable("fishing_tournament_tts_podium", "TTS-friendly spoken podium summary", source, category, "First place goes to angler1, winning 1 billion Coins and 20 Tickets.");
                     variables.SetVariable("fishing_tournament_tts_message", "Customizable TTS-friendly tournament-ended message", source, category, "Weekend Derby has ended! First place goes to angler1, winning 1 billion Coins.");
-                    variables.SetVariable("fishing_tournament_first_user", "1st place username", source, category, "angler1");
+                    variables.SetVariable("fishing_tournament_first_user", "1st place display name", source, category, "angler1");
                     variables.SetVariable("fishing_tournament_first_score", "1st place formatted score", source, category, "42.50");
                     variables.SetVariable("fishing_tournament_first_rewards", "1st place combined rewards", source, category, "1B Coins + 20 Tickets");
-                    variables.SetVariable("fishing_tournament_second_user", "2nd place username", source, category, "angler2");
+                    variables.SetVariable("fishing_tournament_second_user", "2nd place display name", source, category, "angler2");
                     variables.SetVariable("fishing_tournament_second_score", "2nd place formatted score", source, category, "31.20");
                     variables.SetVariable("fishing_tournament_second_rewards", "2nd place combined rewards", source, category, "500M Coins");
-                    variables.SetVariable("fishing_tournament_third_user", "3rd place username", source, category, "angler3");
+                    variables.SetVariable("fishing_tournament_third_user", "3rd place display name", source, category, "angler3");
                     variables.SetVariable("fishing_tournament_third_score", "3rd place formatted score", source, category, "18.90");
                     variables.SetVariable("fishing_tournament_third_rewards", "3rd place combined rewards", source, category, "250M Coins");
                 }

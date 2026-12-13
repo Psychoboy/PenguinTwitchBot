@@ -1,6 +1,6 @@
 namespace PenguinTwitchBot.Models.Api.V1;
 
-public sealed record AnalyticsItemCountDto(string Name, long Count, string? ImageUrl = null);
+public sealed record AnalyticsItemCountDto(string Name, long Count, string? ImageUrl = null, string? DisplayName = null);
 
 public sealed record AnalyticsDailyPointDto(string Day, long Count);
 
@@ -18,7 +18,7 @@ public sealed record AnalyticsSummaryDto(
     IReadOnlyList<AnalyticsItemCountDto> TopViewers,
     IReadOnlyList<AnalyticsUnusedGroupDto> Unused);
 
-public sealed record AnalyticsViewerDto(string Viewer, string From, string To, IReadOnlyList<AnalyticsCategoryDto> Categories);
+public sealed record AnalyticsViewerDto(string UserId, string DisplayName, string From, string To, IReadOnlyList<AnalyticsCategoryDto> Categories);
 
 public sealed record AnalyticsSettingsDto(
     bool Commands,

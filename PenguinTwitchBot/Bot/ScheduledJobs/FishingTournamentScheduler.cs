@@ -118,14 +118,14 @@ namespace PenguinTwitchBot.Bot.ScheduledJobs
                             if (remainingSeconds <= 35 && remainingSeconds > 0 && _thirtySecondAnnounced.TryAdd(runKey, true))
                             {
                                 var top = (await fishingService.GetFishingTournamentStandings(t.Id, 1)).FirstOrDefault();
-                                var leaderNote = top != null ? $" Current leader: {top.Username} ({top.Score:N2})!" : "";
+                                var leaderNote = top != null ? $" Current leader: {top.DisplayName} ({top.Score:N2})!" : "";
                                 var msg = FishingMessageSettings.Format(msgs.TournamentThirtySecondWarning, ("tournament", t.Name), ("leaderNote", leaderNote));
                                 if (!string.IsNullOrWhiteSpace(msg)) await serviceBackbone.SendChatMessage(msg);
                             }
                             else if (remainingSeconds <= 125 && remainingSeconds > 40 && _twoMinuteAnnounced.TryAdd(runKey, true))
                             {
                                 var top = (await fishingService.GetFishingTournamentStandings(t.Id, 1)).FirstOrDefault();
-                                var leaderNote = top != null ? $" Current leader: {top.Username} ({top.Score:N2})!" : "";
+                                var leaderNote = top != null ? $" Current leader: {top.DisplayName} ({top.Score:N2})!" : "";
                                 var msg = FishingMessageSettings.Format(msgs.TournamentTwoMinuteWarning, ("tournament", t.Name), ("leaderNote", leaderNote));
                                 if (!string.IsNullOrWhiteSpace(msg)) await serviceBackbone.SendChatMessage(msg);
                             }

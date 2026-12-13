@@ -11,7 +11,8 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
     public class RuntimeDefaultCommandHandler(
         ICommandHandler commandHandler,
         ILogger<RuntimeDefaultCommandHandler> logger,
-        IFishingCooldownService? fishingCooldownService = null) : SubActionHandlerBase<RuntimeDefaultCommandType>
+        IFishingCooldownService? fishingCooldownService = null,
+        Analytics.IUsageTracker? usageTracker = null) : SubActionHandlerBase<RuntimeDefaultCommandType>
     {
         public override SubActionTypes SupportedType => SubActionTypes.RuntimeDefaultCommand;
         static readonly ConcurrentDictionary<string, SemaphoreSlim> CommandLock = new();
@@ -83,7 +84,11 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     {
                         if (commandService.CommandProperties.SayCooldown)
                         {
-                            if (await commandHandler.IsCoolDownExpiredWithMessage(eventArgs.Name, eventArgs.DisplayName, commandService.CommandProperties) == false) return CommandResult.NoOp();
+                            if (await commandHandler.IsCoolDownExpiredWithMessage(eventArgs.Name, eventArgs.DisplayName, commandService.CommandProperties) == false)
+                            {
+                                usageTracker?.Record(Analytics.UsageCategories.CommandCooldown, commandService.CommandProperties.CommandName.ToLowerInvariant(), eventArgs.UserId);
+                                return CommandResult.NoOp();
+                            }
                         }
                         else
                         {

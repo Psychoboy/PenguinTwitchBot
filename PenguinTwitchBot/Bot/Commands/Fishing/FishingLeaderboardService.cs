@@ -2,6 +2,7 @@ using PenguinTwitchBot.Database.Bot.Models.Fishing;
 using PenguinTwitchBot.Database.Repository;
 using PenguinTwitchBot.Models;
 using Microsoft.EntityFrameworkCore;
+using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Bot.Commands.Fishing
 {
@@ -9,12 +10,17 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
     {
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<FishingLeaderboardService> _logger;
+        private readonly IDisplayNameResolver? _displayNameResolver;
 
-        public FishingLeaderboardService(IServiceScopeFactory scopeFactory, ILogger<FishingLeaderboardService> logger)
+        public FishingLeaderboardService(IServiceScopeFactory scopeFactory, ILogger<FishingLeaderboardService> logger, IDisplayNameResolver? displayNameResolver = null)
         {
+            _displayNameResolver = displayNameResolver;
             _scopeFactory = scopeFactory;
             _logger = logger;
         }
+
+        private async Task<IReadOnlyDictionary<string, string>> ResolveNamesAsync(IEnumerable<string> userIds) =>
+            _displayNameResolver == null ? new Dictionary<string, string>() : await _displayNameResolver.ByUserIdsAsync(userIds);
 
         public async Task<List<LeaderPosition>> GetTotalGoldLeaderboard(int count = 50)
         {
@@ -37,10 +43,12 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 .Take(count)
                 .ToListAsync();
 
+            var names = await ResolveNamesAsync(topPlayers.Select(p => p.UserId));
             var leaderboard = topPlayers.Select((player, index) => new LeaderPosition
             {
                 Rank = index + 1,
-                Name = player.Username,
+                UserId = player.UserId,
+                Name = names.Get(player.UserId, player.Username),
                 Amount = player.TotalGoldEarned
             }).ToList();
 
@@ -70,10 +78,12 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 .Take(count)
                 .ToListAsync();
 
+            var names = await ResolveNamesAsync(topPlayers.Select(p => p.UserId));
             var leaderboard = topPlayers.Select((player, index) => new SnapLossLeaderboardPosition
             {
                 Rank = index + 1,
-                Name = player.Username,
+                UserId = player.UserId,
+                Name = names.Get(player.UserId, player.Username),
                 TotalGoldLost = player.TotalGoldLost,
                 TotalItemsLost = player.TotalItemsLost,
                 SnapCount = player.SnapCount

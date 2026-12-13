@@ -61,7 +61,7 @@ namespace PenguinTwitchBot.Bot.Commands
                     Analytics.UsageGameNames.Resolve(gameCommand.ModuleName) is { } gameName &&
                     !Analytics.UsageGameNames.IsControlArgument(eventArgs.Args.FirstOrDefault()))
                 {
-                    usageTracker?.Record(Analytics.UsageCategories.Minigame, gameName, eventArgs.Name);
+                    usageTracker?.Record(Analytics.UsageCategories.Minigame, gameName, eventArgs.UserId);
                 }
 
                 var action = new ActionType

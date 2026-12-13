@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Services;
 using PenguinTwitchBot.Bot.Commands.Fishing;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.UI;
@@ -6,24 +7,31 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions;
 
 public static partial class SubActionUIFieldEnhancer
 {
+    private static string PlayerLabel(string displayName, string login) =>
+        string.Equals(displayName, login, StringComparison.OrdinalIgnoreCase) ? displayName : $"{displayName} (@{login})";
+
     private static async Task<List<SubActionUIField>> EnhanceFishingGiveItemToPlayerAsync(List<SubActionUIField> fields, FishingGiveItemToPlayerType giveItem, IServiceProvider serviceProvider)
     {
         var fishingService = serviceProvider.GetRequiredService<IFishingService>();
         var shopService = serviceProvider.GetRequiredService<IFishingShopService>();
 
         var players = await fishingService.GetAllPlayersWithGold();
+        var resolver = serviceProvider.GetService<IDisplayNameResolver>();
+        var playerIds = players.Select(p => p.UserId).ToList();
+        var names = resolver == null ? new Dictionary<string, string>() : await resolver.ByUserIdsAsync(playerIds);
+        var logins = resolver == null ? new Dictionary<string, string>() : await resolver.LoginsByUserIdsAsync(playerIds);
         var shopItems = await shopService.GetAllShopItems();
 
         var playerOptions = players
-            .Where(player => !string.IsNullOrWhiteSpace(player.Username))
+            .Where(player => !string.IsNullOrWhiteSpace(player.UserId))
             .Select(player => new SelectOption
             {
-                Name = $"{player.Username} ({player.UserId})",
-                Value = player.Username
+                Name = $"{PlayerLabel(names.Get(player.UserId, player.Username), logins.Get(player.UserId, player.Username))} ({player.UserId})",
+                Value = Handlers.FishingGiveItemToPlayerHandler.UserIdPrefix + player.UserId
             })
             .GroupBy(option => option.Value, StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First())
-            .OrderBy(option => option.Name)
+            .OrderBy(option => option.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         if (!string.IsNullOrWhiteSpace(giveItem.TargetName)
@@ -54,12 +62,12 @@ public static partial class SubActionUIFieldEnhancer
         fields.Insert(0, new SubActionUIField
         {
             PropertyName = nameof(FishingGiveItemToPlayerType.TargetName),
-            Label = "Target Username",
+            Label = "Target User",
             FieldType = UIFieldType.Select,
             Required = true,
             SelectOptions = playerOptions,
             AllowCustomValue = true,
-            HelperText = "Select or type the username of the player who should receive the fishing item."
+            HelperText = "Search by display name, username or user ID, or type a user ID variable like %userid%, id:<user id>, or a username."
         });
 
         fields.RemoveAll(field => field.PropertyName == nameof(FishingGiveItemToPlayerType.ShopItemId));

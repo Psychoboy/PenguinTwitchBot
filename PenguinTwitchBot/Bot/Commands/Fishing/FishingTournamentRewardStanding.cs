@@ -9,6 +9,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         public Guid RewardRuleId { get; set; }
         public string UserId { get; set; } = string.Empty;
         public string Username { get; set; } = string.Empty;
+        public string DisplayName { get => string.IsNullOrWhiteSpace(field) ? Username : field; set; } = string.Empty;
         public double Score { get; set; }
         public int CatchCount { get; set; }
     }

@@ -136,7 +136,7 @@ function UsageAnalyticsContent() {
 }
 
 function AreaPanel({ area, description, days }: { area: AnalyticsArea; description: string; days: number }) {
-  const [viewer, setViewer] = useState<string | null>(null);
+  const [viewer, setViewer] = useState<{ userId: string; label: string } | null>(null);
   const query = useQuery({
     queryKey: ['admin-analytics', 'summary', area, days],
     queryFn: ({ signal }) => fetchAnalyticsSummary(area, days, signal),
@@ -188,8 +188,8 @@ function AreaPanel({ area, description, days }: { area: AnalyticsArea; descripti
             </Text>
             <Group gap="xs">
               {summary.topViewers.map((v) => (
-                <Button key={v.name} size="compact-sm" variant="light" onClick={() => setViewer(v.name)}>
-                  {v.name} ({numberFormat.format(v.count)})
+                <Button key={v.name} size="compact-sm" variant="light" onClick={() => setViewer({ userId: v.name, label: v.displayName || v.name })}>
+                  {v.displayName || v.name} ({numberFormat.format(v.count)})
                 </Button>
               ))}
             </Group>
@@ -223,7 +223,7 @@ function AreaPanel({ area, description, days }: { area: AnalyticsArea; descripti
           ))}
         </SimpleGrid>
       )}
-      <ViewerModal name={viewer} days={days} onClose={() => setViewer(null)} />
+      <ViewerModal userId={viewer?.userId ?? null} label={viewer?.label ?? null} days={days} onClose={() => setViewer(null)} />
     </Stack>
   );
 }
@@ -372,15 +372,15 @@ function CategoryCard({ category }: { category: AnalyticsCategoryDto }) {
   );
 }
 
-function ViewerModal({ name, days, onClose }: { name: string | null; days: number; onClose: () => void }) {
+function ViewerModal({ userId, label, days, onClose }: { userId: string | null; label: string | null; days: number; onClose: () => void }) {
   const query = useQuery({
-    queryKey: ['admin-analytics', 'viewer', name, days],
-    queryFn: ({ signal }) => fetchAnalyticsViewer(name!, days, signal),
-    enabled: name !== null,
+    queryKey: ['admin-analytics', 'viewer', userId, days],
+    queryFn: ({ signal }) => fetchAnalyticsViewer(userId!, days, signal),
+    enabled: userId !== null,
   });
 
   return (
-    <Modal opened={name !== null} onClose={onClose} title={name ? `Usage for ${name}` : ''} size="lg">
+    <Modal opened={userId !== null} onClose={onClose} title={userId ? `Usage for ${query.data?.displayName || label || userId}` : ''} size="lg">
       {query.isLoading ? (
         <Skeleton height={160} />
       ) : query.isError && !query.data ? (

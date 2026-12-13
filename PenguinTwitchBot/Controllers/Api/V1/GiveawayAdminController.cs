@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Commands.Features;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Database.Bot.Models.Giveaway;
+using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
 
@@ -14,7 +15,8 @@ namespace PenguinTwitchBot.Controllers.Api.V1;
 public sealed class GiveawayAdminController(
     IGiveawayFeature giveawayFeature,
     IDatabaseTools databaseTools,
-    IPointsSystem pointsSystem) : ControllerBase
+    IPointsSystem pointsSystem,
+    IDisplayNameResolver? displayNameResolver = null) : ControllerBase
 {
     [HttpGet("draw")]
     [ProducesResponseType(typeof(GiveawayDrawStateDto), StatusCodes.Status200OK)]
@@ -102,6 +104,7 @@ public sealed class GiveawayAdminController(
         var pointsPerEntry = await giveawayFeature.GetPointsPerEntry();
         var pointTypes = await pointsSystem.GetPointTypes();
         var selectedPt = await pointsSystem.GetPointTypeForGame("GiveawayFeature");
+        var names = await ResolveNamesAsync(reports.SelectMany(r => r.Results));
 
         return Ok(new GiveawaySettingsAdminDto(
             prize ?? string.Empty,
@@ -116,7 +119,7 @@ public sealed class GiveawayAdminController(
             pointsPerEntry,
             selectedPt?.Id,
             pointTypes.Select(pt => new GiveawayPointTypeOptionDto(pt.Id, pt.Name)).ToList(),
-            reports.Select(MapReport).ToList()));
+            reports.Select(r => MapReport(r, names)).ToList()));
     }
 
     [HttpPut("settings/prize")]
@@ -203,7 +206,7 @@ public sealed class GiveawayAdminController(
                 statusCode: StatusCodes.Status409Conflict);
         }
 
-        return Ok(MapReport(report));
+        return Ok(MapReport(report, await ResolveNamesAsync(report.Results)));
     }
 
     [HttpGet("winners")]
@@ -288,7 +291,10 @@ public sealed class GiveawayAdminController(
             w.Email,
             w.ClaimedBy);
 
-    private static GiveawayFairnessReportDto MapReport(GiveawayFairnessReport r) =>
+    private async Task<IReadOnlyDictionary<string, string>> ResolveNamesAsync(IEnumerable<GiveawayFairnessUserResult> rows) =>
+        displayNameResolver == null ? new Dictionary<string, string>() : await displayNameResolver.ByUsernamesAsync(rows.Select(row => row.Username));
+
+    private static GiveawayFairnessReportDto MapReport(GiveawayFairnessReport r, IReadOnlyDictionary<string, string> names) =>
         new(
             DateTime.SpecifyKind(r.GeneratedAtUtc, DateTimeKind.Utc),
             r.Iterations,
@@ -299,7 +305,8 @@ public sealed class GiveawayAdminController(
                 row.Tickets,
                 row.ExpectedPercent,
                 row.ObservedPercent,
-                row.AbsoluteDeltaPercent)).ToList());
+                row.AbsoluteDeltaPercent,
+                names.Get(row.Username))).ToList());
 
     private static GiveawayExclusionDto MapExclusion(GiveawayExclusion e) =>
         new(

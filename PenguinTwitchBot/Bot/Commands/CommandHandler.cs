@@ -227,7 +227,6 @@ namespace PenguinTwitchBot.Bot.Commands
         {
             if (!await IsCoolDownExpired(user, command))
             {
-                usageTracker?.Record(UsageCategories.CommandCooldown, command.ToLowerInvariant(), user);
                 if (chatNoiseSettings != null && await chatNoiseSettings.GetSuppressCooldownChatMessagesAsync())
                 {
                     return false;
@@ -246,7 +245,6 @@ namespace PenguinTwitchBot.Bot.Commands
         {
             if (!await IsCoolDownExpired(user, command.CommandName))
             {
-                usageTracker?.Record(UsageCategories.CommandCooldown, command.CommandName.ToLowerInvariant(), user);
                 if (chatNoiseSettings != null && await chatNoiseSettings.GetSuppressCooldownChatMessagesAsync())
                 {
                     return false;
@@ -436,7 +434,7 @@ namespace PenguinTwitchBot.Bot.Commands
             }
             if (!passed && commandProperties is not ActionKeyword and not KeywordType)
             {
-                usageTracker?.Record(UsageCategories.CommandDenied, (eventArgs.Command ?? commandProperties.CommandName).ToLowerInvariant(), eventArgs.Name);
+                usageTracker?.Record(UsageCategories.CommandDenied, (eventArgs.Command ?? commandProperties.CommandName).ToLowerInvariant(), eventArgs.UserId);
             }
             return passed;
         }

@@ -73,13 +73,13 @@ public sealed class LiveGamesController(
         string raffleKey,
         CancellationToken cancellationToken)
     {
-        var (_, username, _) = ResolveCaller();
-        if (string.IsNullOrWhiteSpace(username))
+        var (userId, username, _) = ResolveCaller();
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(userId))
         {
             return MissingIdentityProblem();
         }
 
-        var result = await viewerGameActionService.EnterRaffleAsync(raffleKey, username, cancellationToken);
+        var result = await viewerGameActionService.EnterRaffleAsync(raffleKey, userId, username, cancellationToken);
         return Ok(result);
     }
 

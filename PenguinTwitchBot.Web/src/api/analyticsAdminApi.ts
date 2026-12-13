@@ -16,8 +16,8 @@ export function fetchAnalyticsSummary(area: AnalyticsArea, days: number, signal?
   return apiFetch<AnalyticsSummaryDto>(`${BASE}/summary/${area}?days=${days}`, { signal });
 }
 
-export function fetchAnalyticsViewer(name: string, days: number, signal?: AbortSignal): Promise<AnalyticsViewerDto> {
-  return apiFetch<AnalyticsViewerDto>(`${BASE}/viewer/${encodeURIComponent(name)}?days=${days}`, { signal });
+export function fetchAnalyticsViewer(userId: string, days: number, signal?: AbortSignal): Promise<AnalyticsViewerDto> {
+  return apiFetch<AnalyticsViewerDto>(`${BASE}/viewer/${encodeURIComponent(userId)}?days=${days}`, { signal });
 }
 
 export function fetchAnalyticsSettings(signal?: AbortSignal): Promise<AnalyticsSettingsDto> {

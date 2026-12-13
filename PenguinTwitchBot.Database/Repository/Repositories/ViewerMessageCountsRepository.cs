@@ -25,6 +25,7 @@ namespace PenguinTwitchBot.Database.Repository.Repositories
                 .Select(x => new ViewerMessageCountWithRank
                 {
                     Id = x.Id,
+                    UserId = x.UserId,
                     Username = x.Username,
                     MessageCount = x.MessageCount,
                     Ranking = allMessageCounts.Count(u => u.MessageCount > x.MessageCount) + 1
@@ -40,6 +41,7 @@ namespace PenguinTwitchBot.Database.Repository.Repositories
                 .Select((x, i) => new ViewerMessageCountWithRank
                 {
                     Id = x.Id,
+                    UserId = x.UserId,
                     Username = x.Username,
                     MessageCount = x.MessageCount,
                     Ranking = (int)Sql.Ext.Rank().Over().OrderByDesc(x.MessageCount).ToValue()

@@ -269,12 +269,12 @@ public class CommunityViewersControllersTests
     [InlineData(new[] { "Moderator" }, false)]
     [InlineData(new[] { "Streamer" }, true)]
     [InlineData(new[] { "Moderator", "Editor" }, true)]
-    public void ConnectedViewers_Get_OnlyExposesIpsToStreamersAndEditors(string[] roles, bool expectIp)
+    public async Task ConnectedViewers_Get_OnlyExposesIpsToStreamersAndEditors(string[] roles, bool expectIp)
     {
         var circuits = new ConcurrentDictionary<string, CircuitUser>();
         circuits["c1"] = new CircuitUser { CircuitId = "c1", UserName = "alpha", UserId = "1", UserIp = "1.2.3.4" };
 
-        var result = CreateConnected(circuits, null, null, roles).Get();
+        var result = await CreateConnected(circuits, null, null, roles).Get();
 
         var dto = Assert.IsType<ConnectedViewersDto>(Assert.IsType<OkObjectResult>(result.Result).Value);
         Assert.Equal(expectIp ? "1.2.3.4" : null, Assert.Single(dto.WebSessions).Ip);
@@ -293,12 +293,12 @@ public class CommunityViewersControllersTests
     }
 
     [Fact]
-    public void ConnectedViewers_Get_DefaultsBlankPageToRoot()
+    public async Task ConnectedViewers_Get_DefaultsBlankPageToRoot()
     {
         var circuits = new ConcurrentDictionary<string, CircuitUser>();
         circuits["c1"] = new CircuitUser { CircuitId = "c1", UserName = "alpha", UserId = "1", LastPage = "", UserIp = "1.2.3.4" };
 
-        var result = CreateConnected(circuits).Get();
+        var result = await CreateConnected(circuits).Get();
 
         var dto = Assert.IsType<ConnectedViewersDto>(Assert.IsType<OkObjectResult>(result.Result).Value);
         var session = Assert.Single(dto.WebSessions);

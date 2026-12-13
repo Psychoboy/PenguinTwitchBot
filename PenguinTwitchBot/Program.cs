@@ -179,6 +179,7 @@ internal partial class Program
         builder.Services.AddSingleton<PenguinTwitchBot.Services.WebSessions.ISessionRevocationService>(sp => sp.GetRequiredService<PenguinTwitchBot.Services.WebSessions.SessionRevocationService>());
         builder.Services.AddHostedService(sp => sp.GetRequiredService<PenguinTwitchBot.Services.WebSessions.SessionRevocationService>());
         builder.Services.AddSingleton<PenguinTwitchBot.Services.IViewerClaimSyncService, PenguinTwitchBot.Services.ViewerClaimSyncService>();
+        builder.Services.AddSingleton<PenguinTwitchBot.Services.IDisplayNameResolver, PenguinTwitchBot.Services.DisplayNameResolver>();
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {

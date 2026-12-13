@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Services;
 using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,26 +17,33 @@ public sealed class ConnectedViewersController(
     ITwitchExtensionTrackingService extensionTracking,
     ISessionRevocationService sessionRevocation,
     IViewerFeature viewerFeature,
-    IKnownBots knownBots) : ControllerBase
+    IKnownBots knownBots,
+    IDisplayNameResolver? displayNameResolver = null) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(ConnectedViewersDto), StatusCodes.Status200OK)]
-    public ActionResult<ConnectedViewersDto> Get()
+    public async Task<ActionResult<ConnectedViewersDto>> Get()
     {
         var canViewIps = User.IsInRole("Streamer") || User.IsInRole("Editor");
-        var web = circuitUserService.Circuits.Values
-            .OrderByDescending(c => c.LastSeen)
+        var circuits = circuitUserService.Circuits.Values.OrderByDescending(c => c.LastSeen).ToList();
+        var sessions = extensionTracking.GetActiveSessions().OrderByDescending(s => s.LastSeenUtc).ToList();
+        var names = displayNameResolver == null
+            ? new Dictionary<string, string>()
+            : await displayNameResolver.ByUserIdsAsync(circuits.Select(c => c.UserId)
+                .Concat(sessions.Where(s => s.IsIdentityShared).Select(s => s.UserId)));
+
+        var web = circuits
             .Select(c => new WebSessionDto(
                 c.CircuitId,
                 c.UserName,
                 c.UserId,
                 string.IsNullOrWhiteSpace(c.LastPage) ? "/" : c.LastPage,
                 DateTime.SpecifyKind(c.LastSeen, DateTimeKind.Utc),
-                canViewIps ? c.UserIp : null))
+                canViewIps ? c.UserIp : null,
+                names.Get(c.UserId, c.UserName)))
             .ToList();
 
-        var extension = extensionTracking.GetActiveSessions()
-            .OrderByDescending(s => s.LastSeenUtc)
+        var extension = sessions
             .Select(s =>
             {
                 var hasProfile = s.IsIdentityShared
@@ -52,7 +60,8 @@ public sealed class ConnectedViewersController(
                     DateTime.SpecifyKind(s.FirstSeenUtc, DateTimeKind.Utc),
                     DateTime.SpecifyKind(s.LastSeenUtc, DateTimeKind.Utc),
                     !canViewIps || string.IsNullOrWhiteSpace(s.UserIp) ? null : s.UserIp,
-                    s.RequestCount);
+                    s.RequestCount,
+                    s.IsIdentityShared ? names.Get(s.UserId, s.Username) : null);
             })
             .ToList();
 

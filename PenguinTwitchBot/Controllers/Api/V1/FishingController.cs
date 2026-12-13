@@ -6,6 +6,7 @@ using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Database.Bot.Models.Fishing;
 using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Models.Api.V1;
+using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
 
@@ -20,7 +21,8 @@ public sealed class FishingController(
     IFishingFrenzyService frenzyService,
     IViewerGameActionService viewerGameActionService,
     IFeatureRuntimeCoordinator featureRuntimeCoordinator,
-    ICommandHandler commandHandler) : ControllerBase
+    ICommandHandler commandHandler,
+    IDisplayNameResolver? displayNameResolver = null) : ControllerBase
 {
     [HttpGet("status")]
     [AllowAnonymous]
@@ -132,6 +134,7 @@ public sealed class FishingController(
 
         FishingDexSummaryDto? dexSummaryDto = null;
         FishingDexDto? dexDto = null;
+        var names = await ResolveNamesAsync(topCatches.Concat(valuableTask.Result).Concat(recentTask.Result));
 
         if (isAuthenticated && !string.IsNullOrWhiteSpace(userId))
         {
@@ -155,6 +158,7 @@ public sealed class FishingController(
             }
 
             var bestByFish = bestCatchesTask.Result;
+            var bestNames = await ResolveNamesAsync(bestByFish.Values);
             var countsByFish = catchCountsTask.Result;
             var entries = allFish.Select(fish =>
             {
@@ -163,7 +167,7 @@ public sealed class FishingController(
                     Fish: MapFishType(fish),
                     HasCaught: best != null,
                     CatchCount: countsByFish.GetValueOrDefault(fish.Id, 0),
-                    UserBest: best == null ? null : MapCatch(best));
+                    UserBest: best == null ? null : MapCatch(best, bestNames));
             }).ToList();
 
             var caughtCount = bestByFish.Count;
@@ -176,11 +180,11 @@ public sealed class FishingController(
             MyDexSummary: dexSummaryDto,
             FishTypesWithCatches: leaderboardFish.Select(MapFishType).ToList(),
             SelectedFishTypeId: selectedId,
-            SelectedFishTopCatches: topCatches.Select(MapCatch).ToList(),
-            ValuableCatches: valuableTask.Result.Select(MapCatch).ToList(),
+            SelectedFishTopCatches: topCatches.Select(c => MapCatch(c, names)).ToList(),
+            ValuableCatches: valuableTask.Result.Select(c => MapCatch(c, names)).ToList(),
             GoldLeaderboard: goldTask.Result.Select(g => new FishingGoldLeaderDto(g.Rank, g.Name, g.Amount)).ToList(),
             SnapLossLeaderboard: snapTask.Result.Select(s => new FishingSnapLossLeaderDto(s.Rank, s.Name, s.TotalGoldLost, s.TotalItemsLost, s.SnapCount)).ToList(),
-            RecentCatches: recentTask.Result.Select(MapCatch).ToList(),
+            RecentCatches: recentTask.Result.Select(c => MapCatch(c, names)).ToList(),
             Dex: dexDto));
     }
 
@@ -194,9 +198,10 @@ public sealed class FishingController(
         await Task.WhenAll(allFishTask, catchesTask);
 
         var fish = allFishTask.Result.FirstOrDefault(f => f.Id == fishTypeId);
+        var names = await ResolveNamesAsync(catchesTask.Result);
         return Ok(new FishingFishTopCatchesDto(
             FishType: fish == null ? null : MapFishType(fish),
-            Catches: catchesTask.Result.Select(MapCatch).ToList()));
+            Catches: catchesTask.Result.Select(c => MapCatch(c, names)).ToList()));
     }
 
     [HttpGet("tournaments")]
@@ -249,10 +254,13 @@ public sealed class FishingController(
             MediumImageUrl: string.IsNullOrWhiteSpace(fish.ImageFileName) ? null : FishImageHelper.GetImagePath(fish.ImageFileName, ImageSize.Medium),
             Categories: fish.Categories.Select(c => c.Category).ToList());
 
-    private static FishingCatchRowDto MapCatch(FishCatch fishCatch) =>
+    private async Task<IReadOnlyDictionary<string, string>> ResolveNamesAsync(IEnumerable<FishCatch> catches) =>
+        displayNameResolver == null ? new Dictionary<string, string>() : await displayNameResolver.ByUserIdsAsync(catches.Select(c => c.UserId));
+
+    private static FishingCatchRowDto MapCatch(FishCatch fishCatch, IReadOnlyDictionary<string, string> names) =>
         new(
             UserId: fishCatch.UserId,
-            Username: fishCatch.Username,
+            Username: names.Get(fishCatch.UserId, fishCatch.Username),
             FishTypeId: fishCatch.FishTypeId,
             FishName: fishCatch.FishType?.Name ?? "Unknown",
             FishRarity: (fishCatch.FishType?.Rarity ?? FishRarity.Common).ToString(),
@@ -287,7 +295,7 @@ public sealed class FishingController(
                         Placement: rule.Placement,
                         Label: FormatRewardRule(rule),
                         Enabled: rule.Enabled,
-                        HolderUsername: holder?.Username,
+                        HolderUsername: holder?.DisplayName,
                         HolderScore: holder?.Score);
                 })
                 .ToList();
@@ -300,7 +308,7 @@ public sealed class FishingController(
                 PrimaryScoreCategory: tournament.PrimaryScoreCategory.ToString(),
                 EligibleFishNames: eligibleNames,
                 Standings: standingsTask.Result
-                    .Select(s => new FishingTournamentStandingDto(s.Rank, s.Username, s.Score, s.CatchCount))
+                    .Select(s => new FishingTournamentStandingDto(s.Rank, s.DisplayName, s.Score, s.CatchCount))
                     .ToList(),
                 RewardRules: rules,
                 EntryFeeAmount: tournament.EntryFeeAmount,

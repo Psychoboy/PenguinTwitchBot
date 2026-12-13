@@ -303,7 +303,7 @@ namespace PenguinTwitchBot.Database.Bot.Core.Database
                 .HasDatabaseName("IX_FishingSnapEvents_SnapType_SnappedAt");
 
             modelBuilder.Entity<Models.Analytics.UsageDailyCount>()
-                .HasIndex(e => new { e.Day, e.Category, e.Item, e.Viewer })
+                .HasIndex(e => new { e.Day, e.Category, e.Item, e.UserId })
                 .IsUnique();
 
             modelBuilder.Entity<Models.Analytics.UsageDailyCount>()

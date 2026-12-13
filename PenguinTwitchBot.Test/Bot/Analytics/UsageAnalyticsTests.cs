@@ -52,17 +52,17 @@ public sealed class UsageAnalyticsTests : IDisposable
     [Fact]
     public async Task Flush_AggregatesCountsAndAddsToExistingRows()
     {
-        _tracker.Record(UsageCategories.Command, "hello", "Alice");
-        _tracker.Record(UsageCategories.Command, "hello", "alice");
+        _tracker.Record(UsageCategories.Command, "hello", "101");
+        _tracker.Record(UsageCategories.Command, "hello", "101");
         _tracker.Record(UsageCategories.Command, "hello");
         await _tracker.FlushAsync();
-        _tracker.Record(UsageCategories.Command, "hello", "ALICE", 3);
+        _tracker.Record(UsageCategories.Command, "hello", "101", 3);
         await _tracker.FlushAsync();
 
-        var rows = await Db().UsageDailyCounts.OrderBy(r => r.Viewer).ToListAsync();
+        var rows = await Db().UsageDailyCounts.OrderBy(r => r.UserId).ToListAsync();
         Assert.Equal(2, rows.Count);
-        Assert.Equal(("", 1L), (rows[0].Viewer, rows[0].Count));
-        Assert.Equal(("alice", 5L), (rows[1].Viewer, rows[1].Count));
+        Assert.Equal(("", 1L), (rows[0].UserId, rows[0].Count));
+        Assert.Equal(("101", 5L), (rows[1].UserId, rows[1].Count));
         Assert.All(rows, r => Assert.Equal(new DateTime(2026, 6, 15), r.Day.Date));
     }
 
@@ -70,7 +70,7 @@ public sealed class UsageAnalyticsTests : IDisposable
     public async Task Record_IgnoresDisabledAreasUnknownCategoriesAndBlankItems()
     {
         _settings.Current.Returns(new UsageAnalyticsSettings(Emotes: false));
-        _tracker.Record(UsageCategories.Emote, "Kappa", "bob");
+        _tracker.Record(UsageCategories.Emote, "Kappa", "202");
         _tracker.Record("Nope", "x");
         _tracker.Record(UsageCategories.Command, "  ");
         _tracker.Record(UsageCategories.Command, "ok", count: 0);
@@ -94,8 +94,8 @@ public sealed class UsageAnalyticsTests : IDisposable
         _settings.Current.Returns(new UsageAnalyticsSettings(RetentionDays: 30));
         await using (var db = Db())
         {
-            db.UsageDailyCounts.Add(new UsageDailyCount { Day = new DateTime(2026, 5, 1), Category = UsageCategories.Command, Item = "old", Viewer = "", Count = 1 });
-            db.UsageDailyCounts.Add(new UsageDailyCount { Day = new DateTime(2026, 6, 1), Category = UsageCategories.Command, Item = "recent", Viewer = "", Count = 1 });
+            db.UsageDailyCounts.Add(new UsageDailyCount { Day = new DateTime(2026, 5, 1), Category = UsageCategories.Command, Item = "old", UserId = "", Count = 1 });
+            db.UsageDailyCounts.Add(new UsageDailyCount { Day = new DateTime(2026, 6, 1), Category = UsageCategories.Command, Item = "recent", UserId = "", Count = 1 });
             await db.SaveChangesAsync();
         }
 
@@ -111,11 +111,11 @@ public sealed class UsageAnalyticsTests : IDisposable
         {
             db.DefaultCommands.Add(new DefaultCommand { CommandName = "hello", CustomCommandName = "hello", ModuleName = "Misc" });
             db.DefaultCommands.Add(new DefaultCommand { CommandName = "quiet", CustomCommandName = "quiet", ModuleName = "Misc" });
-            db.UsageDailyCounts.Add(new UsageDailyCount { Day = new DateTime(2026, 6, 14), Category = UsageCategories.Command, Item = "hello", Viewer = "alice", Count = 4 });
-            db.UsageDailyCounts.Add(new UsageDailyCount { Day = new DateTime(2026, 4, 1), Category = UsageCategories.Command, Item = "quiet", Viewer = "", Count = 9 });
+            db.UsageDailyCounts.Add(new UsageDailyCount { Day = new DateTime(2026, 6, 14), Category = UsageCategories.Command, Item = "hello", UserId = "101", Count = 4 });
+            db.UsageDailyCounts.Add(new UsageDailyCount { Day = new DateTime(2026, 4, 1), Category = UsageCategories.Command, Item = "quiet", UserId = "", Count = 9 });
             await db.SaveChangesAsync();
         }
-        _tracker.Record(UsageCategories.Command, "helo", "bob");
+        _tracker.Record(UsageCategories.Command, "helo", "202");
 
         var summary = await Query().GetSummaryAsync(UsageArea.Commands, 30, 10);
 
@@ -124,7 +124,7 @@ public sealed class UsageAnalyticsTests : IDisposable
         Assert.Equal(5, commands.Total);
         Assert.Equal(["hello", "helo"], commands.TopItems.Select(i => i.Name));
         Assert.Equal(["2026-06-14", "2026-06-15"], summary.Daily.Select(d => d.Day));
-        Assert.Equal(["alice", "bob"], summary.TopViewers.Select(v => v.Name));
+        Assert.Equal(["101", "202"], summary.TopViewers.Select(v => v.Name));
         Assert.Equal(["quiet"], summary.Unused.Single(g => g.Label == "Commands nobody used").Items);
         Assert.Equal(["helo"], summary.Unused.Single(g => g.Label.StartsWith("Typed but not")).Items);
     }
@@ -173,15 +173,15 @@ public sealed class UsageAnalyticsTests : IDisposable
     [Fact]
     public async Task Summary_AttachesEmoteImagesByExactName()
     {
-        _tracker.Record(UsageCategories.Emote, "LUL", "alice", 2);
-        _tracker.Record(UsageCategories.Emote, "lul", "alice");
-        _tracker.Record(UsageCategories.Emote, "Unknown", "alice");
+        _tracker.Record(UsageCategories.Emote, "LUL", "101", 2);
+        _tracker.Record(UsageCategories.Emote, "lul", "101");
+        _tracker.Record(UsageCategories.Emote, "Unknown", "101");
         var emotes = Substitute.For<PenguinTwitchBot.Services.IEmoteService>();
         emotes.GetEmotesAsync().Returns(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["LUL"] = "https://img/lul.png" });
         var query = new UsageAnalyticsQueryService(_services.GetRequiredService<IServiceScopeFactory>(), _tracker, _settings, NullLogger<UsageAnalyticsQueryService>.Instance, emoteService: emotes);
 
         var items = (await query.GetSummaryAsync(UsageArea.Emotes, 7, 10)).Categories.Single(c => c.Category == UsageCategories.Emote).TopItems;
-        var viewerItems = (await query.GetViewerAsync("alice", 7, 10)).Categories.Single().TopItems;
+        var viewerItems = (await query.GetViewerAsync("101", 7, 10)).Categories.Single().TopItems;
 
         Assert.Equal("https://img/lul.png", items.Single(i => i.Name == "LUL").ImageUrl);
         Assert.Null(items.Single(i => i.Name == "lul").ImageUrl);
@@ -192,7 +192,7 @@ public sealed class UsageAnalyticsTests : IDisposable
     [Fact]
     public async Task EmoteImagesSeenInChatArePersistedAndPreferred()
     {
-        _tracker.Record(UsageCategories.Emote, "Kappa", "alice");
+        _tracker.Record(UsageCategories.Emote, "Kappa", "101");
         _tracker.RecordEmoteImage("Kappa", "https://cdn/old.png");
         await _tracker.FlushAsync();
         _tracker.RecordEmoteImage("Kappa", "https://cdn/kappa.png");
@@ -233,7 +233,7 @@ public sealed class UsageAnalyticsTests : IDisposable
         {
             EventArgs = new ChatMessageEventArgs
             {
-                Name = "alice",
+                Name = "alice", UserId = "101",
                 Fragments =
                 [
                     new PenguinTwitchBot.Bot.Models.Chat.ChatOverlayFragment { Type = "emote", Text = "Kappa", EmoteUrl = "https://twitch/kappa.png" },
@@ -252,7 +252,7 @@ public sealed class UsageAnalyticsTests : IDisposable
     [Fact]
     public async Task Summary_StillLoadsWhenEmotesCannotBeFetched()
     {
-        _tracker.Record(UsageCategories.Emote, "LUL", "alice");
+        _tracker.Record(UsageCategories.Emote, "LUL", "101");
         var emotes = Substitute.For<PenguinTwitchBot.Services.IEmoteService>();
         emotes.GetEmotesAsync().Returns<Dictionary<string, string>>(_ => throw new HttpRequestException("down"));
         var query = new UsageAnalyticsQueryService(_services.GetRequiredService<IServiceScopeFactory>(), _tracker, _settings, NullLogger<UsageAnalyticsQueryService>.Instance, emoteService: emotes);
@@ -272,38 +272,38 @@ public sealed class UsageAnalyticsTests : IDisposable
         {
             EventArgs = new ChatMessageEventArgs
             {
-                Name = "alice",
+                Name = "alice", UserId = "101",
                 Fragments = [new PenguinTwitchBot.Bot.Models.Chat.ChatOverlayFragment { Type = "text", Text = "lul LUL Lul" }],
             },
         };
 
         await new UsageEmoteHandler(tracker, _settings, emotes).Handle(message, default);
 
-        tracker.Received(1).Record(UsageCategories.Emote, "LUL", "alice");
+        tracker.Received(1).Record(UsageCategories.Emote, "LUL", "101");
         tracker.ReceivedWithAnyArgs(1).Record(default!, default);
     }
 
     [Fact]
     public async Task Viewer_ReturnsOnlyThatViewersCounts()
     {
-        _tracker.Record(UsageCategories.Command, "hello", "Alice", 2);
-        _tracker.Record(UsageCategories.Minigame, "Plinko", "alice");
-        _tracker.Record(UsageCategories.Command, "hello", "bob");
+        _tracker.Record(UsageCategories.Command, "hello", "101", 2);
+        _tracker.Record(UsageCategories.Minigame, "Plinko", "101");
+        _tracker.Record(UsageCategories.Command, "hello", "202");
 
-        var viewer = await Query().GetViewerAsync(" ALICE ", 30, 10);
+        var viewer = await Query().GetViewerAsync(" 101 ", 30, 10);
 
-        Assert.Equal("alice", viewer.Viewer);
+        Assert.Equal("101", viewer.UserId);
         Assert.Equal([UsageCategories.Command, UsageCategories.Minigame], viewer.Categories.Select(c => c.Category));
         Assert.Equal(2, viewer.Categories[0].Total);
     }
 
     [Fact]
-    public async Task CommandHandler_RecordsLowercasedCommandWithViewer()
+    public async Task CommandHandler_RecordsLowercasedCommandWithUserId()
     {
         var tracker = Substitute.For<IUsageTracker>();
-        await new UsageCommandHandler(tracker).Handle(new RunCommandNotification { EventArgs = new CommandEventArgs { Command = "Hello", Name = "alice" } }, default);
+        await new UsageCommandHandler(tracker).Handle(new RunCommandNotification { EventArgs = new CommandEventArgs { Command = "Hello", Name = "alice", UserId = "101" } }, default);
 
-        tracker.Received(1).Record(UsageCategories.Command, "hello", "alice");
+        tracker.Received(1).Record(UsageCategories.Command, "hello", "101");
     }
 
     [Fact]

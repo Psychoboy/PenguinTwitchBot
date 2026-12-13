@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Services;
 using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -26,7 +27,8 @@ public sealed class FishingAdminController(
     IOverlaySecurityService overlaySecurityService,
     ICommandHandler commandHandler,
     IActionCommandService actionCommandService,
-    ILogger<FishingAdminController> logger) : ControllerBase
+    ILogger<FishingAdminController> logger,
+    IDisplayNameResolver? displayNameResolver = null) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(FishingAdminStateDto), StatusCodes.Status200OK)]
@@ -158,13 +160,16 @@ public sealed class FishingAdminController(
             .Select(p => new FishingOptionDto(p.Id.ToString(), p.Name))
             .ToList();
 
+        var playerIds = players.Select(p => p.UserId).ToList();
+        var playerNames = displayNameResolver == null ? new Dictionary<string, string>() : await displayNameResolver.ByUserIdsAsync(playerIds);
+        var playerLogins = displayNameResolver == null ? new Dictionary<string, string>() : await displayNameResolver.LoginsByUserIdsAsync(playerIds);
         return new FishingAdminStateDto(
             activeCmdName,
             hasConflict,
             overlayKey,
             fishTypes.Select(f => MapFishDto(f, overlayDisplay, audioResolver)).ToList(),
             shopItems.Select(MapShopItemDto).ToList(),
-            players.Select(p => new FishingPlayerGoldDto(p.UserId, p.Username, p.TotalGold)).ToList(),
+            players.Select(p => new FishingPlayerGoldDto(p.UserId, playerLogins.Get(p.UserId, p.Username), p.TotalGold, playerNames.Get(p.UserId, p.Username))).ToList(),
             settings,
             FishingCatchRewardCalculator.ParseRules(settings.CatchRewardsJson),
             FishingCatchRewardCalculator.ParseQuickTournamentRewards(settings.QuickTournamentRewardsJson),

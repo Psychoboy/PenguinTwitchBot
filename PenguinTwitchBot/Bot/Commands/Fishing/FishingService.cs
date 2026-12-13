@@ -1,6 +1,7 @@
 using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Bot.Notifications;
+using PenguinTwitchBot.Services;
 using PenguinTwitchBot.Database.Bot.Actions;
 using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
 using PenguinTwitchBot.Database.Bot.Models.Fishing;
@@ -27,6 +28,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         private readonly IWebSocketMessenger? _webSocketMessenger;
         private readonly IFishingAudioResolver? _audioResolver;
         private readonly IFishingOverlayDisplaySettingsService? _overlayDisplaySettingsService;
+        private readonly IDisplayNameResolver? _displayNameResolver;
 
         private readonly Lock _cacheLock = new();
         private List<FishType>? _cachedFishTypes;
@@ -41,8 +43,10 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             IPointsSystem pointsSystem,
             IWebSocketMessenger? webSocketMessenger = null,
             IFishingAudioResolver? audioResolver = null,
-            IFishingOverlayDisplaySettingsService? overlayDisplaySettingsService = null)
+            IFishingOverlayDisplaySettingsService? overlayDisplaySettingsService = null,
+            IDisplayNameResolver? displayNameResolver = null)
         {
+            _displayNameResolver = displayNameResolver;
             _scopeFactory = scopeFactory;
             _logger = logger;
             _pointsSystem = pointsSystem;
@@ -375,7 +379,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 ? (Guid?)tournament.EligibleFish.First().FishTypeId
                 : null;
 
-            return CalculateStandings(catches, tournament.PrimaryScoreCategory, targetFishTypeId)
+            var standings = CalculateStandings(catches, tournament.PrimaryScoreCategory, targetFishTypeId)
                 .Take(count)
                 .Select((standing, index) => new FishingTournamentStanding
                 {
@@ -387,6 +391,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                     LastCaughtAtUtc = standing.LastCaughtAtUtc
                 })
                 .ToList();
+            await ApplyDisplayNamesAsync(standings);
+            return standings;
         }
 
         public async Task<Dictionary<Guid, FishingTournamentRewardStanding>> GetFishingTournamentRewardStandings(Guid tournamentId)
@@ -440,6 +446,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 };
             }
 
+            var names = await ResolveDisplayNamesAsync(results.Values.Select(r => r.UserId));
+            foreach (var standing in results.Values) standing.DisplayName = names.Get(standing.UserId, standing.Username);
             return results;
         }
 
@@ -725,6 +733,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                     LastCaughtAtUtc = standing.LastCaughtAtUtc
                 })
                 .ToList();
+            await ApplyDisplayNamesAsync(podiumStandings);
 
             await TriggerFishingTournamentLifecycleActionsAsync(
                 tournament,
@@ -1013,7 +1022,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                     return new
                     {
                         rank = s.Rank,
-                        username = s.Username,
+                        username = s.DisplayName,
                         score = s.Score,
                         catchCount = s.CatchCount,
                         rewards = rewardParts
@@ -1159,6 +1168,9 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
                 var rewardWinnerList = rewardWinners ?? [];
                 var podiumList = podiumStandings ?? [];
+                var names = await ResolveDisplayNamesAsync(rewardWinnerList.Select(w => w.UserId).Concat(podiumList.Select(p => p.UserId)));
+                foreach (var winner in rewardWinnerList) winner.DisplayName = names.Get(winner.UserId, winner.Username);
+                foreach (var standing in podiumList) standing.DisplayName = names.Get(standing.UserId, standing.Username);
                 var messageSettings = messageSettingsService != null
                     ? await messageSettingsService.GetAsync()
                     : new FishingMessageSettings();
@@ -1187,6 +1199,15 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             }
         }
 
+        private async Task<IReadOnlyDictionary<string, string>> ResolveDisplayNamesAsync(IEnumerable<string> userIds) =>
+            _displayNameResolver == null ? new Dictionary<string, string>() : await _displayNameResolver.ByUserIdsAsync(userIds);
+
+        private async Task ApplyDisplayNamesAsync(List<FishingTournamentStanding> standings)
+        {
+            var names = await ResolveDisplayNamesAsync(standings.Select(s => s.UserId));
+            foreach (var standing in standings) standing.DisplayName = names.Get(standing.UserId, standing.Username);
+        }
+
         internal static void PopulateTournamentLifecycleVariables(
             ConcurrentDictionary<string, string> variables,
             FishingTournament tournament,
@@ -1211,10 +1232,10 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             variables["fishing_tournament_eligible_fish_preview"] = string.Join(", ", eligibleFishNames.Take(3));
             variables["fishing_tournament_eligible_fish_over_three"] = (eligibleFishNames.Count > 3).ToString().ToLowerInvariant();
 
-            // Group multi-point reward rows by (Placement, UserId, Username) so a winner with multiple
+            // Group multi-point reward rows by (Placement, UserId) so a winner with multiple
             // point types appears once with all their combined rewards cleanly formatted.
             var groupedWinners = rewardWinners
-                .GroupBy(w => (w.Placement, w.UserId, w.Username))
+                .GroupBy(w => (w.Placement, w.UserId))
                 .OrderBy(g => g.Key.Placement)
                 .Select(g =>
                 {
@@ -1236,18 +1257,18 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                     return (
                         g.Key.Placement,
                         g.Key.UserId,
-                        g.Key.Username,
+                        g.First().DisplayName,
                         RewardsText: string.Join(" + ", parts),
                         SpokenRewardsText: FishingFormatHelper.FormatSpokenList(spokenParts));
                 })
                 .ToList();
 
-            var winnerNames = string.Join(", ", groupedWinners.Select(w => w.Username).Distinct(StringComparer.OrdinalIgnoreCase));
-            var spokenWinnerNames = FishingFormatHelper.FormatSpokenList(groupedWinners.Select(w => w.Username).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+            var winnerNames = string.Join(", ", groupedWinners.Select(w => w.DisplayName).Distinct(StringComparer.OrdinalIgnoreCase));
+            var spokenWinnerNames = FishingFormatHelper.FormatSpokenList(groupedWinners.Select(w => w.DisplayName).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
             var rewardSummary = string.Join("; ", groupedWinners.Select(w =>
                 string.IsNullOrWhiteSpace(w.RewardsText)
-                    ? $"#{w.Placement} {w.Username}"
-                    : $"#{w.Placement} {w.Username} won {w.RewardsText}"));
+                    ? $"#{w.Placement} {w.DisplayName}"
+                    : $"#{w.Placement} {w.DisplayName} won {w.RewardsText}"));
 
             variables["fishing_tournament_reward_winner_count"] = groupedWinners.Count.ToString();
             variables["fishing_tournament_reward_winner_names"] = winnerNames;
@@ -1277,7 +1298,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                             parts.Add($"{FishingFormatHelper.FormatCompactNumber(totalGold)} Gold");
                             spokenParts.Add($"{FishingFormatHelper.FormatSpokenNumber(totalGold)} Gold");
                         }
-                        var username = g.First().Username;
+                        var username = g.First().DisplayName;
                         return (
                             Username: username,
                             RewardsText: string.Join(" + ", parts),
@@ -1302,13 +1323,13 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                     var rewardsText = recipientReward.RewardsText ?? string.Empty;
                     var spokenRewardsText = recipientReward.SpokenRewardsText ?? string.Empty;
                     var line = string.IsNullOrWhiteSpace(rewardsText)
-                        ? $"{medal} {s.Username} ({scoreText})"
-                        : $"{medal} {s.Username} ({scoreText}) won {rewardsText}";
+                        ? $"{medal} {s.DisplayName} ({scoreText})"
+                        : $"{medal} {s.DisplayName} ({scoreText}) won {rewardsText}";
                     var ordinal = FishingFormatHelper.FormatSpokenOrdinal(s.Rank);
                     var ttsLine = string.IsNullOrWhiteSpace(spokenRewardsText)
-                        ? $"{ordinal} goes to {s.Username}."
-                        : $"{ordinal} goes to {s.Username}, winning {spokenRewardsText}.";
-                    podiumEntries.Add((s.Rank, s.Username, scoreText, rewardsText, line, ttsLine));
+                        ? $"{ordinal} goes to {s.DisplayName}."
+                        : $"{ordinal} goes to {s.DisplayName}, winning {spokenRewardsText}.";
+                    podiumEntries.Add((s.Rank, s.DisplayName, scoreText, rewardsText, line, ttsLine));
                 }
 
                 // Include any additional reward recipients who placed outside the primary podium (e.g. side-category winners)
@@ -1326,13 +1347,13 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 {
                     var medal = w.Placement is >= 1 and <= 3 ? medals[w.Placement - 1] : $"#{w.Placement}";
                     var line = string.IsNullOrWhiteSpace(w.RewardsText)
-                        ? $"{medal} {w.Username}"
-                        : $"{medal} {w.Username} won {w.RewardsText}";
+                        ? $"{medal} {w.DisplayName}"
+                        : $"{medal} {w.DisplayName} won {w.RewardsText}";
                     var ordinal = FishingFormatHelper.FormatSpokenOrdinal(w.Placement);
                     var ttsLine = string.IsNullOrWhiteSpace(w.SpokenRewardsText)
-                        ? $"{ordinal} goes to {w.Username}."
-                        : $"{ordinal} goes to {w.Username}, winning {w.SpokenRewardsText}.";
-                    podiumEntries.Add((w.Placement, w.Username, string.Empty, w.RewardsText, line, ttsLine));
+                        ? $"{ordinal} goes to {w.DisplayName}."
+                        : $"{ordinal} goes to {w.DisplayName}, winning {w.SpokenRewardsText}.";
+                    podiumEntries.Add((w.Placement, w.DisplayName, string.Empty, w.RewardsText, line, ttsLine));
                 }
             }
 
@@ -1392,11 +1413,11 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             }
 
             var grouped = scopedCatches
-                .GroupBy(c => new { c.UserId, c.Username })
+                .GroupBy(c => c.UserId)
                 .Select(group => new TournamentStanding
                 {
-                    UserId = group.Key.UserId,
-                    Username = group.Key.Username,
+                    UserId = group.Key,
+                    Username = group.MaxBy(c => c.CaughtAt)!.Username,
                     CatchCount = group.Count(),
                     LastCaughtAtUtc = group.Max(c => c.CaughtAt),
                     Score = scoreCategory switch
@@ -1513,6 +1534,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         {
             public string UserId { get; set; } = string.Empty;
             public string Username { get; set; } = string.Empty;
+            public string DisplayName { get => string.IsNullOrWhiteSpace(field) ? Username : field; set; } = string.Empty;
             public int Placement { get; set; }
             public Guid PointTypeId { get; set; }
             public string PointTypeName { get; set; } = string.Empty;

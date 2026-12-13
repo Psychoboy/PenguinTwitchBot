@@ -901,9 +901,9 @@ h1 {
 .event-widget h1 { font-size: 30px; }
 .event-widget .eyebrow { font: 600 15px/1.1 var(--font, 'Barlow Condensed'), sans-serif; color: var(--muted); }
 .event-widget .ship-systems { display: none; }
-.ring-timer { width: 74px; height: 44px; }
+.ring-timer { width: auto; min-width: 74px; height: 44px; }
 .ring-timer svg { display: none; }
-.ring-timer .countdown { font: 700 30px/1 var(--font, 'Barlow Condensed'), sans-serif; font-variant-numeric: tabular-nums; }
+.ring-timer .countdown { position: static; height: 100%; white-space: nowrap; font: 700 30px/1 var(--font, 'Barlow Condensed'), sans-serif; font-variant-numeric: tabular-nums; }
 .scene-body { grid-template-columns: 130px minmax(0, 1fr); align-items: center; min-height: 0; }
 .scene-main { height: 100%; min-height: 0; gap: 8px; align-content: center; }
 .scene-object { width: 124px; height: 124px; }

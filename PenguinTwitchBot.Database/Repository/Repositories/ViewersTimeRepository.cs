@@ -25,6 +25,7 @@ namespace PenguinTwitchBot.Database.Repository.Repositories
                 .Select(x => new ViewerTimeWithRank
                 {
                     Id = x.Id,
+                    UserId = x.UserId,
                     Username = x.Username,
                     Time = x.Time,
                     Ranking = allViewerTimes.Count(u => u.Time > x.Time) + 1
@@ -40,6 +41,7 @@ namespace PenguinTwitchBot.Database.Repository.Repositories
                 .Select((x, i) => new ViewerTimeWithRank
                 {
                     Id = x.Id,
+                    UserId = x.UserId,
                     Username = x.Username,
                     Time = x.Time,
                     Ranking = (int)Sql.Ext.Rank().Over().OrderByDesc(x.Time).ToValue()

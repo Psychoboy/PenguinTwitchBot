@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Services;
 using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +13,8 @@ namespace PenguinTwitchBot.Controllers.Api.V1;
 public sealed class FishingPlayersAdminController(
     IFishingService fishingService,
     IFishingShopService shopService,
-    IFishingInventoryService inventoryService) : ControllerBase
+    IFishingInventoryService inventoryService,
+    IDisplayNameResolver? displayNameResolver = null) : ControllerBase
 {
     [HttpPost("players/gold")]
     [ProducesResponseType(typeof(FishingPlayerGoldDto), StatusCodes.Status200OK)]
@@ -49,7 +51,10 @@ public sealed class FishingPlayersAdminController(
         }
 
         var updated = await fishingService.GetUserGold(userId);
-        return Ok(new FishingPlayerGoldDto(userId, updated?.Username ?? username, updated?.TotalGold ?? 0));
+        var storedName = updated?.Username ?? username;
+        var shownName = displayNameResolver == null ? storedName : await displayNameResolver.ForUserIdAsync(userId, storedName);
+        var login = displayNameResolver == null ? storedName : (await displayNameResolver.LoginsByUserIdsAsync([userId])).Get(userId, storedName);
+        return Ok(new FishingPlayerGoldDto(userId, login, updated?.TotalGold ?? 0, shownName));
     }
 
     [HttpPost("players/give-item")]

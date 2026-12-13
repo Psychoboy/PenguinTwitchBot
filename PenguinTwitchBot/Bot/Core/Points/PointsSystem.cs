@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Services;
 using PenguinTwitchBot.Bot.Commands;
 using PenguinTwitchBot.Bot.Commands.Features;
 using PenguinTwitchBot.Bot.Commands.Games;
@@ -24,8 +25,8 @@ namespace PenguinTwitchBot.Bot.Core.Points
         IServiceBackbone serviceBackbone,
         Application.Notifications.IPenguinDispatcher dispatcher,
         ICommandHandler commandHandler,
-        IChatNoiseSettingsService? chatNoiseSettings = null
-
+        IChatNoiseSettingsService? chatNoiseSettings = null,
+        IDisplayNameResolver? displayNameResolver = null
         ) : BaseCommandService(serviceBackbone, commandHandler, "PointsSystem", dispatcher), IPointsSystem, IHostedService
     {
         public static bool IncludeSubsInActive = true;
@@ -907,23 +908,25 @@ namespace PenguinTwitchBot.Bot.Core.Points
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             var validFilter = new PaginationFilter(filter.Page, filter.Count);
+            var term = filter.Filter?.Trim().ToLowerInvariant() ?? string.Empty;
+            var nameMatches = db.Viewers.Find(v => v.DisplayName.ToLower().Contains(term)).Select(v => v.UserId);
             var pagedData = db.UserPoints.GetRankedPoints(pointType,
-                filter: string.IsNullOrWhiteSpace(filter.Filter) ? null : x => x.Username.Contains(filter.Filter),
+                filter: term.Length == 0 ? null : x => (x.Username.Contains(term) || nameMatches.Contains(x.UserId)),
                 offset: (validFilter.Page) * filter.Count,
                 limit: filter.Count);
 
             var totalRecords = 0;
-            if (string.IsNullOrWhiteSpace(filter.Filter))
+            if (term.Length == 0)
             {
-                totalRecords = await db.UserPoints.Find(x => x.PointTypeId == pointType).CountAsync();
+                totalRecords = await db.UserPoints.Find(x => x.PointTypeId == pointType && x.Banned == false).CountAsync();
             }
             else
             {
-                totalRecords = await db.UserPoints.Find(x => x.Username.Contains(filter.Filter) && x.PointTypeId == pointType).CountAsync();
+                totalRecords = await db.UserPoints.Find(x => (x.Username.Contains(term) || nameMatches.Contains(x.UserId)) && x.PointTypeId == pointType && x.Banned == false).CountAsync();
             }
             return new PagedDataResponse<LeaderPosition>
             {
-                Data = pagedData.Select(x => new LeaderPosition { Rank = x.Ranking, Amount = x.Points, Name = x.Username }).ToList(),
+                Data = await displayNameResolver.WithDisplayNamesAsync(pagedData.Select(x => new LeaderPosition { Rank = x.Ranking, Amount = x.Points, UserId = x.UserId, Name = x.Username }).ToList()),
                 TotalItems = totalRecords
             };
         }

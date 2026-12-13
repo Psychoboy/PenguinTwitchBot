@@ -19,7 +19,8 @@ namespace PenguinTwitchBot.Bot.Commands.AudioCommand
         ILogger<AudioCommands> logger,
         IServiceBackbone eventService,
         ILanguage language,
-        ICommandHandler commandHandler) : BaseCommandService(eventService, commandHandler, "AudioHooks", dispatcher), IHostedService
+        ICommandHandler commandHandler,
+        Analytics.IUsageTracker? usageTracker = null) : BaseCommandService(eventService, commandHandler, "AudioHooks", dispatcher), IHostedService
     {
         readonly ConcurrentDictionary<string, PenguinTwitchBot.Database.Bot.Models.Commands.AudioCommand> Commands = [];
 
@@ -121,7 +122,11 @@ namespace PenguinTwitchBot.Bot.Commands.AudioCommand
 
             if (command.SayCooldown)
             {
-                if (await CommandHandler.IsCoolDownExpiredWithMessage(e.Name, e.DisplayName, e.Command) == false) return;
+                if (await CommandHandler.IsCoolDownExpiredWithMessage(e.Name, e.DisplayName, e.Command) == false)
+                {
+                    usageTracker?.Record(Analytics.UsageCategories.CommandCooldown, e.Command.ToLowerInvariant(), e.UserId);
+                    return;
+                }
             }
             else
             {

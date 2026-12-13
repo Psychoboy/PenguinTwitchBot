@@ -22,7 +22,7 @@ public interface IUfoClawService
 public sealed class UfoClawService(
     IServiceBackbone backbone, ICommandHandler commands, IPenguinDispatcher dispatcher,
     IUfoClawStore store, IWebSocketMessenger messenger, IDefaultCommandTriggerService triggers,
-    ILogger<UfoClawService> logger, TimeProvider? timeProvider = null)
+    ILogger<UfoClawService> logger, TimeProvider? timeProvider = null, Analytics.IUsageTracker? usageTracker = null)
     : BaseCommandService(backbone, commands, "UfoClaw", dispatcher), IUfoClawService, IHostedService
 {
     public const string CommandName = "joinclaw";
@@ -166,6 +166,7 @@ public sealed class UfoClawService(
     {
         if (!_active) throw new InvalidOperationException("UFO Claw is disabled.");
         await TickAsync();
+        var prizeGrab = false;
         await MutateAsync(document =>
         {
             if (!document.Settings.Enabled && operation != "hide") throw new InvalidOperationException("UFO Claw is disabled in settings.");
@@ -217,11 +218,14 @@ public sealed class UfoClawService(
                         CallerUserId = caller?.UserId ?? "", CallerLogin = caller?.Name ?? "system", CallerDisplayName = caller?.DisplayName ?? "System"
                     };
                     document.Visible = true;
+                    prizeGrab = document.Mode == "prizes";
                     break;
                 default: throw new ArgumentException("Unknown UFO claw operation.");
             }
         });
         if (operation == "hide") await TickAsync();
+        if (prizeGrab && !string.IsNullOrWhiteSpace(caller?.UserId))
+            usageTracker?.Record(Analytics.UsageCategories.Minigame, Analytics.UsageGameNames.Resolve(ModuleName), caller.UserId);
     }
 
     public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs eventArgs)

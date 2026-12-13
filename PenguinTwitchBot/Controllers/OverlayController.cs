@@ -299,7 +299,7 @@ namespace PenguinTwitchBot.Controllers
                     eligibleSummary,
                     standings.Select(s => new FishingTournamentStandingOverlayResponse(
                         s.Rank,
-                        s.Username,
+                        s.DisplayName,
                         s.Score,
                         s.CatchCount)).ToList()));
             }

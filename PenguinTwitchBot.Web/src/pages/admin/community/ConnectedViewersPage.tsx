@@ -156,7 +156,7 @@ function ConnectedViewersContent() {
                           <Table.Td>
                             <Group gap={6} wrap="nowrap">
                               {s.username ? (
-                                <Text size="sm" fw={600}>{s.username}</Text>
+                                <Text size="sm" fw={600}>{s.displayName || s.username}</Text>
                               ) : (
                                 <Text size="sm" c="dimmed">Anonymous</Text>
                               )}
@@ -298,7 +298,7 @@ function ExtensionRow({ session: s, showIp }: { session: ExtensionSessionDto; sh
       <Table.Td>
         <Group gap={6} wrap="nowrap">
           {s.username ? (
-            <Text size="sm" fw={600}>{s.username}</Text>
+            <Text size="sm" fw={600}>{s.displayName || s.username}</Text>
           ) : (
             <Text size="sm" c="dimmed">Anonymous <Text span size="xs" ff="monospace">({s.shortOpaqueId})</Text></Text>
           )}
