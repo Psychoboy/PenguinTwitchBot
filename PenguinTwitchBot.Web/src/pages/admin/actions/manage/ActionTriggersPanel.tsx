@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { ManageActionsEditor } from './useManageActions';
-import { summarizeTrigger } from './actionSummaries';
+import { summarizeTrigger, triggerDisplayName, triggerTypeLabel } from './actionSummaries';
 
 export function ActionTriggersPanel({ editor }: { editor: ManageActionsEditor }) {
   const {
@@ -43,11 +43,12 @@ export function ActionTriggersPanel({ editor }: { editor: ManageActionsEditor })
         ) : (
           (isNewAction ? newTriggers : (activeAction?.triggers ?? [])).map((t) => {
             const summary = summarizeTrigger(t);
+            const displayName = triggerDisplayName(t);
             return (
             <Paper key={t.id} withBorder p="xs">
               <Group justify="space-between" wrap="nowrap">
                 <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
-                  <Badge size="xs" color="ptbPrimary">{t.type}</Badge>
+                  <Badge size="xs" color="ptbPrimary">{triggerTypeLabel(t.type)}</Badge>
                   {t.timerGroupId ? (
                     <Link to={`/actions/timers?timerGroupId=${encodeURIComponent(t.timerGroupId)}`} style={{ fontWeight: 600, fontSize: 'var(--mantine-font-size-xs)' }}>
                       {t.name}
@@ -61,13 +62,13 @@ export function ActionTriggersPanel({ editor }: { editor: ManageActionsEditor })
                       {t.name}
                     </Link>
                   ) : (
-                    <Text size="xs" fw={600}>{t.name}</Text>
+                    <Text size="xs" fw={600}>{displayName}</Text>
                   )}
                   {summary && <Text size="xs" c="dimmed" truncate>{summary}</Text>}
                   {!t.enabled && <Badge size="xs" color="gray">Disabled</Badge>}
                 </Group>
                 <Group gap={4}>
-                  <ActionIcon size="sm" variant="subtle" onClick={() => setTriggerModal({ open: true, editing: t })} aria-label={`Edit trigger ${t.name}`}><Pencil size={13} /></ActionIcon>
+                  <ActionIcon size="sm" variant="subtle" onClick={() => setTriggerModal({ open: true, editing: t })} aria-label={`Edit trigger ${displayName}`}><Pencil size={13} /></ActionIcon>
                   <ActionIcon
                     size="sm"
                     variant="subtle"
@@ -79,7 +80,7 @@ export function ActionTriggersPanel({ editor }: { editor: ManageActionsEditor })
                         deleteTriggerMutation.mutate(t.id);
                       }
                     }}
-                    aria-label={`Delete trigger ${t.name}`}
+                    aria-label={`Delete trigger ${displayName}`}
                   >
                     <Trash2 size={13} />
                   </ActionIcon>

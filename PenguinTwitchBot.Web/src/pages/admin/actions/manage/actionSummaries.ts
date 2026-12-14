@@ -171,6 +171,14 @@ function stripPrefix(name: string, prefix: string): string {
   return name;
 }
 
+export function triggerDisplayName(trigger: { type: string; name: string }): string {
+  return trigger.type === 'TwitchEvent' ? twitchEventLabel(trigger.name) : trigger.name;
+}
+
+export function triggerTypeLabel(type: string): string {
+  return humanize(type);
+}
+
 export function summarizeTrigger(trigger: { type: string; name: string; configuration?: string | null }): string | null {
   const c = parseConfig(trigger.configuration);
   switch (trigger.type) {

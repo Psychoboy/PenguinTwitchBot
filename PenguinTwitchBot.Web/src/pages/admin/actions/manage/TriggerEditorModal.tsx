@@ -29,6 +29,7 @@ import {
   type TriggerCategoryDto,
 } from '../../../../api/actionsAdminApi';
 import { TwitchEventTriggerPanel, type TwitchEventConfigModel } from './TwitchEventTriggerPanel';
+import { triggerDisplayName } from './actionSummaries';
 
 function tryParseJsonObject(raw?: string | null): { data: Record<string, unknown>; error: string | null } {
   if (!raw || !raw.trim()) return { data: {}, error: null };
@@ -485,7 +486,7 @@ export function TriggerEditorModal({
     <Modal
       opened={opened}
       onClose={onClose}
-      title={isEditMode ? `Edit Trigger: ${initial?.name}` : 'Add Trigger'}
+      title={isEditMode ? `Edit Trigger: ${initial ? triggerDisplayName(initial) : ''}` : 'Add Trigger'}
       centered
       size="lg"
     >
