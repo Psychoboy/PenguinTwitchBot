@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summarizeSubAction, summarizeTrigger, type SummaryLookups } from './actionSummaries';
+import { summarizeSubAction, summarizeTrigger, triggerDisplayName, triggerTypeLabel, type SummaryLookups } from './actionSummaries';
 
 const twitch = (config: Record<string, unknown>) =>
   summarizeTrigger({ type: 'TwitchEvent', name: String(config.EventName), configuration: JSON.stringify(config) });
@@ -67,5 +67,13 @@ describe('summarizeSubAction', () => {
     expect(sub('SendMessage', { Text: long })).toBe(`"${'x'.repeat(57)}..."`);
     expect(sub('Uptime', {}, 'Live for %uptime%')).toBe('"Live for %uptime%"');
     expect(sub('Break', {})).toBeNull();
+  });
+});
+
+describe('triggerDisplayName', () => {
+  it('uses friendly labels for Twitch events and keeps other names', () => {
+    expect(triggerDisplayName({ type: 'TwitchEvent', name: 'ChannelPointsCustomRewardRedemptionAdd' })).toBe('Channel point redemption');
+    expect(triggerDisplayName({ type: 'Command', name: '!toss' })).toBe('!toss');
+    expect(triggerTypeLabel('TwitchEvent')).toBe('Twitch Event');
   });
 });
