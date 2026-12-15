@@ -13,6 +13,7 @@ Starship Expedition uses the bot's normal trigger and action system. Attach acti
 | Event Resolved | An event finishes, whatever the outcome |
 | Event Succeeded | An event's outcome roll succeeds |
 | Event Failed | An event's outcome roll fails; configured loss may be zero |
+| Crew Roles Changed | Crew roles are assigned, handed off or cleared (once per batch of changes) |
 | Crew Reward Banked | A crew member's payout is settled (once per payout) |
 | Risk Succeeded / Failed | A viewer who confirmed a risky choice wins or loses (only events that offer one) |
 | Voyage Ended | The voyage returns or is aborted |
@@ -25,10 +26,13 @@ Starship Expedition uses the bot's normal trigger and action system. Attach acti
 | `%ShipName%`, `%Route%`, `%VoyageStatus%`, `%StartedBy%`, `%Seed%`, `%CompletedLegs%` | All | Ship identity, current route/status, voyage initiator, deterministic seed and completed progress |
 | `%NextEventAtUtc%`, `%BoardingClosesAtUtc%` | All | ISO UTC scheduling timestamps; empty if unavailable |
 | `%ChatMessage%` | All | Full built-in chat announcement for boarding/opened/step/resolved/succeeded/failed/ended transitions; empty when no announcement is associated with the trigger |
-| `%TtsMessage%` | All | Short spoken announcement for boarding, joining, voting, outcomes, banking and voyage end; no chat commands, detailed odds, IDs or signed resource notation |
+| `%TtsMessage%` | All | Short spoken announcement for boarding, joining, voting, outcomes, crew role changes, banking and voyage end; no chat commands, detailed odds, IDs or signed resource notation |
 | `%VoyageWinnings%`, `%VoyageLosses%`, `%VoyageWinningsPerCrewMember%`, `%VoyageLossesPerCrewMember%` | All | Whole-voyage earned/lost totals and per-person averages, each currency labeled separately |
 | `%VoyagePointTypes%`, `%VoyageRewardAmountsJson%` | All | Whole-voyage currencies and structured per-currency amounts |
 | `%BankedAmounts%`, `%PendingBankedAmounts%`, `%UnbankedAmounts%` | All | Already-paid, queued/unpaid and currently unbanked crew totals, separately labeled by currency |
+| `%CrewRoles%` | All | Every available crew role with its holder, for example `Captain: Psy, Navigator: vacant`; empty when crew roles are off |
+| `%Captain%`, `%Navigator%`, `%Engineer%`, `%Quartermaster%`, `%ScienceOfficer%` | All | Current holder of that role by display name; empty when the role is vacant or crew roles are off |
+| `%RoleEffects%` | Resolved, Succeeded, Failed | Crew role effects that changed the event, such as a Captain tie-break |
 | `%ShipSystemsEnabled%`, `%Hull%`, `%Supplies%` | All | Integrated-resource flag and current shared resources; resource numbers are empty for legacy/disabled voyages |
 | `%PendingSuccessBonusPercent%`, `%ActiveSuccessBonusPercent%`, `%ReturnReason%` | All | Next/current bonus in percentage points; `HullDepleted` for emergency return, otherwise empty |
 | `%HullBefore%`, `%HullAfter%`, `%HullChange%`, `%HullMaximum%`, `%SuppliesBefore%`, `%SuppliesAfter%`, `%SuppliesChange%` | Resolved, Succeeded, Failed | Whole-event changes, including all steps; opening values are after travel, so travel is excluded; empty without ship context |
@@ -62,6 +66,7 @@ For a TTS sub-action, use `%TtsMessage%` as its text. For example: "Derelict Sal
 - Event Resolved / Succeeded / Failed: `%ChatMessage%`
 - Event Step Advanced / Event Opened / Boarding Opened: `%ChatMessage%`
 - Voyage Ended: `%ChatMessage%`
+- Crew Roles Changed: `%ChatMessage%`, or `%TtsMessage%` for speech, such as "Psy is now the Captain. Kat is now the Navigator."
 - Reward-only announcement: `%EventTitle%: %WinningsPerCrewMember% average per crew member.`
 - Crew Reward Banked: `%User% banked %AmountFormatted% %PointType%.`
 

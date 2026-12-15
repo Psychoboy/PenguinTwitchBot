@@ -61,6 +61,10 @@ public sealed class StarshipAdminController(
                     candidate.ShipSystems = StarshipEventEditing.Copy(incoming.ShipSystems);
                     break;
 
+                case "crew-roles":
+                    candidate.CrewRoles = StarshipEventEditing.Copy(incoming.CrewRoles ?? new());
+                    break;
+
                 case "routes":
                     ValidateStringList(incoming.CustomRoutes, "CustomRoutes");
                     ValidateStringList(incoming.DisabledBuiltInRoutes, "DisabledBuiltInRoutes");
@@ -168,6 +172,34 @@ public sealed class StarshipAdminController(
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             return Problem(title: "Expedition action failed", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+    }
+
+    [HttpPost("live/roles/{roleId}/assign")]
+    [ProducesResponseType(typeof(StarshipExpeditionSnapshot), StatusCodes.Status200OK)]
+    public Task<ActionResult<StarshipExpeditionSnapshot>> AssignCrewRole(
+        string roleId,
+        [FromBody] StarshipCrewRoleAssignRequest request,
+        CancellationToken cancellationToken) =>
+        RunCrewRoleChangeAsync(() => expeditionService.AssignCrewRoleAsync(roleId, request?.UserId ?? string.Empty, cancellationToken));
+
+    [HttpPost("live/roles/{roleId}/clear")]
+    [ProducesResponseType(typeof(StarshipExpeditionSnapshot), StatusCodes.Status200OK)]
+    public Task<ActionResult<StarshipExpeditionSnapshot>> ClearCrewRole(
+        string roleId,
+        [FromBody] StarshipCrewRoleClearRequest? request,
+        CancellationToken cancellationToken) =>
+        RunCrewRoleChangeAsync(() => expeditionService.ClearCrewRoleAsync(roleId, request?.KeepVacant ?? false, cancellationToken));
+
+    private async Task<ActionResult<StarshipExpeditionSnapshot>> RunCrewRoleChangeAsync(Func<Task<StarshipExpeditionSnapshot>> change)
+    {
+        try
+        {
+            return Ok(await change());
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return Problem(title: "Crew role change failed", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
     }
 

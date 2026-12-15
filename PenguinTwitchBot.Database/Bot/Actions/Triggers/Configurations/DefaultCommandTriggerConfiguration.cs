@@ -280,5 +280,6 @@ namespace PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations
         public const string StarshipEventStepAdvanced = "Starship.EventStepAdvanced";
         public const string StarshipEventSucceeded = "Starship.EventSucceeded";
         public const string StarshipEventFailed = "Starship.EventFailed";
+        public const string StarshipCrewRolesChanged = "Starship.CrewRolesChanged";
     }
 }

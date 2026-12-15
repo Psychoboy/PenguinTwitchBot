@@ -74,6 +74,7 @@ public sealed class StarshipExpeditionSnapshot
     public long NextActivityId { get; set; } = 1;
     public StarshipShipSnapshot Ship { get; init; } = new();
     public StarshipShipSystemsSnapshot? ShipSystems { get; init; }
+    public StarshipCrewRolesSnapshot? CrewRoles { get; init; }
     public DropGameSoundConfig? BoardingOpenSound { get; init; }
     public DropGameSoundConfig? EmergencyReturnSound { get; init; }
     public Dictionary<string, DropGameSoundConfig> EventTypeOpenSounds { get; init; } = new(StringComparer.OrdinalIgnoreCase);
@@ -100,6 +101,7 @@ public static class StarshipActivityKinds
     public const string RarityRevealed = "RarityRevealed";
     public const string EventResolved = "EventResolved";
     public const string VoyageEnded = "VoyageEnded";
+    public const string RoleChanged = "RoleChanged";
 }
 
 /// <summary>Short-lived happening that overlays animate once; ids increase for the life of a voyage.</summary>
@@ -121,6 +123,7 @@ public sealed class StarshipCrewMemberSnapshot
     public StarshipCrewEnrollmentMethod EnrollmentMethod { get; init; }
     /// <summary>Events with a lower sequence do not reward or penalize this member (joined while they were open).</summary>
     public int EffectiveFromSequence { get; init; }
+    public int VotedEventCount { get; set; }
     public List<StarshipUnbankedBalanceSnapshot> UnbankedBalances { get; init; } = [];
 }
 
@@ -181,6 +184,14 @@ public sealed class StarshipExpeditionEventSnapshot
     public bool CompletedVoyageEarly { get; set; }
     public StarshipShipEventContext? ShipContext { get; set; }
     public List<StarshipEventVoteSnapshot> Votes { get; init; } = [];
+    public List<string> RoleVoterUserIds { get; init; } = [];
+    public int RoleSuccessModifierPercent { get; set; }
+    public int RoleHullDamageReductionPercent { get; set; }
+    public int RoleTopTierWeightBonusPercent { get; set; }
+    public bool RoleHullDamagePrevented { get; set; }
+    public string RoleTieBreakUserId { get; set; } = string.Empty;
+    public List<StarshipCrewRoleEffectSnapshot> RoleEffects { get; init; } = [];
+    public List<StarshipCrewRoleChangeSnapshot> RoleChanges { get; init; } = [];
     public List<string> EligibleRewardUserIds { get; init; } = [];
     public List<StarshipRewardOutcomeSnapshot> RewardOutcomes { get; init; } = [];
     public List<StarshipRiskConfirmationSnapshot> PendingRiskConfirmations { get; init; } = [];
@@ -315,6 +326,7 @@ public sealed record StarshipExpeditionOverlaySnapshot(
     public DateTimeOffset? EventForcedUntilUtc { get; init; }
     public DropGameEffectiveSoundDto? BoardingOpenSound { get; init; }
     public DropGameEffectiveSoundDto? EmergencyReturnSound { get; init; }
+    public IReadOnlyList<StarshipOverlayCrewRole>? CrewRoles { get; init; }
 
     public static StarshipExpeditionOverlaySnapshot From(StarshipExpeditionSnapshot snapshot, DateTimeOffset? serverNowUtc = null,
         MediaUploadService? mediaUploadService = null)
@@ -346,6 +358,13 @@ public sealed record StarshipExpeditionOverlaySnapshot(
         {
             ExpeditionId = snapshot.ExpeditionId,
             EventForcedUntilUtc = snapshot.EventForcedUntilUtc,
+            CrewRoles = snapshot.CrewRoles is { } roles
+                ? StarshipCrewRoles.AvailableRoles(snapshot).Select(roleId => new StarshipOverlayCrewRole(
+                    roleId,
+                    roles.Rules.GetName(roleId),
+                    roles.Rules.GetShortTag(roleId),
+                    StarshipCrewRoles.GetHolder(snapshot, roleId) is { } holder ? StarshipCrewRoles.GetDisplayName(snapshot, holder.UserId) : null)).ToList()
+                : null,
             ShipSystems = snapshot.ShipSystems is { IntegrationEnabled: true } ship
                 ? new(ship.Hull, ship.Rules.MaximumHull, ship.Supplies, ship.PendingSuccessBonusPercent, ship.ActiveSuccessBonusPercent, snapshot.ReturnReason, snapshot.VoyageOutcome, ship.ActiveUpgrades) : null,
             BoardingOpenSound = DropGameMediaResolver.ResolveSound(snapshot.BoardingOpenSound ?? new StarshipExpeditionSettings().BoardingOpenSound,
@@ -495,6 +514,8 @@ public sealed record StarshipOverlayChoice(
     bool ContinuesEvent = false,
     bool RevealsRarity = false,
     bool EndsWithoutReward = false);
+
+public sealed record StarshipOverlayCrewRole(string RoleId, string Name, string ShortTag, string? HolderDisplayName);
 
 public sealed record StarshipOverlayTimelineEntry(int Sequence, string Title, string Outcome, string Rarity, string ObjectKind);
 

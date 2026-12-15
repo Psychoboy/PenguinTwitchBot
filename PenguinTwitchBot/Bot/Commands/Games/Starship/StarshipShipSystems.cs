@@ -50,9 +50,9 @@ public static class StarshipShipSystems
         return StarshipShipEffectResult.Applied;
     }
 
-    public static StarshipShipEffectResult ApplyTravel(StarshipShipSystemsSnapshot state, string operationId)
+    public static StarshipShipEffectResult ApplyTravel(StarshipShipSystemsSnapshot state, string operationId, int extraDiscount = 0)
     {
-        var discount = state.ActiveUpgrades.Sum(upgrade => upgrade.TravelSuppliesDiscount);
+        var discount = state.ActiveUpgrades.Sum(upgrade => upgrade.TravelSuppliesDiscount) + Math.Max(0, extraDiscount);
         var cost = Math.Max(0, state.Rules.TravelSuppliesCost - discount);
         return ApplyEffect(state, operationId, new() { SuppliesDelta = -cost });
     }
@@ -201,12 +201,16 @@ public static class StarshipShipSystems
         var scaled = ScaleOutcomeEffect(rawEffect, effectiveRisk);
         if (scaled.HullDelta < 0)
         {
-            var reduction = Math.Clamp(state.ActiveUpgrades.Sum(upgrade => upgrade.HullDamageReductionPercent), 0, 100);
-            if (reduction > 0)
-                scaled = scaled with { HullDelta = (int)Math.Clamp((long)scaled.HullDelta * (100 - reduction) / 100, -100, 0) };
+            var upgradeReduction = state.ActiveUpgrades.Sum(upgrade => upgrade.HullDamageReductionPercent);
+            var upgradedHullDelta = ReduceHullDamage(scaled.HullDelta, upgradeReduction);
+            scaled = scaled with { HullDelta = ReduceHullDamage(scaled.HullDelta, upgradeReduction + resolvedEvent.RoleHullDamageReductionPercent) };
+            resolvedEvent.RoleHullDamagePrevented = scaled.HullDelta > upgradedHullDelta;
         }
         return scaled;
     }
+
+    private static int ReduceHullDamage(int hullDelta, int reductionPercent) =>
+        (int)Math.Clamp((long)hullDelta * (100 - Math.Clamp(reductionPercent, 0, 100)) / 100, -100, 0);
 
     public static (int Hull, int Supplies) PreviewEffect(int hull, int supplies, StarshipShipEffect effect, int maximumHull = StarshipShipSystemsSettings.MaximumResource)
     {

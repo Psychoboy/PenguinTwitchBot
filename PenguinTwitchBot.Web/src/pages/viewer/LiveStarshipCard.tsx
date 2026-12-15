@@ -148,6 +148,27 @@ export function LiveStarshipCard({
           </Stack>
         )}
 
+        {ship.crewRoles && ship.crewRoles.length > 0 && (
+          <Stack gap={4}>
+            <Text size="xs" c="dimmed" fw={700}>
+              Crew Roles
+            </Text>
+            <Group gap={4} wrap="wrap">
+              {ship.crewRoles.map((role) => (
+                <Badge
+                  key={role.roleId}
+                  size="sm"
+                  variant={role.isViewer ? 'filled' : 'light'}
+                  color={role.holderDisplayName ? 'ptbPrimary' : 'gray'}
+                  tt="none"
+                >
+                  {role.name}: {role.holderDisplayName ?? 'Vacant'}
+                </Badge>
+              ))}
+            </Group>
+          </Stack>
+        )}
+
         {ship.canBoard && !ship.hasJoined && (
           <Button
             fullWidth

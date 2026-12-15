@@ -20,8 +20,11 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Eye, History, RefreshCw, Search, Users } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import {
+  crewRoleName,
+  type CrewRoleId,
   fetchStarshipHistory,
   fetchStarshipHistoryDetail,
+  type StarshipCrewRolesSnapshotDto,
   type StarshipHistoryDetailDto,
 } from '../../../../api/starshipApi';
 import { QueryErrorAlert } from '../../../../components/QueryErrorAlert';
@@ -44,6 +47,16 @@ function formatDateTime(iso?: string | null): string {
   if (!iso) return 'In Progress';
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+}
+
+function describeMemberRoles(roles: StarshipCrewRolesSnapshotDto, userId: string): string {
+  return roles.assignments
+    .filter((item) => item.userId.toLowerCase() === userId.toLowerCase())
+    .map((item) => {
+      const name = crewRoleName(roles.rules, item.roleId as CrewRoleId);
+      return item.endedAtSequence == null ? name : `${name} (legs ${item.assignedAtSequence}-${item.endedAtSequence})`;
+    })
+    .join(', ');
 }
 
 export function StarshipHistoryTab() {
@@ -343,6 +356,7 @@ export function StarshipHistoryTab() {
                       <Table.Tr>
                         <Table.Th>Crew Member</Table.Th>
                         <Table.Th>Joined</Table.Th>
+                        {detail.snapshot.crewRoles && <Table.Th>Roles</Table.Th>}
                         <Table.Th>Banked Payouts</Table.Th>
                       </Table.Tr>
                     </Table.Thead>
@@ -374,6 +388,11 @@ export function StarshipHistoryTab() {
                             <Table.Td>
                               <Text size="xs">{formatDateTime(member.joinedAtUtc)}</Text>
                             </Table.Td>
+                            {detail.snapshot.crewRoles && (
+                              <Table.Td>
+                                <Text size="xs">{describeMemberRoles(detail.snapshot.crewRoles, member.userId) || '-'}</Text>
+                              </Table.Td>
+                            )}
                             <Table.Td>
                               <Text size="xs" fw={600}>{payoutParts.join(' · ') || '0'}</Text>
                             </Table.Td>

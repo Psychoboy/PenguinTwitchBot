@@ -313,13 +313,39 @@ namespace PenguinTwitchBot.Test.ClientScripts
             var eventEngine = CreateStarshipOverlayEngine("event");
             DispatchStarshipOverlayState(eventEngine, Snapshot(0));
             DispatchStarshipOverlayState(eventEngine, Snapshot(1, Join(1, "Pilot", 4)));
-            Assert.False(eventEngine.Evaluate("document.getElementById('starship-toast').hidden").AsBoolean());
+            Assert.True(eventEngine.Evaluate("document.getElementById('starship-toast').hidden").AsBoolean());
             Assert.True(eventEngine.Evaluate("document.getElementById('starship-widget').hidden").AsBoolean());
 
             DispatchStarshipOverlayState(engine, Snapshot(29));
             Assert.Equal("false", engine.Evaluate("document.getElementById('starship-widget').dataset.faded").AsString());
             DispatchStarshipOverlayState(engine, Snapshot(31));
             Assert.Equal("true", engine.Evaluate("document.getElementById('starship-widget').dataset.faded").AsString());
+        }
+
+
+        [Theory]
+        [InlineData("CrewJoined", "showToasts", "showRoleToasts")]
+        [InlineData("RoleChanged", "showRoleToasts", "showToasts")]
+        public void StarshipOverlay_DisablingAToastTypeHidesOnlyItsActiveToast(string kind, string ownSetting, string otherSetting)
+        {
+            var engine = CreateStarshipOverlayEngine("status");
+            var now = DateTimeOffset.UtcNow;
+            DispatchStarshipOverlayState(engine, new
+            {
+                status = "Cruising",
+                updatedAtUtc = now.ToString("O"),
+                serverNowUtc = now.ToString("O"),
+                activity = new[] { new { id = 1, kind, atUtc = now.ToString("O"), actor = "Viewer", text = "Viewer news" } },
+                currentEvent = (object?)null,
+                latestResult = (object?)null
+            });
+            bool ToastHidden() => engine.Evaluate("document.getElementById('starship-toast').hidden").AsBoolean();
+            Assert.False(ToastHidden());
+
+            engine.Execute($"window.StarshipOverlay.applyAppearance({{ {otherSetting}: false }});");
+            Assert.False(ToastHidden());
+            engine.Execute($"window.StarshipOverlay.applyAppearance({{ {ownSetting}: false }});");
+            Assert.True(ToastHidden());
         }
 
 
@@ -688,11 +714,12 @@ namespace PenguinTwitchBot.Test.ClientScripts
 
 
         [Fact]
-        public void StarshipStatusWidget_DoesNotOverlapEventWhileJoinToastIsVisible()
+        public void StarshipOverlay_ShowsToastsOnlyOnTheVisibleWidget()
         {
-            var engine = CreateStarshipOverlayEngine("status");
+            var statusEngine = CreateStarshipOverlayEngine("status");
+            var eventEngine = CreateStarshipOverlayEngine("event");
             var now = DateTimeOffset.UtcNow;
-            DispatchStarshipOverlayState(engine, new
+            var eventOpen = new
             {
                 status = "EventOpen",
                 updatedAtUtc = now.ToString("O"),
@@ -700,10 +727,26 @@ namespace PenguinTwitchBot.Test.ClientScripts
                 activity = new[] { new { id = 1, kind = "CrewJoined", atUtc = now.ToString("O"), actor = "Viewer", text = "Viewer joined" } },
                 currentEvent = new { sequence = 1, stepNumber = 1, closesAtUtc = now.AddSeconds(30).ToString("O"), choices = Array.Empty<object>() },
                 latestResult = (object?)null
-            });
+            };
+            DispatchStarshipOverlayState(statusEngine, eventOpen);
+            DispatchStarshipOverlayState(eventEngine, eventOpen);
 
-            Assert.Equal("true", engine.Evaluate("document.getElementById('starship-widget').dataset.faded").AsString());
-            Assert.False(engine.Evaluate("document.getElementById('starship-toast').hidden").AsBoolean());
+            Assert.Equal("true", statusEngine.Evaluate("document.getElementById('starship-widget').dataset.faded").AsString());
+            Assert.True(statusEngine.Evaluate("document.getElementById('starship-toast').hidden").AsBoolean());
+            Assert.False(eventEngine.Evaluate("document.getElementById('starship-widget').hidden").AsBoolean());
+            Assert.False(eventEngine.Evaluate("document.getElementById('starship-toast').hidden").AsBoolean());
+
+            DispatchStarshipOverlayState(statusEngine, new
+            {
+                status = "Cruising",
+                updatedAtUtc = now.AddSeconds(1).ToString("O"),
+                serverNowUtc = now.AddSeconds(1).ToString("O"),
+                eventOpen.activity,
+                currentEvent = (object?)null,
+                latestResult = (object?)null
+            });
+            Assert.Equal("false", statusEngine.Evaluate("document.getElementById('starship-widget').dataset.faded").AsString());
+            Assert.True(statusEngine.Evaluate("document.getElementById('starship-toast').hidden").AsBoolean());
         }
 
 

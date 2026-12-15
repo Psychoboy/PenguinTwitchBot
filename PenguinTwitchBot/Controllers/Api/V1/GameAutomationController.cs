@@ -473,7 +473,7 @@ public sealed class GameAutomationController(
             DefaultCommandEventTypes.StarshipBoardingOpened or DefaultCommandEventTypes.StarshipEventOpened or
                 DefaultCommandEventTypes.StarshipEventStepAdvanced or DefaultCommandEventTypes.StarshipEventResolved or
                 DefaultCommandEventTypes.StarshipEventSucceeded or DefaultCommandEventTypes.StarshipEventFailed or
-                DefaultCommandEventTypes.StarshipVoyageEnded => "%ChatMessage%",
+                DefaultCommandEventTypes.StarshipVoyageEnded or DefaultCommandEventTypes.StarshipCrewRolesChanged => "%ChatMessage%",
             DefaultCommandEventTypes.StarshipCrewRewardBanked => "%User% banked %AmountFormatted% %PointType%.",
             _ => $"{(string.IsNullOrWhiteSpace(outcomeName) ? gameTitle : outcomeName)}."
         };

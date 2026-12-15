@@ -36,6 +36,7 @@ const DEFAULT_APPEARANCE: StarshipAppearanceSettingsDto = {
   useShipAccent: true,
   animationsEnabled: true,
   showToasts: true,
+  showRoleToasts: true,
   showRouteMap: true,
   overlayDisplayMode: 'AutomaticNoOverlap',
   showEffectChips: true,
@@ -278,6 +279,12 @@ export function StarshipAppearanceAudioTab({
                       label="Join toasts"
                       checked={settings.appearance.showToasts}
                       onChange={(e) => patchAppearance({ showToasts: e.currentTarget.checked })}
+                    />
+                    <Switch
+                      size="xs"
+                      label="Crew role toasts"
+                      checked={settings.appearance.showRoleToasts}
+                      onChange={(e) => patchAppearance({ showRoleToasts: e.currentTarget.checked })}
                     />
                     <Switch
                       size="xs"

@@ -66,6 +66,18 @@ describe('LiveStarshipCard', () => {
     expect(onVote).toHaveBeenCalledWith('B', true);
   });
 
+  it('lists crew roles with vacant roles', () => {
+    renderCard({
+      ...baseShip,
+      crewRoles: [
+        { roleId: 'captain', name: 'Skipper', shortTag: 'SKI', holderDisplayName: 'Psy', isViewer: true },
+        { roleId: 'navigator', name: 'Navigator', shortTag: 'NAV', holderDisplayName: null, isViewer: false },
+      ],
+    } as LiveStarshipSnapshotDto);
+    expect(screen.getByText('Skipper: Psy')).toBeInTheDocument();
+    expect(screen.getByText('Navigator: Vacant')).toBeInTheDocument();
+  });
+
   it('shows the voyage outcome and payout when completed', () => {
     renderCard({
       ...baseShip,

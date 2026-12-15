@@ -274,6 +274,33 @@ public sealed class StarshipExpeditionService(
                     await RespondWithMessage(eventArgs, FormatStatus(await GetSnapshotAsync()));
                     return CommandResult.Ok();
 
+                case "roles":
+                    var rolesSnapshot = await GetSnapshotAsync();
+                    if (rolesSnapshot?.CrewRoles == null || IsTerminal(rolesSnapshot.Status))
+                    {
+                        await RespondWithMessage(eventArgs, "Crew roles are not active on this voyage.");
+                        return CommandResult.Ok();
+                    }
+                    await RespondFormattedAsync(eventArgs, messages.RolesList, StarshipMessageSettings.DefaultRolesList, new()
+                    {
+                        ["roles"] = StarshipCrewRoles.DescribeHolders(rolesSnapshot)
+                    });
+                    return CommandResult.Ok();
+
+                case "role":
+                    if (!eventArgs.MeetsRank(expeditionSettings.ControlCommandMinimumRank))
+                    {
+                        await RespondFormattedAsync(eventArgs, messages.RoleNotAuthorized, StarshipMessageSettings.DefaultRoleNotAuthorized, authReplacements);
+                        return CommandResult.Ok();
+                    }
+                    if (args.Count < 3)
+                    {
+                        await RespondWithMessage(eventArgs, "Usage: !starship role <role> <user|clear>");
+                        return CommandResult.Ok();
+                    }
+                    await ChangeCrewRoleFromChatAsync(string.Join(' ', args.Skip(1).SkipLast(1)), args[^1]);
+                    return CommandResult.Ok();
+
                 default:
                     await RespondFormattedAsync(eventArgs, messages.Help, StarshipMessageSettings.DefaultHelp);
                     return CommandResult.Ok();
@@ -457,9 +484,10 @@ public sealed class StarshipExpeditionService(
             var profile = observedSnapshot?.CurrentEvent == null
                 ? null
                 : GetRewardProfile(observedSnapshot, observedSnapshot.CurrentEvent.EventType);
-            var eligibleUserIds = profile == null
-                ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-                : await GetEligibleCrewUserIdsAsync(observedSnapshot!, cancellationToken);
+            var needsActiveCrew = observedSnapshot?.CurrentEvent != null && (profile != null || observedSnapshot.CrewRoles != null);
+            var activeUserIds = needsActiveCrew
+                ? await GetActiveCrewUserIdsAsync(observedSnapshot!, cancellationToken)
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             StarshipExpeditionSnapshot? previousSnapshot = null;
             StarshipExpeditionSnapshot? advancedSnapshot = null;
             await _stateLock.WaitAsync(cancellationToken);
@@ -479,7 +507,7 @@ public sealed class StarshipExpeditionService(
                     OpenNextEventLocked(snapshot, now);
                 }
                 else if (snapshot.CurrentEvent != null)
-                    ResolveCurrentEventAndRewardsLocked(snapshot, now, eligibleUserIds);
+                    ResolveCurrentEventAndRewardsLocked(snapshot, now, activeUserIds);
                 else
                     OpenNextEventLocked(snapshot, now);
 
@@ -519,6 +547,7 @@ public sealed class StarshipExpeditionService(
         await EnsureLoadedAsync(cancellationToken);
         await ProcessPendingBankedPayoutsAsync(cancellationToken);
         var rewardProfiles = await SnapshotRewardProfilesAsync(settings.RewardProfiles, cancellationToken);
+        var crewRoles = StarshipCrewRoles.Create(settings.CrewRoles, await ResolveRoleBonusPointTypeNameAsync(settings.CrewRoles));
         StarshipExpeditionSnapshot startedSnapshot;
         await _stateLock.WaitAsync(cancellationToken);
         try
@@ -541,6 +570,7 @@ public sealed class StarshipExpeditionService(
                 StartedByUserId = startedByUserId?.Trim() ?? string.Empty,
                 Ship = StarshipExpeditionStory.GenerateShip(expeditionSeed),
                 ShipSystems = StarshipShipSystems.Create(settings.ShipSystems),
+                CrewRoles = crewRoles,
                 EmergencyReturnSound = settings.EmergencyReturnSound == null ? null : new DropGameSoundConfig
                 {
                     Enabled = settings.EmergencyReturnSound.Enabled,
@@ -606,6 +636,78 @@ public sealed class StarshipExpeditionService(
             ["Duration"] = startedSnapshot.BoardingDurationSeconds.ToString(CultureInfo.InvariantCulture)
         });
         return startedSnapshot;
+    }
+
+    public Task<StarshipExpeditionSnapshot> AssignCrewRoleAsync(string roleId, string userId, CancellationToken cancellationToken = default) =>
+        ChangeCrewRoleAsync(snapshot => StarshipCrewRoles.AssignManually(snapshot, roleId, userId), cancellationToken);
+
+    public Task<StarshipExpeditionSnapshot> ClearCrewRoleAsync(string roleId, bool keepVacant, CancellationToken cancellationToken = default) =>
+        ChangeCrewRoleAsync(snapshot => StarshipCrewRoles.ClearManually(snapshot, roleId, keepVacant), cancellationToken);
+
+    private async Task ChangeCrewRoleFromChatAsync(string roleText, string target)
+    {
+        var snapshot = await GetSnapshotAsync() ?? throw new InvalidOperationException("There is no active Starship Expedition.");
+        if (snapshot.CrewRoles == null)
+            throw new InvalidOperationException("Crew roles are not enabled for this voyage.");
+        var roleId = StarshipCrewRoles.ResolveRoleId(snapshot, roleText)
+            ?? throw new InvalidOperationException($"Unknown crew role '{roleText}'.");
+        var name = target.Trim().TrimStart('@');
+        if (string.Equals(name, "clear", StringComparison.OrdinalIgnoreCase))
+        {
+            await ClearCrewRoleAsync(roleId, keepVacant: false);
+            return;
+        }
+        var member = snapshot.Crew.FirstOrDefault(item =>
+                string.Equals(item.UserName, name, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(item.DisplayName, name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException($"{name} is not part of the crew.");
+        await AssignCrewRoleAsync(roleId, member.UserId);
+    }
+
+    private async Task<StarshipExpeditionSnapshot> ChangeCrewRoleAsync(
+        Func<StarshipExpeditionSnapshot, StarshipCrewRoleChangeSnapshot> change,
+        CancellationToken cancellationToken)
+    {
+        await EnsureLoadedAsync(cancellationToken);
+        StarshipExpeditionSnapshot updatedSnapshot;
+        StarshipCrewRoleChangeSnapshot applied;
+        await _stateLock.WaitAsync(cancellationToken);
+        try
+        {
+            var snapshot = GetActiveSnapshot();
+            var previousSnapshot = Clone(snapshot);
+            applied = change(snapshot);
+            if (snapshot.CurrentEvent != null) StarshipCrewRoles.ApplyStepModifiers(snapshot, snapshot.CurrentEvent);
+            AppendActivityLocked(snapshot, StarshipActivityKinds.RoleChanged, StarshipCrewRoles.DescribeChange(applied), applied.DisplayName,
+                _timeProvider.GetUtcNow());
+            await PersistMutationWithRollbackAsync(previousSnapshot, cancellationToken);
+            updatedSnapshot = Clone(snapshot);
+        }
+        finally
+        {
+            _stateLock.Release();
+        }
+
+        await AnnounceRoleChangesAsync(updatedSnapshot, [applied], await GetMessageSettingsAsync(cancellationToken));
+        return updatedSnapshot;
+    }
+
+    private async Task AnnounceRoleChangesAsync(
+        StarshipExpeditionSnapshot snapshot,
+        IReadOnlyList<StarshipCrewRoleChangeSnapshot> changes,
+        StarshipMessageSettings? messages)
+    {
+        if (changes.Count == 0) return;
+        var chatMessage = string.Join(" ", changes
+            .Select(change => StarshipCrewRoles.DescribeChange(change, messages))
+            .Where(message => message.Length > 0));
+        if (chatMessage.Length > 0)
+            await SendChatAnnouncementAsync(chatMessage);
+        await FireTriggerAsync(DefaultCommandEventTypes.StarshipCrewRolesChanged, snapshot, new Dictionary<string, string>
+        {
+            ["ChatMessage"] = chatMessage,
+            ["TtsMessage"] = StarshipCrewRoles.BuildTtsChangeMessage(changes)
+        });
     }
 
     public async Task<StarshipExpeditionSnapshot?> StopExpeditionAsync(string? stoppedBy, CancellationToken cancellationToken = default)
@@ -755,6 +857,7 @@ public sealed class StarshipExpeditionService(
                 snapshot.CurrentEvent.PendingRiskConfirmations.Remove(existingConfirmation);
 
             snapshot.CurrentEvent.Votes.Add(new StarshipEventVoteSnapshot { UserId = userId, ChoiceId = choice.ChoiceId });
+            StarshipCrewRoles.ApplyStepModifiers(snapshot, snapshot.CurrentEvent);
 
             await PersistMutationWithRollbackAsync(previousSnapshot, cancellationToken);
             result = Clone(snapshot);
@@ -947,6 +1050,9 @@ public sealed class StarshipExpeditionService(
                     });
             }
         }
+
+        if (current.CompletedEvents.Count > previous.CompletedEvents.Count)
+            await AnnounceRoleChangesAsync(current, current.CompletedEvents[^1].RoleChanges, current.Messages);
 
         if (IsTerminal(current.Status) && !IsTerminal(previous.Status))
         {
@@ -1253,6 +1359,18 @@ public sealed class StarshipExpeditionService(
         return profiles;
     }
 
+    private async Task<string> ResolveRoleBonusPointTypeNameAsync(StarshipCrewRoleSettings settings)
+    {
+        if (!settings.Enabled || !settings.EndOfVoyageBonusEnabled || settings.EndOfVoyageBonusAmount <= 0)
+            return string.Empty;
+        if (pointsSystem == null)
+            throw new InvalidOperationException("The crew role bonus requires the points system.");
+        var pointType = await pointsSystem.GetPointTypeById(settings.EndOfVoyageBonusPointTypeId);
+        if (pointType == null || pointType.Id == Guid.Empty)
+            throw new InvalidOperationException("The point type for the crew role bonus no longer exists.");
+        return pointType.Name;
+    }
+
     private async Task RunSchedulerAsync(CancellationToken cancellationToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), _timeProvider);
@@ -1305,9 +1423,9 @@ public sealed class StarshipExpeditionService(
         var profile = eventDue && observedSnapshot.CurrentEvent != null
             ? GetRewardProfile(observedSnapshot, observedSnapshot.CurrentEvent.EventType)
             : null;
-        var eligibleUserIds = profile == null
+        var activeUserIds = profile == null && !(eventDue && observedSnapshot.CrewRoles != null)
             ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            : await GetEligibleCrewUserIdsAsync(observedSnapshot, cancellationToken);
+            : await GetActiveCrewUserIdsAsync(observedSnapshot, cancellationToken);
 
         StarshipExpeditionSnapshot? previousSnapshot = null;
         StarshipExpeditionSnapshot? updatedSnapshot = null;
@@ -1335,7 +1453,7 @@ public sealed class StarshipExpeditionService(
             }
             else if (eventDue && snapshot.CurrentEvent is { } currentEvent && currentEvent.EventId == observedSnapshot.CurrentEvent!.EventId)
             {
-                ResolveCurrentEventAndRewardsLocked(snapshot, now, eligibleUserIds);
+                ResolveCurrentEventAndRewardsLocked(snapshot, now, activeUserIds);
             }
             else if (nextEventDue && snapshot.Status == StarshipExpeditionStatus.Cruising)
             {
@@ -1420,7 +1538,7 @@ public sealed class StarshipExpeditionService(
         if (snapshot.ShipSystems is { IntegrationEnabled: true } shipSystems)
         {
             if (snapshot.CurrentLeg > 0)
-                StarshipShipSystems.ApplyTravel(shipSystems, $"ship-travel:{snapshot.CurrentEvent.EventId:N}");
+                StarshipShipSystems.ApplyTravel(shipSystems, $"ship-travel:{snapshot.CurrentEvent.EventId:N}", StarshipCrewRoles.ConsumeTravelDiscount(snapshot));
             StarshipShipSystems.BeginEvent(shipSystems, snapshot.CurrentEvent.EventId, definition.EventType == "StationStop");
             if (!graphEvent)
                 snapshot.CurrentEvent.Choices = ShuffleChoices(FilterChoices(choicePool, [], shipSystems, definition.EventType), snapshot.Seed, sequence, "event");
@@ -1727,6 +1845,8 @@ public sealed class StarshipExpeditionService(
                 ?? throw new InvalidDataException($"Active Starship step '{currentEvent.CurrentStepId}' is missing.")
             : null;
         var resolveVote = !currentEvent.StepEntryFailed && (!graphEvent || currentStep!.Type == StarshipEventStepType.Vote);
+        StarshipCrewRoles.RecordStepVoters(currentEvent);
+        StarshipCrewRoles.ApplyStepModifiers(snapshot, currentEvent);
         var voteCounts = resolveVote
             ? currentEvent.Votes.GroupBy(vote => vote.ChoiceId, StringComparer.OrdinalIgnoreCase)
                 .Select(group => new { ChoiceId = group.Key, Count = group.Count() }).ToList()
@@ -1738,7 +1858,8 @@ public sealed class StarshipExpeditionService(
             {
                 0 => currentEvent.DefaultChoiceId,
                 1 => leaders[0],
-                _ => leaders[GetDeterministicIndex(snapshot.Seed, currentEvent.Sequence, $"tie-break:{currentEvent.StepNumber}", leaders.Count)]
+                _ => StarshipCrewRoles.ChooseCaptainTieBreak(snapshot, currentEvent, leaders) ??
+                    leaders[GetDeterministicIndex(snapshot.Seed, currentEvent.Sequence, $"tie-break:{currentEvent.StepNumber}", leaders.Count)]
             }
             : currentEvent.ResolvedChoiceId ?? string.Empty;
         var winningChoice = resolveVote
@@ -1827,13 +1948,18 @@ public sealed class StarshipExpeditionService(
     private void ResolveCurrentEventAndRewardsLocked(
         StarshipExpeditionSnapshot snapshot,
         DateTimeOffset now,
-        IReadOnlySet<string> eligibleUserIds)
+        IReadOnlySet<string> activeUserIds)
     {
         var eventType = snapshot.CurrentEvent?.EventType;
         var profile = GetRewardProfile(snapshot, eventType ?? string.Empty);
         if (!ResolveCurrentEventLocked(snapshot, now)) return;
         var resolvedEvent = snapshot.CompletedEvents[^1];
-        resolvedEvent.EligibleRewardUserIds.AddRange(eligibleUserIds.Order(StringComparer.OrdinalIgnoreCase));
+        var eligibleUserIds = snapshot.Crew
+            .Where(member => member.EffectiveFromSequence <= resolvedEvent.Sequence && activeUserIds.Contains(member.UserId))
+            .Select(member => member.UserId)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (profile != null)
+            resolvedEvent.EligibleRewardUserIds.AddRange(eligibleUserIds.Order(StringComparer.OrdinalIgnoreCase));
         var endStep = StarshipRewardResolver.FindTerminalEndStep(resolvedEvent);
         var finalChoice = StarshipRewardResolver.FindResolvedChoice(resolvedEvent);
 
@@ -1892,10 +2018,22 @@ public sealed class StarshipExpeditionService(
             snapshot.CurrentEvent = null;
         }
 
-        resolvedEvent.OutcomeStory = StarshipExpeditionStory.BuildOutcomeStory(snapshot, resolvedEvent);
+        StarshipCrewRoles.CompleteEvent(snapshot, resolvedEvent, activeUserIds);
+        var roleBonusNames = snapshot.Status == StarshipExpeditionStatus.Returned
+            ? StarshipCrewRoles.PayEndOfVoyageBonus(snapshot, resolvedEvent)
+            : [];
+        resolvedEvent.OutcomeStory = string.Join(" ", new[]
+        {
+            StarshipExpeditionStory.BuildOutcomeStory(snapshot, resolvedEvent),
+            StarshipCrewRoles.DescribeEffects(resolvedEvent)
+        }.Where(part => part.Length > 0));
         if (profile != null)
             EnqueueRewardActions(snapshot, resolvedEvent, profile);
         AppendActivityLocked(snapshot, StarshipActivityKinds.EventResolved, StarshipExpeditionNarrative.BuildEventMessage(resolvedEvent), string.Empty, now);
+        foreach (var change in resolvedEvent.RoleChanges)
+            AppendActivityLocked(snapshot, StarshipActivityKinds.RoleChanged, StarshipCrewRoles.DescribeChange(change), change.DisplayName, now);
+        if (roleBonusNames.Count > 0)
+            AppendActivityLocked(snapshot, StarshipActivityKinds.RoleChanged, $"Role bonus paid to {string.Join(", ", roleBonusNames)}", string.Empty, now);
         if (snapshot.Status == StarshipExpeditionStatus.Returned)
         {
             snapshot.VoyageOutcome = DetermineVoyageOutcome(snapshot);
@@ -1954,14 +2092,12 @@ public sealed class StarshipExpeditionService(
         UpdateShipEventResources(resolvedEvent, state);
     }
 
-    private async Task<HashSet<string>> GetEligibleCrewUserIdsAsync(
+    private async Task<HashSet<string>> GetActiveCrewUserIdsAsync(
         StarshipExpeditionSnapshot snapshot,
         CancellationToken cancellationToken)
     {
-        var eventSequence = snapshot.CurrentEvent?.Sequence ?? int.MaxValue;
-        var effectiveCrew = snapshot.Crew.Where(member => member.EffectiveFromSequence <= eventSequence).ToList();
         if (!snapshot.ActiveCrewRewardsOnly)
-            return effectiveCrew.Select(member => member.UserId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return snapshot.Crew.Select(member => member.UserId).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (viewerFeature == null)
             return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -1976,7 +2112,7 @@ public sealed class StarshipExpeditionService(
             }
         }
 
-        return effectiveCrew
+        return snapshot.Crew
             .Where(member => eligibleNames.Contains(member.UserName) || eligibleNames.Contains(member.DisplayName))
             .Select(member => member.UserId)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);

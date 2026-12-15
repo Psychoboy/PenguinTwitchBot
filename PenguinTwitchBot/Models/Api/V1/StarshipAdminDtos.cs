@@ -119,3 +119,13 @@ public sealed record StarshipHistoryRowDto(
 public sealed record StarshipHistoryDetailDto(
     StarshipHistoryRowDto Row,
     StarshipExpeditionSnapshot Snapshot);
+
+public sealed class StarshipCrewRoleAssignRequest
+{
+    public string UserId { get; set; } = string.Empty;
+}
+
+public sealed class StarshipCrewRoleClearRequest
+{
+    public bool KeepVacant { get; set; }
+}
