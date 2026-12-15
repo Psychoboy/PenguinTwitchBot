@@ -721,6 +721,12 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
         variables.SetVariable("BankedAmounts", "Already-paid permanent amounts per currency for this voyage", source, category, "50 Credits");
         variables.SetVariable("PendingBankedAmounts", "Queued but unpaid banking amounts per currency", source, category, "10 Credits");
         variables.SetVariable("UnbankedAmounts", "Current crew unbanked balances per currency", source, category, "25 Credits");
+        variables.SetVariable("CrewRoles", "Current crew role holders, using the role names set for this voyage", source, category, "Captain: Psy, Navigator: Kat");
+        variables.SetVariable("Captain", "Display name of the current Captain (empty when vacant or roles are off)", source, category, "Psy");
+        variables.SetVariable("Navigator", "Display name of the current Navigator", source, category, "Kat");
+        variables.SetVariable("Engineer", "Display name of the current Engineer", source, category, "Rex");
+        variables.SetVariable("Quartermaster", "Display name of the current Quartermaster", source, category, "Mo");
+        variables.SetVariable("ScienceOfficer", "Display name of the current Science Officer", source, category, "Ada");
         variables.SetVariable("ShipSystemsEnabled", "Whether this voyage uses shared ship resources", source, category, "true");
         variables.SetVariable("Hull", "Current shared hull (empty on legacy/disabled voyages)", source, category, "85");
         variables.SetVariable("HullMaximum", "Maximum shared hull for this voyage", source, category, "100");
@@ -736,6 +742,7 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("EligibleCrewCount", "Distinct earn-time eligible crew members", source, category, "4");
             variables.SetVariable("RewardParticipantCount", "Distinct crew members earning points", source, category, "3");
             variables.SetVariable("Summary", "Detailed outcome summary including story/path and resource changes", source, category, "Derelict Salvage resolved. SUCCESS - Rare find.");
+            variables.SetVariable("RoleEffects", "Crew role effects that changed this event's result", source, category, "Captain Psy: broke the tie.");
             variables.SetVariable("Winnings", "Event total winnings, separately labeled per currency", source, category, "60 Credits, 20 Tokens");
             variables.SetVariable("Losses", "Event total losses, separately labeled per currency", source, category, "10 Credits");
             variables.SetVariable("WinningsPerCrewMember", "Average earned per eligible crew member by currency, including zero awards", source, category, "15 Credits, 5 Tokens");

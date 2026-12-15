@@ -901,6 +901,20 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
             },
             new()
             {
+                Id = "starship-crew-roles-changed",
+                Type = TriggerTypes.DefaultCommand,
+                CategoryId = "minigames",
+                CategoryName = "Minigames",
+                DisplayName = "Starship Expedition - Crew Roles Changed",
+                Description = "Triggers once when crew roles are assigned, handed off or cleared, including changes made by a moderator",
+                Icon = "Groups",
+                Color = "Success",
+                FeatureKey = FeatureKeys.DropGames,
+                DefaultCommandName = "starship",
+                DefaultCommandEventType = DefaultCommandEventTypes.StarshipCrewRolesChanged
+            },
+            new()
+            {
                 Id = "starship-crew-reward-banked",
                 Type = TriggerTypes.DefaultCommand,
                 CategoryId = "minigames",

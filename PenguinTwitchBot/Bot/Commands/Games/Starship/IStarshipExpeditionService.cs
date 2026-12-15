@@ -20,6 +20,8 @@ public interface IStarshipExpeditionService
         string? startedByUserId = null);
     Task<StarshipExpeditionSnapshot?> StopExpeditionAsync(string? stoppedBy, CancellationToken cancellationToken = default);
     Task<StarshipExpeditionSnapshot> AdvanceEventAsync(CancellationToken cancellationToken = default);
+    Task<StarshipExpeditionSnapshot> AssignCrewRoleAsync(string roleId, string userId, CancellationToken cancellationToken = default);
+    Task<StarshipExpeditionSnapshot> ClearCrewRoleAsync(string roleId, bool keepVacant, CancellationToken cancellationToken = default);
     Task<StarshipExpeditionSnapshot> JoinCrewAsync(CommandEventArgs eventArgs, CancellationToken cancellationToken = default);
     Task<StarshipExpeditionSnapshot> VoteAsync(CommandEventArgs eventArgs, string choiceId, CancellationToken cancellationToken = default);
     /// <summary>

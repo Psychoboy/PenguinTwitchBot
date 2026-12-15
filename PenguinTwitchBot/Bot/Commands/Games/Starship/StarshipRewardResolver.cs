@@ -152,6 +152,7 @@ internal static class StarshipRewardResolver
         StarshipEventChoiceSnapshot? choice = null) =>
         Math.Clamp((expeditionEvent.ShipContext?.BaseSuccessChancePercent ?? profile?.SuccessChancePercent ?? 0) +
             (expeditionEvent.ShipContext?.ResourceSuccessModifierPercent ?? 0) + expeditionEvent.SuccessChanceModifierPercent +
+            expeditionEvent.RoleSuccessModifierPercent +
             (choice?.SuccessChanceModifierPercent ?? 0), 0, 100);
 
     internal static int CombinePercent(int first, int second) => Math.Clamp((int)((long)first * second / 100), 0, 1000);
@@ -323,7 +324,9 @@ internal static class StarshipRewardResolver
     {
         var tiers = profile.GetTiers().Where(tier => tier.Enabled).ToList();
         if (tiers.Count == 0) return null;
-        var weights = GetVoyageAdjustedTierWeights(tiers, expeditionEvent.VoyageProgressPercent);
+        var weights = GetVoyageAdjustedTierWeights(tiers, expeditionEvent.VoyageProgressPercent).ToList();
+        if (expeditionEvent.RoleTopTierWeightBonusPercent > 0 && weights.Count > 1)
+            weights[^1] = (int)Math.Min(int.MaxValue, (long)weights[^1] * (100 + expeditionEvent.RoleTopTierWeightBonusPercent) / 100);
         var total = weights.Sum();
         if (total <= 0) return tiers[^1];
         var roll = StarshipExpeditionStory.StableIndex(snapshot.Seed, expeditionEvent.Sequence, $"reward-rarity:{expeditionEvent.EventId:N}", total);

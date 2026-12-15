@@ -27,6 +27,15 @@ public sealed class StarshipMessageSettings
     public const string DefaultEventStepAdvanced = "{title}. {note}{rarity} {choices} Vote with !sv <number> within {duration}s.";
     public const string DefaultEventResolved = "{title} resolved: {outcome} Results: {status}";
 
+    public const string DefaultRoleAssigned = "{user} is now the ship's {role}!";
+    public const string DefaultRoleHandoff = "{previous} has gone quiet. {user} takes over as {role}.";
+    public const string DefaultRoleMovedUp = "{user} steps up to {role}.";
+    public const string DefaultRoleVacant = "The {role} station is empty. Vote to step up!";
+    public const string DefaultRoleManualAssigned = "{user} has been made {role} by a moderator.";
+    public const string DefaultRoleManualCleared = "The {role} station was cleared by a moderator.";
+    public const string DefaultRolesList = "Crew roles: {roles}";
+    public const string DefaultRoleNotAuthorized = "Only a moderator or broadcaster can change Starship crew roles.";
+
     // Crew Join Responses
     public string JoinSuccess { get; set; } = DefaultJoinSuccess;
     public string JoinSuccessEventOpen { get; set; } = DefaultJoinSuccessEventOpen;
@@ -56,6 +65,16 @@ public sealed class StarshipMessageSettings
     public string EventStepAdvanced { get; set; } = DefaultEventStepAdvanced;
     public string EventResolved { get; set; } = DefaultEventResolved;
 
+    // Crew Roles
+    public string RoleAssigned { get; set; } = DefaultRoleAssigned;
+    public string RoleHandoff { get; set; } = DefaultRoleHandoff;
+    public string RoleMovedUp { get; set; } = DefaultRoleMovedUp;
+    public string RoleVacant { get; set; } = DefaultRoleVacant;
+    public string RoleManualAssigned { get; set; } = DefaultRoleManualAssigned;
+    public string RoleManualCleared { get; set; } = DefaultRoleManualCleared;
+    public string RolesList { get; set; } = DefaultRolesList;
+    public string RoleNotAuthorized { get; set; } = DefaultRoleNotAuthorized;
+
     public static StarshipMessageSettings Normalize(StarshipMessageSettings? settings)
     {
         settings ??= new StarshipMessageSettings();
@@ -82,6 +101,15 @@ public sealed class StarshipMessageSettings
         settings.EventOpened = settings.EventOpened == null ? DefaultEventOpened : settings.EventOpened.Trim();
         settings.EventStepAdvanced = settings.EventStepAdvanced == null ? DefaultEventStepAdvanced : settings.EventStepAdvanced.Trim();
         settings.EventResolved = settings.EventResolved == null ? DefaultEventResolved : settings.EventResolved.Trim();
+
+        settings.RoleAssigned = settings.RoleAssigned == null ? DefaultRoleAssigned : settings.RoleAssigned.Trim();
+        settings.RoleHandoff = settings.RoleHandoff == null ? DefaultRoleHandoff : settings.RoleHandoff.Trim();
+        settings.RoleMovedUp = settings.RoleMovedUp == null ? DefaultRoleMovedUp : settings.RoleMovedUp.Trim();
+        settings.RoleVacant = settings.RoleVacant == null ? DefaultRoleVacant : settings.RoleVacant.Trim();
+        settings.RoleManualAssigned = settings.RoleManualAssigned == null ? DefaultRoleManualAssigned : settings.RoleManualAssigned.Trim();
+        settings.RoleManualCleared = settings.RoleManualCleared == null ? DefaultRoleManualCleared : settings.RoleManualCleared.Trim();
+        settings.RolesList = settings.RolesList == null ? DefaultRolesList : settings.RolesList.Trim();
+        settings.RoleNotAuthorized = settings.RoleNotAuthorized == null ? DefaultRoleNotAuthorized : settings.RoleNotAuthorized.Trim();
 
         return settings;
     }

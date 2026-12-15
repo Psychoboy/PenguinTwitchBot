@@ -59,6 +59,7 @@ public sealed class StarshipExpeditionSettings : IGameSessionMessageSettings
     public StarshipMessageSettings Messages { get; set; } = new();
     public StarshipAppearanceSettings Appearance { get; set; } = new();
     public StarshipShipSystemsSettings ShipSystems { get; set; } = new();
+    public StarshipCrewRoleSettings CrewRoles { get; set; } = new();
     public DropGameSoundConfig BoardingOpenSound { get; set; } = new()
     {
         Enabled = true,
@@ -97,6 +98,7 @@ public sealed class StarshipExpeditionSettings : IGameSessionMessageSettings
         settings.EventCatalog ??= StarshipEventCatalog.CreateDefaults();
         MigrateCatalog(settings.EventCatalog);
         settings.ShipSystems.Validate();
+        settings.CrewRoles = StarshipCrewRoleSettings.NormalizeAndValidate(settings.CrewRoles);
         settings.BoardingOpenSound ??= new() { Enabled = true, AudioFile = "/media/starship_boarding_open.wav", Volume = 60 };
         StarshipEventCatalog.ValidateSoundConfig(settings.BoardingOpenSound, "Boarding open sound");
         settings.EmergencyReturnSound ??= new() { Enabled = true, AudioFile = "/media/starship_emergency_return.wav", Volume = 70 };

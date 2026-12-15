@@ -10,6 +10,7 @@ internal static class StarshipEventVariables
         var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["EventId"] = expeditionEvent.EventId.ToString("N"),
+            ["RoleEffects"] = StarshipCrewRoles.DescribeEffects(expeditionEvent),
             ["EventTitle"] = expeditionEvent.Title,
             ["EventType"] = expeditionEvent.EventType,
             ["EventDescription"] = expeditionEvent.EventDescription,
@@ -99,6 +100,9 @@ internal static class StarshipEventVariables
         variables["UnbankedAmounts"] = string.Join(", ", snapshot.Crew.SelectMany(member => member.UnbankedBalances)
             .GroupBy(balance => (balance.PointTypeId, balance.PointTypeName))
             .Select(group => $"{Math.Round(group.Sum(balance => (decimal)balance.Amount), MidpointRounding.AwayFromZero).ToString("#,##0", CultureInfo.CurrentCulture)} {group.Key.PointTypeName}"));
+        foreach (var (key, value) in StarshipCrewRoles.BuildVariables(snapshot))
+            variables[key] = value;
+        variables["CrewRoles"] = StarshipCrewRoles.DescribeHolders(snapshot);
         return variables;
     }
 

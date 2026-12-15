@@ -180,6 +180,7 @@ export interface StarshipAppearanceSettingsDto {
   useShipAccent: boolean;
   animationsEnabled: boolean;
   showToasts: boolean;
+  showRoleToasts: boolean;
   showRouteMap: boolean;
   overlayDisplayMode: string;
   showEffectChips: boolean;
@@ -212,6 +213,34 @@ export interface StarshipMessageSettingsDto {
   [key: string]: string;
 }
 
+export type StarshipCrewRoleSettingsDto = ApiSchema<'StarshipCrewRoleSettings'>;
+
+export type StarshipCrewRolesSnapshotDto = ApiSchema<'StarshipCrewRolesSnapshot'>;
+
+export const CREW_ROLE_IDS = ['captain', 'navigator', 'engineer', 'quartermaster', 'scienceOfficer'] as const;
+
+export type CrewRoleId = (typeof CREW_ROLE_IDS)[number];
+
+export const CREW_ROLE_DEFAULT_NAMES: Record<CrewRoleId, string> = {
+  captain: 'Captain',
+  navigator: 'Navigator',
+  engineer: 'Engineer',
+  quartermaster: 'Quartermaster',
+  scienceOfficer: 'Science Officer',
+};
+
+export const crewRoleRequiresShipSystems = (roleId: string) => roleId === 'engineer' || roleId === 'quartermaster';
+
+export function crewRoleName(rules: Pick<StarshipCrewRoleSettingsDto, 'roleNames'>, roleId: CrewRoleId): string {
+  return rules.roleNames?.[roleId]?.trim() || CREW_ROLE_DEFAULT_NAMES[roleId];
+}
+
+export function crewRoleShortTag(rules: Pick<StarshipCrewRoleSettingsDto, 'roleNames' | 'roleShortTags'>, roleId: CrewRoleId): string {
+  const custom = rules.roleShortTags?.[roleId]?.trim();
+  if (custom) return custom.toUpperCase();
+  return crewRoleName(rules, roleId).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 3).toUpperCase();
+}
+
 export interface StarshipExpeditionSettingsDto {
   gameEnabled: boolean;
   legCount: number;
@@ -223,6 +252,7 @@ export interface StarshipExpeditionSettingsDto {
   activeCrewRewardsOnly: boolean;
   controlCommandMinimumRank: number;
   shipSystems: StarshipShipSystemsSettingsDto;
+  crewRoles: StarshipCrewRoleSettingsDto;
   customRoutes: string[];
   disabledBuiltInRoutes: string[];
   eventOnlyRoutes: string[];
@@ -329,6 +359,7 @@ export type StarshipHistoryDetailDto = ApiSchema<'StarshipHistoryDetailDto'>;
 export type StarshipSectionKey =
   | 'expedition'
   | 'ship-systems'
+  | 'crew-roles'
   | 'routes'
   | 'sectors'
   | 'reward-profiles'
@@ -414,6 +445,18 @@ export const importStarshipEvents = (json: string) =>
 export const triggerStarshipLiveControl = (action: 'start' | 'advance' | 'stop') =>
   apiFetch<StarshipExpeditionSnapshotDto | null>(`/api/v1/admin/games/starship/live/${action}`, {
     method: 'POST',
+  });
+
+export const assignStarshipCrewRole = (roleId: string, userId: string) =>
+  apiFetch<StarshipExpeditionSnapshotDto>(`/api/v1/admin/games/starship/live/roles/${encodeURIComponent(roleId)}/assign`, {
+    method: 'POST',
+    body: JSON.stringify({ userId }),
+  });
+
+export const clearStarshipCrewRole = (roleId: string, keepVacant: boolean) =>
+  apiFetch<StarshipExpeditionSnapshotDto>(`/api/v1/admin/games/starship/live/roles/${encodeURIComponent(roleId)}/clear`, {
+    method: 'POST',
+    body: JSON.stringify({ keepVacant }),
   });
 
 export const buildStarshipRoutePreview = (

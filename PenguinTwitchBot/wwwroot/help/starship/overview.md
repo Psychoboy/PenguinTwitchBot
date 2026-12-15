@@ -82,6 +82,28 @@ Images must be media-library files (a path starting with `/media/`) or an `http(
 - Profiles can run normal actions on success, on failure or after banking. See **Triggers & Actions** for dispatch and recovery behavior.
 - Save **Expedition Configuration** before starting a voyage. Profiles and event bindings are copied at departure; editing them does not change a voyage already underway. Older saved profiles are converted to three equivalent tiers automatically.
 
+## Crew Roles
+
+Crew roles are off by default. Turn them on in the **Crew Roles** tab; changes apply to the next voyage.
+
+- **Who gets a role.** Nothing is assigned at boarding. The first vote is the route choice, so the first roles go at random to crew who voted on the route, including anyone who joined by voting. Roles start helping from the next event. If nobody votes on the route, the first event with votes is used instead. One role opens for every **Voters per role** voters (default 2), up to five.
+- **Keeping a role.** A holder who skips **Missed events before handoff** events in a row (default 2) loses the role. It goes to the voter who has voted most this voyage. If nobody is free, a lower role holder moves up and their old role is left empty. Events nobody votes in don't count as a miss. When **Only Reward Active Crew** is on, holders who left chat count as missing.
+- **Effects.** A role only helps in events its holder votes in:
+
+| Role | Effect |
+| :--- | :--- |
+| Captain | Breaks tied votes in favour of the Captain's choice |
+| Navigator | Adds to the event's success chance (default +3%) |
+| Engineer | Reduces hull damage on failure (default 20%). Needs Ship Systems |
+| Quartermaster | Saves supplies on the next leg's travel (default 3). Needs Ship Systems |
+| Science Officer | Raises the weight of the top reward tier (default +15%) |
+
+- **Names.** Each role's name and short tag can be renamed. Story beats and chat use the name, for example "Captain Psy".
+- **Assigning by hand.** In the live voyage panel, pick a crew member to assign a role, or clear it. Roles set by hand are pinned: they don't change hands when the holder misses events. **Keep empty** stops a cleared role from refilling until someone assigns it.
+- **Announcements.** Role changes are announced in chat. To speak them, add a TTS action to the **Crew Roles Changed** trigger with `%TtsMessage%`.
+- **End-of-voyage bonus.** Optionally pay a flat amount to holders who voted in the final event. It is not paid when a voyage is stopped.
+- **Overlays.** Roles appear in the story text, and role changes use the toast slot. Turn them off with **Crew role toasts** in Appearance. The live games page and the Twitch extension list every role.
+
 ## Chat commands
 
 | Command | What it does |
@@ -89,6 +111,9 @@ Images must be media-library files (a path starting with `/media/`) or an `http(
 | `!sj` | Join the crew (before launch, or any time while the voyage is under way) |
 | `!sv <number>` | Vote for an option (also joins you if you are not aboard yet) |
 | `!starship status` | Show voyage status and current Hull/Supplies when ship systems are enabled |
+| `!starship roles` | List the current crew role holders |
+| `!starship role <role> <user>` | Moderators: give a crew member a role (pinned until cleared). The role can be its name or tag |
+| `!starship role <role> clear` | Moderators: clear a role so it refills at the next event |
 
 ## Overlays
 

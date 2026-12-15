@@ -15996,6 +15996,124 @@
         }
       }
     },
+    "/api/v1/admin/games/starship/live/roles/{roleId}/assign": {
+      "post": {
+        "tags": [
+          "StarshipAdmin"
+        ],
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StarshipCrewRoleAssignRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StarshipCrewRoleAssignRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/StarshipCrewRoleAssignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarshipExpeditionSnapshot"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/games/starship/live/roles/{roleId}/clear": {
+      "post": {
+        "tags": [
+          "StarshipAdmin"
+        ],
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StarshipCrewRoleClearRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StarshipCrewRoleClearRequest"
+                  }
+                ]
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StarshipCrewRoleClearRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarshipExpeditionSnapshot"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/games/starship/preview": {
       "post": {
         "tags": [
@@ -31589,6 +31707,36 @@
           }
         }
       },
+      "LiveStarshipCrewRole": {
+        "required": [
+          "roleId",
+          "name",
+          "shortTag",
+          "holderDisplayName",
+          "isViewer"
+        ],
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shortTag": {
+            "type": "string"
+          },
+          "holderDisplayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isViewer": {
+            "type": "boolean"
+          }
+        }
+      },
       "LiveStarshipSnapshot": {
         "required": [
           "isActive",
@@ -31826,6 +31974,15 @@
               "null",
               "string"
             ]
+          },
+          "crewRoles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/LiveStarshipCrewRole"
+            }
           }
         }
       },
@@ -37919,6 +38076,7 @@
           "showPath",
           "showRouteMap",
           "showToasts",
+          "showRoleToasts",
           "overlayDisplayMode",
           "useBuiltInShipArt",
           "shipImages",
@@ -37978,6 +38136,9 @@
             "type": "boolean"
           },
           "showToasts": {
+            "type": "boolean"
+          },
+          "showRoleToasts": {
             "type": "boolean"
           },
           "overlayDisplayMode": {
@@ -38152,6 +38313,7 @@
           "joinedAtUtc",
           "enrollmentMethod",
           "effectiveFromSequence",
+          "votedEventCount",
           "unbankedBalances"
         ],
         "type": "object",
@@ -38176,11 +38338,262 @@
             "type": "integer",
             "format": "int32"
           },
+          "votedEventCount": {
+            "type": "integer",
+            "format": "int32"
+          },
           "unbankedBalances": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StarshipUnbankedBalanceSnapshot"
             }
+          }
+        }
+      },
+      "StarshipCrewRoleAssignment": {
+        "required": [
+          "roleId",
+          "userId",
+          "assignedAtSequence",
+          "consecutiveMissedEvents",
+          "endedAtSequence",
+          "manuallyAssigned"
+        ],
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "assignedAtSequence": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "consecutiveMissedEvents": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "endedAtSequence": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "manuallyAssigned": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StarshipCrewRoleAssignRequest": {
+        "required": [
+          "userId"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          }
+        }
+      },
+      "StarshipCrewRoleChangeSnapshot": {
+        "required": [
+          "kind",
+          "roleId",
+          "roleName",
+          "userId",
+          "displayName",
+          "previousUserId",
+          "previousDisplayName"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string"
+          },
+          "roleName": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "previousUserId": {
+            "type": "string"
+          },
+          "previousDisplayName": {
+            "type": "string"
+          }
+        }
+      },
+      "StarshipCrewRoleClearRequest": {
+        "required": [
+          "keepVacant"
+        ],
+        "type": "object",
+        "properties": {
+          "keepVacant": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StarshipCrewRoleEffectSnapshot": {
+        "required": [
+          "roleId",
+          "roleName",
+          "userId",
+          "displayName",
+          "applied",
+          "mattered",
+          "summary"
+        ],
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string"
+          },
+          "roleName": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "applied": {
+            "type": "boolean"
+          },
+          "mattered": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string"
+          }
+        }
+      },
+      "StarshipCrewRoleSettings": {
+        "required": [
+          "enabled",
+          "roleNames",
+          "roleShortTags",
+          "disabledRoles",
+          "votersPerRole",
+          "missedEventsBeforeHandoff",
+          "navigatorSuccessBonusPercent",
+          "engineerHullDamageReductionPercent",
+          "quartermasterTravelSuppliesDiscount",
+          "scienceOfficerTopTierWeightBonusPercent",
+          "endOfVoyageBonusEnabled",
+          "endOfVoyageBonusPointTypeId",
+          "endOfVoyageBonusAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "roleNames": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "roleShortTags": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "disabledRoles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "votersPerRole": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missedEventsBeforeHandoff": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "navigatorSuccessBonusPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "engineerHullDamageReductionPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quartermasterTravelSuppliesDiscount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scienceOfficerTopTierWeightBonusPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "endOfVoyageBonusEnabled": {
+            "type": "boolean"
+          },
+          "endOfVoyageBonusPointTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "endOfVoyageBonusAmount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "StarshipCrewRolesSnapshot": {
+        "required": [
+          "rules",
+          "endOfVoyageBonusPointTypeName",
+          "assignments",
+          "heldVacantRoles",
+          "initialAssignmentDone",
+          "nextTravelSuppliesDiscount",
+          "endOfVoyageBonusPaid"
+        ],
+        "type": "object",
+        "properties": {
+          "rules": {
+            "$ref": "#/components/schemas/StarshipCrewRoleSettings"
+          },
+          "endOfVoyageBonusPointTypeName": {
+            "type": "string"
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarshipCrewRoleAssignment"
+            }
+          },
+          "heldVacantRoles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "initialAssignmentDone": {
+            "type": "boolean"
+          },
+          "nextTravelSuppliesDiscount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "endOfVoyageBonusPaid": {
+            "type": "boolean"
           }
         }
       },
@@ -38865,6 +39278,13 @@
           "completedVoyageEarly",
           "shipContext",
           "votes",
+          "roleVoterUserIds",
+          "roleSuccessModifierPercent",
+          "roleHullDamageReductionPercent",
+          "roleTopTierWeightBonusPercent",
+          "roleCaptainBrokeTie",
+          "roleEffects",
+          "roleChanges",
           "eligibleRewardUserIds",
           "rewardOutcomes",
           "pendingRiskConfirmations",
@@ -39108,6 +39528,39 @@
               "$ref": "#/components/schemas/StarshipEventVoteSnapshot"
             }
           },
+          "roleVoterUserIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "roleSuccessModifierPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "roleHullDamageReductionPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "roleTopTierWeightBonusPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "roleCaptainBrokeTie": {
+            "type": "boolean"
+          },
+          "roleEffects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarshipCrewRoleEffectSnapshot"
+            }
+          },
+          "roleChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarshipCrewRoleChangeSnapshot"
+            }
+          },
           "eligibleRewardUserIds": {
             "type": "array",
             "items": {
@@ -39175,6 +39628,7 @@
           "messages",
           "appearance",
           "shipSystems",
+          "crewRoles",
           "boardingOpenSound",
           "emergencyReturnSound"
         ],
@@ -39294,6 +39748,9 @@
           "shipSystems": {
             "$ref": "#/components/schemas/StarshipShipSystemsSettings"
           },
+          "crewRoles": {
+            "$ref": "#/components/schemas/StarshipCrewRoleSettings"
+          },
           "boardingOpenSound": {
             "$ref": "#/components/schemas/DropGameSoundConfig"
           },
@@ -39345,6 +39802,7 @@
           "nextActivityId",
           "ship",
           "shipSystems",
+          "crewRoles",
           "boardingOpenSound",
           "emergencyReturnSound",
           "eventTypeOpenSounds",
@@ -39557,6 +40015,16 @@
               },
               {
                 "$ref": "#/components/schemas/StarshipShipSystemsSnapshot"
+              }
+            ]
+          },
+          "crewRoles": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StarshipCrewRolesSnapshot"
               }
             ]
           },
@@ -39798,7 +40266,15 @@
           "help",
           "eventOpened",
           "eventStepAdvanced",
-          "eventResolved"
+          "eventResolved",
+          "roleAssigned",
+          "roleHandoff",
+          "roleMovedUp",
+          "roleVacant",
+          "roleManualAssigned",
+          "roleManualCleared",
+          "rolesList",
+          "roleNotAuthorized"
         ],
         "type": "object",
         "properties": {
@@ -39857,6 +40333,30 @@
             "type": "string"
           },
           "eventResolved": {
+            "type": "string"
+          },
+          "roleAssigned": {
+            "type": "string"
+          },
+          "roleHandoff": {
+            "type": "string"
+          },
+          "roleMovedUp": {
+            "type": "string"
+          },
+          "roleVacant": {
+            "type": "string"
+          },
+          "roleManualAssigned": {
+            "type": "string"
+          },
+          "roleManualCleared": {
+            "type": "string"
+          },
+          "rolesList": {
+            "type": "string"
+          },
+          "roleNotAuthorized": {
             "type": "string"
           }
         }

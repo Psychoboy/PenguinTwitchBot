@@ -56,6 +56,13 @@ public sealed record LiveStarshipChoiceItem(
     int VoteCount,
     string? ShipEffectSummary = null);
 
+public sealed record LiveStarshipCrewRole(
+    string RoleId,
+    string Name,
+    string ShortTag,
+    string? HolderDisplayName,
+    bool IsViewer);
+
 public sealed record LiveStarshipSnapshot(
     bool IsActive,
     string Status,
@@ -96,7 +103,8 @@ public sealed record LiveStarshipSnapshot(
     string? VoyageOutcome = null,
     string? ReturnReason = null,
     string? ViewerBankedSummary = null,
-    string? TotalBankedSummary = null);
+    string? TotalBankedSummary = null,
+    IReadOnlyList<LiveStarshipCrewRole>? CrewRoles = null);
 
 public sealed record LiveGamesSnapshot(
     bool AnyInteractiveFeatureEnabled,
@@ -616,7 +624,24 @@ public sealed class ViewerGameActionService(
             VoyageOutcome: string.IsNullOrWhiteSpace(snap.VoyageOutcome) ? null : snap.VoyageOutcome,
             ReturnReason: string.IsNullOrWhiteSpace(snap.ReturnReason) ? null : snap.ReturnReason,
             ViewerBankedSummary: viewerBankedSummary,
-            TotalBankedSummary: totalBankedSummary);
+            TotalBankedSummary: totalBankedSummary,
+            CrewRoles: ProjectCrewRoles(snap, userId));
+    }
+
+    private static IReadOnlyList<LiveStarshipCrewRole>? ProjectCrewRoles(StarshipExpeditionSnapshot snap, string? userId)
+    {
+        if (snap.CrewRoles is not { } roles) return null;
+        return StarshipCrewRoles.AvailableRoles(snap).Select(roleId =>
+        {
+            var holder = StarshipCrewRoles.GetHolder(snap, roleId);
+            return new LiveStarshipCrewRole(
+                roleId,
+                roles.Rules.GetName(roleId),
+                roles.Rules.GetShortTag(roleId),
+                holder == null ? null : StarshipCrewRoles.GetDisplayName(snap, holder.UserId),
+                holder != null && !string.IsNullOrWhiteSpace(userId) &&
+                    string.Equals(holder.UserId, userId, StringComparison.OrdinalIgnoreCase));
+        }).ToList();
     }
 
     public Task<(bool CanCast, string? UnavailableReason)> GetFishingAvailabilityAsync() =>

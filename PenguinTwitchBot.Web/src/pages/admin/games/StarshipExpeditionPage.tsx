@@ -36,10 +36,14 @@ import {
   SkipForward,
   Sparkles,
   Square,
+  Users,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import {
+  assignStarshipCrewRole,
+  clearStarshipCrewRole,
   CONTROL_RANK_OPTIONS,
+  type CrewRoleId,
   fetchStarshipAdminState,
   resetStarshipAll,
   saveStarshipSection,
@@ -53,8 +57,10 @@ import {
 import { ConfirmResetDefaultsModal } from './shared/ConfirmResetDefaultsModal';
 import { OverlayGameLayout } from './shared/OverlayGameLayout';
 import { StarshipAppearanceAudioTab } from './starship/StarshipAppearanceAudioTab';
+import { StarshipCrewRolesTab } from './starship/StarshipCrewRolesTab';
 import { StarshipEventCatalogTab } from './starship/StarshipEventCatalogTab';
 import { StarshipHistoryTab } from './starship/StarshipHistoryTab';
+import { StarshipLiveCrewRolesPanel } from './starship/StarshipLiveCrewRolesPanel';
 import { StarshipMessagesTab } from './starship/StarshipMessagesTab';
 import { StarshipRewardProfilesTab } from './starship/StarshipRewardProfilesTab';
 import { StarshipRoutesSectorsTab } from './starship/StarshipRoutesSectorsTab';
@@ -105,6 +111,8 @@ function mergeSavedSection(
       };
     case 'ship-systems':
       return { ...draftSettings, shipSystems: serverSettings.shipSystems };
+    case 'crew-roles':
+      return { ...draftSettings, crewRoles: serverSettings.crewRoles };
     case 'routes':
       return {
         ...draftSettings,
@@ -317,6 +325,32 @@ export function StarshipExpeditionPage() {
       notifications.show({
         color: 'ptbError',
         message: err instanceof Error ? err.message : 'Live expedition action failed.',
+      });
+    },
+  });
+
+  const crewRoleMutation = useMutation({
+    mutationFn: (
+      vars: { kind: 'assign'; roleId: CrewRoleId; userId: string } | { kind: 'clear'; roleId: CrewRoleId; keepVacant: boolean },
+    ) =>
+      vars.kind === 'assign'
+        ? assignStarshipCrewRole(vars.roleId, vars.userId)
+        : clearStarshipCrewRole(vars.roleId, vars.keepVacant),
+    onSuccess: (snapshot, vars) => {
+      liveSeqRef.current += 1;
+      queryClient.setQueryData<StarshipAdminStateDto>(['admin-starship-state'], (prev) =>
+        prev ? { ...prev, liveSnapshot: snapshot } : prev,
+      );
+      notifications.show({
+        color: 'ptbSuccess',
+        message: vars.kind === 'assign' ? 'Crew role assigned.' : 'Crew role cleared.',
+      });
+    },
+    onError: (err) => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-starship-state'] });
+      notifications.show({
+        color: 'ptbError',
+        message: err instanceof Error ? err.message : 'Crew role change failed.',
       });
     },
   });
@@ -550,6 +584,18 @@ export function StarshipExpeditionPage() {
               </Stack>
             )}
 
+            {liveActive && live?.crewRoles && (
+              <>
+                <Divider my="xs" />
+                <StarshipLiveCrewRolesPanel
+                  snapshot={live}
+                  busy={crewRoleMutation.isPending}
+                  onAssign={(roleId, userId) => crewRoleMutation.mutate({ kind: 'assign', roleId, userId })}
+                  onClear={(roleId, keepVacant) => crewRoleMutation.mutate({ kind: 'clear', roleId, keepVacant })}
+                />
+              </>
+            )}
+
             {live?.currentEvent && (
               <>
                 <Divider my="xs" />
@@ -573,11 +619,14 @@ export function StarshipExpeditionPage() {
             )}
           </Paper>
 
-          {/* Clean 8-Tab Workspace */}
+          {/* Clean 9-Tab Workspace */}
           <Tabs value={activeTab} onChange={setActiveTab} keepMounted={false}>
             <Tabs.List mb="md">
               <Tabs.Tab value="voyage" leftSection={<Compass size={14} />}>
                 Voyage & Ship
+              </Tabs.Tab>
+              <Tabs.Tab value="crew-roles" leftSection={<Users size={14} />}>
+                Crew Roles
               </Tabs.Tab>
               <Tabs.Tab value="events" leftSection={<Sparkles size={14} />}>
                 Event Catalog ({settings.eventCatalog.length})
@@ -734,6 +783,19 @@ export function StarshipExpeditionPage() {
                   </Paper>
                 </Grid.Col>
               </Grid>
+            </Tabs.Panel>
+
+            <Tabs.Panel value="crew-roles">
+              <StarshipCrewRolesTab
+                settings={settings.crewRoles}
+                shipSystemsEnabled={settings.shipSystems.enabled}
+                pointTypes={data.pointTypes}
+                saving={busy}
+                onChange={(patch) =>
+                  patchSection('crew-roles', (prev) => ({ crewRoles: { ...prev.crewRoles, ...patch } }))
+                }
+                onSave={() => saveSection('crew-roles', 'Crew roles')}
+              />
             </Tabs.Panel>
 
             {/* TAB 2: EVENT CATALOG & GUIDED BUILDER */}

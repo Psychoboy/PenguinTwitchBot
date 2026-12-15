@@ -11,7 +11,7 @@
         panelColor: '#0a181d', panelOpacityPercent: 94, textColor: '#edf5ef', mutedColor: '#a8c1bd',
         accentColor: DEFAULT_ACCENT, highlightColor: '#f4bd68', warningColor: '#ef866f', useShipAccent: true,
         fontFamily: 'Barlow Condensed', cornerRadiusPx: 7, animationsEnabled: true, overlayDisplayMode: 'AutomaticNoOverlap',
-        showEffectChips: true, showVoteBars: true, showOddsPanel: true, showPath: true, showRouteMap: true, showToasts: true,
+        showEffectChips: true, showVoteBars: true, showOddsPanel: true, showPath: true, showRouteMap: true, showToasts: true, showRoleToasts: true,
         useBuiltInShipArt: true, shipImages: [], useBuiltInObjectArt: true, objectImages: {}
     };
     const previewMode = !!(window.location && /[?&]preview=/.test(window.location.search || ''));
@@ -22,6 +22,7 @@
     let hasSnapshot = false;
     let lastAppliedTimestamp = -Infinity;
     let toastQueue = [];
+    let roleToastQueue = [];
     let toastEndsAt = 0;
     let pulseUntil = 0;
     let routeSignature = '';
@@ -109,6 +110,10 @@
         } else if (allowRealtimeSounds && view === 'event' && item.kind === 'VoyageEnded' && snapshot?.shipSystems?.returnReason === 'HullDepleted') {
             playSound(snapshot.emergencyReturnSound, 'emergency-return:' + snapshot.expeditionId);
         }
+        if (item.kind === 'RoleChanged') {
+            if (appearance.showRoleToasts !== false) roleToastQueue.push(item);
+            return;
+        }
         if (item.kind !== 'CrewJoined') return;
         toastQueue.push(item);
         pulseUntil = Date.now() + PULSE_MS;
@@ -147,10 +152,17 @@
     function pumpToast() {
         const toast = document.getElementById('starship-toast');
         if (!toast) return;
-        if (appearance.showToasts === false) {
+        if (root.hidden || root.dataset.faded === 'true') {
             toastQueue = [];
-            toast.hidden = true;
+            roleToastQueue = [];
             toastEndsAt = 0;
+            toast.hidden = true;
+            return;
+        }
+        if (appearance.showToasts === false) toastQueue = [];
+        if (appearance.showRoleToasts === false) roleToastQueue = [];
+        if (toastQueue.length + roleToastQueue.length === 0 && !toastEndsAt) {
+            toast.hidden = true;
             return;
         }
         const nowMs = Date.now();
@@ -158,10 +170,12 @@
             toast.hidden = true;
             toastEndsAt = 0;
         }
-        if (toastEndsAt || toastQueue.length === 0) return;
+        if (toastEndsAt || toastQueue.length + roleToastQueue.length === 0) return;
 
         let text;
-        if (toastQueue.length > 2) {
+        if (roleToastQueue.length > 0) {
+            text = roleToastQueue.shift().text;
+        } else if (toastQueue.length > 2) {
             const aboard = /(\d+) aboard/.exec(toastQueue[toastQueue.length - 1].text || '');
             text = toastQueue[0].actor + ' and ' + (toastQueue.length - 1) + ' others joined the crew' +
                 (aboard ? ' - ' + aboard[1] + ' aboard' : '');
@@ -737,11 +751,11 @@
 
     function render() {
         if (!root) return;
-        pumpToast();
         renderShip();
         renderShipResources();
         if (view === 'status') renderStatus();
         else renderEvent();
+        pumpToast();
         scrollOverflowChoices();
     }
 

@@ -2779,6 +2779,86 @@ public class StarshipExpeditionServiceTests
         Assert.Equal(StarshipExpeditionStatus.Aborted, snapshot.Status);
     }
 
+    [Fact]
+    public async Task CrewRoles_AssignFromVotersAndCaptainBreaksTies()
+    {
+        var settings = StarshipExpeditionSettings.NormalizeAndValidate(new StarshipExpeditionSettings
+        {
+            GameEnabled = true,
+            ActiveCrewRewardsOnly = false,
+            ShipSystems = new() { Enabled = false },
+            CrewRoles = new() { Enabled = true }
+        });
+        var chatMessages = new List<string>();
+        var chat = new Mock<IServiceBackbone>();
+        chat.Setup(backbone => backbone.SendChatMessage(It.IsAny<string>()))
+            .Callback<string>(chatMessages.Add)
+            .Returns(Task.CompletedTask);
+        var service = CreateService(new InMemoryStateStore(), settingsStore: new InMemorySettingsStore(settings), serviceBackboneMock: chat);
+
+        await service.StartExpeditionAsync("moderator", seed: 21);
+        await service.JoinCrewAsync(CreateArgs("pilot-id", "Pilot"));
+        await service.JoinCrewAsync(CreateArgs("alpha-id", "Alpha"));
+        await service.JoinCrewAsync(CreateArgs("lurker-id", "Lurker"));
+        var opened = await service.AdvanceEventAsync();
+        Assert.Null(StarshipCrewRoles.GetHolder(opened, StarshipCrewRoleIds.Captain));
+
+        await service.VoteAsync(CreateArgs("pilot-id", "Pilot"), opened.CurrentEvent!.Choices[0].ChoiceId);
+        var afterFirst = await service.AdvanceEventAsync();
+        Assert.Equal("pilot-id", StarshipCrewRoles.GetHolder(afterFirst, StarshipCrewRoleIds.Captain)!.UserId);
+        Assert.Contains(chatMessages, message => message.Contains("Pilot is now the ship's Captain!", StringComparison.Ordinal));
+
+        var nextEvent = afterFirst.CurrentEvent ?? (await service.AdvanceEventAsync()).CurrentEvent!;
+        var captainChoice = nextEvent.Choices[^1].ChoiceId;
+        await service.VoteAsync(CreateArgs("pilot-id", "Pilot"), captainChoice);
+        await service.VoteAsync(CreateArgs("alpha-id", "Alpha"), nextEvent.Choices[0].ChoiceId);
+        var afterTie = await service.AdvanceEventAsync();
+
+        var tiedEvent = afterTie.CurrentEvent?.EventId == nextEvent.EventId
+            ? afterTie.CurrentEvent!
+            : afterTie.CompletedEvents.Single(item => item.EventId == nextEvent.EventId);
+        Assert.Equal(captainChoice, tiedEvent.Path[0].ChoiceId);
+        Assert.True(tiedEvent.RoleCaptainBrokeTie);
+        Assert.DoesNotContain(afterTie.CrewRoles!.Assignments, item => item.UserId == "lurker-id");
+    }
+
+    [Fact]
+    public async Task CrewRoles_RouteVoteJoinerGetsRoleAndTtsTriggerFires()
+    {
+        var settings = StarshipExpeditionSettings.NormalizeAndValidate(new StarshipExpeditionSettings
+        {
+            GameEnabled = true,
+            ActiveCrewRewardsOnly = true,
+            CrewRoles = new() { Enabled = true }
+        });
+        var viewers = new Mock<IViewerFeature>();
+        viewers.Setup(feature => feature.GetActiveViewers()).Returns(["pilot", "latecomer"]);
+        viewers.Setup(feature => feature.GetCurrentViewers()).Returns(["pilot", "latecomer"]);
+        var fired = new List<(string Type, Dictionary<string, string> Variables)>();
+        var triggers = new Mock<IDefaultCommandTriggerService>();
+        triggers.Setup(trigger => trigger.TriggerDefaultCommandEventAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CommandEventArgs>(), It.IsAny<Dictionary<string, string>>()))
+            .Callback<string, string, CommandEventArgs, Dictionary<string, string>>((_, type, _, variables) => fired.Add((type, variables)))
+            .Returns(Task.CompletedTask);
+        var service = CreateService(new InMemoryStateStore(), settingsStore: new InMemorySettingsStore(settings),
+            defaultCommandTriggerService: triggers.Object, viewerFeatureMock: viewers);
+
+        await service.StartExpeditionAsync("moderator", seed: 21);
+        await service.JoinCrewAsync(CreateArgs("pilot-id", "Pilot"));
+        var opened = await service.AdvanceEventAsync();
+        Assert.Equal("RouteChoice", opened.CurrentEvent!.EventType);
+        await service.VoteAsync(CreateArgs("late-id", "Latecomer"), opened.CurrentEvent.Choices[0].ChoiceId);
+        var resolved = await service.AdvanceEventAsync();
+
+        Assert.Equal("late-id", StarshipCrewRoles.GetHolder(resolved, StarshipCrewRoleIds.Captain)!.UserId);
+        Assert.DoesNotContain("late-id", resolved.CompletedEvents[^1].EligibleRewardUserIds);
+        var change = Assert.Single(fired, item => item.Type == DefaultCommandEventTypes.StarshipCrewRolesChanged);
+        Assert.Equal("Latecomer is now the Captain.", change.Variables["TtsMessage"]);
+
+        await service.ClearCrewRoleAsync(StarshipCrewRoleIds.Captain, keepVacant: false);
+        Assert.Equal("The Captain station is empty.", fired[^1].Variables["TtsMessage"]);
+    }
+
     private static StarshipExpeditionService CreateService(
         InMemoryStateStore stateStore,
         TimeProvider? timeProvider = null,

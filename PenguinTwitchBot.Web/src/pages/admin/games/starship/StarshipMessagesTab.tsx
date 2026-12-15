@@ -75,6 +75,17 @@ const MOD_FIELDS: MessageFieldSpec[] = [
   { key: 'advanceNotAuthorized', label: 'Advance Not Authorized', description: 'Placeholders: {user}', spanSm: 6 },
 ];
 
+const ROLE_FIELDS: MessageFieldSpec[] = [
+  { key: 'roleAssigned', label: 'Role Assigned', description: 'Placeholders: {user}, {role}', spanSm: 6 },
+  { key: 'roleHandoff', label: 'Role Handed Off', description: 'Placeholders: {user}, {role}, {previous}', spanSm: 6 },
+  { key: 'roleMovedUp', label: 'Role Moved Up', description: 'Placeholders: {user}, {role}', spanSm: 6 },
+  { key: 'roleVacant', label: 'Role Left Empty', description: 'Placeholders: {role}, {previous}', spanSm: 6 },
+  { key: 'roleManualAssigned', label: 'Assigned by Moderator', description: 'Placeholders: {user}, {role}, {previous}', spanSm: 6 },
+  { key: 'roleManualCleared', label: 'Cleared by Moderator', description: 'Placeholders: {role}, {previous}', spanSm: 6 },
+  { key: 'rolesList', label: '!starship roles Reply', description: 'Placeholders: {user}, {roles}', spanSm: 6 },
+  { key: 'roleNotAuthorized', label: '!starship role Not Authorized', description: 'Placeholders: {user}', spanSm: 6 },
+];
+
 const BROADCAST_FIELDS: MessageFieldSpec[] = [
   { key: 'help', label: 'Commands Help', description: 'Placeholders: {user}' },
   {
@@ -187,6 +198,10 @@ export function StarshipMessagesTab({
                 <Accordion.Item value="mod">
                   <Accordion.Control>Moderator Controls</Accordion.Control>
                   <Accordion.Panel>{renderFields(MOD_FIELDS)}</Accordion.Panel>
+                </Accordion.Item>
+                <Accordion.Item value="roles">
+                  <Accordion.Control>Crew Roles</Accordion.Control>
+                  <Accordion.Panel>{renderFields(ROLE_FIELDS)}</Accordion.Panel>
                 </Accordion.Item>
                 <Accordion.Item value="broadcast">
                   <Accordion.Control>Announcements & General Help</Accordion.Control>

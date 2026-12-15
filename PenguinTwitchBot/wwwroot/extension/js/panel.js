@@ -1113,6 +1113,16 @@
                 '</div>';
         }
 
+        if (snapshot.crewRoles && snapshot.crewRoles.length > 0) {
+            html += '<div style="font-size: 11px; color: var(--text-secondary); margin: 6px 0 8px;">' +
+                '<div style="font-weight: 700; margin-bottom: 2px;">Crew Roles</div>' +
+                snapshot.crewRoles.map(function (role) {
+                    return '<div>' + escapeHtml(role.name) + ': <strong style="color:var(--text-primary);">' +
+                        escapeHtml(role.holderDisplayName || 'Vacant') + '</strong></div>';
+                }).join('') +
+                '</div>';
+        }
+
         if (statusLower === 'boarding') {
             if (viewer && viewer.hasJoined) {
                 html += '<div style="background:var(--success-bg);border:1px solid var(--success);border-radius:var(--radius-sm);padding:8px;text-align:center;color:var(--success);font-size:11.5px;font-weight:700;margin-top:8px;">' +

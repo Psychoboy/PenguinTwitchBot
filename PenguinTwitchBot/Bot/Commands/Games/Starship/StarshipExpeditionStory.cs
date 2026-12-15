@@ -143,11 +143,11 @@ public static class StarshipExpeditionStory
         expeditionEvent.Votes
             .Where(vote => string.Equals(vote.ChoiceId, choiceId, StringComparison.OrdinalIgnoreCase))
             .Select(vote => snapshot.Crew.FirstOrDefault(member =>
-                string.Equals(member.UserId, vote.UserId, StringComparison.OrdinalIgnoreCase))?.DisplayName)
-            .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Select(name => name!)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Order(StringComparer.OrdinalIgnoreCase)
+                string.Equals(member.UserId, vote.UserId, StringComparison.OrdinalIgnoreCase)))
+            .Where(member => member != null && !string.IsNullOrWhiteSpace(member.DisplayName))
+            .DistinctBy(member => member!.UserId, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(member => member!.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .Select(member => StarshipCrewRoles.FormatName(snapshot, member!.UserId, member.DisplayName))
             .ToList();
 
     public static string BuildOutcomeStory(StarshipExpeditionSnapshot snapshot, StarshipExpeditionEventSnapshot resolvedEvent)

@@ -229,6 +229,8 @@ public static class StarshipExpeditionNarrative
         };
         if (IsPositiveOutcome(expeditionEvent.OutcomeResult) && !string.IsNullOrWhiteSpace(expeditionEvent.OutcomeRarity))
             lines.Add($"The find was {expeditionEvent.OutcomeRarity}.");
+        if (StarshipCrewRoles.BuildTtsEffectMessage(expeditionEvent) is { Length: > 0 } roleEffects)
+            lines.Add(roleEffects);
         var earned = AverageByPointType(expeditionEvent.RewardOutcomes, outcome => outcome.EarnedAmount);
         var lost = AverageByPointType(expeditionEvent.RewardOutcomes, outcome => outcome.LostAmount);
         if (earned.Count > 0) lines.Add($"Average reward per eligible crew member: {FormatSpokenAmounts(earned)}.");

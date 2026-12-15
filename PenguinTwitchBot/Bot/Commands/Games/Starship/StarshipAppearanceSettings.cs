@@ -43,6 +43,7 @@ public sealed partial class StarshipAppearanceSettings
     public bool ShowPath { get; set; } = true;
     public bool ShowRouteMap { get; set; } = true;
     public bool ShowToasts { get; set; } = true;
+    public bool ShowRoleToasts { get; set; } = true;
     public string OverlayDisplayMode { get; set; } = AutomaticNoOverlap;
     public bool UseBuiltInShipArt { get; set; } = true;
     public List<string> ShipImages { get; set; } = [];
