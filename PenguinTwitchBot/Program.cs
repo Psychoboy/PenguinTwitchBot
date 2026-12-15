@@ -529,10 +529,6 @@ internal partial class Program
             KeepAliveInterval = TimeSpan.FromMinutes(2)
         };
         app.UseWebSockets(wsOptions);
-        app.MapControllerRoute(
-            name: "default",
-            pattern: "{controller=Home}/{action=Index}/{id?}");
-
         app.MapControllers();
         if (app.Environment.IsDevelopment())
         {
