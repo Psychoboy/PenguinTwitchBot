@@ -39282,7 +39282,8 @@
           "roleSuccessModifierPercent",
           "roleHullDamageReductionPercent",
           "roleTopTierWeightBonusPercent",
-          "roleCaptainBrokeTie",
+          "roleHullDamagePrevented",
+          "roleTieBreakUserId",
           "roleEffects",
           "roleChanges",
           "eligibleRewardUserIds",
@@ -39546,8 +39547,11 @@
             "type": "integer",
             "format": "int32"
           },
-          "roleCaptainBrokeTie": {
+          "roleHullDamagePrevented": {
             "type": "boolean"
+          },
+          "roleTieBreakUserId": {
+            "type": "string"
           },
           "roleEffects": {
             "type": "array",

@@ -43,6 +43,7 @@ export function StarshipLiveCrewRolesPanel({ snapshot, busy, onAssign, onClear }
               (item) => item.roleId === roleId && (item.endedAtSequence === null || item.endedAtSequence === undefined),
             );
             const heldEmpty = (roles.heldVacantRoles ?? []).includes(roleId);
+            const keepVacant = keepEmpty[roleId] ?? false;
             return (
               <Table.Tr key={roleId}>
                 <Table.Td fw={600}>{crewRoleName(rules, roleId)}</Table.Td>
@@ -84,7 +85,7 @@ export function StarshipLiveCrewRolesPanel({ snapshot, busy, onAssign, onClear }
                     <Checkbox
                       size="xs"
                       label="Keep empty"
-                      checked={keepEmpty[roleId] ?? false}
+                      checked={keepVacant}
                       onChange={(e) => {
                         const checked = e.currentTarget.checked;
                         setKeepEmpty((prev) => ({ ...prev, [roleId]: checked }));
@@ -94,10 +95,10 @@ export function StarshipLiveCrewRolesPanel({ snapshot, busy, onAssign, onClear }
                       size="compact-xs"
                       variant="outline"
                       color="ptbError"
-                      disabled={busy || (!holder && (heldEmpty || !keepEmpty[roleId]))}
-                      onClick={() => onClear(roleId, keepEmpty[roleId] ?? false)}
+                      disabled={busy || (!holder && heldEmpty === keepVacant)}
+                      onClick={() => onClear(roleId, keepVacant)}
                     >
-                      Clear
+                      {!holder && heldEmpty && !keepVacant ? 'Allow refill' : 'Clear'}
                     </Button>
                   </Group>
                 </Table.Td>

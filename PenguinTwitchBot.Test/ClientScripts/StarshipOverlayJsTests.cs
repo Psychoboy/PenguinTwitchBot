@@ -323,6 +323,32 @@ namespace PenguinTwitchBot.Test.ClientScripts
         }
 
 
+        [Theory]
+        [InlineData("CrewJoined", "showToasts", "showRoleToasts")]
+        [InlineData("RoleChanged", "showRoleToasts", "showToasts")]
+        public void StarshipOverlay_DisablingAToastTypeHidesOnlyItsActiveToast(string kind, string ownSetting, string otherSetting)
+        {
+            var engine = CreateStarshipOverlayEngine("status");
+            var now = DateTimeOffset.UtcNow;
+            DispatchStarshipOverlayState(engine, new
+            {
+                status = "Cruising",
+                updatedAtUtc = now.ToString("O"),
+                serverNowUtc = now.ToString("O"),
+                activity = new[] { new { id = 1, kind, atUtc = now.ToString("O"), actor = "Viewer", text = "Viewer news" } },
+                currentEvent = (object?)null,
+                latestResult = (object?)null
+            });
+            bool ToastHidden() => engine.Evaluate("document.getElementById('starship-toast').hidden").AsBoolean();
+            Assert.False(ToastHidden());
+
+            engine.Execute($"window.StarshipOverlay.applyAppearance({{ {otherSetting}: false }});");
+            Assert.False(ToastHidden());
+            engine.Execute($"window.StarshipOverlay.applyAppearance({{ {ownSetting}: false }});");
+            Assert.True(ToastHidden());
+        }
+
+
         [Fact]
         public void StarshipOverlay_CoalescesBurstsOfJoinsIntoOneToast()
         {

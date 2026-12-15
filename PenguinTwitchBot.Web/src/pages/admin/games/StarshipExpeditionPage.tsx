@@ -230,6 +230,16 @@ export function StarshipExpeditionPage() {
     });
   };
 
+  const applyLiveSnapshot = (snapshot: StarshipExpeditionSnapshotDto | null) => {
+    liveSeqRef.current += 1;
+    queryClient.setQueryData<StarshipAdminStateDto>(['admin-starship-state'], (prev) => {
+      if (!prev) return prev;
+      const current = prev.liveSnapshot;
+      const isStale = snapshot && current && Date.parse(snapshot.updatedAtUtc) < Date.parse(current.updatedAtUtc);
+      return isStale ? prev : { ...prev, liveSnapshot: snapshot };
+    });
+  };
+
   const saveSectionMutation = useMutation({
     mutationFn: (vars: {
       section: StarshipSectionKey;
@@ -302,10 +312,7 @@ export function StarshipExpeditionPage() {
   const liveControlMutation = useMutation({
     mutationFn: (action: 'start' | 'advance' | 'stop') => triggerStarshipLiveControl(action),
     onSuccess: (snapshot, action) => {
-      liveSeqRef.current += 1;
-      queryClient.setQueryData<StarshipAdminStateDto>(['admin-starship-state'], (prev) =>
-        prev ? { ...prev, liveSnapshot: snapshot } : prev,
-      );
+      applyLiveSnapshot(snapshot);
       if (action === 'stop') setStopConfirmOpen(false);
       notifications.show({
         color: action === 'stop' ? 'ptbWarning' : 'ptbSuccess',
@@ -337,10 +344,7 @@ export function StarshipExpeditionPage() {
         ? assignStarshipCrewRole(vars.roleId, vars.userId)
         : clearStarshipCrewRole(vars.roleId, vars.keepVacant),
     onSuccess: (snapshot, vars) => {
-      liveSeqRef.current += 1;
-      queryClient.setQueryData<StarshipAdminStateDto>(['admin-starship-state'], (prev) =>
-        prev ? { ...prev, liveSnapshot: snapshot } : prev,
-      );
+      applyLiveSnapshot(snapshot);
       notifications.show({
         color: 'ptbSuccess',
         message: vars.kind === 'assign' ? 'Crew role assigned.' : 'Crew role cleared.',

@@ -188,7 +188,8 @@ public sealed class StarshipExpeditionEventSnapshot
     public int RoleSuccessModifierPercent { get; set; }
     public int RoleHullDamageReductionPercent { get; set; }
     public int RoleTopTierWeightBonusPercent { get; set; }
-    public bool RoleCaptainBrokeTie { get; set; }
+    public bool RoleHullDamagePrevented { get; set; }
+    public string RoleTieBreakUserId { get; set; } = string.Empty;
     public List<StarshipCrewRoleEffectSnapshot> RoleEffects { get; init; } = [];
     public List<StarshipCrewRoleChangeSnapshot> RoleChanges { get; init; } = [];
     public List<string> EligibleRewardUserIds { get; init; } = [];

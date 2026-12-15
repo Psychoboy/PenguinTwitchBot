@@ -113,7 +113,7 @@ Crew roles are off by default. Turn them on in the **Crew Roles** tab; changes a
 | `!starship status` | Show voyage status and current Hull/Supplies when ship systems are enabled |
 | `!starship roles` | List the current crew role holders |
 | `!starship role <role> <user>` | Moderators: give a crew member a role (pinned until cleared). The role can be its name or tag |
-| `!starship role <role> clear` | Moderators: clear a role so it refills at the next event |
+| `!starship role <role> clear` | Moderators: clear a role so it can be assigned automatically again. It refills after an event if enough crew vote and one of them has no role |
 
 ## Overlays
 

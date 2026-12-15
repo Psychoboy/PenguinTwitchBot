@@ -45,4 +45,10 @@ describe('StarshipLiveCrewRolesPanel', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Clear' })[0]);
     expect(onClear).toHaveBeenCalledWith('captain', true);
   });
+
+  it('releases a role that was kept empty', () => {
+    const onClear = renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Allow refill' }));
+    expect(onClear).toHaveBeenCalledWith('scienceOfficer', false);
+  });
 });

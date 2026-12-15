@@ -30,7 +30,8 @@ Starship Expedition uses the bot's normal trigger and action system. Attach acti
 | `%VoyageWinnings%`, `%VoyageLosses%`, `%VoyageWinningsPerCrewMember%`, `%VoyageLossesPerCrewMember%` | All | Whole-voyage earned/lost totals and per-person averages, each currency labeled separately |
 | `%VoyagePointTypes%`, `%VoyageRewardAmountsJson%` | All | Whole-voyage currencies and structured per-currency amounts |
 | `%BankedAmounts%`, `%PendingBankedAmounts%`, `%UnbankedAmounts%` | All | Already-paid, queued/unpaid and currently unbanked crew totals, separately labeled by currency |
-| `%CrewRoles%`, `%Captain%`, `%Navigator%`, `%Engineer%`, `%Quartermaster%`, `%ScienceOfficer%` | All | Current crew role holders by display name; empty when a role is vacant or crew roles are off |
+| `%CrewRoles%` | All | Every available crew role with its holder, for example `Captain: Psy, Navigator: vacant`; empty when crew roles are off |
+| `%Captain%`, `%Navigator%`, `%Engineer%`, `%Quartermaster%`, `%ScienceOfficer%` | All | Current holder of that role by display name; empty when the role is vacant or crew roles are off |
 | `%RoleEffects%` | Resolved, Succeeded, Failed | Crew role effects that changed the event, such as a Captain tie-break |
 | `%ShipSystemsEnabled%`, `%Hull%`, `%Supplies%` | All | Integrated-resource flag and current shared resources; resource numbers are empty for legacy/disabled voyages |
 | `%PendingSuccessBonusPercent%`, `%ActiveSuccessBonusPercent%`, `%ReturnReason%` | All | Next/current bonus in percentage points; `HullDepleted` for emergency return, otherwise empty |

@@ -178,12 +178,12 @@ public class StarshipCrewRolesTests
         expeditionEvent.Votes.Add(new StarshipEventVoteSnapshot { UserId = "u1", ChoiceId = "b" });
 
         Assert.Equal("b", StarshipCrewRoles.ChooseCaptainTieBreak(snapshot, expeditionEvent, ["a", "b"]));
-        Assert.True(expeditionEvent.RoleCaptainBrokeTie);
+        Assert.Equal("u1", expeditionEvent.RoleTieBreakUserId);
 
         var other = new StarshipExpeditionEventSnapshot { Sequence = 3 };
         other.Votes.Add(new StarshipEventVoteSnapshot { UserId = "u1", ChoiceId = "c" });
         Assert.Null(StarshipCrewRoles.ChooseCaptainTieBreak(snapshot, other, ["a", "b"]));
-        Assert.False(other.RoleCaptainBrokeTie);
+        Assert.Empty(other.RoleTieBreakUserId);
     }
 
     [Fact]
@@ -207,6 +207,73 @@ public class StarshipCrewRolesTests
         StarshipCrewRoles.ApplyStepModifiers(snapshot, expeditionEvent);
         Assert.Equal(3, expeditionEvent.RoleSuccessModifierPercent);
         Assert.Equal(20, expeditionEvent.RoleHullDamageReductionPercent);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CaptainTieBreak_CreditsTheCaptainWhoBrokeItAfterARoleChange(bool reassign)
+    {
+        var snapshot = CreateSnapshot(crewCount: 3);
+        Resolve(snapshot, 1, ["u1"]);
+        var expeditionEvent = new StarshipExpeditionEventSnapshot { Sequence = 2 };
+        expeditionEvent.Votes.Add(new StarshipEventVoteSnapshot { UserId = "u1", ChoiceId = "b" });
+        expeditionEvent.Votes.Add(new StarshipEventVoteSnapshot { UserId = "u2", ChoiceId = "a" });
+        StarshipCrewRoles.RecordStepVoters(expeditionEvent);
+        StarshipCrewRoles.ChooseCaptainTieBreak(snapshot, expeditionEvent, ["a", "b"]);
+
+        if (reassign) StarshipCrewRoles.AssignManually(snapshot, StarshipCrewRoleIds.Captain, "u2");
+        else StarshipCrewRoles.ClearManually(snapshot, StarshipCrewRoleIds.Captain, keepVacant: true);
+        StarshipCrewRoles.CompleteEvent(snapshot, expeditionEvent, new HashSet<string> { "u1", "u2" });
+
+        var effect = Assert.Single(expeditionEvent.RoleEffects, item => item.RoleId == StarshipCrewRoleIds.Captain);
+        Assert.Equal("u1", effect.UserId);
+        Assert.True(effect.Mattered);
+    }
+
+    [Theory]
+    [InlineData(StarshipExpeditionNarrative.OutcomeFailure, 1, 0, true)]
+    [InlineData(StarshipExpeditionNarrative.OutcomePartialSuccess, 20, 0, true)]
+    [InlineData(StarshipExpeditionNarrative.OutcomeFailure, 20, 100, false)]
+    public void Engineer_IsCreditedOnlyWhenTheRoleReducedDamage(string outcome, int damage, int upgradeReduction, bool expected)
+    {
+        var snapshot = CreateSnapshot(crewCount: 5, votersPerRole: 1, shipSystems: true);
+        Resolve(snapshot, 1, ["u1", "u2", "u3", "u4", "u5"]);
+        if (upgradeReduction > 0)
+            snapshot.ShipSystems!.ActiveUpgrades.Add(new StarshipShipUpgrade { Id = "plating", Name = "Plating", HullDamageReductionPercent = upgradeReduction });
+        var expeditionEvent = new StarshipExpeditionEventSnapshot
+        {
+            Sequence = 2,
+            OutcomeResult = outcome,
+            ShipContext = new() { FailureEffect = new() { HullDelta = -damage } }
+        };
+        expeditionEvent.RoleVoterUserIds.Add(StarshipCrewRoles.GetHolder(snapshot, StarshipCrewRoleIds.Engineer)!.UserId);
+        StarshipCrewRoles.ApplyStepModifiers(snapshot, expeditionEvent);
+        StarshipShipSystems.ResolveOutcomeEffect(snapshot.ShipSystems!, expeditionEvent, null, 100);
+        StarshipCrewRoles.CompleteEvent(snapshot, expeditionEvent, new HashSet<string>());
+
+        Assert.Equal(expected, expeditionEvent.RoleEffects.Single(item => item.RoleId == StarshipCrewRoleIds.Engineer).Mattered);
+    }
+
+    [Fact]
+    public void ScienceOfficer_VotingAfterAScanDoesNotChangeTheRevealedTier()
+    {
+        var snapshot = CreateSnapshot(crewCount: 5, votersPerRole: 1, shipSystems: true);
+        Resolve(snapshot, 1, ["u1", "u2", "u3", "u4", "u5"]);
+        var officer = StarshipCrewRoles.GetHolder(snapshot, StarshipCrewRoleIds.ScienceOfficer)!.UserId;
+
+        var unscanned = new StarshipExpeditionEventSnapshot { Sequence = 2 };
+        unscanned.Votes.Add(new StarshipEventVoteSnapshot { UserId = officer, ChoiceId = "a" });
+        StarshipCrewRoles.ApplyStepModifiers(snapshot, unscanned);
+        Assert.Equal(15, unscanned.RoleTopTierWeightBonusPercent);
+
+        var scanned = new StarshipExpeditionEventSnapshot { Sequence = 2, RevealedRarity = "Rare" };
+        scanned.Votes.Add(new StarshipEventVoteSnapshot { UserId = officer, ChoiceId = "a" });
+        StarshipCrewRoles.RecordStepVoters(scanned);
+        StarshipCrewRoles.ApplyStepModifiers(snapshot, scanned);
+        Assert.Equal(0, scanned.RoleTopTierWeightBonusPercent);
+        StarshipCrewRoles.CompleteEvent(snapshot, scanned, new HashSet<string>());
+        Assert.False(scanned.RoleEffects.Single(item => item.RoleId == StarshipCrewRoleIds.ScienceOfficer).Mattered);
     }
 
     [Fact]

@@ -74,7 +74,9 @@ public static class StarshipCrewRoles
         var rules = roles.Rules;
         expeditionEvent.RoleSuccessModifierPercent = HolderVoted(snapshot, expeditionEvent, StarshipCrewRoleIds.Navigator) ? rules.NavigatorSuccessBonusPercent : 0;
         expeditionEvent.RoleHullDamageReductionPercent = HolderVoted(snapshot, expeditionEvent, StarshipCrewRoleIds.Engineer) ? rules.EngineerHullDamageReductionPercent : 0;
-        expeditionEvent.RoleTopTierWeightBonusPercent = HolderVoted(snapshot, expeditionEvent, StarshipCrewRoleIds.ScienceOfficer) ? rules.ScienceOfficerTopTierWeightBonusPercent : 0;
+        // A scan has already shown the crew this tier, so later votes must not re-weight the roll.
+        if (string.IsNullOrEmpty(expeditionEvent.RevealedRarity))
+            expeditionEvent.RoleTopTierWeightBonusPercent = HolderVoted(snapshot, expeditionEvent, StarshipCrewRoleIds.ScienceOfficer) ? rules.ScienceOfficerTopTierWeightBonusPercent : 0;
     }
 
     public static string? ChooseCaptainTieBreak(StarshipExpeditionSnapshot snapshot, StarshipExpeditionEventSnapshot expeditionEvent, IReadOnlyList<string> leaders)
@@ -82,7 +84,7 @@ public static class StarshipCrewRoles
         if (!IsAvailable(snapshot, StarshipCrewRoleIds.Captain) || GetHolder(snapshot, StarshipCrewRoleIds.Captain) is not { } captain) return null;
         var vote = expeditionEvent.Votes.FirstOrDefault(item => Ids.Equals(item.UserId, captain.UserId));
         var choiceId = vote == null ? null : leaders.FirstOrDefault(leader => Ids.Equals(leader, vote.ChoiceId));
-        if (choiceId != null) expeditionEvent.RoleCaptainBrokeTie = true;
+        if (choiceId != null) expeditionEvent.RoleTieBreakUserId = captain.UserId;
         return choiceId;
     }
 
@@ -313,29 +315,29 @@ public static class StarshipCrewRoles
         var rolled = resolvedEvent.OutcomeResult is StarshipExpeditionNarrative.OutcomeSuccess
             or StarshipExpeditionNarrative.OutcomeCriticalSuccess or StarshipExpeditionNarrative.OutcomePartialSuccess
             or StarshipExpeditionNarrative.OutcomeFailure or StarshipExpeditionNarrative.OutcomeCriticalFailure;
-        var tookHullDamage = resolvedEvent.ShipContext is { } context && context.HullAfter < context.HullBefore &&
-            resolvedEvent.OutcomeResult is StarshipExpeditionNarrative.OutcomeFailure or StarshipExpeditionNarrative.OutcomeCriticalFailure;
         var rarityRolled = !string.IsNullOrEmpty(resolvedEvent.OutcomeRarity) || !string.IsNullOrEmpty(resolvedEvent.RevealedRarity);
 
         foreach (var roleId in AvailableRoles(snapshot))
         {
-            if (GetHolder(snapshot, roleId) is not { } holder) continue;
-            var applied = voters.Contains(holder.UserId);
+            var brokeTie = roleId == StarshipCrewRoleIds.Captain && resolvedEvent.RoleTieBreakUserId.Length > 0;
+            var userId = brokeTie ? resolvedEvent.RoleTieBreakUserId : GetHolder(snapshot, roleId)?.UserId;
+            if (userId == null) continue;
+            var applied = voters.Contains(userId);
             var (summary, mattered) = roleId switch
             {
-                StarshipCrewRoleIds.Captain => resolvedEvent.RoleCaptainBrokeTie ? ("broke the tie", true) : (string.Empty, false),
+                StarshipCrewRoleIds.Captain => brokeTie ? ("broke the tie", true) : (string.Empty, false),
                 StarshipCrewRoleIds.Navigator => ($"+{rules.NavigatorSuccessBonusPercent}% success", rolled && rules.NavigatorSuccessBonusPercent > 0),
-                StarshipCrewRoleIds.Engineer => ($"{rules.EngineerHullDamageReductionPercent}% less hull damage", tookHullDamage && rules.EngineerHullDamageReductionPercent > 0),
+                StarshipCrewRoleIds.Engineer => ($"{rules.EngineerHullDamageReductionPercent}% less hull damage", resolvedEvent.RoleHullDamagePrevented),
                 StarshipCrewRoleIds.Quartermaster => ($"-{rules.QuartermasterTravelSuppliesDiscount} supplies next leg", snapshot.Status != StarshipExpeditionStatus.Returned && rules.QuartermasterTravelSuppliesDiscount > 0),
-                StarshipCrewRoleIds.ScienceOfficer => ($"+{rules.ScienceOfficerTopTierWeightBonusPercent}% top-tier odds", rarityRolled && rules.ScienceOfficerTopTierWeightBonusPercent > 0),
+                StarshipCrewRoleIds.ScienceOfficer => ($"+{rules.ScienceOfficerTopTierWeightBonusPercent}% top-tier odds", rarityRolled && resolvedEvent.RoleTopTierWeightBonusPercent > 0),
                 _ => (string.Empty, false)
             };
             yield return new StarshipCrewRoleEffectSnapshot
             {
                 RoleId = roleId,
                 RoleName = rules.GetName(roleId),
-                UserId = holder.UserId,
-                DisplayName = GetDisplayName(snapshot, holder.UserId),
+                UserId = userId,
+                DisplayName = GetDisplayName(snapshot, userId),
                 Applied = applied,
                 Mattered = applied && mattered,
                 Summary = summary
@@ -346,7 +348,8 @@ public static class StarshipCrewRoles
     private static bool HolderVoted(StarshipExpeditionSnapshot snapshot, StarshipExpeditionEventSnapshot expeditionEvent, string roleId) =>
         IsAvailable(snapshot, roleId) &&
         GetHolder(snapshot, roleId) is { } holder &&
-        expeditionEvent.RoleVoterUserIds.Contains(holder.UserId, Ids);
+        (expeditionEvent.RoleVoterUserIds.Contains(holder.UserId, Ids) ||
+         expeditionEvent.Votes.Any(vote => Ids.Equals(vote.UserId, holder.UserId)));
 
     private static string? PickCandidate(StarshipExpeditionSnapshot snapshot, IReadOnlySet<string> qualified, int sequence, string purpose, bool ranked)
     {

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { fetchStarshipAdminState } from '../../../api/starshipApi';
+import { clearStarshipCrewRole, fetchStarshipAdminState, triggerStarshipLiveControl } from '../../../api/starshipApi';
 import { StarshipExpeditionPage } from './StarshipExpeditionPage';
 
 const DEFAULT_SOUND = { enabled: false, audioFile: '', volume: 50, volumeDb: null };
@@ -23,6 +23,8 @@ vi.mock('../../../api/starshipApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../api/starshipApi')>();
   return {
     ...actual,
+    clearStarshipCrewRole: vi.fn(),
+    triggerStarshipLiveControl: vi.fn(),
     fetchStarshipAdminState: vi.fn(async () => ({
       dropGamesEnabled: true,
       overlayKey: 'test-key',
@@ -310,5 +312,53 @@ describe('CP-3.5E StarshipExpeditionPage', () => {
     expect(screen.getByText('Voyage: Rich haul')).toBeInTheDocument();
     expect(screen.getByText('Return reason: Hull critical')).toBeInTheDocument();
     expect(screen.getByText(/Success 70% \/ failure 30%/)).toBeInTheDocument();
+  });
+
+  it('keeps the stopped voyage when an older crew role response arrives late', async () => {
+    const live = {
+      status: 0,
+      updatedAtUtc: '2026-12-14T10:00:00Z',
+      currentLeg: 1,
+      legCount: 5,
+      crew: [{ userId: 'u1', userName: 'psy', displayName: 'Psy' }],
+      ship: { name: 'Penguin One' },
+      crewRoles: {
+        rules: { roleNames: {}, roleShortTags: {}, disabledRoles: [] },
+        assignments: [{ roleId: 'captain', userId: 'u1', consecutiveMissedEvents: 0, endedAtSequence: null }],
+        heldVacantRoles: [],
+      },
+    };
+    type Snapshot = Awaited<ReturnType<typeof clearStarshipCrewRole>>;
+    const mocked = vi.mocked(fetchStarshipAdminState);
+    const base = await mocked.getMockImplementation()!();
+    mocked.mockResolvedValueOnce({ ...base, liveSnapshot: live as unknown as Snapshot });
+    let finishClear: (snapshot: Snapshot) => void = () => {};
+    vi.mocked(clearStarshipCrewRole).mockReturnValueOnce(new Promise((resolve) => (finishClear = resolve)));
+    vi.mocked(triggerStarshipLiveControl).mockResolvedValueOnce({
+      ...live,
+      status: 3,
+      updatedAtUtc: '2026-12-14T10:00:02Z',
+    } as unknown as Snapshot);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MantineProvider>
+          <MemoryRouter>
+            <StarshipExpeditionPage />
+          </MemoryRouter>
+        </MantineProvider>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Clear' }))[0]);
+    await waitFor(() => expect(clearStarshipCrewRole).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop Expedition' }));
+    expect(await screen.findByText('Penguin One: Aborted')).toBeInTheDocument();
+
+    finishClear({ ...live, updatedAtUtc: '2026-12-14T10:00:01Z' } as unknown as Snapshot);
+    await waitFor(() => expect(qc.isMutating()).toBe(0));
+    expect(screen.getByText('Penguin One: Aborted')).toBeInTheDocument();
   });
 });

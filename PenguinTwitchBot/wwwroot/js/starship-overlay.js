@@ -24,6 +24,7 @@
     let toastQueue = [];
     let roleToastQueue = [];
     let toastEndsAt = 0;
+    let toastIsRole = false;
     let pulseUntil = 0;
     let routeSignature = '';
     let revealCounter = 0;
@@ -161,6 +162,7 @@
         }
         if (appearance.showToasts === false) toastQueue = [];
         if (appearance.showRoleToasts === false) roleToastQueue = [];
+        if ((toastIsRole ? appearance.showRoleToasts : appearance.showToasts) === false) toastEndsAt = 0;
         if (toastQueue.length + roleToastQueue.length === 0 && !toastEndsAt) {
             toast.hidden = true;
             return;
@@ -173,7 +175,8 @@
         if (toastEndsAt || toastQueue.length + roleToastQueue.length === 0) return;
 
         let text;
-        if (roleToastQueue.length > 0) {
+        toastIsRole = roleToastQueue.length > 0;
+        if (toastIsRole) {
             text = roleToastQueue.shift().text;
         } else if (toastQueue.length > 2) {
             const aboard = /(\d+) aboard/.exec(toastQueue[toastQueue.length - 1].text || '');

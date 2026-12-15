@@ -677,6 +677,7 @@ public sealed class StarshipExpeditionService(
             var snapshot = GetActiveSnapshot();
             var previousSnapshot = Clone(snapshot);
             applied = change(snapshot);
+            if (snapshot.CurrentEvent != null) StarshipCrewRoles.ApplyStepModifiers(snapshot, snapshot.CurrentEvent);
             AppendActivityLocked(snapshot, StarshipActivityKinds.RoleChanged, StarshipCrewRoles.DescribeChange(applied), applied.DisplayName,
                 _timeProvider.GetUtcNow());
             await PersistMutationWithRollbackAsync(previousSnapshot, cancellationToken);
@@ -856,6 +857,7 @@ public sealed class StarshipExpeditionService(
                 snapshot.CurrentEvent.PendingRiskConfirmations.Remove(existingConfirmation);
 
             snapshot.CurrentEvent.Votes.Add(new StarshipEventVoteSnapshot { UserId = userId, ChoiceId = choice.ChoiceId });
+            StarshipCrewRoles.ApplyStepModifiers(snapshot, snapshot.CurrentEvent);
 
             await PersistMutationWithRollbackAsync(previousSnapshot, cancellationToken);
             result = Clone(snapshot);

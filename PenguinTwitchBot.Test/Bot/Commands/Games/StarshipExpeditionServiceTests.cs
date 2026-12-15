@@ -2818,8 +2818,30 @@ public class StarshipExpeditionServiceTests
             ? afterTie.CurrentEvent!
             : afterTie.CompletedEvents.Single(item => item.EventId == nextEvent.EventId);
         Assert.Equal(captainChoice, tiedEvent.Path[0].ChoiceId);
-        Assert.True(tiedEvent.RoleCaptainBrokeTie);
+        Assert.Equal("pilot-id", tiedEvent.RoleTieBreakUserId);
         Assert.DoesNotContain(afterTie.CrewRoles!.Assignments, item => item.UserId == "lurker-id");
+    }
+
+    [Fact]
+    public async Task CrewRoles_VotesAndManualChangesRefreshTheOpenEventModifiers()
+    {
+        var settings = StarshipExpeditionSettings.NormalizeAndValidate(new StarshipExpeditionSettings
+        {
+            GameEnabled = true,
+            ActiveCrewRewardsOnly = false,
+            CrewRoles = new() { Enabled = true }
+        });
+        var service = CreateService(new InMemoryStateStore(), settingsStore: new InMemorySettingsStore(settings));
+        await service.StartExpeditionAsync("moderator", seed: 21);
+        await service.JoinCrewAsync(CreateArgs("pilot-id", "Pilot"));
+        var opened = await service.AdvanceEventAsync();
+        await service.AssignCrewRoleAsync(StarshipCrewRoleIds.Navigator, "pilot-id");
+
+        var voted = await service.VoteAsync(CreateArgs("pilot-id", "Pilot"), opened.CurrentEvent!.Choices[0].ChoiceId);
+        Assert.Equal(3, voted.CurrentEvent!.RoleSuccessModifierPercent);
+
+        var cleared = await service.ClearCrewRoleAsync(StarshipCrewRoleIds.Navigator, keepVacant: false);
+        Assert.Equal(0, cleared.CurrentEvent!.RoleSuccessModifierPercent);
     }
 
     [Fact]
