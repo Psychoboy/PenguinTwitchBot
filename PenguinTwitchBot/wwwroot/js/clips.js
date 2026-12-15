@@ -119,21 +119,153 @@ async function handleQueue() {
     }
 }
 
+const CLIP_STYLES = ['classic', 'neon', 'glass', 'arcade', 'cinema', 'polaroid'];
+const DEFAULT_THEME = {
+    style: 'classic',
+    accentColor: '#9146ff',
+    textColor: '',
+    frameColor: '',
+    cornerRadius: null,
+    font: '',
+    captionScale: 100,
+    avatarSize: 150,
+    gameArtSize: 100,
+    avatarCorner: 'top-left',
+    gameArtCorner: 'bottom-right',
+    animation: 'fade',
+    showAvatar: true,
+    showGameArt: true,
+    showCaption: true,
+    showProgressBar: false,
+    introMedia: '',
+    introImageSeconds: 3,
+    outroMedia: '',
+    outroImageSeconds: 3,
+    mediaVolume: 80,
+    mediaFullScreen: false
+};
+const CAPTION_FONTS = {
+    sans: 'system-ui, sans-serif',
+    serif: 'Georgia, "Times New Roman", serif',
+    mono: '"Courier New", monospace',
+    hand: '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive',
+    impact: 'Impact, "Arial Black", sans-serif'
+};
+const MAX_STINGER_VIDEO_MS = 30000;
+
+function readDisplay(display) {
+    return { caption: '', volume: 80, ...display, theme: { ...DEFAULT_THEME, ...display?.theme } };
+}
+
+function captionPadding(theme, side, bottomOnly) {
+    const sizes = [];
+    const counts = corner => corner.endsWith(side) && (!bottomOnly || corner.startsWith('bottom'));
+    if (theme.showAvatar && counts(theme.avatarCorner)) sizes.push(theme.avatarSize / 2);
+    if (theme.showGameArt && counts(theme.gameArtCorner)) sizes.push(theme.gameArtSize / 2);
+    return Math.max(0, ...sizes) + 'px';
+}
+
+function applyTheme(theme) {
+    const container = document.querySelector('.container');
+    container.dataset.theme = CLIP_STYLES.includes(theme.style) ? theme.style : 'classic';
+    document.getElementById('avatar').dataset.corner = theme.avatarCorner;
+    document.getElementById('box-art').dataset.corner = theme.gameArtCorner;
+
+    const variables = {
+        '--accent': theme.accentColor,
+        '--text': theme.textColor,
+        '--frame': theme.frameColor,
+        '--radius': theme.cornerRadius === null ? '' : theme.cornerRadius + 'px',
+        '--font': CAPTION_FONTS[theme.font] || '',
+        '--caption-scale': theme.captionScale / 100,
+        '--avatar-width': theme.avatarSize + 'px',
+        '--game-width': theme.gameArtSize + 'px',
+        '--pad-left': captionPadding(theme, 'left', false),
+        '--pad-right': captionPadding(theme, 'right', false),
+        '--pad-bottom-left': captionPadding(theme, 'left', true),
+        '--pad-bottom-right': captionPadding(theme, 'right', true)
+    };
+    for (const [name, value] of Object.entries(variables)) {
+        container.style.setProperty(name, value);
+    }
+
+    const main = container.querySelector('.main');
+    delete main.dataset.animation;
+    void main.offsetWidth; // Forces a reflow so the same entrance can replay.
+    main.dataset.animation = theme.animation;
+}
+
+let playbackId = 0;
+let cancelStinger = () => { };
+
+function createStinger(url, imageSeconds) {
+    if (!url) return null;
+    const isVideo = /\.(webm|mp4|ogg|ogv)$/i.test(new URL(url, window.location.href).pathname);
+    const element = document.createElement(isVideo ? 'video' : 'img');
+    if (isVideo) element.preload = 'auto';
+    element.src = url;
+    return { element, isVideo, imageSeconds };
+}
+
+function playStinger(stinger, theme) {
+    if (!stinger) return Promise.resolve();
+    const { element, isVideo, imageSeconds } = stinger;
+    const host = document.getElementById('stinger');
+
+    return new Promise(resolve => {
+        let timer;
+        const finish = () => {
+            clearTimeout(timer);
+            cancelStinger = () => { };
+            if (isVideo) element.pause();
+            element.remove();
+            resolve();
+        };
+        cancelStinger = finish;
+        if (element.error || (!isVideo && element.complete && element.naturalWidth === 0)) {
+            finish();
+            return;
+        }
+
+        element.addEventListener('error', finish);
+        host.classList.toggle('full-screen', theme.mediaFullScreen);
+        host.replaceChildren(element);
+        timer = setTimeout(finish, isVideo ? MAX_STINGER_VIDEO_MS : imageSeconds * 1000);
+
+        if (isVideo) {
+            element.addEventListener('ended', finish);
+            element.volume = theme.mediaVolume / 100;
+            element.play().catch(() => {
+                element.muted = true;
+                element.play().catch(finish);
+            });
+        }
+    });
+}
+
+function showClipParts(display, media, avatarUrl, gameImageUrl, durationMs) {
+    const theme = display.theme;
+    applyTheme(theme);
+    $('#alert').append(media);
+    if (theme.showProgressBar) {
+        $('#alert').append($('<div/>', { 'class': 'clip-progress' }).css('animation-duration', durationMs + 'ms'));
+    }
+    if (theme.showCaption && display.caption) $('#alert-text').append($('<p/>').text(display.caption));
+    if (theme.showAvatar && avatarUrl) $('#avatar').append($('<img/>', { 'src': avatarUrl }));
+    if (theme.showGameArt && gameImageUrl) $('#box-art').append($('<img/>', { 'src': gameImageUrl }));
+}
+
 async function handleClipAlert(json) {
     // Make sure we can allow alerts.
     let defaultPath = '/clips/',
         clipData = json.clip,
         clipDuration = 3000,
-        clipVolume = '0.8',
+        display = readDisplay(json.display),
+        id = ++playbackId,
         clipFile = '',
-        clipText = '',
         clipAvatar = '',
         clipGameImage = '',
-        clipStreamer = '',
-        htmlObj,
-        audio,
-        isVideo = false,
-        hasAudio = false;
+        htmlObj;
 
     // If a comma is found, that means there are custom settings.
     if (clipData.indexOf(',') !== -1) {
@@ -148,16 +280,11 @@ async function handleClipAlert(json) {
                 case 1:
                     clipDuration = (parseInt(value) * 1000);
                     break;
-                case 2:
-                    clipStreamer = value;
-                    break;
                 case 3:
                     clipAvatar = value;
                     break;
                 case 4:
                     clipGameImage = value;
-                default:
-                    clipText = clipText + ',' + value;
                     break;
             }
         });
@@ -165,11 +292,8 @@ async function handleClipAlert(json) {
         clipFile = clipData;
     }
 
-    if (clipStreamer.trim().length === 0) {
-        clipText = '';
-    } else {
-        clipText = 'Checkout ' + clipStreamer.trim() + ' and follow!';
-    }
+    const intro = createStinger(display.theme.introMedia, display.theme.introImageSeconds);
+    const outro = createStinger(display.theme.outroMedia, display.theme.outroImageSeconds);
 
     htmlObj = json._preloadedVideo || $('<video/>', {
         'src': defaultPath + clipFile,
@@ -179,111 +303,68 @@ async function handleClipAlert(json) {
         'id':'clipplayer'
     });
 
-    htmlObj.prop('volume', clipVolume);
-    isVideo = true;
+    htmlObj.prop('volume', display.volume / 100);
 
     let ext = clipFile.substring(clipFile.lastIndexOf('.') + 1);
     if (!videoFormats.probably.includes(ext) && !videoFormats.maybe.includes(ext)) {
         printDebug('Video format ' + ext + ' was not supported by the browser!', true);
     }
 
-    // p object to hold custom clip alert text and style
-    textObj = $('<p/>', {
-        'id': 'textObj'
-    }).text(clipText);
-
     await sleep(500);
 
-    if (isVideo) {
-        let isReady = false;
-        let loadFailed = false;
-        const onVideoReady = () => { isReady = true; };
-        const onVideoError = () => { loadFailed = true; isReady = true; };
-        htmlObj[0].oncanplay = onVideoReady;
-        htmlObj[0].oncanplaythrough = onVideoReady;
-        htmlObj[0].onerror = onVideoError;
-        htmlObj[0].onabort = onVideoError;
-        const videoIsReady = () => isReady || htmlObj[0].readyState >= 3;
-        try {
-            if (!json._preloadedVideo) {
-                htmlObj[0].load();
-            }
-            await promisePoll(() => videoIsReady(), { pollIntervalMs: 250 });
-        } catch (err) {
-            loadFailed = true;
+    let isReady = false;
+    let loadFailed = false;
+    const onVideoReady = () => { isReady = true; };
+    const onVideoError = () => { loadFailed = true; isReady = true; };
+    htmlObj[0].oncanplay = onVideoReady;
+    htmlObj[0].oncanplaythrough = onVideoReady;
+    htmlObj[0].onerror = onVideoError;
+    htmlObj[0].onabort = onVideoError;
+    const videoIsReady = () => isReady || htmlObj[0].readyState >= 3;
+    try {
+        if (!json._preloadedVideo) {
+            htmlObj[0].load();
         }
-        if (loadFailed) {
-            printDebug('Failed to load clip video: ' + clipFile, true);
-            isPlaying = false;
-            return;
-        }
+        await promisePoll(() => videoIsReady(), { pollIntervalMs: 250 });
+    } catch (err) {
+        loadFailed = true;
+    }
+    if (id !== playbackId) return;
+    if (loadFailed) {
+        printDebug('Failed to load clip video: ' + clipFile, true);
+        isPlaying = false;
+        return;
     }
 
-    avatarObj = $('<img/>', {
-        'src': clipAvatar,
-        'id':'avatarObj'
-    });
-
-    gameImageObj = $('<img/>', {
-        'src': clipGameImage,
-        'id':'gameImageObj'
-    });
-
     await sleep(500);
+    if (id !== playbackId) return;
+    await playStinger(intro, display.theme);
+    if (id !== playbackId) return;
+    lastPlaying = Date.now();
 
-    // Append the custom text object to the page
-    $('#alert-text').append(textObj).fadeIn(1e2).delay(clipDuration)
-    .fadeOut(1e2, function () { //Remove the text with a fade out.
-        let t = $(this);
+    showClipParts(display, htmlObj, clipAvatar, clipGameImage, clipDuration);
 
-        // Remove the p tag
-        t.find('p').remove();
-    });
-
-    // Append a new the image.
-    $('#alert').append(htmlObj).fadeIn(1e2, async function () {// Set the volume.
-        scaleClipsToFit();
-        if (isVideo) {
-            // Play the sound.
-            htmlObj[0].play().catch(function () {
-                // Ignore.
-            });
-        }
-        if (hasAudio) {
-            audio.play().catch(function () {
-                // Ignore.
-            });
-        }
-    }).delay(clipDuration) // Wait this time before removing this image.
-    .fadeOut(1e2, function () { // Remove the image with a fade out.
-        let t = $(this);
-
-        // Remove the video.
-        t.find('video').remove();
+    $('#alert').fadeIn(1e2, function () {
+        htmlObj[0].play().catch(function () {
+            // Ignore.
+        });
+    }).delay(clipDuration).fadeOut(1e2, async function () {
+        $(this).empty();
         htmlObj[0].pause();
         htmlObj[0].currentTime = 0;
-        // Mark as done playing.
-        isPlaying = false;
-    });
-    $('#avatar').append(avatarObj).fadeIn(1e2).delay(clipDuration)
-    .fadeOut(1e2, function () { //Remove the text with a fade out.
-        let t = $(this);
-
-        // Remove the p tag
-        t.find('img').remove();
+        await playStinger(outro, display.theme);
+        if (id === playbackId) isPlaying = false;
     });
 
-    $('#box-art').append(gameImageObj).fadeIn(1e2).delay(clipDuration)
-    .fadeOut(1e2, function () { //Remove the text with a fade out.
-        let t = $(this);
-
-        // Remove the p tag
-        t.find('img').remove();
+    $('#alert-text, #avatar, #box-art').fadeIn(1e2).delay(clipDuration).fadeOut(1e2, function () {
+        $(this).empty();
     });
-
+    scaleClipsToFit();
 }
 
 function handleStopClip() {
+    playbackId++;
+    cancelStinger();
     const player = document.getElementById('clipplayer');
     if (player && typeof player.pause === 'function') {
         try {
@@ -337,7 +418,7 @@ function scaleClipsToFit() {
     if (!container) return;
     container.style.transform = '';
 
-    const style = getComputedStyle(document.documentElement);
+    const style = getComputedStyle(container);
     const avatarWidth = parseFloat(style.getPropertyValue('--avatar-width')) || 200;
     const gameWidth = parseFloat(style.getPropertyValue('--game-width')) || 100;
 
@@ -444,33 +525,94 @@ let playingAudioFiles = [];
 
 connectionUrl = scheme + "://" + document.location.hostname + port + "/ws";
 
-socket = getWebSocket();
-socket.onopen = function (event) {
-    updateState();
-    wsStatusShow(true);
-};
-socket.onclose = function (event) {
-    updateState();
-    wsStatusShow(false);
-};
-socket.onerror = updateState;
-socket.onmessage = function (event) {
-    try {
-        let rawMessage = event.data;
-        if (rawMessage == "ping") {
-            socket.send("pong");
-            return;
+function startSocket() {
+    socket = getWebSocket();
+    socket.onopen = function (event) {
+        updateState();
+        wsStatusShow(true);
+    };
+    socket.onclose = function (event) {
+        updateState();
+        wsStatusShow(false);
+    };
+    socket.onerror = updateState;
+    socket.onmessage = function (event) {
+        try {
+            let rawMessage = event.data;
+            if (rawMessage == "ping") {
+                socket.send("pong");
+                return;
+            }
+            handleBrowserInteraction();
+            let message = JSON.parse(rawMessage);
+            preloadClipMessage(message);
+            queue.push(message);
+        } catch (ex) {
+            console.log('Failed to parse socket message [' + event.data + ']: ' + event.stack)
         }
-        handleBrowserInteraction();
-        let message = JSON.parse(rawMessage);
-        preloadClipMessage(message);
-        queue.push(message);
-    } catch (ex) {
-        console.log('Failed to parse socket message [' + event.data + ']: ' + event.stack)
-    }
-};
+    };
 
-setInterval(handleQueue, 500);
+    setInterval(handleQueue, 500);
+}
+
+const PREVIEW_AVATAR = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#4a5fc1"/><circle cx="50" cy="40" r="19" fill="#fff"/><ellipse cx="50" cy="92" rx="34" ry="29" fill="#fff"/></svg>');
+const PREVIEW_GAME_ART = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#1f8a70"/><rect x="18" y="34" width="64" height="34" rx="17" fill="#fff"/><path d="M33 43v16M25 51h16" stroke="#1f8a70" stroke-width="5"/><circle cx="62" cy="55" r="4" fill="#1f8a70"/><circle cx="71" cy="47" r="4" fill="#1f8a70"/></svg>');
+const PREVIEW_DURATION_MS = 8000;
+const PREVIEW_CLIP_BEFORE_OUTRO_MS = 3000;
+
+function showPreviewClip(display) {
+    $('#alert, #alert-text, #avatar, #box-art').empty();
+    showClipParts(
+        display,
+        $('<div/>', { 'class': 'preview-video' }),
+        PREVIEW_AVATAR,
+        PREVIEW_GAME_ART,
+        PREVIEW_DURATION_MS);
+    scaleClipsToFit();
+}
+
+async function playPreviewSequence(display) {
+    const id = playbackId;
+    const theme = display.theme;
+    const intro = createStinger(theme.introMedia, theme.introImageSeconds);
+    const outro = createStinger(theme.outroMedia, theme.outroImageSeconds);
+
+    if (intro) $('#alert, #alert-text, #avatar, #box-art').empty();
+    await playStinger(intro, theme);
+    if (id !== playbackId) return;
+    showPreviewClip(display);
+    if (!outro) return;
+
+    await sleep(PREVIEW_CLIP_BEFORE_OUTRO_MS);
+    if (id !== playbackId) return;
+    $('#alert, #alert-text, #avatar, #box-art').empty();
+    await playStinger(outro, theme);
+    if (id === playbackId) showPreviewClip(display);
+}
+
+function startPreview() {
+    window.addEventListener('message', function (event) {
+        if (event.origin !== window.location.origin || event.source !== window.parent) return;
+        if (!event.data || event.data.type !== 'clip_preview_display') return;
+        const display = readDisplay(event.data.display);
+        playbackId++;
+        cancelStinger();
+        if (event.data.playMedia) {
+            playPreviewSequence(display);
+        } else {
+            showPreviewClip(display);
+        }
+    });
+    window.addEventListener('resize', scaleClipsToFit);
+    window.addEventListener('load', scaleClipsToFit);
+    window.parent.postMessage({ type: 'clip_preview_ready' }, window.location.origin);
+}
+
+if (queryMap.get('preview') === '1') {
+    startPreview();
+} else {
+    startSocket();
+}
 
 function updateState() {
 

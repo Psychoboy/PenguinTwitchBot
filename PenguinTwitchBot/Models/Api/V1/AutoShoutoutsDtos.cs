@@ -1,3 +1,5 @@
+using PenguinTwitchBot.Bot.Commands.Shoutout;
+
 namespace PenguinTwitchBot.Models.Api.V1;
 
 public sealed record AutoShoutoutDto(
@@ -26,3 +28,5 @@ public sealed record StreamTeamMemberDto(
 public sealed record BulkAddAutoShoutoutsRequest(IReadOnlyList<string>? Names, bool AutoPlayClip, bool UseAi);
 
 public sealed record BulkAddAutoShoutoutsResponse(IReadOnlyList<string> Added, IReadOnlyList<string> Skipped);
+
+public sealed record ShoutoutSettingsStateDto(ShoutoutSettings Settings, IReadOnlyList<ClipTheme> BuiltInThemes);

@@ -269,6 +269,79 @@ describe('CP-3.7 Community pages', () => {
     });
   });
 
+  it('AutoShoutoutsPage edits shoutout settings and saves the full payload', async () => {
+    const neon = {
+      id: 'neon',
+      name: 'Neon',
+      style: 'neon',
+      accentColor: '#9146ff',
+      textColor: '',
+      frameColor: '',
+      cornerRadius: null,
+      font: '',
+      captionScale: 100,
+      avatarSize: 150,
+      gameArtSize: 100,
+      avatarCorner: 'top-left',
+      gameArtCorner: 'bottom-right',
+      animation: 'fade',
+      showAvatar: true,
+      showGameArt: true,
+      showCaption: true,
+      showProgressBar: false,
+      captionText: 'Checkout (name) and follow!',
+      introMedia: '',
+      introImageSeconds: 3,
+      outroMedia: '',
+      outroImageSeconds: 3,
+      mediaVolume: 80,
+      mediaFullScreen: false,
+    };
+    const settings = {
+      cooldownHours: 12,
+      sendChatMessage: true,
+      sendTwitchShoutout: true,
+      commandUsesAi: true,
+      commandPlaysClip: true,
+      defaultMessage: 'Follow (name)',
+      unknownGameText: 'Something',
+      clipSelection: 'featured',
+      preferredClipAgeDays: 0,
+      maxClipSeconds: 60,
+      theme: 'neon',
+      volume: 80,
+      themes: null,
+    };
+    const fetchSpy = mockFetch((url, init) => {
+      if (url.endsWith('/api/v1/auto-shoutouts/team')) return json([]);
+      if (url.endsWith('/api/v1/auto-shoutouts/settings')) return json(init?.method === 'PUT' ? JSON.parse(String(init.body)) : { settings, builtInThemes: [neon] });
+      if (url.endsWith('/api/v1/auto-shoutouts')) return json([]);
+      return undefined;
+    });
+
+    renderAt('/community/auto-shoutouts', '/community/auto-shoutouts', <AutoShoutoutsPage />);
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Settings/ }));
+    expect(await screen.findByTitle('Clip overlay preview')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save Settings' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate Theme' }));
+    fireEvent.change(screen.getByLabelText(/Theme name/), { target: { value: 'Party' } });
+    fireEvent.change(screen.getByLabelText('Intro media', { selector: 'input' }), { target: { value: '/media/intro.webm' } });
+    fireEvent.click(screen.getByLabelText('Show progress bar'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+
+    await waitFor(() => {
+      const call = fetchSpy.mock.calls.find(([, i]) => i?.method === 'PUT');
+      const body = JSON.parse(String(call![1]!.body));
+      expect(body).toMatchObject({ ...settings, themes: expect.any(Array) });
+      expect(body.themes).toEqual([
+        { ...neon, id: expect.stringMatching(/^[a-z0-9-]+$/), name: 'Party', introMedia: '/media/intro.webm', showProgressBar: true },
+      ]);
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Settings' })).toBeDisabled());
+  });
+
   it('AutoShoutoutsPage bulk adds stream team members without a shoutout', async () => {
     const fetchSpy = mockFetch((url, init) => {
       if (url.endsWith('/api/v1/auto-shoutouts/team')) {

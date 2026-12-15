@@ -14,6 +14,7 @@ import {
   Stack,
   Switch,
   Table,
+  Tabs,
   Text,
   Textarea,
   TextInput,
@@ -22,7 +23,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Megaphone, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
+import { Megaphone, Pencil, Plus, Search, Settings2, Trash2, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   bulkAddAutoShoutouts,
@@ -43,6 +44,7 @@ import { RelativeTime } from '../../../components/RelativeTime';
 import { StatTile } from '../../../components/StatTile';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
 import { HelpButton } from '../../../components/help/HelpButton';
+import { ShoutoutSettingsTab } from './ShoutoutSettingsTab';
 
 const QUERY_KEY = ['admin-auto-shoutouts'];
 const TEAM_QUERY_KEY = ['admin-auto-shoutouts-team'];
@@ -87,6 +89,7 @@ export function AutoShoutoutsPage() {
 function AutoShoutoutsContent() {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<ShoutoutDraft | null>(null);
+  const [settingsVisited, setSettingsVisited] = useState(false);
   const [teamDialogOpen, setTeamDialogOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<FilterKey[]>([]);
@@ -202,153 +205,164 @@ function AutoShoutoutsContent() {
           </Group>
         </Group>
 
-        {query.isLoading ? (
-          <Skeleton height={320} />
-        ) : query.isError && !query.data ? (
-          <QueryErrorAlert title="Could not load auto shoutouts" error={query.error} onRetry={() => void query.refetch()} />
-        ) : (
-          <>
-            <SimpleGrid cols={{ base: 2, md: 4 }} spacing="sm">
-              <StatTile label="Configured" value={shoutouts.length} />
-              <StatTile
-                label="Stream Team"
-                value={teamQuery.data ? `${teamCount} / ${teamQuery.data.length}` : '-'}
-                hint={teamQuery.data ? 'team members configured' : 'team not available'}
-              />
-              <StatTile label="Using AI" value={shoutouts.filter((s) => s.useAi).length} />
-              <StatTile label="Never Shouted Out" value={shoutouts.filter((s) => !s.lastShoutoutUtc).length} />
-            </SimpleGrid>
-
-            <Card withBorder className="ptb-surface" padding="md">
-              <Stack gap="sm">
-                <Group justify="space-between" wrap="wrap" gap="sm">
-                  <Chip.Group
-                    multiple
-                    value={filters}
-                    onChange={(v) => {
-                      setFilters(v as FilterKey[]);
-                      setPage(1);
-                    }}
-                  >
-                    <Group gap={6}>
-                      {teamByLogin.size > 0 && <Chip size="xs" value="team">Team members</Chip>}
-                      <Chip size="xs" value="never">Never shouted out</Chip>
-                      <Chip size="xs" value="ai">Uses AI</Chip>
-                      <Chip size="xs" value="clip">Plays clip</Chip>
-                    </Group>
-                  </Chip.Group>
-                  <TextInput
-                    size="xs"
-                    w={240}
-                    placeholder="Search streamers or messages"
-                    leftSection={<Search size={14} />}
-                    value={search}
-                    onChange={(e) => {
-                      setSearch(e.currentTarget.value);
-                      setPage(1);
-                    }}
-                    aria-label="Search shoutouts"
-                  />
-                </Group>
-
-                {filtered.length === 0 ? (
-                  <Text size="sm" c="dimmed" ta="center" py="lg">
-                    {shoutouts.length === 0 ? 'No auto shoutouts configured yet.' : 'No shoutouts match the current filters.'}
-                  </Text>
-                ) : (
-                  <>
-                    <Table.ScrollContainer minWidth={820}>
-                      <Table highlightOnHover striped verticalSpacing="xs" className="ptb-table">
-                        <Table.Thead>
-                          <Table.Tr>
-                            <Table.Th>Streamer</Table.Th>
-                            <Table.Th>Message</Table.Th>
-                            <Table.Th>AI</Table.Th>
-                            <Table.Th>Clip</Table.Th>
-                            <Table.Th>Last Shoutout</Table.Th>
-                            <Table.Th ta="right">Actions</Table.Th>
-                          </Table.Tr>
-                        </Table.Thead>
-                        <Table.Tbody>
-                          {pageRows.map((item) => {
-                            const team = teamByLogin.get(item.name.toLowerCase());
-                            const rowPending = toggleMutation.isPending && toggleMutation.variables?.id === item.id;
-                            return (
-                              <Table.Tr key={item.id}>
-                                <Table.Td>
-                                  <Group gap={6} wrap="nowrap">
-                                    <Text size="sm" fw={600}>{item.name}</Text>
-                                    {team && (
-                                      <Tooltip label={`Stream Team: ${team.teamNames.join(', ')}`}>
-                                        <Badge size="xs" variant="outline" color="ptbInfo" leftSection={<Users size={10} />}>
-                                          Team
-                                        </Badge>
-                                      </Tooltip>
-                                    )}
-                                  </Group>
-                                </Table.Td>
-                                <Table.Td><MessageSummary item={item} /></Table.Td>
-                                <Table.Td>
-                                  <Switch
-                                    size="xs"
-                                    checked={item.useAi}
-                                    disabled={rowPending}
-                                    onChange={(e) => toggleMutation.mutate({ ...item, useAi: e.currentTarget.checked })}
-                                    aria-label={`Use AI for ${item.name}`}
-                                  />
-                                </Table.Td>
-                                <Table.Td>
-                                  <Switch
-                                    size="xs"
-                                    checked={item.autoPlayClip}
-                                    disabled={rowPending}
-                                    onChange={(e) => toggleMutation.mutate({ ...item, autoPlayClip: e.currentTarget.checked })}
-                                    aria-label={`Play clip for ${item.name}`}
-                                  />
-                                </Table.Td>
-                                <Table.Td><RelativeTime value={item.lastShoutoutUtc} /></Table.Td>
-                                <Table.Td ta="right">
-                                  <Group gap={4} justify="flex-end" wrap="nowrap">
-                                    <Tooltip label="Edit shoutout">
-                                      <ActionIcon
-                                        size="sm"
-                                        variant="subtle"
-                                        onClick={() => setEditing({ ...item, customMessage: item.customMessage ?? '' })}
-                                        aria-label={`Edit ${item.name}`}
-                                      >
-                                        <Pencil size={15} />
-                                      </ActionIcon>
-                                    </Tooltip>
-                                    <Tooltip label="Delete shoutout">
-                                      <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => setConfirmDelete(item)} aria-label={`Delete ${item.name}`}>
-                                        <Trash2 size={15} />
-                                      </ActionIcon>
-                                    </Tooltip>
-                                  </Group>
-                                </Table.Td>
-                              </Table.Tr>
-                            );
-                          })}
-                        </Table.Tbody>
-                      </Table>
-                    </Table.ScrollContainer>
-                    <TablePaginationFooter
-                      page={safePage}
-                      pageSize={pageSize}
-                      totalCount={filtered.length}
-                      onPageChange={setPage}
-                      onPageSizeChange={(n) => {
-                        setPageSize(n);
-                        setPage(1);
-                      }}
-                      compact
+        <Tabs defaultValue="streamers" onChange={(tab) => tab === 'settings' && setSettingsVisited(true)}>
+          <Tabs.List mb="md">
+            <Tabs.Tab value="streamers" leftSection={<Megaphone size={14} />}>Streamers</Tabs.Tab>
+            <Tabs.Tab value="settings" leftSection={<Settings2 size={14} />}>Settings &amp; Clip Theme</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="streamers">
+            <Stack gap="md">
+              {query.isLoading ? (
+                <Skeleton height={320} />
+              ) : query.isError && !query.data ? (
+                <QueryErrorAlert title="Could not load auto shoutouts" error={query.error} onRetry={() => void query.refetch()} />
+              ) : (
+                <>
+                  <SimpleGrid cols={{ base: 2, md: 4 }} spacing="sm">
+                    <StatTile label="Configured" value={shoutouts.length} />
+                    <StatTile
+                      label="Stream Team"
+                      value={teamQuery.data ? `${teamCount} / ${teamQuery.data.length}` : '-'}
+                      hint={teamQuery.data ? 'team members configured' : 'team not available'}
                     />
-                  </>
-                )}
-              </Stack>
-            </Card>
-          </>
-        )}
+                    <StatTile label="Using AI" value={shoutouts.filter((s) => s.useAi).length} />
+                    <StatTile label="Never Shouted Out" value={shoutouts.filter((s) => !s.lastShoutoutUtc).length} />
+                  </SimpleGrid>
+
+                  <Card withBorder className="ptb-surface" padding="md">
+                    <Stack gap="sm">
+                      <Group justify="space-between" wrap="wrap" gap="sm">
+                        <Chip.Group
+                          multiple
+                          value={filters}
+                          onChange={(v) => {
+                            setFilters(v as FilterKey[]);
+                            setPage(1);
+                          }}
+                        >
+                          <Group gap={6}>
+                            {teamByLogin.size > 0 && <Chip size="xs" value="team">Team members</Chip>}
+                            <Chip size="xs" value="never">Never shouted out</Chip>
+                            <Chip size="xs" value="ai">Uses AI</Chip>
+                            <Chip size="xs" value="clip">Plays clip</Chip>
+                          </Group>
+                        </Chip.Group>
+                        <TextInput
+                          size="xs"
+                          w={240}
+                          placeholder="Search streamers or messages"
+                          leftSection={<Search size={14} />}
+                          value={search}
+                          onChange={(e) => {
+                            setSearch(e.currentTarget.value);
+                            setPage(1);
+                          }}
+                          aria-label="Search shoutouts"
+                        />
+                      </Group>
+
+                      {filtered.length === 0 ? (
+                        <Text size="sm" c="dimmed" ta="center" py="lg">
+                          {shoutouts.length === 0 ? 'No auto shoutouts configured yet.' : 'No shoutouts match the current filters.'}
+                        </Text>
+                      ) : (
+                        <>
+                          <Table.ScrollContainer minWidth={820}>
+                            <Table highlightOnHover striped verticalSpacing="xs" className="ptb-table">
+                              <Table.Thead>
+                                <Table.Tr>
+                                  <Table.Th>Streamer</Table.Th>
+                                  <Table.Th>Message</Table.Th>
+                                  <Table.Th>AI</Table.Th>
+                                  <Table.Th>Clip</Table.Th>
+                                  <Table.Th>Last Shoutout</Table.Th>
+                                  <Table.Th ta="right">Actions</Table.Th>
+                                </Table.Tr>
+                              </Table.Thead>
+                              <Table.Tbody>
+                                {pageRows.map((item) => {
+                                  const team = teamByLogin.get(item.name.toLowerCase());
+                                  const rowPending = toggleMutation.isPending && toggleMutation.variables?.id === item.id;
+                                  return (
+                                    <Table.Tr key={item.id}>
+                                      <Table.Td>
+                                        <Group gap={6} wrap="nowrap">
+                                          <Text size="sm" fw={600}>{item.name}</Text>
+                                          {team && (
+                                            <Tooltip label={`Stream Team: ${team.teamNames.join(', ')}`}>
+                                              <Badge size="xs" variant="outline" color="ptbInfo" leftSection={<Users size={10} />}>
+                                                Team
+                                              </Badge>
+                                            </Tooltip>
+                                          )}
+                                        </Group>
+                                      </Table.Td>
+                                      <Table.Td><MessageSummary item={item} /></Table.Td>
+                                      <Table.Td>
+                                        <Switch
+                                          size="xs"
+                                          checked={item.useAi}
+                                          disabled={rowPending}
+                                          onChange={(e) => toggleMutation.mutate({ ...item, useAi: e.currentTarget.checked })}
+                                          aria-label={`Use AI for ${item.name}`}
+                                        />
+                                      </Table.Td>
+                                      <Table.Td>
+                                        <Switch
+                                          size="xs"
+                                          checked={item.autoPlayClip}
+                                          disabled={rowPending}
+                                          onChange={(e) => toggleMutation.mutate({ ...item, autoPlayClip: e.currentTarget.checked })}
+                                          aria-label={`Play clip for ${item.name}`}
+                                        />
+                                      </Table.Td>
+                                      <Table.Td><RelativeTime value={item.lastShoutoutUtc} /></Table.Td>
+                                      <Table.Td ta="right">
+                                        <Group gap={4} justify="flex-end" wrap="nowrap">
+                                          <Tooltip label="Edit shoutout">
+                                            <ActionIcon
+                                              size="sm"
+                                              variant="subtle"
+                                              onClick={() => setEditing({ ...item, customMessage: item.customMessage ?? '' })}
+                                              aria-label={`Edit ${item.name}`}
+                                            >
+                                              <Pencil size={15} />
+                                            </ActionIcon>
+                                          </Tooltip>
+                                          <Tooltip label="Delete shoutout">
+                                            <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => setConfirmDelete(item)} aria-label={`Delete ${item.name}`}>
+                                              <Trash2 size={15} />
+                                            </ActionIcon>
+                                          </Tooltip>
+                                        </Group>
+                                      </Table.Td>
+                                    </Table.Tr>
+                                  );
+                                })}
+                              </Table.Tbody>
+                            </Table>
+                          </Table.ScrollContainer>
+                          <TablePaginationFooter
+                            page={safePage}
+                            pageSize={pageSize}
+                            totalCount={filtered.length}
+                            onPageChange={setPage}
+                            onPageSizeChange={(n) => {
+                              setPageSize(n);
+                              setPage(1);
+                            }}
+                            compact
+                          />
+                        </>
+                      )}
+                    </Stack>
+                  </Card>
+                </>
+              )}
+            </Stack>
+          </Tabs.Panel>
+          <Tabs.Panel value="settings">{settingsVisited && <ShoutoutSettingsTab />}</Tabs.Panel>
+        </Tabs>
       </Stack>
 
       <EditorModal

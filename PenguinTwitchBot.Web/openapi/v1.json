@@ -15764,6 +15764,92 @@
         }
       }
     },
+    "/api/v1/auto-shoutouts/settings": {
+      "get": {
+        "tags": [
+          "ShoutoutSettings"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoutoutSettingsStateDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ShoutoutSettings"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ShoutoutSettings"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ShoutoutSettings"
+                  }
+                ]
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ShoutoutSettings"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoutoutSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/song-requests": {
       "get": {
         "tags": [
@@ -23208,6 +23294,120 @@
             "items": {
               "$ref": "#/components/schemas/ChatGameExtraActionDto"
             }
+          }
+        }
+      },
+      "ClipTheme": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "default": "classic"
+          },
+          "name": {
+            "type": "string",
+            "default": "Classic"
+          },
+          "style": {
+            "type": "string",
+            "default": "classic"
+          },
+          "accentColor": {
+            "type": "string",
+            "default": "#9146ff"
+          },
+          "textColor": {
+            "type": "string",
+            "default": ""
+          },
+          "frameColor": {
+            "type": "string",
+            "default": ""
+          },
+          "cornerRadius": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "font": {
+            "type": "string",
+            "default": ""
+          },
+          "captionScale": {
+            "type": "integer",
+            "format": "int32",
+            "default": 100
+          },
+          "avatarSize": {
+            "type": "integer",
+            "format": "int32",
+            "default": 150
+          },
+          "gameArtSize": {
+            "type": "integer",
+            "format": "int32",
+            "default": 100
+          },
+          "avatarCorner": {
+            "type": "string",
+            "default": "top-left"
+          },
+          "gameArtCorner": {
+            "type": "string",
+            "default": "bottom-right"
+          },
+          "animation": {
+            "type": "string",
+            "default": "fade"
+          },
+          "showAvatar": {
+            "type": "boolean",
+            "default": true
+          },
+          "showGameArt": {
+            "type": "boolean",
+            "default": true
+          },
+          "showCaption": {
+            "type": "boolean",
+            "default": true
+          },
+          "showProgressBar": {
+            "type": "boolean",
+            "default": false
+          },
+          "captionText": {
+            "type": "string",
+            "default": "Checkout (name) and follow!"
+          },
+          "introMedia": {
+            "type": "string",
+            "default": ""
+          },
+          "introImageSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "default": 3
+          },
+          "outroMedia": {
+            "type": "string",
+            "default": ""
+          },
+          "outroImageSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "default": 3
+          },
+          "mediaVolume": {
+            "type": "integer",
+            "format": "int32",
+            "default": 80
+          },
+          "mediaFullScreen": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -37670,6 +37870,90 @@
           }
         }
       },
+      "ShoutoutSettings": {
+        "type": "object",
+        "properties": {
+          "cooldownHours": {
+            "type": "integer",
+            "format": "int32",
+            "default": 12
+          },
+          "sendChatMessage": {
+            "type": "boolean",
+            "default": true
+          },
+          "sendTwitchShoutout": {
+            "type": "boolean",
+            "default": true
+          },
+          "commandUsesAi": {
+            "type": "boolean",
+            "default": true
+          },
+          "commandPlaysClip": {
+            "type": "boolean",
+            "default": true
+          },
+          "defaultMessage": {
+            "type": "string",
+            "default": "Go give (name) a follow at https://twitch.tv/(name) - They were last seen playing (game)!"
+          },
+          "unknownGameText": {
+            "type": "string",
+            "default": "Some boring game"
+          },
+          "clipSelection": {
+            "type": "string",
+            "default": "featured"
+          },
+          "preferredClipAgeDays": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "maxClipSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "default": 60
+          },
+          "theme": {
+            "type": "string",
+            "default": "classic"
+          },
+          "volume": {
+            "type": "integer",
+            "format": "int32",
+            "default": 80
+          },
+          "themes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ClipTheme"
+            }
+          }
+        }
+      },
+      "ShoutoutSettingsStateDto": {
+        "required": [
+          "settings",
+          "builtInThemes"
+        ],
+        "type": "object",
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/ShoutoutSettings"
+          },
+          "builtInThemes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClipTheme"
+            }
+          }
+        }
+      },
       "SongCooldownItemDto": {
         "required": [
           "id",
@@ -45213,6 +45497,9 @@
     },
     {
       "name": "SettingsProviders"
+    },
+    {
+      "name": "ShoutoutSettings"
     },
     {
       "name": "SongRequests"

@@ -121,7 +121,7 @@ public class HelpContentServiceTests
     [InlineData("raid-rewards", "Raid Rewards Guide", 2)]
     [InlineData("viewers", "Viewers Guide", 3)]
     [InlineData("connected-viewers", "Connected Viewers Guide", 2)]
-    [InlineData("auto-shoutouts", "Auto Shoutouts Guide", 3)]
+    [InlineData("auto-shoutouts", "Auto Shoutouts Guide", 4)]
     [InlineData("known-bots", "Known Bots Guide", 2)]
     [InlineData("blacklist", "Blacklist Guide", 3)]
     [InlineData("wheelspin", "Wheel Spin Guide", 3)]

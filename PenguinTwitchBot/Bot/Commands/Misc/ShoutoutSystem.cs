@@ -14,6 +14,7 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
         private readonly ITwitchService _twitchService;
         private readonly ILogger<ShoutoutSystem> _logger;
         private readonly IClipService _clipService;
+        private readonly IShoutoutSettingsService _settingsService;
         private DateTime LastShoutOut = DateTime.UtcNow;
         private readonly Dictionary<string, DateTime> UserLastShoutout = [];
 
@@ -24,13 +25,15 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             IServiceBackbone serviceBackbone,
             ICommandHandler commandHandler,
             Application.Notifications.IPenguinDispatcher dispatcher,
-            IClipService clipService
+            IClipService clipService,
+            IShoutoutSettingsService settingsService
             ) : base(serviceBackbone, commandHandler, "ShoutoutSystem", dispatcher)
         {
             _scopeFactory = scopeFactory;
             _twitchService = twitchService;
             _logger = logger;
             _clipService = clipService;
+            _settingsService = settingsService;
         }
 
         public async Task<List<AutoShoutout>> GetAutoShoutoutsAsync()
@@ -68,20 +71,21 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
         {
             if (ServiceBackbone.IsOnline == false) return;
             var normalizedName = UsernameNormalizer.Normalize(e.Name);
+            var settings = await _settingsService.GetAsync();
             AutoShoutout? autoShoutout = null;
             await using (var scope = _scopeFactory.CreateAsyncScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-                var beforeTime = DateTime.UtcNow.AddHours(-12);
+                var beforeTime = DateTime.UtcNow.AddHours(-settings.CooldownHours);
                 autoShoutout = await db.AutoShoutouts.Find(x => x.Name.Equals(normalizedName) && x.LastShoutout < beforeTime).FirstOrDefaultAsync();
             }
             if (autoShoutout != null)
             {
-                await Shoutout(normalizedName, autoShoutout.AutoPlayClip, true, false);
+                await Shoutout(normalizedName, autoShoutout.AutoPlayClip, settings);
             }
         }
 
-        private async Task Shoutout(string name, bool playClip, bool useAi, bool sourceOnly)
+        private async Task Shoutout(string name, bool playClip, ShoutoutSettings settings)
         {
             AutoShoutout? autoShoutout = null;
             var normalizedName = UsernameNormalizer.Normalize(name);
@@ -95,11 +99,18 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             var userId = await _twitchService.GetUserId(name);
             if (userId == null) return;
 
+            if (settings.SendChatMessage) await SendShoutoutMessage(name, userId, autoShoutout, settings);
+            if (playClip) await _clipService.PlayRandomClipForStreamer(name);
+            if (settings.SendTwitchShoutout) await TwitchShoutOut(userId);
+        }
+
+        private async Task SendShoutoutMessage(string name, string userId, AutoShoutout? autoShoutout, ShoutoutSettings settings)
+        {
             var game = await _twitchService.GetCurrentGame(userId);
-            if (string.IsNullOrWhiteSpace(game)) game = "Some boring game";
+            if (string.IsNullOrWhiteSpace(game)) game = settings.UnknownGameText;
 
             var message = "";
-            if((autoShoutout != null && autoShoutout.UseAi) || useAi)
+            if (autoShoutout?.UseAi ?? settings.CommandUsesAi)
             {
                 try
                 {
@@ -111,7 +122,7 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
                     {
                         message = await shoutoutAi.GetShoutoutForStreamer(
                             name,
-                            game ?? "Unknown Game",
+                            game,
                             streamTitle ?? "No Title",
                             bio ?? "No Bio",
                             autoShoutout?.AdditionalPrompt ?? string.Empty
@@ -126,7 +137,7 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             if (string.IsNullOrWhiteSpace(message))
             {
 
-                message = "Go give (name) a follow at https://twitch.tv/(name) - They were last seen playing (game)!";
+                message = settings.DefaultMessage;
                 if (autoShoutout != null && !string.IsNullOrWhiteSpace(autoShoutout.CustomMessage))
                 {
                     message = autoShoutout.CustomMessage;
@@ -136,12 +147,8 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
                 message = message.Trim() + " https://twitch.tv/(name)";
             }
 
-                message = message.Replace("(name)", name).Replace("(game)", game);
+            message = message.Replace("(name)", name).Replace("(game)", game);
             await ServiceBackbone.SendChatMessage(message, false);
-            if(playClip) await _clipService.PlayRandomClipForStreamer(name);
-            
-            await TwitchShoutOut(userId);
-            
         }
 
 
@@ -209,7 +216,8 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
                     {
                         return CommandResult.SkipCooldown("Missing shoutout target");
                     }
-                    await Shoutout(e.TargetUser, true, true, command.CommandProperties.SourceOnly);
+                    var settings = await _settingsService.GetAsync();
+                    await Shoutout(e.TargetUser, settings.CommandPlaysClip, settings);
                     return CommandResult.Ok();
             }
             return CommandResult.NoOp();

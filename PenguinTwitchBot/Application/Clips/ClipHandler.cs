@@ -1,11 +1,12 @@
 ﻿using PenguinTwitchBot.Application.Alert.Notification;
 using PenguinTwitchBot.Bot.Alerts;
+using PenguinTwitchBot.Bot.Commands.Shoutout;
 using PenguinTwitchBot.Bot.Notifications;
 using YoutubeDLSharp.Options;
 
 namespace PenguinTwitchBot.Application.Clips
 {
-    public class ClipHandler(ILogger<ClipHandler> logger, IWebSocketMessenger webSocketMessenger) : Notifications.INotificationHandler<ClipNotification>
+    public class ClipHandler(ILogger<ClipHandler> logger, IWebSocketMessenger webSocketMessenger, IShoutoutSettingsService settingsService) : Notifications.INotificationHandler<ClipNotification>
     {
         public async Task Handle(ClipNotification request, CancellationToken cancellationToken)
         {
@@ -38,13 +39,15 @@ namespace PenguinTwitchBot.Application.Clips
                     logger.LogInformation("Clip already exists: {clipUrl}, Path: {path}", request.Clip.Url, Path.GetFullPath(clipPath));
                 }
 
+                var settings = await settingsService.GetAsync();
                 var playClip = new ClipAlert
                 {
                     ClipFile = request.Clip.Id + ".mp4",
                     Duration = request.Clip.Duration,
                     StreamerName = request.User.DisplayName,
                     StreamerAvatarUrl = request.User.ProfileImageUrl ?? "",
-                    GameImageUrl = request.GameUrl
+                    GameImageUrl = request.GameUrl,
+                    Display = BuildDisplay(settings, request)
                 };
                 File.SetLastWriteTime(clipPath, DateTime.Now);
                 var alert = new QueueAlert(playClip.Generate(), WsTopics.Clips);
@@ -54,6 +57,16 @@ namespace PenguinTwitchBot.Application.Clips
             {
                 logger.LogError(ex, "Error downloading clip.");
             }
+        }
+
+        public static ClipDisplay BuildDisplay(ShoutoutSettings settings, ClipNotification request)
+        {
+            var theme = settings.ResolveTheme();
+            var caption = theme.CaptionText
+                .Replace("(name)", request.User.DisplayName)
+                .Replace("(game)", request.GameName)
+                .Replace("(title)", request.Clip.Title);
+            return new ClipDisplay(theme, caption, settings.Volume);
         }
     }
 }
