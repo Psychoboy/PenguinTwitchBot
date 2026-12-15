@@ -5,7 +5,6 @@ using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.TwitchServices;
 using PenguinTwitchBot.TwitchApi.Models.Clips;
-using PenguinTwitchBot.Extensions;
 using System.Text.RegularExpressions;
 using PenguinTwitchBot.Bot.Features;
 
@@ -17,7 +16,8 @@ namespace PenguinTwitchBot.Bot.Commands.Shoutout
         ILogger<ClipService> logger,
         ITwitchService twitchService,
         Application.Notifications.IPenguinDispatcher dispatcher,
-        IFeatureRuntimeCoordinator featureRuntimeCoordinator
+        IFeatureRuntimeCoordinator featureRuntimeCoordinator,
+        IShoutoutSettingsService settingsService
         ) : BaseCommandService(serviceBackbone, commandHandler, "Shoutout", dispatcher), IHostedService, IClipService
     {
         private bool IsFeatureEnabled() => featureRuntimeCoordinator.IsEnabled(FeatureKeys.ClipService);
@@ -45,18 +45,13 @@ namespace PenguinTwitchBot.Bot.Commands.Shoutout
             if(!IsFeatureEnabled()) return;
             try
             {
+                var settings = await settingsService.GetAsync();
                 Clip? clip = null;
-                var featuredClips = await twitchService.GetFeaturedClips(streamer);
-                if (featuredClips.Count > 0)
+                if (settings.ClipSelection == ShoutoutClipSelections.Featured)
                 {
-                    clip = GetValidClip(featuredClips);
+                    clip = ShoutoutClipSelector.Select(await twitchService.GetFeaturedClips(streamer), settings, DateTime.UtcNow);
                 }
-
-                var clips = await twitchService.GetClips(streamer);
-                if(clip == null && clips.Count > 0)
-                {
-                    clip = GetValidClip(clips);
-                }
+                clip ??= ShoutoutClipSelector.Select(await twitchService.GetClips(streamer), settings, DateTime.UtcNow);
                 if(clip != null)
                 {
                     await PlayClip(clip);
@@ -66,11 +61,6 @@ namespace PenguinTwitchBot.Bot.Commands.Shoutout
             } 
         }
 
-        private static Clip? GetValidClip(List<Clip> clips)
-        {
-            return clips.Where(x => x.Duration < 60.1).RandomElementOrDefault();
-            
-        }
         private async Task PlayClip(Clip clip)
         {
             try
@@ -90,7 +80,7 @@ namespace PenguinTwitchBot.Bot.Commands.Shoutout
                     gameUrl = gameUrl.Replace("{width}", "200").Replace("{height}", "200");
                 }
 
-                await dispatcher.Publish(new ClipNotification(clip, user, gameUrl));
+                await dispatcher.Publish(new ClipNotification(clip, user, gameUrl, gameInfo?.Name ?? ""));
             }
             catch (Exception ex)
             {

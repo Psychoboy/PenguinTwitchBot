@@ -3,122 +3,13 @@
 <head>
     <meta charset="utf-8" />
     <title></title>
-    <style>
-        :root {
-            --video-width: 1000px;
-            --avatar-width: 150px;
-            --game-width: 100px;
-            --text-color: #fff;
-            --background-color: #000;
-        }
-
-        img {
-            display: block;
-        }
-
-        html,
-        body {
-            height: 100%;
-        }
-
-        body {
-            font-family: system-ui;
-            background-color: transparent;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .container {
-            position: relative;
-            transform-origin: center center;
-        }
-
-        #avatar {
-            width: var(--avatar-width);
-            aspect-ratio: 1/1;
-            position: absolute;
-            top: 0;
-            left: 0;
-            transform: translate(-50%, -50%);
-            border-radius: 50%;
-            overflow: hidden;
-        }
-
-        #box-art {
-            width: var(--game-width);
-            aspect-ratio: 1/1;
-            position: absolute;
-            bottom: 0;
-            right: 0;
-            transform: translate(50%, 50%);
-        }
-
-            #box-art img,
-            #avatar img {
-                height: 100%;
-                width: 100%;
-            }
-
-        #alert {
-				background: #000;
-				img,
-				video {
-				width: var(--video-width); 
-				aspect-ratio: 848 / 480;
-			}
-		}
-
-        #alert-text {
-            color: var(--text-color);
-            background-image: linear-gradient(to right, rgba(25,25,25,0.75), transparent);
-            text-align: left;
-            box-sizing: border-box;
-            padding-left: calc(var(--avatar-width) / 2 + 1rem);
-            width: 100%;
-            max-width: var(--video-width);
-            transform: translateY(-100%);
-        }
-
-            #alert-text p {
-                margin: 1rem 0;
-            }
-
-        #browserInteractionButton {
-            cursor: pointer;
-            font-size: 2em;
-            font-weight: 30;
-            margin: 0 25vw;
-            position: absolute;
-            top: 50%;
-            width: 50vw;
-        }
-
-        #ws-status {
-            position: fixed;
-            top: 12px;
-            left: 50%;
-            transform: translateX(-50%);
-            padding: 6px 14px;
-            border-radius: 6px;
-            font-size: 0.85em;
-            font-weight: bold;
-            color: #fff;
-            background: #c0392b;
-            opacity: 1;
-            transition: opacity 0.6s ease;
-            pointer-events: none;
-            z-index: 9999;
-        }
-
-        #ws-status.connected {
-            background: #27ae60;
-        }
-
-        #ws-status.hidden {
-            opacity: 0;
-        }
-    </style>
+    <script>
+        const cacheBust = new URLSearchParams(window.location.search).get('_cb') || Date.now().toString();
+        const stylesheet = document.createElement('link');
+        stylesheet.rel = 'stylesheet';
+        stylesheet.href = 'css/clips.css?v=' + encodeURIComponent(cacheBust);
+        document.head.appendChild(stylesheet);
+    </script>
     <script>
         try {
             if (((window.parent && window.parent !== window) || new URLSearchParams(window.location.search).get('shared') === '1') && !window.__overlayCompositorHub) {
@@ -131,40 +22,21 @@
 </head>
 <body>
     <div id="ws-status" data-overlay="🎬 Clips">Disconnected</div>
-    <!--<div class="clip-avatar">
-        <div id="avatar"></div>
-    </div>
-    <div class="main-alert">-->
-    <!-- Where the gif gets played. -->
-    <!--<div id="alert"></div>
-    </div>
-    <div class="main-text-alert">-->
-    <!-- Where the custom gif text is displayed. -->
-    <!--<div id="alert-text"></div>
-    </div>
-    <div class="clip-box-art">
-        <div id="box-art"></div>
-    </div>-->
     <div class="container">
 
         <div class="main">
-            <!-- Where the gif gets played. -->
-            <div id="alert">
-            </div>
-            <div id="alert-text">
-            </div>
-            <div id="avatar">
-            </div>
-            <div id="box-art">
-            </div>
+            <div id="alert"></div>
+            <div id="alert-text"></div>
+            <div id="avatar"></div>
+            <div id="box-art"></div>
         </div>
     </div>
+    <div id="stinger"></div>
     <script src="https://code.jquery.com/jquery-3.6.1.min.js" integrity="sha384-i61gTtaoovXtAbKjo903+O55Jkn2+RtzHtvNez+yI49HAASvznhe9sZyjaSHTau9" crossorigin="anonymous"></script>
     <script src="js/reconnecting-websocket/reconnectingWS.min.js"></script>
     <script src="js/ws-client.js"></script>
     <script src="js/ws-status.js"></script>
     <script>
-        const cacheBust = new URLSearchParams(window.location.search).get('_cb') || Date.now().toString();
         const script = document.createElement('script');
         script.src = 'js/clips.js?v=' + encodeURIComponent(cacheBust);
         document.head.appendChild(script);

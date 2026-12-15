@@ -246,6 +246,7 @@ public class HelpContentService(IWebHostEnvironment environment) : IHelpContentS
             [
                 ("Overview & Cooldowns", "RecordVoiceOver", "auto-shoutouts/overview.md"),
                 ("Clips & AI Shoutouts", "SmartToy", "auto-shoutouts/clips-ai.md"),
+                ("Settings & Clip Themes", "SettingsSuggest", "auto-shoutouts/settings.md"),
                 ("Commands & Triggers", "Bolt", "auto-shoutouts/commands-triggers.md")
             ]
         ),

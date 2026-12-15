@@ -302,6 +302,7 @@ namespace PenguinTwitchBot.CustomMiddleware
                 isCore: false,
                 description: "Weather lookup command."
             );
+            services.AddSingleton<IShoutoutSettingsService, ShoutoutSettingsService>();
             services.AddHostedApiService<Bot.Commands.Misc.ShoutoutSystem>();
             services.AddSingleton<Bot.Commands.Misc.IAutoShoutoutService>(p => p.GetRequiredService<Bot.Commands.Misc.ShoutoutSystem>());
             services.AddRuntimeFeatureService<IAutoTimers, AutoTimers>(

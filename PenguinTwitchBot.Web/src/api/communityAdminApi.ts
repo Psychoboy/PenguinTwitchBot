@@ -78,6 +78,23 @@ export function bulkAddAutoShoutouts(names: string[], autoPlayClip: boolean, use
   });
 }
 
+export type ClipTheme = Required<ApiSchema<'ClipTheme'>>;
+
+export type ShoutoutSettings = Omit<Required<ApiSchema<'ShoutoutSettings'>>, 'themes'> & { themes: ClipTheme[] | null };
+
+export interface ShoutoutSettingsState {
+  settings: ShoutoutSettings;
+  builtInThemes: ClipTheme[];
+}
+
+export function fetchShoutoutSettings(signal?: AbortSignal): Promise<ShoutoutSettingsState> {
+  return apiFetch<ShoutoutSettingsState>('/api/v1/auto-shoutouts/settings', { signal });
+}
+
+export function updateShoutoutSettings(settings: ShoutoutSettings): Promise<ShoutoutSettings> {
+  return apiFetch<ShoutoutSettings>('/api/v1/auto-shoutouts/settings', { method: 'PUT', body: JSON.stringify(settings) });
+}
+
 export type WordFilterDto = ApiSchema<'WordFilterDto'>;
 
 export type SaveWordFilterRequest = Omit<WordFilterDto, 'id'>;
