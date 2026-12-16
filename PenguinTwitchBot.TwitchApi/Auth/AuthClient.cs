@@ -24,4 +24,9 @@ public sealed class AuthClient(ILogger<AuthClient> logger, IAuthTransport transp
     {
         return ExecuteWithRetryAsync(() => transport.RefreshAuthTokenAsync(refreshToken, clientSecret, clientId), "refresh auth token");
     }
+
+    public Task<string> GetAppAccessTokenAsync(string clientId, string clientSecret)
+    {
+        return ExecuteWithRetryAsync(() => transport.GetAppAccessTokenAsync(clientId, clientSecret), "request app access token");
+    }
 }

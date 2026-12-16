@@ -107,6 +107,24 @@ public sealed class AuthTransport : IAuthTransport
         return new TokenRefresh(result.AccessToken, result.RefreshToken, result.ExpiresIn);
     }
 
+    public async Task<string> GetAppAccessTokenAsync(string clientId, string clientSecret)
+    {
+        using var http = _httpClientFactory.CreateClient(TwitchIdClientName);
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["client_id"] = clientId,
+            ["client_secret"] = clientSecret,
+            ["grant_type"] = "client_credentials",
+        });
+        using var response = await http.PostAsync("oauth2/token", content);
+        response.EnsureSuccessStatusCode();
+
+        var result = await DeserializeAsync<AppTokenApiResponse>(response);
+        return string.IsNullOrWhiteSpace(result?.AccessToken)
+            ? throw new InvalidOperationException("App token response was empty.")
+            : result.AccessToken;
+    }
+
     private static async Task<T?> DeserializeAsync<T>(HttpResponseMessage response)
     {
         await using var stream = await response.Content.ReadAsStreamAsync();
@@ -122,6 +140,9 @@ public sealed class AuthTransport : IAuthTransport
         [property: JsonPropertyName("access_token")] string AccessToken,
         [property: JsonPropertyName("refresh_token")] string RefreshToken,
         [property: JsonPropertyName("expires_in")] int ExpiresIn);
+
+    private sealed record AppTokenApiResponse(
+        [property: JsonPropertyName("access_token")] string AccessToken);
 
     private sealed record ValidateAccessTokenApiResponse(
         [property: JsonPropertyName("expires_in")] int ExpiresIn);

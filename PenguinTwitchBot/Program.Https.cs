@@ -9,16 +9,6 @@ internal partial class Program
 {
     private static void ConfigureKestrelHttps(WebHostBuilderContext context, KestrelServerOptions options)
     {
-        var isDebugOrDevelopment = context.HostingEnvironment.IsDevelopment();
-#if DEBUG
-        isDebugOrDevelopment = true;
-#endif
-
-        if (!isDebugOrDevelopment)
-        {
-            return;
-        }
-
         var httpsEndpointUrl = context.Configuration["Kestrel:Endpoints:Https:Url"];
         var aspnetUrls = context.Configuration["ASPNETCORE_URLS"] ?? context.Configuration["URLS"];
         var hasHttpsEndpoint = !string.IsNullOrWhiteSpace(httpsEndpointUrl) ||
@@ -30,7 +20,8 @@ internal partial class Program
         }
 
         var explicitCertificatePath = context.Configuration["Kestrel:Certificates:Default:Path"];
-        if (!string.IsNullOrWhiteSpace(explicitCertificatePath) && File.Exists(explicitCertificatePath))
+        if ((!string.IsNullOrWhiteSpace(explicitCertificatePath) && File.Exists(explicitCertificatePath)) ||
+            !string.IsNullOrWhiteSpace(context.Configuration["Kestrel:Certificates:Default:Subject"]))
         {
             return;
         }
@@ -108,6 +99,7 @@ internal partial class Program
 
         var sanBuilder = new SubjectAlternativeNameBuilder();
         sanBuilder.AddDnsName("localhost");
+        sanBuilder.AddDnsName(Dns.GetHostName());
         sanBuilder.AddIpAddress(IPAddress.Loopback);
         sanBuilder.AddIpAddress(IPAddress.IPv6Loopback);
         foreach (var address in GetLocalIpv4Addresses())
@@ -160,6 +152,7 @@ internal partial class Program
 
         var sanBuilder = new SubjectAlternativeNameBuilder();
         sanBuilder.AddDnsName("localhost");
+        sanBuilder.AddDnsName(Dns.GetHostName());
         sanBuilder.AddIpAddress(IPAddress.Loopback);
         sanBuilder.AddIpAddress(IPAddress.IPv6Loopback);
 

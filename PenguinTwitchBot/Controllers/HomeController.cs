@@ -23,7 +23,8 @@ namespace PenguinTwitchBot.Controllers
         ITwitchChatBot twitchChatBot,
         ITwitchService twitchService,
         IAuthClient authClient,
-        IEmoteService? emoteService = null) : Controller
+        IEmoteService? emoteService = null,
+        PenguinTwitchBot.Setup.SetupLogin? setupLogin = null) : Controller
     {
         private string GetRequestOrigin()
         {
@@ -137,6 +138,23 @@ namespace PenguinTwitchBot.Controllers
 
             if (resp == null) return Redirect("/");
 
+            var user = await authClient.GetAuthenticatedUserAsync(configuration["twitchClientId"]!, resp.AccessToken);
+            var botName = configuration["botName"];
+            if (user == null || (!string.IsNullOrWhiteSpace(botName) && !botName.Equals(user.Login, StringComparison.OrdinalIgnoreCase)))
+            {
+                logger.LogWarning("Bot sign-in used account {Login}, but the configured bot account is {BotName}", user?.Login, botName);
+                return Redirect($"/settings/bot-auth?wrongBotAccount={Uri.EscapeDataString(user?.Login ?? "unknown")}");
+            }
+
+            // Signing in lets this app chat as the bot account. The app token it then uses outlives the user token.
+            if (await twitchChatBot.RefreshAccessToken())
+            {
+                configuration["twitchBotRefreshToken"] = string.Empty;
+                await settingsFileManager.AddOrUpdateAppSetting("twitchBotRefreshToken", string.Empty);
+                return Redirect("/settings/bot-auth");
+            }
+
+            logger.LogWarning("Could not get an app token after bot sign-in; using the short-lived user token until the next refresh");
             configuration["twitchBotAccessToken"] = resp.AccessToken;
             configuration["twitchBotRefreshToken"] = resp.RefreshToken;
             twitchChatBot.SetAccessToken(resp.AccessToken);
@@ -157,133 +175,158 @@ namespace PenguinTwitchBot.Controllers
 
             if (resp == null) return Redirect("/");
 
+            var user = await authClient.GetAuthenticatedUserAsync(configuration["twitchClientId"]!, resp.AccessToken);
+            if (user != null && !await SignInUserAsync(user, resp))
+            {
+                return Redirect("/");
+            }
+
+            return LocalRedirect(NormalizeLocalRedirect(redirect));
+        }
+
+        [HttpGet("/setup-login")]
+        public async Task<IActionResult> SetupLogin()
+        {
+            var user = setupLogin?.Redeem(Request.Cookies[PenguinTwitchBot.Setup.SetupLogin.CookieName]);
+            Response.Cookies.Delete(PenguinTwitchBot.Setup.SetupLogin.CookieName);
+
+            var currentUserId = User.Identity?.IsAuthenticated == true ? User.FindFirst(ClaimTypes.NameIdentifier)?.Value : null;
+            if (user == null)
+            {
+                return Redirect(currentUserId == null ? "/signin?r=/" : "/");
+            }
+
+            var alreadySignedIn = currentUserId == user.Id && User.IsInRole("Streamer");
+            return alreadySignedIn || await SignInUserAsync(user, null) ? Redirect("/") : Redirect("/signin?r=/");
+        }
+
+        private async Task<bool> SignInUserAsync(TwitchAuthenticatedUser user, TwitchAuthTokenResponse? tokens)
+        {
             var broadcaster = configuration["broadcaster"];
             if (broadcaster == null)
             {
                 logger.LogError("Broadcaster is not set.");
-                return Redirect("/");
+                return false;
             }
 
             var botName = configuration["botName"];
             if (botName == null)
             {
                 logger.LogError("Botname is not set.");
-                return Redirect("/");
+                return false;
             }
 
-            var user = await authClient.GetAuthenticatedUserAsync(configuration["twitchClientId"]!, resp.AccessToken);
-            if (user != null)
+            var claims = new List<Claim>
             {
-                var claims = new List<Claim>
+                new Claim(ClaimTypes.Name, user.Login),
+                new Claim(ClaimTypes.Role, broadcaster.Equals(user.Login, StringComparison.OrdinalIgnoreCase) || botName.Equals(user.Login, StringComparison.OrdinalIgnoreCase) ? "Streamer" : "Viewer"),
+                new Claim("ProfilePicture", user.ProfileImageUrl),
+                new Claim("DisplayName", user.DisplayName),
+                new Claim("UserId", user.Id),
+                new Claim(ClaimTypes.NameIdentifier, user.Id),
+                new Claim("SessionIssued", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString())
+            };
+
+            if (await viewerFeature.IsFollowerByUsername(user.Login))
+            {
+                claims.Add(new Claim(ClaimTypes.Role, "Follower"));
+            }
+
+            var viewer = await viewerFeature.GetViewerByUserId(user.Id);
+            if (viewer == null)
+            {
+                viewer = new Viewer
                 {
-                    new Claim(ClaimTypes.Name, user.Login),
-                    new Claim(ClaimTypes.Role, broadcaster.Equals(user.Login, StringComparison.OrdinalIgnoreCase) || botName.Equals(user.Login, StringComparison.OrdinalIgnoreCase) ? "Streamer" : "Viewer"),
-                    new Claim("ProfilePicture", user.ProfileImageUrl),
-                    new Claim("DisplayName", user.DisplayName),
-                    new Claim("UserId", user.Id),
-                    new Claim(ClaimTypes.NameIdentifier, user.Id),
-                    new Claim("SessionIssued", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString())
+                    DisplayName = user.DisplayName,
+                    UserId = user.Id,
+                    Username = UsernameNormalizer.Normalize(user.Login),
+                    LastSeen = DateTime.UtcNow
                 };
-
-                if (await viewerFeature.IsFollowerByUsername(user.Login))
+                await viewerFeature.SaveViewer(viewer);
+            }
+            else
+            {
+                var updated = false;
+                var normalized = UsernameNormalizer.Normalize(user.Login);
+                if (viewer.Username != normalized)
                 {
-                    claims.Add(new Claim(ClaimTypes.Role, "Follower"));
+                    viewer.Username = normalized;
+                    updated = true;
                 }
-
-                var viewer = await viewerFeature.GetViewerByUserId(user.Id);
-                if (viewer == null)
+                if (viewer.DisplayName != user.DisplayName)
                 {
-                    viewer = new Viewer
-                    {
-                        DisplayName = user.DisplayName,
-                        UserId = user.Id,
-                        Username = UsernameNormalizer.Normalize(user.Login),
-                        LastSeen = DateTime.UtcNow
-                    };
+                    viewer.DisplayName = user.DisplayName;
+                    updated = true;
+                }
+                viewer.LastSeen = DateTime.UtcNow;
+                updated = true;
+
+                if (updated)
+                {
                     await viewerFeature.SaveViewer(viewer);
                 }
-                else
-                {
-                    var updated = false;
-                    var normalized = UsernameNormalizer.Normalize(user.Login);
-                    if (viewer.Username != normalized)
-                    {
-                        viewer.Username = normalized;
-                        updated = true;
-                    }
-                    if (viewer.DisplayName != user.DisplayName)
-                    {
-                        viewer.DisplayName = user.DisplayName;
-                        updated = true;
-                    }
-                    viewer.LastSeen = DateTime.UtcNow;
-                    updated = true;
-
-                    if (updated)
-                    {
-                        await viewerFeature.SaveViewer(viewer);
-                    }
-                }
-
-                if (viewer.isMod)
-                    claims.Add(new Claim(ClaimTypes.Role, "Moderator"));
-
-                if (viewer.isSub)
-                    claims.Add(new Claim(ClaimTypes.Role, "Subscriber"));
-
-                if (viewer.isVip)
-                    claims.Add(new Claim(ClaimTypes.Role, "VIP"));
-
-                if (viewer.isEditor)
-                    claims.Add(new Claim(ClaimTypes.Role, "Editor"));
-
-                var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-                var authProperties = new AuthenticationProperties
-                {
-                    IsPersistent = true,
-                    ExpiresUtc = DateTimeOffset.UtcNow.AddDays(30)
-                };
-
-                var authTokens = new List<AuthenticationToken>
-                {
-                    new() { Name = "twitch_access_token", Value = resp.AccessToken },
-                    new() { Name = "twitch_expires_at", Value = DateTime.UtcNow.AddSeconds(Math.Max(60, resp.ExpiresIn - 60)).ToString("O") }
-                };
-                if (!string.IsNullOrWhiteSpace(resp.RefreshToken))
-                {
-                    authTokens.Add(new AuthenticationToken { Name = "twitch_refresh_token", Value = resp.RefreshToken });
-                }
-                authProperties.StoreTokens(authTokens);
-
-                await HttpContext.SignInAsync(
-                    CookieAuthenticationDefaults.AuthenticationScheme,
-                    new ClaimsPrincipal(claimsIdentity),
-                    authProperties);
-
-                if (emoteService != null && !string.IsNullOrWhiteSpace(resp.AccessToken))
-                {
-                    var capturedUserId = user.Id;
-                    var sessionGeneration = emoteService.InitializeViewerSession(capturedUserId, resp.AccessToken, resp.RefreshToken, resp.ExpiresIn);
-                    if (sessionGeneration > 0)
-                    {
-                        _ = Task.Run(async () =>
-                        {
-                            try
-                            {
-                                await emoteService.RefreshViewerEmotesForGenerationAsync(capturedUserId, sessionGeneration, bypassRateLimit: true);
-                            }
-                            catch (Exception ex)
-                            {
-                                logger.LogWarning(ex, "Background viewer emote sync failed after login for {UserId}", capturedUserId);
-                            }
-                        });
-                    }
-                }
-
-                logger.LogInformation("{login} logged in to web interface", user.Login);
             }
 
-            return LocalRedirect(NormalizeLocalRedirect(redirect));
+            if (viewer.isMod)
+                claims.Add(new Claim(ClaimTypes.Role, "Moderator"));
+
+            if (viewer.isSub)
+                claims.Add(new Claim(ClaimTypes.Role, "Subscriber"));
+
+            if (viewer.isVip)
+                claims.Add(new Claim(ClaimTypes.Role, "VIP"));
+
+            if (viewer.isEditor)
+                claims.Add(new Claim(ClaimTypes.Role, "Editor"));
+
+            var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+            var authProperties = new AuthenticationProperties
+            {
+                IsPersistent = true,
+                ExpiresUtc = DateTimeOffset.UtcNow.AddDays(30)
+            };
+
+            if (tokens != null)
+            {
+                var authTokens = new List<AuthenticationToken>
+                {
+                    new() { Name = "twitch_access_token", Value = tokens.AccessToken },
+                    new() { Name = "twitch_expires_at", Value = DateTime.UtcNow.AddSeconds(Math.Max(60, tokens.ExpiresIn - 60)).ToString("O") }
+                };
+                if (!string.IsNullOrWhiteSpace(tokens.RefreshToken))
+                {
+                    authTokens.Add(new AuthenticationToken { Name = "twitch_refresh_token", Value = tokens.RefreshToken });
+                }
+                authProperties.StoreTokens(authTokens);
+            }
+
+            await HttpContext.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                new ClaimsPrincipal(claimsIdentity),
+                authProperties);
+
+            if (tokens != null && emoteService != null && !string.IsNullOrWhiteSpace(tokens.AccessToken))
+            {
+                var capturedUserId = user.Id;
+                var sessionGeneration = emoteService.InitializeViewerSession(capturedUserId, tokens.AccessToken, tokens.RefreshToken, tokens.ExpiresIn);
+                if (sessionGeneration > 0)
+                {
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            await emoteService.RefreshViewerEmotesForGenerationAsync(capturedUserId, sessionGeneration, bypassRateLimit: true);
+                        }
+                        catch (Exception ex)
+                        {
+                            logger.LogWarning(ex, "Background viewer emote sync failed after login for {UserId}", capturedUserId);
+                        }
+                    });
+                }
+            }
+
+            logger.LogInformation("{login} logged in to web interface", user.Login);
+            return true;
         }
 
         [HttpGet("/session-ended")]
@@ -340,79 +383,7 @@ namespace PenguinTwitchBot.Controllers
 
         private string GetOAuthUrl(string redirectUri, string? clientId, OAuthIntent intent)
         {
-            var scopes = new List<string>()
-            {
-                "analytics:read:extensions",
-                "user:edit",
-                "user:read:email",
-                "clips:edit",
-                "bits:read",
-                "analytics:read:games",
-                "user:edit:broadcast",
-                "user:read:broadcast",
-                "chat:read",
-                "chat:edit",
-                "channel:moderate",
-                "channel:read:subscriptions",
-                "whispers:read",
-                "whispers:edit",
-                "moderation:read",
-                "channel:read:redemptions",
-                "channel:edit:commercial",
-                "channel:read:hype_train",
-                "channel:read:stream_key",
-                "channel:manage:extensions",
-                "channel:manage:broadcast",
-                "user:edit:follows",
-                "channel:manage:redemptions",
-                "channel:read:editors",
-                "channel:manage:videos",
-                "user:read:blocked_users",
-                "user:manage:blocked_users",
-                "user:read:subscriptions",
-                "user:read:follows",
-                "channel:manage:polls",
-                "channel:manage:predictions",
-                "channel:read:polls",
-                "channel:read:predictions",
-                "moderator:manage:automod",
-                "channel:manage:schedule",
-                "channel:read:goals",
-                "moderator:read:automod_settings",
-                "moderator:manage:automod_settings",
-                "moderator:manage:banned_users",
-                "moderator:read:blocked_terms",
-                "moderator:manage:blocked_terms",
-                "moderator:read:chat_settings",
-                "moderator:manage:chat_settings",
-                "channel:manage:raids",
-                "moderator:manage:announcements",
-                "moderator:manage:chat_messages",
-                "user:manage:chat_color",
-                "channel:manage:moderators",
-                "channel:read:vips",
-                "channel:manage:vips",
-                "user:manage:whispers",
-                "channel:read:charity",
-                "moderator:read:chatters",
-                "moderator:read:shield_mode",
-                "moderator:manage:shield_mode",
-                "moderator:read:shoutouts",
-                "moderator:manage:shoutouts",
-                "moderator:read:followers",
-                "channel:read:guest_star",
-                "channel:manage:guest_star",
-                "moderator:read:guest_star",
-                "moderator:manage:guest_star",
-                "channel:bot",
-                "user:bot",
-                "user:read:chat",
-                "channel:manage:ads",
-                "channel:read:ads",
-                "user:write:chat",
-                "moderator:read:suspicious_users"
-            };
-            var scopeStr = string.Join("+", scopes);
+            var scopeStr = string.Join("+", intent == OAuthIntent.Bot ? TwitchScopes.Bot : TwitchScopes.Streamer);
             var stateString = Guid.NewGuid().ToString();
             stateCache.Set(stateString, new OAuthStateEntry(intent), DateTimeOffset.UtcNow.AddMinutes(10));
             return "https://id.twitch.tv/oauth2/authorize?" +

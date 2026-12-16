@@ -12,6 +12,10 @@ export default defineConfig(({ command }) => ({
     emptyOutDir: true,
     sourcemap: false,
     rollupOptions: {
+      input: {
+        main: path.resolve(import.meta.dirname, 'index.html'),
+        setup: path.resolve(import.meta.dirname, 'setup.html'),
+      },
       output: {
         manualChunks(id) {
           if (id.includes('node_modules/@microsoft/signalr')) return 'signalr-vendor';

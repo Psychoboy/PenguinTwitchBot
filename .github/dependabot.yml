@@ -14,7 +14,6 @@ updates:
       - "/PenguinTwitchBot.Migrations.Sqlite"
       - "/PenguinTwitchBot.TwitchApi"
       - "/PenguinTwitchBot.TwitchApi.Test"
-      - "/PenguinTwitchBot.Setup"
       - "/PenguinTwitchBot.Updater"
       - "/PenguinTwitchBot.Updater.Bootstrap"
     schedule:

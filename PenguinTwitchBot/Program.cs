@@ -49,11 +49,13 @@ internal partial class Program
         // Pre-load migration assemblies from the application directory so Assembly.Load(name)
         // can find them in self-contained / single-file publish scenarios.
         PreloadMigrationAssemblies();
+        UseProgramDirectoryWhenNeeded();
 
         var cliSkipBackup = args.Any(a => string.Equals(a, "--skip-database-backup", StringComparison.OrdinalIgnoreCase) ||
                                           string.Equals(a, "--skip-db-backup", StringComparison.OrdinalIgnoreCase));
         var filteredArgs = args.Where(a => !string.Equals(a, "--skip-database-backup", StringComparison.OrdinalIgnoreCase) &&
-                                           !string.Equals(a, "--skip-db-backup", StringComparison.OrdinalIgnoreCase)).ToArray();
+                                           !string.Equals(a, "--skip-db-backup", StringComparison.OrdinalIgnoreCase) &&
+                                           !string.Equals(a, SetupArgument, StringComparison.OrdinalIgnoreCase)).ToArray();
 
         var builder = WebApplication.CreateBuilder(filteredArgs);
         var skipBackupEnv = builder.Configuration["SKIP_DATABASE_BACKUP"] ?? builder.Configuration["SKIP_DB_BACKUP"];
@@ -64,12 +66,11 @@ internal partial class Program
 
         var section = builder.Configuration.GetSection("Secrets");
         var secretsFileLocation = section.GetValue<string>("SecretsConf") ?? "appsettings.secrets.json";
-        if (!File.Exists(secretsFileLocation))
+        var setupLogin = new PenguinTwitchBot.Setup.SetupLogin();
+        builder.Services.AddSingleton(setupLogin);
+        if ((!File.Exists(secretsFileLocation) || IsSetupRequested(args)) &&
+            await RunSetupAsync(filteredArgs, secretsFileLocation, setupLogin) == PenguinTwitchBot.Setup.SetupOutcome.Stopped)
         {
-            PrintSetupRequiredBanner(secretsFileLocation);
-            if (!Console.IsInputRedirected)
-                Console.ReadKey(intercept: true);
-            Environment.ExitCode = 1;
             return;
         }
         builder.Configuration.AddJsonFile(secretsFileLocation, optional: false, reloadOnChange: true);
@@ -377,15 +378,7 @@ internal partial class Program
         builder.Services.AddSingleton<PenguinTwitchBot.Bot.Services.Chat.IChatColorService,
             PenguinTwitchBot.Bot.Services.Chat.ChatColorService>();
 
-        builder.Services.Configure<ForwardedHeadersOptions>(options =>
-        {
-            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
-            options.RequireHeaderSymmetry = false;
-            options.ForwardLimit = null;
-            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse("10.0.0.0/8"));
-            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse("172.16.0.0/12"));
-            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse("192.168.0.0/16"));
-        });
+        builder.Services.Configure<ForwardedHeadersOptions>(ConfigureForwardedHeaders);
 
         builder.Services.AddCors(options =>
         {

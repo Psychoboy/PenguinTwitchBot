@@ -109,6 +109,14 @@ describe('BotAuthPage', () => {
     return (url, init) => extra?.(url, init) ?? (url.endsWith('/api/v1/admin/bot-auth') ? json(status) : undefined);
   }
 
+  it('explains when the bot sign-in used the wrong account', async () => {
+    mockFetch((url) => (url.includes('/bot-auth') ? json(authStatus()) : undefined));
+
+    renderWithProviders(<BotAuthPage />, '/settings/bot-auth?wrongBotAccount=someone_else');
+
+    expect(await screen.findByText(/You signed in as someone_else/)).toBeInTheDocument();
+  });
+
   it('shows account status and sign-in links without exposing secrets', async () => {
     mockFetch(handler(authStatus({ botTokenValid: false })));
 

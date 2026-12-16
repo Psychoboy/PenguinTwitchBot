@@ -39,23 +39,6 @@ internal partial class Program
         };
     }
 
-    private static void PrintSetupRequiredBanner(string secretsPath)
-    {
-        Console.ForegroundColor = ConsoleColor.Yellow;
-        Console.WriteLine();
-        Console.WriteLine("╔══════════════════════════════════════════════════════╗");
-        Console.WriteLine("║          DOTNET TWITCHBOT - SETUP REQUIRED          ║");
-        Console.WriteLine("╠══════════════════════════════════════════════════════╣");
-        Console.WriteLine($"║  Config file not found: {secretsPath,-29}║");
-        Console.WriteLine("║                                                      ║");
-        Console.WriteLine("║  Run PenguinTwitchBot.Setup.exe first to create     ║");
-        Console.WriteLine("║  your configuration file, then restart the bot.     ║");
-        Console.WriteLine("╚══════════════════════════════════════════════════════╝");
-        Console.WriteLine();
-        Console.ResetColor();
-        Console.Write("Press any key to exit...");
-    }
-
     private static bool IsExpectedBackgroundConnectionRefusal(Exception exception)    {
         var aggregate = exception as AggregateException;
         var all = aggregate?.Flatten().InnerExceptions ?? [exception];

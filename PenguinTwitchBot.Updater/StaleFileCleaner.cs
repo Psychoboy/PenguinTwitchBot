@@ -18,9 +18,13 @@ internal static class StaleFileCleaner
         "Updater/",
     ];
 
-    // Shipped by the last Blazor release; installs from before installed-files.json existed still have them.
+    // Shipped by the Blazor releases and the separate Setup program; installs from before installed-files.json existed still have them.
     private static readonly string[] LegacyFiles =
     [
+        "PenguinTwitchBot.Setup",
+        "PenguinTwitchBot.Setup.exe",
+        "PenguinTwitchBot.Setup.pdb",
+        "PenguinTwitchBot.Setup.staticwebassets.endpoints.json",
         "wwwroot/PenguinTwitchBot.styles.css",
         "wwwroot/_framework/blazor.server.js",
         "wwwroot/_framework/blazor.server.js.map",
