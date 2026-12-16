@@ -94,7 +94,8 @@ public sealed class GamesAndMediaAdminControllersTests : IDisposable
             Substitute.For<ILogger<AudioCommands>>(),
             Substitute.For<global::PenguinTwitchBot.Bot.Core.IServiceBackbone>(),
             Substitute.For<global::PenguinTwitchBot.Bot.Core.ILanguage>(),
-            Substitute.For<global::PenguinTwitchBot.Bot.Commands.ICommandHandler>());
+            Substitute.For<global::PenguinTwitchBot.Bot.Commands.ICommandHandler>(),
+            Substitute.For<global::PenguinTwitchBot.Bot.Commands.ICommandCostService>());
         var field = typeof(AudioCommands).GetField("Commands", BindingFlags.Instance | BindingFlags.NonPublic)!;
         var store = (System.Collections.Concurrent.ConcurrentDictionary<string, AudioCommand>)field.GetValue(audio)!;
         store["horn"] = new AudioCommand { CommandName = "horn", AudioFile = "horn.mp3", Category = "Fun", MinimumRank = Rank.Viewer };

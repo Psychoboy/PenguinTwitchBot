@@ -1,6 +1,7 @@
 using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Database.Bot.Actions;
 using PenguinTwitchBot.Bot.Actions.Utilities;
+using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
 using PenguinTwitchBot.Application.ChatMessage.Notifications;
 using PenguinTwitchBot.Bot.Events.Chat;
@@ -12,6 +13,8 @@ namespace PenguinTwitchBot.Bot.Commands.Actions
     public class ActionKeywordHandler(
         IServiceScopeFactory serviceScopeFactory,
         ICommandHandler commandHandler,
+        ICommandCostService commandCostService,
+        IServiceBackbone serviceBackbone,
         IActionKeywordCache keywordCache,
         ILogger<ActionKeywordHandler> logger) : Application.Notifications.INotificationHandler<ReceivedChatMessage>
     {
@@ -144,6 +147,13 @@ namespace PenguinTwitchBot.Bot.Commands.Actions
                     var actions = await actionManagement.GetActionsByKeywordIdEnabledAsync(keyword.Id);
 
                     if (actions.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    // Stays quiet when they can't pay, because they may not have meant to trigger anything.
+                    var canRun = actions.Any(action => !action.OnlineOnly || serviceBackbone.IsOnline);
+                    if (canRun && !await commandCostService.TryChargeAsync(keyword, commandEventArgs, announce: false))
                     {
                         continue;
                     }

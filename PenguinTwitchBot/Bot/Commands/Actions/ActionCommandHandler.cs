@@ -1,5 +1,6 @@
 using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Actions.Utilities;
+using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
 using PenguinTwitchBot.Helpers;
 
@@ -8,6 +9,8 @@ namespace PenguinTwitchBot.Bot.Commands.Actions
     public class ActionCommandHandler(
         IServiceScopeFactory serviceScopeFactory,
         ICommandHandler commandHandler,
+        ICommandCostService commandCostService,
+        IServiceBackbone serviceBackbone,
         ILogger<ActionCommandHandler> logger) : Application.Notifications.INotificationHandler<RunCommandNotification>
     {
         static readonly KeyedSemaphore commandLocks = new(StringComparer.OrdinalIgnoreCase);
@@ -72,6 +75,9 @@ namespace PenguinTwitchBot.Bot.Commands.Actions
                     logger.LogDebug("No actions found or all disabled for command {Command}", notification.EventArgs.Command);
                     return;
                 }
+
+                var canRun = actions.Any(action => !action.OnlineOnly || serviceBackbone.IsOnline);
+                if (canRun && !await commandCostService.TryChargeAsync(actionCommand, notification.EventArgs)) return;
 
                 var dictionary = CommandEventArgsConverter.ToDictionary(notification.EventArgs);
                 dictionary[ActionExecutionVariableKeys.CooldownCommandName] = actionCommand.CommandName;

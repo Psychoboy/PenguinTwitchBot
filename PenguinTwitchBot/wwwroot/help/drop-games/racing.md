@@ -21,7 +21,7 @@ Racing is **off by default**. Turn on **Enable Racing** at the top of `/games/ra
 
 ### 3. Destruction Derby (`DestructionDerby`)
 - **Full-Contact Crash Arena**: Instead of racing laps around a circuit, karts battle inside an arena (best paired with the **Derby Bowl** track layout).
-- **Vehicle Health & Knockouts**: Every kart starts with `100 HP`. High-speed collisions inflict damage based on relative impact speed and `DerbyDamageMultiplier`, spawning sparks, smoke, fire, and debris particles.
+- **Vehicle Health & Knockouts**: Every kart starts with `100 HP`. High-speed collisions inflict damage based on relative impact speed, spawning sparks, smoke, fire, and debris particles.
 - **Totaled Karts & Final Standings**: When a kart reaches `0 HP`, it is **totaled** (`%IsTotaled% = True`), crediting the attacker with a knockout (`%KnockoutCount%`) and firing the **Destruction Derby Knockout** trigger. The last surviving kart (or highest HP remaining when the match timer expires) wins 1st place!
 
 ### 4. Multi-Heat Tournaments (Automatic Bracket Mode)
@@ -31,7 +31,7 @@ Racing is **off by default**. Turn on **Enable Racing** at the top of `/games/ra
   3. Points and placement triggers are awarded during the Championship Final, and `%IsTournamentFinal%` is set to `True`.
 
 ### 5. Solo Time Trial (`!timetrial` / `!tt`)
-- Viewers can run a solo 1-lap hot-lap time trial anytime no mass-start lobby or race is active (`AllowSoloTimeTrial`).
+- Viewers can run a solo 1-lap hot-lap time trial anytime no mass-start lobby or race is active.
 - Fires the **Racing Time Trial Complete** (`Racing.TimeTrialComplete`) trigger under the `timetrial` command with `%LapTime%` and `%WreckCount%`.
 
 ---
@@ -49,8 +49,8 @@ Racing is **off by default**. Turn on **Enable Racing** at the top of `/games/ra
 ## Physics & Track Hazards
 
 - **Drafting / Slipstream Boost**: Karts trailing closely behind another racer gain an aerodynamic speed burst to set up overtakes.
-- **Rubber-Banding**: Optional catch-up assistance (`RubberBandingStrength`) keeps packs tight for exciting photo finishes.
-- **Vehicle Bumping & Spinouts**: Karts trading paint can bump rivals wide or trigger brief spinouts (`CollisionSpinoutChance`).
+- **Rubber-Banding**: Optional catch-up assistance (`RubberBandStrength`) keeps packs tight for exciting photo finishes.
+- **Vehicle Bumping & Spinouts**: Karts trading paint can bump rivals wide or trigger brief spinouts.
 - **Track Debris & Oil Slicks**: Optional oil slicks/bananas (`EnableDebrisHazards`, `DebrisDensity`) cause karts that hit them to spin out, incrementing `%WreckCount%`.
 
 ---

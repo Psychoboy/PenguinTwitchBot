@@ -10,6 +10,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 {
     public class RuntimeDefaultCommandHandler(
         ICommandHandler commandHandler,
+        ICommandCostService commandCostService,
         ILogger<RuntimeDefaultCommandHandler> logger,
         IFishingCooldownService? fishingCooldownService = null,
         Analytics.IUsageTracker? usageTracker = null) : SubActionHandlerBase<RuntimeDefaultCommandType>
@@ -95,10 +96,28 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                             if (await commandHandler.IsCoolDownExpired(eventArgs.Name, commandService.CommandProperties.CommandName) == false) return CommandResult.NoOp();
                         }
                     }
-                    return await commandService.CommandService.OnCommand(this, eventArgs);
+                    return await ChargeAndRunAsync(eventArgs, commandService);
                 }
             }
             return CommandResult.NoOp();
+        }
+
+        private async Task<CommandResult> ChargeAndRunAsync(CommandEventArgs eventArgs, Command commandService)
+        {
+            var properties = commandService.CommandProperties;
+            if (!await commandCostService.TryChargeAsync(properties, eventArgs)) return CommandResult.NoOp();
+
+            var used = false;
+            try
+            {
+                var result = await commandService.CommandService.OnCommand(this, eventArgs);
+                used = result.ShouldApplyCooldown;
+                return result;
+            }
+            finally
+            {
+                if (!used) await commandCostService.RefundAsync(properties, eventArgs);
+            }
         }
 
         private async Task ApplyCooldownsAsync(CommandEventArgs eventArgs, Command commandService)

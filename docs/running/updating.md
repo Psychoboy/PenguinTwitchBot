@@ -28,13 +28,19 @@ Use the one that matches how you installed the bot. The installer and the instal
    **Linux** (use `arm64` instead of `x64` on ARM):
 
    ```bash
-   tar -xzf PenguinTwitchBot-Linux-x64.tar.gz --exclude='./appsettings.json' --exclude='./wwwroot/audio' --exclude='./wwwroot/gifs' -C /path/to/your/bot
+   tar -xzf PenguinTwitchBot-Linux-x64.tar.gz \
+     --exclude='./appsettings.json' \
+     --exclude='./wwwroot/audio' \
+     --exclude='./wwwroot/gifs' \
+     -C /path/to/your/bot
    ```
 
    **macOS** (use `x64` instead of `arm64` on Intel):
 
    ```bash
-   unzip -o PenguinTwitchBot-macOS-arm64.zip -x appsettings.json 'wwwroot/audio/*' 'wwwroot/gifs/*' -d /path/to/your/bot
+   unzip -o PenguinTwitchBot-macOS-arm64.zip \
+     -x appsettings.json 'wwwroot/audio/*' 'wwwroot/gifs/*' \
+     -d /path/to/your/bot
    xattr -dr com.apple.quarantine /path/to/your/bot
    ```
 

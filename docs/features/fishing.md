@@ -1,0 +1,115 @@
+# Fishing
+
+Viewers cast a line, collect fish and earn gold for better gear. It has a shop, a collection book, tournaments and its own pages on your bot's website.
+
+It works without setup: anyone can type `!fish`.
+
+## Show catches on stream
+
+In the [Overlay Editor](/features/overlay-editor), add the **Fishing** widget. Add **Fishing Tournaments** too if you want standings on screen. To test them, open **Fishing Admin → Manage Fish & Shop → Overlay & Frenzy** and click one of the test buttons.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `!fish` | Casts once |
+| `!fishstats` | Your gold, catches and best fish |
+| `!fishgear` | What you're using |
+| `!fishrepair` | Repairs your gear |
+| `!fishdex` | Your collection. Add a fish's name to look it up |
+| `!fishfrenzy` | Shows the frenzy that's running |
+| `!fishtourney` or `!blitz` | Shows the tournament that's running |
+
+Moderators can also type:
+
+| Command | What it does |
+|---|---|
+| `!fishfrenzy 10` | Starts a frenzy for that many minutes, with double luck. To choose the luck and a category, add them: `!fishfrenzy 10 3 Shark` |
+| `!fishfrenzy stop` | Stops it |
+| `!fishtourney quick 10` | Starts a tournament for that many minutes. Add a theme after them |
+
+On the website, viewers can also cast, shop, change gear and see leaderboards. There's a help page for them at `/fishing/help` that uses your settings.
+
+## How a catch works
+
+- Each fish has a **rarity**: Common, Uncommon, Rare, Epic, Legendary or Mythical. It's set by how much gold the fish is worth.
+- Each catch gets 1 to 3 **stars** and a random weight. Better stars and more weight mean more gold.
+- **Gear** improves the odds. There's one slot each for rod, reel, line, hook, bait, lure, tackle box, net and special.
+- Things can go wrong: lines snap, reels jam and gear gets lost. You set [how often](#settings).
+
+## Manage it
+
+Open **Fishing Admin → Manage Fish & Shop**.
+
+### Fish Types
+
+Add, change or turn off fish. For each you can set a weight, gold, categories such as `Shark`, a picture and its own catch sound. The rarity updates by itself when you change the gold.
+
+### Shop Items
+
+| Setting | What it does |
+|---|---|
+| Boost types | Rarity, stars, weight, one fish or one category. An item can have up to three |
+| Boost Amount | `0.05` is +5% |
+| Limited Uses | Runs out after that many casts, like bait |
+| Durability | Wears out and breaks, and can be repaired |
+| Admin Only | Hidden from the shop, so you can give it as a prize |
+
+**Generate Default Items** adds a balanced set. **Update Item Prices** works out prices from how long you want the best gear to take.
+
+### Tournaments
+
+**Quick / Blitz Tournament Launcher** starts one right away. Choose how long, the theme and whether to run a frenzy at the same time. Winners can be picked by:
+
+- The largest or smallest fish
+- The most valuable fish
+- The most catches or the most total weight
+- The average, or one particular fish
+
+Add prizes in points, and extra gold if you like. **Save Default Template** keeps them for next time.
+
+::: warning
+With no prize rows, a tournament pays nothing.
+:::
+
+### Rewards & Automation
+
+**Catch Reward Rules** give your normal [points](/features/points) for catches, separately from gold. For example, a flat bonus for Mythical fish only, or more for a first catch.
+
+The three wizards here make actions for channel points or bits: several casts at once, a quick tournament, or a frenzy.
+
+**Fishing Chat Messages** changes what the bot says. Clear a box to turn that message off.
+
+### Settings
+
+| Setting | Default | What it does |
+|---|---|---|
+| Online Only | Off | `!fish` only works while you're live |
+| Normal Cooldown | 0 | Seconds between casts, in chat and on the website together |
+| Tournament Cooldown | 0 | Used during a tournament instead |
+| Boost Mode | Off | Makes rare fish more likely for everyone |
+| Accident chances | 2% line, 0.05% rod | `1` means always |
+| Repair Cost Multiplier | 0 | 0 means no repairs, so broken gear is gone |
+| Rarity Gold Thresholds | | How much gold makes a fish Uncommon, Rare and so on |
+
+At 0, the cooldown set for `!fish` under **Default Commands** is used instead.
+
+::: danger Reset All User Data
+This deletes everyone's catches, gold and gear for good. Fish and shop items stay.
+:::
+
+### Players and Simulator
+
+**Players** lets you give or take gold, and give items. **Simulator** runs up to 10,000 pretend casts with the gear you choose, so you can check prices before viewers do.
+
+**Fishing Admin → Balance Analysis** compares real catches with the expected ones, and suggests prices. [How to read it](/reference/features/fishing/balance-analysis).
+
+## Use it in actions
+
+Use the [Fishing step](/actions/game-sub-actions) for a channel point reward that casts five times at once. Other steps start a frenzy or tournament, or give a player an item. The [fishing triggers](/actions/game-triggers) run an action for a Legendary catch, a snapped line or a tournament win.
+
+If you made your own `!fish` action before this was built in, turn one of them off so each cast doesn't count twice.
+
+## Fish pictures
+
+Upload pictures up to 10 MB on each fish. If you copied files into the folder yourself, or pictures load slowly, open **Fishing Admin → Manage Images** and click **Process All Images** to make smaller versions.

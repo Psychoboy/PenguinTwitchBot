@@ -5,6 +5,7 @@ namespace PenguinTwitchBot.Bot.Core.Points
     public class PointsCommandHandler(
         IPointsSystem pointsSystem,
         ICommandHandler commandHandler,
+        ICommandCostService commandCostService,
         ILogger<PointsCommandHandler> logger,
         Analytics.IUsageTracker? usageTracker = null) : Application.Notifications.INotificationHandler<RunCommandNotification>
     {
@@ -31,6 +32,7 @@ namespace PenguinTwitchBot.Bot.Core.Points
                     isCoolDownExpired = await commandHandler.IsCoolDownExpired(eventArgs.Name, pointCommand.CommandName);
                 }
                 if(isCoolDownExpired == false) return;
+                if (!await commandCostService.TryChargeAsync(pointCommand, eventArgs)) return;
 
                 await pointsSystem.RunCommand(eventArgs, pointCommand);
             }

@@ -250,6 +250,7 @@ public class ChatNoiseAndPacingTests
 
         var handler = new RuntimeDefaultCommandHandler(
             commandHandler.Object,
+            Mock.Of<ICommandCostService>(x => x.TryChargeAsync(It.IsAny<BaseCommandProperties>(), It.IsAny<CommandEventArgs>(), It.IsAny<bool>()) == Task.FromResult(true)),
             Mock.Of<ILogger<RuntimeDefaultCommandHandler>>(),
             fishingCooldown.Object);
 

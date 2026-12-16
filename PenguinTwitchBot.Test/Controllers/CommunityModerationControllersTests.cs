@@ -253,7 +253,7 @@ public class CommunityModerationControllersTests
         bool isSilent = false,
         string? message = "Bad phrase used",
         string banReason = "Using a blacklisted phrase") =>
-        new(phrase, isRegex, false, timeout, banReason, isSilent, message, false, false, false);
+        new(phrase, isRegex, false, timeout, banReason, isSilent, message);
 
     [Theory]
     [InlineData("[unclosed", true, 300, false, "msg", "reason")]

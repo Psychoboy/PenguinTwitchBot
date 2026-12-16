@@ -215,9 +215,6 @@ public sealed class BlacklistController(IBlacklistService blacklist) : Controlle
         filter.BanReason = request.BanReason.Trim();
         filter.IsSilent = request.IsSilent;
         filter.Message = request.IsSilent ? string.Empty : request.Message!.Trim();
-        filter.ExcludeRegulars = request.ExcludeRegulars;
-        filter.ExcludeSubscribers = request.ExcludeSubscribers;
-        filter.ExcludeVips = request.ExcludeVips;
     }
 
     private ObjectResult BadRequestProblem(string detail) =>
@@ -234,8 +231,5 @@ public sealed class BlacklistController(IBlacklistService blacklist) : Controlle
         x.TimeOutLength,
         x.BanReason,
         x.IsSilent,
-        x.Message,
-        x.ExcludeRegulars,
-        x.ExcludeSubscribers,
-        x.ExcludeVips);
+        x.Message);
 }

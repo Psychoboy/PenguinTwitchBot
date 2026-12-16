@@ -419,7 +419,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions
 
             var catchVars = new Dictionary<string, ActionVariableInfo>();
             resolver.ResolveVariables(new TriggerType { Type = TriggerTypes.FishCatch, Name = "Catch" }, catchVars);
-            Assert.True(catchVars.ContainsKey("fish_name"));
+            Assert.True(catchVars.ContainsKey("fish_type"));
+            Assert.False(catchVars.ContainsKey("fish_name"));
             Assert.True(catchVars.ContainsKey("fish_weight"));
 
             var tournamentVars = new Dictionary<string, ActionVariableInfo>();
@@ -438,7 +439,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions
             resolver.ResolveVariables(trigger, variables);
 
             Assert.True(variables.ContainsKey("timer_name"));
-            Assert.True(variables.ContainsKey("TimerInterval"));
+            Assert.False(variables.ContainsKey("TimerInterval"));
         }
 
         [Fact]

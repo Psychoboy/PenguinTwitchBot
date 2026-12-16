@@ -604,7 +604,7 @@ export function WheelSpinPage() {
                     <TextInput
                       label="Winning Message"
                       required
-                      description="Supports {WheelSpinResult} placeholder."
+                      description="{label} is replaced with the winning slice."
                       value={currentDraft.winningMessage}
                       onChange={(e) => {
                         const value = e.currentTarget.value;

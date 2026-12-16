@@ -44,7 +44,7 @@ public sealed class HelpController(IHelpContentService helpContent) : Controller
             topic.Id,
             topic.Title,
             IconName(topic.Icon),
-            topic.Tabs.Select(t => new HelpTabDto(t.Title, IconName(t.Icon), GitHubMarkdownRenderer.RenderToHtml(t.Markdown), $"reference/features/{Path.ChangeExtension(t.File, null)}")).ToList()));
+            topic.Tabs.Select(t => new HelpTabDto(t.Title, IconName(t.Icon), GitHubMarkdownRenderer.RenderToHtml(t.Markdown), t.Docs ?? $"reference/features/{Path.ChangeExtension(t.File, null)}")).ToList()));
     }
 
     internal static string IconName(string? name) =>

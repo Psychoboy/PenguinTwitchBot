@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace PenguinTwitchBot.Services;
 
-public record HelpTabItem(string Title, string Icon, string Markdown, string File = "");
+public record HelpTabItem(string Title, string Icon, string Markdown, string File = "", string? Docs = null);
 
 public record HelpTopic(string Id, string Title, string Icon, List<HelpTabItem> Tabs, string? Markdown = null);
 
@@ -21,7 +21,7 @@ public class HelpContentService(IWebHostEnvironment environment) : IHelpContentS
 
     private sealed record TopicDefinition(string Id, string Title, string Icon, List<TabDefinition> Tabs);
 
-    private sealed record TabDefinition(string Title, string Icon, string File);
+    private sealed record TabDefinition(string Title, string Icon, string File, string? Docs = null);
 
     public IReadOnlyCollection<string> TopicIds => _topics.Value.Keys;
 
@@ -36,7 +36,7 @@ public class HelpContentService(IWebHostEnvironment environment) : IHelpContentS
         foreach (var tab in def.Tabs)
         {
             var content = await GetMarkdownFileAsync(tab.File);
-            tabs.Add(new HelpTabItem(tab.Title, tab.Icon, content, tab.File));
+            tabs.Add(new HelpTabItem(tab.Title, tab.Icon, content, tab.File, tab.Docs));
         }
 
         return new HelpTopic(topicId, def.Title, def.Icon, tabs);

@@ -1,0 +1,99 @@
+# Viewers and moderation
+
+Everything under **Community**: who your viewers are, quotes, raids and banned words.
+
+## Viewers
+
+Open **Community → Viewers** and type at least 3 letters of a name. Click **View Profile** to see:
+
+- Messages, watch time and points, with their rank
+- When they followed, subscribed and were last seen
+- **Chat History:** their recent messages, with or without commands
+- **IP & Security:** the addresses they used your website from, and who else used them
+
+**Custom Title** gives someone a nickname that the bot can use. **Sign Out Everywhere** ends their sessions on your website.
+
+The bot has no ban button. Time out and ban people on Twitch, or use [banned words](#banned-words) to do it automatically.
+
+### Second accounts
+
+**Shared IP Accounts**, at the bottom of the page, lists accounts that used your bot's website from the same address. Use it when someone might be entering a giveaway twice.
+
+It isn't proof. Family members, roommates and people on the same mobile network can share an address. The bot only sees this for people who signed in to your website, not for people who only chat.
+
+IP addresses are personal data, and only the streamer and moderators can see them. They're deleted after 6 months unless you choose another time under [Data Retention](/features/settings#data-retention).
+
+## Subscribers
+
+**Community → Subscribers** lists current and past subscribers, with their months and streak. The list updates by itself, and **Sync from Twitch** checks everyone again. Twitch doesn't always say how many months someone has, so you can correct it with the edit button.
+
+## Followers
+
+**Configuration → Tools → Follower Sync** keeps a list of your followers. With it, someone who unfollows and follows again doesn't trigger your follow alert twice.
+
+- **Sync New Followers** adds new ones.
+- **Full Resync** also removes people who unfollowed, so they can trigger the alert again.
+
+You can run either on a schedule.
+
+## Connected viewers
+
+**Community → Connected Viewers** shows who has your bot's website or Twitch extension open now, and on which page. Use the button next to someone to sign them out.
+
+## Known bots
+
+Add other bots, such as Nightbot or StreamElements, under **Community → Known Bots**. They then:
+
+- don't earn points, watch time or message counts
+- can't be picked by [Select Random Viewers](/actions/sub-actions#select-random-viewers) or [For Each Viewer](/actions/sub-actions#for-each-viewer) steps
+- can't enter the [viewer wheel](/features/wheel#draw-a-viewer) or the [UFO claw](/features/ufo-claw#draw-a-viewer)
+- can be left out of your [credits](/features/credits)
+
+Your bot's own account always counts as a known bot.
+
+## Quotes
+
+| Command | Who | What it does |
+|---|---|---|
+| `!quote` | Everyone | Shows a random quote |
+| `!quote 12` | Everyone | Shows number 12 |
+| `!quote word` | Everyone | Finds a quote by its text, game or who added it |
+| `!addquote text` | Moderators | Adds one, with the game you're playing |
+| `!delquote 12` | Moderators | Deletes number 12 |
+
+Edit, search and filter them under **Community → Manage Quotes**. Viewers can read them all on your bot's website.
+
+## Raid history
+
+**Stream Tools → Raid History** lists everyone who raided you or was raided by you, with how often, how many viewers, and whether they're live now.
+
+To find someone to raid at the end of your stream:
+
+1. Click **Online only**. The bot checks who's live about every 10 minutes.
+2. Use **Not raided back** for people you owe a raid, or **Stream team** for teammates.
+3. Click **Raid** next to one and confirm.
+
+`!raid name` does the same from chat. Starting it either way also posts your [raid reward](/features/bonuses) message.
+
+- **Show live team members** adds people from your Twitch teams who are live, even if you never raided each other.
+- The button next to a creator adds an [automatic shoutout](/features/shoutouts#automatic-shoutouts).
+- **Clean Up** removes people with no raid either way for 30 days up to a year.
+
+## Banned words
+
+**Community → Blacklist** times out or bans people for what they write. Twitch has its own AutoMod and blocked terms, which stop a message before anyone sees it. Use this for an automatic timeout or a reply.
+
+1. Click **Add Filter** and type a word or phrase.
+2. Choose how long the timeout is, or **Permanent ban**.
+3. Type a reason for Twitch's moderation log, and a chat message, or choose **Silent**.
+4. Type an example under **Try it** to see whether it's caught. Save.
+
+::: warning It matches parts of words
+`ass` also catches "class" and "grass". For whole words only, turn on **Use regular expression** and write `\bass\b`.
+:::
+
+Regular expressions can also catch different spellings, such as `d[i1]sc[o0]rd`. Capitals only don't matter for normal phrases. Start a regular expression with `(?i)` if they shouldn't matter there either.
+
+**Test All Rules** checks a message against every filter.
+
+Moderators and the streamer are never filtered. Everyone else is, including regulars, subscribers and VIPs.

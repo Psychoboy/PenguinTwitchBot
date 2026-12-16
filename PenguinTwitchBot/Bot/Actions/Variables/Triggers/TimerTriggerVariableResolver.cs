@@ -25,10 +25,7 @@ public class TimerTriggerVariableResolver : ITriggerVariableResolver
         var timerName = triggerName;
         var timerId = trigger.TimerGroupId?.ToString() ?? "1";
         variables.SetVariable("timer_name", "Name of the timer group that triggered this action", source, category, timerName);
-        variables.SetVariable("TimerName", "Name of the timer group (alias of timer_name)", source, category, timerName);
         variables.SetVariable("timer_id", "Database ID of the timer group", source, category, timerId);
-        variables.SetVariable("TimerId", "Database ID of the timer group (alias of timer_id)", source, category, timerId);
-        variables.SetVariable("TimerInterval", "Configured timer interval in seconds", source, category, "300");
     }
 }
 

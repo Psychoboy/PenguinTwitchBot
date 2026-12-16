@@ -30,7 +30,7 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
             var command = CommandHandler.GetCommand(e.Command);
             if (command == null) return CommandResult.NoOp();
             if (!command.CommandProperties.CommandName.Equals("steal")) return CommandResult.NoOp();
-            if (string.IsNullOrWhiteSpace(e.TargetUser) || e.Name.Equals(e.TargetUser))
+            if (string.IsNullOrWhiteSpace(e.TargetUser) || e.Name.Equals(e.TargetUser, StringComparison.OrdinalIgnoreCase))
             {
                 await ServiceBackbone.ResponseWithMessage(e, "to steal from someone the command is !steal TARGETNAME");
                 return CommandResult.SkipCooldown("Invalid target user");
@@ -121,8 +121,12 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
 
         private async Task MovePoints(string from, string to, int amount)
         {
-            await pointsSystem.RemovePointsFromUserByUsernameAndGame(from, ModuleName, amount);
-            await pointsSystem.RemovePointsFromUserByUsernameAndGame(to, ModuleName, amount);
+            if (!await pointsSystem.RemovePointsFromUserByUsernameAndGame(from, ModuleName, amount))
+            {
+                logger.LogWarning("Steal could not take {Amount} points from {From}", amount, from);
+                return;
+            }
+            await pointsSystem.AddPointsByUsernameAndGame(to, ModuleName, amount);
         }
 
         public Task StartAsync(CancellationToken cancellationToken)

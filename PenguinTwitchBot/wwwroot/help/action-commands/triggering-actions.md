@@ -1,32 +1,20 @@
 # Action Commands
 
-The [Action Commands](/actions/commands) manager links custom chat commands directly to PenguinTwitchBot's Actions automation pipeline.
+An action command starts an action.
 
-## Linking Commands to Actions
+1. Click **New Action Command** and name it, without `!`.
+2. In [Manage Actions](/actions/manage), add a **Chat Command** trigger to the action and choose it.
 
-When viewers type an action command in chat:
-- The bot evaluates permissions, cooldowns, and point costs.
-- If permitted, it invokes the target Action defined in [Manage Actions](/actions/manage).
-- All configured sub-actions (playing audio, triggering overlay animations, firing OBS hotkeys, sending webhooks, awarding points) execute sequentially.
+### Settings
 
-## Runtime Variables from Commands
+- **User Min / Max**: How long one viewer waits before using it again. With a maximum, the wait is random between the two.
+- **Global Min / Max**: How long everyone waits.
+- **Minimum Rank**: Higher ranks can use it too.
+- **Specific Ranks Allowed**: Only these exact ranks.
+- **Point Cost**: Taken each time the command runs. Choose a **Point Type** too, or it's free.
+- **Exclude from UI**: Hides it from your public commands page.
+- **Source Only**: Ignores people typing it in other channels during a shared chat.
 
-When an action command executes, the following variables are automatically injected into the sub-action execution context:
-- `{Command}`: The command trigger name that was invoked.
-- `{Args}`: The full string of arguments supplied by the viewer.
-- `{TargetUser}`: The first username mentioned in the command arguments.
-- `{User}`: Username of the chatter who ran the command.
-- `{DisplayName}`: Display name of the chatter.
-- `{UserId}`: Twitch User ID of the chatter.
-- `{IsSub}` / `{IsMod}` / `{IsVip}`: Boolean flags reflecting the chatter's channel status.
+### Variables
 
-## Economy & Access Rules
-
-Just like default commands, action commands can require point costs (`Cost` and `PointType`), user/global cooldowns, and minimum rank permissions.
-
-## Stream Together & Source Only
-
-When participating in Twitch **Stream Together** (collaborative streams with shared chat):
-- **Source Only (Enabled)**: The command will only trigger when executed from *your own* channel's chat. Commands typed in collaborating streamers' chats are ignored.
-- **Source Only (Disabled)**: Viewers across all collaborating streams can trigger the command in shared chat.
-
+`%user%`, `%args%` (everything typed after the command), `%args_0%` (the first word), `%target%` (the same, without `@`) and `%targetorself%`.

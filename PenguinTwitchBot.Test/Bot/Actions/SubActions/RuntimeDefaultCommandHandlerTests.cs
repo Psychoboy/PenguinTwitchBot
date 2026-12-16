@@ -17,13 +17,16 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
     {
         private readonly ICommandHandler _commandHandler;
         private readonly ILogger<RuntimeDefaultCommandHandler> _logger;
+        private readonly ICommandCostService _costService;
         private readonly RuntimeDefaultCommandHandler _handler;
 
         public RuntimeDefaultCommandHandlerTests()
         {
             _commandHandler = Substitute.For<ICommandHandler>();
             _logger = Substitute.For<ILogger<RuntimeDefaultCommandHandler>>();
-            _handler = new RuntimeDefaultCommandHandler(_commandHandler, _logger);
+            _costService = Substitute.For<ICommandCostService>();
+            _costService.TryChargeAsync(default!, default!).ReturnsForAnyArgs(true);
+            _handler = new RuntimeDefaultCommandHandler(_commandHandler, _costService, _logger);
         }
 
         private static ConcurrentDictionary<string, string> CreateVariables(string command = "!test", bool skipLock = true, CommandEventArgs? eventArgs = null)
@@ -358,6 +361,64 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
         public async Task SupportedType_ReturnsRuntimeDefaultCommand()
         {
             Assert.Equal(SubActionTypes.RuntimeDefaultCommand, _handler.SupportedType);
+        }
+
+        private IBaseCommandService SetUpCostlyCommand()
+        {
+            var service = Substitute.For<IBaseCommandService>();
+            _commandHandler.GetCommand("!test").Returns(new Command(new BaseCommandProperties { CommandName = "!test", Cost = 50 }, service));
+            _commandHandler.CheckPermission(default!, default!).ReturnsForAnyArgs(true);
+            _commandHandler.IsCoolDownExpiredWithMessage(default!, default!, default(BaseCommandProperties)!).ReturnsForAnyArgs(true);
+            _commandHandler.IsCoolDownExpired(default!, default!).ReturnsForAnyArgs(true);
+            return service;
+        }
+
+        [Fact]
+        public async Task Cost_CannotAfford_DoesNotRunCommand()
+        {
+            var service = SetUpCostlyCommand();
+            _costService.TryChargeAsync(default!, default!).ReturnsForAnyArgs(false);
+
+            await _handler.ExecuteAsync(new RuntimeDefaultCommandType(), CreateVariables(), null, -1);
+
+            await service.DidNotReceiveWithAnyArgs().OnCommand(default!, default!);
+            await _costService.DidNotReceiveWithAnyArgs().RefundAsync(default!, default!);
+        }
+
+        [Fact]
+        public async Task Cost_CommandUsed_IsNotRefunded()
+        {
+            var service = SetUpCostlyCommand();
+            service.OnCommand(default!, default!).ReturnsForAnyArgs(CommandResult.Ok());
+
+            await _handler.ExecuteAsync(new RuntimeDefaultCommandType(), CreateVariables(), null, -1);
+
+            await service.ReceivedWithAnyArgs(1).OnCommand(default!, default!);
+            await _costService.ReceivedWithAnyArgs(1).TryChargeAsync(default!, default!);
+            await _costService.DidNotReceiveWithAnyArgs().RefundAsync(default!, default!);
+        }
+
+        [Fact]
+        public async Task Cost_CommandRejected_IsRefunded()
+        {
+            var service = SetUpCostlyCommand();
+            service.OnCommand(default!, default!).ReturnsForAnyArgs(CommandResult.NoOp());
+
+            await _handler.ExecuteAsync(new RuntimeDefaultCommandType(), CreateVariables(), null, -1);
+
+            await _costService.ReceivedWithAnyArgs(1).RefundAsync(default!, default!);
+        }
+
+        [Fact]
+        public async Task Cost_CommandThrows_IsRefunded()
+        {
+            var service = SetUpCostlyCommand();
+            service.OnCommand(default!, default!).ReturnsForAnyArgs(Task.FromException<CommandResult>(new InvalidOperationException()));
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                _handler.ExecuteAsync(new RuntimeDefaultCommandType(), CreateVariables(), null, -1));
+
+            await _costService.ReceivedWithAnyArgs(1).RefundAsync(default!, default!);
         }
     }
 }

@@ -383,7 +383,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions
 
             Assert.Contains(result, v => v.Name.Equals("timer_name", System.StringComparison.OrdinalIgnoreCase));
             Assert.Contains(result, v => v.Name.Equals("timer_id", System.StringComparison.OrdinalIgnoreCase));
-            Assert.Contains(result, v => v.Name.Equals("TimerInterval", System.StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(result, v => v.Name.Equals("TimerInterval", System.StringComparison.OrdinalIgnoreCase));
 
             var timerName = result.First(v => v.Name.Equals("timer_name", System.StringComparison.OrdinalIgnoreCase));
             Assert.Equal("Socials", timerName.ExampleValue);

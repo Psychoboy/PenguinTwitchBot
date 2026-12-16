@@ -25,7 +25,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                     Label = "Message",
                     FieldType = UIFieldType.TextArea,
                     Required = true,
-                    HelperText = "Use variables like %user%, %target%, %random.1-100%, etc.",
+                    HelperText = "Use variables like %user%, %target%, %random(1, 100)%, etc.",
                     Lines = 3
                 },
                 new()

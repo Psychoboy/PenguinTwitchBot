@@ -124,8 +124,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
                 "test",
                 CounterOperation.Increment,
                 null,
-                0,
-                100,
+                null,
+                null,
                 null).Returns(Task.FromResult(new CounterResult { Success = true, CounterName = "test" }));
 
             var type = new MultiCounterType
@@ -141,8 +141,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
                 "test",
                 CounterOperation.Increment,
                 null,
-                0,
-                100,
+                null,
+                null,
                 null);
         }
 
@@ -156,8 +156,8 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
                 "test",
                 CounterOperation.Increment,
                 null,
-                0,
-                100,
+                null,
+                null,
                 Arg.Is<PenguinTwitchBot.Bot.Events.Chat.CommandEventArgs>(e => e.Name == "testuser")).Returns(Task.FromResult(new CounterResult { Success = true, CounterName = "test" }));
 
             var type = new MultiCounterType
@@ -180,9 +180,18 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
                 "test",
                 CounterOperation.Increment,
                 null,
-                0,
-                100,
+                null,
+                null,
                 Arg.Is<PenguinTwitchBot.Bot.Events.Chat.CommandEventArgs>(e => e.Name == "testuser"));
+        }
+
+        [Fact]
+        public void NewStep_HasNoLimitsOfItsOwn()
+        {
+            var step = new MultiCounterType();
+
+            Assert.Null(step.Min);
+            Assert.Null(step.Max);
         }
     }
 }

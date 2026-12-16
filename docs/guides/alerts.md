@@ -48,4 +48,4 @@ To switch scenes, show sources or mute audio from an action, connect the bot to 
 
 See [alerts don't appear](/help/troubleshooting#alerts-don-t-appear-in-obs).
 
-**More:** [Overlay editor](/reference/features/overlay/editor) · [Widgets](/reference/features/overlay/widgets) · [All overlay addresses](/reference/overlays)
+**More:** [Overlay editor and widgets](/features/overlay-editor) · [All overlay addresses](/reference/overlays)

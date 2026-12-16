@@ -60,6 +60,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 }
             }
             eventArgs.Command = command.CustomCommandName;
+            eventArgs.SkipCost = true;
             var args = VariableReplacer.ReplaceVariables(executeDefaultCommand.Text, variables);
             eventArgs.Args = string.IsNullOrWhiteSpace(args) ?[] : [.. args.Split(' ', StringSplitOptions.RemoveEmptyEntries)];
             eventArgs.Arg = args;

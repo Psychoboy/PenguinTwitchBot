@@ -54,6 +54,20 @@ public class HelpControllerTests
     }
 
     [Fact]
+    public async Task GetTopic_LinksToTheFullGuideWhenATabHasOne()
+    {
+        _help.GetTopicAsync("demo").Returns(new HelpTopic("demo", "Demo Guide", "Security",
+        [
+            new HelpTabItem("Guide", "Info", "Text", "actions/timers.md", "actions/timers"),
+            new HelpTabItem("Reference", "Info", "Text", "backups/restore.md"),
+        ]));
+
+        var topic = ValueOf(await new HelpController(_help).GetTopic("demo"));
+
+        Assert.Equal(["actions/timers", "reference/features/backups/restore"], topic.Tabs.Select(t => t.DocsPath));
+    }
+
+    [Fact]
     public async Task GetTopic_EveryDefinedTopicHasContentAndKnownIcons()
     {
         var service = RealService();

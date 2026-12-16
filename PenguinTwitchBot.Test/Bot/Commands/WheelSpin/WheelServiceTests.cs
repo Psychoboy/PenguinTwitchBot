@@ -107,5 +107,14 @@ namespace PenguinTwitchBot.Test.Bot.Commands.WheelSpin
             Assert.Equal(900, counts[2]);
             Assert.Equal(750, counts[3]);
         }
+
+        [Theory]
+        [InlineData("You won {label}!", "You won Hat!")]
+        [InlineData("You won {WheelSpinResult}!", "You won Hat!")]
+        [InlineData(null, "")]
+        public void FormatWinningMessage_FillsInTheWinningSlice(string? template, string expected)
+        {
+            Assert.Equal(expected, WheelService.FormatWinningMessage(template, "Hat"));
+        }
     }
 }

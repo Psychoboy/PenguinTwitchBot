@@ -8,10 +8,7 @@ public sealed record WordFilterDto(
     int TimeOutLength,
     string BanReason,
     bool IsSilent,
-    string Message,
-    bool ExcludeRegulars,
-    bool ExcludeSubscribers,
-    bool ExcludeVips);
+    string Message);
 
 public sealed record SaveWordFilterRequest(
     string Phrase,
@@ -20,10 +17,7 @@ public sealed record SaveWordFilterRequest(
     int TimeOutLength,
     string BanReason,
     bool IsSilent,
-    string? Message,
-    bool ExcludeRegulars,
-    bool ExcludeSubscribers,
-    bool ExcludeVips);
+    string? Message);
 
 public sealed record WordFilterTestPattern(string Phrase, bool IsRegex);
 

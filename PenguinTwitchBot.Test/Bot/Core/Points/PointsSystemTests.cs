@@ -753,5 +753,108 @@ namespace PenguinTwitchBot.Test.Bot.Core.Points
             await _serviceBackbone.Received(1).SendChatMessage("NonExistentUser", Arg.Is<string>(s => s.Contains("You are ranked #N/A and have 0")), true);
         }
 
+        private PointCommand GivenPointCommand(PointCommandType type, string userId, string userName, UserPoints balance)
+        {
+            var viewer = new Viewer { UserId = userId, Username = userName };
+            balance.Username = userName;
+            _viewerFeatureMock.GetViewerId(userName).Returns(userId);
+            _viewerFeatureMock.GetViewerByUserName(userName).Returns(viewer);
+            _viewerFeatureMock.GetViewerByUserId(userId).Returns(viewer);
+            _unitOfWorkMock.UserPoints.GetUserPointsByUserId(userId, balance.PointTypeId).Returns(balance);
+            return new PointCommand
+            {
+                PointType = new PointType { Id = balance.PointTypeId, Name = "Points" },
+                CommandType = type
+            };
+        }
+
+        private static PenguinTwitchBot.Bot.Events.Chat.CommandEventArgs FromStreamer(params string[] args) => new()
+        {
+            Name = "streamer",
+            DisplayName = "Streamer",
+            UserId = "streamerid",
+            Args = [.. args],
+            TargetUser = args[0]
+        };
+
+        private Task RunPointCommand(bool fromAction, PenguinTwitchBot.Bot.Events.Chat.CommandEventArgs e, PointCommand command, System.Collections.Concurrent.ConcurrentDictionary<string, string>? variables = null) =>
+            fromAction ? _pointsSystem.RunFromActionNoResponse(e, command, variables ?? new()) : _pointsSystem.RunCommand(e, command);
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task PointCommand_Remove_TakesFromTheNamedPerson(bool fromAction)
+        {
+            var type = Guid.CreateVersion7();
+            var streamer = new UserPoints { UserId = "streamerid", PointTypeId = type, Points = 1000 };
+            GivenPointCommand(PointCommandType.Remove, "streamerid", "streamer", streamer);
+            var viewer = new UserPoints { UserId = "viewerid", PointTypeId = type, Points = 1000 };
+            var command = GivenPointCommand(PointCommandType.Remove, "viewerid", "viewer", viewer);
+
+            await RunPointCommand(fromAction, FromStreamer("viewer", "100"), command);
+
+            Assert.Equal(900, viewer.Points);
+            Assert.Equal(1000, streamer.Points);
+        }
+
+        [Fact]
+        public async Task RunCommand_Remove_SaysSo_WhenThePersonHasTooFew()
+        {
+            var viewer = new UserPoints { UserId = "viewerid", PointTypeId = Guid.CreateVersion7(), Points = 50 };
+            var command = GivenPointCommand(PointCommandType.Remove, "viewerid", "viewer", viewer);
+
+            await _pointsSystem.RunCommand(FromStreamer("viewer", "100"), command);
+
+            Assert.Equal(50, viewer.Points);
+            await _serviceBackbone.Received(1).SendChatMessage("Streamer", Arg.Is<string>(s => s.Contains("viewer doesn't have 100 Points")), true);
+        }
+
+        [Theory]
+        [InlineData(true, "250", 250)]
+        [InlineData(false, "250", 250)]
+        [InlineData(true, "0", 0)]
+        [InlineData(false, "0", 0)]
+        [InlineData(true, "-5", 1000)]
+        [InlineData(false, "-5", 1000)]
+        [InlineData(true, "lots", 1000)]
+        [InlineData(false, "lots", 1000)]
+        public async Task PointCommand_Set_ChangesTheBalance(bool fromAction, string amount, long expected)
+        {
+            var viewer = new UserPoints { UserId = "viewerid", PointTypeId = Guid.CreateVersion7(), Points = 1000 };
+            var command = GivenPointCommand(PointCommandType.Set, "viewerid", "viewer", viewer);
+
+            await RunPointCommand(fromAction, FromStreamer("viewer", amount), command);
+
+            Assert.Equal(expected, viewer.Points);
+        }
+
+        [Fact]
+        public async Task RunFromActionNoResponse_Set_SetsTotalPoints()
+        {
+            var viewer = new UserPoints { UserId = "viewerid", PointTypeId = Guid.CreateVersion7(), Points = 1000 };
+            var command = GivenPointCommand(PointCommandType.Set, "viewerid", "viewer", viewer);
+            var variables = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
+
+            await RunPointCommand(true, FromStreamer("viewer", "250"), command, variables);
+
+            Assert.Equal("250", variables["TotalPoints"]);
+        }
+
+        [Theory]
+        [InlineData(true, "100")]
+        [InlineData(false, "100")]
+        [InlineData(true, "all", "100")]
+        [InlineData(false, "all", "100")]
+        public async Task PointCommand_AddActive_TakesTheAmountOnItsOwn(bool fromAction, params string[] args)
+        {
+            var viewer = new UserPoints { UserId = "viewerid", PointTypeId = Guid.CreateVersion7(), Points = 5 };
+            var command = GivenPointCommand(PointCommandType.AddActive, "viewerid", "viewer", viewer);
+            _viewerFeatureMock.GetActiveViewers().Returns(["viewer"]);
+            _viewerFeatureMock.GetCurrentViewers().Returns([]);
+
+            await RunPointCommand(fromAction, FromStreamer(args), command);
+
+            Assert.Equal(105, viewer.Points);
+        }
     }
 }

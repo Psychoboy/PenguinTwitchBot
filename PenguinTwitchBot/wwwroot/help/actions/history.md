@@ -1,29 +1,11 @@
-# Action Execution History
+# Action History
 
-The Action History viewer provides real-time logging, diagnostics, and debugging for all actions running in Penguin Twitch Bot.
+Look here first when an action doesn't do what you expect.
 
----
+Click **View Details** to see each step, its error if it failed, and the variables with their values.
 
-## Live Monitoring & SignalR
+- **Not in the list**: The trigger didn't fire, the action is off, or it's **Online Only** and you're offline.
+- **A step is missing**: It's turned off, its feature is turned off, or a **Break** or **If/Else** skipped it.
+- **`%something%` in a message**: That variable doesn't exist for this trigger.
 
-Action events are pushed live to the browser interface via SignalR:
-- **Execution States**: Clearly labeled chips display whether an action is `Running`, `Completed`, `Failed`, or `Canceled`.
-- **Timing Diagnostics**: View exact timestamps for when an action was enqueued, started, and finished, along with total runtime duration.
-- **Queue Breakdown**: See which queue handled each action invocation.
-
----
-
-## Sub-Action Inspection & Variables
-
-Clicking an action log entry reveals comprehensive diagnostic details:
-- **Sub-Action Step Breakdown**: Inspect each sub-action step, its individual execution state, and exact duration.
-- **Error Messages & Stack Traces**: If an action fails (e.g., an external API call times out or an invalid parameter is provided), error details appear directly on the step.
-- **Variables Before & After**: Inspect the dictionary of variables present when the action began and any modifications made during execution.
-
----
-
-## Performance & Memory Management
-
-- **Pause Live Updates**: Click the pause button in the toolbar to freeze the log stream while inspecting an active chain without rows shifting under your cursor.
-- **Memory Retention Limit**: To safeguard system memory during long broadcasts, the execution logger keeps a rolling buffer of recent logs in memory (configurable up to the system retention threshold).
-- **Clear Logs**: Purge the in-memory history at any time using the trash icon.
+Pause the live updates to read while your stream is busy. It keeps the last 1,000 runs, until the bot restarts.

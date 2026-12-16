@@ -31,7 +31,7 @@ This bot has no tipping page or merch store. If you use those, keep StreamElemen
 | `$(1)` | `%target%` |
 | `$(1:)` | `%args%` |
 | `$(random.1-100)` | `%random(1, 100)%` |
-| `$(count)` | A [counter](/reference/features/actions/counters-overview) |
+| `$(count)` | A [counter](/actions/counters) |
 | `$(customapi url)` | An **External API** step |
 
 ## Moving over

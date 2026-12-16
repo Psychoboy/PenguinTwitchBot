@@ -30,13 +30,10 @@ public class FishingTriggerVariableResolver : ITriggerVariableResolver
             {
                 var source = sourcePrefix != null ? $"{sourcePrefix} (Fishing Catch: {triggerName})" : $"Trigger: Fish Catch ({triggerName})";
                 variables.SetVariable("User", "Chatter who caught the fish", source, category, "angler123");
-                variables.SetVariable("fish_name", "Name of the caught fish species", source, category, "Rainbow Trout");
-                variables.SetVariable("fish_type", "Name of the caught fish species (alias of fish_name)", source, category, "Rainbow Trout");
+                variables.SetVariable("fish_type", "Name of the caught fish species", source, category, "Rainbow Trout");
                 variables.SetVariable("fish_type_id", "Database ID of the fish species", source, category, "1");
                 variables.SetVariable("fish_weight", "Weight of the caught fish in lbs/kg", source, category, "4.2");
-                variables.SetVariable("fish_length", "Length of the caught fish in inches/cm", source, category, "18.5");
-                variables.SetVariable("fish_value", "Gold value awarded for the catch", source, category, "150");
-                variables.SetVariable("fish_gold", "Gold value awarded for the catch (alias of fish_value)", source, category, "150");
+                variables.SetVariable("fish_gold", "Gold value awarded for the catch", source, category, "150");
                 variables.SetVariable("fish_rarity", "Rarity tier of the catch", source, category, "Rare");
                 variables.SetVariable("fish_stars", "Star quality rating of the catch", source, category, "2");
                 variables.SetVariable("fish_categories", "Categories assigned to the caught fish", source, category, "River, Freshwater");
@@ -73,10 +70,8 @@ public class FishingTriggerVariableResolver : ITriggerVariableResolver
             {
                 var source = sourcePrefix != null ? $"{sourcePrefix} (Tournament Catch: {triggerName})" : $"Trigger: Fishing Tournament Catch ({triggerName})";
                 variables.SetVariable("User", "Chatter participating in the tournament", source, category, "angler123");
-                variables.SetVariable("fish_name", "Fish species caught", source, category, "Golden Bass");
-                variables.SetVariable("fish_type", "Fish species caught (alias of fish_name)", source, category, "Golden Bass");
+                variables.SetVariable("fish_type", "Fish species caught", source, category, "Golden Bass");
                 variables.SetVariable("fish_weight", "Fish weight in lbs/kg", source, category, "6.8");
-                variables.SetVariable("fish_length", "Fish length in inches/cm", source, category, "22.4");
                 variables.SetVariable("fish_rarity", "Rarity tier of the catch", source, category, "Rare");
                 variables.SetVariable("fish_stars", "Star quality rating of the catch", source, category, "3");
                 variables.SetVariable("fish_gold", "Gold awarded for the catch", source, category, "250");

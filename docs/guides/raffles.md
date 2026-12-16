@@ -35,8 +35,12 @@ You can run several raffles at once. Give each its own **raffle key** and comman
 
 A running raffle isn't saved, so it ends if the bot restarts.
 
+## Choose the points
+
+**Games → Raffle Defaults** lists each raffle and the point type it pays. A point type set on the raffle's own **Raffle Start** step is used instead. Changing it doesn't affect a raffle that's already running.
+
+You can also click **Create Timed Raffle** there. It's the same form as the recipe, and can pay a random total between two amounts.
+
 ## Raffle or giveaway?
 
-Use a **raffle** for quick points during a stream. Use a **giveaway** for a real prize: viewers spend points on entries, possibly over several streams, and you draw when ready. Giveaways have their own menu.
-
-**More:** [Giveaway settings](/reference/features/giveaway-settings/prize-details) · [Drawing a winner](/reference/features/giveaway-draw/draw-process)
+Use a **raffle** for quick points during a stream. Use a **giveaway** for a real prize: viewers spend points on entries, possibly over several streams, and you draw when ready. See [Giveaways](/features/giveaways).

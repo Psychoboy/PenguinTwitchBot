@@ -810,5 +810,17 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
 
         }
 
+        [Fact]
+        public async Task ExampleGiveawayText_HasNoLinksOrPrices()
+        {
+            gameSettingsService.GetStringSetting(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()).Returns(x => x.ArgAt<string>(2));
+
+            foreach (var text in new[] { await giveawayFeature.GetRules(), await giveawayFeature.GetCooldowns(), await giveawayFeature.GetTerms() })
+            {
+                Assert.NotEmpty(text);
+                Assert.DoesNotContain("http", text);
+                Assert.DoesNotContain("$", text);
+            }
+        }
     }
 }

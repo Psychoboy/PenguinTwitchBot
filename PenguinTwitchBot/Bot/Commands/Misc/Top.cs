@@ -29,9 +29,8 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             await RegisterDefaultCommand("top10", this, moduleName);
             await RegisterDefaultCommand("top5", this, moduleName);
             await RegisterDefaultCommand("toptime", this, moduleName);
-            await RegisterDefaultCommand("toptickets", this, moduleName);
+            await UnregisterDefaultCommand("toptickets");
             await RegisterDefaultCommand("toptournaments", this, moduleName);
-            //await RegisterDefaultCommand("topticket", this, moduleName); Add alias
             await RegisterDefaultCommand("loudest", this, moduleName);
             await pointsSystem.RegisterDefaultPointForGame(ModuleName);
             logger.LogInformation("Registered commands for {moduleName}", moduleName);

@@ -33,6 +33,8 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
         public static readonly string FAIL = "Failure";
         public static readonly string COST = "Cost";
         public static readonly string WIN_MULTIPLIER = "WinMultiplier";
+        public const double DEFAULT_WIN_MULTIPLIER = 3.0;
+        public const double MINIMUM_WIN_MULTIPLIER = 2.0;
 
         internal ITools Tools { get; set; } = new Tools();
 
@@ -81,9 +83,9 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
             var startMessage = starting;
             if (chosenWire.Equals(e.Arg, StringComparison.OrdinalIgnoreCase))
             {
-                var multiplier = 3;
-                var min = cost * multiplier - cost / multiplier;
-                var max = cost * multiplier + cost / multiplier;
+                var multiplier = MaxBetSettings.ClampPayoutMultiplier(
+                    await gameSettingsService.GetDoubleSetting(GAMENAME, WIN_MULTIPLIER, DEFAULT_WIN_MULTIPLIER), MINIMUM_WIN_MULTIPLIER);
+                var (min, max) = GetPayoutRange(cost, multiplier);
                 var value = Tools.Next(min, max + 1);
                 await pointsSystem.AddPointsByUserIdAndGame(e.UserId, ModuleName, value);
                 var success = await gameSettingsService.GetStringSetting(GAMENAME, SUCCESS, "The bomb goes silent. As a thank for saving the day you got awarded {Points} {PointType}");
@@ -123,6 +125,13 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                         { "CorrectWire", chosenWire }
                     });
             }
+        }
+
+        internal static (int Min, int Max) GetPayoutRange(int cost, double multiplier)
+        {
+            var average = Math.Floor(cost * multiplier);
+            var spread = Math.Floor(cost / multiplier);
+            return ((int)Math.Min(average - spread, int.MaxValue - 1), (int)Math.Min(average + spread, int.MaxValue - 1));
         }
 
         private async Task<string> ReplaceVariables(string msg, string name, string wire, int points, List<string> wires)

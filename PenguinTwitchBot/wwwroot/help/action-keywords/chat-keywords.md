@@ -1,13 +1,10 @@
-# Action Keywords
+# Keywords
 
-The [Keywords](/actions/keywords) manager allows streamers to execute automated actions whenever specific words, phrases, or emotes appear in general chat messages, without requiring a leading exclamation mark (`!`).
+A keyword starts an action when it appears in a message, with no `!`. Make it here, then add a **Chat Keyword** trigger to an action.
 
-## How Keywords Differ from Commands
+- Plain text matches anywhere, so `gg` also matches "bigger".
+- Turn on **Is Regex** to be exact: `\bgg\b` is the whole word, `^gg$` is the whole message, `^hello` is the start of one.
+- Try it under **Test Message** before you save.
+- Set a global cooldown, or a popular word will flood your chat.
 
-- **No Command Prefix**: Keywords trigger naturally when viewers type phrases in conversation (e.g. "gg", "rip", "hypers", "welcome").
-- **Match Types**:
-  - **Contains**: Triggers if the keyword appears anywhere within the message text.
-  - **Exact Match**: Triggers only if the message matches the keyword exclusively.
-  - **Starts With**: Triggers if the message begins with the keyword.
-- **Cooldowns**: To prevent chat spam from firing repeated actions, keywords support strict global and user cooldowns.
-- **Action Execution**: Triggers any linked Action in the Actions engine, such as playing sound effects (`PlaySound`), overlay alerts (`Alert`), or fireworks.
+Messages that start with `!` are ignored. If several keywords match, only the first one runs.

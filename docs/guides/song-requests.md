@@ -40,4 +40,4 @@ Ban songs, or stop the same one coming back too soon, in **Music Manager**.
 YouTube songs are usually copyrighted. Twitch can mute recordings or act on claims, so play what you have the right to use.
 :::
 
-**More:** [Music player](/reference/features/music/player) · [Playlists](/reference/features/music/playlists) · [YouTube error 150](/help/troubleshooting#songs-skip-with-error-150)
+**More:** [Music player in detail](/features/music) · [YouTube error 150](/help/troubleshooting#songs-skip-with-error-150)

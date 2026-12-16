@@ -35,7 +35,6 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
         variables.SetVariable("IsVip", "True if the chatter is a channel VIP", source, category, "false");
         variables.SetVariable("IsSub", "True if the chatter is a channel subscriber", source, category, "true");
         variables.SetVariable("IsBroadcaster", "True if the chatter is the broadcaster", source, category, "false");
-        variables.SetVariable("Channel", "The name of the Twitch channel", source, category, "channel_name");
 
         // Parse or infer command name and event type
         var (commandName, eventType) = ExtractCommandAndEventType(trigger, triggerName);
@@ -72,6 +71,19 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             case "slot":
             case "slots":
                 ResolveSlotsVariables(variables, source, category, eventType);
+                break;
+
+            case "roulette":
+                variables.SetVariable("BetAmount", "Points bet", source, category, "100");
+                variables.SetVariable("RolledValue", "Number rolled", source, category, "42");
+                variables.SetVariable("TotalBet", "Points the viewer has bet this stream", source, category, "500");
+                variables.SetVariable("TotalPoints", "Points the viewer has now", source, category, "1,500");
+                break;
+
+            case "ffa":
+                variables.SetVariable("Winner", "Display name of the winner", source, category, "Penguin_Fan");
+                variables.SetVariable("Winnings", "Points won", source, category, "500");
+                variables.SetVariable("ParticipantCount", "Number of viewers who joined", source, category, "5");
                 break;
 
             case "steal":

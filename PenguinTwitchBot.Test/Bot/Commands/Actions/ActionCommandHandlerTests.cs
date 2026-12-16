@@ -2,6 +2,7 @@ using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Actions.Utilities;
 using PenguinTwitchBot.Bot.Commands;
 using PenguinTwitchBot.Bot.Commands.Actions;
+using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Database.Bot.Actions;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
@@ -20,6 +21,8 @@ public class ActionCommandHandlerTests
     private readonly IAction _actionService;
     private readonly IActionCommandService _actionCommandService;
     private readonly ICommandHandler _commandHandler;
+    private readonly ICommandCostService _costService;
+    private readonly IServiceBackbone _serviceBackbone;
     private readonly ILogger<ActionCommandHandler> _logger;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ActionCommandHandler _handler;
@@ -30,6 +33,9 @@ public class ActionCommandHandlerTests
         _actionService = Substitute.For<IAction>();
         _actionCommandService = Substitute.For<IActionCommandService>();
         _commandHandler = Substitute.For<ICommandHandler>();
+        _costService = Substitute.For<ICommandCostService>();
+        _costService.TryChargeAsync(default!, default!).ReturnsForAnyArgs(true);
+        _serviceBackbone = Substitute.For<IServiceBackbone>();
         _logger = Substitute.For<ILogger<ActionCommandHandler>>();
 
         var services = new ServiceCollection();
@@ -47,6 +53,8 @@ public class ActionCommandHandlerTests
         _handler = new ActionCommandHandler(
             _scopeFactory,
             _commandHandler,
+            _costService,
+            _serviceBackbone,
             _logger);
     }
 
@@ -378,5 +386,41 @@ public class ActionCommandHandlerTests
 
         await _commandHandler.DidNotReceive().AddGlobalCooldown(Arg.Any<string>(), Arg.Any<int>());
         await _commandHandler.DidNotReceive().AddCoolDown(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>());
+    }
+
+    private RunCommandNotification SetUpCostlyCommand(bool onlineOnly)
+    {
+        _actionCommandService.GetByCommandNameAsync("test").Returns(new ActionCommand { CommandName = "test", Cost = 50, UserCooldown = 5 });
+        _commandHandler.CheckPermission(default!, default!).ReturnsForAnyArgs(true);
+        _commandHandler.IsCoolDownExpired(default!, default!).ReturnsForAnyArgs(true);
+        _commandHandler.IsGlobalCoolDownExpiredWithMessageForAction(default!, default!, default!).ReturnsForAnyArgs(true);
+        _actionManagement.GetActionsByCommandIdEnabledAsync(default).ReturnsForAnyArgs([new ActionType { Name = "a", OnlineOnly = onlineOnly }]);
+        return new RunCommandNotification { EventArgs = new CommandEventArgs { Command = "test", Name = "viewer", DisplayName = "Viewer", UserId = "1" } };
+    }
+
+    [Fact]
+    public async Task Handle_CannotAffordCost_DoesNotRunOrStartCooldown()
+    {
+        var notification = SetUpCostlyCommand(onlineOnly: false);
+        _costService.TryChargeAsync(default!, default!).ReturnsForAnyArgs(false);
+
+        await _handler.Handle(notification, CancellationToken.None);
+
+        await _costService.ReceivedWithAnyArgs(1).TryChargeAsync(default!, default!);
+        await _actionService.DidNotReceiveWithAnyArgs().EnqueueAction(default!, default!);
+        await _commandHandler.DidNotReceiveWithAnyArgs().AddCoolDown(default!, default!, default(int));
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    public async Task Handle_OnlineOnlyAction_ChargesOnlyWhileLive(bool live, int charges)
+    {
+        var notification = SetUpCostlyCommand(onlineOnly: true);
+        _serviceBackbone.IsOnline.Returns(live);
+
+        await _handler.Handle(notification, CancellationToken.None);
+
+        await _costService.ReceivedWithAnyArgs(charges).TryChargeAsync(default!, default!);
     }
 }

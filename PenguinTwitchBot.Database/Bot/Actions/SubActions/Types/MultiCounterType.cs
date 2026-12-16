@@ -21,8 +21,8 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
     public class MultiCounterType : SubActionType, ISubActionUIProvider
     {
         public MultiCounterType() { SubActionTypes = SubActionTypes.MultiCounter; }
-        public int? Min { get; set; } = 0;
-        public int? Max { get; set; } = 100;
+        public int? Min { get; set; }
+        public int? Max { get; set; }
         public string Name { get; set; } = "";
         public CounterOperation Operation { get; set; } = CounterOperation.CommandArgs;
         public int? Value { get; set; }
@@ -79,7 +79,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                     Label = "Minimum Value (Override)",
                     FieldType = UIFieldType.Number,
                     Clearable = true,
-                    HelperText = "Optional minimum bound override."
+                    HelperText = "Leave empty to use the counter's own minimum."
                 },
                 new()
                 {
@@ -87,7 +87,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                     Label = "Maximum Value (Override)",
                     FieldType = UIFieldType.Number,
                     Clearable = true,
-                    HelperText = "Optional maximum bound override."
+                    HelperText = "Leave empty to use the counter's own maximum."
                 },
                 new()
                 {

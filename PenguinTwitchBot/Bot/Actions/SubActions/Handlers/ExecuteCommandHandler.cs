@@ -64,6 +64,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             }
 
             eventArgs.Command = cleanCommandName;
+            eventArgs.SkipCost = true;
             eventArgs.IsFromAction = true;
             var args = VariableReplacer.ReplaceVariables(executeCommand.Text, variables);
             eventArgs.Args = string.IsNullOrWhiteSpace(args) ? [] : [.. args.Split(' ', StringSplitOptions.RemoveEmptyEntries)];
