@@ -29,6 +29,18 @@ public sealed class StaleFileCleanerTests : IDisposable
 
     private bool Exists(string relativePath) => File.Exists(Path.Combine(_root, relativePath.Replace('/', Path.DirectorySeparatorChar)));
 
+    [Theory]
+    [InlineData("PenguinTwitchBot.Setup")]
+    [InlineData("PenguinTwitchBot.Setup.exe")]
+    public void RemovesTheOldSetupProgram(string fileName)
+    {
+        Touch(fileName, "PenguinTwitchBot", "appsettings.secrets.json");
+
+        var stale = StaleFileCleaner.FindStaleFiles(_root, ["PenguinTwitchBot"], _ => { });
+
+        Assert.Equal([fileName], stale);
+    }
+
     [Fact]
     public void RemovesBlazorLeftoversButKeepsCurrentAndUserFiles()
     {

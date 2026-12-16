@@ -223,9 +223,9 @@ namespace PenguinTwitchBot.Bot.TwitchServices
                     logger.LogInformation("Successfully requested bot access token");
                     var content = await response.Content.ReadAsStringAsync();
                     var tokenResponse = System.Text.Json.JsonSerializer.Deserialize<TwitchTokenResponse>(content);
-                    if (tokenResponse == null)
+                    if (string.IsNullOrWhiteSpace(tokenResponse?.AccessToken))
                     {
-                        logger.LogError("Failed to deserialize token response");
+                        logger.LogError("Twitch returned no bot access token");
                         return false;
                     }
                     configuration["twitchBotAccessToken"] = tokenResponse.AccessToken;

@@ -182,13 +182,73 @@ public class HomeControllerTests
         }
     }
 
+    [Theory]
+    [InlineData("bot", true, "/settings/bot-auth", false)]
+    [InlineData("bot", false, "/settings/bot-auth", true)]
+    [InlineData("other", true, "/settings/bot-auth?wrongBotAccount=other", false)]
+    public async Task OAuthRedirect_BotIntent_PrefersTheAppTokenAndRejectsOtherAccounts(
+        string login, bool appTokenAvailable, string expectedRedirect, bool storesUserToken)
+    {
+        var (sut, authClient, _, _, _, tempFile) = CreateSutWithTwitchService(out var twitchChatBot);
+        try
+        {
+            sut.HttpContext.RequestServices.GetRequiredService<IMemoryCache>()
+                .Set("bot-state", new HomeController.OAuthStateEntry(HomeController.OAuthIntent.Bot));
+            authClient.ExchangeCodeAsync("test-client", "test-secret", "test-code", "http://localhost/redirect")
+                .Returns(new TwitchAuthTokenResponse { AccessToken = "user-token", RefreshToken = "refresh", ExpiresIn = 14000 });
+            authClient.GetAuthenticatedUserAsync("test-client", "user-token")
+                .Returns(new TwitchAuthenticatedUser { Id = "2", Login = login, DisplayName = login, ProfileImageUrl = "" });
+            twitchChatBot.RefreshAccessToken().Returns(appTokenAvailable);
+
+            var result = await sut.OAuthRedirect("test-code", "bot-state", null);
+
+            Assert.Equal(expectedRedirect, Assert.IsType<RedirectResult>(result).Url);
+            Assert.Equal(storesUserToken, (await File.ReadAllTextAsync(tempFile)).Contains("user-token"));
+            await twitchChatBot.Received(login == "bot" ? 1 : 0).RefreshAccessToken();
+        }
+        finally
+        {
+            if (File.Exists(tempFile)) File.Delete(tempFile);
+        }
+    }
+
+    private static readonly PenguinTwitchBot.Setup.SetupLogin SetupTicket = new();
+
+    [Fact]
+    public async Task SetupLogin_SignsInOnceWithoutStoringTwitchTokens()
+    {
+        var (sut, _, _, fakeAuthService) = CreateSut();
+        var token = SetupTicket.Issue(new TwitchAuthenticatedUser { Id = "1", Login = "streamer", DisplayName = "Streamer", ProfileImageUrl = "" });
+        sut.Request.Headers.Cookie = $"{PenguinTwitchBot.Setup.SetupLogin.CookieName}={token}";
+
+        Assert.Equal("/", Assert.IsType<RedirectResult>(await sut.SetupLogin()).Url);
+
+        Assert.True(fakeAuthService.LastPrincipal!.IsInRole("Streamer"));
+        Assert.Empty(fakeAuthService.LastProperties!.GetTokens());
+        Assert.Equal("/signin?r=/", Assert.IsType<RedirectResult>(await sut.SetupLogin()).Url);
+    }
+
+    [Fact]
+    public void BotSignin_AsksOnlyForBotPermissions()
+    {
+        var (sut, _, _, _) = CreateSut();
+
+        var url = Assert.IsType<RedirectResult>(sut.BotSignin()).Url;
+
+        Assert.Contains("user:write:chat", url);
+        Assert.DoesNotContain("channel:manage:broadcast", url);
+    }
+
     private static (HomeController sut, IAuthClient authClient, IViewerFeature viewerFeature, FakeAuthenticationService fakeAuthService) CreateSut()
     {
         var (sut, authClient, viewerFeature, fakeAuthService, _, _) = CreateSutWithTwitchService();
         return (sut, authClient, viewerFeature, fakeAuthService);
     }
 
-    private static (HomeController sut, IAuthClient authClient, IViewerFeature viewerFeature, FakeAuthenticationService fakeAuthService, ITwitchService twitchService, string tempFile) CreateSutWithTwitchService()
+    private static (HomeController sut, IAuthClient authClient, IViewerFeature viewerFeature, FakeAuthenticationService fakeAuthService, ITwitchService twitchService, string tempFile) CreateSutWithTwitchService() =>
+        CreateSutWithTwitchService(out _);
+
+    private static (HomeController sut, IAuthClient authClient, IViewerFeature viewerFeature, FakeAuthenticationService fakeAuthService, ITwitchService twitchService, string tempFile) CreateSutWithTwitchService(out ITwitchChatBot twitchChatBot)
     {
         var tempFile = Path.GetTempFileName();
         File.WriteAllText(tempFile, "{}");
@@ -207,7 +267,7 @@ public class HomeControllerTests
         var logger = Substitute.For<ILogger<HomeController>>();
         var settingsManager = new SettingsFileManager(Substitute.For<ILogger<SettingsFileManager>>(), config);
         var viewerFeature = Substitute.For<IViewerFeature>();
-        var twitchChatBot = Substitute.For<ITwitchChatBot>();
+        twitchChatBot = Substitute.For<ITwitchChatBot>();
         var twitchService = Substitute.For<ITwitchService>();
         var authClient = Substitute.For<IAuthClient>();
 
@@ -224,7 +284,7 @@ public class HomeControllerTests
         httpContext.Request.Scheme = "http";
         httpContext.Request.Host = new HostString("localhost");
 
-        var sut = new HomeController(config, logger, settingsManager, viewerFeature, provider.GetRequiredService<IMemoryCache>(), twitchChatBot, twitchService, authClient)
+        var sut = new HomeController(config, logger, settingsManager, viewerFeature, provider.GetRequiredService<IMemoryCache>(), twitchChatBot, twitchService, authClient, setupLogin: SetupTicket)
         {
             ControllerContext = new ControllerContext
             {

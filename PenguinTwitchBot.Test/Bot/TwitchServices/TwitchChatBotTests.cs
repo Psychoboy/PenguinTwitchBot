@@ -49,6 +49,26 @@ namespace PenguinTwitchBot.Test.Bot.TwitchServices
         }
 
         [Theory]
+        [InlineData("{}")]
+        [InlineData("""{"access_token":" "}""")]
+        public async Task RefreshAccessToken_BlankToken_FailsAndKeepsTheOldOne(string body)
+        {
+            var factory = Substitute.For<IHttpClientFactory>();
+            factory.CreateClient(Arg.Any<string>()).Returns(new HttpClient(new StubHandler(body)));
+            var bot = new TwitchChatBot(_logger, _configuration, _twitchService, _authClient, _chatClient, _messageIdTracker,
+                _settingsFileManager, httpClientFactory: factory);
+
+            Assert.False(await bot.RefreshAccessToken());
+            Assert.Equal("test-access-token", _configuration["twitchBotAccessToken"]);
+        }
+
+        private sealed class StubHandler(string body) : HttpMessageHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+                Task.FromResult(new HttpResponseMessage { Content = new StringContent(body) });
+        }
+
+        [Theory]
         [InlineData(true, true)]
         [InlineData(false, false)]
         public async Task ReplyToMessage_ReportsWhetherTheReplyWasSent(bool isSent, bool expected)

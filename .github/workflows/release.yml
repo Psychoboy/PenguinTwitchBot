@@ -104,10 +104,6 @@ jobs:
       shell: pwsh
       run: dotnet publish PenguinTwitchBot/PenguinTwitchBot.csproj -c Release -r ${{ matrix.rid }} --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:Version=${{ steps.version.outputs.VERSION }}" "-p:InformationalVersion=${{ steps.version.outputs.VERSION }}"
 
-    - name: Publish Setup
-      shell: pwsh
-      run: dotnet publish PenguinTwitchBot.Setup/PenguinTwitchBot.Setup.csproj -c Release -r ${{ matrix.rid }} --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:Version=${{ steps.version.outputs.VERSION }}" "-p:InformationalVersion=${{ steps.version.outputs.VERSION }}"
-
     - name: Publish Updater
       shell: pwsh
       run: dotnet publish PenguinTwitchBot.Updater/PenguinTwitchBot.Updater.csproj -c Release -r ${{ matrix.rid }} --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:Version=${{ steps.version.outputs.VERSION }}" "-p:InformationalVersion=${{ steps.version.outputs.VERSION }}"
@@ -124,7 +120,6 @@ jobs:
         New-Item -ItemType Directory -Path $fullTmp | Out-Null
 
         Copy-Item -Path "PenguinTwitchBot/bin/Release/net11.0/${{ matrix.rid }}/publish/*" -Destination $fullTmp -Recurse -Force
-        Copy-Item -Path "PenguinTwitchBot.Setup/bin/Release/net11.0/${{ matrix.rid }}/publish/*" -Destination $fullTmp -Recurse -Force
 
         New-Item -ItemType Directory -Path "$fullTmp/Updater" -Force | Out-Null
         Copy-Item -Path "PenguinTwitchBot.Updater/bin/Release/net11.0/${{ matrix.rid }}/publish/*" -Destination "$fullTmp/Updater" -Recurse

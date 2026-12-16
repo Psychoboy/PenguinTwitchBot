@@ -37,7 +37,7 @@ namespace PenguinTwitchBot.CustomMiddleware
 {
     public static class BotCommandsRegistry
     {
-        public static IServiceCollection AddBotCommands(this IServiceCollection services)
+        public static IServiceCollection AddTwitchAuth(this IServiceCollection services)
         {
             const string helixHttpClientName = "TwitchHelix";
             const string twitchIdHttpClientName = "TwitchId";
@@ -66,6 +66,14 @@ namespace PenguinTwitchBot.CustomMiddleware
                 AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate,
             });
 
+            services.AddSingleton<IAuthTransport, AuthTransport>();
+            services.AddSingleton<IAuthClient, AuthClient>();
+            return services;
+        }
+
+        public static IServiceCollection AddBotCommands(this IServiceCollection services)
+        {
+            services.AddTwitchAuth();
             services.AddTransient<IWebsocketClient, WebsocketClient>();
             services.AddSingleton<TwitchApi.EventSub.Websockets.IEventSubWebsocketClient>(x => new TwitchApi.EventSub.Websockets.EventSubWebsocketClient(x.GetRequiredService<ILogger<TwitchApi.EventSub.Websockets.EventSubWebsocketClient>>(), x.GetRequiredService<IServiceProvider>(), x.GetRequiredService<IWebsocketClient>()));
 
@@ -73,8 +81,6 @@ namespace PenguinTwitchBot.CustomMiddleware
             
             services.AddSingleton<IServiceBackbone, ServiceBackbone>();
             services.AddSingleton<ITwitchService, TwitchService>();
-            services.AddSingleton<IAuthTransport, AuthTransport>();
-            services.AddSingleton<IAuthClient, AuthClient>();
             services.AddSingleton<IChatTransport, ChatTransport>();
             services.AddSingleton<IChatClient, ChatClient>();
             services.AddSingleton<IChannelPointsTransport, ChannelPointsTransport>();

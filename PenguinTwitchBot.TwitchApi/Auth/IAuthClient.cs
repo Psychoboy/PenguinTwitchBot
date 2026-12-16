@@ -8,4 +8,5 @@ public interface IAuthClient
     Task<TwitchAuthenticatedUser?> GetAuthenticatedUserAsync(string clientId, string accessToken);
     Task<TokenValidation?> ValidateAccessTokenAsync(string accessToken);
     Task<TokenRefresh> RefreshAuthTokenAsync(string refreshToken, string clientSecret, string clientId);
+    Task<string> GetAppAccessTokenAsync(string clientId, string clientSecret);
 }

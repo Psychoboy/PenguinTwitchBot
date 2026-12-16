@@ -20,6 +20,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, Info, KeyRound, LogIn, MessageSquare, RefreshCw, Save, ShieldCheck, Tv, Undo2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   BOT_SIGN_IN_URL,
   CLIENT_ID_MAX,
@@ -107,6 +108,8 @@ function BotAuthContent() {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: QUERY_KEY, queryFn: ({ signal }) => fetchBotAuthStatus(signal) });
   const status = query.data;
+  const [searchParams] = useSearchParams();
+  const wrongBotAccount = searchParams.get('wrongBotAccount');
 
   const onAction = (result: BotAuthActionResultDto) => {
     queryClient.setQueryData<BotAuthStatusDto>(QUERY_KEY, result.status);
@@ -150,6 +153,13 @@ function BotAuthContent() {
             Refresh Status
           </Button>
         </Group>
+
+        {wrongBotAccount && (
+          <Alert color="ptbWarning" title="Wrong Twitch account">
+            You signed in as {wrongBotAccount}, which is not the configured bot account, so nothing was changed. Sign in with the bot
+            account, or change the bot username below first.
+          </Alert>
+        )}
 
         {query.isLoading ? (
           <Skeleton height={420} />
