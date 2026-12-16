@@ -1,5 +1,5 @@
 import { MantineProvider } from '@mantine/core';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SetupApp, highestStep } from './SetupApp';
 import type { SetupState } from './setupApi';
@@ -52,6 +52,46 @@ describe('SetupApp', () => {
   it('asks other computers for the code', async () => {
     renderSetup({ authorized: false });
     expect(await screen.findByLabelText('Setup code')).toBeInTheDocument();
+  });
+
+  it('explains which address to use instead of asking for the code over plain http', async () => {
+    renderSetup({ authorized: false, redirectUriAllowed: false });
+    expect(await screen.findByText("Setup can't be used at this address")).toBeInTheDocument();
+    expect(screen.queryByLabelText('Setup code')).not.toBeInTheDocument();
+  });
+
+  it('ignores a status check that was still running when the bot account was chosen', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let answerPoll: (response: Response) => void = () => {};
+    const waiting = { ...complete, botLogin: null };
+    let reads = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith('/authorize')) return json({ url: 'https://id.twitch.tv/x' });
+      if (url.endsWith('/use-streamer-as-bot')) return json({ ...complete, botLogin: 'streamer' });
+      return ++reads === 1 ? json(waiting) : new Promise((resolve) => (answerPoll = resolve));
+    });
+    window.sessionStorage.setItem('ptb_setup_step', '3');
+    render(
+      <MantineProvider>
+        <SetupApp />
+      </MantineProvider>
+    );
+    try {
+      fireEvent.click(await screen.findByRole('button', { name: 'Get a link for another browser' }));
+      await screen.findByText('https://id.twitch.tv/x');
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(reads).toBe(2);
+      fireEvent.click(screen.getByRole('button', { name: 'Use streamer' }));
+      await screen.findByRole('button', { name: 'Next' });
+      await act(async () => {
+        answerPoll(await json(waiting));
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('offers cancel only when the bot is already set up', async () => {

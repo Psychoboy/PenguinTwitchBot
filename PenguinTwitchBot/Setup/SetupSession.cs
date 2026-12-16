@@ -14,7 +14,7 @@ public sealed class SetupSession
     private const string SqlitePrefix = "Data Source=";
     private static readonly TimeSpan SignInLifetime = TimeSpan.FromMinutes(10);
 
-    private sealed record PendingSignIn(SetupAccount Account, string RedirectUri, bool OtherBrowser, DateTimeOffset Expires);
+    private sealed record PendingSignIn(string ClientId, SetupAccount Account, string RedirectUri, bool OtherBrowser, DateTimeOffset Expires);
     private sealed record StreamerSignIn(string AccessToken, string RefreshToken, TwitchAuthenticatedUser User);
 
     private readonly ISettingsFileManager _settings;
@@ -22,7 +22,9 @@ public sealed class SetupSession
     private readonly string _secretsFile;
     private readonly ILogger<SetupSession> _logger;
     private readonly ConcurrentDictionary<string, PendingSignIn> _pending = new();
-    private readonly SemaphoreSlim _completeLock = new(1, 1);
+    private readonly SemaphoreSlim _finishLock = new(1, 1);
+    private readonly Lock _answersLock = new();
+    private readonly string? _requiredProvider;
     private readonly string _savedProvider;
     private readonly string _savedSqlite;
     private readonly string _savedPostgres;
@@ -36,8 +38,9 @@ public sealed class SetupSession
     private string? _botLogin;
     private bool _botChanged;
     private string? _signInError;
+    private bool _finished;
 
-    public SetupSession(ISettingsFileManager settings, IAuthClient authClient, string secretsFile, ILogger<SetupSession> logger)
+    public SetupSession(ISettingsFileManager settings, IAuthClient authClient, string secretsFile, ILogger<SetupSession> logger, string? databaseProviderOverride = null)
     {
         _settings = settings;
         _authClient = authClient;
@@ -51,7 +54,8 @@ public sealed class SetupSession
         _clientId = Read("twitchClientId");
         _clientSecret = Read("twitchClientSecret");
         _hasWebAuth = Read("webauth").Length > 0;
-        _savedProvider = Read("Database.Provider").Trim().ToLowerInvariant() is "postgres" or "postgresql" ? "postgres" : "sqlite";
+        _requiredProvider = string.IsNullOrWhiteSpace(databaseProviderOverride) ? null : NormalizeProvider(databaseProviderOverride);
+        _savedProvider = (_requiredProvider ?? NormalizeProvider(Read("Database.Provider"))) == "postgres" ? "postgres" : "sqlite";
         _savedSqlite = Read("ConnectionStrings.SqliteConnection");
         _savedPostgres = Read("ConnectionStrings.PostgresConnection");
 
@@ -60,9 +64,6 @@ public sealed class SetupSession
     }
 
     public bool IsRerun { get; }
-
-    /// <summary>Null unless the streamer signed in during this run; saved settings alone don't prove who is here.</summary>
-    public TwitchAuthenticatedUser? SignedInStreamer => _newStreamer?.User;
 
     public SetupState GetState(string origin) => new(
         Authorized: true,
@@ -93,15 +94,19 @@ public sealed class SetupSession
 
         await RequestAppTokenAsync(clientId, clientSecret);
 
-        _twitchAppChanged |= clientChanged || clientSecret != _clientSecret;
-        _clientId = clientId;
-        _clientSecret = clientSecret;
-        if (clientChanged)
+        lock (_answersLock)
         {
-            // Twitch grants permission to one Client ID, so earlier sign-ins are worthless for a new one.
-            _streamerLogin = _botLogin = null;
-            _newStreamer = null;
-            _pending.Clear();
+            clientChanged = clientId != _clientId;
+            _twitchAppChanged |= clientChanged || clientSecret != _clientSecret;
+            _clientId = clientId;
+            _clientSecret = clientSecret;
+            if (clientChanged)
+            {
+                // Twitch grants permission to one Client ID, so earlier sign-ins are worthless for a new one.
+                _streamerLogin = _botLogin = null;
+                _newStreamer = null;
+                _pending.Clear();
+            }
         }
     }
 
@@ -115,7 +120,7 @@ public sealed class SetupSession
 
         var state = RandomNumberGenerator.GetHexString(32);
         var redirectUri = $"{origin}/redirect";
-        _pending[state] = new PendingSignIn(account, redirectUri, otherBrowser, DateTimeOffset.UtcNow.Add(SignInLifetime));
+        _pending[state] = new PendingSignIn(_clientId, account, redirectUri, otherBrowser, DateTimeOffset.UtcNow.Add(SignInLifetime));
 
         var scopes = account == SetupAccount.Bot ? TwitchScopes.Bot : TwitchScopes.Streamer;
         return "https://id.twitch.tv/oauth2/authorize" +
@@ -152,18 +157,26 @@ public sealed class SetupSession
                 return (pending.OtherBrowser, null);
             }
 
-            if (pending.Account == SetupAccount.Streamer)
+            lock (_answersLock)
             {
-                if (_botLogin != null && _botLogin == _streamerLogin && _botLogin != user.Login) _botLogin = null;
-                _streamerLogin = user.Login;
-                _newStreamer = new StreamerSignIn(tokens.AccessToken, tokens.RefreshToken, user);
+                if (pending.ClientId != _clientId)
+                {
+                    _signInError = "The Twitch application changed during that sign-in. Please sign in again.";
+                    return (pending.OtherBrowser, null);
+                }
+                if (pending.Account == SetupAccount.Streamer)
+                {
+                    if (_botLogin != null && _botLogin == _streamerLogin && _botLogin != user.Login) _botLogin = null;
+                    _streamerLogin = user.Login;
+                    _newStreamer = new StreamerSignIn(tokens.AccessToken, tokens.RefreshToken, user);
+                }
+                else
+                {
+                    _botLogin = user.Login;
+                    _botChanged = true;
+                }
+                _signInError = null;
             }
-            else
-            {
-                _botLogin = user.Login;
-                _botChanged = true;
-            }
-            _signInError = null;
             return (pending.OtherBrowser, user.Login);
         }
         catch (Exception ex)
@@ -176,24 +189,19 @@ public sealed class SetupSession
 
     public void UseStreamerAsBot()
     {
-        if (_streamerLogin == null) throw new SetupException("Sign in with your streamer account first.");
-        _botLogin = _streamerLogin;
-        _botChanged = true;
+        lock (_answersLock)
+        {
+            if (_streamerLogin == null) throw new SetupException("Sign in with your streamer account first.");
+            _botLogin = _streamerLogin;
+            _botChanged = true;
+        }
     }
 
     public static async Task<string> TestPostgresAsync(string? connectionString)
     {
-        NpgsqlConnectionStringBuilder builder;
-        try
-        {
-            builder = new NpgsqlConnectionStringBuilder(connectionString) { Timeout = 5, Pooling = false };
-        }
-        catch (ArgumentException ex)
-        {
-            throw new SetupException($"That connection string is not valid: {ex.Message}");
-        }
-        if (string.IsNullOrWhiteSpace(builder.Host) || string.IsNullOrWhiteSpace(builder.Database))
-            throw new SetupException("The connection string needs at least a Host and a Database.");
+        var builder = ParsePostgres(connectionString);
+        builder.Timeout = 5;
+        builder.Pooling = false;
 
         try
         {
@@ -203,7 +211,7 @@ public sealed class SetupSession
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.InvalidCatalogName)
         {
-            return $"Connected. The database '{builder.Database}' will be created when the bot starts.";
+            return $"Connected. The database '{builder.Database}' does not exist yet. The bot creates it when it starts, if this login is allowed to create databases.";
         }
         catch (Exception ex) when (ex is NpgsqlException or TimeoutException)
         {
@@ -211,50 +219,91 @@ public sealed class SetupSession
         }
     }
 
-    public async Task CompleteAsync(CompleteRequest request)
+    /// <returns>The saved streamer, or null unless they signed in during this run; saved settings alone don't prove who is here.</returns>
+    public async Task<TwitchAuthenticatedUser?> CompleteAsync(CompleteRequest request)
     {
-        await _completeLock.WaitAsync();
+        await _finishLock.WaitAsync();
         try
         {
-            if (_clientId.Length == 0 || _clientSecret.Length == 0) throw new SetupException("Enter your Twitch application details first.");
-            if (_streamerLogin == null) throw new SetupException("Sign in with your streamer account first.");
-            if (_botLogin == null) throw new SetupException("Choose the account your bot will chat with first.");
-
-            var changes = new Dictionary<string, object?>();
-            AddDatabaseChanges(request, changes);
-
-            if (_twitchAppChanged)
+            ThrowIfFinished();
+            Dictionary<string, object?> changes;
+            StreamerSignIn? streamer;
+            string clientId, clientSecret;
+            bool botChanged;
+            lock (_answersLock)
             {
-                changes["twitchClientId"] = _clientId;
-                changes["twitchClientSecret"] = _clientSecret;
+                (clientId, clientSecret, streamer, botChanged) = (_clientId, _clientSecret, _newStreamer, _botChanged);
+                changes = CollectChanges(request);
             }
-            if (_newStreamer != null)
-            {
-                changes["broadcaster"] = _streamerLogin;
-                changes["twitchAccessToken"] = _newStreamer.AccessToken;
-                changes["twitchRefreshToken"] = _newStreamer.RefreshToken;
-            }
-            if (_botChanged)
+            if (botChanged)
             {
                 // The sign-in gave this app permission to chat as the bot account. The bot itself runs on an app token,
                 // which lasts far longer and can be renewed without anyone signing in.
-                changes["botName"] = _botLogin;
-                changes["twitchBotAccessToken"] = await RequestAppTokenAsync(_clientId, _clientSecret);
+                changes["twitchBotAccessToken"] = await RequestAppTokenAsync(clientId, clientSecret);
                 changes["twitchBotRefreshToken"] = string.Empty;
             }
-            if (!_hasWebAuth) changes["webauth"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
-            if (changes.Count > 0) await SaveAsync(changes);
+            if (!File.Exists(_secretsFile)) await _settings.CreateAppSettings(changes);
+            else if (changes.Count > 0) await _settings.AddOrUpdateAppSettings(changes);
+            _finished = true;
+            return streamer?.User;
         }
         finally
         {
-            _completeLock.Release();
+            _finishLock.Release();
         }
+    }
+
+    public void Cancel()
+    {
+        if (!IsRerun) throw new SetupException("The bot can't start until setup is finished.");
+        if (!_finishLock.Wait(0)) throw new SetupException("Your settings are being saved, so setup can't be cancelled now.");
+        try
+        {
+            ThrowIfFinished();
+            _finished = true;
+        }
+        finally
+        {
+            _finishLock.Release();
+        }
+    }
+
+    private void ThrowIfFinished()
+    {
+        if (_finished) throw new SetupException("Setup has already finished. The bot is starting.");
+    }
+
+    private Dictionary<string, object?> CollectChanges(CompleteRequest request)
+    {
+        if (_clientId.Length == 0 || _clientSecret.Length == 0) throw new SetupException("Enter your Twitch application details first.");
+        if (_streamerLogin == null) throw new SetupException("Sign in with your streamer account first.");
+        if (_botLogin == null) throw new SetupException("Choose the account your bot will chat with first.");
+
+        var changes = new Dictionary<string, object?>();
+        AddDatabaseChanges(request, changes);
+
+        if (_twitchAppChanged)
+        {
+            changes["twitchClientId"] = _clientId;
+            changes["twitchClientSecret"] = _clientSecret;
+        }
+        if (_newStreamer != null)
+        {
+            changes["broadcaster"] = _streamerLogin;
+            changes["twitchAccessToken"] = _newStreamer.AccessToken;
+            changes["twitchRefreshToken"] = _newStreamer.RefreshToken;
+        }
+        if (_botChanged) changes["botName"] = _botLogin;
+        if (!_hasWebAuth) changes["webauth"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        return changes;
     }
 
     private void AddDatabaseChanges(CompleteRequest request, Dictionary<string, object?> changes)
     {
-        var provider = string.IsNullOrWhiteSpace(request.Provider) ? _savedProvider : request.Provider.Trim().ToLowerInvariant();
+        var provider = string.IsNullOrWhiteSpace(request.Provider) ? _savedProvider : NormalizeProvider(request.Provider);
+        if (_requiredProvider != null && provider != _requiredProvider)
+            throw new SetupException($"The DATABASE_PROVIDER environment variable is set to '{_requiredProvider}'. Choose that database, or remove the variable and start setup again.");
         if (provider is not ("sqlite" or "postgres")) throw new SetupException("Choose SQLite or PostgreSQL.");
         if (!IsRerun || provider != _savedProvider) changes["Database:Provider"] = provider;
 
@@ -265,31 +314,34 @@ public sealed class SetupSession
                 changes["ConnectionStrings:SqliteConnection"] = path.Length == 0 ? string.Empty : SqlitePrefix + path;
         }
 
+        if (provider != "postgres") return;
         var postgres = request.PostgresConnectionString?.Trim() ?? string.Empty;
-        if (postgres.Length > 0) changes["ConnectionStrings:PostgresConnection"] = postgres;
-        else if (provider == "postgres" && _savedPostgres.Length == 0) throw new SetupException("Enter a PostgreSQL connection string.");
+        if (postgres.Length > 0)
+        {
+            ParsePostgres(postgres);
+            changes["ConnectionStrings:PostgresConnection"] = postgres;
+        }
+        else if (_savedPostgres.Length == 0) throw new SetupException("Enter a PostgreSQL connection string.");
     }
 
-    private async Task SaveAsync(Dictionary<string, object?> changes)
+    private static NpgsqlConnectionStringBuilder ParsePostgres(string? connectionString)
     {
-        var created = false;
-        if (!File.Exists(_secretsFile))
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_secretsFile))!);
-            await File.WriteAllTextAsync(_secretsFile, "{}");
-            created = true;
-        }
+        NpgsqlConnectionStringBuilder builder;
         try
         {
-            await _settings.AddOrUpdateAppSettings(changes);
+            builder = new NpgsqlConnectionStringBuilder(connectionString);
         }
-        catch
+        catch (Exception ex) when (ex is ArgumentException or FormatException)
         {
-            // A leftover empty file would look like a finished setup on the next start.
-            if (created) File.Delete(_secretsFile);
-            throw;
+            throw new SetupException($"That connection string is not valid: {ex.Message}");
         }
+        return string.IsNullOrWhiteSpace(builder.Host) || string.IsNullOrWhiteSpace(builder.Database)
+            ? throw new SetupException("The connection string needs at least a Host and a Database.")
+            : builder;
     }
+
+    private static string NormalizeProvider(string provider) =>
+        provider.Trim().ToLowerInvariant() is var name && name == "postgresql" ? "postgres" : name;
 
     private async Task<string> RequestAppTokenAsync(string clientId, string clientSecret)
     {
@@ -307,7 +359,7 @@ public sealed class SetupSession
         }
     }
 
-    private static bool IsRedirectAllowed(string origin) =>
+    public static bool IsRedirectAllowed(string origin) =>
         Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
         (uri.Scheme == Uri.UriSchemeHttps || uri.Host is "localhost" or "127.0.0.1");
 

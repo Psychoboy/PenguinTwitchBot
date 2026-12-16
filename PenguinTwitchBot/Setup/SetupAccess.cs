@@ -35,17 +35,16 @@ public sealed class SetupAccess(Action<string> announceCode)
 
     public bool TryUnlock(string? code)
     {
-        string? replacement = null;
         lock (_lock)
         {
             if (FixedTimeEquals(code?.Trim().ToUpperInvariant(), _code)) return true;
             if (++_failures >= MaxFailuresPerCode)
             {
                 _failures = 0;
-                replacement = _code = NewCode();
+                _code = NewCode();
+                announceCode(_code);
             }
         }
-        if (replacement != null) announceCode(replacement);
         return false;
     }
 

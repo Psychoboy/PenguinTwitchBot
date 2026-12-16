@@ -181,12 +181,97 @@ public sealed class SetupTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("X-Forwarded-For", "203.0.113.5")]
-    [InlineData("Host", "evil.example")]
-    public async Task OtherComputersNeedTheCode(string header, string value)
+    [InlineData("http", false)]
+    [InlineData("https", true)]
+    public async Task OtherAddressesNeedHttpsEvenWithTheCode(string scheme, bool allowed)
     {
         await StartAsync(SavedConfig);
-        _client.DefaultRequestHeaders.TryAddWithoutValidation(header, value);
+        _client.DefaultRequestHeaders.Host = "bot.example";
+        _client.DefaultRequestHeaders.Add("X-Forwarded-Proto", scheme);
+        _client.DefaultRequestHeaders.Add("Cookie", $"{SetupAccess.CookieName}={_access.SessionToken}");
+
+        var state = await GetStateAsync();
+        Assert.Equal(allowed, state.Authorized);
+        Assert.Equal(allowed, state.RedirectUriAllowed);
+        Assert.Equal(allowed, (await SendAsync("unlock", new UnlockRequest(_access.Code))).IsSuccessStatusCode);
+        Assert.Equal(allowed, (await SendAsync("cancel", new { })).IsSuccessStatusCode);
+    }
+
+    [Fact]
+    public async Task CancelIsRefusedWhileSavingAndAfterwards()
+    {
+        await StartAsync(SavedConfig);
+        await PostAsync("use-streamer-as-bot", new { });
+        var token = new TaskCompletionSource<string>();
+        _auth.GetAppAccessTokenAsync("old-client", "old-secret").Returns(_ => token.Task);
+
+        var saving = SendAsync("complete", new CompleteRequest("sqlite", null, null));
+        await WaitForAppTokenRequestAsync();
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync("cancel", new { })).StatusCode);
+        token.SetResult("new-app-token");
+
+        Assert.True((await saving).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync("cancel", new { })).StatusCode);
+        Assert.Equal(SetupOutcome.Completed, await _finished.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal("old_streamer", (string?)ReadConfig()["botName"]);
+    }
+
+    [Fact]
+    public async Task SetupCanBeCancelledAfterAFailedSave()
+    {
+        await StartAsync(SavedConfig);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync("complete", new CompleteRequest("postgres", null, "not a connection string"))).StatusCode);
+        await PostAsync("cancel", new { });
+
+        Assert.Equal(SavedConfig, File.ReadAllText(SecretsFile));
+    }
+
+    [Fact]
+    public async Task ASignInFromThePreviousTwitchAppIsIgnored()
+    {
+        await StartAsync();
+        await PostAsync("twitch-app", new TwitchAppRequest("client", "secret"));
+        var tokens = new TaskCompletionSource<TwitchAuthTokenResponse?>();
+        var exchanging = new TaskCompletionSource();
+        _auth.ExchangeCodeAsync("client", "secret", "slow", Arg.Any<string>()).Returns(_ =>
+        {
+            exchanging.SetResult();
+            return tokens.Task;
+        });
+        _auth.GetAuthenticatedUserAsync(default!, default!).ReturnsForAnyArgs(
+            new TwitchAuthenticatedUser { Id = "1", Login = "streamer", DisplayName = "streamer", ProfileImageUrl = "" });
+        var authorize = await (await PostAsync("authorize", new { account = "Streamer", otherBrowser = false })).Content.ReadFromJsonAsync<AuthorizeResponse>();
+        var state = HttpUtility.ParseQueryString(new Uri(authorize!.Url).Query)["state"];
+
+        var callback = _client.GetAsync($"/redirect?code=slow&state={state}");
+        await exchanging.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await PostAsync("twitch-app", new TwitchAppRequest("other-client", "secret"));
+        tokens.SetResult(new TwitchAuthTokenResponse { AccessToken = "a", RefreshToken = "r", ExpiresIn = 14000 });
+        await callback;
+
+        var result = await GetStateAsync();
+        Assert.Null(result.StreamerLogin);
+        Assert.NotNull(result.SignInError);
+    }
+
+    [Theory]
+    [InlineData("sqlite", null, false)]
+    [InlineData("postgres", null, false)]
+    [InlineData("postgres", "Host=localhost;Database=bot", true)]
+    public async Task DatabaseProviderVariableIsRespected(string chosen, string? connection, bool accepted)
+    {
+        await StartAsync(SavedConfig, databaseProvider: "PostgreSQL");
+
+        Assert.Equal("postgres", (await GetStateAsync()).Database!.Provider);
+        Assert.Equal(accepted, (await SendAsync("complete", new CompleteRequest(chosen, null, connection))).IsSuccessStatusCode);
+    }
+
+    [Fact]
+    public async Task OtherComputersNeedTheCode()
+    {
+        await StartAsync(SavedConfig);
+        _client.DefaultRequestHeaders.Add("X-Forwarded-For", "203.0.113.5");
 
         var locked = await GetStateAsync();
         Assert.False(locked.Authorized);
@@ -246,7 +331,13 @@ public sealed class SetupTests : IAsyncLifetime
     public async Task InvalidPostgresConnectionIsExplained(string connectionString) =>
         await Assert.ThrowsAsync<SetupException>(() => SetupSession.TestPostgresAsync(connectionString));
 
-    private async Task StartAsync(string? config = null)
+    private async Task WaitForAppTokenRequestAsync()
+    {
+        for (var i = 0; i < 100 && !_auth.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IAuthClient.GetAppAccessTokenAsync)); i++)
+            await Task.Delay(50);
+    }
+
+    private async Task StartAsync(string? config = null, string? databaseProvider = null)
     {
         if (config != null)
         {
@@ -256,7 +347,7 @@ public sealed class SetupTests : IAsyncLifetime
 
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = _root, WebRootPath = _root });
         builder.Logging.ClearProviders();
-        builder.Configuration.AddInMemoryCollection([new("Secrets:SecretsConf", SecretsFile)]);
+        builder.Configuration.AddInMemoryCollection([new("Secrets:SecretsConf", SecretsFile), new("DATABASE_PROVIDER", databaseProvider)]);
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.Configure<ForwardedHeadersOptions>(o => o.ForwardedHeaders = ForwardedHeaders.All);
         _access = new SetupAccess(_announcedCodes.Add);

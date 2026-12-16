@@ -118,7 +118,7 @@ The bot then starts and the same page opens the **web dashboard**. You are alrea
 
 If you use a separate bot account, type `/mod your_bot_name` in your chat.
 
-**Setting up from another computer:** the setup page asks for a code, which is shown in the bot's console window or log. Twitch only accepts sign-ins from `localhost` or an `https://` address, so for a remote server run `ssh -L 5000:localhost:5000 your-server` and open `http://localhost:5000`.
+**Setting up from another computer:** Twitch only accepts sign-ins from `localhost` or an `https://` address, and so does the setup page. For a remote server, run `ssh -L 5000:localhost:5000 your-server` and open `http://localhost:5000`. If you open it at an `https://` address, it asks for a code, which is shown in the bot's console window or log.
 
 ### Running Setup Again
 
@@ -165,7 +165,7 @@ The database is created and migrated automatically on startup. You can switch da
 
 ## Optional Integrations
 
-All optional integrations can be added in the dashboard under **Settings → Integrations** once the bot is running.
+YouTube, Discord, weather and OpenAI can be added in the dashboard under **Settings → Integrations** once the bot is running. Google Text-to-Speech uses a `gtts.json` file instead; see [its setup steps](#google-text-to-speech-tts).
 
 ### YouTube / Song Requests
 Requires a **YouTube Data API v3** key from [Google Cloud Console](https://console.cloud.google.com/apis/library/youtube.googleapis.com). Used to search and queue YouTube videos for the song request feature.

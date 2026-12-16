@@ -30,6 +30,29 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             await AddOrUpdateSettingsInFile(settings, filePath, "updating batch settings");
         }
 
+        public async Task CreateAppSettings(IEnumerable<KeyValuePair<string, object?>> settings)
+        {
+            var filePath = Path.GetFullPath(_configuration["Secrets:SecretsConf"] ?? throw new Exception("Invalid file configuration"));
+            var jsonObj = new JObject();
+            foreach (var kvp in settings)
+            {
+                SetValueRecursively(kvp.Key, jsonObj, kvp.Value);
+            }
+
+            await _semaphoreSlim.WaitAsync();
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+                var tempFilePath = filePath + ".tmp";
+                await File.WriteAllTextAsync(tempFilePath, jsonObj.ToString(Formatting.Indented));
+                File.Move(tempFilePath, filePath);
+            }
+            finally
+            {
+                _semaphoreSlim.Release();
+            }
+        }
+
         public async Task AddOrUpdateMainAppSetting<T>(string sectionPathKey, T value)
         {
             var filePath = Path.Combine(Directory.GetCurrentDirectory(), "appsettings.json");

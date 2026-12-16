@@ -72,11 +72,12 @@ export function SetupApp() {
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (isCurrent: () => boolean = () => true) => {
     try {
-      setState(await fetchSetupState());
+      const latest = await fetchSetupState();
+      if (isCurrent()) setState(latest);
     } catch (err) {
-      setError(errorMessage(err));
+      if (isCurrent()) setError(errorMessage(err));
     }
   }, []);
 
@@ -117,7 +118,7 @@ export function SetupApp() {
       </Center>
     );
   } else if (!state.authorized) {
-    content = <UnlockStep busy={busy} run={run} onUnlocked={load} />;
+    content = !state.redirectUriAllowed ? <UnsafeAddress /> : <UnlockStep busy={busy} run={run} onUnlocked={load} />;
   } else {
     const active = Math.min(step, highestStep(state));
     const props: StepProps = { state, setState, busy, run, next: () => goTo(active + 1) };
@@ -155,6 +156,17 @@ export function SetupApp() {
         </Paper>
       </Stack>
     </Container>
+  );
+}
+
+function UnsafeAddress() {
+  const port = window.location.port || '5000';
+  return (
+    <Alert color="ptbWarning" title="Setup can't be used at this address">
+      Twitch only allows sign-ins from <Code>localhost</Code> or an <Code>https://</Code> address. If the bot runs on this computer,
+      open <Code>{`http://localhost:${port}`}</Code>. If it runs on another one, first run{' '}
+      <Code>{`ssh -L ${port}:localhost:${port} your-server`}</Code> on this computer, then open that same address.
+    </Alert>
   );
 }
 
@@ -255,12 +267,6 @@ function TwitchAppStep({ state, setState, busy, run, next }: StepProps) {
       }}
     >
       <Stack gap="md">
-        {!state.redirectUriAllowed && (
-          <Alert color="ptbWarning" title="Twitch won't accept this address">
-            Twitch only allows <Code>localhost</Code> or an <Code>https://</Code> address. If the bot runs on a remote server, run{' '}
-            <Code>ssh -L 5000:localhost:5000 your-server</Code> on this computer, then open <Code>http://localhost:5000</Code>.
-          </Alert>
-        )}
         <List type="ordered" spacing="xs">
           <List.Item>
             Open{' '}
@@ -344,13 +350,17 @@ function StreamerStep({ state, busy, run, next }: StepProps) {
   );
 }
 
-function BotStep({ state, setState, busy, run, next, reload }: StepProps & { reload: () => Promise<void> }) {
+function BotStep({ state, setState, busy, run, next, reload }: StepProps & { reload: (isCurrent: () => boolean) => Promise<void> }) {
   const [link, setLink] = useState<string | null>(null);
 
   useEffect(() => {
     if (!link) return undefined;
-    const timer = window.setInterval(() => void reload(), 3000);
-    return () => window.clearInterval(timer);
+    let current = true;
+    const timer = window.setInterval(() => void reload(() => current), 3000);
+    return () => {
+      current = false;
+      window.clearInterval(timer);
+    };
   }, [link, reload]);
 
   return (

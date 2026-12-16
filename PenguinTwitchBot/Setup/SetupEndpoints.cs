@@ -21,7 +21,8 @@ public static class SetupEndpoints
             sp.GetRequiredService<ISettingsFileManager>(),
             sp.GetRequiredService<IAuthClient>(),
             secretsFile,
-            sp.GetRequiredService<ILogger<SetupSession>>()));
+            sp.GetRequiredService<ILogger<SetupSession>>(),
+            sp.GetRequiredService<IConfiguration>()["DATABASE_PROVIDER"]));
         services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         return services;
     }
@@ -54,10 +55,11 @@ public static class SetupEndpoints
         });
 
         api.MapGet("/state", (HttpContext context, SetupSession session) =>
-            IsAllowed(context) ? session.GetState(Origin(context)) : new SetupState(Authorized: false));
+            IsAllowed(context) ? session.GetState(Origin(context)) : new SetupState(Authorized: false, RedirectUriAllowed: IsSecure(context)));
 
         api.MapPost("/unlock", async (UnlockRequest request, HttpContext context, SetupAccess access) =>
         {
+            if (!IsSecure(context)) throw new SetupException("Open setup at a localhost or https:// address first.");
             if (!access.TryUnlock(request.Code))
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(500), context.RequestAborted);
@@ -91,8 +93,7 @@ public static class SetupEndpoints
             Results.Ok(new { Message = await SetupSession.TestPostgresAsync(request.ConnectionString) }));
         secured.MapPost("/complete", async (CompleteRequest request, HttpContext context, SetupSession session, SetupLogin login) =>
         {
-            await session.CompleteAsync(request);
-            if (session.SignedInStreamer is { } streamer)
+            if (await session.CompleteAsync(request) is { } streamer)
             {
                 context.Response.Cookies.Append(SetupLogin.CookieName, login.Issue(streamer), new CookieOptions
                 {
@@ -107,7 +108,7 @@ public static class SetupEndpoints
         });
         secured.MapPost("/cancel", (HttpContext context, SetupSession session) =>
         {
-            if (!session.IsRerun) throw new SetupException("The bot can't start until setup is finished.");
+            session.Cancel();
             FinishAfterResponse(context, finish, SetupOutcome.Cancelled);
             return Results.NoContent();
         });
@@ -134,7 +135,10 @@ public static class SetupEndpoints
         });
     }
 
-    private static bool IsAllowed(HttpContext context) => context.Items[AllowedItem] is true;
+    private static bool IsAllowed(HttpContext context) => context.Items[AllowedItem] is true && IsSecure(context);
+
+    // Twitch refuses to sign anyone in at other addresses, and the Client Secret would cross the network unencrypted.
+    private static bool IsSecure(HttpContext context) => SetupSession.IsRedirectAllowed(Origin(context));
 
     private static string Origin(HttpContext context) =>
         $"{context.Request.Scheme}://{context.Request.Host.Value}{context.Request.PathBase.Value}".TrimEnd('/');

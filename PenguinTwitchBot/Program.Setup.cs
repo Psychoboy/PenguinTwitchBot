@@ -37,6 +37,8 @@ internal partial class Program
         builder.Logging.AddSimpleConsole(o => o.SingleLine = true);
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.Logging.AddFilter("Microsoft.Extensions.Hosting", LogLevel.None);
+        // The bot also reads Kestrel settings from here; setup has to listen on the same address.
+        builder.Configuration.AddJsonFile(secretsFile, optional: true, reloadOnChange: false);
         builder.Configuration["Secrets:SecretsConf"] = secretsFile;
 
         var access = new SetupAccess(code => Console.WriteLine($"  Too many wrong attempts. New setup code: {code}"));
