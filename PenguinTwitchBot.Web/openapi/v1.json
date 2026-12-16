@@ -419,6 +419,97 @@
         }
       }
     },
+    "/api/v1/admin/actions/starter-packs": {
+      "get": {
+        "tags": [
+          "ActionRecipes"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StarterPackDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/actions/starter-packs/{packId}/create": {
+      "post": {
+        "tags": [
+          "ActionRecipes"
+        ],
+        "parameters": [
+          {
+            "name": "packId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStarterPackRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStarterPackRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStarterPackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateStarterPackResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/action-resources/timers": {
       "get": {
         "tags": [
@@ -10400,6 +10491,83 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GameThemesResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/getting-started": {
+      "get": {
+        "tags": [
+          "GettingStarted"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GettingStartedDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/getting-started/dismissed": {
+      "put": {
+        "tags": [
+          "GettingStarted"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetGettingStartedDismissedRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetGettingStartedDismissedRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SetGettingStartedDismissedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GettingStartedDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/getting-started/overlay": {
+      "post": {
+        "tags": [
+          "GettingStarted"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GettingStartedDto"
                 }
               }
             }
@@ -24041,6 +24209,61 @@
           }
         }
       },
+      "CreateStarterPackItemRequest": {
+        "required": [
+          "itemId",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "values": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CreateStarterPackRequest": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CreateStarterPackItemRequest"
+            }
+          }
+        }
+      },
+      "CreateStarterPackResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarterPackItemResultDto"
+            }
+          }
+        }
+      },
       "CreateStreamTimerRequest": {
         "required": [
           "name"
@@ -29698,6 +29921,73 @@
           }
         }
       },
+      "GettingStartedDto": {
+        "required": [
+          "streamerConnected",
+          "botTested",
+          "botIsModerator",
+          "hasAction",
+          "overlayConnected",
+          "hasIntegration",
+          "overlayLayoutName",
+          "overlayKey",
+          "botUsername",
+          "broadcasterName",
+          "completed",
+          "dismissed"
+        ],
+        "type": "object",
+        "properties": {
+          "streamerConnected": {
+            "type": "boolean"
+          },
+          "botTested": {
+            "type": "boolean"
+          },
+          "botIsModerator": {
+            "type": "boolean"
+          },
+          "hasAction": {
+            "type": "boolean"
+          },
+          "overlayConnected": {
+            "type": "boolean"
+          },
+          "hasIntegration": {
+            "type": "boolean"
+          },
+          "overlayLayoutName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "overlayKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "botUsername": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "broadcasterName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "dismissed": {
+            "type": "boolean"
+          }
+        }
+      },
       "GiveawayBonusDto": {
         "required": [
           "enabled",
@@ -30506,7 +30796,8 @@
         "required": [
           "title",
           "icon",
-          "html"
+          "html",
+          "docsPath"
         ],
         "type": "object",
         "properties": {
@@ -30517,6 +30808,9 @@
             "type": "string"
           },
           "html": {
+            "type": "string"
+          },
+          "docsPath": {
             "type": "string"
           }
         }
@@ -37848,6 +38142,17 @@
           }
         }
       },
+      "SetGettingStartedDismissedRequest": {
+        "required": [
+          "dismissed"
+        ],
+        "type": "object",
+        "properties": {
+          "dismissed": {
+            "type": "boolean"
+          }
+        }
+      },
       "SetPlaylistSelectionRequest": {
         "required": [
           "defaultPlaylistId",
@@ -41630,6 +41935,130 @@
           "amount": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "StarterPackDto": {
+        "required": [
+          "id",
+          "title",
+          "description",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarterPackItemDto"
+            }
+          }
+        }
+      },
+      "StarterPackFieldDto": {
+        "required": [
+          "key",
+          "label",
+          "type",
+          "value",
+          "placeholder",
+          "helperText",
+          "options"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "placeholder": {
+            "type": "string"
+          },
+          "helperText": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "StarterPackItemDto": {
+        "required": [
+          "id",
+          "title",
+          "description",
+          "actionName",
+          "alreadyAdded",
+          "fields"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "actionName": {
+            "type": "string"
+          },
+          "alreadyAdded": {
+            "type": "boolean"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarterPackFieldDto"
+            }
+          }
+        }
+      },
+      "StarterPackItemResultDto": {
+        "required": [
+          "itemId",
+          "status",
+          "message",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -45938,6 +46367,9 @@
     },
     {
       "name": "GamesHub"
+    },
+    {
+      "name": "GettingStarted"
     },
     {
       "name": "Giveaway"

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { fetchHomepageLayout, HOMEPAGE_LAYOUT_KEY, WIDGET_TYPES, type HomepageWidgetDto } from '../../api/homepageApi';
 import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 import { useAppBootstrap } from '../../hooks/useAppBootstrap';
+import { GettingStartedCard } from './GettingStartedCard';
 import { HomepageLayoutEditor } from './HomepageLayoutEditor';
 import { HomepageWidget } from './HomepageWidget';
 import { MasonryGrid } from './MasonryGrid';
@@ -62,6 +63,7 @@ export function HomePage() {
         {layoutQuery.isError && (
           <QueryErrorAlert title="Could not refresh the homepage" error={layoutQuery.error} onRetry={() => void layoutQuery.refetch()} />
         )}
+        {isStreamer && <GettingStartedCard />}
         {isStreamer &&
           (editing ? (
             <HomepageLayoutEditor layout={layout} onDone={() => setEditing(false)} />

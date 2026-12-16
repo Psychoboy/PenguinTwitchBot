@@ -52,7 +52,7 @@ Source: "{#SourceDir}\wwwroot\gifs\*"; DestDir: "{app}\wwwroot\gifs"; Flags: rec
 Name: "{group}\Penguin Twitch Bot"; Filename: "{app}\PenguinTwitchBot.exe"; WorkingDir: "{app}"
 Name: "{group}\Open Dashboard"; Filename: "http://localhost:5000"
 Name: "{group}\Run Setup Again"; Filename: "{app}\PenguinTwitchBot.exe"; Parameters: "--setup"; WorkingDir: "{app}"
-Name: "{group}\Documentation"; Filename: "https://github.com/Psychoboy/PenguinTwitchBot#readme"
+Name: "{group}\Documentation"; Filename: "https://psychoboy.github.io/PenguinTwitchBot/"
 Name: "{userdesktop}\Penguin Twitch Bot"; Filename: "{app}\PenguinTwitchBot.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 Name: "{userstartup}\Penguin Twitch Bot"; Filename: "{app}\PenguinTwitchBot.exe"; WorkingDir: "{app}"; Flags: runminimized; Tasks: startup
 

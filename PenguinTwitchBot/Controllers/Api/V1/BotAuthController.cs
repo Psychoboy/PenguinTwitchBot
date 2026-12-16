@@ -15,6 +15,7 @@ public sealed partial class BotAuthController(
     ISettingsFileManager settingsFileManager,
     ITwitchService twitchService,
     ITwitchChatBot twitchChatBot,
+    IGettingStartedService gettingStarted,
     ILogger<BotAuthController> logger) : ControllerBase
 {
     public const int MaxSecretLength = 500;
@@ -141,6 +142,7 @@ public sealed partial class BotAuthController(
         {
             var result = await twitchChatBot.SendMessage(message);
             sent = result?.IsSent == true;
+            if (sent) await gettingStarted.RecordBotTestAsync();
             detail = sent
                 ? "Test message sent to Twitch chat."
                 : $"Test message was not sent: {result?.DropReason?.Message ?? "delivery was not confirmed by Twitch."}";

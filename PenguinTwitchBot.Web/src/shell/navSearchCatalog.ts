@@ -53,6 +53,7 @@ const page = (title: string, href: string, path: string, extra: Partial<NavSearc
 
 export const NAV_SEARCH_PAGES: NavSearchPage[] = [
   page('Home', '/', 'Viewer Pages', { terms: 'dashboard' }),
+  page('Getting Started', '/getting-started', 'Admin', { terms: 'checklist setup first steps starter packs', streamerOnly: true }),
   page('Live Games', '/play', 'Viewer Pages', { terms: 'play minigames' }),
   page('Commands', '/commands', 'Viewer Pages', { terms: 'chat commands list' }),
   page('Audio Commands', '/acommands', 'Viewer Pages', { terms: 'sounds' }),

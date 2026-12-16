@@ -296,15 +296,17 @@ function OverlayEditorContent() {
     const maxZ = widgets.reduce((m, w) => Math.max(m, w.zIndex), 0);
     tempIdCounterRef.current += 1;
     const id = `new-${type}-${tempIdCounterRef.current}`;
+    const width = spec?.defaultWidth ?? 400;
+    const height = spec?.defaultHeight ?? 300;
     const next: OverlayWidgetEditorDto = {
       id,
       widgetType: type,
       isEnabled: true,
       isLocked: false,
-      x: 100,
-      y: 100,
-      width: spec?.defaultWidth ?? 400,
-      height: spec?.defaultHeight ?? 300,
+      x: Math.max(0, Math.min(100, canvasWidth - width)),
+      y: Math.max(0, Math.min(100, canvasHeight - height)),
+      width,
+      height,
       zIndex: maxZ + 1,
       customSettings: null,
     };

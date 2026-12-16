@@ -4,7 +4,7 @@ The [Aliases](/commands/aliases) manager allows streamers to create shorthand sy
 
 ## Why Use Aliases?
 
-- **Shorthand Shortcuts**: Create 1 or 2 letter shortcuts for frequently typed commands (e.g. `!p` -> `!points`, `!so` -> `!shoutout`, `!sr` -> `!song`).
+- **Shorthand Shortcuts**: Create 1 or 2 letter shortcuts for frequently typed commands (e.g. `!p` -> `!getpoints`, `!so` -> `!shoutout`, `!sr` -> `!song`).
 - **Typo Tolerances**: Map common viewer typos or misspellings (e.g. `!point`, `!tickets`, `!gamblee`) to the correct primary command.
 - **Multiple Triggers**: Provide multiple intuitive names for the same feature (e.g. `!battle` and `!arena` mapping to `!ffa`).
 

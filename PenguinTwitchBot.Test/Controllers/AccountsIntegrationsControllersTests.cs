@@ -41,9 +41,10 @@ public class AccountsIntegrationsControllersTests
 
     private readonly ITwitchService _twitch = Substitute.For<ITwitchService>();
     private readonly ITwitchChatBot _chatBot = Substitute.For<ITwitchChatBot>();
+    private readonly IGettingStartedService _gettingStarted = Substitute.For<IGettingStartedService>();
 
     private BotAuthController BotAuth(IConfiguration? config = null) =>
-        new(config ?? Config(), _files, _twitch, _chatBot, NullLogger<BotAuthController>.Instance);
+        new(config ?? Config(), _files, _twitch, _chatBot, _gettingStarted, NullLogger<BotAuthController>.Instance);
 
     [Fact]
     public async Task BotAuth_StatusNeverReturnsSecrets()
@@ -143,8 +144,10 @@ public class AccountsIntegrationsControllersTests
         var dropped = ValueOf(await controller.SendTestPing());
         Assert.False(dropped.Success);
         Assert.Contains("Duplicate message.", dropped.Message);
+        await _gettingStarted.DidNotReceive().RecordBotTestAsync();
 
         Assert.True(ValueOf(await controller.SendTestPing()).Success);
+        await _gettingStarted.Received(1).RecordBotTestAsync();
         await _chatBot.Received().SendMessage(Arg.Is<string>(m => m.Contains("Waffle Bot")), Arg.Any<bool>());
     }
 

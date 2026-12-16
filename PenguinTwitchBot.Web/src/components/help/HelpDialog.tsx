@@ -1,5 +1,7 @@
-import { Button, Group, Modal, Skeleton, Stack, Tabs, Text } from '@mantine/core';
+import { Anchor, Button, Group, Modal, Skeleton, Stack, Tabs, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { DOCS_URL } from '../../api/docs';
 import { fetchHelpTopic, helpTopicKey } from '../../api/helpApi';
 import { MarkdownContent } from '../MarkdownContent';
 import { QueryErrorAlert } from '../QueryErrorAlert';
@@ -19,6 +21,8 @@ export function HelpDialog({ topic, opened, onClose }: HelpDialogProps) {
     staleTime: Infinity,
   });
   const data = query.data;
+  const [tab, setTab] = useState<string | null>('0');
+  const docsPath = data?.tabs[data.tabs.length === 1 ? 0 : Number(tab)]?.docsPath;
 
   return (
     <Modal
@@ -48,7 +52,7 @@ export function HelpDialog({ topic, opened, onClose }: HelpDialogProps) {
         ) : data.tabs.length === 1 ? (
           <MarkdownContent html={data.tabs[0].html} />
         ) : (
-          <Tabs defaultValue="0" keepMounted={false}>
+          <Tabs value={tab} onChange={setTab} keepMounted={false}>
             <Tabs.List>
               {data.tabs.map((tab, index) => (
                 <Tabs.Tab key={tab.title} value={String(index)} leftSection={<HelpIcon name={tab.icon} size={14} />}>
@@ -63,7 +67,10 @@ export function HelpDialog({ topic, opened, onClose }: HelpDialogProps) {
             ))}
           </Tabs>
         )}
-        <Group justify="flex-end">
+        <Group justify="space-between">
+          <Anchor size="sm" href={`${DOCS_URL}${docsPath ?? ''}`} target="_blank" rel="noreferrer">
+            Open in the documentation
+          </Anchor>
           <Button onClick={onClose}>Close</Button>
         </Group>
       </Stack>

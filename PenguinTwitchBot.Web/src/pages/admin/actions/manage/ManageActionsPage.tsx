@@ -265,6 +265,7 @@ function ManageActionsContent() {
           setWizardOpen(false);
           if (recipeParam) setSearchParams({}, { replace: true });
         }}
+        onPackCreated={invalidate}
         onCreated={(created) => {
           setWizardOpen(false);
           applyActionSelect(created.id);

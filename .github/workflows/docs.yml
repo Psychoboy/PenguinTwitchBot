@@ -1,0 +1,57 @@
+name: Docs
+
+on:
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'PenguinTwitchBot/wwwroot/help/**'
+      - '.github/workflows/docs.yml'
+  # Publishing is a manual run, or a stable release starting one (see release.yml), so the site never describes unreleased features.
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Tag or branch to publish (default: the branch this runs on)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.ref }}
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 26
+        cache: 'npm'
+        cache-dependency-path: docs/package-lock.json
+    - name: Install dependencies
+      run: npm --prefix docs ci
+    - name: Build (fails on broken links)
+      run: npm --prefix docs run build
+    - name: Upload site
+      if: ${{ github.event_name == 'workflow_dispatch' }}
+      uses: actions/upload-pages-artifact@v3
+      with:
+        path: docs/.vitepress/dist
+
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency: pages
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+    - name: Publish
+      id: deployment
+      uses: actions/deploy-pages@v4

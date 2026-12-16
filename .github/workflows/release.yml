@@ -315,6 +315,7 @@ jobs:
     if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.release_tag != '') }}
     permissions:
       contents: write
+      actions: write
     env:
       TAG_NAME: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
 
@@ -341,3 +342,9 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
       run: packaging/release-notes.sh "$TAG_NAME"
+
+    - name: Publish the documentation site
+      if: ${{ !contains(env.TAG_NAME, '-') && !(github.event_name == 'workflow_dispatch' && inputs.draft) }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh workflow run docs.yml --ref "${{ github.event.repository.default_branch }}" -f ref="$TAG_NAME"

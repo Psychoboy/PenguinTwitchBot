@@ -8,7 +8,7 @@ For the default point type, the standard registered commands are:
 
 | Command | Type | Minimum Rank | Description |
 | :--- | :--- | :--- | :--- |
-| `!getpoints` (or `!points`) | `Get` | Viewer | View the sender's current point balance (or check another viewer: `!points @username`). |
+| `!getpoints` | `Get` | Viewer | View the sender's current point balance (or check another viewer: `!getpoints @username`). |
 | `!addpoints <user> <amount>` | `Add` | Streamer | Add specified points to a user's balance. |
 | `!removepoints <user> <amount>` | `Remove` | Streamer | Deduct specified points from a user's balance. |
 | `!setpoints <user> <amount>` | `Set` | Streamer | Explicitly set a user's balance to an exact amount. |

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using NSubstitute;
 using PenguinTwitchBot.Services;
@@ -172,6 +173,23 @@ public class HelpContentServiceTests
             Assert.False(string.IsNullOrWhiteSpace(tab.Markdown));
             Assert.DoesNotContain("is being prepared", tab.Markdown);
         }
+    }
+
+    [Fact]
+    public async Task TopicsFile_ListsEveryHelpPageAndNothingMissing()
+    {
+        var helpRoot = Path.Combine(_testWebRoot, "help");
+        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(helpRoot, "topics.json")));
+        var listed = document.RootElement.EnumerateArray()
+            .SelectMany(topic => topic.GetProperty("tabs").EnumerateArray())
+            .Select(tab => tab.GetProperty("file").GetString()!)
+            .Distinct()
+            .Order(StringComparer.Ordinal);
+        var onDisk = Directory.EnumerateFiles(helpRoot, "*.md", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(helpRoot, file).Replace('\\', '/'))
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(onDisk, listed);
     }
 
     [Fact]

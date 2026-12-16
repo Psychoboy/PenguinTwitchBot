@@ -411,6 +411,10 @@ export function AdminNavSection({
             </Stack>
           </Paper>
 
+          {isStreamer && (
+            <NavLink leftSection={<Rocket size={16} />} component={Link} to="/getting-started" label="Getting Started" active={location.pathname === '/getting-started'} className="ptb-nav-link" />
+          )}
+
           <NavLink
             component="button"
             type="button"

@@ -1,0 +1,632 @@
+[
+  {
+    "id": "bot-auth",
+    "section": "Settings and tools",
+    "title": "Bot Authentication Guide",
+    "icon": "Security",
+    "tabs": [
+      { "title": "Account Roles", "icon": "People", "file": "bot-auth/roles.md" },
+      { "title": "Tokens & Refresh", "icon": "Autorenew", "file": "bot-auth/tokens.md" },
+      { "title": "Troubleshooting", "icon": "Build", "file": "bot-auth/troubleshooting.md" },
+      { "title": "Twitch App & Extension", "icon": "Extension", "file": "bot-auth/app-and-extension.md" }
+    ]
+  },
+  {
+    "id": "integrations",
+    "section": "Settings and tools",
+    "title": "Integrations Guide",
+    "icon": "Extension",
+    "tabs": [
+      { "title": "YouTube", "icon": "OndemandVideo", "file": "integrations/youtube.md" },
+      { "title": "Discord", "icon": "Forum", "file": "integrations/discord.md" },
+      { "title": "Weather", "icon": "Cloud", "file": "integrations/weather.md" },
+      { "title": "OpenAI", "icon": "Psychology", "file": "integrations/openai.md" }
+    ]
+  },
+  {
+    "id": "app-settings",
+    "section": "Settings and tools",
+    "title": "Bot Settings Guide",
+    "icon": "SettingsSuggest",
+    "tabs": [
+      { "title": "General & Branding", "icon": "Palette", "file": "app-settings/general.md" },
+      { "title": "Data Retention", "icon": "Storage", "file": "app-settings/retention.md" },
+      { "title": "Feature Services", "icon": "MiscellaneousServices", "file": "app-settings/features.md" },
+      { "title": "Scheduled Jobs & Cron", "icon": "Schedule", "file": "app-settings/cron.md" }
+    ]
+  },
+  {
+    "id": "raid-history",
+    "section": "Stream tools",
+    "title": "Raid History Guide",
+    "icon": "History",
+    "tabs": [
+      { "title": "Overview", "icon": "History", "file": "raid-history/overview.md" },
+      { "title": "Filters & Cleanup", "icon": "FilterAlt", "file": "raid-history/filters-cleanup.md" },
+      { "title": "Triggers & Rewards", "icon": "Bolt", "file": "raid-history/triggers-rewards.md" }
+    ]
+  },
+  {
+    "id": "music-player",
+    "section": "Stream tools",
+    "title": "Music Player Guide",
+    "icon": "MusicNote",
+    "tabs": [
+      { "title": "Playback & Queue", "icon": "PlayCircle", "file": "music/player.md" },
+      { "title": "Playlists & Pooling", "icon": "QueueMusic", "file": "music/multi-playlist.md" },
+      { "title": "Sub-Actions & Controls", "icon": "Bolt", "file": "music/subactions.md" }
+    ]
+  },
+  {
+    "id": "playlists",
+    "section": "Stream tools",
+    "title": "Playlists Guide",
+    "icon": "LibraryMusic",
+    "tabs": [
+      { "title": "Playlist Management", "icon": "LibraryMusic", "file": "music/playlists.md" },
+      { "title": "YouTube Import", "icon": "YouTube", "file": "music/import.md" },
+      { "title": "Multi-Playlist Selection", "icon": "Checklist", "file": "music/multi-playlist.md" }
+    ]
+  },
+  {
+    "id": "banned-songs",
+    "section": "Stream tools",
+    "title": "Banned Songs Guide",
+    "icon": "Block",
+    "tabs": [
+      { "title": "Banned Songs", "icon": "Block", "file": "music/banned-songs.md" },
+      { "title": "Triggers & Automation", "icon": "Bolt", "file": "music/banned-triggers.md" }
+    ]
+  },
+  {
+    "id": "song-cooldowns",
+    "section": "Stream tools",
+    "title": "Song Cooldowns Guide",
+    "icon": "Timer",
+    "tabs": [
+      { "title": "Cooldown Rules", "icon": "Timer", "file": "music/cooldowns.md" },
+      { "title": "Responses & Automation", "icon": "Chat", "file": "music/cooldown-responses.md" }
+    ]
+  },
+  {
+    "id": "overlay-editor",
+    "section": "Stream tools",
+    "title": "Overlay Editor Guide",
+    "icon": "Dashboard",
+    "tabs": [
+      { "title": "Canvas & Layouts", "icon": "Dashboard", "file": "overlay/editor.md" },
+      { "title": "Widget Catalog", "icon": "Widgets", "file": "overlay/widgets.md" },
+      { "title": "OBS & Sub-Actions", "icon": "SettingsInputComponent", "file": "overlay/obs-integration.md" }
+    ]
+  },
+  {
+    "id": "stream-timer",
+    "section": "Stream tools",
+    "title": "Stream Timer Guide",
+    "icon": "Timer",
+    "tabs": [
+      { "title": "Timer Controls", "icon": "Timer", "file": "stream-timer/overview.md" },
+      { "title": "Sub-Actions & Automation", "icon": "Bolt", "file": "stream-timer/subactions.md" }
+    ]
+  },
+  {
+    "id": "credits",
+    "section": "Stream tools",
+    "title": "Stream Credits Guide",
+    "icon": "MovieFilter",
+    "tabs": [
+      { "title": "Overview & OBS Setup", "icon": "MovieFilter", "file": "credits/overview.md" },
+      { "title": "Sections & Time Windows", "icon": "ViewList", "file": "credits/sections-time-window.md" },
+      { "title": "Themes, Media & Custom CSS", "icon": "Palette", "file": "credits/themes-css.md" },
+      { "title": "Actions, Triggers & Test Modes", "icon": "Bolt", "file": "credits/automation.md" }
+    ]
+  },
+  {
+    "id": "themes",
+    "section": "Settings and tools",
+    "title": "Themes Guide",
+    "icon": "Palette",
+    "tabs": [
+      { "title": "Palettes & Modes", "icon": "ColorLens", "file": "themes/palettes.md" },
+      { "title": "Defaults & Presets", "icon": "DashboardCustomize", "file": "themes/presets.md" }
+    ]
+  },
+  {
+    "id": "websocket-settings",
+    "section": "Settings and tools",
+    "title": "Websocket Queues Guide",
+    "icon": "Cable",
+    "tabs": [
+      { "title": "Queue Capacities", "icon": "Layers", "file": "websockets/queues.md" },
+      { "title": "Connections & Topics", "icon": "Sensors", "file": "websockets/connections.md" },
+      { "title": "Troubleshooting", "icon": "Build", "file": "websockets/troubleshooting.md" }
+    ]
+  },
+  {
+    "id": "backups",
+    "section": "Settings and tools",
+    "title": "Backups Guide",
+    "icon": "Backup",
+    "tabs": [
+      { "title": "Backup & Restore", "icon": "Restore", "file": "backups/overview.md" },
+      { "title": "Retention Policies", "icon": "Schedule", "file": "backups/retention.md" }
+    ]
+  },
+  {
+    "id": "updates-logs",
+    "section": "Settings and tools",
+    "title": "Updates & Logs Guide",
+    "icon": "Update",
+    "tabs": [
+      { "title": "Application Updates", "icon": "SystemUpdate", "file": "updates/updates.md" },
+      { "title": "Release Channels", "icon": "AltRoute", "file": "updates/channels.md" },
+      { "title": "Live Logs & Debugging", "icon": "Terminal", "file": "updates/logs.md" }
+    ]
+  },
+  {
+    "id": "validation-status",
+    "section": "Settings and tools",
+    "title": "Validation Status Guide",
+    "icon": "BugReport",
+    "tabs": [
+      { "title": "Overview", "icon": "FactCheck", "file": "validation/overview.md" },
+      { "title": "What Gets Checked", "icon": "Rule", "file": "validation/rules.md" },
+      { "title": "Fixing Issues", "icon": "BuildCircle", "file": "validation/repair.md" }
+    ]
+  },
+  {
+    "id": "voices",
+    "section": "Settings and tools",
+    "title": "Voices Guide",
+    "icon": "RecordVoiceOver",
+    "tabs": [
+      { "title": "TTS Engines", "icon": "SettingsVoice", "file": "voices/engines.md" },
+      { "title": "User Assigned Voices", "icon": "Person", "file": "voices/user-voices.md" },
+      { "title": "Pronunciations", "icon": "Spellcheck", "file": "voices/pronunciations.md" },
+      { "title": "Commands & Sub-Actions", "icon": "Bolt", "file": "voices/commands.md" }
+    ]
+  },
+  {
+    "id": "obs-connections",
+    "section": "Settings and tools",
+    "title": "OBS Connections Guide",
+    "icon": "Videocam",
+    "tabs": [
+      { "title": "WebSocket Setup", "icon": "Cable", "file": "obs/connections.md" },
+      { "title": "OBS Sub-Actions", "icon": "Bolt", "file": "obs/subactions.md" },
+      { "title": "Troubleshooting", "icon": "Build", "file": "obs/troubleshooting.md" }
+    ]
+  },
+  {
+    "id": "channel-points",
+    "section": "Points and rewards",
+    "title": "Channel Points Guide",
+    "icon": "Stars",
+    "tabs": [
+      { "title": "Custom Rewards", "icon": "CardGiftcard", "file": "channel-points/rewards.md" },
+      { "title": "Triggers & Automation", "icon": "Bolt", "file": "channel-points/triggers-subactions.md" }
+    ]
+  },
+  {
+    "id": "point-settings",
+    "section": "Points and rewards",
+    "title": "Point Settings Guide",
+    "icon": "MonetizationOn",
+    "tabs": [
+      { "title": "Point Currencies", "icon": "AccountBalanceWallet", "file": "point-settings/currencies.md" },
+      { "title": "Chat Commands", "icon": "Chat", "file": "point-settings/commands.md" },
+      { "title": "Game Assignment & Sub-Actions", "icon": "SportsEsports", "file": "point-settings/game-assignment.md" },
+      { "title": "Passive Points", "icon": "Schedule", "file": "point-settings/passive-points.md" }
+    ]
+  },
+  {
+    "id": "loyalty-bonuses",
+    "section": "Points and rewards",
+    "title": "Loyalty Bonuses Guide",
+    "icon": "MilitaryTech",
+    "tabs": [
+      { "title": "Twitch Event Bonuses", "icon": "Celebration", "file": "loyalty-bonuses/events.md" },
+      { "title": "Bonus Claim (!claim)", "icon": "ConfirmationNumber", "file": "loyalty-bonuses/bonus-claim.md" }
+    ]
+  },
+  {
+    "id": "game-settings",
+    "section": "Games",
+    "title": "Game Settings Guide",
+    "icon": "SportsEsports",
+    "tabs": [
+      { "title": "Games Overview", "icon": "Gamepad", "file": "game-settings/games-overview.md" },
+      { "title": "Costs & Odds", "icon": "Tune", "file": "game-settings/costs-rates.md" },
+      { "title": "Chat Templates", "icon": "Message", "file": "game-settings/chat-templates.md" }
+    ]
+  },
+  {
+    "id": "raid-rewards",
+    "section": "Points and rewards",
+    "title": "Raid Rewards Guide",
+    "icon": "PeopleAlt",
+    "tabs": [
+      { "title": "Outgoing Raid Campaigns", "icon": "Campaign", "file": "raid-rewards/campaigns.md" },
+      { "title": "Verification & Rules", "icon": "Verified", "file": "raid-rewards/verification.md" }
+    ]
+  },
+  {
+    "id": "viewers",
+    "section": "Community",
+    "title": "Viewers Guide",
+    "icon": "People",
+    "tabs": [
+      { "title": "Viewer Profiles", "icon": "Badge", "file": "viewers/search-profiles.md" },
+      { "title": "IP Logs & Multi-Accounts", "icon": "Fingerprint", "file": "viewers/ip-tracking.md" },
+      { "title": "Moderation Actions", "icon": "Gavel", "file": "viewers/moderation-actions.md" }
+    ]
+  },
+  {
+    "id": "connected-viewers",
+    "section": "Community",
+    "title": "Connected Viewers Guide",
+    "icon": "ConnectWithoutContact",
+    "tabs": [
+      { "title": "Active Sessions", "icon": "Wifi", "file": "connected-viewers/sessions.md" },
+      { "title": "Session Management", "icon": "SettingsEthernet", "file": "connected-viewers/management.md" }
+    ]
+  },
+  {
+    "id": "auto-shoutouts",
+    "section": "Community",
+    "title": "Auto Shoutouts Guide",
+    "icon": "Campaign",
+    "tabs": [
+      { "title": "Overview & Cooldowns", "icon": "RecordVoiceOver", "file": "auto-shoutouts/overview.md" },
+      { "title": "Clips & AI Shoutouts", "icon": "SmartToy", "file": "auto-shoutouts/clips-ai.md" },
+      { "title": "Settings & Clip Themes", "icon": "SettingsSuggest", "file": "auto-shoutouts/settings.md" },
+      { "title": "Commands & Triggers", "icon": "Bolt", "file": "auto-shoutouts/commands-triggers.md" }
+    ]
+  },
+  {
+    "id": "known-bots",
+    "section": "Community",
+    "title": "Known Bots Guide",
+    "icon": "SmartToy",
+    "tabs": [
+      { "title": "Overview", "icon": "ListAlt", "file": "known-bots/overview.md" },
+      { "title": "Bot Exclusions", "icon": "RemoveCircleOutline", "file": "known-bots/exclusions.md" }
+    ]
+  },
+  {
+    "id": "blacklist",
+    "section": "Community",
+    "title": "Blacklist Guide",
+    "icon": "Block",
+    "tabs": [
+      { "title": "Word Filters & Regex", "icon": "Rule", "file": "blacklist/filters.md" },
+      { "title": "Penalties & Timeouts", "icon": "Timer", "file": "blacklist/actions-timeouts.md" },
+      { "title": "Interactive Tester", "icon": "Science", "file": "blacklist/filter-tester.md" }
+    ]
+  },
+  {
+    "id": "wheelspin",
+    "section": "Games",
+    "title": "Wheel Spin Guide",
+    "icon": "PieChart",
+    "tabs": [
+      { "title": "Prize Wheels", "icon": "Casino", "file": "wheelspin/management.md" },
+      { "title": "Viewer Name Wheel", "icon": "PeopleAlt", "file": "wheelspin/viewer-wheel.md" },
+      { "title": "Commands & Triggers", "icon": "Bolt", "file": "wheelspin/commands-triggers.md" }
+    ]
+  },
+  {
+    "id": "ufoclaw",
+    "section": "Games",
+    "title": "UFO Claw Guide",
+    "icon": "CardGiftcard",
+    "tabs": [
+      { "title": "Prize & Viewer Draws", "icon": "People", "file": "ufoclaw/draws.md" },
+      { "title": "Overlay", "icon": "Fullscreen", "file": "ufoclaw/overlay.md" },
+      { "title": "Triggers & Variables", "icon": "Bolt", "file": "ufoclaw/automation.md" }
+    ]
+  },
+  {
+    "id": "giveaway-settings",
+    "section": "Community",
+    "title": "Giveaway Settings Guide",
+    "icon": "CardGiftcard",
+    "tabs": [
+      { "title": "Prize & Promotion", "icon": "Celebration", "file": "giveaway-settings/prize-details.md" },
+      { "title": "Entry Rules & Points", "icon": "ConfirmationNumber", "file": "giveaway-settings/entry-rules.md" }
+    ]
+  },
+  {
+    "id": "giveaway-draw",
+    "section": "Community",
+    "title": "Draw Giveaway Guide",
+    "icon": "Casino",
+    "tabs": [
+      { "title": "Drawing Lifecycle", "icon": "PlayArrow", "file": "giveaway-draw/draw-process.md" },
+      { "title": "Winner Display & Redraws", "icon": "EmojiEvents", "file": "giveaway-draw/winner-verification.md" }
+    ]
+  },
+  {
+    "id": "giveaway-history",
+    "section": "Community",
+    "title": "Giveaway History Guide",
+    "icon": "History",
+    "tabs": [
+      { "title": "Past Winners Log", "icon": "ListAlt", "file": "giveaway-history/winners-log.md" },
+      { "title": "Privacy & Contact Info", "icon": "Lock", "file": "giveaway-history/privacy-contact.md" }
+    ]
+  },
+  {
+    "id": "giveaway-exclusions",
+    "section": "Community",
+    "title": "Giveaway Exclusions Guide",
+    "icon": "PersonOff",
+    "tabs": [
+      { "title": "Disqualifications & Cooldowns", "icon": "Block", "file": "giveaway-exclusions/disqualifications.md" }
+    ]
+  },
+  {
+    "id": "default-commands",
+    "section": "Commands",
+    "title": "Default Commands Guide",
+    "icon": "Terminal",
+    "tabs": [
+      { "title": "Commands Overview", "icon": "ListAlt", "file": "default-commands/overview.md" },
+      { "title": "Permissions & Cooldowns", "icon": "Security", "file": "default-commands/permissions-cooldowns.md" }
+    ]
+  },
+  {
+    "id": "external-commands",
+    "section": "Commands",
+    "title": "External Commands Guide",
+    "icon": "Language",
+    "tabs": [
+      { "title": "Overview", "icon": "Info", "file": "external-commands/overview.md" },
+      { "title": "Configuration & Options", "icon": "Tune", "file": "external-commands/configuration.md" }
+    ]
+  },
+  {
+    "id": "aliases",
+    "section": "Commands",
+    "title": "Aliases Guide",
+    "icon": "AltRoute",
+    "tabs": [
+      { "title": "Aliases & Shortcuts", "icon": "Shortcut", "file": "aliases/command-aliases.md" }
+    ]
+  },
+  {
+    "id": "action-commands",
+    "section": "Commands",
+    "title": "Action Commands Guide",
+    "icon": "Bolt",
+    "tabs": [
+      { "title": "Triggering Actions", "icon": "PlayArrow", "file": "action-commands/triggering-actions.md" }
+    ]
+  },
+  {
+    "id": "action-keywords",
+    "section": "Commands",
+    "title": "Keywords Guide",
+    "icon": "Key",
+    "tabs": [
+      { "title": "Chat Keywords", "icon": "ChatBubble", "file": "action-keywords/chat-keywords.md" }
+    ]
+  },
+  {
+    "id": "audio-commands",
+    "section": "Commands",
+    "title": "Audio Commands Guide",
+    "icon": "VolumeUp",
+    "tabs": [
+      { "title": "Sound Effects", "icon": "GraphicEq", "file": "audio-commands/sound-effects.md" }
+    ]
+  },
+  {
+    "id": "command-cooldowns",
+    "section": "Commands",
+    "title": "Command Cooldowns Guide",
+    "icon": "Timer",
+    "tabs": [
+      { "title": "Cooldown Tracking", "icon": "HourglassEmpty", "file": "command-cooldowns/cooldown-tracking.md" }
+    ]
+  },
+  {
+    "id": "manage-actions",
+    "section": "Actions",
+    "title": "Manage Actions Guide",
+    "icon": "Bolt",
+    "tabs": [
+      { "title": "Overview", "icon": "Info", "file": "actions/manage-actions.md" },
+      { "title": "Triggers & Sub-Actions", "icon": "AccountTree", "file": "actions/triggers-subactions.md" }
+    ]
+  },
+  {
+    "id": "manage-timers",
+    "section": "Actions",
+    "title": "Timers Guide",
+    "icon": "Timer",
+    "tabs": [
+      { "title": "Timers", "icon": "Schedule", "file": "actions/timers.md" }
+    ]
+  },
+  {
+    "id": "global-variables",
+    "section": "Actions",
+    "title": "Global Variables Guide",
+    "icon": "Storage",
+    "tabs": [
+      { "title": "Variables Reference", "icon": "Code", "file": "actions/global-variables.md" }
+    ]
+  },
+  {
+    "id": "action-queues",
+    "section": "Actions",
+    "title": "Queues Guide",
+    "icon": "Queue",
+    "tabs": [
+      { "title": "Queue Management", "icon": "FormatListNumbered", "file": "actions/queues.md" }
+    ]
+  },
+  {
+    "id": "action-history",
+    "section": "Actions",
+    "title": "Action History Guide",
+    "icon": "History",
+    "tabs": [
+      { "title": "Execution Diagnostics", "icon": "Troubleshoot", "file": "actions/history.md" }
+    ]
+  },
+  {
+    "id": "counters",
+    "section": "Actions",
+    "title": "Counters Guide",
+    "icon": "Numbers",
+    "tabs": [
+      { "title": "Overview & Permissions", "icon": "Info", "file": "actions/counters-overview.md" },
+      { "title": "Chat & Sub-Actions", "icon": "Bolt", "file": "actions/counters-usage.md" },
+      { "title": "Overlay Integration", "icon": "Layers", "file": "actions/counters-overlays.md" }
+    ]
+  },
+  {
+    "id": "fishing-admin",
+    "section": "Games",
+    "title": "Manage Fish & Shop Guide",
+    "icon": "Phishing",
+    "tabs": [
+      { "title": "Fish & Shop Management", "icon": "Store", "file": "fishing/management.md" },
+      { "title": "Sub-Actions & Setup", "icon": "AccountTree", "file": "fishing/subactions-setup.md" },
+      { "title": "Tournaments & Simulator", "icon": "EmojiEvents", "file": "fishing/tournaments-simulator.md" }
+    ]
+  },
+  {
+    "id": "image-processing",
+    "section": "Games",
+    "title": "Manage Images Guide",
+    "icon": "Image",
+    "tabs": [
+      { "title": "Image Processing", "icon": "Collections", "file": "fishing/image-processing.md" }
+    ]
+  },
+  {
+    "id": "fishing-balance",
+    "section": "Games",
+    "title": "Balance Analysis Guide",
+    "icon": "Analytics",
+    "tabs": [
+      { "title": "Balance & Economy", "icon": "QueryStats", "file": "fishing/balance-analysis.md" }
+    ]
+  },
+  {
+    "id": "drop-games",
+    "section": "Games",
+    "title": "Drop Minigames Guide",
+    "icon": "SportsEsports",
+    "tabs": [
+      { "title": "Overview & Overlays", "icon": "Tv", "file": "drop-games/overview.md" },
+      { "title": "Parachute Drop", "icon": "Paragliding", "file": "drop-games/parachute.md" },
+      { "title": "Plinko Bounce", "icon": "Casino", "file": "drop-games/plinko.md" },
+      { "title": "Balloon Ascent", "icon": "Air", "file": "drop-games/balloon.md" },
+      { "title": "Curling / Shuffleboard", "icon": "SportsHockey", "file": "drop-games/curling.md" },
+      { "title": "Golf (Chip & Putt)", "icon": "GolfCourse", "file": "drop-games/golf.md" },
+      { "title": "Racing", "icon": "DirectionsCar", "file": "drop-games/racing.md" },
+      { "title": "Themes & Emotes", "icon": "Palette", "file": "drop-games/themes.md" },
+      { "title": "Triggers & Sub-Actions", "icon": "Bolt", "file": "drop-games/subactions.md" }
+    ]
+  },
+  {
+    "id": "games-hub",
+    "section": "Games",
+    "title": "Games & Chat Pacing Guide",
+    "icon": "SportsEsports",
+    "tabs": [
+      { "title": "Overview & Pacing", "icon": "Tune", "file": "games-hub/overview.md" }
+    ]
+  },
+  {
+    "id": "parachute-game",
+    "section": "Games",
+    "title": "Parachute Drop Guide",
+    "icon": "Paragliding",
+    "tabs": [
+      { "title": "Parachute Drop", "icon": "Paragliding", "file": "drop-games/parachute.md" },
+      { "title": "Overlay & HUD", "icon": "Tv", "file": "drop-games/overview.md" },
+      { "title": "Triggers & Automation", "icon": "Bolt", "file": "drop-games/subactions.md" }
+    ]
+  },
+  {
+    "id": "plinko-game",
+    "section": "Games",
+    "title": "Plinko Bounce Guide",
+    "icon": "Casino",
+    "tabs": [
+      { "title": "Plinko Bounce", "icon": "Casino", "file": "drop-games/plinko.md" },
+      { "title": "Overlay & HUD", "icon": "Tv", "file": "drop-games/overview.md" },
+      { "title": "Triggers & Automation", "icon": "Bolt", "file": "drop-games/subactions.md" }
+    ]
+  },
+  {
+    "id": "balloon-game",
+    "section": "Games",
+    "title": "Balloon Ascent Guide",
+    "icon": "Air",
+    "tabs": [
+      { "title": "Balloon Ascent", "icon": "Air", "file": "drop-games/balloon.md" },
+      { "title": "Overlay & HUD", "icon": "Tv", "file": "drop-games/overview.md" },
+      { "title": "Triggers & Automation", "icon": "Bolt", "file": "drop-games/subactions.md" }
+    ]
+  },
+  {
+    "id": "curling-game",
+    "section": "Games",
+    "title": "Curling / Shuffleboard Guide",
+    "icon": "SportsHockey",
+    "tabs": [
+      { "title": "Curling Mechanics", "icon": "SportsHockey", "file": "drop-games/curling.md" },
+      { "title": "Overlay & HUD", "icon": "Tv", "file": "drop-games/overview.md" },
+      { "title": "Triggers & Automation", "icon": "Bolt", "file": "drop-games/subactions.md" }
+    ]
+  },
+  {
+    "id": "golf-game",
+    "section": "Games",
+    "title": "Golf (Chip & Putt) Guide",
+    "icon": "GolfCourse",
+    "tabs": [
+      { "title": "Golf Mechanics", "icon": "GolfCourse", "file": "drop-games/golf.md" },
+      { "title": "Overlay & HUD", "icon": "Tv", "file": "drop-games/overview.md" },
+      { "title": "Triggers & Automation", "icon": "Bolt", "file": "drop-games/subactions.md" }
+    ]
+  },
+  {
+    "id": "racing-game",
+    "section": "Games",
+    "title": "Racing & Destruction Derby Guide",
+    "icon": "DirectionsCar",
+    "tabs": [
+      { "title": "Racing & Derby Mechanics", "icon": "DirectionsCar", "file": "drop-games/racing.md" },
+      { "title": "Overlay & HUD", "icon": "Tv", "file": "drop-games/overview.md" },
+      { "title": "Triggers & Automation", "icon": "Bolt", "file": "drop-games/subactions.md" }
+    ]
+  },
+  {
+    "id": "starship-game",
+    "section": "Games",
+    "title": "Starship Expedition Guide",
+    "icon": "RocketLaunch",
+    "tabs": [
+      { "title": "Starship Expedition", "icon": "RocketLaunch", "file": "starship/overview.md" },
+      { "title": "Custom Events", "icon": "EditNote", "file": "starship/events.md" },
+      { "title": "Triggers & Actions", "icon": "Bolt", "file": "starship/automation.md" }
+    ]
+  },
+  {
+    "id": "game-themes",
+    "section": "Games",
+    "title": "Minigame Themes Guide",
+    "icon": "Palette",
+    "tabs": [
+      { "title": "Themes & Customization", "icon": "Palette", "file": "drop-games/themes.md" },
+      { "title": "Overlays & Media", "icon": "Tv", "file": "drop-games/overview.md" }
+    ]
+  }
+]

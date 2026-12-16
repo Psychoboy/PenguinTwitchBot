@@ -615,3 +615,8 @@ PenguinTwitchBot.Web/node_modules/
 PenguinTwitchBot/wwwroot/app/
 PenguinTwitchBot.Web/tsconfig.tsbuildinfo
 PenguinTwitchBot.Web/src/api/generated/schema.ts
+
+# Documentation site
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+docs/reference/features/

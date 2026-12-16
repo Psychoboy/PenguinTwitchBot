@@ -30,6 +30,7 @@ README.md
 **/*.sqlite-*
 Data
 PenguinTwitchBot/Data
+docs
 PenguinTwitchBot/Logs
 PenguinTwitchBot/data
 PenguinTwitchBot/ffmpeg
