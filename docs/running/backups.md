@@ -15,7 +15,7 @@ A backup on the same disk doesn't help if the disk fails. Open **Configuration �
 ## Restore
 
 1. Open **Configuration → Tools → Backups**.
-2. If the backup isn't in the list, click **Upload Backup (.zip)**.
+2. If the backup isn't in the list, click **Upload Backup (.zip)**. If it's larger than 2 GB, copy it into `Data/backups` instead.
 3. Click **Restore** next to it and confirm.
 
 ::: danger This replaces your current data

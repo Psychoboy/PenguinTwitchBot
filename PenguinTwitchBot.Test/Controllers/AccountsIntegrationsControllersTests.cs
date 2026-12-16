@@ -148,6 +148,9 @@ public class AccountsIntegrationsControllersTests
 
         Assert.True(ValueOf(await controller.SendTestPing()).Success);
         await _gettingStarted.Received(1).RecordBotTestAsync();
+
+        _gettingStarted.RecordBotTestAsync().Returns(Task.FromException(new InvalidOperationException("Database is locked.")));
+        Assert.True(ValueOf(await controller.SendTestPing()).Success);
         await _chatBot.Received().SendMessage(Arg.Is<string>(m => m.Contains("Waffle Bot")), Arg.Any<bool>());
     }
 

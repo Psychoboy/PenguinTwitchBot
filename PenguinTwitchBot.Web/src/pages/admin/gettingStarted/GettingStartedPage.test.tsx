@@ -147,6 +147,30 @@ describe('starter packs', () => {
   });
 });
 
+describe('a starter pack item with a problem', () => {
+  it('is forgotten once it is unticked', async () => {
+    setup(<GettingStartedPage />, {}, [
+      [
+        { itemId: 'reminder', status: 'NeedsChanges', message: 'Name taken.', warnings: [] },
+        { itemId: 'hug', status: 'NotCreated', message: 'Ready.', warnings: [] },
+      ],
+      [{ itemId: 'hug', status: 'Created', message: 'ok', warnings: [] }],
+    ]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose from Chat basics' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Repeating reminder' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
+
+    expect(await within(dialog).findByText('Name taken.')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Repeating reminder' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
+
+    expect(await within(dialog).findByRole('button', { name: 'Done' })).toBeInTheDocument();
+    expect(within(dialog).queryByText('Name taken.')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/message in red/)).not.toBeInTheDocument();
+  });
+});
+
 describe('GettingStartedCard', () => {
   it('can be hidden from the home page', async () => {
     setup(<GettingStartedCard />);

@@ -67,7 +67,7 @@ export function StarterPackForm({ pack, onCreated, onDone, onBack }: StarterPack
     if (isFilled(item, next) !== wasFilled) setSelected((previous) => toggle(previous, item.id, !wasFilled));
   };
 
-  const problems = Object.values(results).filter((result) => result.status === 'NeedsChanges' || result.status === 'Failed').length;
+  const problems = toCreate.filter((item) => ['NeedsChanges', 'Failed'].includes(results[item.id]?.status)).length;
   const finished = createdCount > 0 && toCreate.length === 0;
 
   return (
@@ -81,7 +81,7 @@ export function StarterPackForm({ pack, onCreated, onDone, onBack }: StarterPack
           key={item.id}
           item={item}
           values={values[item.id]}
-          result={results[item.id]}
+          result={selected.has(item.id) ? results[item.id] : undefined}
           selected={selected.has(item.id)}
           expanded={expanded.has(item.id)}
           disabled={mutation.isPending}

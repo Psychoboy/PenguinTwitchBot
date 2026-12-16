@@ -142,7 +142,6 @@ public sealed partial class BotAuthController(
         {
             var result = await twitchChatBot.SendMessage(message);
             sent = result?.IsSent == true;
-            if (sent) await gettingStarted.RecordBotTestAsync();
             detail = sent
                 ? "Test message sent to Twitch chat."
                 : $"Test message was not sent: {result?.DropReason?.Message ?? "delivery was not confirmed by Twitch."}";
@@ -152,6 +151,18 @@ public sealed partial class BotAuthController(
             logger.LogWarning(ex, "Bot test ping failed");
             sent = false;
             detail = $"Error sending test message: {ex.Message}";
+        }
+
+        if (sent)
+        {
+            try
+            {
+                await gettingStarted.RecordBotTestAsync();
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Could not save the bot test for Getting Started");
+            }
         }
         return Ok(new BotAuthActionResultDto(sent, detail, await BuildStatus()));
     }

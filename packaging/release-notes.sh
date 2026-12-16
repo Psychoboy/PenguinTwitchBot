@@ -21,7 +21,7 @@ cat >release-notes.md <<NOTES
 | **macOS** | [Apple silicon]($files/PenguinTwitchBot-macOS-arm64.zip) · [Intel]($files/PenguinTwitchBot-macOS-x64.zip) |
 | **Docker** | \`$image\` with [compose.yaml]($raw/compose.yaml) |
 
-Already running the bot? Update from its **Updates** page instead. The \`-update.zip\` files under Assets are for the bot's own updater, so you don't need them.
+Already running the bot? Use its **Updates** page instead, unless the notes below say otherwise. The \`-update.zip\` files under Assets are for the bot's own updater, so you don't need them.
 
 ---
 

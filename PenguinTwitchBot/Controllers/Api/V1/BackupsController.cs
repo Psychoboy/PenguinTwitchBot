@@ -16,7 +16,7 @@ public sealed class BackupsController(
     IBackupSettingsService backupSettings,
     ILogger<BackupsController> logger) : ControllerBase
 {
-    public const long MaxUploadBytes = 500L * 1024 * 1024;
+    public const long MaxUploadBytes = 2L * 1024 * 1024 * 1024;
     public const int MaxCountToKeep = 1000;
     public const int MaxDaysToKeep = 3650;
     public const int MaxChatHistoryMonths = 120;

@@ -5,7 +5,7 @@ set -eu
 APP="${PTB_APP_DIR:-/app}"
 DATA="${PTB_DATA_DIR:-/data}"
 
-if [ "$(id -u)" = 0 ]; then
+if [ "$(id -u)" = 0 ] && [ "${PUID:-1000}" != 0 ]; then
   owner="${PUID:-1000}:${PGID:-1000}"
   mkdir -p "$DATA"
   [ "$(stat -c %u:%g "$DATA")" = "$owner" ] || chown -R "$owner" "$DATA"

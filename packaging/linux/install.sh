@@ -191,6 +191,10 @@ main() {
   arch=$(detect_arch)
   check_system
 
+  if [ ! -e "$INSTALL_DIR/appsettings.json" ] && (exec 3<>/dev/tcp/127.0.0.1/5000) 2>/dev/null; then
+    fail "something is already using port 5000. If it is a PenguinTwitchBot you unpacked yourself, this script would add a second, empty bot. To update it instead, see https://psychoboy.github.io/PenguinTwitchBot/running/updating. Otherwise, stop what is using the port and run this again."
+  fi
+
   # Next to the install folder rather than in /tmp, which can be too small for this.
   mkdir -p "$(dirname "$INSTALL_DIR")"
   WORK=$(mktemp -d "$(dirname "$INSTALL_DIR")/.penguintwitchbot-install.XXXXXX")

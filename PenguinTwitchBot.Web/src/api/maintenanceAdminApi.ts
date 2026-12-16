@@ -13,7 +13,7 @@ export const BACKUP_RETENTION_LIMITS = {
   chatHistoryMonths: { min: 0, max: 120, defaultValue: 12 },
 } as const;
 
-export const BACKUP_MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
+export const BACKUP_MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
 
 const BACKUPS = '/api/v1/admin/backups';
 

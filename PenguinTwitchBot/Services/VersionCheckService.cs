@@ -86,7 +86,7 @@ public partial class VersionCheckService : BackgroundService, IVersionCheckServi
     internal bool RunsInContainer { get; init; } =
         string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase);
 
-    // Set by the service file that packaging/install.sh writes.
+    // Set by the service file that packaging/linux/install.sh writes.
     private static string? SystemdUserUnit => Environment.GetEnvironmentVariable("PTB_SYSTEMD_USER_UNIT");
 
     public bool CanUserInitiateUpdate =>
