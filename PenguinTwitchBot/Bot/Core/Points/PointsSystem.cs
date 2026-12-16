@@ -693,7 +693,7 @@ namespace PenguinTwitchBot.Bot.Core.Points
                         {
                             var userId = await viewerFeature.GetViewerId(e.TargetUser);
                             if (userId == null) return;
-                            await RemovePointsFromUserByUsername(e.Name, pointCommand.PointType.GetId(), amount);
+                            if (!await RemovePointsFromUserByUsername(e.TargetUser, pointCommand.PointType.GetId(), amount)) return;
                             logger.LogDebug("Removed {amount} {pointType} from {username}", amount, pointCommand.PointType.Name, e.TargetUser);
                         }
                         break;
@@ -722,21 +722,41 @@ namespace PenguinTwitchBot.Bot.Core.Points
                     }
                     break;
                 case PointCommandType.Set:
-                    break;
+                    {
+                        var total = await SetPointsFromArguments(e, pointCommand);
+                        if (total == null) return;
+                        variables["TotalPoints"] = total.Value.ToString();
+                        break;
+                    }
                 case PointCommandType.AddActive:
                     {
-                        if (e.Args == null || e.Args.Count < 2)
+                        // "all 100" was the only form that used to work, so any position is accepted.
+                        var amount = e.Args?.Select(ParseAmount).FirstOrDefault(x => x != null);
+                        if (amount == null)
                         {
                             logger.LogWarning("Point command {Command} invoked from action with insufficient arguments (count: {ArgCount})", e.Command, e.Args?.Count ?? 0);
                             return;
                         }
-                        if (Int64.TryParse(e.Args[1], out long amount))
-                        {
-                            await AddPointsToActiveUsers(pointCommand.PointType.GetId(), amount);
-                        }
+                        await AddPointsToActiveUsers(pointCommand.PointType.GetId(), amount.Value);
                         break;
                     }
             }
+        }
+
+        private static long? ParseAmount(string? text) =>
+            long.TryParse(text?.Split('.')[0], out var amount) ? amount : null;
+
+        private async Task<long?> SetPointsFromArguments(CommandEventArgs e, PointCommand pointCommand)
+        {
+            var amount = e.Args is { Count: >= 2 } ? ParseAmount(e.Args[1]) : null;
+            if (amount is null or < 0)
+            {
+                logger.LogWarning("Point command {Command} needs a username and an amount of 0 or more", e.Command);
+                return null;
+            }
+            var userId = await viewerFeature.GetViewerId(e.TargetUser);
+            if (userId == null) return null;
+            return await SetPointsByUserId(userId, pointCommand.PointType.GetId(), amount.Value);
         }
 
         public async Task RunCommand(CommandEventArgs e, PointCommand pointCommand)
@@ -784,7 +804,11 @@ namespace PenguinTwitchBot.Bot.Core.Points
                         {
                             var userId = await viewerFeature.GetViewerId(e.TargetUser);
                             if (userId == null) return;
-                            await RemovePointsFromUserByUsername(e.Name, pointCommand.PointType.GetId(), amount);
+                            if (!await RemovePointsFromUserByUsername(e.TargetUser, pointCommand.PointType.GetId(), amount))
+                            {
+                                await RespondWithMessage(e, $"{e.TargetUser} doesn't have {amount:N0} {pointCommand.PointType.Name} to remove.");
+                                return;
+                            }
                             logger.LogDebug("Removed {amount} {pointType} from {username}", amount, pointCommand.PointType.Name, e.TargetUser);
                         }
                         break;
@@ -798,18 +822,22 @@ namespace PenguinTwitchBot.Bot.Core.Points
                     await SendPointsMessage(e, pointCommand.PointType.GetId());
                     break;
                 case PointCommandType.Set:
-                    break;
+                    {
+                        var total = await SetPointsFromArguments(e, pointCommand);
+                        if (total == null) return;
+                        await RespondWithMessage(e, $"{e.TargetUser} now has {total:N0} {pointCommand.PointType.Name}.");
+                        break;
+                    }
                 case PointCommandType.AddActive:
                     {
-                        if (e.Args == null || e.Args.Count < 2)
+                        // "all 100" was the only form that used to work, so any position is accepted.
+                        var amount = e.Args?.Select(ParseAmount).FirstOrDefault(x => x != null);
+                        if (amount == null)
                         {
                             logger.LogWarning("Point command {Command} invoked with insufficient arguments (count: {ArgCount})", e.Command, e.Args?.Count ?? 0);
                             return;
                         }
-                        if (Int64.TryParse(e.Args[1], out long amount))
-                        {
-                            await AddPointsToActiveUsers(pointCommand.PointType.GetId(), amount);
-                        }
+                        await AddPointsToActiveUsers(pointCommand.PointType.GetId(), amount.Value);
                         break;
                     }
             }

@@ -130,6 +130,11 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
             _ = QueueWheelMessageAsync(json, "spin wheel");
         }
 
+        internal static string FormatWinningMessage(string? template, string winningLabel) =>
+            (template ?? string.Empty)
+                .Replace("{label}", winningLabel, StringComparison.OrdinalIgnoreCase)
+                .Replace("{WheelSpinResult}", winningLabel, StringComparison.OrdinalIgnoreCase);
+
         public static int SelectWinningIndex(IReadOnlyList<WheelProperty> properties, decimal sample)
         {
             if (sample is < 0 or >= 1)
@@ -270,8 +275,7 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
                 var winningLabel = CurrentWheel?.Properties[index].Label;
                 if (!string.IsNullOrWhiteSpace(winningLabel))
                 {
-                    var winningMessage = CurrentWheel?.WinningMessage
-                        .Replace("{label}", winningLabel, StringComparison.OrdinalIgnoreCase) ?? string.Empty;
+                    var winningMessage = FormatWinningMessage(CurrentWheel?.WinningMessage, winningLabel);
 
                     var eventArgs = new CommandEventArgs
                     {

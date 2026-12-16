@@ -1,11 +1,5 @@
-# Giveaway Exclusions & Disqualifications
+# Exclusions
 
-The [Giveaway Exclusions](/giveaway/exclusions) view manages accounts explicitly disqualified from entering channel giveaways.
+Add a username, a reason and an optional end date, in UTC.
 
-## Managing Exclusions
-
-- **Adding Exclusions**: Enter the Twitch username, an optional expiration date, and reason in the right-hand form.
-- **Permanent vs Temporary**: If no expiration date is provided, the exclusion remains indefinitely. For temporary disqualifications (e.g. cooldown after winning a major prize), set an expiration date after which the viewer can enter giveaways again automatically.
-- **Audit Reasons**: Store notes explaining why the user was disqualified (e.g. "Won major prize 30-day cooldown", "Suspected giveaway alt account").
-- **Automatic Bot Safety**: Accounts registered in [Known Bots](/community/known-bots) are excluded by default without needing manual entry here.
-
+They can still buy entries, but they're left out when you close or draw. Tell them, so they don't waste points.

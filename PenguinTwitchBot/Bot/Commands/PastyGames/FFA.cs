@@ -121,7 +121,7 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
             }
         }
 
-        private async Task Finish()
+        internal async Task Finish()
         {
             List<Entrant> entrants;
             long activeRoundId;
@@ -152,7 +152,7 @@ namespace PenguinTwitchBot.Bot.Commands.PastyGames
                     return;
                 }
 
-                var winnerIndex = Tools.Next(0, entrants.Count - 1);
+                var winnerIndex = Tools.Next(0, entrants.Count);
                 var winner = entrants[winnerIndex];
                 var winnings = entrants.Sum(x => x.Fee);
                 var paid = await _pointsSystem.AddPointsByUsernameAndGame(winner.Args.Name, ModuleName, winnings);

@@ -55,18 +55,16 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         private static readonly string DefaultCooldownsMarkdown =
             "After winning, you'll have a cooldown before being eligible for standard giveaways again " +
             "(special giveaways always eligible).\n\n" +
-            "| Tier | Prize Value | Cooldown Period |\n" +
-            "|------|-------------|-----------------|\n" +
-            "| **Tier 1** | Less than $75 | 1 month or next giveaway |\n" +
-            "| **Tier 2** | $75 \u2013 $115 | 2 months or next 2 giveaways |\n" +
-            "| **Tier 3** | Greater than $115 | 3 months or next 3 giveaways |";
+            "| Tier | Prize | Cooldown |\n" +
+            "|------|-------|----------|\n" +
+            "| **Tier 1** | Small prizes | Next giveaway |\n" +
+            "| **Tier 2** | Medium prizes | Next 2 giveaways |\n" +
+            "| **Tier 3** | Large prizes | Next 3 giveaways |";
 
         private static readonly string DefaultTermsMarkdown =
             "- Winners have **48 hours** to whisper the streamer on Twitch to claim their prize\n" +
-            "- Winners announced live on stream and in [Discord](https://discord.gg/4zVq4DyBFS) (#giveaway-winners channel)\n" +
-            "- **Subscribers** auto-claim and will be whispered directly\n" +
+            "- Winners are announced live on stream\n" +
             "- The streamer reserves the right to change giveaways at any time\n" +
-            "- Must be **18+** to participate\n" +
             "- Void where prohibited by law";
         private static readonly KeyedSemaphore UserLocks = new();
         private readonly SemaphoreSlim fairnessReportLock = new(1, 1);

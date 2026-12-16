@@ -5,7 +5,6 @@ import {
   Badge,
   Button,
   Card,
-  Checkbox,
   Chip,
   Code,
   Container,
@@ -60,7 +59,7 @@ const TIMEOUT_PRESETS = [
 ];
 
 type FilterDraft = SaveWordFilterRequest & { id: string | null };
-type FilterKey = 'regex' | 'perma' | 'silent' | 'exempt';
+type FilterKey = 'regex' | 'perma' | 'silent';
 
 const EMPTY_DRAFT: FilterDraft = {
   id: null,
@@ -71,14 +70,7 @@ const EMPTY_DRAFT: FilterDraft = {
   banReason: 'Using a blacklisted phrase',
   isSilent: false,
   message: 'Bad phrase used',
-  excludeRegulars: false,
-  excludeSubscribers: false,
-  excludeVips: false,
 };
-
-function hasExemptions(f: Pick<WordFilterDto, 'excludeRegulars' | 'excludeSubscribers' | 'excludeVips'>): boolean {
-  return f.excludeRegulars || f.excludeSubscribers || f.excludeVips;
-}
 
 function clampTimeout(value: number): number {
   if (!Number.isFinite(value)) return 300;
@@ -202,7 +194,6 @@ function BlacklistContent({ initialEditing, fromEditRoute }: BlacklistContentPro
       if (filters.includes('regex') && !f.isRegex) return false;
       if (filters.includes('perma') && !f.permaBan) return false;
       if (filters.includes('silent') && !f.isSilent) return false;
-      if (filters.includes('exempt') && !hasExemptions(f)) return false;
       if (!term) return true;
       return (
         f.phrase.toLowerCase().includes(term) ||
@@ -258,7 +249,6 @@ function BlacklistContent({ initialEditing, fromEditRoute }: BlacklistContentPro
                     <Chip size="xs" value="regex">Regex</Chip>
                     <Chip size="xs" value="perma">Perma-ban</Chip>
                     <Chip size="xs" value="silent">Silent</Chip>
-                    <Chip size="xs" value="exempt">Has exemptions</Chip>
                   </Group>
                 </Chip.Group>
                 <TextInput
@@ -288,7 +278,6 @@ function BlacklistContent({ initialEditing, fromEditRoute }: BlacklistContentPro
                           <Table.Th>Pattern / Phrase</Table.Th>
                           <Table.Th>Penalty</Table.Th>
                           <Table.Th>Chat Response</Table.Th>
-                          <Table.Th>Exemptions</Table.Th>
                           <Table.Th ta="right">Actions</Table.Th>
                         </Table.Tr>
                       </Table.Thead>
@@ -309,7 +298,6 @@ function BlacklistContent({ initialEditing, fromEditRoute }: BlacklistContentPro
                                 <Text size="sm" maw={240} truncate="end">{f.message}</Text>
                               )}
                             </Table.Td>
-                            <Table.Td><ExemptionBadges filter={f} /></Table.Td>
                             <Table.Td ta="right">
                               <Group gap={4} justify="flex-end" wrap="nowrap">
                                 <Tooltip label="Edit and test filter">
@@ -441,14 +429,6 @@ function FilterFields({ draft, onChange }: { draft: FilterDraft; onChange: (d: F
           onChange={(e) => set({ message: e.currentTarget.value })}
         />
       )}
-
-      <Divider />
-      <Text size="sm" fw={700} c="var(--ptb-primary)">Exempt Roles</Text>
-      <Group gap="md">
-        <Checkbox label="Regulars" checked={draft.excludeRegulars} onChange={(e) => set({ excludeRegulars: e.currentTarget.checked })} />
-        <Checkbox label="Subscribers" checked={draft.excludeSubscribers} onChange={(e) => set({ excludeSubscribers: e.currentTarget.checked })} />
-        <Checkbox label="VIPs" checked={draft.excludeVips} onChange={(e) => set({ excludeVips: e.currentTarget.checked })} />
-      </Group>
     </>
   );
 }
@@ -571,21 +551,5 @@ function PenaltyBadge({ filter }: { filter: Pick<WordFilterDto, 'permaBan' | 'ti
     <Tooltip label={`${filter.timeOutLength} seconds`}>
       <Badge size="sm" color="ptbWarning">{formatDuration(filter.timeOutLength)} timeout</Badge>
     </Tooltip>
-  );
-}
-
-function ExemptionBadges({ filter }: { filter: WordFilterDto }) {
-  const exemptions = [
-    filter.excludeRegulars && 'Regulars',
-    filter.excludeSubscribers && 'Subs',
-    filter.excludeVips && 'VIPs',
-  ].filter(Boolean) as string[];
-  if (exemptions.length === 0) return <Text size="xs" c="dimmed">None</Text>;
-  return (
-    <Group gap={4}>
-      {exemptions.map((e) => (
-        <Badge key={e} size="sm" variant="light" color="gray">{e}</Badge>
-      ))}
-    </Group>
   );
 }

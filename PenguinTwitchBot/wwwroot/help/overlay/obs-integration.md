@@ -1,28 +1,7 @@
-# OBS Integration & Sub-Actions
+# Add It to OBS
 
-Integrate PenguinTwitchBot with OBS Studio via the OBS WebSocket protocol to trigger scene changes, toggle sources, and update browser sources automatically.
+1. Copy the layout's address.
+2. In OBS, add a **Browser** source, paste the address, and set the same width and height as the canvas.
+3. For sound, turn on **Control audio via OBS**.
 
----
-
-### Connecting to OBS Studio
-
-1. In OBS Studio, navigate to **Tools > WebSocket Server Settings**.
-2. Check **Enable WebSocket server**, note the port (default `4455`), and set or copy the server password.
-3. In PenguinTwitchBot, configure your OBS connection under **Bot Settings > Integrations**.
-
----
-
-### Supported OBS Sub-Actions
-
-Use these sub-actions in your custom Actions to automate your broadcast:
-
-- **`ObsSetBrowserSourceUrl`**: Dynamically switches the URL of an OBS browser source (useful for displaying web pages, leaderboards, or custom widgets).
-- **`ObsSetScene`**: Changes the active program scene in OBS (e.g. switch to *Gameplay* when stream starts).
-- **`ObsSetSourceVisibility`**: Toggles or sets the visibility (show/hide) of any source within a scene.
-- **`ObsSetSourceMuteState`**: Mutes or unmutes specific audio inputs/microphones.
-- **`ObsSetSceneFilterState`**: Enables or disables visual filters applied to an OBS scene.
-- **`ObsSetSourceFilterState`**: Enables or disables visual or audio filters on an individual source.
-- **`ObsSetText`**: Updates the text content of GDI+ or FreeType2 text sources in OBS.
-- **`ObsSetMediaState`**: Controls media sources (play, pause, restart, stop).
-- **`ObsTriggerHotkey`**: Programmatically fires an OBS hotkey combination.
-
+Nothing shows up? Check that the widget isn't hidden, save the layout, and refresh the source in OBS.

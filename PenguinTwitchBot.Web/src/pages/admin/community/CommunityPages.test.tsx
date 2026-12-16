@@ -84,9 +84,6 @@ const wordFilter = {
   banReason: 'Using a blacklisted phrase',
   isSilent: false,
   message: 'Bad phrase used',
-  excludeRegulars: true,
-  excludeSubscribers: false,
-  excludeVips: false,
 };
 
 describe('CP-3.7 Community pages', () => {
@@ -383,7 +380,7 @@ describe('CP-3.7 Community pages', () => {
 
     expect(await screen.findByText('badword')).toBeInTheDocument();
     expect(screen.getByText('5m timeout')).toBeInTheDocument();
-    expect(screen.getAllByText('Regulars').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/exempt/i)).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Sample Chat Message'), { target: { value: 'this has badword in it' } });
 

@@ -1,19 +1,6 @@
-# Drawing Giveaway Winners
+# Draw a Winner
 
-The [Draw Giveaway](/giveaway/draw) view is the live control center during broadcast giveaways.
+1. Click **Close Giveaway**.
+2. Click **Draw Winner**. The bot announces it in chat.
 
-## Lifecycle Controls
-
-- **Open / Re-open Giveaway**: Opens ticket submissions, allowing viewers to run `!enter`.
-- **Close Giveaway**: Stops new entries immediately when the entry deadline is reached.
-- **Draw Winner**: Initiates a randomized, ticket-weighted drawing among all eligible participants.
-- **Reset Giveaway**: Erases current entries and winner queue to prepare for a fresh raffle.
-
-## Default Commands for Drawing
-
-Streamers and authorized moderators can also execute drawings directly from Twitch chat:
-- `!open`: Opens the giveaway for entries.
-- `!close`: Closes the giveaway.
-- `!draw`: Draws the next winner.
-- `!resetdraw`: Resets the active drawing state.
-
+More entries means a better chance. **Re-open Giveaway** keeps the entries.

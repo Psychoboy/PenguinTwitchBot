@@ -44,4 +44,4 @@ At the top of the **Games** page, choose a mode, or let moderators type it:
 - **Normal** (`!chatmode normal`) leaves a gap between games.
 - **Blitz** (`!blitzmode`) removes the gap, which is good for breaks.
 
-**More:** [All overlay games](/reference/features/drop-games/overview) · [Fishing](/reference/features/fishing/management) · [Starship Expedition](/reference/features/starship/overview) · [Themes](/reference/features/drop-games/themes)
+**More:** [All overlay games](/reference/features/drop-games/overview) · [Chat games](/features/chat-games) · [Fishing](/features/fishing) · [Prize wheel](/features/wheel) · [UFO claw](/features/ufo-claw) · [Starship Expedition](/reference/features/starship/overview) · [Themes](/reference/features/drop-games/themes)

@@ -33,4 +33,4 @@ The dashboard tells you when there's a new version, but can't install it for you
 
 ## Reaching OBS
 
-`localhost` inside a container is the container itself. When you add an [OBS connection](/reference/features/obs/connections), use the streaming computer's address, such as `ws://192.168.1.20:4455`, or `ws://host.docker.internal:4455` with Docker Desktop on the same computer.
+`localhost` inside a container is the container itself. When you add an [OBS connection](/features/obs), use the streaming computer's address, such as `ws://192.168.1.20:4455`, or `ws://host.docker.internal:4455` with Docker Desktop on the same computer.

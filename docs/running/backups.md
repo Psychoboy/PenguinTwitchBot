@@ -24,4 +24,4 @@ Anything that happened after the backup was made is lost, including points earne
 
 Media Library files are added to the ones you have now. Sounds, alert images and fish images go back to how they were. A media file that can't be restored is skipped and noted in the log.
 
-**More:** [Backups](/reference/features/backups/overview) · [How long backups are kept](/reference/features/backups/retention)
+**More:** [How long backups are kept](/features/settings#backups)

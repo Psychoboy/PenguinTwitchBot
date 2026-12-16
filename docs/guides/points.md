@@ -38,7 +38,6 @@ Under **Configuration → Points & Rewards → Loyalty Bonuses**:
 | `!getpoints` | Shows your balance |
 | `!top10` | Shows the top viewers |
 | `!addpoints name 100` | Gives points (streamer only) |
-| `!removepoints name 100` | Takes points (streamer only) |
 
 You can rename them, for example to `!points`, or change who may use them. Expand a point type in **Point Settings** to see its own commands.
 
@@ -48,4 +47,4 @@ You can rename them, for example to `!points`, or change who may use them. Expan
 - [Raffles](/guides/raffles): pay the prize in points.
 - **Your own ideas:** set a [Point Cost](/actions/commands#point-cost) on a command, or use **Check Points** and **Manage Points** steps in an action.
 
-**More:** [Point types](/reference/features/point-settings/currencies) · [Passive points](/reference/features/point-settings/passive-points) · [Loyalty bonuses](/reference/features/loyalty-bonuses/events)
+**More:** [Points in detail](/features/points) · [Loyalty bonuses and raid rewards](/features/bonuses) · [Giveaways](/features/giveaways)

@@ -18,7 +18,7 @@ public class DefuseSettingsProvider : IGameSettingsFormProvider
         return new Dictionary<string, object?>
         {
             [Defuse.COST]         = await svc.GetIntSetting(Defuse.GAMENAME, Defuse.COST, 500),
-            [Defuse.WIN_MULTIPLIER] = await svc.GetDoubleSetting(Defuse.GAMENAME, Defuse.WIN_MULTIPLIER, 3.0),
+            [Defuse.WIN_MULTIPLIER] = await svc.GetDoubleSetting(Defuse.GAMENAME, Defuse.WIN_MULTIPLIER, Defuse.DEFAULT_WIN_MULTIPLIER),
             [Defuse.WIRES]        = await svc.GetStringSetting(Defuse.GAMENAME, Defuse.WIRES, "red,blue,yellow"),
             [Defuse.STARTING]     = await svc.GetStringSetting(Defuse.GAMENAME, Defuse.STARTING, "The bomb is beeping and {Name} cuts the {Wire} wire... "),
             [Defuse.SUCCESS]      = await svc.GetStringSetting(Defuse.GAMENAME, Defuse.SUCCESS, "The bomb goes silent. You got awarded {Points} {PointType}"),
@@ -62,7 +62,7 @@ public class DefuseSettingsProvider : IGameSettingsFormProvider
             Fields =
             [
                 new() { Key = Defuse.COST, Label = "Cost", FieldType = GameSettingFieldType.Int, Min = 1, HelperText = "Cost to play" },
-                new() { Key = Defuse.WIN_MULTIPLIER, Label = "Multiplier", FieldType = GameSettingFieldType.Double, Min = 2.0, HelperText = "Adjusts payout range" },
+                new() { Key = Defuse.WIN_MULTIPLIER, Label = "Multiplier", FieldType = GameSettingFieldType.Double, Min = Defuse.MINIMUM_WIN_MULTIPLIER, HelperText = "About how many times the cost a win pays" },
                 new() { Key = Defuse.WIRES, Label = "Wires", FieldType = GameSettingFieldType.String, HelperText = "Comma-separated, minimum 3 wires", Required = true },
             ]
         },

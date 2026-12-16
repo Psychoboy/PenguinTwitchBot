@@ -80,6 +80,28 @@ export default defineConfig({
         ],
       },
       {
+        text: 'Features in detail',
+        collapsed: true,
+        items: [
+          { text: 'Overlay editor and widgets', link: '/features/overlay-editor' },
+          { text: 'Connect to OBS', link: '/features/obs' },
+          { text: 'Stream timer', link: '/features/stream-timer' },
+          { text: 'Stream credits', link: '/features/credits' },
+          { text: 'Shoutouts', link: '/features/shoutouts' },
+          { text: 'Text-to-speech', link: '/features/voices' },
+          { text: 'Points', link: '/features/points' },
+          { text: 'Bonuses and raid rewards', link: '/features/bonuses' },
+          { text: 'Giveaways', link: '/features/giveaways' },
+          { text: 'Chat games', link: '/features/chat-games' },
+          { text: 'Fishing', link: '/features/fishing' },
+          { text: 'Prize wheel', link: '/features/wheel' },
+          { text: 'UFO claw', link: '/features/ufo-claw' },
+          { text: 'Music player', link: '/features/music' },
+          { text: 'Viewers and moderation', link: '/features/community' },
+          { text: 'Settings and upkeep', link: '/features/settings' },
+        ],
+      },
+      {
         text: 'Running it',
         collapsed: true,
         items: [
@@ -114,6 +136,7 @@ export default defineConfig({
         text: 'Reference',
         collapsed: true,
         items: [
+          { text: 'Built-in commands', link: '/reference/commands' },
           { text: 'Overlay addresses', link: '/reference/overlays' },
           { text: 'Integrations', link: '/reference/integrations' },
           { text: 'Twitch panel extension', link: '/twitch-extension-setup' },

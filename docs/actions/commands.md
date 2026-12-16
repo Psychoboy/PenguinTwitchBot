@@ -106,7 +106,7 @@ Messages that start with `!` are ignored. If a message matches more than one key
 
 ## Default commands
 
-The bot comes with commands for points, games, music, giveaways, shoutouts, quotes and more. See them all under **Commands → Default Commands**, or [in this list](/reference/features/default-commands/overview).
+The bot comes with commands for points, games, music, giveaways, shoutouts, quotes and more. See them all under **Commands → Default Commands**, or [in this list](/reference/commands).
 
 Click **Edit** to change a command's cooldown, rank or name. **Custom Command Trigger** is the new name: change `getpoints` to `points` and viewers type `!points`. The old name stops working, so add an alias if you want both.
 

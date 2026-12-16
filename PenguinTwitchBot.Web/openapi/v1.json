@@ -37997,10 +37997,7 @@
           "timeOutLength",
           "banReason",
           "isSilent",
-          "message",
-          "excludeRegulars",
-          "excludeSubscribers",
-          "excludeVips"
+          "message"
         ],
         "type": "object",
         "properties": {
@@ -38028,15 +38025,6 @@
               "null",
               "string"
             ]
-          },
-          "excludeRegulars": {
-            "type": "boolean"
-          },
-          "excludeSubscribers": {
-            "type": "boolean"
-          },
-          "excludeVips": {
-            "type": "boolean"
           }
         }
       },
@@ -46168,10 +46156,7 @@
           "timeOutLength",
           "banReason",
           "isSilent",
-          "message",
-          "excludeRegulars",
-          "excludeSubscribers",
-          "excludeVips"
+          "message"
         ],
         "type": "object",
         "properties": {
@@ -46200,15 +46185,6 @@
           },
           "message": {
             "type": "string"
-          },
-          "excludeRegulars": {
-            "type": "boolean"
-          },
-          "excludeSubscribers": {
-            "type": "boolean"
-          },
-          "excludeVips": {
-            "type": "boolean"
           }
         }
       },

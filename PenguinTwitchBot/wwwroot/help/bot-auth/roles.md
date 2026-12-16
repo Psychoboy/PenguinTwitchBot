@@ -1,18 +1,6 @@
-### Streamer Account vs. Bot Account
+# Streamer and Bot Accounts
 
-Penguin Twitch Bot uses two distinct Twitch authentication connections to interact with Twitch:
+- **Streamer account:** your channel. It lets the bot see follows, subs, raids and channel points, and change your title and game.
+- **Bot account:** the name that chats. It can be the same account.
 
-#### Streamer (Broadcaster) Account
-* **Role**: Channel owner & administrator.
-* **Capabilities**: Authorizes broadcaster-level EventSub WebSocket events, custom channel point rewards, stream titles/game categories, raids, and subscriber tracking.
-* **Permissions**: Requires broadcaster authorization via Twitch OAuth.
-
-#### Bot Account
-* **Role**: Chat actor & announcement speaker.
-* **Capabilities**: Reads and posts messages into chat, responds to viewer commands, triggers timed announcements, and executes shoutouts.
-* **Identity**: Can be a dedicated bot Twitch account (e.g. `YourChannelBot`) or your main streamer account.
-
-> [!TIP]
-> **Dedicated Bot Account Recommendation:**
-> While you can authenticate your main streamer account for both roles, creating a separate Twitch account gives chat a clean, branded bot identity and keeps your streamer chat logs tidy.
-
+Use **Sign In as Streamer** and **Sign In as Bot** to connect them.

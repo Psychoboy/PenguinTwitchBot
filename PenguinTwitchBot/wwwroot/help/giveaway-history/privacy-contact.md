@@ -1,10 +1,5 @@
-# Winner Privacy & Contact Info
+# Contact Details
 
-To protect winner personal information on-screen during live streams, sensitive columns are masked by default.
+Email addresses and claim details are hidden until you click the eye, so you can open this page on stream.
 
-## Masked Contact Columns
-
-- **Email & Claim Information**: Viewer email addresses submitted during claiming are obscured with placeholder dots (`••••••••`).
-- **Show / Hide Toggle**: Click the eye icon in the table header to unmask email addresses when you need to contact winners privately off-stream.
-- **Data Protection**: Sensitive contact data is kept secure in your local database and is only exposed to authorized broadcaster and editor accounts.
-
+Nothing is filled in for you. Ask the winner how to reach them.

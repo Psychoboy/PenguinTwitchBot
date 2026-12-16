@@ -171,5 +171,32 @@ namespace PenguinTwitchBot.Tests.Bot.Commands.PastyGames
             await _serviceBackbone.Received(1).SendChatMessage("The bomb is beeping and TestUser cuts the red wire... BOOM!!! The bomb explodes, you lose 500 Points.");
             await _dispatcher.Received(1).Publish(Arg.Any<QueueAlert>(), Arg.Any<CancellationToken>());
         }
+
+        [Theory]
+        [InlineData(500, 3.0, 1334, 1666)]
+        [InlineData(500, 2.0, 750, 1250)]
+        [InlineData(500, 2.5, 1050, 1450)]
+        [InlineData(int.MaxValue, 5.0, int.MaxValue - 1, int.MaxValue - 1)]
+        public void GetPayoutRange_UsesCostAndMultiplier(int cost, double multiplier, int min, int max)
+        {
+            Assert.Equal((min, max), Defuse.GetPayoutRange(cost, multiplier));
+        }
+
+        [Theory]
+        [InlineData(5.0, 2400, 2601)]
+        [InlineData(0.5, 750, 1251)]
+        public async Task RunGame_PaysUsingTheMultiplierSetting(double setting, int expectedMin, int expectedMax)
+        {
+            var tools = Substitute.For<ITools>();
+            tools.Next(expectedMin, expectedMax).Returns(1234);
+            _defuse.Tools = tools;
+            _gameSettingsService.GetStringSetting(Defuse.GAMENAME, Arg.Any<string>(), Arg.Any<string>()).Returns(x => x.ArgAt<string>(2));
+            _gameSettingsService.GetDoubleSetting(Defuse.GAMENAME, Defuse.WIN_MULTIPLIER, 3.0).Returns(setting);
+            _viewerFeature.GetNameWithTitle("testuser").Returns("TestUser");
+
+            await _defuse.RunGame(new CommandEventArgs { Command = "defuse", Arg = "red", Name = "testuser", UserId = "123" }, ["red"], 500);
+
+            await _pointsSystem.Received(1).AddPointsByUserIdAndGame("123", Defuse.GAMENAME, 1234);
+        }
     }
 }

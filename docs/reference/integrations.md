@@ -20,7 +20,7 @@ Adds written replies in actions and introductions for shoutouts. Create a key on
 
 ## OBS Studio
 
-Lets actions switch scenes, show sources and more. [Connect OBS](/guides/alerts#let-the-bot-control-obs).
+Lets actions switch scenes, show sources and more. [Connect OBS](/features/obs).
 
 ## Google text-to-speech
 
