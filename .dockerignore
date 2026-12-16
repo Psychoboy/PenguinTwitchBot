@@ -26,7 +26,8 @@ README.md
 **/appsettings.secrets.json*
 **/gtts.json
 **/*.onnx
-**/*.sqlite*
+**/*.sqlite
+**/*.sqlite-*
 Data
 PenguinTwitchBot/Data
 PenguinTwitchBot/Logs

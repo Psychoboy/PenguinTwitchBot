@@ -1,6 +1,9 @@
 FROM --platform=$BUILDPLATFORM node:26-slim AS web
 WORKDIR /src/PenguinTwitchBot.Web
 COPY PenguinTwitchBot.Web/package.json PenguinTwitchBot.Web/package-lock.json ./
+# npm ci generates the API types from these.
+COPY PenguinTwitchBot.Web/scripts ./scripts
+COPY PenguinTwitchBot.Web/openapi ./openapi
 RUN npm ci
 COPY PenguinTwitchBot.Web/ ./
 RUN npm run build
