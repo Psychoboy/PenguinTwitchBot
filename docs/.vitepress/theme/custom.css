@@ -1,0 +1,9 @@
+.from-dashboard {
+  color: var(--vp-c-text-2);
+  font-size: 14px;
+}
+
+.vp-doc img {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+}

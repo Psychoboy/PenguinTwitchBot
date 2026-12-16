@@ -331,6 +331,7 @@ internal partial class Program
         builder.Services.AddSingleton<PenguinTwitchBot.Services.IAnnouncementAdminService>(p => p.GetRequiredService<PenguinTwitchBot.Services.AnnouncementService>());
         builder.Services.AddScoped<PenguinTwitchBot.Services.LeaderboardsLayoutService>();
         builder.Services.AddScoped<IBackupSettingsService, BackupSettingsService>();
+        builder.Services.AddSingleton<IGettingStartedService, GettingStartedService>();
         builder.Services.AddSingleton<IUpdateChannelSettingsService, UpdateChannelSettingsService>();
         builder.Services.AddSingleton<IChatHistoryRetentionSettingsService, ChatHistoryRetentionSettingsService>();
         builder.Services.AddSingleton<IIpLogRetentionSettingsService, IpLogRetentionSettingsService>();

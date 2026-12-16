@@ -13,10 +13,8 @@ The Twitch Event Bonus system automatically awards configured channel points to 
 - **Cheers / Bits**:
   - Points awarded per bit cheered or on specific bit milestones.
   - Minimum bit threshold required to qualify for bonus point distribution.
-- **Raids & Hosts**:
-  - Points awarded to incoming raiding streamers or participating raiders.
-- **Followers**:
-  - Optional one-time welcome bonus points for new followers.
+
+To give points for follows or incoming raids, create an action with a Follow or Raid trigger and a **Manage Points** sub-action.
 
 ## Template Variables
 

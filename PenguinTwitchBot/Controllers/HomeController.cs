@@ -193,11 +193,11 @@ namespace PenguinTwitchBot.Controllers
             var currentUserId = User.Identity?.IsAuthenticated == true ? User.FindFirst(ClaimTypes.NameIdentifier)?.Value : null;
             if (user == null)
             {
-                return Redirect(currentUserId == null ? "/signin?r=/" : "/");
+                return Redirect(currentUserId == null ? "/signin?r=/getting-started" : "/getting-started");
             }
 
             var alreadySignedIn = currentUserId == user.Id && User.IsInRole("Streamer");
-            return alreadySignedIn || await SignInUserAsync(user, null) ? Redirect("/") : Redirect("/signin?r=/");
+            return alreadySignedIn || await SignInUserAsync(user, null) ? Redirect("/getting-started") : Redirect("/signin?r=/getting-started");
         }
 
         private async Task<bool> SignInUserAsync(TwitchAuthenticatedUser user, TwitchAuthTokenResponse? tokens)

@@ -26,7 +26,10 @@ namespace PenguinTwitchBot.Database.Bot.DatabaseTools
 
         public string BackupDirectory { get; }
 
-        private static readonly string[] WwwrootSubdirectories = ["audio", "fishes", "gifs", "sfx"];
+        private static readonly string[] WwwrootSubdirectories = ["audio", "fishes", "gifs", "media", "sfx"];
+
+        // Holds files that ship with the bot next to the user's, so clearing it could lose ones newer than the backup.
+        private const string MergedSubdirectory = "media";
 
         private static readonly MethodInfo BackupTableGenericMethod = typeof(BackupTools)
             .GetMethod(nameof(BackupEntityTableInternalAsync), BindingFlags.NonPublic | BindingFlags.Instance)!;
@@ -509,27 +512,6 @@ namespace PenguinTwitchBot.Database.Bot.DatabaseTools
                 }
             }
 
-            foreach (var (_, mediaEntry) in manifest.MediaFiles)
-            {
-                var normalizedRelative = mediaEntry.RelativePath.Replace('/', _fs.Path.DirectorySeparatorChar);
-                var mediaFilePath = _fs.Path.Combine(backupDirectory, normalizedRelative);
-                if (!_fs.File.Exists(mediaFilePath))
-                {
-                    throw new FileNotFoundException(
-                        $"Backup is missing expected media file '{mediaEntry.RelativePath}'.", mediaFilePath);
-                }
-
-                if (!string.IsNullOrWhiteSpace(mediaEntry.Sha256))
-                {
-                    var actualHash = ComputeFileSha256(mediaFilePath);
-                    if (!string.Equals(actualHash, mediaEntry.Sha256, StringComparison.OrdinalIgnoreCase))
-                    {
-                        throw new InvalidDataException(
-                            $"Checksum mismatch for media file '{mediaEntry.RelativePath}'. Expected {mediaEntry.Sha256}, got {actualHash}.");
-                    }
-                }
-            }
-
             return manifest;
         }
 
@@ -624,9 +606,10 @@ namespace PenguinTwitchBot.Database.Bot.DatabaseTools
             logger?.LogInformation("Validating backup directory before restore: {BackupDirectory}", backupDirectory);
 
             var manifestPath = _fs.Path.Combine(backupDirectory, BackupManifest.ManifestFileName);
+            BackupManifest? manifest = null;
             if (_fs.File.Exists(manifestPath))
             {
-                ValidateBackupDirectory(backupDirectory);
+                manifest = ValidateBackupDirectory(backupDirectory);
             }
             else
             {
@@ -678,7 +661,7 @@ namespace PenguinTwitchBot.Database.Bot.DatabaseTools
                 }
             }
 
-            RestoreWwwrootDirectories(backupDirectory, logger);
+            RestoreWwwrootDirectories(backupDirectory, FindDamagedMedia(backupDirectory, manifest, logger), logger);
             logger?.LogInformation("Database restored successfully");
         }
 
@@ -749,7 +732,32 @@ namespace PenguinTwitchBot.Database.Bot.DatabaseTools
             }
         }
 
-        private void RestoreWwwrootDirectories(string backupDirectory, ILogger? logger)
+        /// <summary>Media problems never stop a restore: the files returned here are skipped instead.</summary>
+        private HashSet<string> FindDamagedMedia(string backupDirectory, BackupManifest? manifest, ILogger? logger)
+        {
+            var damaged = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (relativePath, entry) in manifest?.MediaFiles ?? [])
+            {
+                try
+                {
+                    var path = _fs.Path.Combine(backupDirectory, relativePath.Replace('/', _fs.Path.DirectorySeparatorChar));
+                    if (_fs.File.Exists(path) &&
+                        (string.IsNullOrWhiteSpace(entry.Sha256) || string.Equals(ComputeFileSha256(path), entry.Sha256, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        continue;
+                    }
+                    logger?.LogWarning("Media file {File} is missing or damaged in the backup, skipping", relativePath);
+                }
+                catch (Exception ex)
+                {
+                    logger?.LogWarning(ex, "Could not read media file {File} from the backup, skipping", relativePath);
+                }
+                damaged.Add(relativePath);
+            }
+            return damaged;
+        }
+
+        private void RestoreWwwrootDirectories(string backupDirectory, HashSet<string> damaged, ILogger? logger)
         {
             var wwwrootBackup = _fs.Path.Combine(backupDirectory, "wwwroot");
             if (!_fs.Directory.Exists(wwwrootBackup))
@@ -769,7 +777,9 @@ namespace PenguinTwitchBot.Database.Bot.DatabaseTools
                         continue;
                     }
                     var destPath = _fs.Path.Combine(wwwrootDest, subDir);
-                    if (_fs.Directory.Exists(destPath))
+                    var prefix = $"wwwroot/{subDir}/";
+                    var merge = subDir == MergedSubdirectory || damaged.Any(d => d.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+                    if (!merge && _fs.Directory.Exists(destPath))
                     {
                         try
                         {
@@ -780,7 +790,7 @@ namespace PenguinTwitchBot.Database.Bot.DatabaseTools
                             logger?.LogWarning(ex, "Could not clear wwwroot/{SubDir}, overwriting in place", subDir);
                         }
                     }
-                    CopyDirectory(sourcePath, destPath, logger);
+                    CopyDirectory(sourcePath, destPath, file => !damaged.Contains(prefix + file), logger);
                     logger?.LogDebug("Restored wwwroot/{SubDir}", subDir);
                 }
                 catch (Exception ex)
@@ -823,14 +833,16 @@ namespace PenguinTwitchBot.Database.Bot.DatabaseTools
             }
         }
 
-        private void CopyDirectory(string sourceDir, string destDir, ILogger? logger)
+        private void CopyDirectory(string sourceDir, string destDir, Func<string, bool> include, ILogger? logger)
         {
             _fs.Directory.CreateDirectory(destDir);
             foreach (var file in _fs.Directory.GetFiles(sourceDir))
             {
                 try
                 {
-                    var destFile = _fs.Path.Combine(destDir, _fs.Path.GetFileName(file));
+                    var fileName = _fs.Path.GetFileName(file);
+                    if (!include(fileName)) continue;
+                    var destFile = _fs.Path.Combine(destDir, fileName);
                     _fs.File.Copy(file, destFile, overwrite: true);
                 }
                 catch (Exception ex)

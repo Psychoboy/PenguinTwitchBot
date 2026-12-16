@@ -1,6 +1,7 @@
 namespace PenguinTwitchBot.Models.Api.V1;
 
-public sealed record HelpTabDto(string Title, string Icon, string Html);
+/// <param name="DocsPath">The same page on the documentation site, relative to its root.</param>
+public sealed record HelpTabDto(string Title, string Icon, string Html, string DocsPath);
 
 public sealed record HelpTopicDto(string Id, string Title, string Icon, IReadOnlyList<HelpTabDto> Tabs);
 

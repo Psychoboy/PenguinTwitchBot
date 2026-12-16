@@ -13,6 +13,7 @@ using PenguinTwitchBot.Database.Bot.Models;
 using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
 using PenguinTwitchBot.Database.Bot.Models.Commands;
 using PenguinTwitchBot.Database.Bot.Models.Queues;
+using PenguinTwitchBot.Database.Bot.Models.Timers;
 
 namespace PenguinTwitchBot.Bot.Actions.Recipes;
 
@@ -37,6 +38,9 @@ public sealed record RecipeCreationResult(ActionType Action, string Message, IRe
 
 public interface IActionRecipeCreationService
 {
+    /// <summary>Runs the checks CreateAsync makes, name conflicts included, without creating anything.</summary>
+    Task ValidateAsync(IActionRecipe recipe, RecipeCreationRequest request);
+
     Task<RecipeCreationResult> CreateAsync(IActionRecipe recipe, RecipeCreationRequest request);
 }
 
@@ -55,24 +59,39 @@ public sealed class ActionRecipeCreationService(
     private const int MaxCommandCooldownSeconds = 86400;
     private static readonly SemaphoreSlim CreateLock = new(1, 1);
 
+    private sealed record PreparedRecipe(string ActionName, string QueueName, string CommandName, Dictionary<string, string> Parameters);
+
+    public async Task ValidateAsync(IActionRecipe recipe, RecipeCreationRequest request)
+    {
+        try
+        {
+            var prepared = await PrepareAsync(recipe, request);
+            switch (recipe)
+            {
+                case ITimerGroupActionRecipe timerRecipe:
+                    await PrepareTimerGroupAsync(timerRecipe, prepared.ActionName, prepared.QueueName, prepared.Parameters);
+                    break;
+                case IRaffleSetupActionRecipe raffleRecipe:
+                    raffleRecipe.BuildRequest(request.GroupName, prepared.QueueName, prepared.Parameters);
+                    break;
+                default:
+                    await EnsureActionNamesAvailableAsync([prepared.ActionName]);
+                    await FindReusableCommandAsync(prepared.CommandName);
+                    break;
+            }
+        }
+        catch (ArgumentException ex)
+        {
+            throw new RecipeCreationException(ex.Message);
+        }
+    }
+
     public async Task<RecipeCreationResult> CreateAsync(IActionRecipe recipe, RecipeCreationRequest request)
     {
         await CreateLock.WaitAsync();
         try
         {
-            var parameters = new Dictionary<string, string>(request.Parameters, StringComparer.OrdinalIgnoreCase);
-            var actionName = request.ActionName.Trim();
-            var queueName = string.IsNullOrWhiteSpace(request.QueueName) ? DefaultQueueName : request.QueueName.Trim();
-            var commandName = recipe.RequiresCommand
-                ? ChatCommandRecipeBase.NormalizeCommandName(request.CommandName)
-                : ChatCommandRecipeBase.NormalizeCommandName(parameters.GetValueOrDefault("CommandName"));
-
-            if (string.IsNullOrWhiteSpace(actionName))
-                throw new RecipeCreationException("Action name is required.");
-
-            await ValidateQueueAsync(queueName, request.NewQueue);
-            ValidateCommandAndTriggers(recipe, commandName, request.Triggers);
-            await ValidateParametersAsync(recipe, parameters, commandName);
+            var (actionName, queueName, commandName, parameters) = await PrepareAsync(recipe, request);
 
             return recipe switch
             {
@@ -89,6 +108,33 @@ public sealed class ActionRecipeCreationService(
         {
             CreateLock.Release();
         }
+    }
+
+    private async Task<PreparedRecipe> PrepareAsync(IActionRecipe recipe, RecipeCreationRequest request)
+    {
+        var parameters = new Dictionary<string, string>(request.Parameters, StringComparer.OrdinalIgnoreCase);
+        var actionName = request.ActionName.Trim();
+        var queueName = string.IsNullOrWhiteSpace(request.QueueName) ? DefaultQueueName : request.QueueName.Trim();
+        var commandName = recipe.RequiresCommand
+            ? ChatCommandRecipeBase.NormalizeCommandName(request.CommandName)
+            : ChatCommandRecipeBase.NormalizeCommandName(parameters.GetValueOrDefault("CommandName"));
+
+        if (string.IsNullOrWhiteSpace(actionName))
+            throw new RecipeCreationException("Action name is required.");
+
+        await ValidateQueueAsync(queueName, request.NewQueue);
+        ValidateCommandAndTriggers(recipe, commandName, request.Triggers);
+        await ValidateParametersAsync(recipe, parameters, commandName);
+        return new PreparedRecipe(actionName, queueName, commandName, parameters);
+    }
+
+    private async Task<ActionCommand?> FindReusableCommandAsync(string commandName)
+    {
+        if (string.IsNullOrWhiteSpace(commandName)) return null;
+        var command = await commandService.GetByCommandNameAsync(commandName);
+        if (command == null && await commandService.CommandExistsAsync(commandName))
+            throw new RecipeCreationException($"The command !{commandName} is already used by another command type.", isConflict: true);
+        return command;
     }
 
     private async Task ValidateQueueAsync(string queueName, QueueConfiguration? newQueue)
@@ -317,14 +363,7 @@ public sealed class ActionRecipeCreationService(
     {
         await EnsureActionNamesAvailableAsync([actionName]);
 
-        ActionCommand? command = null;
-        if (!string.IsNullOrWhiteSpace(commandName))
-        {
-            command = await commandService.GetByCommandNameAsync(commandName);
-            if (command == null && await commandService.CommandExistsAsync(commandName))
-                throw new RecipeCreationException($"The command !{commandName} is already used by another command type.", isConflict: true);
-        }
-
+        var command = await FindReusableCommandAsync(commandName);
         var warnings = new List<string>();
         var createdQueue = false;
         ActionCommand? createdCommand = null;
@@ -393,9 +432,8 @@ public sealed class ActionRecipeCreationService(
         SourceOnly = true
     };
 
-    private async Task<RecipeCreationResult> CreateTimerGroupAsync(
+    private async Task<(TimerGroup TimerGroup, IReadOnlyList<ActionType> Actions)> PrepareTimerGroupAsync(
         ITimerGroupActionRecipe recipe,
-        RecipeCreationRequest request,
         string actionName,
         string queueName,
         Dictionary<string, string> parameters)
@@ -408,6 +446,17 @@ public sealed class ActionRecipeCreationService(
         if (actions.Count == 0)
             throw new RecipeCreationException("The timer recipe did not generate any actions.");
         await EnsureActionNamesAvailableAsync(actions.Select(action => action.Name));
+        return (timerGroup, actions);
+    }
+
+    private async Task<RecipeCreationResult> CreateTimerGroupAsync(
+        ITimerGroupActionRecipe recipe,
+        RecipeCreationRequest request,
+        string actionName,
+        string queueName,
+        Dictionary<string, string> parameters)
+    {
+        var (timerGroup, actions) = await PrepareTimerGroupAsync(recipe, actionName, queueName, parameters);
 
         var warnings = new List<string>();
         var createdQueue = await CreateQueueIfRequestedAsync(request.NewQueue);

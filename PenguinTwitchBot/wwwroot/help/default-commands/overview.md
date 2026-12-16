@@ -6,7 +6,7 @@ PenguinTwitchBot includes built-in commands powering Twitch moderation, loyalty 
 
 | Module | Default Command | Default Rank | Purpose |
 | :--- | :--- | :--- | :--- |
-| **Points** | `!points`, `!addpoints`, `!removepoints`, `!setpoints`, `!addactivepoints` | Viewer / Streamer | Check, add, deduct, set balances, or award active chatters. |
+| **Points** | `!getpoints`, `!addpoints`, `!removepoints`, `!setpoints`, `!addactivepoints` | Viewer / Streamer | Check, add, deduct, set balances, or award active chatters. |
 | **Chat Games** | `!gamble`, `!slots`, `!heist`, `!ffa`, `!roulette`, `!defuse`, `!roll`, `!steal`, `!modspam` | Viewer | Interactive chat minigames wagering channel points. |
 | **Drop & Track Minigames** | `!drop`, `!droplets`, `!rockets`, `!plinko`, `!balloon`, `!hazards`, `!curl`, `!golf`, `!ball`, `!race`, `!timetrial` | Viewer / Mod | Physics-based stream overlay minigames (Parachute, Plinko, Balloon Ascent, Curling, Golf, Racing & Destruction Derby). |
 | **Starship Expedition** | `!sj`, `!sv`, `!starship` | Viewer / Mod | Board the crew (`!sj`), vote on branching space events (`!sv <choice>`), check status, or manage voyages (`!starship start/advance/stop`). |
@@ -21,5 +21,5 @@ PenguinTwitchBot includes built-in commands powering Twitch moderation, loyalty 
 
 Every default command can be renamed without altering its internal logic:
 - Click the **Edit** icon on any command row in [Default Commands](/commands/default).
-- Change the **Custom Command Trigger** field to whatever command name you prefer (e.g. changing `points` to `coins` or `ffa` to `arena`).
+- Change the **Custom Command Trigger** field to whatever command name you prefer (e.g. changing `getpoints` to `points` or `ffa` to `arena`).
 - Viewers will immediately use the new trigger word in Twitch chat!

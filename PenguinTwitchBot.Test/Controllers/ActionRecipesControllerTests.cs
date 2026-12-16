@@ -23,6 +23,7 @@ namespace PenguinTwitchBot.Test.Controllers;
 
 public class ActionRecipesControllerTests
 {
+    private readonly IStarterPackService _starterPacks = Substitute.For<IStarterPackService>();
     private readonly IActionRecipeCreationService _creation = Substitute.For<IActionRecipeCreationService>();
     private readonly IWebSocketMessenger _messenger = Substitute.For<IWebSocketMessenger>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
@@ -35,6 +36,7 @@ public class ActionRecipesControllerTests
         _controller = new ActionRecipesController(
             registry,
             _creation,
+            _starterPacks,
             Substitute.For<IActionManagementService>(),
             Substitute.For<IActionCommandService>(),
             Substitute.For<IQueueManager>(),
@@ -88,6 +90,17 @@ public class ActionRecipesControllerTests
         Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await _controller.CreateFromRecipe("chat-command-send-message",
             Request(newQueue: new RecipeNewQueueRequest(" ")))));
         await _creation.DidNotReceiveWithAnyArgs().CreateAsync(default!, default!);
+    }
+
+    [Fact]
+    public async Task CreateStarterPack_RejectsUnknownPackEmptySelectionAndUnknownItem()
+    {
+        CreateStarterPackRequest Items(params string[] ids) => new(ids.Select(id => new CreateStarterPackItemRequest(id, null)).ToList());
+
+        Assert.Equal(StatusCodes.Status404NotFound, StatusOf(await _controller.CreateStarterPack("missing", Items("hug"))));
+        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await _controller.CreateStarterPack("chat-basics", Items())));
+        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await _controller.CreateStarterPack("chat-basics", Items("hug", "raffle"))));
+        await _starterPacks.DidNotReceiveWithAnyArgs().CreateAsync(default!, default!);
     }
 
     [Theory]

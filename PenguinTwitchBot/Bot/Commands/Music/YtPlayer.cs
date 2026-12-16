@@ -262,12 +262,18 @@ namespace PenguinTwitchBot.Bot.Commands.Music
             }
 
             BackupPlaylist = new MusicPlaylist { Name = "Default Playlist", Songs = [] };
-            var song = await GetSong("ZyhrYis509A");
-            if (song != null)
-                BackupPlaylist?.Songs.Add(song);
-            song = await GetSong("EAwWPadFsOA");
-            if (song != null)
-                BackupPlaylist?.Songs.Add(song);
+            try
+            {
+                foreach (var starterSongId in new[] { "ZyhrYis509A", "EAwWPadFsOA" })
+                {
+                    if (await GetSong(starterSongId) is { } song)
+                        BackupPlaylist.Songs.Add(song);
+                }
+            }
+            catch (Exception ex) when (ex is Google.GoogleApiException or HttpRequestException)
+            {
+                _logger.LogWarning("Could not load the starter songs from YouTube. Check the YouTube API key in Settings > Integrations. {Message}", ex.Message);
+            }
             UpdateUnplayedSongs();
         }
 

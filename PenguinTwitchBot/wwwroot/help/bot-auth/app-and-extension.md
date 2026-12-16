@@ -6,16 +6,16 @@ Configure developer credentials and extension secrets so Penguin Bot can connect
 
 #### 1. Twitch Developer Application Setup
 
-To connect Penguin Bot to Twitch, you must register an application in the [Twitch Developer Console](https://dev.twitch.tv/console/apps):
+The setup page walks you through this the first time the bot starts. To change it later, or to add another address, use the [Twitch Developer Console](https://dev.twitch.tv/console/apps):
 
 1. **Log in** with your Twitch broadcaster account at the Twitch Developer Console.
 2. Click **Register Your Application**.
 3. Set **Name** to your preferred application name (e.g. `MyChannelPenguinBot`).
-4. Set **OAuth Redirect URLs** to your bot's base URL callback endpoints:
-   * Local: `https://localhost:5001/redirect` and `https://localhost:5001/signin` (or HTTP equivalents: `http://localhost:5000/redirect`, `http://localhost:5000/signin`).
-   * Remote/Production: `https://yourdomain.com/redirect` and `https://yourdomain.com/signin`.
-5. Set **Category** to *Chat Bot* or *Website Integration*.
-6. Click **Create**.
+4. Under **OAuth Redirect URLs**, add `/redirect` at every address you open the dashboard from:
+   * This computer: `http://localhost:5000/redirect`
+   * Anywhere else needs HTTPS: `https://yourdomain.com/redirect`
+5. Set **Category** to *Chat Bot* and **Client Type** to *Confidential*.
+6. Click **Create**, then **Manage** next to your new application.
 7. Copy the **Client ID** and click **New Secret** to generate your **Client Secret**.
 
 ---

@@ -15,6 +15,7 @@ public sealed partial class BotAuthController(
     ISettingsFileManager settingsFileManager,
     ITwitchService twitchService,
     ITwitchChatBot twitchChatBot,
+    IGettingStartedService gettingStarted,
     ILogger<BotAuthController> logger) : ControllerBase
 {
     public const int MaxSecretLength = 500;
@@ -150,6 +151,18 @@ public sealed partial class BotAuthController(
             logger.LogWarning(ex, "Bot test ping failed");
             sent = false;
             detail = $"Error sending test message: {ex.Message}";
+        }
+
+        if (sent)
+        {
+            try
+            {
+                await gettingStarted.RecordBotTestAsync();
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Could not save the bot test for Getting Started");
+            }
         }
         return Ok(new BotAuthActionResultDto(sent, detail, await BuildStatus()));
     }

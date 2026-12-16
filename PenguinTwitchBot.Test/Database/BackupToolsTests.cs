@@ -338,6 +338,101 @@ public class BackupToolsTests : IDisposable
         }
     }
 
+    private string WebRoot(params string[] parts) =>
+        _fs.Path.Combine([_fs.Directory.GetCurrentDirectory(), "wwwroot", .. parts]);
+
+    private void AddMediaBackup(string directory, params (string Path, string Content, string? Hash)[] files)
+    {
+        var manifest = new BackupManifest { FormatVersion = BackupManifest.CurrentFormatVersion };
+        foreach (var (path, content, hash) in files)
+        {
+            _fs.AddFile(_fs.Path.Combine(directory, path), new MockFileData(content));
+            manifest.MediaFiles[path] = new BackupMediaManifestEntry
+            {
+                RelativePath = path,
+                Sha256 = hash ?? Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(content)))
+            };
+        }
+        _fs.AddFile(_fs.Path.Combine(directory, "manifest.json"), new MockFileData(JsonSerializer.Serialize(manifest)));
+    }
+
+    [Fact]
+    public async Task BackupDatabase_IncludesMediaManagerFiles()
+    {
+        _fs.AddFile(WebRoot("media", "upload.png"), new MockFileData("mine"));
+        BackupManifest? manifest = null;
+        _zipMock.Setup(z => z.CreateFromDirectory(It.IsAny<string>(), It.IsAny<string>())).Callback<string, string>((src, _) =>
+        {
+            Assert.Equal("mine", _fs.File.ReadAllText(_fs.Path.Combine(src, "wwwroot", "media", "upload.png")));
+            manifest = JsonSerializer.Deserialize<BackupManifest>(_fs.File.ReadAllText(_fs.Path.Combine(src, "manifest.json")));
+        });
+
+        await _sut.BackupDatabase(_context, _backupDir, _logger);
+
+        Assert.Contains("wwwroot/media/upload.png", manifest!.MediaFiles.Keys);
+    }
+
+    [Fact]
+    public async Task RestoreDatabase_MergesMediaAndReplacesOtherFolders()
+    {
+        _fs.AddFile(WebRoot("media", "newer.wav"), new MockFileData("newer"));
+        _fs.AddFile(WebRoot("media", "upload.png"), new MockFileData("changed"));
+        _fs.AddFile(WebRoot("audio", "newer.mp3"), new MockFileData("newer"));
+        AddMediaBackup("/restore", ("wwwroot/media/upload.png", "original", null), ("wwwroot/audio/old.mp3", "old", null));
+
+        await _sut.RestoreDatabase(_context, "/restore", _logger, createPreRestoreBackup: false);
+
+        Assert.Equal("newer", _fs.File.ReadAllText(WebRoot("media", "newer.wav")));
+        Assert.Equal("original", _fs.File.ReadAllText(WebRoot("media", "upload.png")));
+        Assert.False(_fs.File.Exists(WebRoot("audio", "newer.mp3")));
+        Assert.True(_fs.File.Exists(WebRoot("audio", "old.mp3")));
+    }
+
+    [Fact]
+    public async Task RestoreDatabase_SkipsDamagedMediaAndKeepsTheCurrentFiles()
+    {
+        _fs.AddFile(WebRoot("audio", "bad.mp3"), new MockFileData("good copy"));
+        AddMediaBackup("/restore", ("wwwroot/audio/bad.mp3", "damaged", "00"), ("wwwroot/audio/fine.mp3", "fine", null), ("wwwroot/media/lost.png", "x", null));
+        _fs.File.Delete("/restore/wwwroot/media/lost.png");
+
+        await _sut.RestoreDatabase(_context, "/restore", _logger, createPreRestoreBackup: false);
+
+        Assert.Equal("good copy", _fs.File.ReadAllText(WebRoot("audio", "bad.mp3")));
+        Assert.Equal("fine", _fs.File.ReadAllText(WebRoot("audio", "fine.mp3")));
+        Assert.Equal(2, _logger.Entries.Count(e => e.Message.Contains("missing or damaged")));
+    }
+
+    [Fact]
+    public async Task RestoreDatabase_ContinuesWhenAMediaFileCannotBeReplaced()
+    {
+        var fs = new FileSystemWithLockedFile();
+        var media = fs.Path.Combine(fs.Directory.GetCurrentDirectory(), "wwwroot", "media");
+        fs.AddFile(fs.Path.Combine(media, "locked.wav"), new MockFileData("in use"));
+        fs.AddFile("/restore/wwwroot/media/locked.wav", new MockFileData("old"));
+        fs.AddFile("/restore/wwwroot/media/other.wav", new MockFileData("other"));
+        fs.AddFile("/restore/manifest.json", new MockFileData(JsonSerializer.Serialize(new BackupManifest { FormatVersion = BackupManifest.CurrentFormatVersion })));
+
+        await new BackupTools(fs, _logger, _zipMock.Object).RestoreDatabase(_context, "/restore", _logger, createPreRestoreBackup: false);
+
+        Assert.Equal("in use", fs.File.ReadAllText(fs.Path.Combine(media, "locked.wav")));
+        Assert.Equal("other", fs.File.ReadAllText(fs.Path.Combine(media, "other.wav")));
+        Assert.Contains(_logger.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("locked.wav"));
+    }
+
+    private sealed class FileSystemWithLockedFile : MockFileSystem
+    {
+        public override System.IO.Abstractions.IFile File => new LockedFile(this);
+
+        private sealed class LockedFile(IMockFileDataAccessor files) : MockFile(files)
+        {
+            public override void Copy(string sourceFileName, string destFileName, bool overwrite)
+            {
+                if (destFileName.EndsWith("locked.wav")) throw new IOException("The file is being used by another process.");
+                base.Copy(sourceFileName, destFileName, overwrite);
+            }
+        }
+    }
+
     #endregion
 
     #region Helper & Converter Tests

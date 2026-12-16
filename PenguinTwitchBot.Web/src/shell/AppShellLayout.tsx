@@ -21,6 +21,7 @@ import {
   Check,
   CircleHelp,
   CloudOff,
+  BookOpen,
   Code2,
   Fish,
   Gamepad2,
@@ -45,6 +46,7 @@ import {
 } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { DOCS_URL } from '../api/docs';
 import { useAppBootstrap } from '../hooks/useAppBootstrap';
 import { useSignalR } from '../realtime/SignalRProvider';
 import { usePtbTheme } from '../theme/ThemeProvider';
@@ -59,7 +61,7 @@ export function AppShellLayout() {
   const { themes, activeThemeId, isDarkMode, selectTheme, toggleDarkMode } = usePtbTheme();
   const { status: signalRStatus, streamOnlineOverride, twitchServiceStatusOverride } = useSignalR();
 
-  const { bootstrap, user, isStreamer, isEditorOrStreamer, isModeratorOrStreamer } = useAppBootstrap();
+  const { bootstrap, user, isStreamer, isEditorOrStreamer, isModeratorOrStreamer, isStaff } = useAppBootstrap();
 
   useEffect(() => {
     closeMobile();
@@ -406,6 +408,14 @@ export function AppShellLayout() {
 
         <AppShell.Section pt="xs" style={{ borderTop: '1px solid var(--ptb-divider)' }}>
           <Stack gap={4} px="xs">
+            {isStaff && (
+              <Anchor href={DOCS_URL} target="_blank" rel="noreferrer" size="xs">
+                <Group gap={6}>
+                  <BookOpen size={14} />
+                  <span>Documentation</span>
+                </Group>
+              </Anchor>
+            )}
             <Anchor
               href={bootstrap?.supportLinks.gitHubUrl ?? 'https://github.com/Psychoboy/PenguinTwitchBot'}
               target="_blank"

@@ -118,7 +118,7 @@ Under **Asset Hosting / Extension Views**:
   https://localhost:8080/extension/
   ```
 - **If using Hosted Test (Recommended for Release)**:
-  - Download `PenguinBot-<version>-twitch-extension.zip` from the latest [GitHub Release](https://github.com/Psychoboy/PenguinTwitchBot/releases) assets, or zip the contents of `PenguinTwitchBot/wwwroot/extension/` directly:
+  - Download [`PenguinTwitchBot-Twitch-Extension.zip`](https://github.com/Psychoboy/PenguinTwitchBot/releases/latest/download/PenguinTwitchBot-Twitch-Extension.zip) from the latest GitHub Release, or zip the contents of `PenguinTwitchBot/wwwroot/extension/` directly:
     - `panel.html`
     - `mobile.html`
     - `config.html`
@@ -219,7 +219,7 @@ Use this checklist to ensure all required fields are satisfied:
 | | **Privacy Policy URL** | Direct URL to your public privacy policy webpage or hosted markdown file (see [privacy-policy.md](privacy-policy.md)). |
 | | **Chat Capabilities** | Set to **No** (the extension operates via panel UI and REST endpoints). |
 | **Monetization** | **Bits in Extensions** | Select **No** (unless you have separately configured Twitch Bits product catalogs). |
-| **Asset Hosting** | **Archive Package** | Upload `PenguinBot-<version>-twitch-extension.zip` (downloaded from the latest GitHub Release assets) or zip `PenguinTwitchBot/wwwroot/extension/`. Verify file structure contains `panel.html`, `mobile.html`, `config.html`, `css/`, and `js/` at the root. Total initial page load must stay **≤ 1 MB** and load in **< 3s** at 500 Kb/s. |
+| **Asset Hosting** | **Archive Package** | Upload `PenguinTwitchBot-Twitch-Extension.zip` (downloaded from the latest GitHub Release assets) or zip `PenguinTwitchBot/wwwroot/extension/`. Verify file structure contains `panel.html`, `mobile.html`, `config.html`, `css/`, and `js/` at the root. Total initial page load must stay **≤ 1 MB** and load in **< 3s** at 500 Kb/s. |
 | | **Panel Viewer Path** | `panel.html` |
 | | **Panel Height** | Set to `500` (Twitch defaults this to `300`). |
 | | **Mobile Viewer Path** | `mobile.html` (verify portrait and landscape viewports, ≥ 44 px touch targets, and both Light/Dark themes in the Twitch iOS/Android app while in Hosted Test). |

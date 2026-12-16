@@ -107,6 +107,22 @@ export const previewSubAction = (payload: SubActionPreviewRequest) =>
 export const fetchActionRecipes = (signal?: AbortSignal) =>
   apiFetch<ActionRecipeDto[]>('/api/v1/admin/actions/recipes', { signal });
 
+export type StarterPackDto = ApiSchema<'StarterPackDto'>;
+
+export type StarterPackItemDto = ApiSchema<'StarterPackItemDto'>;
+
+export type StarterPackItemResultDto = ApiSchema<'StarterPackItemResultDto'>;
+
+export const STARTER_PACKS_KEY = ['admin-starter-packs'];
+
+export const fetchStarterPacks = (signal?: AbortSignal) => apiFetch<StarterPackDto[]>('/api/v1/admin/actions/starter-packs', { signal });
+
+export const createStarterPack = (packId: string, items: { itemId: string; values: Record<string, string> }[]) =>
+  apiFetch<ApiSchema<'CreateStarterPackResponse'>>(`/api/v1/admin/actions/starter-packs/${encodeURIComponent(packId)}/create`, {
+    method: 'POST',
+    body: JSON.stringify({ items }),
+  });
+
 export type RecipeWizardContextDto = ApiSchema<'RecipeWizardContextDto'>;
 
 export type RecipeChannelPointRewardDto = ApiSchema<'RecipeChannelPointRewardDto'>;

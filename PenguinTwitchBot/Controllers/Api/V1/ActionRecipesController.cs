@@ -26,6 +26,7 @@ namespace PenguinTwitchBot.Controllers.Api.V1;
 public sealed class ActionRecipesController(
     IActionRecipeRegistry registry,
     IActionRecipeCreationService creationService,
+    IStarterPackService starterPacks,
     IActionManagementService actionService,
     IActionCommandService commandService,
     IQueueManager queueManager,
@@ -206,6 +207,53 @@ public sealed class ActionRecipesController(
                 detail: ex.Message,
                 statusCode: ex.IsConflict ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest);
         }
+    }
+
+    [HttpGet("starter-packs")]
+    [ProducesResponseType(typeof(IReadOnlyList<StarterPackDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<StarterPackDto>>> GetStarterPacks()
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var pointTypes = (await scope.ServiceProvider.GetRequiredService<IPointsSystem>().GetPointTypes())
+            .Select(pointType => pointType.Name)
+            .ToList();
+        var packs = new List<StarterPackDto>();
+        foreach (var pack in StarterPacks.All)
+        {
+            var added = await starterPacks.GetAddedItemIdsAsync(pack);
+            packs.Add(new StarterPackDto(pack.Id, pack.Title, pack.Description, pack.Items.Select(item => new StarterPackItemDto(
+                item.Id,
+                item.Title,
+                item.Description,
+                item.ActionName,
+                added.Contains(item.Id),
+                item.Fields.Select(field => field.Type == StarterPackFieldType.PointType
+                    ? new StarterPackFieldDto(field.Key, field.Label, field.Type.ToString(), pointTypes.FirstOrDefault() ?? string.Empty, field.Placeholder, field.HelperText, pointTypes)
+                    : new StarterPackFieldDto(field.Key, field.Label, field.Type.ToString(), field.Value, field.Placeholder, field.HelperText, [])).ToList())).ToList()));
+        }
+        return Ok(packs);
+    }
+
+    [HttpPost("starter-packs/{packId}/create")]
+    [ProducesResponseType(typeof(CreateStarterPackResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<CreateStarterPackResponse>> CreateStarterPack(string packId, [FromBody] CreateStarterPackRequest request)
+    {
+        var pack = StarterPacks.All.FirstOrDefault(pack => pack.Id.Equals(packId, StringComparison.OrdinalIgnoreCase));
+        if (pack == null)
+            return Problem(title: "Starter pack not found", detail: $"Unknown starter pack '{packId}'.", statusCode: StatusCodes.Status404NotFound);
+        if (request.Items is not { Count: > 0 } items)
+            return Problem(title: "Nothing selected", detail: "Choose at least one item.", statusCode: StatusCodes.Status400BadRequest);
+        if (items.Any(item => item is null || pack.Items.All(known => known.Id != item.ItemId)))
+            return Problem(title: "Unknown item", detail: $"'{pack.Title}' doesn't have one of those items.", statusCode: StatusCodes.Status400BadRequest);
+
+        var results = await starterPacks.CreateAsync(pack, items
+            .Select(item => new StarterPackSelection(item.ItemId!, new Dictionary<string, string>(item.Values ?? [], StringComparer.OrdinalIgnoreCase)))
+            .ToList());
+        return Ok(new CreateStarterPackResponse(results
+            .Select(result => new StarterPackItemResultDto(result.ItemId, result.Status.ToString(), result.Message, result.Warnings))
+            .ToList()));
     }
 
     private static ActionRecipeDto ToDto(IActionRecipe recipe) => new(

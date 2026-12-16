@@ -27,8 +27,8 @@ const backupsTopic = {
   title: 'Backups Guide',
   icon: 'Backup',
   tabs: [
-    { title: 'Backup & Restore', icon: 'Restore', html: '<p>Restore <strong>steps</strong></p>' },
-    { title: 'Retention Policies', icon: 'Schedule', html: '<p>Keep 7 days</p>' },
+    { title: 'Backup & Restore', icon: 'Restore', html: '<p>Restore <strong>steps</strong></p>', docsPath: 'reference/features/backups/restore' },
+    { title: 'Retention Policies', icon: 'Schedule', html: '<p>Keep 7 days</p>', docsPath: 'reference/features/backups/retention' },
   ],
 };
 

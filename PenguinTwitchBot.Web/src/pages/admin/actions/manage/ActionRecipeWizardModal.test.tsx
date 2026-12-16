@@ -116,7 +116,7 @@ function renderWizard(props: Partial<React.ComponentProps<typeof ActionRecipeWiz
     <QueryClientProvider client={queryClient}>
       <MantineProvider>
         <MemoryRouter>
-          <ActionRecipeWizardModal opened bootstrap={bootstrap} onClose={vi.fn()} onCreated={onCreated} {...props} />
+          <ActionRecipeWizardModal opened bootstrap={bootstrap} onClose={vi.fn()} onCreated={onCreated} onPackCreated={vi.fn()} {...props} />
         </MemoryRouter>
       </MantineProvider>
     </QueryClientProvider>,

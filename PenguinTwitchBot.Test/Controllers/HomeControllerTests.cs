@@ -221,11 +221,11 @@ public class HomeControllerTests
         var token = SetupTicket.Issue(new TwitchAuthenticatedUser { Id = "1", Login = "streamer", DisplayName = "Streamer", ProfileImageUrl = "" });
         sut.Request.Headers.Cookie = $"{PenguinTwitchBot.Setup.SetupLogin.CookieName}={token}";
 
-        Assert.Equal("/", Assert.IsType<RedirectResult>(await sut.SetupLogin()).Url);
+        Assert.Equal("/getting-started", Assert.IsType<RedirectResult>(await sut.SetupLogin()).Url);
 
         Assert.True(fakeAuthService.LastPrincipal!.IsInRole("Streamer"));
         Assert.Empty(fakeAuthService.LastProperties!.GetTokens());
-        Assert.Equal("/signin?r=/", Assert.IsType<RedirectResult>(await sut.SetupLogin()).Url);
+        Assert.Equal("/signin?r=/getting-started", Assert.IsType<RedirectResult>(await sut.SetupLogin()).Url);
     }
 
     [Fact]

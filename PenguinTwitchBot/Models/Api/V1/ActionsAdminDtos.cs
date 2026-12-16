@@ -184,6 +184,34 @@ public sealed record CreateFromRecipeRequest(
 
 public sealed record CreateFromRecipeResponse(ActionDetailDto Action, string Message, IReadOnlyList<string> Warnings);
 
+public sealed record StarterPackFieldDto(
+    string Key,
+    string Label,
+    string Type,
+    string Value,
+    string Placeholder,
+    string HelperText,
+    IReadOnlyList<string> Options);
+
+public sealed record StarterPackItemDto(
+    string Id,
+    string Title,
+    string Description,
+    string ActionName,
+    bool AlreadyAdded,
+    IReadOnlyList<StarterPackFieldDto> Fields);
+
+public sealed record StarterPackDto(string Id, string Title, string Description, IReadOnlyList<StarterPackItemDto> Items);
+
+public sealed record CreateStarterPackItemRequest(string? ItemId, Dictionary<string, string>? Values);
+
+public sealed record CreateStarterPackRequest(List<CreateStarterPackItemRequest>? Items);
+
+/// <summary>Status is Created, NeedsChanges, NotCreated or Failed.</summary>
+public sealed record StarterPackItemResultDto(string ItemId, string Status, string Message, IReadOnlyList<string> Warnings);
+
+public sealed record CreateStarterPackResponse(IReadOnlyList<StarterPackItemResultDto> Items);
+
 public sealed record RecipeQueueOptionDto(string Name, bool Enabled);
 
 public sealed record RecipeCommandOptionDto(string Name, bool Enabled);

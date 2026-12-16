@@ -46,6 +46,7 @@ public sealed class FireworksShowRecipe : IActionRecipe
     public string Description => "Create one editable fireworks action with a chat command or other trigger.";
     public IReadOnlyList<ActionRecipeParameter> Parameters => RecipeParameters;
     public bool RequiresCommand => false;
+    public bool SupportsCommandSettings => true;
     public bool AllowsAdditionalTriggers => true;
     public bool SupportsVariables => true;
     public string? RecommendedQueueName => "Fireworks";

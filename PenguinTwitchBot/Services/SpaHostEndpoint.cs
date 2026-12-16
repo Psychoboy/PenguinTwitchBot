@@ -28,6 +28,7 @@ public static class SpaHostEndpoint
     public static readonly string[] SpaRoutes =
     [
         "/",
+        "/getting-started",
         "/commands",
         "/acommands",
         "/quotes",

@@ -1,0 +1,18 @@
+# Start:  docker compose up -d      then open http://localhost:5000
+# Setup asks for a code; find it with:  docker compose logs
+# Update: docker compose pull && docker compose up -d
+services:
+  penguintwitchbot:
+    image: ghcr.io/psychoboy/penguintwitchbot:latest
+    container_name: penguintwitchbot
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      TZ: Etc/UTC # Your time zone, such as America/New_York
+    volumes:
+      - data:/data # Settings, database, backups, logs and uploaded media
+
+volumes:
+  data:
+    name: penguintwitchbot

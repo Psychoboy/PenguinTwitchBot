@@ -10,6 +10,9 @@ import { PtbThemeProvider } from './theme/ThemeProvider';
 const HomePage = lazy(() =>
   import('./pages/home/HomePage').then((m) => ({ default: m.HomePage }))
 );
+const GettingStartedPage = lazy(() =>
+  import('./pages/admin/gettingStarted/GettingStartedPage').then((m) => ({ default: m.GettingStartedPage }))
+);
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
 );
@@ -375,6 +378,7 @@ export function App() {
                   <Route path="/tools/analytics" element={<UsageAnalyticsPage />} />
                   <Route path="/backups" element={<BackupsPage />} />
                   <Route path="/settings/updates" element={<UpdatesLogsPage />} />
+                  <Route path="/getting-started" element={<GettingStartedPage />} />
                   <Route path="/settings/bot-auth" element={<BotAuthPage />} />
                   <Route path="/settings/integrations" element={<IntegrationSettingsPage />} />
                   <Route path="/settings/app" element={<AppSettingsPage />} />
