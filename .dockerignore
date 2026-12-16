@@ -23,3 +23,17 @@
 **/values.dev.yaml
 LICENSE
 README.md
+**/appsettings.secrets.json*
+**/gtts.json
+**/*.onnx
+**/*.sqlite*
+Data
+PenguinTwitchBot/Data
+PenguinTwitchBot/Logs
+PenguinTwitchBot/data
+PenguinTwitchBot/ffmpeg
+PenguinTwitchBot/yt-dlp
+PenguinTwitchBot/wwwroot/app
+PenguinTwitchBot/wwwroot/clips
+PenguinTwitchBot/wwwroot/fishes
+PenguinTwitchBot/wwwroot/tts

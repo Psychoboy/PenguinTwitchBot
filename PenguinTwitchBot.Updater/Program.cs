@@ -48,7 +48,12 @@ internal static class Program
                 }
 
                 RestoreFromRecoveryBundle(appRoot, recoveryZip);
-                Console.WriteLine("Recovery restore completed successfully.");
+                Log("Recovery restore completed successfully.");
+                if (!string.IsNullOrWhiteSpace(options.RestartCommand))
+                {
+                    await StartProcessWithRetryAsync(options.RestartCommand, appRoot);
+                }
+
                 return 0;
             }
 

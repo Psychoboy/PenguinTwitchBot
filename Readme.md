@@ -18,7 +18,7 @@ A feature-rich, self-hosted Twitch bot and web dashboard built on .NET 11. Cross
 - [Features](#features)
 - [Requirements](#requirements)
 - [Quick Start (Pre-built Release)](#quick-start-pre-built-release)
-  - [Step 1: Start the Bot](#step-1-start-the-bot)
+  - [Step 1: Install the Bot](#step-1-install-the-bot)
   - [Step 2: Follow the Setup Page](#step-2-follow-the-setup-page)
   - [Running Setup Again](#running-setup-again)
 - [Database Support](#database-support)
@@ -89,19 +89,23 @@ A feature-rich, self-hosted Twitch bot and web dashboard built on .NET 11. Cross
 - A computer to host the bot (Windows, Linux, or macOS)
 - A Twitch account for the **bot** (can be the same as your streamer account)
 - A Twitch Developer Application ([dev.twitch.tv](https://dev.twitch.tv/console))
-- .NET 11 Runtime - only needed if running from the compiled DLL; the self-contained Windows release bundles the runtime
 
 ---
 
 ## Quick Start (Pre-built Release)
 
-Download the latest release from the [Releases page](https://github.com/Psychoboy/PenguinTwitchBot/releases) and extract it to a folder of your choice.
+### Step 1: Install the Bot
 
-### Step 1: Start the Bot
+| System | Install |
+|--------|---------|
+| **Windows** | Run the **[installer](https://github.com/Psychoboy/PenguinTwitchBot/releases/latest/download/PenguinTwitchBot-Windows-x64-Setup.exe)** ([for ARM](https://github.com/Psychoboy/PenguinTwitchBot/releases/latest/download/PenguinTwitchBot-Windows-arm64-Setup.exe)). Prefer no installer? Unzip the [portable version](https://github.com/Psychoboy/PenguinTwitchBot/releases/latest/download/PenguinTwitchBot-Windows-x64-Portable.zip) ([for ARM](https://github.com/Psychoboy/PenguinTwitchBot/releases/latest/download/PenguinTwitchBot-Windows-arm64-Portable.zip)) and run `PenguinTwitchBot.exe`. |
+| **Linux** | `curl -fsSL https://raw.githubusercontent.com/Psychoboy/PenguinTwitchBot/main/packaging/linux/install.sh \| bash` |
+| **macOS** | Unzip the [Apple silicon](https://github.com/Psychoboy/PenguinTwitchBot/releases/latest/download/PenguinTwitchBot-macOS-arm64.zip) or [Intel](https://github.com/Psychoboy/PenguinTwitchBot/releases/latest/download/PenguinTwitchBot-macOS-x64.zip) version and run `PenguinTwitchBot`. |
+| **Docker** | Download [compose.yaml](compose.yaml), then run `docker compose up -d` in the same folder. |
 
-Run **`PenguinTwitchBot.exe`** (Windows) or `PenguinTwitchBot` (Linux/macOS).
-
-> **Linux/macOS:** You may need to mark the file as executable first: `chmod +x PenguinTwitchBot`
+- **Windows:** SmartScreen may say "Windows protected your PC" because the installer is not signed. Click **More info**, then **Run anyway**.
+- **Linux:** the script needs no root. It installs the bot as a service for your user, and running it again upgrades it. Afterwards, `~/.local/bin/penguintwitchbot` starts, stops and restarts the bot, shows its logs and opens setup. Add `-s -- --uninstall` after `bash` to remove it and keep your data.
+- **Docker:** everything is stored in the `penguintwitchbot` volume. The setup code is in `docker compose logs`. Update with `docker compose pull && docker compose up -d`.
 
 The first time it starts, the bot opens a setup page in your browser. If it does not, go to `http://localhost:5000`.
 
@@ -122,7 +126,14 @@ If you use a separate bot account, type `/mod your_bot_name` in your chat.
 
 ### Running Setup Again
 
-Most settings can be changed in the dashboard. If you are locked out or want to change databases, close the bot and run `PenguinTwitchBot --setup` (or set the environment variable `PTB_SETUP=true`, and remove it afterwards). Your current settings are kept unless you change them, and the previous file is saved as `appsettings.secrets.json.bak.1`.
+Most settings can be changed in the dashboard. If you are locked out or want to change databases, run setup again:
+
+- **Windows installer:** close the bot, then choose **Run Setup Again** in the Start Menu.
+- **Linux script:** `~/.local/bin/penguintwitchbot setup`
+- **Docker:** set the environment variable `PTB_SETUP=true`, recreate the container, and remove it afterwards.
+- **Anything else:** close the bot, then run `PenguinTwitchBot --setup`.
+
+Your current settings are kept unless you change them, and the previous file is saved as `appsettings.secrets.json.bak.1`.
 
 > **HTTPS note:** If you enable the `Https` endpoint for direct-IP access, the bot will generate a self-signed certificate automatically if you do not supply one. That avoids the startup failure, but browsers may still warn about certificate trust when you open the bot by IP address.
 
@@ -449,11 +460,9 @@ npm --prefix PenguinTwitchBot.Web run test
 
 ### Docker
 
-A `Dockerfile` is included in the `PenguinTwitchBot/` directory for containerized deployments.
-
 ```bash
-docker build -f PenguinTwitchBot/Dockerfile -t penguintwitchbot .
-docker run -p 5000:5000 -v ./data:/app/Data penguintwitchbot
+docker build -t penguintwitchbot .
+docker run -p 5000:5000 -v penguintwitchbot:/data penguintwitchbot
 ```
 
 ### Guidelines

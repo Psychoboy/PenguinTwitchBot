@@ -21,6 +21,12 @@ internal static class Program
 
         StageUpdaterFilesFromPackage(args.Skip(1).ToArray());
 
+        if (!OperatingSystem.IsWindows())
+        {
+            // Overwriting a file from a zip drops its permission to run.
+            File.SetUnixFileMode(updaterPath, File.GetUnixFileMode(updaterPath) | UnixFileMode.UserExecute);
+        }
+
         var startInfo = new System.Diagnostics.ProcessStartInfo
         {
             FileName = updaterPath,

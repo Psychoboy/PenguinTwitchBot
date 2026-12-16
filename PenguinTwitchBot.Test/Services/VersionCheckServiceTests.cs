@@ -231,6 +231,79 @@ public class VersionCheckServiceTests
         Assert.True(eventFired);
     }
 
+    private const string CurrentAsset = "PenguinTwitchBot-v9.0.0-{0}-update.zip";
+
+    [Theory]
+    [InlineData(true, "bad file", true)]
+    [InlineData(false, null, false)]
+    [InlineData(null, "good", true)]
+    [InlineData(null, "bad file", false)]
+    [InlineData(null, null, false)]
+    public async Task VerifyDownloadedPackage_PrefersTheGitHubDigest(bool? digestMatches, string? checksumFile, bool expected)
+    {
+        var package = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(package, "update");
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes("update"))).ToLowerInvariant();
+            var name = string.Format(CurrentAsset, CreateService("[]").CurrentRid);
+            var assets = new List<object>
+            {
+                new { name, browser_download_url = "https://x/zip", digest = digestMatches switch { true => $"sha256:{hash}", false => "sha256:00", null => null } }
+            };
+            if (checksumFile != null) assets.Add(new { name = name + ".sha256", browser_download_url = "https://x/sha" });
+            var releases = JsonSerializer.Serialize(new[] { new { tag_name = "v9.0.0", assets } });
+
+            var httpClient = new HttpClient(new RoutingHandler(url => url.EndsWith("/sha")
+                ? (checksumFile == "good" ? hash : "00") + "  " + name
+                : releases));
+            var factory = Substitute.For<IHttpClientFactory>();
+            factory.CreateClient("GitHubRelease").Returns(httpClient);
+            var service = new VersionCheckService(factory, Substitute.For<ILogger<VersionCheckService>>(), Substitute.For<IDatabaseTools>(),
+                Substitute.For<IBackupTools>(), Substitute.For<IUpdateChannelSettingsService>(), Substitute.For<IHost>());
+            await service.RefreshNowAsync();
+
+            Assert.Equal(expected, await service.VerifyDownloadedPackageAsync(package, CancellationToken.None));
+        }
+        finally
+        {
+            File.Delete(package);
+        }
+    }
+
+    private sealed class RoutingHandler(Func<string, string> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage { Content = new StringContent(respond(request.RequestUri!.ToString()), Encoding.UTF8, "application/json") });
+    }
+
+    [Fact]
+    public void InContainers_UpdatesComeFromTheImage()
+    {
+        var service = new VersionCheckService(Substitute.For<IHttpClientFactory>(), Substitute.For<ILogger<VersionCheckService>>(), Substitute.For<IDatabaseTools>(),
+            Substitute.For<IBackupTools>(), Substitute.For<IUpdateChannelSettingsService>(), Substitute.For<IHost>()) { RunsInContainer = true };
+
+        Assert.Contains("docker compose pull", service.UpdateBlockedReason);
+        Assert.False(service.CanUserInitiateUpdate);
+    }
+
+    [Fact]
+    public void UpdaterRunsOutsideTheServiceUnderSystemd()
+    {
+        Assert.Equal("/bot/Updater/boot", VersionCheckService.CreateUpdaterStartInfo("/bot/Updater/boot", "/bot/Updater", null).FileName);
+
+        var underSystemd = VersionCheckService.CreateUpdaterStartInfo("/bot/Updater/boot", "/bot/Updater", "bot.service");
+        Assert.Equal("systemd-run", underSystemd.FileName);
+        Assert.Equal("/bot/Updater/boot", underSystemd.ArgumentList[^1]);
+    }
+
+    [Theory]
+    [InlineData("## Download\n| Windows | link |\n\n---\n\n## What's New\ntext\n\n---\nmore", "## What's New\ntext\n\n---\nmore")]
+    [InlineData("## What's New\ntext\n---\n", "## What's New\ntext\n---\n")]
+    [InlineData(null, null)]
+    public void ReleaseNotesLoseTheirDownloadLinks(string? notes, string? expected) =>
+        Assert.Equal(expected, VersionCheckService.RemoveDownloadLinks(notes));
+
     [Fact]
     public void PruneOldRecoveryBundles_KeepsMostRecentTwoAndIgnoresOtherFiles()
     {

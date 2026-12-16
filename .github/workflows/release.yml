@@ -62,13 +62,13 @@ jobs:
 
     strategy:
       matrix:
-        rid:
-          - win-x64
-          - win-arm64
-          - linux-x64
-          - linux-arm64
-          - osx-x64
-          - osx-arm64
+        include:
+          - { rid: win-x64, package: PenguinTwitchBot-Windows-x64-Portable.zip }
+          - { rid: win-arm64, package: PenguinTwitchBot-Windows-arm64-Portable.zip }
+          - { rid: linux-x64, package: PenguinTwitchBot-Linux-x64.tar.gz }
+          - { rid: linux-arm64, package: PenguinTwitchBot-Linux-arm64.tar.gz }
+          - { rid: osx-x64, package: PenguinTwitchBot-macOS-x64.zip }
+          - { rid: osx-arm64, package: PenguinTwitchBot-macOS-arm64.zip }
 
     steps:
     - name: Checkout
@@ -92,7 +92,7 @@ jobs:
       id: version
       shell: pwsh
       run: |
-        $tag = "${{ github.ref_name }}"
+        $tag = $env:BUILD_LABEL
         if ($tag -match '^v\d') {
           $version = $tag -replace '^v', ''
         } else {
@@ -112,71 +112,129 @@ jobs:
       shell: pwsh
       run: dotnet publish PenguinTwitchBot.Updater.Bootstrap/PenguinTwitchBot.Updater.Bootstrap.csproj -c Release -r ${{ matrix.rid }} --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:Version=${{ steps.version.outputs.VERSION }}" "-p:InformationalVersion=${{ steps.version.outputs.VERSION }}"
 
-    - name: Create full zip
-      shell: pwsh
+    # zip and tar, unlike Compress-Archive, keep the permission that lets Linux and macOS run the programs.
+    - name: Create download package
       run: |
-        $fullTmp = "full-tmp"
-        Remove-Item $fullTmp -Recurse -Force -ErrorAction SilentlyContinue
-        New-Item -ItemType Directory -Path $fullTmp | Out-Null
+        mkdir -p stage/Updater
+        cp -R PenguinTwitchBot/bin/Release/net11.0/${{ matrix.rid }}/publish/. stage/
+        cp -R PenguinTwitchBot.Updater/bin/Release/net11.0/${{ matrix.rid }}/publish/. stage/Updater/
+        cp -R PenguinTwitchBot.Updater.Bootstrap/bin/Release/net11.0/${{ matrix.rid }}/publish/. stage/Updater/
+        package="$PWD/${{ matrix.package }}"
+        case "$package" in
+          *.tar.gz) tar -C stage -czf "$package" . ;;
+          *) (cd stage && zip -qrD "$package" .) ;;
+        esac
 
-        Copy-Item -Path "PenguinTwitchBot/bin/Release/net11.0/${{ matrix.rid }}/publish/*" -Destination $fullTmp -Recurse -Force
-
-        New-Item -ItemType Directory -Path "$fullTmp/Updater" -Force | Out-Null
-        Copy-Item -Path "PenguinTwitchBot.Updater/bin/Release/net11.0/${{ matrix.rid }}/publish/*" -Destination "$fullTmp/Updater" -Recurse
-        Copy-Item -Path "PenguinTwitchBot.Updater.Bootstrap/bin/Release/net11.0/${{ matrix.rid }}/publish/*" -Destination "$fullTmp/Updater" -Recurse
-
-        $fullZip = "PenguinTwitchBot-${{ env.BUILD_LABEL }}-${{ matrix.rid }}-full.zip"
-        Compress-Archive -Path "$fullTmp/*" -DestinationPath $fullZip
-        $fullHash = (Get-FileHash $fullZip -Algorithm SHA256).Hash
-        Set-Content -Path "$fullZip.sha256" -Value "$fullHash  $fullZip" -Encoding ASCII
-
+    # Installed bots look for this exact file name. Versions before v0.5.0 also need the .sha256 file.
     - name: Create update zip
-      shell: pwsh
       run: |
-        $src = "PenguinTwitchBot/bin/Release/net11.0/${{ matrix.rid }}/publish"
-        $tmp = "update-tmp"
-        Copy-Item -Path $src -Destination $tmp -Recurse
-        Remove-Item "$tmp/appsettings.json" -ErrorAction SilentlyContinue
-        Remove-Item "$tmp/appsettings.Development.json" -ErrorAction SilentlyContinue
-        Remove-Item "$tmp/wwwroot/alerts" -Recurse -ErrorAction SilentlyContinue
-        Remove-Item "$tmp/wwwroot/audio" -Recurse -ErrorAction SilentlyContinue
-        Remove-Item "$tmp/wwwroot/gifs" -Recurse -ErrorAction SilentlyContinue
-
-        New-Item -ItemType Directory -Path "$tmp/Updater" -Force | Out-Null
-        Copy-Item -Path "PenguinTwitchBot.Updater/bin/Release/net11.0/${{ matrix.rid }}/publish/*" -Destination "$tmp/Updater" -Recurse
-        Copy-Item -Path "PenguinTwitchBot.Updater.Bootstrap/bin/Release/net11.0/${{ matrix.rid }}/publish/*" -Destination "$tmp/Updater" -Recurse
-
-        $manifest = @{
-          minimumAutoUpdateVersion = "0.2.0"
-          updaterFolder = "Updater"
-          packageType = "update"
-          rid = "${{ matrix.rid }}"
-          version = "${{ steps.version.outputs.VERSION }}"
-        } | ConvertTo-Json -Depth 4
-        Set-Content -Path "$tmp/update-manifest.json" -Value $manifest -Encoding UTF8
-
-        $updateZip = "PenguinTwitchBot-${{ env.BUILD_LABEL }}-${{ matrix.rid }}-update.zip"
-        Compress-Archive -Path "$tmp/*" -DestinationPath $updateZip
-        $updateHash = (Get-FileHash $updateZip -Algorithm SHA256).Hash
-        Set-Content -Path "$updateZip.sha256" -Value "$updateHash  $updateZip" -Encoding ASCII
+        rm -rf stage/appsettings.json stage/appsettings.Development.json stage/wwwroot/alerts stage/wwwroot/audio stage/wwwroot/gifs
+        cat > stage/update-manifest.json <<MANIFEST
+        {
+          "minimumAutoUpdateVersion": "0.2.0",
+          "updaterFolder": "Updater",
+          "packageType": "update",
+          "rid": "${{ matrix.rid }}",
+          "version": "${{ steps.version.outputs.VERSION }}"
+        }
+        MANIFEST
+        update="PenguinTwitchBot-$BUILD_LABEL-${{ matrix.rid }}-update.zip"
+        (cd stage && zip -qrD "../$update" .)
+        sha256sum "$update" > "$update.sha256"
 
     - name: Upload artifacts
       uses: actions/upload-artifact@v4
       with:
         name: release-${{ matrix.rid }}
+        if-no-files-found: error
         path: |
-          PenguinTwitchBot-${{ env.BUILD_LABEL }}-${{ matrix.rid }}-full.zip
-          PenguinTwitchBot-${{ env.BUILD_LABEL }}-${{ matrix.rid }}-full.zip.sha256
+          ${{ matrix.package }}
           PenguinTwitchBot-${{ env.BUILD_LABEL }}-${{ matrix.rid }}-update.zip
           PenguinTwitchBot-${{ env.BUILD_LABEL }}-${{ matrix.rid }}-update.zip.sha256
+
+  windows-installer:
+    needs: [build]
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    env:
+      BUILD_LABEL: ${{ (github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && inputs.release_tag) || github.ref_name }}
+    strategy:
+      matrix:
+        arch: [x64, arm64]
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Download portable build
+      uses: actions/download-artifact@v4
+      with:
+        name: release-win-${{ matrix.arch }}
+        path: portable
+    - name: Build installer
+      shell: pwsh
+      run: |
+        Expand-Archive "portable/PenguinTwitchBot-Windows-${{ matrix.arch }}-Portable.zip" stage
+        $version = if ($env:BUILD_LABEL -match '^v\d') { $env:BUILD_LABEL.Substring(1) } else { '0.0.0' }
+        function Find-Compiler { Get-Item "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 }
+        if (-not (Find-Compiler)) { choco install innosetup --yes --no-progress }
+        & (Find-Compiler).FullName "/DAppVersion=$version" "/DArch=${{ matrix.arch }}" "/DSourceDir=$PWD\stage" "/DOutputDir=$PWD" packaging\windows\PenguinTwitchBot.iss
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - name: Upload installer
+      uses: actions/upload-artifact@v4
+      with:
+        name: release-windows-${{ matrix.arch }}-setup
+        path: PenguinTwitchBot-Windows-${{ matrix.arch }}-Setup.exe
+        if-no-files-found: error
+
+  test-windows:
+    needs: [windows-installer]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - { arch: x64, os: windows-latest }
+          - { arch: arm64, os: windows-11-arm }
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Download installer and portable build
+      uses: actions/download-artifact@v4
+      with:
+        pattern: release-win*-${{ matrix.arch }}*
+        merge-multiple: true
+    - name: Install, start, upgrade and uninstall
+      shell: pwsh
+      run: packaging/windows/test.ps1 -Arch ${{ matrix.arch }}
+
+  test-linux:
+    needs: [build]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - { arch: x64, os: ubuntu-latest }
+          - { arch: arm64, os: ubuntu-24.04-arm }
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Download build
+      uses: actions/download-artifact@v4
+      with:
+        name: release-linux-${{ matrix.arch }}
+    - name: Install, start, upgrade and uninstall
+      run: |
+        sudo loginctl enable-linger "$USER"
+        export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+        packaging/linux/test.sh "PenguinTwitchBot-Linux-${{ matrix.arch }}.tar.gz"
 
   build-extension:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    env:
-      BUILD_LABEL: ${{ (github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && inputs.release_tag) || github.ref_name }}
-
     steps:
     - name: Checkout
       uses: actions/checkout@v4
@@ -185,22 +243,75 @@ jobs:
       shell: pwsh
       run: |
         $extSrc = "PenguinTwitchBot/wwwroot/extension"
-        $extZip = "PenguinBot-${{ env.BUILD_LABEL }}-twitch-extension.zip"
-        Compress-Archive -Path "$extSrc/*" -DestinationPath $extZip
-        $extHash = (Get-FileHash $extZip -Algorithm SHA256).Hash
-        Set-Content -Path "$extZip.sha256" -Value "$extHash  $extZip" -Encoding ASCII
+        Compress-Archive -Path "$extSrc/*" -DestinationPath PenguinTwitchBot-Twitch-Extension.zip
 
     - name: Upload Extension artifact
       uses: actions/upload-artifact@v4
       with:
         name: release-twitch-extension
-        path: |
-          PenguinBot-*-twitch-extension.zip
-          PenguinBot-*-twitch-extension.zip.sha256
+        path: PenguinTwitchBot-Twitch-Extension.zip
+
+  docker:
+    needs: [build-frontend]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      BUILD_LABEL: ${{ (github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && inputs.release_tag) || github.ref_name }}
+      # A draft is not public yet, so its image isn't published either.
+      PUBLISH: ${{ github.event_name == 'push' || (inputs.create_release && inputs.release_tag != '' && !inputs.draft) }}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Choose version and tags
+      id: meta
+      run: |
+        image="ghcr.io/${GITHUB_REPOSITORY,,}"
+        if [[ "$BUILD_LABEL" =~ ^v[0-9] ]]; then version="${BUILD_LABEL#v}"; else version=0.0.0; fi
+        # Versions with a dash, such as 0.5.0-alpha-1, are previews.
+        if [[ "$version" == *-* ]]; then channel=preview; else channel=latest; fi
+        {
+          echo "version=$version"
+          echo "tags=$image:$version,$image:$channel"
+        } >> "$GITHUB_OUTPUT"
+    - uses: docker/setup-qemu-action@v3
+    - uses: docker/setup-buildx-action@v3
+    - name: Build test image
+      uses: docker/build-push-action@v6
+      with:
+        context: .
+        load: true
+        tags: ptb-test
+        build-args: VERSION=${{ steps.meta.outputs.version }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+    - name: Start it, then recreate it on the same volume
+      run: packaging/docker/test.sh ptb-test
+    - name: Sign in to the registry
+      if: env.PUBLISH == 'true'
+      uses: docker/login-action@v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ github.token }}
+    - name: Build for both architectures
+      uses: docker/build-push-action@v6
+      with:
+        context: .
+        platforms: linux/amd64,linux/arm64
+        push: ${{ env.PUBLISH == 'true' }}
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: |
+          org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          org.opencontainers.image.description=Self-hosted Twitch bot and web dashboard
+          org.opencontainers.image.licenses=MIT
+        build-args: VERSION=${{ steps.meta.outputs.version }}
+        cache-from: type=gha
 
   release:
     runs-on: ubuntu-latest
-    needs: [build, build-extension]
+    needs: [build, build-extension, windows-installer, test-windows, test-linux, docker]
     if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.release_tag != '') }}
     permissions:
       contents: write
@@ -208,17 +319,25 @@ jobs:
       TAG_NAME: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
 
     steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
     - name: Download all artifacts
       uses: actions/download-artifact@v4
       with:
         pattern: release-*
+        path: release
         merge-multiple: true
 
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v2
       with:
-        files: |
-          *.zip
-          *.zip.sha256
+        files: release/*
         tag_name: ${{ env.TAG_NAME }}
+        prerelease: ${{ contains(env.TAG_NAME, '-') }}
         draft: ${{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}
+
+    - name: Add download links to the notes
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: packaging/release-notes.sh "$TAG_NAME"

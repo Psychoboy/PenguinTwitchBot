@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using PenguinTwitchBot.Bot.Core.Database;
 using PenguinTwitchBot.Database.Bot.DatabaseTools;
 
@@ -48,7 +49,7 @@ public sealed class UpdateStartResult
     public string Message { get; init; } = string.Empty;
 }
 
-public class VersionCheckService : BackgroundService, IVersionCheckService
+public partial class VersionCheckService : BackgroundService, IVersionCheckService
 {
     private static readonly Version BootstrapMinVersion = new(0, 2, 0);
 
@@ -61,6 +62,7 @@ public class VersionCheckService : BackgroundService, IVersionCheckService
 
     private string? _latestUpdateAssetUrl;
     private string? _latestUpdateChecksumUrl;
+    private string? _latestUpdateDigest;
     private FileInfo? _latestRecoveryBundle;
 
     public event Action? VersionStatusChanged;
@@ -81,6 +83,12 @@ public class VersionCheckService : BackgroundService, IVersionCheckService
     public bool IncludePreviewReleases { get; private set; }
     public IReadOnlyList<ReleaseInfo> AvailableReleases { get; private set; } = Array.Empty<ReleaseInfo>();
 
+    internal bool RunsInContainer { get; init; } =
+        string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase);
+
+    // Set by the service file that packaging/install.sh writes.
+    private static string? SystemdUserUnit => Environment.GetEnvironmentVariable("PTB_SYSTEMD_USER_UNIT");
+
     public bool CanUserInitiateUpdate =>
         !IsUpToDate &&
         !string.IsNullOrWhiteSpace(_latestUpdateAssetUrl) &&
@@ -90,6 +98,11 @@ public class VersionCheckService : BackgroundService, IVersionCheckService
     {
         get
         {
+            if (RunsInContainer)
+            {
+                return "This bot runs in Docker. To update it, pull the new image: docker compose pull && docker compose up -d";
+            }
+
             if (CurrentVersion == "0.0.0")
             {
                 return "Auto update is disabled for version 0.0.0.";
@@ -202,7 +215,7 @@ public class VersionCheckService : BackgroundService, IVersionCheckService
                     TagName = r.TagName,
                     Version = ver,
                     Title = title,
-                    Body = r.Body,
+                    Body = RemoveDownloadLinks(r.Body),
                     PublishedAt = r.PublishedAt,
                     HtmlUrl = r.HtmlUrl,
                     IsPreRelease = r.PreRelease,
@@ -216,7 +229,7 @@ public class VersionCheckService : BackgroundService, IVersionCheckService
             if (release?.TagName is not null)
             {
                 LatestVersion = release.TagName.TrimStart('v');
-                LatestReleaseNotes = release.Body;
+                LatestReleaseNotes = RemoveDownloadLinks(release.Body);
                 ResolveUpdateAsset(release);
                 UpdateRecoveryCache();
                 _logger.LogInformation("Version check: current={Current}, latest={Latest}, upToDate={UpToDate}, includePreviews={IncludePreviews}",
@@ -326,12 +339,7 @@ public class VersionCheckService : BackgroundService, IVersionCheckService
                 };
             }
 
-            var startInfo = new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = bootstrapPath,
-                UseShellExecute = false,
-                WorkingDirectory = updaterRoot
-            };
+            var startInfo = CreateUpdaterStartInfo(bootstrapPath, updaterRoot, SystemdUserUnit);
 
             startInfo.ArgumentList.Add(updaterPath);
             startInfo.ArgumentList.Add("--app-root");
@@ -359,15 +367,14 @@ public class VersionCheckService : BackgroundService, IVersionCheckService
                 startInfo.ArgumentList.Add(latestDatabaseBackup);
             }
 
-            var restartCommand = ResolveRestartCommand(appRoot);
+            var restartCommand = GetSystemdRestartCommand(SystemdUserUnit) ?? ResolveRestartCommand(appRoot);
             if (!string.IsNullOrWhiteSpace(restartCommand))
             {
                 startInfo.ArgumentList.Add("--restart-command");
                 startInfo.ArgumentList.Add(restartCommand);
             }
 
-            var process = System.Diagnostics.Process.Start(startInfo);
-            if (process is null)
+            if (!await LaunchUpdaterAsync(startInfo))
             {
                 return new UpdateStartResult
                 {
@@ -398,7 +405,7 @@ public class VersionCheckService : BackgroundService, IVersionCheckService
         }
     }
 
-    public Task<UpdateStartResult> StartRestoreLatestRecoveryAsync(CancellationToken cancellationToken = default)
+    public async Task<UpdateStartResult> StartRestoreLatestRecoveryAsync(CancellationToken cancellationToken = default)
     {
         try
         {
@@ -415,29 +422,24 @@ public class VersionCheckService : BackgroundService, IVersionCheckService
             var bootstrapPath = Path.Combine(updaterRoot, bootstrapName);
             if (!File.Exists(updaterPath) || !File.Exists(bootstrapPath))
             {
-                return Task.FromResult(new UpdateStartResult
+                return new UpdateStartResult
                 {
                     Started = false,
                     Message = "Updater binaries are missing. Install the latest full package first."
-                });
+                };
             }
 
             var latestRecovery = _latestRecoveryBundle;
             if (latestRecovery is null)
             {
-                return Task.FromResult(new UpdateStartResult
+                return new UpdateStartResult
                 {
                     Started = false,
                     Message = "No recovery bundle was found."
-                });
+                };
             }
 
-            var startInfo = new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = bootstrapPath,
-                UseShellExecute = false,
-                WorkingDirectory = updaterRoot
-            };
+            var startInfo = CreateUpdaterStartInfo(bootstrapPath, updaterRoot, SystemdUserUnit);
 
             startInfo.ArgumentList.Add(updaterPath);
             startInfo.ArgumentList.Add("--operation");
@@ -448,35 +450,39 @@ public class VersionCheckService : BackgroundService, IVersionCheckService
             startInfo.ArgumentList.Add(Environment.ProcessId.ToString());
             startInfo.ArgumentList.Add("--recovery-zip");
             startInfo.ArgumentList.Add(latestRecovery.FullName);
-
-            var process = System.Diagnostics.Process.Start(startInfo);
-            if (process is null)
+            if (GetSystemdRestartCommand(SystemdUserUnit) is { } restartCommand)
             {
-                return Task.FromResult(new UpdateStartResult
+                startInfo.ArgumentList.Add("--restart-command");
+                startInfo.ArgumentList.Add(restartCommand);
+            }
+
+            if (!await LaunchUpdaterAsync(startInfo))
+            {
+                return new UpdateStartResult
                 {
                     Started = false,
                     Message = "Failed to launch updater process."
-                });
+                };
             }
 
             _ = Task.Run(async () =>
                 await _host.StopAsync()
             , CancellationToken.None);
 
-            return Task.FromResult(new UpdateStartResult
+            return new UpdateStartResult
             {
                 Started = true,
                 Message = "Recovery restore started. The application is shutting down so files can be restored."
-            });
+            };
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to start recovery restore.");
-            return Task.FromResult(new UpdateStartResult
+            return new UpdateStartResult
             {
                 Started = false,
                 Message = $"Failed to start recovery restore: {ex.Message}"
-            });
+            };
         }
     }
 
@@ -487,6 +493,7 @@ public class VersionCheckService : BackgroundService, IVersionCheckService
         LatestUpdateAssetName = null;
         _latestUpdateAssetUrl = null;
         _latestUpdateChecksumUrl = null;
+        _latestUpdateDigest = null;
     }
 
     private void ResolveUpdateAsset(GitHubRelease release)
@@ -494,6 +501,7 @@ public class VersionCheckService : BackgroundService, IVersionCheckService
         LatestUpdateAssetName = null;
         _latestUpdateAssetUrl = null;
         _latestUpdateChecksumUrl = null;
+        _latestUpdateDigest = null;
 
         if (string.IsNullOrWhiteSpace(CurrentRid) || string.IsNullOrWhiteSpace(release.TagName))
         {
@@ -516,6 +524,7 @@ public class VersionCheckService : BackgroundService, IVersionCheckService
 
         LatestUpdateAssetName = asset.Name;
         _latestUpdateAssetUrl = asset.BrowserDownloadUrl;
+        _latestUpdateDigest = asset.Digest;
 
         var checksumAsset = release.Assets.FirstOrDefault(a =>
             !string.IsNullOrWhiteSpace(a.Name) &&
@@ -657,8 +666,55 @@ public class VersionCheckService : BackgroundService, IVersionCheckService
         return deleted;
     }
 
-    private async Task<bool> VerifyDownloadedPackageAsync(string packagePath, CancellationToken cancellationToken)
+    internal static System.Diagnostics.ProcessStartInfo CreateUpdaterStartInfo(string bootstrapPath, string updaterRoot, string? systemdUnit)
     {
+        var startInfo = new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = bootstrapPath,
+            UseShellExecute = false,
+            WorkingDirectory = updaterRoot
+        };
+        if (!string.IsNullOrWhiteSpace(systemdUnit))
+        {
+            // systemd ends everything a service started when the service stops, so the updater needs a unit of its own.
+            startInfo.FileName = "systemd-run";
+            foreach (var arg in (string[])["--user", "--collect", "--quiet", $"--working-directory={updaterRoot}", "--", bootstrapPath])
+            {
+                startInfo.ArgumentList.Add(arg);
+            }
+        }
+        return startInfo;
+    }
+
+    private static string? GetSystemdRestartCommand(string? systemdUnit) =>
+        string.IsNullOrWhiteSpace(systemdUnit) ? null : $"systemctl --user restart {QuoteArg(systemdUnit)}";
+
+    private static async Task<bool> LaunchUpdaterAsync(System.Diagnostics.ProcessStartInfo startInfo)
+    {
+        using var process = System.Diagnostics.Process.Start(startInfo);
+        if (process is null) return false;
+        if (startInfo.FileName != "systemd-run") return true;
+
+        // systemd-run returns as soon as the updater is running.
+        await process.WaitForExitAsync();
+        return process.ExitCode == 0;
+    }
+
+    // The release workflow puts these links above the notes; they mean nothing to someone who already has the bot.
+    internal static string? RemoveDownloadLinks(string? notes) =>
+        notes == null ? null : DownloadLinks().Replace(notes, string.Empty);
+
+    [GeneratedRegex(@"\A\s*## Download\r?\n.*?^---[ \t]*(\r?\n)+", RegexOptions.Singleline | RegexOptions.Multiline)]
+    private static partial Regex DownloadLinks();
+
+    internal async Task<bool> VerifyDownloadedPackageAsync(string packagePath, CancellationToken cancellationToken)
+    {
+        const string sha256Prefix = "sha256:";
+        if (_latestUpdateDigest?.StartsWith(sha256Prefix, StringComparison.OrdinalIgnoreCase) == true)
+        {
+            return await MatchesHashAsync(packagePath, _latestUpdateDigest[sha256Prefix.Length..], cancellationToken);
+        }
+
         if (string.IsNullOrWhiteSpace(_latestUpdateChecksumUrl))
         {
             _logger.LogWarning("No checksum asset was found for {Asset}", LatestUpdateAssetName);
@@ -681,16 +737,18 @@ public class VersionCheckService : BackgroundService, IVersionCheckService
             return false;
         }
 
-        var actualHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(packagePath, cancellationToken)));
-        if (!string.Equals(expectedHash, actualHash, StringComparison.OrdinalIgnoreCase))
-        {
-            File.Delete(checksumPath);
-            _logger.LogWarning("Checksum mismatch for {Asset}", LatestUpdateAssetName);
-            return false;
-        }
-
         File.Delete(checksumPath);
-        return true;
+        return await MatchesHashAsync(packagePath, expectedHash, cancellationToken);
+    }
+
+    private async Task<bool> MatchesHashAsync(string packagePath, string expectedHash, CancellationToken cancellationToken)
+    {
+        await using var package = File.OpenRead(packagePath);
+        var actualHash = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(package, cancellationToken));
+        if (string.Equals(expectedHash, actualHash, StringComparison.OrdinalIgnoreCase)) return true;
+
+        _logger.LogWarning("Checksum mismatch for {Asset}", LatestUpdateAssetName);
+        return false;
     }
 
     private static string? ResolveRestartCommand(string appRoot)
@@ -775,5 +833,8 @@ public class VersionCheckService : BackgroundService, IVersionCheckService
 
         [JsonPropertyName("browser_download_url")]
         public string? BrowserDownloadUrl { get; set; }
+
+        [JsonPropertyName("digest")]
+        public string? Digest { get; set; }
     }
 }
