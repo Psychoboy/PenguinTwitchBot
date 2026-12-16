@@ -1,30 +1,13 @@
 # Action Queues
 
-Action Queues manage how multiple actions are processed, scheduled, and executed in Penguin Twitch Bot.
+A queue decides whether actions can run at the same time.
 
----
+- **Default** runs many at once. You can't change or delete it.
+- A **Blocking Queue** runs one at a time. Use one for alerts or sounds that shouldn't overlap, and choose it in each action's **Queue Name**.
 
-## Why Use Queues?
+An action is running until its last sub-action ends. Add a **Delay** as long as the sound or video, or the next one starts too early.
 
-Without queues, rapid triggers (like multiple cheers, sound alerts, or viewer redeems in quick succession) would execute at the exact same moment. This can cause overlapping audio, visual clutter on stream overlays, or race conditions.
+**Clear Queue** throws away everything that's waiting.
 
-Queues allow you to govern execution behavior:
-- **Sequential (Blocking)**: Actions in a blocking queue wait until the currently running action finishes before the next one starts.
-- **Concurrent**: Actions execute simultaneously up to a configurable maximum concurrency limit.
-
----
-
-## Default & Custom Queues
-
-- **Default Queue**: The default execution queue used by standard actions.
-- **Custom Queues**: Create dedicated queues for specific alert types (e.g., an `AudioAlerts` queue with blocking enabled, a `TTSQueue` with a single worker, or a `BackgroundTasks` queue with high concurrency).
-
----
-
-## Queue Controls
-
-- **Pause / Resume**: Click the Play/Pause button on any queue row to halt execution without dropping queued actions. While paused, incoming actions will accumulate in the **Pending** column and resume once unpaused.
-- **Clear Pending**: Discard waiting actions in an overloaded queue.
-- **Blocking & Max Concurrent**: Configure whether the queue enforces one-at-a-time execution or processes multiple items in parallel.
-- **Statistics**: Monitor pending, executing, and total completed actions in real time.
-
+> [!WARNING]
+> Pausing a queue doesn't save actions for later. New ones are dropped, and so are the ones that were waiting.

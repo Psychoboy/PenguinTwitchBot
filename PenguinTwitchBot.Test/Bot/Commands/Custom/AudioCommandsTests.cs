@@ -27,6 +27,13 @@ namespace PenguinTwitchBot.Tests
             _langage = new Language();
             _langage.LoadLanguage();
         }
+        private static ICommandCostService CostService()
+        {
+            var cost = Substitute.For<ICommandCostService>();
+            cost.TryChargeAsync(default!, default!).ReturnsForAnyArgs(true);
+            return cost;
+        }
+
         [Fact]
         public async Task AddAudioCommand_ShouldAddCommandToDatabase()
         {
@@ -49,7 +56,7 @@ namespace PenguinTwitchBot.Tests
 
             var audioCommands = new AudioCommands(dispatcher, scopeFactory,
                 Substitute.For<ILogger<AudioCommands>>(), Substitute.For<IServiceBackbone>(),
-                _langage, Substitute.For<ICommandHandler>());
+                _langage, Substitute.For<ICommandHandler>(), CostService());
 
 
             var audioCommand = new AudioCommand { CommandName = "testCommand" };
@@ -82,7 +89,7 @@ namespace PenguinTwitchBot.Tests
 
             var audioCommands = new AudioCommands(dispatcher, scopeFactory,
                 Substitute.For<ILogger<AudioCommands>>(), Substitute.For<IServiceBackbone>(),
-                _langage, Substitute.For<ICommandHandler>());
+                _langage, Substitute.For<ICommandHandler>(), CostService());
 
             // Act
             await audioCommands.AddAudioCommand(audioCommand);
@@ -113,7 +120,7 @@ namespace PenguinTwitchBot.Tests
 
             var audioCommands = new AudioCommands(dispatcher, scopeFactory,
                 Substitute.For<ILogger<AudioCommands>>(), Substitute.For<IServiceBackbone>(),
-                _langage, Substitute.For<ICommandHandler>());
+                _langage, Substitute.For<ICommandHandler>(), CostService());
 
 
             var audioCommand = new AudioCommand { CommandName = "testCommand" };
@@ -148,7 +155,7 @@ namespace PenguinTwitchBot.Tests
 
             var audioCommands = new AudioCommands(dispatcher, scopeFactory,
                 Substitute.For<ILogger<AudioCommands>>(), Substitute.For<IServiceBackbone>(),
-                _langage, Substitute.For<ICommandHandler>());
+                _langage, Substitute.For<ICommandHandler>(), CostService());
 
 
             // Act
@@ -182,7 +189,7 @@ namespace PenguinTwitchBot.Tests
 
             var audioCommands = new AudioCommands(dispatcher, scopeFactory,
                 Substitute.For<ILogger<AudioCommands>>(), serviceBackbone,
-                _langage, commandHandler);
+                _langage, commandHandler, CostService());
 
 
             var audioCommand = new AudioCommand { CommandName = "testCommand", Disabled = false, MinimumRank = Rank.Follower };
@@ -226,7 +233,7 @@ namespace PenguinTwitchBot.Tests
 
             var audioCommands = new AudioCommands(dispatcher, scopeFactory,
                 Substitute.For<ILogger<AudioCommands>>(), serviceBackbone,
-                _langage, commandHandler);
+                _langage, commandHandler, CostService());
 
 
             var audioCommand = new AudioCommand { CommandName = "testCommand", Disabled = false, MinimumRank = Rank.Subscriber };
@@ -268,7 +275,7 @@ namespace PenguinTwitchBot.Tests
 
             var audioCommands = new AudioCommands(dispatcher, scopeFactory,
                 Substitute.For<ILogger<AudioCommands>>(), serviceBackbone,
-                _langage, commandHandler);
+                _langage, commandHandler, CostService());
 
 
             var audioCommand = new AudioCommand { CommandName = "testCommand", Disabled = false, MinimumRank = Rank.Moderator };
@@ -310,7 +317,7 @@ namespace PenguinTwitchBot.Tests
 
             var audioCommands = new AudioCommands(dispatcher, scopeFactory,
                 Substitute.For<ILogger<AudioCommands>>(), serviceBackbone,
-                _langage, commandHandler);
+                _langage, commandHandler, CostService());
 
 
             var audioCommand = new AudioCommand { CommandName = "testCommand", Disabled = false, MinimumRank = Rank.Streamer };
@@ -356,7 +363,7 @@ namespace PenguinTwitchBot.Tests
 
             var audioCommands = new AudioCommands(dispatcher, scopeFactory,
                 Substitute.For<ILogger<AudioCommands>>(), serviceBackbone,
-                _langage, commandHandler);
+                _langage, commandHandler, CostService());
 
 
             var audioCommand = new AudioCommand { CommandName = "testCommand", Disabled = false, MinimumRank = Rank.Viewer, GlobalCooldown = 5, UserCooldown = 5 };

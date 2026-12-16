@@ -48,4 +48,4 @@ Point balances can be manipulated seamlessly within the Actions engine via dedic
 
 ### 5. Integration with Raid Rewards & Loyalty Bonuses
 - In [Raid Rewards](/settings/raidrewards), select which point type is awarded to raiders who participate in raids out to other channels.
-- In [Loyalty Bonuses](/settings/loyalty-bonuses), select which point type is awarded for Twitch subs, cheers, and one-time stream bonus claims (`!claim`).
+- In [Loyalty Bonuses](/settings/loyalty-bonuses), select which point type is awarded for Twitch subs, cheers, and once-per-stream bonus claims.

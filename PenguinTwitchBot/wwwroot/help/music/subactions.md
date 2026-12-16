@@ -8,8 +8,9 @@ Integrate your music player with chat commands, channel points, and automated ac
 
 - **`!sr <url or title>`**: Allow viewers to request songs by YouTube URL, video ID, or search query.
 - **`!song` / `!currentsong`**: Display the currently playing song title and artist in chat.
-- **`!veto` / `!skip`**: Streamers and moderators can skip the current track. When configured, vetoed tracks can bypass song cooldowns.
-- **`!volume <0-100>`**: Adjust playback volume.
+- **`!skip` / `!voteskip`**: Viewers vote to skip the current track.
+- **`!veto`**: Moderators skip the current track straight away.
+- **`!pause`**: The streamer pauses the player, or resumes it if it's already paused.
 
 ---
 
@@ -21,8 +22,11 @@ Integrate your music player with chat commands, channel points, and automated ac
   - Refund channel points (if requested via redemption).
   - Play an alert or sound effect.
 - **Available Variables**:
-  - `{User}`: Viewer who requested the banned song.
-  - `{SongTitle}`: Title of the banned song.
-  - `{SongId}`: YouTube Video ID.
-  - `{Reason}`: Ban reason specified in your database.
+  - `%user%` / `%displayname%`: Viewer who requested the banned song.
+  - `%banned_song_title%`: Title of the banned song.
+  - `%banned_song_id%`: YouTube video ID.
+  - `%banned_song_url%`: Link to the song.
+  - `%banned_song_reason%`: Ban reason.
+  - `%banned_song_banned_by%`: Who banned the song.
+  - `%banned_song_request%`: What the viewer typed.
 

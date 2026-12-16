@@ -108,6 +108,7 @@ namespace PenguinTwitchBot.CustomMiddleware
             services.AddSingleton<ITwitchEventActionHandler, TwitchEventActionHandler>();
             services.AddTransient<ISchedule, Schedule>();
             services.AddSingleton<PenguinTwitchBot.Bot.Commands.ICommandHandler, PenguinTwitchBot.Bot.Commands.CommandHandler>();
+            services.AddSingleton<PenguinTwitchBot.Bot.Commands.ICommandCostService, PenguinTwitchBot.Bot.Commands.CommandCostService>();
             services.AddSingleton<PenguinTwitchBot.Bot.Commands.IDefaultCommandTriggerService, PenguinTwitchBot.Bot.Commands.DefaultCommandTriggerService>();
             services.AddSingleton<IFeatureStateStore, FeatureStateStore>();
             services.AddRuntimeFeatureService<ITwitchChatBot, TwitchChatBot>(

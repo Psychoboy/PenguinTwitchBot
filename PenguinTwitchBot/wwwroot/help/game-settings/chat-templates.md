@@ -4,15 +4,17 @@ PenguinTwitchBot allows full customization of every chat message sent during min
 
 ## Dynamic Placeholders
 
-Depending on the specific game, the following runtime tokens are replaced automatically:
+Each message has its own placeholders. These are the main ones:
 
-- `{Name}` / `{User}`: Username of the triggering player or participant.
-- `{Cost}` / `{Bet}`: The number of points wagered or spent to enter.
-- `{Reward}` / `{Payout}`: Total points won upon victory.
-- `{PointType}`: Display name of the active currency (e.g. Points, Tickets).
-- `{Time}` / `{Seconds}`: Remaining seconds in the join countdown window.
-- `{Survivors}` / `{Winners}`: Comma-separated list or count of surviving winners (Heist, FFA).
-- `{Reels}` / `{Result}`: The visual outcome display (e.g. `[ 🍒 | 🍒 | 🍒 ]` in Slots or chamber click in Roulette).
+| Game | Placeholders |
+| :--- | :--- |
+| Gamble | `{Name}`, `{Rolled}`, `{Points}`, `{PointType}`, `{MinBet}`, `{MaxBet}`, `{jackpot}`, `{Command}` |
+| Heist | `{Name}`, `{Command}`, `{MinBet}`, `{MaxBet}`, `{PointType}`, `{Caught}`, `{Survivors}`, `{Payouts}`, `{SurvivorsCount}`, `{CaughtCount}` |
+| FFA | `{Name}`, `{Points}`, `{Cost}`, `{PointType}`, `{CommandName}` |
+| Defuse | `{Name}`, `{Wire}`, `{Wires}`, `{Cost}`, `{Points}`, `{PointType}` |
+| Roulette | `{Name}`, `{Rolled}`, `{WonPoints}`, `{TotalPoints}`, `{TotalBet}`, `{MaxBet}`, `{MaxAmount}`, `{PointsName}` |
+
+A placeholder only works in messages that use it. For example, Heist's `{Survivors}` is filled in when the survivors are announced, not when the heist starts. The default text of each message shows which ones it supports.
 
 ## Formatting Best Practices
 

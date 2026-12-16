@@ -21,9 +21,9 @@ Put your bot's address in front, such as `http://localhost:5000/alerts.html`.
 | **Fishing Tournaments** | `/fishing-tournaments.html` | `620×380` | Live tournament leaderboard and countdown timer during active fishing tournaments. |
 | **Wheel Spin** | `/wheel.html` | `1920×1080` | Interactive spinning prize wheel and viewer name wheel. |
 | **UFO Claw Machine** | `/ufo.html` | `1920×1080` | Arcade mechanical claw machine for prize set draws and viewer draws (`!joinclaw`). |
-| **Parachute Drop** | `/parachute.html` | `1920×1080` | Parachute Drop minigame (`!drop`, `!droplets`, `!rockets`). |
+| **Parachute Drop** | `/parachute.html` | `1920×1080` | Parachute Drop minigame (`!drop`, `!droplets`). |
 | **Plinko Bounce** | `/plinko.html` | `1920×1080` | Plinko Bounce pegboard minigame (`!plinko`). |
-| **Balloon Ascent** | `/balloon.html` | `1920×1080` | Balloon Ascent sky-arch minigame (`!balloon`, `!hazards`). |
+| **Balloon Ascent** | `/balloon.html` | `1920×1080` | Balloon Ascent sky-arch minigame (`!balloon`, `!balloonhazards`). |
 | **Curling / Shuffleboard** | `/curling.html` | `1920×1080` | Edge-strip Curling & Shuffleboard minigame (`!curl`). |
 | **Golf (Chip & Putt)** | `/golf.html` | `1920×1080` | Edge-strip Golf Chip & Putt minigame (`!golf`, `!ball`). |
 | **Racing & Destruction Derby** | `/racing.html` | `1920×1080` | Perimeter/edge/arena Racing & Destruction Derby minigame (`!race`, `!timetrial`). |

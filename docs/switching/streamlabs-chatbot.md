@@ -29,7 +29,7 @@ Like Streamlabs Chatbot, this bot runs on your own computer and keeps your data 
 | `$tousername` | `%targetorself%` |
 | `$msg` | `%args%` |
 | `$randnum(1,100)` | `%random(1, 100)%` |
-| `$count` | A [counter](/reference/features/actions/counters-overview) |
+| `$count` | A [counter](/actions/counters) |
 | `$readapi(url)` | An **External API** step |
 
 ## Moving over

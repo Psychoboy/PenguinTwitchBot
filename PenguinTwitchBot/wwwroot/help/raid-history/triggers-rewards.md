@@ -13,10 +13,10 @@ Under **Actions & Triggers**, you can configure an automated action triggered wh
   - `MinViewers`: Only execute actions if raid exceeds a minimum viewer count.
   - `MaxViewers`: Cap execution to raids below a viewer threshold.
 - **Available Variables**:
-  - `{UserId}`: Twitch user ID of the raiding creator.
-  - `{Name}` / `{Username}`: Raider's Twitch login name.
-  - `{DisplayName}`: Raider's display name.
-  - `{NumberOfViewers}` / `{Viewers}`: Total number of viewers participating in the raid.
+  - `%UserId%`: Twitch user ID of the raiding creator.
+  - `%Name%`: Raider's Twitch login name.
+  - `%DisplayName%` / `%User%`: Raider's display name.
+  - `%NumberOfViewers%` / `%Viewers%`: Total number of viewers participating in the raid.
 
 #### Example Use Cases
 - Play a custom sound effect or alert video using an OBS sub-action.
@@ -33,10 +33,8 @@ Under **Actions & Triggers**, you can configure an automated action triggered wh
 
 ---
 
-### Raid Rewards & Loyalty Integration
+### Raid Rewards
 
-When enabled, the bot's `RaidRewardService` awards loyalty points or currency to raiding creators and their viewers:
-- **Raider Bonus**: Extra points granted to the streamer initiating the raid.
-- **Participant Bonus**: Bonus loyalty awarded to active viewers brought along in the raid.
-- Configure amounts and thresholds in **Bot Settings > Feature Services**.
+[Raid Rewards](/settings/raidrewards) pays your viewers for joining you when you raid another channel. Viewers who were watching before the raid post your chosen message in the raided channel's chat within the time window, and earn points once per raid.
 
+It doesn't pay people who raid you. To reward an incoming raider, add a **Manage Points** sub-action to an action with the `ChannelRaid` trigger.

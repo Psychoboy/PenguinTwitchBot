@@ -226,7 +226,7 @@
     "icon": "MilitaryTech",
     "tabs": [
       { "title": "Twitch Event Bonuses", "icon": "Celebration", "file": "loyalty-bonuses/events.md" },
-      { "title": "Bonus Claim (!claim)", "icon": "ConfirmationNumber", "file": "loyalty-bonuses/bonus-claim.md" }
+      { "title": "Bonus Claim", "icon": "ConfirmationNumber", "file": "loyalty-bonuses/bonus-claim.md" }
     ]
   },
   {
@@ -372,7 +372,7 @@
     "icon": "Terminal",
     "tabs": [
       { "title": "Commands Overview", "icon": "ListAlt", "file": "default-commands/overview.md" },
-      { "title": "Permissions & Cooldowns", "icon": "Security", "file": "default-commands/permissions-cooldowns.md" }
+      { "title": "Permissions & Cooldowns", "icon": "Security", "file": "default-commands/permissions-cooldowns.md", "docs": "actions/commands#settings" }
     ]
   },
   {
@@ -381,8 +381,8 @@
     "title": "External Commands Guide",
     "icon": "Language",
     "tabs": [
-      { "title": "Overview", "icon": "Info", "file": "external-commands/overview.md" },
-      { "title": "Configuration & Options", "icon": "Tune", "file": "external-commands/configuration.md" }
+      { "title": "Overview", "icon": "Info", "file": "external-commands/overview.md", "docs": "actions/commands#external-commands" },
+      { "title": "Configuration & Options", "icon": "Tune", "file": "external-commands/configuration.md", "docs": "actions/commands#external-commands" }
     ]
   },
   {
@@ -391,7 +391,7 @@
     "title": "Aliases Guide",
     "icon": "AltRoute",
     "tabs": [
-      { "title": "Aliases & Shortcuts", "icon": "Shortcut", "file": "aliases/command-aliases.md" }
+      { "title": "Aliases & Shortcuts", "icon": "Shortcut", "file": "aliases/command-aliases.md", "docs": "actions/commands#aliases" }
     ]
   },
   {
@@ -400,7 +400,7 @@
     "title": "Action Commands Guide",
     "icon": "Bolt",
     "tabs": [
-      { "title": "Triggering Actions", "icon": "PlayArrow", "file": "action-commands/triggering-actions.md" }
+      { "title": "Triggering Actions", "icon": "PlayArrow", "file": "action-commands/triggering-actions.md", "docs": "actions/commands#action-commands" }
     ]
   },
   {
@@ -409,7 +409,7 @@
     "title": "Keywords Guide",
     "icon": "Key",
     "tabs": [
-      { "title": "Chat Keywords", "icon": "ChatBubble", "file": "action-keywords/chat-keywords.md" }
+      { "title": "Chat Keywords", "icon": "ChatBubble", "file": "action-keywords/chat-keywords.md", "docs": "actions/commands#keywords" }
     ]
   },
   {
@@ -418,7 +418,7 @@
     "title": "Audio Commands Guide",
     "icon": "VolumeUp",
     "tabs": [
-      { "title": "Sound Effects", "icon": "GraphicEq", "file": "audio-commands/sound-effects.md" }
+      { "title": "Sound Effects", "icon": "GraphicEq", "file": "audio-commands/sound-effects.md", "docs": "actions/commands#audio-commands" }
     ]
   },
   {
@@ -427,7 +427,7 @@
     "title": "Command Cooldowns Guide",
     "icon": "Timer",
     "tabs": [
-      { "title": "Cooldown Tracking", "icon": "HourglassEmpty", "file": "command-cooldowns/cooldown-tracking.md" }
+      { "title": "Cooldown Tracking", "icon": "HourglassEmpty", "file": "command-cooldowns/cooldown-tracking.md", "docs": "actions/commands#cooldowns" }
     ]
   },
   {
@@ -436,8 +436,8 @@
     "title": "Manage Actions Guide",
     "icon": "Bolt",
     "tabs": [
-      { "title": "Overview", "icon": "Info", "file": "actions/manage-actions.md" },
-      { "title": "Triggers & Sub-Actions", "icon": "AccountTree", "file": "actions/triggers-subactions.md" }
+      { "title": "Overview", "icon": "Info", "file": "actions/manage-actions.md", "docs": "actions/" },
+      { "title": "Triggers & Sub-Actions", "icon": "AccountTree", "file": "actions/triggers-subactions.md", "docs": "actions/triggers" }
     ]
   },
   {
@@ -446,7 +446,7 @@
     "title": "Timers Guide",
     "icon": "Timer",
     "tabs": [
-      { "title": "Timers", "icon": "Schedule", "file": "actions/timers.md" }
+      { "title": "Timers", "icon": "Schedule", "file": "actions/timers.md", "docs": "actions/timers" }
     ]
   },
   {
@@ -455,7 +455,7 @@
     "title": "Global Variables Guide",
     "icon": "Storage",
     "tabs": [
-      { "title": "Variables Reference", "icon": "Code", "file": "actions/global-variables.md" }
+      { "title": "Variables Reference", "icon": "Code", "file": "actions/global-variables.md", "docs": "actions/variables" }
     ]
   },
   {
@@ -464,7 +464,7 @@
     "title": "Queues Guide",
     "icon": "Queue",
     "tabs": [
-      { "title": "Queue Management", "icon": "FormatListNumbered", "file": "actions/queues.md" }
+      { "title": "Queue Management", "icon": "FormatListNumbered", "file": "actions/queues.md", "docs": "actions/queues-and-history" }
     ]
   },
   {
@@ -473,7 +473,7 @@
     "title": "Action History Guide",
     "icon": "History",
     "tabs": [
-      { "title": "Execution Diagnostics", "icon": "Troubleshoot", "file": "actions/history.md" }
+      { "title": "Execution Diagnostics", "icon": "Troubleshoot", "file": "actions/history.md", "docs": "actions/queues-and-history#history" }
     ]
   },
   {
@@ -482,9 +482,9 @@
     "title": "Counters Guide",
     "icon": "Numbers",
     "tabs": [
-      { "title": "Overview & Permissions", "icon": "Info", "file": "actions/counters-overview.md" },
-      { "title": "Chat & Sub-Actions", "icon": "Bolt", "file": "actions/counters-usage.md" },
-      { "title": "Overlay Integration", "icon": "Layers", "file": "actions/counters-overlays.md" }
+      { "title": "Overview & Permissions", "icon": "Info", "file": "actions/counters-overview.md", "docs": "actions/counters" },
+      { "title": "Chat & Sub-Actions", "icon": "Bolt", "file": "actions/counters-usage.md", "docs": "actions/counters#use-it-from-chat" },
+      { "title": "Overlay Integration", "icon": "Layers", "file": "actions/counters-overlays.md", "docs": "actions/counters#show-it-on-stream" }
     ]
   },
   {

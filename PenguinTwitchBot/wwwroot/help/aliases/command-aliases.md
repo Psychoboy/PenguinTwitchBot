@@ -1,17 +1,8 @@
-# Command Aliases
+# Aliases
 
-The [Aliases](/commands/aliases) manager allows streamers to create shorthand synonyms or convenient nicknames that redirect to any existing command in the bot.
+An alias is a second name for a command, such as `!p` for `!getpoints`.
 
-## Why Use Aliases?
+1. Under **Create Alias**, enter the new name, without `!`.
+2. Enter the command it stands for, also without `!`, and save.
 
-- **Shorthand Shortcuts**: Create 1 or 2 letter shortcuts for frequently typed commands (e.g. `!p` -> `!getpoints`, `!so` -> `!shoutout`, `!sr` -> `!song`).
-- **Typo Tolerances**: Map common viewer typos or misspellings (e.g. `!point`, `!tickets`, `!gamblee`) to the correct primary command.
-- **Multiple Triggers**: Provide multiple intuitive names for the same feature (e.g. `!battle` and `!arena` mapping to `!ffa`).
-
-## Creating an Alias
-
-1. Enter the new **Alias Trigger** (e.g. `p`).
-2. Enter the existing **Target Command** (e.g. `points`).
-3. Click **Add Alias**.
-4. The alias immediately executes the target command with all original arguments forwarded seamlessly.
-
+Anything typed after it is passed on, so `!p ninja` works like `!getpoints ninja`. The rank and cooldown come from the real command.

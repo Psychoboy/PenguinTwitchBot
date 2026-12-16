@@ -50,4 +50,4 @@ The bot comes with many commands, from `!so` for shoutouts to `!quote`. See and 
 
 Choose the **Timed announcements** recipe. Set how often it runs, and how many chat messages must come first, so the bot doesn't talk to an empty room. Add up to five messages and it picks one each time.
 
-**More:** [Managing actions](/reference/features/actions/manage-actions) · [Triggers and sub-actions](/reference/features/actions/triggers-subactions) · [Counters](/reference/features/actions/counters-overview)
+**More:** [How actions work](/actions/) · [Examples](/actions/examples) · [Variables](/actions/variables) · [Ranks and cooldowns](/actions/commands) · [Timers](/actions/timers)

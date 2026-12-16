@@ -90,6 +90,7 @@ namespace PenguinTwitchBot.Bot.Actions.Utilities
                 DiscordMention = eventArgs.DiscordMention ?? string.Empty,
                 FromAlias = eventArgs.FromAlias,
                 SkipLock = eventArgs.SkipLock,
+                SkipCost = eventArgs.SkipCost,
                 FromOwnChannel = eventArgs.FromOwnChannel,
                 EmoteUrl = eventArgs.EmoteUrl,
                 Fragments = fragmentsCopy,

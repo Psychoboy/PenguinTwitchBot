@@ -22,7 +22,7 @@ Viewers can participate directly from Twitch chat:
 
 ## Interactive Hazards & Sabotage
 
-Streamers and moderators can trigger interactive hazards (via chat command `!hazards` or sub-actions) to challenge ascending balloons:
+Streamers and moderators can trigger interactive hazards (via chat command `!balloonhazards` or sub-actions) to challenge ascending balloons:
 
 | Hazard Archetype | Default Visual | Physics & Effect | Pop Risk |
 | :--- | :--- | :--- | :--- |

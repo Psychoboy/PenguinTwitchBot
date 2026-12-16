@@ -15,6 +15,7 @@ namespace PenguinTwitchBot.Bot.Events.Chat
         public bool FromAlias { get; set; } = false;
         public bool IsFromAction { get; set; } = false;
         public bool SkipLock { get; set; } = false;
+        public bool SkipCost { get; set; } = false;
         public string? EmoteUrl { get; set; }
     }
 }

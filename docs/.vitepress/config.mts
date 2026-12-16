@@ -24,6 +24,7 @@ export default defineConfig({
     nav: [
       { text: 'Get started', link: '/start/' },
       { text: 'Guides', link: '/guides/first-command', activeMatch: '/guides/' },
+      { text: 'Actions', link: '/actions/', activeMatch: '/actions/' },
       { text: 'Switching', link: '/switching/compare', activeMatch: '/switching/' },
       { text: 'Reference', link: '/reference/features/', activeMatch: '/reference/' },
       { text: 'Help', link: '/help/troubleshooting', activeMatch: '/help/' },
@@ -52,6 +53,30 @@ export default defineConfig({
           { text: 'Raffles', link: '/guides/raffles' },
           { text: 'Channel point rewards', link: '/guides/channel-points' },
           { text: 'Stream Deck and scripts', link: '/guides/stream-deck' },
+        ],
+      },
+      {
+        text: 'Actions and commands',
+        items: [
+          { text: 'How actions work', link: '/actions/' },
+          {
+            text: 'Triggers',
+            link: '/actions/triggers',
+            collapsed: true,
+            items: [{ text: 'Games and fishing', link: '/actions/game-triggers' }],
+          },
+          {
+            text: 'Steps (sub-actions)',
+            link: '/actions/sub-actions',
+            collapsed: true,
+            items: [{ text: 'Games and fishing', link: '/actions/game-sub-actions' }],
+          },
+          { text: 'Variables', link: '/actions/variables' },
+          { text: 'Examples', link: '/actions/examples' },
+          { text: 'Commands and keywords', link: '/actions/commands' },
+          { text: 'Timers', link: '/actions/timers' },
+          { text: 'Counters', link: '/actions/counters' },
+          { text: 'Queues and history', link: '/actions/queues-and-history' },
         ],
       },
       {

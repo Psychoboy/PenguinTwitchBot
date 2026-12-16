@@ -11,15 +11,11 @@ For a redemption response, use **Actions > Create from recipe > Channel point re
 - **Targeting Specific Rewards**: You can bind an action to a specific reward by entering its exact title, or leave the filter empty to react to all redemptions.
 - **Redemption Context Variables**:
   When a redemption fires an action, the following runtime variables are automatically made available to subsequent sub-actions:
-  - `{User}`: Twitch username of the viewer who redeemed the reward.
-  - `{DisplayName}`: Display name of the redeemer.
-  - `{UserId}`: Twitch User ID of the redeemer.
-  - `{RewardTitle}`: Name of the redeemed channel point reward.
-  - `{RewardCost}`: Cost in channel points.
-  - `{UserInput}` / `{Message}`: Text message submitted by the viewer (if User Input Required was enabled).
-  - `{RedemptionId}`: Unique Twitch redemption ID.
-  - `{WatchStreak.StreakCount}`: Viewer's current watch streak count (if applicable).
-  - `{WatchStreak.ChannelPointsAwarded}`: Points awarded for the streak.
+  - `%User%`: Name of the viewer who redeemed the reward.
+  - `%DisplayName%`: Display name of the redeemer.
+  - `%UserId%`: Twitch User ID of the redeemer.
+  - `%RewardTitle%` / `%RewardName%` / `%Title%`: Name of the redeemed channel point reward.
+  - `%UserInput%` / `%Message%`: Text message submitted by the viewer (if User Input Required was enabled).
 
 ## Sub-Actions for Channel Points
 

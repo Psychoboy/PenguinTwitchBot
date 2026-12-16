@@ -293,6 +293,12 @@ public class ActionVariableResolver(
                 {
                     variables.SetVariable($"counter_{counter.Name}", $"Current value of the '{counter.Name}' counter", source, category, "10");
                 }
+                variables.SetVariable("counter_value", "Value of the counter after this step", source, category, "10");
+                variables.SetVariable("counter_old_value", "Value of the counter before this step", source, category, "9");
+                variables.SetVariable("counter_name", "Name of the counter", source, category, "deaths");
+                variables.SetVariable("counter_display_name", "Display name of the counter", source, category, "Deaths");
+                variables.SetVariable("counter_operation", "What the step did", source, category, "increment");
+                variables.SetVariable("counter_success", "true if the viewer was allowed to change it", source, category, "true");
                 if (!string.IsNullOrWhiteSpace(counter.DestinationVariable))
                 {
                     variables.SetVariable(counter.DestinationVariable, $"Destination variable containing '{counter.Name}' counter value", source, category, "10");
@@ -325,7 +331,7 @@ public class ActionVariableResolver(
                 break;
 
             case CurrentTimeType:
-                variables.SetVariable("currentTime", "Current formatted date and time", source, category, DateTime.Now.ToString("g"));
+                variables.SetVariable("current_time", "Current time", source, category, DateTime.Now.ToString("h:mm:ss tt"));
                 break;
 
             case UptimeType:
@@ -333,7 +339,8 @@ public class ActionVariableResolver(
                 break;
 
             case FollowAgeType:
-                variables.SetVariable("Followage", "Viewer follow duration string", source, category, "2 years, 3 months");
+                variables.SetVariable("followage", "How long the viewer has followed, as a sentence", source, category, "penguin_fan has been following since Monday, January 5, 2026 (30 days ago).");
+                variables.SetVariable("followage_date", "Date the viewer followed, or N/A", source, category, "Monday, January 5, 2026");
                 break;
 
             case WatchTimeType:
@@ -363,11 +370,27 @@ public class ActionVariableResolver(
                 break;
 
             case FishingType:
-                variables.SetVariable("fish_name", "Name of caught fish", source, category, "Largemouth Bass");
-                variables.SetVariable("fish_weight", "Weight of caught fish", source, category, "5.4");
-                variables.SetVariable("fish_length", "Length of caught fish", source, category, "20.1");
-                variables.SetVariable("fish_value", "Gold value of caught fish", source, category, "220");
-                variables.SetVariable("fish_rarity", "Rarity tier of caught fish", source, category, "Rare");
+                variables.SetVariable("fish_type", "Name of the caught fish", source, category, "Largemouth Bass");
+                variables.SetVariable("fish_type_id", "ID of the caught fish", source, category, "1");
+                variables.SetVariable("fish_weight", "Weight of the caught fish", source, category, "5.4");
+                variables.SetVariable("fish_gold", "Gold earned for the catch", source, category, "220");
+                variables.SetVariable("fish_rarity", "Rarity of the caught fish", source, category, "Rare");
+                variables.SetVariable("fish_stars", "Star rating of the catch", source, category, "2");
+                variables.SetVariable("fish_categories", "Categories of the caught fish", source, category, "River, Freshwater");
+                variables.SetVariable("fish_points_awarded", "Points awarded for the catch", source, category, "+50 Points");
+                variables.SetVariable("fish_is_pb", "true if it is a personal best", source, category, "true");
+                variables.SetVariable("fish_is_new_species", "true if the viewer had never caught one", source, category, "false");
+                variables.SetVariable("fish_is_server_record", "true if it is a channel record", source, category, "false");
+                variables.SetVariable("fish_summary", "Summary of every cast in this step", source, category, "Largemouth Bass, Trout");
+                variables.SetVariable("fish_catch_count", "Fish caught by this step", source, category, "2");
+                variables.SetVariable("fish_accident_count", "Accidents during this step", source, category, "0");
+                variables.SetVariable("fish_total_gold", "Gold earned by this step", source, category, "370");
+                variables.SetVariable("fish_total_weight", "Total weight caught by this step", source, category, "9.6");
+                variables.SetVariable("fish_total_points_awarded", "Points awarded by this step", source, category, "+100 Points");
+                variables.SetVariable("fish_best_name", "Best fish caught by this step", source, category, "Largemouth Bass");
+                variables.SetVariable("fish_best_rarity", "Rarity of the best fish", source, category, "Rare");
+                variables.SetVariable("fish_best_stars", "Star rating of the best fish", source, category, "2");
+                variables.SetVariable("fish_best_gold", "Gold earned for the best fish", source, category, "220");
                 break;
 
             case FishingTournamentEligibleCatchType:
@@ -378,26 +401,37 @@ public class ActionVariableResolver(
                 variables.SetVariable("fishing_tournament_match_count", "Number of matching tournaments", source, category, "1");
                 break;
 
-            case RaffleGetEntryCountType:
-                variables.SetVariable("raffle_entry_count", "Total tickets entered by the user in active raffle", source, category, "5");
+            case RaffleStartType or RaffleEnterType or RaffleGetEntryCountType or RaffleSetTotalAwardType or RaffleSetWinnerCountType or RaffleEndType:
+                variables.SetVariable("raffle_success", "true if the step worked", source, category, "true");
+                variables.SetVariable("raffle_status", "What happened, such as why an entry was refused", source, category, "Joined");
+                variables.SetVariable("raffle_key", "Raffle key", source, category, "main");
+                variables.SetVariable("raffle_name", "Raffle name", source, category, "Friday raffle");
+                variables.SetVariable("raffle_join_command", "Command viewers use to join", source, category, "join");
+                variables.SetVariable("raffle_point_game", "Game whose point type is awarded", source, category, "raffle");
+                variables.SetVariable("raffle_is_active", "true while the raffle is open", source, category, "true");
+                variables.SetVariable("raffle_entry_count", "Number of viewers entered", source, category, "42");
+                variables.SetVariable("raffle_winner_count", "Number of winners to draw", source, category, "1");
+                variables.SetVariable("raffle_total_award", "Points shared between the winners", source, category, "1000");
+                variables.SetVariable("raffle_username", "Viewer who entered", source, category, "penguin_fan");
+                variables.SetVariable("raffle_joined", "true if this viewer was entered", source, category, "true");
+                variables.SetVariable("raffle_already_entered", "true if the viewer was already in", source, category, "false");
+                variables.SetVariable("raffle_each_award", "Points each winner gets", source, category, "1000");
+                variables.SetVariable("raffle_awarded_total", "Points awarded in total", source, category, "1000");
+                variables.SetVariable("raffle_resolved_winner_count", "Number of winners drawn", source, category, "1");
+                variables.SetVariable("raffle_has_entries", "true if anyone entered", source, category, "true");
+                variables.SetVariable("raffle_winners", "Names of all winners", source, category, "penguin_fan");
+                if (subAction is RaffleEndType)
+                {
+                    variables.SetVariable("raffle_winner_1", "First winner. Also raffle_winner_2 and so on", source, category, "penguin_fan");
+                }
                 break;
 
-            case RaffleEndType:
-                variables.SetVariable("raffle_winner", "Username of the selected raffle winner", source, category, "lucky_viewer");
-                variables.SetVariable("raffle_winner_count", "Number of winners drawn", source, category, "1");
-                variables.SetVariable("raffle_entries_count", "Total eligible tickets in concluded raffle", source, category, "42");
-                break;
-
-            case SelectRandomViewersType:
-                variables.SetVariable("SelectedViewerCount", "Total number of viewers chosen", source, category, "3");
-                variables.SetVariable("RandomViewer", "Primary selected random viewer username", source, category, "viewer_one");
-                variables.SetVariable("RandomViewer1", "First selected random viewer username", source, category, "viewer_one");
-                variables.SetVariable("RandomViewer2", "Second selected random viewer username", source, category, "viewer_two");
-                break;
-
-            case ForEachViewerType:
-                variables.SetVariable("CurrentViewer", "Username of current viewer in loop iteration", source, category, "current_viewer");
-                variables.SetVariable("ViewerIndex", "0-based iteration index in loop", source, category, "0");
+            case SelectRandomViewersType selectViewers:
+                variables.SetVariable("selected_viewer_count", "Number of viewers picked", source, category, "2");
+                for (var i = 1; i <= Math.Min(selectViewers.ViewerCount, 10); i++)
+                {
+                    variables.SetVariable($"selected_viewer_{i}", $"Random viewer {i}", source, category, $"viewer_{i}");
+                }
                 break;
 
             case LogicIfElseType ifElse:

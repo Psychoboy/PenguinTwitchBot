@@ -36,7 +36,10 @@ public class CommandTriggerVariableResolver : ITriggerVariableResolver
         variables.SetVariable("IsVip", "True if the chatter is a channel VIP", source, category, "false");
         variables.SetVariable("IsSub", "True if the chatter is a channel subscriber", source, category, "true");
         variables.SetVariable("IsBroadcaster", "True if the chatter is the broadcaster", source, category, "false");
-        variables.SetVariable("Channel", "The name of the Twitch channel", source, category, "channel_name");
+        variables.SetVariable("UserId", "Twitch user ID of the chatter", source, category, "12345678");
+        variables.SetVariable("Args_0", "The first word after the command. Also Args_1 and so on", source, category, "arg1");
+        variables.SetVariable("target", "The first word after the command, without @", source, category, "target_viewer");
+        variables.SetVariable("targetorself", "The first word after the command, or the chatter if there is none", source, category, "target_viewer");
     }
 }
 

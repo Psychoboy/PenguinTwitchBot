@@ -21,7 +21,7 @@ The **Alerts** widget displays animated on-screen alerts with synced graphics, v
 - **Queue & Media Processing**:
   - The widget queues incoming alerts so rapid events (like sub bombs or raid trains) play sequentially without overlapping.
   - Supports WebM video (with transparency), MP4, animated GIFs, PNGs, and audio files (WAV, MP3, OGG).
-  - Custom CSS styling and dynamic text templating with variable replacement (`{User}`, `{DisplayName}`, `{Amount}`, `{Tier}`, etc.).
+  - Custom CSS styling and dynamic text templating with variable replacement (`%User%`, `%DisplayName%`, `%Amount%`, `%Tier%`, etc.).
   - Emote walls: Can trigger floating animated emote explosions alongside alerts.
 
 ---
@@ -49,7 +49,7 @@ A high-performance particle canvas simulation that launches realistic celebrator
 Displays and plays Twitch clips directly on stream inside your overlay layout.
 
 - **How It Is Triggered**:
-  - Triggered via clip queue sub-actions, chat commands (e.g. `!clip`), or channel point redemption rewards.
+  - Triggered via clip queue sub-actions, a chat command you create (e.g. `!clip`), or channel point redemption rewards.
 - **Features**:
   - Subscribes to the `clips` WebSocket topic.
   - Seamlessly buffers, fades in, plays clip video and audio, and cleanly fades out upon completion.
@@ -169,9 +169,9 @@ An arcade mechanical claw machine overlay for drawing prizes from custom sets or
 ### 11. Stream Drop & Track Minigames (`parachute`, `plinko`, `balloon`, `curling`, `golf`, `racing`)
 
 Physics-driven 60 FPS canvas minigame widgets that can be embedded in a unified layout or loaded as standalone `1920x1080` browser sources:
-- **Parachute Drop** (`/parachute.html`): Viewers drop from the sky (`!drop`) toward a target platform while dodging or riding `!droplets` and `!rockets`.
+- **Parachute Drop** (`/parachute.html`): Viewers drop from the sky (`!drop`) toward a target platform while dodging or riding `!droplets` and sky rockets (launched with the **Parachute Sky Rockets** sub-action).
 - **Plinko Bounce** (`/plinko.html`): Viewers drop tokens (`!plinko`) through a customizable pegboard into prize buckets.
-- **Balloon Ascent** (`/balloon.html`): Viewers float upward (`!balloon`) toward a sky arch while surviving `!hazards`.
+- **Balloon Ascent** (`/balloon.html`): Viewers float upward (`!balloon`) toward a sky arch while surviving `!balloonhazards`.
 - **Curling & Shuffleboard** (`/curling.html`): Viewers slide stones (`!curl`) along any screen edge with sweeping physics and stone-on-stone collisions.
 - **Golf — Chip & Putt** (`/golf.html`): Viewers chip and putt golf balls (`!golf`, `!ball`) across fairways, bunkers, and water hazards into the cup.
 - **Racing & Destruction Derby** (`/racing.html`): Viewers race karts or battle in a demolition derby (`!race`, `!timetrial`) around the screen perimeter, edge ovals, figure-8 tracks, drag strips, or the Derby Bowl.

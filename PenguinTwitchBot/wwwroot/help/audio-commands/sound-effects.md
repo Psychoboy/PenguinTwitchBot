@@ -1,17 +1,10 @@
-# Audio Commands & Sound Effects
+# Audio Commands
 
-The [Audio Commands](/actions/audiocommands) dashboard allows viewers and streamers to trigger audio clips and sound effects on stream via chat commands.
+A command that plays one sound through your overlay.
 
-## Configuring Audio Commands
+1. Upload the sound under **Configuration > Tools > Media Library**.
+2. Click **New Audio Command**, name it without `!`, and choose the sound.
 
-- **Command Name**: The chat trigger (e.g. `!airhorn`, `!applause`, `!bruh`).
-- **Audio File**: Select an audio file from your local sound effects library.
-- **Cooldowns**: Set minimum and maximum cooldowns to maintain a clean listening experience.
-- **Rank Permissions**: Restrict loud or sensitive audio commands to VIPs, Subscribers, or Moderators.
-- **Point Costs**: Require viewers to spend channel points or tickets to trigger premium sounds.
+Set a global cooldown to keep it bearable. Cooldowns, ranks and **Point Cost** work as they do for other commands.
 
-## Sub-Actions & Triggers
-
-- Audio commands can also be triggered directly within Actions using the `PlaySound` sub-action.
-- Audio playback can route to desktop audio or dedicated virtual cables for precise OBS audio mixer management.
-
+To do more than play a sound, make an action with a **Play Sound** sub-action instead.

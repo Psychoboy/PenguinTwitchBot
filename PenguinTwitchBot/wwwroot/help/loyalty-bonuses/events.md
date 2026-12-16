@@ -4,26 +4,21 @@ The Twitch Event Bonus system automatically awards configured channel points to 
 
 ## Supported Twitch Events
 
-- **Subscriptions**:
-  - Direct subscriber signups and renewals (Tier 1, Tier 2, and Tier 3).
-  - Configurable point multipliers for Tier 2 and Tier 3 subscribers.
-- **Gifted Subscriptions**:
-  - Points awarded to the generous gifter per sub gifted.
-  - Optional bonus tiers for community bomb gifts (e.g. 5, 10, 20 gifts).
-- **Cheers / Bits**:
-  - Points awarded per bit cheered or on specific bit milestones.
-  - Minimum bit threshold required to qualify for bonus point distribution.
+- **Subscriptions**: The same number of points for every new subscription or renewal, whatever the tier.
+- **Gifted Subscriptions**: The gifter gets that number of points for each sub they gift.
+- **Cheers / Bits**: Points for each bit cheered, rounded down. `1` gives one point per bit; `0.5` gives one point for every two bits. Anonymous cheers earn nothing.
 
 To give points for follows or incoming raids, create an action with a Follow or Raid trigger and a **Manage Points** sub-action.
 
-## Template Variables
+## Message Placeholders
 
-When configuring event reward messages, the following dynamic placeholders are evaluated at runtime:
-- `{Name}`: Username / display name of the viewer triggering the event.
-- `{Amount}`: Number of bits cheered, subs gifted, or viewers brought in a raid.
-- `{Points}`: Number of points awarded for the event.
-- `{PointType}`: The display name of the point currency being awarded.
-- `{Tier}`: Subscription tier (e.g. Prime, Tier 1, Tier 2, Tier 3).
+| Message | Placeholders |
+| :--- | :--- |
+| Subscription | `{Name}`, `{Details}` (months and streak) |
+| Gifted subs | `{Name}`, `{Amount}` |
+| Gifted subs total | `{Total}` |
+| Cheer | `{Name}`, `{Amount}` |
+| Anonymous cheer | `{Amount}` |
 
 ## Enabling or Disabling Event Bonuses
 

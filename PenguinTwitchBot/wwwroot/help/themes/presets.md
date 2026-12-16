@@ -13,7 +13,7 @@ Streamers can set which theme loads by default for all visitors and viewers:
 3. The selected theme will automatically load for new sessions and unauthenticated visitors.
 
 > [!NOTE]
-> Authenticated users can choose their own theme preference from the theme switcher dropdown in the top application bar (`MainLayout`). If their chosen theme is deleted or disabled, the bot automatically falls back to your configured **Default Theme**.
+> Authenticated users can choose their own theme preference from the theme switcher dropdown in the top application bar. If their chosen theme is deleted or disabled, the bot automatically falls back to your configured **Default Theme**.
 
 ---
 

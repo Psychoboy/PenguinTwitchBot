@@ -27,7 +27,7 @@ As a starting point, every 5 minutes try 5 for all viewers, 5 more for active on
 Under **Configuration → Points & Rewards → Loyalty Bonuses**:
 
 - **Twitch events** pay for subs, gifted subs and cheers.
-- **Bonus Tickets** gives viewers something for typing `!claim` once per stream.
+- **Bonus Tickets** gives viewers a bonus once per stream. They claim it with a button on your bot's website while you're live.
 
 **Raid Rewards** pays viewers who join you when you raid another channel.
 
@@ -46,6 +46,6 @@ You can rename them, for example to `!points`, or change who may use them. Expan
 
 - [Games](/guides/games): choose a point type on each game's page.
 - [Raffles](/guides/raffles): pay the prize in points.
-- **Your own ideas:** add a **Check Points** and a **Manage Points** step to any action, so a command can cost points.
+- **Your own ideas:** set a [Point Cost](/actions/commands#point-cost) on a command, or use **Check Points** and **Manage Points** steps in an action.
 
 **More:** [Point types](/reference/features/point-settings/currencies) · [Passive points](/reference/features/point-settings/passive-points) · [Loyalty bonuses](/reference/features/loyalty-bonuses/events)

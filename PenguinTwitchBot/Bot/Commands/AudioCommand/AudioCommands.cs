@@ -20,6 +20,7 @@ namespace PenguinTwitchBot.Bot.Commands.AudioCommand
         IServiceBackbone eventService,
         ILanguage language,
         ICommandHandler commandHandler,
+        ICommandCostService commandCostService,
         Analytics.IUsageTracker? usageTracker = null) : BaseCommandService(eventService, commandHandler, "AudioHooks", dispatcher), IHostedService
     {
         readonly ConcurrentDictionary<string, PenguinTwitchBot.Database.Bot.Models.Commands.AudioCommand> Commands = [];
@@ -137,6 +138,8 @@ namespace PenguinTwitchBot.Bot.Commands.AudioCommand
             {
                 return;
             }
+
+            if (!await commandCostService.TryChargeAsync(command, e)) return;
 
             await RunCommand(Commands[e.Command], e);
         }
