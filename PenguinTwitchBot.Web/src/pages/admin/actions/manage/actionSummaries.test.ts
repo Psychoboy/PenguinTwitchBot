@@ -60,6 +60,9 @@ describe('summarizeSubAction', () => {
     expect(sub('LogicIfElse', { LeftValue: '%count%', Operator: 'GreaterThan', RightValue: '5' })).toBe('If %count% greater than 5');
     expect(sub('FishingFrenzy', { Mode: 'Stop' })).toBe('Stop the frenzy');
     expect(sub('ManagePoints', { Operation: 'Add', Amount: '100', PointTypeName: 'Gold', TargetUser: '%user%' })).toBe('Add 100 Gold for %user%');
+    expect(sub('PlatformJoin', { Username: '%user%', Input: '%Args%' })).toBe('For %user%');
+    expect(sub('PlatformStartSession', { DurationSeconds: '90' })).toBe('90s session');
+    expect(sub('PlatformStopSession', { ClearQueue: true })).toBe('clears the queue');
   });
 
   it('truncates long text and falls back to text for unknown types', () => {

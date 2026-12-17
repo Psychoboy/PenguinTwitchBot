@@ -67,6 +67,20 @@ public class ActionsToolsAndAutomationControllersTests
     }
 
     [Fact]
+    public void SubActionCatalog_ListsAMinigameGroupForEveryMinigameStep()
+    {
+        var catalog = Assert.IsType<SubActionCatalogResponse>(Assert.IsType<OkObjectResult>(
+            Tools(Substitute.For<IActionManagementService>(), null, Role("Streamer")).GetSubActionCatalog().Result).Value);
+        var groupKeys = catalog.MinigameGroups.Select(g => g.GroupKey).ToHashSet();
+
+        var missing = catalog.Items
+            .Where(i => i.MinigameGroup != null && !groupKeys.Contains(i.MinigameGroup))
+            .Select(i => $"{i.Type} ({i.MinigameGroup})")
+            .ToList();
+        Assert.Empty(missing);
+    }
+
+    [Fact]
     public async Task AvailableVariables_SkipsNullAndUnknownTriggersAndValidateHandlesMissingService()
     {
         var resolver = Substitute.For<IActionVariableResolver>();

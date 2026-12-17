@@ -244,6 +244,8 @@ export function useManageActions() {
   };
 
   const clearSelection = () => {
+    const openGroup = activeAction ? activeAction.group?.trim() || 'None' : null;
+    if (openGroup) setExpandedGroups((prev) => (openGroup in prev ? prev : { ...prev, [openGroup]: true }));
     setIsNewAction(false);
     setNewTriggers([]);
     setDraft(null);
