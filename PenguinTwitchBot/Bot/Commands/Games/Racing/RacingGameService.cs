@@ -28,13 +28,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
         ILogger<RacingGameService> logger,
         IChatColorService? chatColorService = null,
         MediaUploadService? mediaUploadService = null,
-        IPointsSystem? pointsSystem = null,
         IGamePacingService? gamePacingService = null)
         : BaseCommandService(serviceBackbone, commandHandler, "Racing", dispatcher), IHostedService, IRacingGameService, IDisposable
     {
         private readonly IChatColorService _chatColorService = chatColorService ?? new ChatColorService();
         private readonly MediaUploadService? _mediaUploadService = mediaUploadService;
-        private readonly IPointsSystem? _pointsSystem = pointsSystem;
         private readonly JsonSerializerOptions _jsonOptions = new()
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -58,6 +56,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
         private CancellationTokenSource? _queuedLaunchCts;
         private QueuedSessionRequest? _pendingQueuedLaunch;
         private string? _currentSessionThemeName;
+        private string? _currentSessionThemeId;
 
         internal TimeSpan QueuedSessionStartupDelay { get; set; } = TimeSpan.FromSeconds(3);
 
@@ -383,6 +382,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                     _activeRaceDropRecords.Clear();
                     _singleRaceAnnounced = false;
                     _currentSessionThemeName = null;
+                    _currentSessionThemeId = null;
                     _heatWatchdogCts?.Cancel();
                     _heatWatchdogCts?.Dispose();
                     _heatWatchdogCts = null;
@@ -390,6 +390,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
 
                 var theme = await DropGameMediaResolver.ResolveAndPrepareThemeAsync(settings, themeOverrideId, rSettings.ActiveThemeId, emoteService, dropRegistry);
                 _currentSessionThemeName = theme.Name;
+                _currentSessionThemeId = theme.Id;
                 var soundBundle = DropGameMediaResolver.ResolveRacingSoundBundle(rSettings, theme, GetMediaUploadService());
                 var headerConfig = DropGameHeaderConfigDto.FromSettings(rSettings);
 
@@ -506,7 +507,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
         {
             var settings = await settingsService.GetSettingsAsync();
             var rSettings = settings.Racing;
-            var theme = await DropGameMediaResolver.ResolveAndPrepareThemeAsync(settings, null, rSettings.ActiveThemeId, emoteService, dropRegistry);
+            var theme = await DropGameMediaResolver.ResolveAndPrepareThemeAsync(settings, _currentSessionThemeId, rSettings.ActiveThemeId, emoteService, dropRegistry);
             var sounds = DropGameMediaResolver.ResolveRacingSoundBundle(rSettings, theme, GetMediaUploadService());
 
             var activeGames = DropGameBroadcastCoordinator.GetActiveGameNames(dropRegistry);
@@ -806,7 +807,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                     trackTypeOverride: trackTypeOverride);
             }
 
-            var theme = await DropGameMediaResolver.ResolveAndPrepareThemeAsync(settings, null, rSettings.ActiveThemeId, emoteService, dropRegistry);
+            var theme = await DropGameMediaResolver.ResolveAndPrepareThemeAsync(settings, _currentSessionThemeId, rSettings.ActiveThemeId, emoteService, dropRegistry);
             var botNames = new[]
             {
                 "SpeedyPenguin", "DriftKing", "TurboOtter", "RocketSeal",
@@ -907,6 +908,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                     _activeRaceDropRecords.Clear();
                     _singleRaceAnnounced = false;
                     _currentSessionThemeName = null;
+                    _currentSessionThemeId = null;
                     _heatWatchdogCts?.Cancel();
                     _heatWatchdogCts?.Dispose();
                     _heatWatchdogCts = null;
@@ -1323,42 +1325,16 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
             return dropToken;
         }
 
-        private async Task AwardRacePlacementPointsAndTriggers(PendingDropRecord record, int placement, double lapTime, int wreckCount, RacingGameSettings rSettings)
-        {
-            var isDerby = _currentSessionGameMode == RacingGameMode.DestructionDerby;
-            var pointsAwarded = placement switch
-            {
-                1 => rSettings.WinPointsFirst,
-                2 => rSettings.WinPointsSecond,
-                3 => rSettings.WinPointsThird,
-                _ => rSettings.ParticipationPoints
-            };
-
-            // Bonus points for knockouts in Derby / Combat Racing
-            var koBonus = (record.KnockoutCount ?? 0) * rSettings.DerbyKnockoutPoints;
-            pointsAwarded += koBonus;
-            record.Score = pointsAwarded;
-
-            if (pointsAwarded > 0 && _pointsSystem != null)
-            {
-                try
-                {
-                    await _pointsSystem.AddPointsByUserIdAndGame(record.UserId, "Racing", pointsAwarded);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex, "Failed to award {Points} points to {User}", pointsAwarded, record.DisplayName);
-                }
-            }
-
-            var actionVars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        // PointsAwarded is an older name for Score, kept so existing automations keep working.
+        private static Dictionary<string, string> BuildRacerVariables(PendingDropRecord record, int placement, double lapTime, int wreckCount, int score) =>
+            new(StringComparer.OrdinalIgnoreCase)
             {
                 ["User"] = record.Username,
                 ["DisplayName"] = record.DisplayName,
                 ["UserId"] = record.UserId,
                 ["Placement"] = placement.ToString(CultureInfo.InvariantCulture),
-                ["Score"] = pointsAwarded.ToString(CultureInfo.InvariantCulture),
-                ["PointsAwarded"] = pointsAwarded.ToString(CultureInfo.InvariantCulture),
+                ["Score"] = score.ToString(CultureInfo.InvariantCulture),
+                ["PointsAwarded"] = score.ToString(CultureInfo.InvariantCulture),
                 ["LapTime"] = lapTime.ToString("F2", CultureInfo.InvariantCulture),
                 ["WreckCount"] = wreckCount.ToString(CultureInfo.InvariantCulture),
                 ["KnockoutCount"] = (record.KnockoutCount ?? 0).ToString(CultureInfo.InvariantCulture),
@@ -1367,6 +1343,23 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                 ["Theme"] = record.Theme.Name,
                 ["Game"] = "Racing"
             };
+
+        private async Task FireRacePlacementTriggersAsync(PendingDropRecord record, int placement, double lapTime, int wreckCount, RacingGameSettings rSettings)
+        {
+            var isDerby = _currentSessionGameMode == RacingGameMode.DestructionDerby;
+            var score = placement switch
+            {
+                1 => rSettings.WinPointsFirst,
+                2 => rSettings.WinPointsSecond,
+                3 => rSettings.WinPointsThird,
+                _ => rSettings.ParticipationPoints
+            };
+
+            var koBonus = (record.KnockoutCount ?? 0) * rSettings.DerbyKnockoutPoints;
+            score += koBonus;
+            record.Score = score;
+
+            var actionVars = BuildRacerVariables(record, placement, lapTime, wreckCount, score);
 
             try
             {
@@ -1409,7 +1402,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                                 ["user"] = record.DisplayName,
                                 ["time"] = lapTime.ToString("F2", CultureInfo.InvariantCulture),
                                 ["kills"] = (record.KnockoutCount ?? 0).ToString(CultureInfo.InvariantCulture),
-                                ["points"] = pointsAwarded.ToString(CultureInfo.InvariantCulture)
+                                ["score"] = score.ToString(CultureInfo.InvariantCulture),
+                                ["points"] = score.ToString(CultureInfo.InvariantCulture)
                             });
                         if (!string.IsNullOrWhiteSpace(winMsg))
                         {
@@ -1504,7 +1498,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
             if (tournament == null)
             {
                 // Single race final
-                await AwardRacePlacementPointsAndTriggers(record, placement, lapTime, wreckCount, rSettings);
+                await FireRacePlacementTriggersAsync(record, placement, lapTime, wreckCount, rSettings);
 
                 bool raceFinished = false;
                 List<RacerFinalResult> resultsSnapshot = [];
@@ -1566,10 +1560,18 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                     }
                 }
 
-                // Award participation points to non-qualifiers
-                if (placement > tournament.AdvancePerHeat && rSettings.ParticipationPoints > 0 && _pointsSystem != null)
+                if (placement > tournament.AdvancePerHeat)
                 {
-                    try { await _pointsSystem.AddPointsByUserIdAndGame(record.UserId, "Racing", rSettings.ParticipationPoints); } catch { }
+                    record.Score = rSettings.ParticipationPoints;
+                    try
+                    {
+                        await defaultCommandTriggerService.TriggerDefaultCommandEventAsync("race", DefaultCommandEventTypes.RacingEnd, record.EventArgs,
+                            BuildRacerVariables(record, placement, lapTime, wreckCount, rSettings.ParticipationPoints));
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.LogError(ex, "Failed to fire RacingEnd trigger for {User}", record.DisplayName);
+                    }
                 }
 
                 if (heatFinished)
@@ -1694,7 +1696,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
             else
             {
                 // Championship Final completion
-                await AwardRacePlacementPointsAndTriggers(record, placement, lapTime, wreckCount, rSettings);
+                await FireRacePlacementTriggersAsync(record, placement, lapTime, wreckCount, rSettings);
 
                 bool finalFinished = false;
                 List<RacerFinalResult> resultsSnapshot = [];

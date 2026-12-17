@@ -11,7 +11,7 @@ public class GameDescriptorRegistryTests
     [Fact]
     public void Registry_CoversAllGamesWithUniqueIdsAndRoutes()
     {
-        Assert.Equal(20, GameDescriptorRegistry.All.Count);
+        Assert.Equal(21, GameDescriptorRegistry.All.Count);
         Assert.Equal(GameDescriptorRegistry.All.Count, GameDescriptorRegistry.All.Select(game => game.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.Equal(GameDescriptorRegistry.All.Count, GameDescriptorRegistry.All.Select(game => game.Route).Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.Contains(GameDescriptorRegistry.All, game => game.Id == "fishing" && game.Kind == GameKind.Overlay);

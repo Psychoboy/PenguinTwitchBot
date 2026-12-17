@@ -6,6 +6,7 @@ using PenguinTwitchBot.Bot.Commands.Fishing;
 using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.Games.Balloon;
 using PenguinTwitchBot.Bot.Commands.Games.Curling;
+using PenguinTwitchBot.Bot.Commands.Games.Platform;
 using PenguinTwitchBot.Bot.Commands.Games.Golf;
 using PenguinTwitchBot.Bot.Commands.Games.Parachute;
 using PenguinTwitchBot.Bot.Commands.Games.Plinko;
@@ -151,7 +152,8 @@ public sealed class ViewerGameActionService(
     IServiceScopeFactory? scopeFactory = null,
     IServiceBackbone? serviceBackbone = null,
     ILiveGamesNotifier? liveGamesNotifier = null,
-    Bot.Analytics.IUsageTracker? usageTracker = null) : IViewerGameActionService
+    Bot.Analytics.IUsageTracker? usageTracker = null,
+    IPlatformRouletteService? platformRouletteService = null) : IViewerGameActionService
 {
     private static readonly KeyedSemaphore FishingCastLocks = new(StringComparer.OrdinalIgnoreCase);
     private static readonly KeyedSemaphore DropJoinLocks = new(StringComparer.OrdinalIgnoreCase);
@@ -246,6 +248,15 @@ public sealed class ViewerGameActionService(
                 (uid, uname) => racingGameService.GetUserSessionEntryStatusAsync(uid, uname),
                 (e, safeEmote, _) => racingGameService.TriggerJoinRaceAsync(e, safeEmote),
                 (uid, uname) => racingGameService.GetViewerLiveContextAsync(uid, uname));
+        }
+
+        if (platformRouletteService != null)
+        {
+            map["platform"] = new(
+                "platform", "Platforms Roulette", PlatformRouletteService.CommandName, true, false,
+                () => platformRouletteService.GetCurrentSession(),
+                (uid, uname) => platformRouletteService.GetUserSessionEntryStatusAsync(uid, uname),
+                async (e, safeEmote, _) => await platformRouletteService.JoinAsync(e, safeEmote) ? e.UserId : string.Empty);
         }
 
         return map;

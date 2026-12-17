@@ -5,6 +5,7 @@ using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Commands.Games.Curling;
 using PenguinTwitchBot.Bot.Commands.Games.Golf;
+using PenguinTwitchBot.Bot.Commands.Games.Platform;
 using PenguinTwitchBot.Bot.Commands.Games.Racing;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Features;
@@ -23,9 +24,121 @@ public sealed class DropGamesExtendedAdminController(
     ICurlingGameService curlingGameService,
     IGolfGameService golfGameService,
     IRacingGameService racingGameService,
+    IPlatformRouletteService platformRouletteService,
     ILogger<DropGamesExtendedAdminController> logger) : ControllerBase
 {
     private static int _testRacerCounter;
+
+    // ===================== PLATFORMS ROULETTE =====================
+
+    [HttpGet("platform")]
+    [ProducesResponseType(typeof(DropGameStateDto<PlatformRouletteGameSettings>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<DropGameStateDto<PlatformRouletteGameSettings>>> GetPlatform()
+    {
+        var settings = await settingsService.GetSettingsAsync();
+        return Ok(await BuildStateAsync(settings, settings.Platform));
+    }
+
+    [HttpPut("platform")]
+    [ProducesResponseType(typeof(DropGameStateDto<PlatformRouletteGameSettings>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<DropGameStateDto<PlatformRouletteGameSettings>>> SavePlatform([FromBody] PlatformRouletteGameSettings payload)
+    {
+        if (payload == null)
+            return Problem(title: "Invalid settings", detail: "Platforms Roulette settings are required.", statusCode: StatusCodes.Status400BadRequest);
+        var settings = await settingsService.GetSettingsAsync();
+        settings.Platform = payload;
+        await settingsService.SaveSettingsAsync(settings);
+        if (!settings.Platform.GameEnabled)
+            await platformRouletteService.ClearSessionQueueAsync();
+        return Ok(await BuildStateAsync(settings, settings.Platform));
+    }
+
+    [HttpPost("platform/reset")]
+    [ProducesResponseType(typeof(DropGameStateDto<PlatformRouletteGameSettings>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<DropGameStateDto<PlatformRouletteGameSettings>>> ResetPlatform()
+    {
+        var settings = await settingsService.GetSettingsAsync();
+        settings.Platform = new PlatformRouletteGameSettings();
+        await settingsService.SaveSettingsAsync(settings);
+        await platformRouletteService.ClearSessionQueueAsync();
+        return Ok(await BuildStateAsync(settings, settings.Platform));
+    }
+
+    [HttpPost("platform/test")]
+    [ProducesResponseType(typeof(DropGameTestActionResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<DropGameTestActionResponse>> TestPlatform([FromBody] DropGameTestActionRequest request)
+    {
+        var settings = (await settingsService.GetSettingsAsync()).Platform;
+        var input = request.EmoteOrImage?.Trim() ?? string.Empty;
+        try
+        {
+            switch (request.Action?.Trim().ToLowerInvariant())
+            {
+                case "join":
+                {
+                    await EnsurePlatformRoundOpenAsync(settings);
+                    var name = string.IsNullOrWhiteSpace(request.Username) ? "PenguinViewer" : request.Username.Trim();
+                    var joined = await platformRouletteService.JoinAsync(BuildTestPlayerArgs(name, input), input);
+                    return Ok(joined
+                        ? new DropGameTestActionResponse($"{name} hopped on a pad. Watch your /platform.html overlay.", "success")
+                        : new DropGameTestActionResponse("Could not join: joining is closed, the round is full, or that name already joined.", "warning"));
+                }
+                case "add-players":
+                {
+                    await EnsurePlatformRoundOpenAsync(settings);
+                    var count = Math.Clamp(request.Count ?? 12, 1, 100);
+                    var added = 0;
+                    for (var i = 0; i < count; i++)
+                    {
+                        var id = Interlocked.Increment(ref _testRacerCounter);
+                        if (await platformRouletteService.JoinAsync(BuildTestPlayerArgs($"Tester {id}", input), input)) added++;
+                    }
+                    return Ok(new DropGameTestActionResponse($"Added {added} test players.", "success"));
+                }
+                case "start-session":
+                {
+                    var result = await platformRouletteService.StartSessionAsync(triggeredBy: "Dashboard");
+                    return Ok(result.IsQueued
+                        ? new DropGameTestActionResponse($"Queued a Platforms Roulette round (position #{result.QueuePosition}).", "info")
+                        : new DropGameTestActionResponse($"Started Platforms Roulette. Joining is open for {result.RemainingSeconds} seconds.", "success"));
+                }
+                case "go":
+                    await platformRouletteService.CloseJoiningAsync();
+                    return Ok(new DropGameTestActionResponse("Closed joining. The pads start falling now.", "info"));
+                case "stop-session":
+                {
+                    await platformRouletteService.ClearSessionQueueAsync();
+                    var stopped = await platformRouletteService.StopSessionAsync("Dashboard");
+                    return Ok(stopped != null
+                        ? new DropGameTestActionResponse("Stopped the Platforms Roulette round.", "warning")
+                        : new DropGameTestActionResponse("No Platforms Roulette round to stop.", "info"));
+                }
+                default:
+                    return Problem(title: "Unknown test action", detail: $"Unknown Platforms Roulette action '{request.Action}'.", statusCode: StatusCodes.Status400BadRequest);
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Ok(new DropGameTestActionResponse(ex.Message, "warning"));
+        }
+    }
+
+    private async Task EnsurePlatformRoundOpenAsync(PlatformRouletteGameSettings settings)
+    {
+        if (platformRouletteService.GetCurrentSession() == null && settings.GameEnabled)
+            await platformRouletteService.StartSessionAsync(triggeredBy: "Dashboard");
+    }
+
+    private static CommandEventArgs BuildTestPlayerArgs(string displayName, string input) => new()
+    {
+        UserId = $"test_{Guid.NewGuid():N}",
+        Name = displayName.Replace(" ", "_").ToLowerInvariant(),
+        DisplayName = displayName,
+        Arg = input,
+        Args = [.. input.Split(' ', StringSplitOptions.RemoveEmptyEntries)],
+        IsBroadcaster = true,
+        FromOwnChannel = true
+    };
 
     // ===================== CURLING / SHUFFLEBOARD =====================
 

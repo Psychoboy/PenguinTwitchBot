@@ -234,6 +234,23 @@ namespace PenguinTwitchBot.Test.ClientScripts
             var postRoundRemove = engine.Evaluate("DropGamesCommon.calculateDropAlpha(1000, 10000, { isActive: false, endedAtMs: 2000 }, false).shouldRemove").AsBoolean();
             Assert.True(postRoundRemove);
 
+            // A piece dimmed during the round stays dimmed after it ends, then fades with everything else
+            var dimmedAfterEnd = engine.Evaluate("DropGamesCommon.calculateDropAlpha(1000, 8000, { isActive: false, endedAtMs: 7000 }, false).alpha").AsNumber();
+            Assert.Equal(0.40, Math.Round(dimmedAfterEnd, 2));
+            var fadingWithRound = engine.Evaluate("DropGamesCommon.calculateDropAlpha(1000, 11750, { isActive: false, endedAtMs: 7000 }, false).alpha").AsNumber();
+            Assert.Equal(0.20, Math.Round(fadingWithRound, 2));
+
+            // Boards hold, then fade on the same clock as the pieces
+            Assert.Equal(1.0, engine.Evaluate("DropGamesCommon.roundEndAlpha(1000, 4500)").AsNumber());
+            Assert.Equal(0.5, engine.Evaluate("DropGamesCommon.roundEndAlpha(1000, 5750)").AsNumber());
+            Assert.Equal(0.0, engine.Evaluate("DropGamesCommon.roundEndAlpha(1000, 7000)").AsNumber());
+            Assert.Equal(0.5, engine.Evaluate("DropGamesCommon.boardAlpha({ isActive: false, endedAtMs: 1000 }, 5750, true, 99999)").AsNumber());
+            Assert.Equal(1.0, engine.Evaluate("DropGamesCommon.boardAlpha({ isActive: true }, 5750, false, 0)").AsNumber());
+
+            // The fade waits for pieces still in play
+            var heldEnd = engine.Evaluate("(function () { var s = { isActive: false, endedAtMs: 1000 }; DropGamesCommon.holdRoundEndWhileMoving(s, 4000, true); DropGamesCommon.holdRoundEndWhileMoving(s, 5000, false); return s.endedAtMs; })()").AsNumber();
+            Assert.Equal(4000, heldEnd);
+
             // 3. sortDropsForDraw
             var sortedTokens = engine.Evaluate(@"
                 var items = [

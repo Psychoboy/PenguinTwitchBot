@@ -39,7 +39,6 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
         private readonly Mock<IDropGamesSettingsService> _settingsService = new();
         private readonly Mock<IDropRegistry> _dropRegistry = new();
         private readonly Mock<IChatColorService> _chatColorService = new();
-        private readonly Mock<IPointsSystem> _pointsSystem = new();
 
         private readonly DropGamesSettings _settings;
 
@@ -80,9 +79,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
                 _settingsService.Object,
                 _dropRegistry.Object,
                 NullLogger<RacingGameService>.Instance,
-                _chatColorService.Object,
-                null,
-                _pointsSystem.Object);
+                _chatColorService.Object);
         }
 
         [Fact]
@@ -166,7 +163,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
         }
 
         [Fact]
-        public async Task ProcessCompletionAsync_ForFirstPlace_AwardsPoints_And_TriggersWinEvent()
+        public async Task ProcessCompletionAsync_ForFirstPlace_TriggersWinEventWithScore()
         {
             using var service = CreateService();
 
@@ -190,13 +187,11 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
 
             await service.ProcessCompletionAsync(record);
 
-            _pointsSystem.Verify(x => x.AddPointsByUserIdAndGame("999", "Racing", 25), Times.Once);
-
             _defaultCommandTriggerService.Verify(x => x.TriggerDefaultCommandEventAsync(
                 "race",
                 DefaultCommandEventTypes.RacingWin,
                 record.EventArgs,
-                It.Is<Dictionary<string, string>>(dict => dict["Placement"] == "1" && dict["PointsAwarded"] == "25")),
+                It.Is<Dictionary<string, string>>(dict => dict["Placement"] == "1" && dict["Score"] == "25" && dict["PointsAwarded"] == "25")),
                 Times.Once);
 
             _serviceBackbone.Verify(x => x.SendChatMessage(
@@ -297,6 +292,14 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             // Verify Heat 1 completion message sent to chat
             _serviceBackbone.Verify(x => x.SendChatMessage(
                 It.Is<string>(msg => msg.Contains("Heat 1/2 Complete"))),
+                Times.Once);
+
+            // A racer knocked out in a heat gets the participation score through Racing End
+            _defaultCommandTriggerService.Verify(x => x.TriggerDefaultCommandEventAsync(
+                "race",
+                DefaultCommandEventTypes.RacingEnd,
+                It.IsAny<CommandEventArgs>(),
+                It.Is<Dictionary<string, string>>(dict => dict["Placement"] == "4" && dict["Score"] == "2")),
                 Times.Once);
         }
 
@@ -815,7 +818,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
         }
 
         [Fact]
-        public async Task ProcessCompletionAsync_WithKnockouts_AwardsBonusPointsAndFiresDerbyTrigger()
+        public async Task ProcessCompletionAsync_WithKnockouts_AddsBonusToScoreAndFiresDerbyTrigger()
         {
             _settings.Racing.WinPointsFirst = 25;
             _settings.Racing.DerbyKnockoutPoints = 50;
@@ -851,11 +854,12 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
 
             await service.ProcessCompletionAsync(record);
 
-            // 1st place (25 pts) + 3 knockouts * 50 pts = 175 pts
-            _pointsSystem.Verify(x => x.AddPointsByUserIdAndGame(
-                "user-derby-1",
-                "Racing",
-                175),
+            // 1st place (25) + 3 knockouts * 50 = 175
+            _defaultCommandTriggerService.Verify(x => x.TriggerDefaultCommandEventAsync(
+                "race",
+                DefaultCommandEventTypes.RacingEnd,
+                eventArgs,
+                It.Is<Dictionary<string, string>>(dict => dict["Score"] == "175")),
                 Times.Once);
 
             // Knockout trigger fired with knockout-specific bonus points and attacker/victim variables

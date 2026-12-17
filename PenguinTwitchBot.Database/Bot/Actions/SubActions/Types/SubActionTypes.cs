@@ -106,6 +106,9 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
         CreditsMarkStart,
         CreditsAddEntry,
         FishingFrenzy,
-        FishingQuickTournament
+        FishingQuickTournament,
+        PlatformJoin,
+        PlatformStartSession,
+        PlatformStopSession
     }
 }

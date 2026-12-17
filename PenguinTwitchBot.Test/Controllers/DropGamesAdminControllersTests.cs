@@ -7,6 +7,7 @@ using PenguinTwitchBot.Bot.Commands.Games.Balloon;
 using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Commands.Games.Curling;
 using PenguinTwitchBot.Bot.Commands.Games.Golf;
+using PenguinTwitchBot.Bot.Commands.Games.Platform;
 using PenguinTwitchBot.Bot.Commands.Games.Parachute;
 using PenguinTwitchBot.Bot.Commands.Games.Plinko;
 using PenguinTwitchBot.Bot.Commands.Games.Racing;
@@ -78,9 +79,10 @@ public class DropGamesAdminControllersTests
     public async Task ExtendedDropGames_ValidatesPayloadsSavesAndRejectsUnknownTests()
     {
         var racing = Substitute.For<IRacingGameService>();
+        var platform = Substitute.For<IPlatformRouletteService>();
         var controller = new DropGamesExtendedAdminController(
             _settingsService, _security, Substitute.For<IFeatureRuntimeCoordinator>(),
-            Substitute.For<ICurlingGameService>(), Substitute.For<IGolfGameService>(), racing,
+            Substitute.For<ICurlingGameService>(), Substitute.For<IGolfGameService>(), racing, platform,
             NullLogger<DropGamesExtendedAdminController>.Instance);
 
         Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.SaveCurling(null!)));
@@ -98,5 +100,12 @@ public class DropGamesAdminControllersTests
         Assert.Equal("warning", disabled.Severity);
         _settings.Racing.GameEnabled = true;
         Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.TestRacing(new DropGameTestActionRequest("explode"))));
+
+        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.SavePlatform(null!)));
+        var platformPayload = new PlatformRouletteGameSettings { GameEnabled = false, PadCount = 6 };
+        Assert.Same(platformPayload, OkValue(await controller.SavePlatform(platformPayload)).Settings);
+        await platform.Received(1).ClearSessionQueueAsync();
+        Assert.Equal(5, OkValue(await controller.ResetPlatform()).Settings.PadCount);
+        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.TestPlatform(new DropGameTestActionRequest("explode"))));
     }
 }

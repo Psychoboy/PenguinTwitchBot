@@ -126,6 +126,20 @@ const SOUND_GROUPS: {
     ],
   },
   {
+    groupId: 'platform',
+    label: 'Platforms Roulette Sounds (8)',
+    items: [
+      { key: 'platformStartSound', title: 'Round Start Sound' },
+      { key: 'platformEndSound', title: 'Round End Sound' },
+      { key: 'platformLandSound', title: 'Player Lands on a Platform' },
+      { key: 'platformWobbleSound', title: 'Platform Wobble / Shake' },
+      { key: 'platformFakeOutSound', title: 'False Alarm Crack' },
+      { key: 'platformDrumrollSound', title: 'Final Standoff Drumroll' },
+      { key: 'platformFallSound', title: 'Platform Falls' },
+      { key: 'platformWinSound', title: 'Last Platform Standing / Win' },
+    ],
+  },
+  {
     groupId: 'parachute',
     label: 'Parachute Sounds (10)',
     items: [

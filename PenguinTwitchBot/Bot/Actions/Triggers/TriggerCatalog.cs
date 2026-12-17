@@ -49,7 +49,7 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
             new(
                 Id: "minigames",
                 Name: "Minigames",
-                Description: "Parachute drop, plinko, balloon, curling, golf, racing, starship, UFO claw, defuse, wheel spin, and heist",
+                Description: "Parachute drop, plinko, balloon, curling, golf, racing, Platforms Roulette, starship, UFO claw, defuse, wheel spin, and heist",
                 Icon: "SportsEsports",
                 Color: "Success",
                 Order: 2
@@ -590,6 +590,62 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 FeatureKey = FeatureKeys.DropGames,
                 DefaultCommandName = "curl",
                 DefaultCommandEventType = DefaultCommandEventTypes.CurlingEnd
+            },
+            new()
+            {
+                Id = "platform-win",
+                Type = TriggerTypes.DefaultCommand,
+                CategoryId = "minigames",
+                CategoryName = "Minigames",
+                DisplayName = "Platforms Roulette - Survived",
+                Description = "Triggers for each player whose platform is the last one standing",
+                Icon = "EmojiEvents",
+                Color = "Success",
+                FeatureKey = FeatureKeys.DropGames,
+                DefaultCommandName = "platform",
+                DefaultCommandEventType = DefaultCommandEventTypes.PlatformWin
+            },
+            new()
+            {
+                Id = "platform-lose",
+                Type = TriggerTypes.DefaultCommand,
+                CategoryId = "minigames",
+                CategoryName = "Minigames",
+                DisplayName = "Platforms Roulette - Fell",
+                Description = "Triggers for each player whose platform drops",
+                Icon = "Cancel",
+                Color = "Success",
+                FeatureKey = FeatureKeys.DropGames,
+                DefaultCommandName = "platform",
+                DefaultCommandEventType = DefaultCommandEventTypes.PlatformLose
+            },
+            new()
+            {
+                Id = "platform-start",
+                Type = TriggerTypes.DefaultCommand,
+                CategoryId = "minigames",
+                CategoryName = "Minigames",
+                DisplayName = "Platforms Roulette - Round Started",
+                Description = "Triggers when a Platforms Roulette round opens for joining",
+                Icon = "PlayCircle",
+                Color = "Success",
+                FeatureKey = FeatureKeys.DropGames,
+                DefaultCommandName = "platform",
+                DefaultCommandEventType = DefaultCommandEventTypes.PlatformStart
+            },
+            new()
+            {
+                Id = "platform-end",
+                Type = TriggerTypes.DefaultCommand,
+                CategoryId = "minigames",
+                CategoryName = "Minigames",
+                DisplayName = "Platforms Roulette - Round Ended",
+                Description = "Triggers when a Platforms Roulette round finishes or is stopped",
+                Icon = "FlagCircle",
+                Color = "Success",
+                FeatureKey = FeatureKeys.DropGames,
+                DefaultCommandName = "platform",
+                DefaultCommandEventType = DefaultCommandEventTypes.PlatformEnd
             },
             new()
             {

@@ -7,6 +7,7 @@ import { BalloonAscentPage } from './BalloonAscentPage';
 import { CurlingGamePage } from './CurlingGamePage';
 import { GolfGamePage } from './GolfGamePage';
 import { ParachuteDropPage } from './ParachuteDropPage';
+import { PlatformRoulettePage } from './PlatformRoulettePage';
 import { PlinkoBouncePage } from './PlinkoBouncePage';
 import { RacingGamePage } from './RacingGamePage';
 import { UfoClawPage } from './UfoClawPage';
@@ -226,6 +227,47 @@ vi.mock('../../../api/dropGamesApi', async (importOriginal) => {
         popSound: DEFAULT_SOUND,
         bonkSound: DEFAULT_SOUND,
         nudgeSound: DEFAULT_SOUND,
+        winSound: DEFAULT_SOUND,
+      },
+    })),
+    fetchPlatformState: vi.fn(async () => ({
+      dropGamesEnabled: true,
+      overlayKey: 'test-key',
+      themes: [{ id: 'spring', name: 'Spring', isStock: true }],
+      settings: {
+        gameEnabled: true,
+        activeThemeId: 'spring',
+        stripPosition: 0,
+        trackThicknessPercent: 14,
+        padAlpha: 1,
+        padCount: 5,
+        secondsBetweenFalls: 4,
+        enableSuspense: true,
+        allowPadChoice: true,
+        winScore: 25,
+        scorePerPadOutlasted: 2,
+        maxPlayers: 100,
+        controlCommandMinimumRank: 5,
+        autoStartOnCommand: true,
+        defaultSessionDurationSeconds: 45,
+        autoAvoidOverlap: true,
+        showHeaderBanner: true,
+        headerPosition: 'TopCenter',
+        headerCustomYOffset: 18,
+        showTimer: true,
+        showDropCount: true,
+        nameFontSize: 16,
+        maxConcurrentSounds: 3,
+        announceSessionStatusInChat: true,
+        sessionStartChatMessageTemplate: '',
+        sessionEndChatMessageTemplate: '',
+        startSound: DEFAULT_SOUND,
+        endSound: DEFAULT_SOUND,
+        landSound: DEFAULT_SOUND,
+        wobbleSound: DEFAULT_SOUND,
+        fakeOutSound: DEFAULT_SOUND,
+        drumrollSound: DEFAULT_SOUND,
+        fallSound: DEFAULT_SOUND,
         winSound: DEFAULT_SOUND,
       },
     })),
@@ -481,6 +523,16 @@ describe('CP-3.5C Drop Games (Curling, Golf, Racing)', () => {
       expect(screen.getByText('Curling / Shuffleboard')).toBeInTheDocument();
       expect(screen.getByText('Sheet Track & Screen Placement')).toBeInTheDocument();
       expect(screen.getAllByText('Live Curling Tester').length).toBeGreaterThan(0);
+    });
+  });
+
+  it('renders PlatformRoulettePage with pad settings, points and live tester', async () => {
+    renderPage(<PlatformRoulettePage />);
+    await waitFor(() => {
+      expect(screen.getByText('Platforms Roulette')).toBeInTheDocument();
+      expect(screen.getByText('Pads & Screen Placement')).toBeInTheDocument();
+      expect(screen.getByText(/A winner scores 33 with 5 pads/)).toBeInTheDocument();
+      expect(screen.getAllByText('Live Platforms Roulette Tester').length).toBeGreaterThan(0);
     });
   });
 

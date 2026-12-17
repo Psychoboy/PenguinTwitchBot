@@ -54,6 +54,7 @@ These are off until you [turn them on](/guides/games).
 | `!ball` | Everyone | Shows where your golf ball is. Add a name for someone else's |
 | `!race`, `!racing`, `!kart`, `!grandprix` | Everyone | [Joins a race](/reference/features/drop-games/racing) |
 | `!timetrial`, `!tt` | Everyone | Drives a lap alone |
+| `!platform`, `!platform 3` | Everyone | Hops on a pad in [Platforms Roulette](/reference/features/drop-games/platform). Moderators can add `start`, `go` or `stop` |
 | `!starship` | Everyone | [Starship Expedition](/reference/features/starship/overview). Moderators can start and stop it |
 | `!sj`, `!sv 2` | Everyone | Joins the voyage, or votes |
 | `!joinclaw` | Everyone | Enters the [UFO claw](/features/ufo-claw) |

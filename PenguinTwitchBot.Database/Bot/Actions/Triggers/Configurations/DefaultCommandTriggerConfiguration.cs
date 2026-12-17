@@ -245,6 +245,12 @@ namespace PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations
         public const string CurlingEnd = "Curling.End";
         public const string CurlingEnded = "Curling.End";
 
+        // Platforms Roulette events
+        public const string PlatformStart = "Platform.Start";
+        public const string PlatformWin = "Platform.Win";
+        public const string PlatformLose = "Platform.Lose";
+        public const string PlatformEnd = "Platform.End";
+
         // Golf Chip & Putt events
         public const string GolfStart = "Golf.Start";
         public const string GolfStarted = "Golf.Start";

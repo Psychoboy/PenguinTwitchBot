@@ -173,16 +173,15 @@
         }
     }
 
-    function updateAndDrawAmbientParticles(dtSec, isBoardVisible) {
-        if (typeof DropGamesCommon !== 'undefined' && DropGamesCommon.updateAndDrawAmbientParticles) {
-            DropGamesCommon.updateAndDrawAmbientParticles(ctx, ambientParticles, {
-                dtSec,
-                width,
-                height,
-                currentTheme,
-                isVisible: isBoardVisible
-            });
-        }
+    function updateAndDrawAmbientParticles(dtSec, isBoardVisible, alpha) {
+        DropGamesCommon.updateAndDrawAmbientParticles(ctx, ambientParticles, {
+            dtSec,
+            width,
+            height,
+            currentTheme,
+            isVisible: isBoardVisible,
+            alpha
+        });
     }
 
     function spawnSeasonalBurst(x, y, season, count, isBullseye) {
@@ -301,7 +300,7 @@
             sessionState.isActive = false;
             DropGamesCommon.broadcastGameStatus('curling', false);
             sessionState.endedAtMs = performance.now();
-            boardConfig.visibleUntil = performance.now() + 6000;
+            boardConfig.visibleUntil = 0;
             // Refreshed mid-round: without this the board would appear in its default position.
             if (!hasBoardSettings) applyBoardSettings(msg);
             if (msg.headerConfig) Object.assign(headerConfig, msg.headerConfig);
@@ -717,41 +716,27 @@
 
     function drawSessionBanner(now) {
         const hasActiveStones = activeStones.some(s => !s.completed || (now - (s.landedAtMs || now)) < 6000);
-        if (typeof DropGamesCommon !== 'undefined' && DropGamesCommon.drawSessionBanner) {
-            const res = DropGamesCommon.drawSessionBanner(ctx, {
-                now,
-                width,
-                headerConfig,
-                sessionState,
-                currentBannerY,
-                currentGame: 'curling',
-                activeOtherGames,
-                isOtherGameActive,
-                otherDropsActiveUntilMs,
-                hasActiveDrops: hasActiveStones,
-                itemPluralName: 'Stones',
-                primaryColor: currentTheme?.primaryColor || '#60A5FA',
-                accentColor: currentTheme?.accentColor || '#FFE066'
-            });
-            if (res && typeof res.currentBannerY === 'number') {
-                currentBannerY = res.currentBannerY;
-            }
-            if (!sessionState.isActive && !hasActiveStones && activeStones.length === 0) {
-                sessionState.totalDrops = 0;
-            }
-            return;
+        const res = DropGamesCommon.drawSessionBanner(ctx, {
+            now,
+            width,
+            headerConfig,
+            sessionState,
+            currentBannerY,
+            currentGame: 'curling',
+            activeOtherGames,
+            isOtherGameActive,
+            otherDropsActiveUntilMs,
+            hasActiveDrops: hasActiveStones,
+            itemPluralName: 'Stones',
+            primaryColor: currentTheme?.primaryColor || '#60A5FA',
+            accentColor: currentTheme?.accentColor || '#FFE066'
+        });
+        if (res && typeof res.currentBannerY === 'number') {
+            currentBannerY = res.currentBannerY;
         }
-
-        // Fallback banner drawing
-        let targetY = typeof headerConfig.yOffset === 'number' ? headerConfig.yOffset : 18;
-        if (headerConfig.autoAvoidOverlap !== false) {
-            let slot = (typeof DropGamesCommon !== 'undefined' && DropGamesCommon.calculateBannerStackSlot)
-                ? DropGamesCommon.calculateBannerStackSlot('curling', activeOtherGames)
-                : (isOtherGameActive ? 1 : 0);
-            if (activeOtherGames.size === 0 && !isOtherGameActive && now < otherDropsActiveUntilMs && slot === 0) slot = 1;
-            targetY += slot * 54;
+        if (!sessionState.isActive && !hasActiveStones && activeStones.length === 0) {
+            sessionState.totalDrops = 0;
         }
-        currentBannerY += (targetY - currentBannerY) * 0.15;
     }
 
     // Main 60 FPS Physics & Render Loop
@@ -848,18 +833,18 @@
         // Collisions
         resolveCollisions(m);
 
+        DropGamesCommon.holdRoundEndWhileMoving(sessionState, now, activeStones.some(s => !s.completed));
+
         // Clean up expired stones
         for (let i = activeStones.length - 1; i >= 0; i--) {
             const stone = activeStones[i];
-            const alphaData = (typeof DropGamesCommon !== 'undefined' && DropGamesCommon.calculateDropAlpha)
-                ? DropGamesCommon.calculateDropAlpha(stone.landedAtMs, now, sessionState, stone.isLeader, {
-                    dimDelay: 3500,
-                    dimDuration: 2000,
-                    minAlpha: 0.40,
-                    lingerTime: 9000,
-                    fadeTime: 2500
-                })
-                : { alpha: 1.0, shouldRemove: false };
+            const alphaData = DropGamesCommon.calculateDropAlpha(stone.landedAtMs, now, sessionState, stone.isLeader, {
+                dimDelay: 3500,
+                dimDuration: 2000,
+                minAlpha: 0.40,
+                lingerTime: 9000,
+                fadeTime: 2500
+            });
 
             if (alphaData.shouldRemove) {
                 activeStones.splice(i, 1);
@@ -889,11 +874,15 @@
         if (isBoardVisible) {
             // Ambient seasonal background particles
             syncAmbientParticles(isBoardVisible);
-            updateAndDrawAmbientParticles(dt, isBoardVisible);
+            const fadeAlpha = DropGamesCommon.boardAlpha(sessionState, now, activeStones.length > 0, boardConfig.visibleUntil);
+            updateAndDrawAmbientParticles(dt, isBoardVisible, fadeAlpha);
 
+            ctx.save();
+            ctx.globalAlpha = fadeAlpha;
             drawBoard(m);
             drawTargetHouse(m);
             drawConditionPill(m);
+            ctx.restore();
 
             // Sort stones for rendering (completed behind moving, winning leader at highest index)
             if (typeof DropGamesCommon !== 'undefined' && DropGamesCommon.sortDropsForDraw) {

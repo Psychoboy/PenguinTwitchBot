@@ -5,6 +5,7 @@ using PenguinTwitchBot.Bot.Commands.Games.Balloon;
 using PenguinTwitchBot.Bot.Commands.Games.Curling;
 using PenguinTwitchBot.Bot.Commands.Games.Golf;
 using PenguinTwitchBot.Bot.Commands.Games.Parachute;
+using PenguinTwitchBot.Bot.Commands.Games.Platform;
 using PenguinTwitchBot.Bot.Commands.Games.Plinko;
 using PenguinTwitchBot.Bot.Commands.Games.Racing;
 using PenguinTwitchBot.Bot.Queues;
@@ -18,7 +19,8 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         IBalloonAscentService? balloonAscentService = null,
         ICurlingGameService? curlingGameService = null,
         IGolfGameService? golfGameService = null,
-        IRacingGameService? racingGameService = null) : SubActionHandlerBase<StopDropGameSessionType>
+        IRacingGameService? racingGameService = null,
+        IPlatformRouletteService? platformRouletteService = null) : SubActionHandlerBase<StopDropGameSessionType>
     {
         public override SubActionTypes SupportedType => SubActionTypes.StopDropGameSession;
 
@@ -59,6 +61,11 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     await racingGameService.ClearSessionQueueAsync();
                     await racingGameService.StopSessionAsync(triggeredBy);
                 }
+                if (platformRouletteService != null)
+                {
+                    await platformRouletteService.ClearSessionQueueAsync();
+                    await platformRouletteService.StopSessionAsync(triggeredBy);
+                }
             }
             else
             {
@@ -69,6 +76,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     var g when g.Equals("Curling", StringComparison.OrdinalIgnoreCase) || g.Equals("Shuffleboard", StringComparison.OrdinalIgnoreCase) => DropGameType.Curling,
                     var g when g.Equals("Golf", StringComparison.OrdinalIgnoreCase) || g.Equals("Chip", StringComparison.OrdinalIgnoreCase) || g.Equals("Putt", StringComparison.OrdinalIgnoreCase) => DropGameType.Golf,
                     var g when g.Equals("Racing", StringComparison.OrdinalIgnoreCase) || g.Equals("Race", StringComparison.OrdinalIgnoreCase) || g.Equals("Kart", StringComparison.OrdinalIgnoreCase) => DropGameType.Racing,
+                    var g when g.Equals("Platform", StringComparison.OrdinalIgnoreCase) || g.Equals("PlatformsRoulette", StringComparison.OrdinalIgnoreCase) => DropGameType.Platform,
                     _ => DropGameType.Parachute
                 };
 
@@ -92,6 +100,10 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 else if (gameType == DropGameType.Racing && racingGameService != null)
                 {
                     await racingGameService.StopSessionAsync(triggeredBy);
+                }
+                else if (gameType == DropGameType.Platform && platformRouletteService != null)
+                {
+                    await platformRouletteService.StopSessionAsync(triggeredBy);
                 }
                 else
                 {

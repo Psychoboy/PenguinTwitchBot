@@ -880,6 +880,25 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
             };
         }
 
+        public static DropGameSoundBundleDto ResolvePlatformSoundBundle(
+            PlatformRouletteGameSettings settings,
+            DropGameTheme theme,
+            MediaUploadService? mediaService)
+        {
+            return new DropGameSoundBundleDto
+            {
+                MaxConcurrentSounds = settings.MaxConcurrentSounds,
+                Start = ResolveSound(settings.StartSound, theme.PlatformStartSound, mediaService),
+                End = ResolveSound(settings.EndSound, theme.PlatformEndSound, mediaService),
+                Win = ResolveSound(settings.WinSound, theme.PlatformWinSound, mediaService),
+                PlatformLand = ResolveSound(settings.LandSound, theme.PlatformLandSound, mediaService),
+                PlatformWobble = ResolveSound(settings.WobbleSound, theme.PlatformWobbleSound, mediaService),
+                PlatformFakeOut = ResolveSound(settings.FakeOutSound, theme.PlatformFakeOutSound, mediaService),
+                PlatformDrumroll = ResolveSound(settings.DrumrollSound, theme.PlatformDrumrollSound, mediaService),
+                PlatformFall = ResolveSound(settings.FallSound, theme.PlatformFallSound, mediaService)
+            };
+        }
+
         public static DropGameSoundBundleDto ResolveCurlingSoundBundle(
             CurlingGameSettings settings,
             DropGameTheme theme,

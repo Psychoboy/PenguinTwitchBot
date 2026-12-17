@@ -21,6 +21,7 @@
         curling: 'curling',
         golf: 'golf',
         racing: 'racing',
+        platform: 'platform',
         starship: 'starship',
         ufoclaw: 'ufoclaw',
         credits: 'credits'
@@ -466,6 +467,7 @@
                 if (msg.spinTo !== undefined || msg.type === 'wheel') return 'wheel';
                 if (msg.clipId !== undefined || msg.type === 'clip') return 'clips';
                 if (msg.expeditionId !== undefined || (msg.type && String(msg.type).startsWith('starship_'))) return 'starship';
+                if (msg.type === 'platform_state') return 'platform';
                 if (msg.claw !== undefined || msg.roundId !== undefined) return 'ufoclaw';
                 if (msg.type && String(msg.type).startsWith('credits_')) return 'credits';
                 if (msg.type === 'other_game_status' || msg.type === 'other_drop_active') return 'drop_games_all';
@@ -475,7 +477,7 @@
         },
 
         _routePayload: function (topic, payload) {
-            const dropGameTopics = ['plinko', 'parachute', 'curling', 'golf', 'balloon'];
+            const dropGameTopics = ['plinko', 'parachute', 'curling', 'golf', 'balloon', 'racing', 'platform'];
 
             this.virtualSockets.forEach(function (vs) {
                 if (!topic) {

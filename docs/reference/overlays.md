@@ -27,6 +27,7 @@ Put your bot's address in front, such as `http://localhost:5000/alerts.html`.
 | **Curling / Shuffleboard** | `/curling.html` | `1920×1080` | Edge-strip Curling & Shuffleboard minigame (`!curl`). |
 | **Golf (Chip & Putt)** | `/golf.html` | `1920×1080` | Edge-strip Golf Chip & Putt minigame (`!golf`, `!ball`). |
 | **Racing & Destruction Derby** | `/racing.html` | `1920×1080` | Perimeter/edge/arena Racing & Destruction Derby minigame (`!race`, `!timetrial`). |
+| **Platforms Roulette** | `/platform.html` | `1920×1080` | Edge-strip pads that fall one by one; the last pad standing wins (`!platform`). |
 | **Starship Status** | `/starship-status.html` | `520×180` | Compact Starship Expedition status panel showing ship, sector, hull/supplies, crew, and next-event countdown. |
 | **Starship Event** | `/starship-event.html` | `620×360` | Starship Expedition boarding, branching crew vote options (`!sv`), live vote bars, and outcome stories. |
 | **Stream Credits** | `/credits.html` | `1920×1080` | End-of-stream credits. |

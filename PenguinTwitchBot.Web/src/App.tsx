@@ -154,6 +154,9 @@ const BalloonAscentPage = lazy(() =>
 const CurlingGamePage = lazy(() =>
   import('./pages/admin/games/CurlingGamePage').then((m) => ({ default: m.CurlingGamePage }))
 );
+const PlatformRoulettePage = lazy(() =>
+  import('./pages/admin/games/PlatformRoulettePage').then((m) => ({ default: m.PlatformRoulettePage }))
+);
 const GolfGamePage = lazy(() =>
   import('./pages/admin/games/GolfGamePage').then((m) => ({ default: m.GolfGamePage }))
 );
@@ -350,6 +353,7 @@ export function App() {
                   <Route path="/games/curling" element={<CurlingGamePage />} />
                   <Route path="/games/golf" element={<GolfGamePage />} />
                   <Route path="/games/racing" element={<RacingGamePage />} />
+                  <Route path="/games/platform" element={<PlatformRoulettePage />} />
                   <Route path="/games/ufoclaw" element={<UfoClawPage />} />
                   <Route path="/games/starship" element={<StarshipExpeditionPage />} />
                   <Route path="/fishing/admin" element={<FishingAdminPage />} />

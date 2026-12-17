@@ -432,6 +432,7 @@
                 sessionState.totalDrops = msg.session.totalDrops;
             }
             sessionState.endedAtMs = performance.now();
+            boardConfig.visibleUntil = 0;
         }
 
         if (msg.session && sessionState && (!msg.session.gameType || msg.session.gameType === 'plinko')) {
@@ -1110,6 +1111,8 @@
 
             ctx.clearRect(0, 0, width, height);
 
+            DropGamesCommon.holdRoundEndWhileMoving(sessionState, now, activeTokens.some(t => !t.completed));
+
             const isVisible = activeTokens.length > 0
                 || confettiParticles.length > 0
                 || bucketHighlights.length > 0
@@ -1123,14 +1126,10 @@
                 return;
             }
 
-        if (typeof DropGamesCommon !== 'undefined' && DropGamesCommon.syncAmbientParticles && DropGamesCommon.updateAndDrawAmbientParticles) {
-            DropGamesCommon.syncAmbientParticles(ambientParticles, { width, height, currentTheme, isVisible: true });
-            DropGamesCommon.updateAndDrawAmbientParticles(ctx, ambientParticles, { dtSec, width, height, currentTheme, isVisible: true });
-        }
+        const fadeAlpha = DropGamesCommon.boardAlpha(sessionState, now, activeTokens.length > 0, boardConfig.visibleUntil);
 
-        const fadeAlpha = (activeTokens.length > 0 || sessionState.isActive || (sessionState.endedAtMs && (now - sessionState.endedAtMs) < 6000))
-            ? 1.0
-            : Math.min(1.0, Math.max(0.0, (boardConfig.visibleUntil - now) / 800));
+        DropGamesCommon.syncAmbientParticles(ambientParticles, { width, height, currentTheme, isVisible: true });
+        DropGamesCommon.updateAndDrawAmbientParticles(ctx, ambientParticles, { dtSec, width, height, currentTheme, isVisible: true, alpha: fadeAlpha });
 
         drawBoard(fadeAlpha);
 
@@ -1513,45 +1512,9 @@
             let shouldRemove = false;
 
             if (t.completed) {
-                if (typeof DropGamesCommon !== 'undefined' && DropGamesCommon.calculateDropAlpha) {
-                    const alphaRes = DropGamesCommon.calculateDropAlpha(t.completedAtMs || now, now, sessionState, isLeader);
-                    tokenAlpha = alphaRes.alpha;
-                    shouldRemove = alphaRes.shouldRemove;
-                } else {
-                    const landedTime = now - t.completedAtMs;
-                    if (sessionState.isActive) {
-                        if (isLeader) {
-                            tokenAlpha = 1.0;
-                            shouldRemove = false;
-                        } else {
-                            const dimDelay = 3500;
-                            const dimDuration = 2000;
-                            if (landedTime > dimDelay) {
-                                const prog = Math.min(1.0, (landedTime - dimDelay) / dimDuration);
-                                tokenAlpha = 1.0 - (0.60 * prog);
-                            } else {
-                                tokenAlpha = 1.0;
-                            }
-                            shouldRemove = false;
-                        }
-                    } else if (sessionState.endedAtMs) {
-                        const postRoundAge = (now - sessionState.endedAtMs) / 1000;
-                        if (postRoundAge > 6.0) {
-                            shouldRemove = true;
-                        } else if (postRoundAge > 3.5) {
-                            tokenAlpha = Math.max(0.0, 1.0 - ((postRoundAge - 3.5) / 2.5));
-                        }
-                    } else {
-                        const lingerTime = 8000;
-                        const fadeTime = 2500;
-                        if (landedTime > lingerTime) {
-                            tokenAlpha = Math.max(0.0, 1.0 - ((landedTime - lingerTime) / fadeTime));
-                            if (tokenAlpha <= 0.0) {
-                                shouldRemove = true;
-                            }
-                        }
-                    }
-                }
+                const alphaRes = DropGamesCommon.calculateDropAlpha(t.completedAtMs || now, now, sessionState, isLeader);
+                tokenAlpha = alphaRes.alpha;
+                shouldRemove = alphaRes.shouldRemove;
             }
 
             if (shouldRemove) {
@@ -1655,171 +1618,26 @@
 
     function drawSessionBanner(now) {
         const hasActiveToken = activeTokens.some(t => !t.completed || (now - t.completedAtMs) < 6000);
-        if (typeof DropGamesCommon !== 'undefined' && DropGamesCommon.drawSessionBanner) {
-            const res = DropGamesCommon.drawSessionBanner(ctx, {
-                now,
-                width,
-                headerConfig,
-                sessionState,
-                currentBannerY,
-                currentGame: 'plinko',
-                activeOtherGames,
-                isOtherGameActive,
-                otherDropsActiveUntilMs,
-                hasActiveDrops: hasActiveToken,
-                itemPluralName: 'Tokens',
-                closedBannerText: `Round Closed! Total Tokens Dropped: ${sessionState.totalDrops}`,
-                primaryColor: currentTheme.primaryColor || '#FF8FA3',
-                accentColor: currentTheme.accentColor || '#FFE066'
-            });
-            currentBannerY = res.currentBannerY;
-            if (!sessionState.isActive && !hasActiveToken && activeTokens.length === 0) {
-                sessionState.totalDrops = 0;
-            }
-            return;
+        const res = DropGamesCommon.drawSessionBanner(ctx, {
+            now,
+            width,
+            headerConfig,
+            sessionState,
+            currentBannerY,
+            currentGame: 'plinko',
+            activeOtherGames,
+            isOtherGameActive,
+            otherDropsActiveUntilMs,
+            hasActiveDrops: hasActiveToken,
+            itemPluralName: 'Tokens',
+            closedBannerText: `Round Closed! Total Tokens Dropped: ${sessionState.totalDrops}`,
+            primaryColor: currentTheme.primaryColor || '#FF8FA3',
+            accentColor: currentTheme.accentColor || '#FFE066'
+        });
+        currentBannerY = res.currentBannerY;
+        if (!sessionState.isActive && !hasActiveToken && activeTokens.length === 0) {
+            sessionState.totalDrops = 0;
         }
-
-        // Auto-Avoid Overlap: Stack based on active games
-        let targetY = typeof headerConfig.yOffset === 'number' ? headerConfig.yOffset : 18;
-        if (headerConfig.autoAvoidOverlap !== false) {
-            let slot = (typeof DropGamesCommon !== 'undefined' && DropGamesCommon.calculateBannerStackSlot)
-                ? DropGamesCommon.calculateBannerStackSlot('plinko', activeOtherGames)
-                : (isOtherGameActive ? 1 : 0);
-            if (activeOtherGames.size === 0 && !isOtherGameActive && now < otherDropsActiveUntilMs && slot === 0) slot = 1;
-            targetY += slot * 54;
-        }
-        currentBannerY += (targetY - currentBannerY) * 0.15;
-        const bannerY = Math.round(currentBannerY);
-
-        if (!sessionState.isActive) {
-            if (sessionState.endedAtMs) {
-                const ageSec = (now - sessionState.endedAtMs) / 1000;
-                if (ageSec <= 6.0) {
-                    if (headerConfig.showBanner === false) return;
-
-                    const bannerW = Math.min(width * 0.72, 480);
-                    const bannerH = 46;
-                    const bannerX = getBannerX(bannerW);
-                    const bannerCenterX = bannerX + bannerW / 2;
-
-                    ctx.save();
-                    const alpha = Math.max(0, 1.0 - (ageSec / 6.0));
-                    ctx.globalAlpha = alpha;
-
-                    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-                    ctx.strokeStyle = '#10B981';
-                    ctx.lineWidth = 2;
-                    ctx.beginPath();
-                    ctx.roundRect(bannerX, bannerY, bannerW, bannerH, 23);
-                    ctx.fill();
-                    ctx.stroke();
-
-                    ctx.font = '700 17px Fredoka, Rubik, sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillStyle = '#34D399';
-                    ctx.shadowColor = 'rgba(0,0,0,0.85)';
-                    ctx.shadowBlur = 6;
-                    ctx.fillText(`Round Closed! Total Tokens Dropped: ${sessionState.totalDrops}`, bannerCenterX, bannerY + bannerH / 2);
-                    ctx.restore();
-                    return;
-                } else {
-                    sessionState.endedAtMs = 0;
-                    sessionState.totalDrops = 0;
-                    return;
-                }
-            }
-
-            if (hasActiveToken && sessionState.totalDrops > 0 && headerConfig.showFreePlayCounter !== false) {
-                ctx.save();
-                const pillW = 210;
-                const pillH = 38;
-                const pillX = getBannerX(pillW);
-
-                ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-                ctx.strokeStyle = currentTheme.primaryColor || '#FF8FA3';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.roundRect(pillX, bannerY, pillW, pillH, 19);
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.font = '700 16px Fredoka, Rubik, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillStyle = '#FFFFFF';
-                ctx.shadowColor = 'rgba(0,0,0,0.85)';
-                ctx.shadowBlur = 6;
-                ctx.fillText(`Tokens: ${sessionState.totalDrops}`, pillX + pillW / 2, bannerY + pillH / 2);
-                ctx.restore();
-            } else if (!hasActiveToken && activeTokens.length === 0) {
-                sessionState.totalDrops = 0;
-            }
-            return;
-        }
-
-        if (headerConfig.showBanner === false) return;
-
-        const showTimer = headerConfig.showTimer !== false;
-        const showCount = headerConfig.showCount !== false;
-
-        let bannerW;
-        if (showTimer && showCount) {
-            bannerW = Math.min(width * 0.72, 480);
-        } else if (showTimer) {
-            bannerW = Math.min(width * 0.45, 270);
-        } else if (showCount) {
-            bannerW = Math.min(width * 0.40, 230);
-        } else {
-            bannerW = Math.min(width * 0.35, 180);
-        }
-
-        const bannerH = 46;
-        const bannerX = getBannerX(bannerW);
-        const bannerCenterX = bannerX + bannerW / 2;
-
-        ctx.save();
-        const remainingSec = Math.max(0, Math.ceil((sessionState.endsAtMs - now) / 1000));
-        const totalSec = Math.max(1, sessionState.totalDurationSeconds || 100);
-        const progress = Math.max(0, Math.min(1, remainingSec / totalSec));
-
-        const mins = Math.floor(remainingSec / 60);
-        const secs = remainingSec % 60;
-        const timeStr = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
-
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-        ctx.strokeStyle = currentTheme.primaryColor || '#FF8FA3';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(bannerX, bannerY, bannerW, bannerH, 23);
-        ctx.fill();
-        ctx.stroke();
-
-        const barW = (bannerW - 32) * progress;
-        ctx.fillStyle = currentTheme.accentColor || '#FFE066';
-        ctx.beginPath();
-        ctx.roundRect(bannerX + 16, bannerY + bannerH - 8, barW, 4, 2);
-        ctx.fill();
-
-        let bannerText = '';
-        if (showTimer && showCount) {
-            bannerText = `Round Ends: ${timeStr}  |  Tokens: ${sessionState.totalDrops}`;
-        } else if (showTimer) {
-            bannerText = `Round Ends: ${timeStr}`;
-        } else if (showCount) {
-            bannerText = `Tokens: ${sessionState.totalDrops}`;
-        }
-
-        if (bannerText) {
-            ctx.font = '700 17px Fredoka, Rubik, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillStyle = '#FFFFFF';
-            ctx.shadowColor = 'rgba(0,0,0,0.85)';
-            ctx.shadowBlur = 6;
-            ctx.fillText(bannerText, bannerCenterX, bannerY + bannerH / 2 - 2);
-        }
-        ctx.restore();
     }
 
     if (typeof window !== 'undefined') window.__plinkoTokens = activeTokens;

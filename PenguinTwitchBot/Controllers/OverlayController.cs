@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Commands.Fishing;
+using PenguinTwitchBot.Bot.Commands.Games.Platform;
 using PenguinTwitchBot.Bot.Commands.Games.Starship;
 using PenguinTwitchBot.Bot.Overlay;
 using PenguinTwitchBot.Database.Bot.Models.Overlay;
@@ -36,7 +37,8 @@ namespace PenguinTwitchBot.Controllers
             IDeathCounterService deathCounterService,
             IStarshipExpeditionService starshipExpeditionService,
             ILogger<OverlayController> logger,
-            MediaUploadService? mediaUploadService = null)
+            MediaUploadService? mediaUploadService = null,
+            IPlatformRouletteService? platformRouletteService = null)
         {
             _unitOfWork = unitOfWork;
             _fishingService = fishingService;
@@ -46,7 +48,10 @@ namespace PenguinTwitchBot.Controllers
             _starshipExpeditionService = starshipExpeditionService;
             _logger = logger;
             _mediaUploadService = mediaUploadService;
+            _platformRouletteService = platformRouletteService;
         }
+
+        private readonly IPlatformRouletteService? _platformRouletteService;
 
         private readonly IStarshipExpeditionService _starshipExpeditionService;
 
@@ -108,6 +113,14 @@ namespace PenguinTwitchBot.Controllers
             var state = snapshot == null ? null : StarshipExpeditionOverlaySnapshot.From(snapshot, mediaUploadService: _mediaUploadService);
             var appearance = await _starshipExpeditionService.GetAppearanceAsync(cancellationToken);
             return Ok(new { type = "expedition_state", snapshot = state, appearance });
+        }
+
+        [AllowAnonymous]
+        [HttpGet("platform-state")]
+        public async Task<IActionResult> GetPlatformState()
+        {
+            if (_platformRouletteService == null) return NotFound();
+            return Ok(await _platformRouletteService.GetOverlayStateAsync());
         }
 
         /// <summary>Returns all layouts (names + ids) for the editor UI.</summary>

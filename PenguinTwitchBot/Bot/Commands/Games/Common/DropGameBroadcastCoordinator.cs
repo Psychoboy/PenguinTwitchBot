@@ -7,7 +7,7 @@ using PenguinTwitchBot.Bot.Notifications;
 namespace PenguinTwitchBot.Bot.Commands.Games.Common
 {
     /// <summary>
-    /// Coordinates cross-game status notifications and drop activity alerts between minigames (Parachute, Plinko, Balloon, Curling).
+    /// Coordinates cross-game status notifications and drop activity alerts between the overlay minigames.
     /// </summary>
     public static class DropGameBroadcastCoordinator
     {
@@ -20,7 +20,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
             WsTopics.Balloon,
             WsTopics.Curling,
             WsTopics.Golf,
-            WsTopics.Racing
+            WsTopics.Racing,
+            WsTopics.Platform
         ];
 
         /// <summary>

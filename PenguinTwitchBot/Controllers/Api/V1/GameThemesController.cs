@@ -48,6 +48,7 @@ public sealed class GameThemesController(
         if (!validIds.Contains(settings.Curling.ActiveThemeId)) settings.Curling.ActiveThemeId = "spring";
         if (!validIds.Contains(settings.Golf.ActiveThemeId)) settings.Golf.ActiveThemeId = "spring";
         if (!validIds.Contains(settings.Racing.ActiveThemeId)) settings.Racing.ActiveThemeId = "spring";
+        if (!validIds.Contains(settings.Platform.ActiveThemeId)) settings.Platform.ActiveThemeId = "spring";
         if (!validIds.Contains(settings.Parachute.ActiveThemeId)) settings.Parachute.ActiveThemeId = "spring";
         if (!validIds.Contains(settings.Plinko.ActiveThemeId)) settings.Plinko.ActiveThemeId = "spring";
 
@@ -114,6 +115,15 @@ public sealed class GameThemesController(
         ["racingCrashSound"] = FormatFallback(s.Racing.CrashSound),
         ["racingBoostSound"] = FormatFallback(s.Racing.BoostSound),
         ["racingWinSound"] = FormatFallback(s.Racing.WinSound),
+
+        ["platformStartSound"] = FormatFallback(s.Platform.StartSound),
+        ["platformEndSound"] = FormatFallback(s.Platform.EndSound),
+        ["platformLandSound"] = FormatFallback(s.Platform.LandSound),
+        ["platformWobbleSound"] = FormatFallback(s.Platform.WobbleSound),
+        ["platformFakeOutSound"] = FormatFallback(s.Platform.FakeOutSound),
+        ["platformDrumrollSound"] = FormatFallback(s.Platform.DrumrollSound),
+        ["platformFallSound"] = FormatFallback(s.Platform.FallSound),
+        ["platformWinSound"] = FormatFallback(s.Platform.WinSound),
 
         ["parachuteStartSound"] = FormatFallback(s.Parachute.StartSound),
         ["parachuteEndSound"] = FormatFallback(s.Parachute.EndSound),

@@ -1495,7 +1495,7 @@
 
     // Draws Finish Podium
     function drawPodiumUI() {
-        if (gameState !== 'podium' || finishedRacers.length === 0) return;
+        if ((gameState !== 'podium' && gameState !== 'idle') || finishedRacers.length === 0) return;
         finishedRacers.sort((a, b) => (a.placement || 999) - (b.placement || 999));
         ctx.save();
         ctx.globalAlpha = overlayAlpha;
@@ -3007,6 +3007,7 @@
             if (gameState !== 'podium') {
                 targetOverlayAlpha = 0.0;
                 gameState = 'idle';
+                finishedRacers = [];
             }
         }
     }

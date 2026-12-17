@@ -388,6 +388,52 @@ export const COLLISION_MODE_OPTIONS = [
   { value: '2', label: 'Full Elastic Collision' },
 ];
 
+export interface PlatformRouletteGameSettingsDto extends DropGameCommonSessionHeader {
+  stripPosition: number;
+  trackThicknessPercent: number;
+  padAlpha: number;
+  padCount: number;
+  secondsBetweenFalls: number;
+  enableSuspense: boolean;
+  allowPadChoice: boolean;
+  winScore: number;
+  scorePerPadOutlasted: number;
+  maxPlayers: number;
+  autoAvoidOverlap: boolean;
+  showDropCount: boolean;
+  nameFontSize: number;
+  startSound: DropGameSoundConfigDto;
+  endSound: DropGameSoundConfigDto;
+  landSound: DropGameSoundConfigDto;
+  wobbleSound: DropGameSoundConfigDto;
+  fakeOutSound: DropGameSoundConfigDto;
+  drumrollSound: DropGameSoundConfigDto;
+  fallSound: DropGameSoundConfigDto;
+  winSound: DropGameSoundConfigDto;
+  [key: string]: unknown;
+}
+
+// Platforms Roulette
+export const fetchPlatformState = (signal?: AbortSignal) =>
+  apiFetch<DropGameStateDto<PlatformRouletteGameSettingsDto>>('/api/v1/admin/games/drop/platform', { signal });
+
+export const savePlatformSettings = (settings: PlatformRouletteGameSettingsDto) =>
+  apiFetch<DropGameStateDto<PlatformRouletteGameSettingsDto>>('/api/v1/admin/games/drop/platform', {
+    method: 'PUT',
+    body: JSON.stringify(settings),
+  });
+
+export const resetPlatformSettings = () =>
+  apiFetch<DropGameStateDto<PlatformRouletteGameSettingsDto>>('/api/v1/admin/games/drop/platform/reset', {
+    method: 'POST',
+  });
+
+export const runPlatformTest = (payload: DropGameTestActionRequest) =>
+  apiFetch<DropGameTestActionResponse>('/api/v1/admin/games/drop/platform/test', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
 // Curling
 export const fetchCurlingState = (signal?: AbortSignal) =>
   apiFetch<DropGameStateDto<CurlingGameSettingsDto>>('/api/v1/admin/games/drop/curling', { signal });

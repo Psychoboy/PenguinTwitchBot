@@ -25,6 +25,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions
         public const string Curling = "Curling / Shuffleboard";
         public const string Golf = "Golf (Chip & Putt)";
         public const string Racing = "Racing & Destruction Derby";
+        public const string Platform = "Platforms Roulette";
         public const string Starship = "Starship Expedition";
         public const string UfoClaw = "UFO Claw Machine";
         public const string AllMinigames = "All Minigames";

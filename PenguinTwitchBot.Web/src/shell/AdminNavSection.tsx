@@ -12,6 +12,7 @@ import {
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import {
+  AlignEndHorizontal,
   ArrowDownToDot,
   ArrowLeftRight,
   BadgeCheck,
@@ -156,6 +157,7 @@ const SPA_ROUTE_PREFIXES = [
   '/games/curling',
   '/games/golf',
   '/games/racing',
+  '/games/platform',
   '/games/ufoclaw',
   '/games/starship',
   '/raidhistory',
@@ -195,6 +197,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   '/games/curling': Disc,
   '/games/golf': Flag,
   '/games/racing': Car,
+  '/games/platform': AlignEndHorizontal,
   '/games/starship': Rocket,
   '/games/ufoclaw': Joystick,
   '/wheelspin': FerrisWheel,

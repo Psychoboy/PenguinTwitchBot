@@ -86,7 +86,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
             var effectivePower = CalculateEffectivePower(rawPower, settings.PowerVariancePercent, rng);
             var decel = Math.Max(0.01, BaseTurfDecel * dragMultiplier);
 
-            var isHorizontal = settings.StripPosition is CurlingStripPosition.Bottom or CurlingStripPosition.Top;
+            var isHorizontal = settings.StripPosition is OverlayStripPosition.Bottom or OverlayStripPosition.Top;
             var isReversed = SlideShotPhysics.ResolveIsReversed(settings.SlideDirection, record.DropToken, isReversedOverride);
 
             var normalizedTarget = SlideShotPhysics.ResolveNormalizedTarget(settings.SlideDirection, targetDistancePercent, isReversed);
