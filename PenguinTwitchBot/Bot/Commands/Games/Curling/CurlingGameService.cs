@@ -331,7 +331,18 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Curling
                     headerConfig,
                     sounds = soundBundle,
                     isOtherGameActive,
-                    activeGames
+                    activeGames,
+                    condition = _currentSessionCondition.ToString(),
+                    targetDistancePercent = _currentSessionTargetDistance,
+                    stripPosition = cSettings.StripPosition.ToString(),
+                    slideDirection = cSettings.SlideDirection.ToString(),
+                    isReversed = (cSettings.SlideDirection is CurlingSlideDirection.RightToLeft or CurlingSlideDirection.BottomToTop),
+                    boardAlpha = cSettings.BoardAlpha,
+                    showBoardBorders = cSettings.ShowBoardBorders,
+                    targetAlpha = cSettings.TargetAlpha,
+                    trackThicknessPercent = cSettings.TrackThicknessPercent,
+                    scoringType = cSettings.ScoringType.ToString(),
+                    enableShuffleboardKitchenPenalty = cSettings.EnableShuffleboardKitchenPenalty
                 }, _jsonOptions);
 
                 await QueueWsMessageAsync(WsTopics.Curling, wsPayload, "Curling session_end");

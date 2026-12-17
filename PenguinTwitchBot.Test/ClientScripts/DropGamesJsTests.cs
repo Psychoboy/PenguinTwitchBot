@@ -1067,6 +1067,55 @@ namespace PenguinTwitchBot.Test.ClientScripts
         }
 
 
+        [Theory]
+        [InlineData("curling.js", "CurlingEngine")]
+        [InlineData("golf.js", "GolfEngine")]
+        public void SessionEnd_AfterMidRoundRefresh_UsesConfiguredStripPosition(string script, string engineName)
+        {
+            var engine = CreateMockBrowserEngine(out _);
+            ExecuteScriptFile(engine, Path.Combine(FindWwwRootPath(), script));
+
+            DispatchWsMessage(engine, new
+            {
+                type = "session_end",
+                session = new { totalDrops = 1 },
+                stripPosition = "Left",
+                slideDirection = "BottomToTop",
+                isReversed = true
+            });
+
+            Assert.False(engine.Evaluate($"window.{engineName}.getTrackMetrics().isHorizontal").AsBoolean());
+            Assert.True(engine.Evaluate($"window.{engineName}.boardConfig.isReversed").AsBoolean());
+        }
+
+        [Fact]
+        public void CurlingJs_SessionEnd_KeepsTargetFromLastThrow()
+        {
+            var engine = CreateMockBrowserEngine(out _);
+            ExecuteScriptFile(engine, Path.Combine(FindWwwRootPath(), "curling.js"));
+
+            DispatchWsMessage(engine, new { type = "curling_slide", dropToken = "t1", username = "a", power = 75.0, effectivePower = 75.0, targetDistancePercent = 70.0, isReversed = true });
+            DispatchWsMessage(engine, new { type = "session_end", session = new { totalDrops = 1 }, targetDistancePercent = 84.0, isReversed = false });
+
+            Assert.Equal(70.0, engine.Evaluate("window.CurlingEngine.boardConfig.targetDistancePercent").AsNumber());
+            Assert.True(engine.Evaluate("window.CurlingEngine.boardConfig.isReversed").AsBoolean());
+        }
+
+        [Fact]
+        public void CurlingJs_TargetCoversSameShareOfLaneInBothOrientations()
+        {
+            var engine = CreateMockBrowserEngine(out _);
+            ExecuteScriptFile(engine, Path.Combine(FindWwwRootPath(), "curling.js"));
+            const string ratio = "(function(){var m=window.CurlingEngine.getTrackMetrics();return m.stoneRadius/m.length;})()";
+
+            engine.Execute("window.CurlingEngine.boardConfig.stripPosition = 'Bottom';");
+            var horizontal = engine.Evaluate(ratio).AsNumber();
+            engine.Execute("window.CurlingEngine.boardConfig.stripPosition = 'Left';");
+            var vertical = engine.Evaluate(ratio).AsNumber();
+
+            Assert.Equal(horizontal, vertical, 4);
+        }
+
         [Fact]
         public void CurlingJs_PowerVarianceAndGuaranteedStraightShot_BehavesAsExpected()
         {

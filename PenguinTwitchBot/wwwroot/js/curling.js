@@ -223,6 +223,27 @@
     const ensureHeartbeat = completionChannel.ensureHeartbeat;
     completionChannel.attach(msg => handleWsMessage(msg));
 
+    let hasBoardSettings = false;
+
+    function applyBoardSettings(msg) {
+        hasBoardSettings = true;
+        if (typeof msg.stripPosition === 'string') boardConfig.stripPosition = msg.stripPosition;
+        if (typeof msg.slideDirection === 'string') boardConfig.slideDirection = msg.slideDirection;
+        if (typeof msg.isReversed === 'boolean') boardConfig.isReversed = msg.isReversed;
+        else boardConfig.isReversed = (boardConfig.slideDirection === 'RightToLeft' || boardConfig.slideDirection === 'BottomToTop');
+        if (typeof msg.trackThicknessPercent === 'number') boardConfig.trackThicknessPercent = msg.trackThicknessPercent;
+        if (typeof msg.boardAlpha === 'number') boardConfig.boardAlpha = msg.boardAlpha;
+        if (typeof msg.showBoardBorders === 'boolean') boardConfig.showBoardBorders = msg.showBoardBorders;
+        if (typeof msg.targetAlpha === 'number') boardConfig.targetAlpha = msg.targetAlpha;
+        if (typeof msg.scoringType === 'string') boardConfig.scoringType = msg.scoringType;
+        if (typeof msg.collisionMode === 'string') boardConfig.collisionMode = msg.collisionMode;
+        if (typeof msg.condition === 'string') boardConfig.condition = msg.condition;
+        if (typeof msg.conditionLabel === 'string') boardConfig.conditionLabel = msg.conditionLabel;
+        if (typeof msg.targetDistancePercent === 'number') boardConfig.targetDistancePercent = msg.targetDistancePercent;
+        if (typeof msg.enableShuffleboardKitchenPenalty === 'boolean') boardConfig.enableShuffleboardKitchenPenalty = msg.enableShuffleboardKitchenPenalty;
+        if (typeof msg.powerVariancePercent === 'number') boardConfig.powerVariancePercent = msg.powerVariancePercent;
+    }
+
     function handleWsMessage(msg) {
         if (!msg || typeof msg !== 'object') return;
         if (renderLoop) renderLoop.wake();
@@ -265,21 +286,7 @@
                 preloadThemeImages(currentTheme);
             }
 
-            if (typeof msg.stripPosition === 'string') boardConfig.stripPosition = msg.stripPosition;
-            if (typeof msg.slideDirection === 'string') boardConfig.slideDirection = msg.slideDirection;
-            if (typeof msg.isReversed === 'boolean') boardConfig.isReversed = msg.isReversed;
-            else boardConfig.isReversed = (boardConfig.slideDirection === 'RightToLeft' || boardConfig.slideDirection === 'BottomToTop');
-            if (typeof msg.trackThicknessPercent === 'number') boardConfig.trackThicknessPercent = msg.trackThicknessPercent;
-            if (typeof msg.boardAlpha === 'number') boardConfig.boardAlpha = msg.boardAlpha;
-            if (typeof msg.showBoardBorders === 'boolean') boardConfig.showBoardBorders = msg.showBoardBorders;
-            if (typeof msg.targetAlpha === 'number') boardConfig.targetAlpha = msg.targetAlpha;
-            if (typeof msg.scoringType === 'string') boardConfig.scoringType = msg.scoringType;
-            if (typeof msg.collisionMode === 'string') boardConfig.collisionMode = msg.collisionMode;
-            if (typeof msg.condition === 'string') boardConfig.condition = msg.condition;
-            if (typeof msg.conditionLabel === 'string') boardConfig.conditionLabel = msg.conditionLabel;
-            if (typeof msg.targetDistancePercent === 'number') boardConfig.targetDistancePercent = msg.targetDistancePercent;
-            if (typeof msg.enableShuffleboardKitchenPenalty === 'boolean') boardConfig.enableShuffleboardKitchenPenalty = msg.enableShuffleboardKitchenPenalty;
-            if (typeof msg.powerVariancePercent === 'number') boardConfig.powerVariancePercent = msg.powerVariancePercent;
+            applyBoardSettings(msg);
 
             boardConfig.visibleUntil = performance.now() + sessionState.totalDurationSeconds * 1000 + 6000;
 
@@ -295,6 +302,8 @@
             DropGamesCommon.broadcastGameStatus('curling', false);
             sessionState.endedAtMs = performance.now();
             boardConfig.visibleUntil = performance.now() + 6000;
+            // Refreshed mid-round: without this the board would appear in its default position.
+            if (!hasBoardSettings) applyBoardSettings(msg);
             if (msg.headerConfig) Object.assign(headerConfig, msg.headerConfig);
             else if (msg.session && msg.session.headerConfig) Object.assign(headerConfig, msg.session.headerConfig);
 
@@ -311,8 +320,8 @@
 
     function getTrackMetrics() {
         const metrics = DropGamesCommon.getStripMetrics(width, height, boardConfig, 78.0);
-        // Comfortable radius within lane breadth allowing vertical/horizontal staggering
-        const stoneRadius = Math.max(14, Math.min(36, metrics.breadth * 0.32));
+        // Scaled to lane length as well as breadth: throws scale with length, so the rings must too.
+        const stoneRadius = Math.max(14, Math.min(36, metrics.breadth * 0.32, metrics.length * 0.01875));
         return {
             ...metrics,
             stoneRadius: stoneRadius
@@ -324,22 +333,7 @@
         sessionState.totalDrops++;
 
         // Apply slide settings if present in throw payload
-        if (typeof msg.stripPosition === 'string') boardConfig.stripPosition = msg.stripPosition;
-        if (typeof msg.slideDirection === 'string') boardConfig.slideDirection = msg.slideDirection;
-        if (typeof msg.isReversed === 'boolean') boardConfig.isReversed = msg.isReversed;
-        else if (typeof msg.slideDirection === 'string') {
-            boardConfig.isReversed = (boardConfig.slideDirection === 'RightToLeft' || boardConfig.slideDirection === 'BottomToTop');
-        }
-        if (typeof msg.scoringType === 'string') boardConfig.scoringType = msg.scoringType;
-        if (typeof msg.collisionMode === 'string') boardConfig.collisionMode = msg.collisionMode;
-        if (typeof msg.condition === 'string') boardConfig.condition = msg.condition;
-        if (typeof msg.targetDistancePercent === 'number') boardConfig.targetDistancePercent = msg.targetDistancePercent;
-        if (typeof msg.trackThicknessPercent === 'number') boardConfig.trackThicknessPercent = msg.trackThicknessPercent;
-        if (typeof msg.boardAlpha === 'number') boardConfig.boardAlpha = msg.boardAlpha;
-        if (typeof msg.showBoardBorders === 'boolean') boardConfig.showBoardBorders = msg.showBoardBorders;
-        if (typeof msg.targetAlpha === 'number') boardConfig.targetAlpha = msg.targetAlpha;
-        if (typeof msg.enableShuffleboardKitchenPenalty === 'boolean') boardConfig.enableShuffleboardKitchenPenalty = msg.enableShuffleboardKitchenPenalty;
-        if (typeof msg.powerVariancePercent === 'number') boardConfig.powerVariancePercent = msg.powerVariancePercent;
+        applyBoardSettings(msg);
         if (msg.theme) {
             currentTheme = msg.theme;
             preloadThemeImages(currentTheme);

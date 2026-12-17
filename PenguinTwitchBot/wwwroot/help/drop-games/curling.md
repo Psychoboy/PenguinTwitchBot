@@ -18,6 +18,7 @@ Viewers can participate directly from Twitch chat:
 Curling / Shuffleboard is engineered to sit along any screen edge without obstructing central stream content:
 - **Configurable Edge Placement**: Choose **Bottom** (default), **Top**, **Left**, or **Right** strip positioning.
 - **Dynamic Track Thickness**: Adjustable from 10% to 25% of screen width/height (default 14%).
+- **Rings and Stones**: They scale with the length of the strip, so **Left** and **Right** are as hard as **Top** and **Bottom**. They look smaller there because the strip is shorter.
 - **Inward-Facing Nametags**: Nametags and score labels render inward towards the center of the screen (above the stone for bottom strips, below the stone for top strips, right for left strips, and left for right strips). This guarantees viewer names and scores never clip outside screen boundaries.
 - **Transparent Sheet**: The ice sheet canvas is 100% transparent by default (`BoardAlpha = 0.0`), with toggleable 1px guide rails. The overlay automatically hides itself when no stones or sessions are active.
 
@@ -28,6 +29,7 @@ To prevent viewers from setting up macros on a single power number, rounds featu
 - **Slick Ice**: Reduced friction (-20% drag). Stones slide further with higher glide speed.
 - **Heavy Frost**: Increased friction (+25% drag). Stones decelerate rapidly.
 - **Cross-Drift**: Subtle lateral wind waves and micro-pebble drift along the track.
+- **Too easy?** Set the target distance to **Randomize Per Throw**, so the same power number stops working every time.
 - **Random Target Distance**: In addition to ice conditions, the target house distance can randomize between 70% and 92% each round. Dynamic condition pills notify viewers in real time.
 
 ## Anti-Griefing & Collision Modes
