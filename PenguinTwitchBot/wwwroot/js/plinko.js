@@ -327,6 +327,7 @@
             const initPy = startNormY * height;
 
             activeTokens.push({
+                inRound: sessionState.isActive,
                 dropToken: msg.dropToken,
                 sounds: msg.sounds || (msg.session && msg.session.sounds) || SoundManager.getBundle(),
                 username: msg.username || 'viewer',
@@ -1111,7 +1112,7 @@
 
             ctx.clearRect(0, 0, width, height);
 
-            DropGamesCommon.holdRoundEndWhileMoving(sessionState, now, activeTokens.some(t => !t.completed));
+            DropGamesCommon.holdRoundEndWhileMoving(sessionState, now, activeTokens.some(t => t.inRound && !t.completed));
 
             const isVisible = activeTokens.length > 0
                 || confettiParticles.length > 0

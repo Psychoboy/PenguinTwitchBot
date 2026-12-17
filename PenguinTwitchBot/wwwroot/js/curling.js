@@ -435,6 +435,7 @@
         if (currentTheme && currentTheme.curlingStoneImageUrl) getLoadedImage(currentTheme.curlingStoneImageUrl);
         if (currentTheme && currentTheme.curlingHouseImageUrl) getLoadedImage(currentTheme.curlingHouseImageUrl);
 
+        newStone.inRound = sessionState.isActive;
         activeStones.push(newStone);
         ensureHeartbeat();
         const slideSound = msg.sounds?.curlingSlide || msg.sounds?.slide || sessionState.sounds?.curlingSlide || sessionState.sounds?.slide;
@@ -833,7 +834,7 @@
         // Collisions
         resolveCollisions(m);
 
-        DropGamesCommon.holdRoundEndWhileMoving(sessionState, now, activeStones.some(s => !s.completed));
+        DropGamesCommon.holdRoundEndWhileMoving(sessionState, now, activeStones.some(s => s.inRound && !s.completed));
 
         // Clean up expired stones
         for (let i = activeStones.length - 1; i >= 0; i--) {

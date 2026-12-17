@@ -117,9 +117,10 @@ namespace PenguinTwitchBot.Controllers
 
         [AllowAnonymous]
         [HttpGet("platform-state")]
-        public async Task<IActionResult> GetPlatformState()
+        public async Task<IActionResult> GetPlatformState([FromQuery] string? key, [FromServices] IOverlaySecurityService overlaySecurityService)
         {
             if (_platformRouletteService == null) return NotFound();
+            if (!await overlaySecurityService.ValidateKeyAsync(key)) return Unauthorized();
             return Ok(await _platformRouletteService.GetOverlayStateAsync());
         }
 

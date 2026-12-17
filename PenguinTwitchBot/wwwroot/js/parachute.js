@@ -445,6 +445,7 @@
             preloadThemeImages(currentTheme);
 
             activeDrops.push({
+                inRound: sessionState.isActive,
                 dropToken: msg.dropToken,
                 sounds: msg.sounds || (msg.session && msg.session.sounds) || SoundManager.getBundle(),
                 username: msg.username || 'viewer',
@@ -1283,7 +1284,7 @@
 
         ctx.clearRect(0, 0, width, height);
 
-        DropGamesCommon.holdRoundEndWhileMoving(sessionState, now, activeDrops.some(d => !d.completed));
+        DropGamesCommon.holdRoundEndWhileMoving(sessionState, now, activeDrops.some(d => d.inRound && !d.completed));
 
         const showArena = activeDrops.length > 0
             || activeDroplets.length > 0

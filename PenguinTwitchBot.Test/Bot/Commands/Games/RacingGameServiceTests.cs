@@ -299,7 +299,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
                 "race",
                 DefaultCommandEventTypes.RacingEnd,
                 It.IsAny<CommandEventArgs>(),
-                It.Is<Dictionary<string, string>>(dict => dict["Placement"] == "4" && dict["Score"] == "2")),
+                It.Is<Dictionary<string, string>>(dict => dict["Placement"] == "4" && dict["Score"] == "2" && dict["HeatEliminated"] == "True")),
                 Times.Once);
         }
 

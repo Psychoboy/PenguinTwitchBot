@@ -146,6 +146,17 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
         private static PlatformPlayer Player(int id, string name, int pad) =>
             new(id, new CommandEventArgs { UserId = $"u{id}", Name = name.ToLowerInvariant(), DisplayName = name }, pad, "", "#fff");
 
+        [Fact]
+        public void Score_HasNoCap_AndNeverOverflows()
+        {
+            var plan = new PlatformRoundPlan(8, [1, 2, 3, 4, 5, 6, 7], 8, [], 1000);
+            var big = new PlatformRouletteGameSettings { WinScore = 1_000_000, ScorePerPadOutlasted = 250_000 };
+            Assert.Equal(2_750_000, PlatformRouletteService.ScoreRound(plan, [Player(1, "A", 8)], big).Single().Score);
+
+            var huge = new PlatformRouletteGameSettings { WinScore = int.MaxValue, ScorePerPadOutlasted = int.MaxValue };
+            Assert.Equal(int.MaxValue, PlatformRouletteService.ScoreRound(plan, [Player(1, "A", 8)], huge).Single().Score);
+        }
+
         [Theory]
         [InlineData("3 Kappa", true, 3, "Kappa")]
         [InlineData("Kappa 3", true, 3, "Kappa")]
@@ -281,6 +292,42 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             _triggers.Verify(t => t.TriggerDefaultCommandEventAsync("platform", It.Is<string>(e => e == DefaultCommandEventTypes.PlatformWin || e == DefaultCommandEventTypes.PlatformLose), It.IsAny<CommandEventArgs>(), It.IsAny<Dictionary<string, string>>()), Times.Never);
             _triggers.Verify(t => t.TriggerDefaultCommandEventAsync("platform", DefaultCommandEventTypes.PlatformEnd, It.IsAny<CommandEventArgs>(), It.Is<Dictionary<string, string>>(v => v["Stopped"] == "True")), Times.Once);
             Assert.Null(await service.StopSessionAsync("Mod"));
+        }
+
+        [Fact]
+        public async Task StopAfterTheFalls_IsIgnored_AndEveryOutcomeStillFires()
+        {
+            using var service = CreateService();
+            DropGameSessionDto? stopResult = new();
+            _triggers.Setup(t => t.TriggerDefaultCommandEventAsync("platform", It.Is<string>(e => e == DefaultCommandEventTypes.PlatformWin || e == DefaultCommandEventTypes.PlatformLose),
+                    It.IsAny<CommandEventArgs>(), It.IsAny<Dictionary<string, string>>()))
+                .Returns(async () => { stopResult = await service.StopSessionAsync("Mod"); });
+            await service.JoinAsync(Viewer("1", "Alice"), "1");
+            await service.JoinAsync(Viewer("2", "Bob"), "2");
+
+            await service.CloseJoiningAsync();
+            await service.RoundTask;
+
+            Assert.Null(stopResult);
+            _triggers.Verify(t => t.TriggerDefaultCommandEventAsync("platform", It.Is<string>(e => e == DefaultCommandEventTypes.PlatformWin || e == DefaultCommandEventTypes.PlatformLose),
+                It.IsAny<CommandEventArgs>(), It.IsAny<Dictionary<string, string>>()), Times.Exactly(2));
+            _triggers.Verify(t => t.TriggerDefaultCommandEventAsync("platform", DefaultCommandEventTypes.PlatformEnd, It.IsAny<CommandEventArgs>(),
+                It.Is<Dictionary<string, string>>(v => v["Stopped"] == "False")), Times.Once);
+        }
+
+        [Fact]
+        public async Task OpeningARoundWhileOneIsRunning_DoesNotQueueAnother()
+        {
+            using var service = CreateService();
+            await service.JoinAsync(Viewer("1", "Alice"), null);
+            service.Delay = (_, ct) => Task.Delay(Timeout.Infinite, ct);
+            await service.CloseJoiningAsync();
+
+            await service.OpenRoundIfIdleAsync("Dashboard");
+            Assert.False(await service.JoinAsync(Viewer("2", "Bob"), null));
+
+            Assert.Equal(0, service.GetQueuedSessionCount());
+            await service.StopSessionAsync("Mod");
         }
 
         [Fact]

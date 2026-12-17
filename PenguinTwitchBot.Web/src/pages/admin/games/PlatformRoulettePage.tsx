@@ -239,7 +239,6 @@ export function PlatformRoulettePage() {
                         label="Win Bonus"
                         description="Added for everyone on the last pad"
                         min={0}
-                        max={100000}
                         allowDecimal={false}
                         value={s.winScore}
                         onChange={(v) => typeof v === 'number' && editor.patchSettings({ winScore: v })}
@@ -248,7 +247,6 @@ export function PlatformRoulettePage() {
                         label="Score per Pad Outlasted"
                         description="Added for each pad that fell before yours"
                         min={0}
-                        max={10000}
                         allowDecimal={false}
                         value={s.scorePerPadOutlasted}
                         onChange={(v) => typeof v === 'number' && editor.patchSettings({ scorePerPadOutlasted: v })}

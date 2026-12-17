@@ -221,7 +221,23 @@ public sealed class GameAutomationController(
                 {
                     return Problem(title: "Invalid points sub-action", detail: validation, statusCode: StatusCodes.Status400BadRequest);
                 }
-                action.SubActions.Add(pointsSubAction);
+                if (operation != ManagePointsOperation.Set && amountExpr.Contains('%'))
+                {
+                    // A score of 0 (first pad to fall, no-score finish) would fail the points step and stop the action.
+                    pointsSubAction.Index = 0;
+                    action.SubActions.Add(new LogicIfElseType
+                    {
+                        Index = action.SubActions.Count,
+                        LeftValue = amountExpr,
+                        Operator = ComparisonOperator.GreaterThan,
+                        RightValue = "0",
+                        TrueSubActions = [pointsSubAction]
+                    });
+                }
+                else
+                {
+                    action.SubActions.Add(pointsSubAction);
+                }
             }
 
             if (request.AddMessageSubAction)

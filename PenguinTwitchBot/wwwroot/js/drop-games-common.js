@@ -1089,6 +1089,11 @@
         return Math.max(0.0, 1.0 - ((age - ROUND_END_HOLD_MS) / (ROUND_END_MS - ROUND_END_HOLD_MS)));
     }
 
+    /** True while a finished round is still holding or fading. Once it has faded out, free play takes over again. */
+    function isRoundEnding(sessionState, now) {
+        return !!(sessionState && !sessionState.isActive && sessionState.endedAtMs && now - sessionState.endedAtMs < ROUND_END_MS);
+    }
+
     /** Keeps the post-round fade from starting while a piece is still in play, so it can land and report its result. */
     function holdRoundEndWhileMoving(sessionState, now, isMoving) {
         if (sessionState && !sessionState.isActive && sessionState.endedAtMs && isMoving) {
@@ -1100,7 +1105,7 @@
     function boardAlpha(sessionState, now, hasPieces, visibleUntil) {
         const s = sessionState || {};
         if (s.isActive) return 1.0;
-        if (s.endedAtMs) return roundEndAlpha(s.endedAtMs, now);
+        if (isRoundEnding(s, now)) return roundEndAlpha(s.endedAtMs, now);
         if (hasPieces) return 1.0;
         return Math.min(1.0, Math.max(0.0, ((visibleUntil || 0) - now) / 800));
     }
@@ -1109,7 +1114,9 @@
         const elapsed = now - (landedAtMs || now);
         const sState = sessionState || {};
 
-        if (sState.isActive || sState.endedAtMs) {
+        const roundOver = !!sState.endedAtMs && !sState.isActive && now - sState.endedAtMs >= ROUND_END_MS;
+        const freePlayAfterRound = roundOver && (!landedAtMs || landedAtMs > sState.endedAtMs + ROUND_END_MS);
+        if (sState.isActive || (sState.endedAtMs && !freePlayAfterRound)) {
             let alpha = 1.0;
             if (!isLeader) {
                 const dimDelay = (options && options.dimDelay) || 3500;
@@ -2192,6 +2199,7 @@
         calculateDropAlpha: calculateDropAlpha,
         roundEndAlpha: roundEndAlpha,
         holdRoundEndWhileMoving: holdRoundEndWhileMoving,
+        isRoundEnding: isRoundEnding,
         boardAlpha: boardAlpha,
         sortDropsForDraw: sortDropsForDraw,
         drawCircularDecal: drawCircularDecal,

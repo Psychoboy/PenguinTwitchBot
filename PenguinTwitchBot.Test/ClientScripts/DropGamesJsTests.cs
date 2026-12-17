@@ -234,6 +234,11 @@ namespace PenguinTwitchBot.Test.ClientScripts
             var postRoundRemove = engine.Evaluate("DropGamesCommon.calculateDropAlpha(1000, 10000, { isActive: false, endedAtMs: 2000 }, false).shouldRemove").AsBoolean();
             Assert.True(postRoundRemove);
 
+            // Free play after a round has faded out uses free-play rules, not the old round's fade
+            Assert.False(engine.Evaluate("DropGamesCommon.calculateDropAlpha(0, 20000, { isActive: false, endedAtMs: 2000 }, false).shouldRemove").AsBoolean());
+            Assert.Equal(1.0, engine.Evaluate("DropGamesCommon.calculateDropAlpha(19000, 20000, { isActive: false, endedAtMs: 2000 }, false).alpha").AsNumber());
+            Assert.Equal(1.0, engine.Evaluate("DropGamesCommon.boardAlpha({ isActive: false, endedAtMs: 2000 }, 20000, true, 0)").AsNumber());
+
             // A piece dimmed during the round stays dimmed after it ends, then fades with everything else
             var dimmedAfterEnd = engine.Evaluate("DropGamesCommon.calculateDropAlpha(1000, 8000, { isActive: false, endedAtMs: 7000 }, false).alpha").AsNumber();
             Assert.Equal(0.40, Math.Round(dimmedAfterEnd, 2));

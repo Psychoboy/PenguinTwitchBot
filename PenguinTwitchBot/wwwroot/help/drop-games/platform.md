@@ -18,8 +18,10 @@ Each viewer can join a round once. The round can hold up to **Max Players Per Ro
 
 - **Auto-start on command** (on by default): the first `!platform` opens a round.
 - With auto-start off, a round only starts from `!platform start [seconds]`, the **Start Round** button, or a Start Session sub-action. Viewers who type `!platform` with no round open are told there is no round right now.
-- Moderators (or the rank set in **Control Command Minimum Rank**) can use `!platform go` to close joining early, and `!platform stop` to stop the round and clear the queue. A stopped round pays nothing.
+- Moderators (or the rank set in **Control Command Minimum Rank**) can use `!platform go` to close joining early, and `!platform stop` to stop the round and clear the queue. A stopped round is not scored, and fires only Round Ended.
 - If another round is already running, a new start is queued and begins a few seconds after the current one ends.
+
+Viewers logged into the bot website can also join from **Live Games** (`/play`) while joining is open, with an optional emote. Their pad is picked for them.
 
 There is no free play: every round has a joining time, then the pads fall.
 
@@ -49,7 +51,7 @@ Like the other overlay games, Platforms Roulette does not pay points itself. Eac
 
 With 5 pads, a winner scores 33 and the first pad to fall scores 0.
 
-To pay points, open the **Automation & Messages** tab on `/games/platform` and create the Outcome Automations. The defaults add `%Score%` points on **Survived** and **Fell**. Test players from the live tester fire the same triggers, so automations can be tested before going live.
+To pay points, open the **Automation & Messages** tab on `/games/platform` and create the Outcome Automations. The defaults add `%Score%` points on **Survived** and **Fell**, only when the score is above 0, so a player on the first pad to fall doesn't cause an error. Test players from the live tester fire the same triggers, so automations can be tested before going live.
 
 Triggers (command `platform`):
 - **Platforms Roulette - Round Started**: `%TriggeredBy%`, `%Pads%`, `%Duration%`, `%Theme%`.
@@ -63,7 +65,7 @@ Triggers (command `platform`):
 - **Track Thickness** and **Pad Opacity** control how much of the screen the pads use.
 - Crowded pads stack their players and hide names. Names come back when only two pads are left.
 - The header shows the join command, the countdown and the player count while joining is open, then how many pads and players are left, then the winning pad. It stacks below the other drop games' headers when several run at once.
-- Add `/platform.html` as a 1920×1080 transparent Browser Source, or add the Platforms Roulette widget in the Overlay Editor. A refreshed overlay picks up the round where it is, without replaying sounds.
+- Add the Platforms Roulette widget in the Overlay Editor, or use **Open Overlay** on the game's page as a 1920×1080 transparent Browser Source. That address includes your overlay key (`?key=…`), which the overlay needs to pick up a round where it is after a refresh, without replaying sounds.
 
 ## Live Tester
 

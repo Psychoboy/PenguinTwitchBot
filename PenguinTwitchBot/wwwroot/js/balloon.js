@@ -293,7 +293,7 @@
             if (msg.target) {
                 const cx = typeof msg.target.centerX === 'number' ? msg.target.centerX : 0.50;
                 targetCloud.baseCenterX = cx;
-                if (targetCloud.centerX === undefined || targetCloud.visibleUntil <= performance.now()) {
+                if (targetCloud.centerX === undefined || !isTargetCloudShown(performance.now())) {
                     targetCloud.centerX = cx;
                     targetCloud.phase = 0;
                 }
@@ -403,7 +403,7 @@
                 if (msg.target) {
                     const cx = typeof msg.target.centerX === 'number' ? msg.target.centerX : 0.50;
                     targetCloud.baseCenterX = cx;
-                    if (targetCloud.centerX === undefined || targetCloud.visibleUntil <= performance.now()) {
+                    if (targetCloud.centerX === undefined || !isTargetCloudShown(performance.now())) {
                         targetCloud.centerX = cx;
                         targetCloud.phase = 0;
                     }
@@ -430,6 +430,7 @@
                 playSound(b.sounds?.balloonLaunch || { enabled: true }, 'launch', 480);
                 cannon.recoil = 1;
 
+                b.inRound = sessionState.isActive;
                 activeBalloons.push(b);
             } catch (err) {
                 console.error('Error handling balloon_drop:', err);
@@ -531,7 +532,7 @@
 
         ctx.clearRect(0, 0, width, height);
 
-        DropGamesCommon.holdRoundEndWhileMoving(sessionState, now, activeBalloons.some(b => !b.completed));
+        DropGamesCommon.holdRoundEndWhileMoving(sessionState, now, activeBalloons.some(b => b.inRound && !b.completed));
 
         const isVisible = activeBalloons.length > 0 ||
                           activeHazards.length > 0 ||
@@ -577,6 +578,10 @@
         const omega = targetCloud.speed * 0.14;
         targetCloud.phase = (targetCloud.phase || 0) + omega * dt;
         targetCloud.centerX = baseCx + Math.sin(targetCloud.phase) * span;
+    }
+
+    function isTargetCloudShown(now) {
+        return sessionState.isActive || DropGamesCommon.isRoundEnding(sessionState, now) || now < targetCloud.visibleUntil;
     }
 
     function drawTargetCloud(fadeAlpha) {

@@ -111,7 +111,7 @@ public sealed class DropGamesExtendedAdminController(
                     var stopped = await platformRouletteService.StopSessionAsync("Dashboard");
                     return Ok(stopped != null
                         ? new DropGameTestActionResponse("Stopped the Platforms Roulette round.", "warning")
-                        : new DropGameTestActionResponse("No Platforms Roulette round to stop.", "info"));
+                        : new DropGameTestActionResponse("No Platforms Roulette round to stop, or its result is already in.", "info"));
                 }
                 default:
                     return Problem(title: "Unknown test action", detail: $"Unknown Platforms Roulette action '{request.Action}'.", statusCode: StatusCodes.Status400BadRequest);
@@ -125,8 +125,8 @@ public sealed class DropGamesExtendedAdminController(
 
     private async Task EnsurePlatformRoundOpenAsync(PlatformRouletteGameSettings settings)
     {
-        if (platformRouletteService.GetCurrentSession() == null && settings.GameEnabled)
-            await platformRouletteService.StartSessionAsync(triggeredBy: "Dashboard");
+        if (settings.GameEnabled)
+            await platformRouletteService.OpenRoundIfIdleAsync("Dashboard");
     }
 
     private static CommandEventArgs BuildTestPlayerArgs(string displayName, string input) => new()

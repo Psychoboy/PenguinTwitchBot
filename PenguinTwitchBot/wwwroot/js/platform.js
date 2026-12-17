@@ -505,9 +505,12 @@
 
     // ---------- Connection ----------
 
+    let liveVersion = 0;
+
     function handleMessage(msg) {
         if (!msg || typeof msg !== 'object') return;
         if (msg.type === 'platform_state') {
+            liveVersion++;
             applyState(msg, true);
         } else if (msg.type === 'other_game_status') {
             DropGamesCommon.updateActiveGameStateFromMessage(activeOtherGames, 'platform', msg);
@@ -516,11 +519,19 @@
     }
 
     async function loadState() {
+        const versionAtRequest = liveVersion;
         try {
-            const response = await fetch('/api/overlay/platform-state', { cache: 'no-store' });
+            const response = await fetch('/api/overlay/platform-state?key=' + encodeURIComponent(overlayKey), { cache: 'no-store' });
             if (!response.ok) return;
             const msg = await response.json();
-            if (msg && msg.phase !== 'idle') applyState(msg, false);
+            if (!msg || liveVersion !== versionAtRequest) return;
+            if (msg.phase !== 'idle') {
+                applyState(msg, false);
+            } else if (round && round.sessionState.isActive) {
+                round.sessionState.isActive = false;
+                round.sessionState.endedAtMs = performance.now();
+                renderLoop.wake();
+            }
         } catch (_) { }
     }
 

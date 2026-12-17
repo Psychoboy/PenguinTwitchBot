@@ -190,7 +190,18 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
 
         if (string.IsNullOrEmpty(eventType) && !string.IsNullOrEmpty(commandName))
         {
-            if (commandName == "joinclaw")
+            if (commandName == "platform")
+            {
+                if (nameLower.Contains("win") || nameLower.Contains("surviv"))
+                    eventType = DefaultCommandEventTypes.PlatformWin;
+                else if (nameLower.Contains("lose") || nameLower.Contains("fell") || nameLower.Contains("fall"))
+                    eventType = DefaultCommandEventTypes.PlatformLose;
+                else if (nameLower.Contains("start"))
+                    eventType = DefaultCommandEventTypes.PlatformStart;
+                else if (nameLower.Contains("end"))
+                    eventType = DefaultCommandEventTypes.PlatformEnd;
+            }
+            else if (commandName == "joinclaw")
                 eventType = DefaultCommandEventTypes.UfoClawResult;
             else if (commandName == "spinwheel" || nameLower.Contains("result"))
                 eventType = DefaultCommandEventTypes.WheelSpinResult;
@@ -240,17 +251,6 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
                 eventType = DefaultCommandEventTypes.DeathReset;
             else if (nameLower.Contains("set"))
                 eventType = DefaultCommandEventTypes.DeathSet;
-            else if (nameLower.Contains("platform"))
-            {
-                if (nameLower.Contains("win") || nameLower.Contains("surviv"))
-                    eventType = DefaultCommandEventTypes.PlatformWin;
-                else if (nameLower.Contains("lose") || nameLower.Contains("fell") || nameLower.Contains("fall"))
-                    eventType = DefaultCommandEventTypes.PlatformLose;
-                else if (nameLower.Contains("start"))
-                    eventType = DefaultCommandEventTypes.PlatformStart;
-                else if (nameLower.Contains("end"))
-                    eventType = DefaultCommandEventTypes.PlatformEnd;
-            }
             else if (nameLower.Contains("parachute") || nameLower.Contains("drop"))
             {
                 if (nameLower.Contains("bullseye"))
@@ -713,6 +713,7 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("IsTotaled", "True if the racer's kart was totaled in Destruction Derby", source, category, "False");
             variables.SetVariable("Score", "Placement score for this finish (use it as the points amount in an automation)", source, category, "25");
             variables.SetVariable("PointsAwarded", "Older name for Score", source, category, "25");
+            variables.SetVariable("HeatEliminated", "True if the racer finished outside the qualifying places of a tournament heat", source, category, "False");
             variables.SetVariable("RacingMode", "Racing game mode", source, category, "GrandPrix");
             variables.SetVariable("Theme", "Active seasonal or custom theme name", source, category, "Spring (Cherry Blossoms)");
         }

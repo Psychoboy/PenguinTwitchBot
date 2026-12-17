@@ -578,6 +578,7 @@
         if (currentTheme && currentTheme.golfGreenImageUrl) getLoadedImage(currentTheme.golfGreenImageUrl);
         if (currentTheme && currentTheme.golfFlagPinImageUrl) getLoadedImage(currentTheme.golfFlagPinImageUrl);
 
+        newBall.inRound = sessionState.isActive;
         activeBalls.push(newBall);
         ensureHeartbeat();
         const sounds = msg.sounds || sessionState.sounds || {};
@@ -951,7 +952,7 @@
 
         const m = getTrackMetrics();
         stepPhysics(dt, m);
-        DropGamesCommon.holdRoundEndWhileMoving(sessionState, now, activeBalls.some(b => !b.completed));
+        DropGamesCommon.holdRoundEndWhileMoving(sessionState, now, activeBalls.some(b => b.inRound && !b.completed));
 
         // Clean up expired balls first
         for (let i = activeBalls.length - 1; i >= 0; i--) {

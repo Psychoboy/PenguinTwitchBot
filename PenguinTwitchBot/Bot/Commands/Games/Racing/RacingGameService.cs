@@ -1326,7 +1326,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
         }
 
         // PointsAwarded is an older name for Score, kept so existing automations keep working.
-        private static Dictionary<string, string> BuildRacerVariables(PendingDropRecord record, int placement, double lapTime, int wreckCount, int score) =>
+        private static Dictionary<string, string> BuildRacerVariables(PendingDropRecord record, int placement, double lapTime, int wreckCount, int score, bool heatEliminated = false) =>
             new(StringComparer.OrdinalIgnoreCase)
             {
                 ["User"] = record.Username,
@@ -1341,7 +1341,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                 ["IsTotaled"] = record.IsTotaled ? "True" : "False",
                 ["RacingMode"] = record.RacingMode ?? "GrandPrix",
                 ["Theme"] = record.Theme.Name,
-                ["Game"] = "Racing"
+                ["Game"] = "Racing",
+                ["HeatEliminated"] = heatEliminated ? "True" : "False"
             };
 
         private async Task FireRacePlacementTriggersAsync(PendingDropRecord record, int placement, double lapTime, int wreckCount, RacingGameSettings rSettings)
@@ -1566,7 +1567,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                     try
                     {
                         await defaultCommandTriggerService.TriggerDefaultCommandEventAsync("race", DefaultCommandEventTypes.RacingEnd, record.EventArgs,
-                            BuildRacerVariables(record, placement, lapTime, wreckCount, rSettings.ParticipationPoints));
+                            BuildRacerVariables(record, placement, lapTime, wreckCount, rSettings.ParticipationPoints, heatEliminated: true));
                     }
                     catch (Exception ex)
                     {

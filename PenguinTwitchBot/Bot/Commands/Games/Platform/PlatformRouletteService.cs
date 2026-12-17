@@ -15,6 +15,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
     public interface IPlatformRouletteService
     {
         Task<DropGameSessionDto> StartSessionAsync(int? durationSeconds = null, string? themeOverrideId = null, string? triggeredBy = null);
+        Task OpenRoundIfIdleAsync(string? triggeredBy = null);
         Task CloseJoiningAsync();
         Task<DropGameSessionDto?> StopSessionAsync(string? triggeredBy = null);
         Task<bool> JoinAsync(CommandEventArgs eventArgs, string? input, bool allowDirectUrlOrPath = true);
@@ -45,14 +46,16 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
         ILogger<PlatformRouletteService> logger,
         IChatColorService? chatColorService = null,
         MediaUploadService? mediaUploadService = null,
-        IGamePacingService? gamePacingService = null)
+        IGamePacingService? gamePacingService = null,
+        ILiveGamesNotifier? liveGamesNotifier = null)
         : BaseCommandService(serviceBackbone, commandHandler, ModuleNameValue, dispatcher), IHostedService, IPlatformRouletteService, IDisposable
     {
         public const string ModuleNameValue = "PlatformRoulette";
         public const string CommandName = "platform";
         public const string GameName = "platform";
 
-        private enum Phase { Idle, Joining, Falling }
+        // Scoring: the falls are over and the result is locked in, so a stop no longer cancels the outcome triggers.
+        private enum Phase { Idle, Joining, Falling, Scoring }
 
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
@@ -67,6 +70,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
 
         private Phase _phase = Phase.Idle;
         private string _roundId = string.Empty;
+        private string? _endingRoundId;
         private string? _themeOverrideId;
         private string _triggeredBy = "System";
         private int _durationSeconds;
@@ -91,6 +95,14 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
 
         public Task StopAsync(CancellationToken cancellationToken)
         {
+            _sessionManager.RemoveQueuedSessions();
+            _sessionManager.ExchangeStopSession();
+            lock (_roundLock)
+            {
+                _roundCts?.Cancel();
+                _phase = Phase.Idle;
+                _plan = null;
+            }
             dropRegistry.SetSessionActive(DropGameType.Platform, false);
             return Task.CompletedTask;
         }
@@ -118,7 +130,12 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
             return Task.CompletedTask;
         }
 
-        public async Task<DropGameSessionDto> StartSessionAsync(int? durationSeconds = null, string? themeOverrideId = null, string? triggeredBy = null)
+        public Task<DropGameSessionDto> StartSessionAsync(int? durationSeconds = null, string? themeOverrideId = null, string? triggeredBy = null) =>
+            OpenRoundAsync(durationSeconds, themeOverrideId, triggeredBy, queueIfBusy: true);
+
+        public Task OpenRoundIfIdleAsync(string? triggeredBy = null) => OpenRoundAsync(null, null, triggeredBy, queueIfBusy: false);
+
+        private async Task<DropGameSessionDto> OpenRoundAsync(int? durationSeconds, string? themeOverrideId, string? triggeredBy, bool queueIfBusy)
         {
             var all = await settingsService.GetSettingsAsync();
             var settings = all.Platform;
@@ -131,6 +148,10 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
             {
                 lock (_roundLock)
                 {
+                    if (_phase != Phase.Idle && !queueIfBusy)
+                    {
+                        return GetCurrentSession() ?? new DropGameSessionDto { GameType = GameName, IsActive = true };
+                    }
                     if (_phase != Phase.Idle)
                     {
                         _sessionManager.EnqueueSession(durationSeconds, themeOverrideId, triggeredBy);
@@ -161,7 +182,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
                 var roundId = _roundId;
                 _sessionManager.CreateAndSetActiveSession(duration, themeOverrideId, triggeredBy ?? "System", async _ =>
                 {
-                    if (_roundId == roundId) await CloseJoiningAsync();
+                    await CloseJoiningAsync(roundId);
                 });
                 dropRegistry.SetSessionActive(DropGameType.Platform, true);
             }
@@ -205,12 +226,19 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
                     await ServiceBackbone.SendChatMessage($"@{eventArgs.DisplayName}, there's no Platforms Roulette round open right now.");
                     return false;
                 }
-                await StartSessionAsync(triggeredBy: eventArgs.DisplayName);
-                lock (_roundLock) phase = _phase;
+                await OpenRoundIfIdleAsync(eventArgs.DisplayName);
             }
-            if (phase != Phase.Joining) return false;
 
-            var (pickedPad, emoteInput) = ParseInput(input, settings.AllowPadChoice, _padCount);
+            string roundId;
+            int padCount;
+            lock (_roundLock)
+            {
+                if (_phase != Phase.Joining) return false;
+                roundId = _roundId;
+                padCount = _padCount;
+            }
+
+            var (pickedPad, emoteInput) = ParseInput(input, settings.AllowPadChoice, padCount);
             var theme = await DropGameMediaResolver.ResolveAndPrepareThemeAsync(all, _themeOverrideId, settings.ActiveThemeId, emoteService, dropRegistry);
             var emoteUrl = await DropGameMediaResolver.ResolveCharacterOrEmoteUrlAsync(
                 emoteService, eventArgs, emoteInput, theme.DefaultCharacterImageUrl, allowDirectUrlOrPath, fallbackToEventArgsArg: false) ?? string.Empty;
@@ -222,7 +250,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
             PlatformPlayer player;
             lock (_roundLock)
             {
-                if (_phase != Phase.Joining || _players.Count >= settings.MaxPlayers || _players.Any(p => p.UserId == eventArgs.UserId))
+                if (_phase != Phase.Joining || _roundId != roundId || _players.Count >= settings.MaxPlayers || _players.Any(p => p.UserId == eventArgs.UserId))
                     return false;
 
                 var pad = pickedPad ?? PlatformRoundPlanner.PickPad(PlayersPerPad(), Random);
@@ -236,8 +264,15 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
             return true;
         }
 
-        public async Task CloseJoiningAsync()
+        public Task CloseJoiningAsync() => CloseJoiningAsync(null);
+
+        private async Task CloseJoiningAsync(string? expectedRoundId)
         {
+            lock (_roundLock)
+            {
+                if (_phase != Phase.Joining || (expectedRoundId != null && _roundId != expectedRoundId)) return;
+            }
+
             await _sessionManager.SessionLock.WaitAsync();
             try
             {
@@ -251,9 +286,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
             var settings = (await settingsService.GetSettingsAsync()).Platform;
             var token = CancellationToken.None;
             PlatformRoundPlan? plan = null;
+            string roundId;
             lock (_roundLock)
             {
-                if (_phase != Phase.Joining) return;
+                if (_phase != Phase.Joining || (expectedRoundId != null && _roundId != expectedRoundId)) return;
+                roundId = _roundId;
                 if (_players.Count > 0)
                 {
                     plan = PlatformRoundPlanner.Plan(PlayersPerPad(), settings.SecondsBetweenFalls, settings.EnableSuspense, Random);
@@ -266,17 +303,18 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
 
             if (plan == null)
             {
-                await EndRoundAsync("empty", results: null);
+                await EndRoundAsync(roundId, "empty", results: null);
                 return;
             }
 
             await BroadcastAsync("falls");
+            liveGamesNotifier?.NotifyStateChanged();
             RoundTask = Task.Run(async () =>
             {
                 try
                 {
                     await Delay(TimeSpan.FromMilliseconds(plan.TotalMs), token);
-                    await FinishRoundAsync(token);
+                    await FinishRoundAsync(roundId, token);
                 }
                 catch (OperationCanceledException)
                 {
@@ -288,15 +326,16 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
             }, CancellationToken.None);
         }
 
-        private async Task FinishRoundAsync(CancellationToken token)
+        private async Task FinishRoundAsync(string roundId, CancellationToken token)
         {
             var all = await settingsService.GetSettingsAsync();
             List<PlatformPlayerResult> results;
             lock (_roundLock)
             {
-                if (_phase != Phase.Falling || _plan == null || token.IsCancellationRequested) return;
+                if (_phase != Phase.Falling || _roundId != roundId || _plan == null || token.IsCancellationRequested) return;
                 results = ScoreRound(_plan, _players, all.Platform);
                 _lastResults = results;
+                _phase = Phase.Scoring;
             }
 
             var roundVars = await RoundVariablesAsync(all);
@@ -315,7 +354,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
                 await FireTriggerAsync(result.Won ? DefaultCommandEventTypes.PlatformWin : DefaultCommandEventTypes.PlatformLose, result.Player.EventArgs, vars);
             }
 
-            await EndRoundAsync("result", results);
+            await EndRoundAsync(roundId, "result", results);
         }
 
         private async Task<Dictionary<string, string>> RoundVariablesAsync(DropGamesSettings all)
@@ -363,16 +402,21 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
             {
                 var won = plan.WinningPad == p.Pad;
                 var outlasted = plan.PadsOutlasted(p.Pad);
-                var score = outlasted * settings.ScorePerPadOutlasted + (won ? settings.WinScore : 0);
+                var score = (int)Math.Min(int.MaxValue, (long)outlasted * settings.ScorePerPadOutlasted + (won ? settings.WinScore : 0));
                 return new PlatformPlayerResult(p, outlasted, won, score);
             })];
         }
 
         public async Task<DropGameSessionDto?> StopSessionAsync(string? triggeredBy = null)
         {
+            string roundId;
+            int players;
             lock (_roundLock)
             {
-                if (_phase == Phase.Idle) return null;
+                if (_phase is Phase.Idle or Phase.Scoring) return null;
+                _roundCts?.Cancel();
+                roundId = _roundId;
+                players = _players.Count;
             }
 
             await _sessionManager.SessionLock.WaitAsync();
@@ -385,23 +429,17 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
                 _sessionManager.SessionLock.Release();
             }
 
-            int players;
-            lock (_roundLock)
-            {
-                _roundCts?.Cancel();
-                players = _players.Count;
-            }
-
-            await EndRoundAsync("stopped", results: null);
+            await EndRoundAsync(roundId, "stopped", results: null);
             return new DropGameSessionDto { GameType = GameName, IsActive = false, TotalDrops = players };
         }
 
-        private async Task EndRoundAsync(string reason, List<PlatformPlayerResult>? results)
+        private async Task EndRoundAsync(string roundId, string reason, List<PlatformPlayerResult>? results)
         {
             int playerCount;
             lock (_roundLock)
             {
-                if (_phase == Phase.Idle) return;
+                if (_phase == Phase.Idle || _roundId != roundId || _endingRoundId == roundId) return;
+                _endingRoundId = roundId;
                 playerCount = _players.Count;
             }
 
@@ -409,6 +447,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
 
             lock (_roundLock)
             {
+                if (_roundId != roundId) return;
                 _phase = Phase.Idle;
                 _plan = null;
             }
@@ -440,8 +479,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
             if (reason != "stopped")
             {
                 gamePacingService?.NotifyGameEnded("Platforms Roulette");
-                _ = Task.Run(StartNextQueuedRoundAsync, CancellationToken.None);
             }
+            _ = Task.Run(StartNextQueuedRoundAsync, CancellationToken.None);
         }
 
         public static string FormatWinners(IReadOnlyList<PlatformPlayerResult> winners, int playerCount, int maxListed = 5)
@@ -550,7 +589,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
                         pad = p.Pad,
                         score = resultsById != null && resultsById.TryGetValue(p.Id, out var r) ? r.Score : (int?)null,
                         won = resultsById != null && resultsById.TryGetValue(p.Id, out var w) && w.Won
-                    }),
+                    }).ToList(),
                     plan = _plan == null ? null : new
                     {
                         events = _plan.Events.Select(e => new { atMs = e.AtMs, type = e.Type, pads = e.Pads, durationMs = e.DurationMs }),
