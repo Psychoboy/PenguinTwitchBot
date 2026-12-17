@@ -9020,58 +9020,18 @@
         }
       }
     },
-    "/api/v1/admin/fishing/tools/balance-report": {
-      "post": {
+    "/api/v1/admin/fishing/tools/checkup": {
+      "get": {
         "tags": [
           "FishingTools"
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/BalanceReportRequest"
-                  }
-                ]
-              }
-            },
-            "text/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/BalanceReportRequest"
-                  }
-                ]
-              }
-            },
-            "application/*\u002Bjson": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/BalanceReportRequest"
-                  }
-                ]
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FishingBalanceReport"
+                  "$ref": "#/components/schemas/FishingCheckup"
                 }
               }
             }
@@ -9079,7 +9039,7 @@
         }
       }
     },
-    "/api/v1/admin/fishing/tools/balance-simulate": {
+    "/api/v1/admin/fishing/tools/what-if": {
       "post": {
         "tags": [
           "FishingTools"
@@ -9088,41 +9048,21 @@
           "content": {
             "application/json": {
               "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/BalanceSimulationScenario"
-                  }
-                ]
+                "$ref": "#/components/schemas/FishingWhatIfRequest"
               }
             },
             "text/json": {
               "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/BalanceSimulationScenario"
-                  }
-                ]
+                "$ref": "#/components/schemas/FishingWhatIfRequest"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/BalanceSimulationScenario"
-                  }
-                ]
+                "$ref": "#/components/schemas/FishingWhatIfRequest"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {
@@ -9130,7 +9070,45 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BalanceSimulationResult"
+                  "$ref": "#/components/schemas/FishingWhatIf"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/fishing/tools/pricing/settings": {
+      "get": {
+        "tags": [
+          "FishingTools"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FishingPricingSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/fishing/tools/pricing/save-habits": {
+      "post": {
+        "tags": [
+          "FishingTools"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FishingHabits"
                 }
               }
             }
@@ -9152,7 +9130,7 @@
                     "type": "null"
                   },
                   {
-                    "$ref": "#/components/schemas/PricingPreviewRequest"
+                    "$ref": "#/components/schemas/FishingPricingSettings"
                   }
                 ]
               }
@@ -9164,7 +9142,7 @@
                     "type": "null"
                   },
                   {
-                    "$ref": "#/components/schemas/PricingPreviewRequest"
+                    "$ref": "#/components/schemas/FishingPricingSettings"
                   }
                 ]
               }
@@ -9176,7 +9154,7 @@
                     "type": "null"
                   },
                   {
-                    "$ref": "#/components/schemas/PricingPreviewRequest"
+                    "$ref": "#/components/schemas/FishingPricingSettings"
                   }
                 ]
               }
@@ -22489,289 +22467,6 @@
           }
         }
       },
-      "BalanceHealthDiagnostic": {
-        "required": [
-          "severity",
-          "title",
-          "message",
-          "remediationAdvice"
-        ],
-        "type": "object",
-        "properties": {
-          "severity": {
-            "$ref": "#/components/schemas/DiagnosticSeverity"
-          },
-          "title": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "remediationAdvice": {
-            "type": "string"
-          }
-        }
-      },
-      "BalanceReportRequest": {
-        "type": "object",
-        "properties": {
-          "startDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "endDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          }
-        }
-      },
-      "BalanceSettingsSnapshot": {
-        "required": [
-          "lineSnapChance",
-          "rodSnapChance",
-          "reelJamChance",
-          "tackleBoxLostChance",
-          "netBreakChance",
-          "repairCostMultiplier",
-          "boostMode",
-          "boostModeRarityMultiplier",
-          "combinedAccidentRatePercent",
-          "theoreticalSuccessRatePercent"
-        ],
-        "type": "object",
-        "properties": {
-          "lineSnapChance": {
-            "type": "number",
-            "format": "double"
-          },
-          "rodSnapChance": {
-            "type": "number",
-            "format": "double"
-          },
-          "reelJamChance": {
-            "type": "number",
-            "format": "double"
-          },
-          "tackleBoxLostChance": {
-            "type": "number",
-            "format": "double"
-          },
-          "netBreakChance": {
-            "type": "number",
-            "format": "double"
-          },
-          "repairCostMultiplier": {
-            "type": "number",
-            "format": "double"
-          },
-          "boostMode": {
-            "type": "boolean"
-          },
-          "boostModeRarityMultiplier": {
-            "type": "number",
-            "format": "double"
-          },
-          "combinedAccidentRatePercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "theoreticalSuccessRatePercent": {
-            "type": "number",
-            "format": "double"
-          }
-        }
-      },
-      "BalanceSimulationResult": {
-        "required": [
-          "successRatePercent",
-          "combinedAccidentRatePercent",
-          "grossGoldPerCatch",
-          "grossGoldPerAttempt",
-          "durabilityUpkeepPerAttempt",
-          "accidentSinkPerAttempt",
-          "consumableSinkPerAttempt",
-          "netGoldPerAttempt",
-          "netGoldPerSession",
-          "netGoldPerWeek",
-          "profitMarginPercent",
-          "totalLoadoutCost",
-          "sessionsToAffordTopGear",
-          "weeksToAffordTopGear",
-          "financialStatus",
-          "equippedItemNames",
-          "rarityBoostPercent",
-          "starBoostPercent",
-          "weightBoostPercent",
-          "expectedRarePlusPercent",
-          "expectedThreeStarPercent",
-          "expectedAverageWeight",
-          "expectedRarityPercentages"
-        ],
-        "type": "object",
-        "properties": {
-          "successRatePercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "combinedAccidentRatePercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "grossGoldPerCatch": {
-            "type": "number",
-            "format": "double"
-          },
-          "grossGoldPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "durabilityUpkeepPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "accidentSinkPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "consumableSinkPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "netGoldPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "netGoldPerSession": {
-            "type": "number",
-            "format": "double"
-          },
-          "netGoldPerWeek": {
-            "type": "number",
-            "format": "double"
-          },
-          "profitMarginPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "totalLoadoutCost": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "sessionsToAffordTopGear": {
-            "type": "number",
-            "format": "double"
-          },
-          "weeksToAffordTopGear": {
-            "type": "number",
-            "format": "double"
-          },
-          "financialStatus": {
-            "type": "string"
-          },
-          "equippedItemNames": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "rarityBoostPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "starBoostPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "weightBoostPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "expectedRarePlusPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "expectedThreeStarPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "expectedAverageWeight": {
-            "type": "number",
-            "format": "double"
-          },
-          "expectedRarityPercentages": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "number",
-              "format": "double"
-            }
-          }
-        }
-      },
-      "BalanceSimulationScenario": {
-        "required": [
-          "lineSnapChance",
-          "rodSnapChance",
-          "reelJamChance",
-          "tackleBoxLostChance",
-          "netBreakChance",
-          "repairCostMultiplier",
-          "attemptsPerSession",
-          "streamsPerWeek",
-          "selectedLoadoutTier",
-          "customShopItemIds"
-        ],
-        "type": "object",
-        "properties": {
-          "lineSnapChance": {
-            "type": "number",
-            "format": "double"
-          },
-          "rodSnapChance": {
-            "type": "number",
-            "format": "double"
-          },
-          "reelJamChance": {
-            "type": "number",
-            "format": "double"
-          },
-          "tackleBoxLostChance": {
-            "type": "number",
-            "format": "double"
-          },
-          "netBreakChance": {
-            "type": "number",
-            "format": "double"
-          },
-          "repairCostMultiplier": {
-            "type": "number",
-            "format": "double"
-          },
-          "attemptsPerSession": {
-            "type": "number",
-            "format": "double"
-          },
-          "streamsPerWeek": {
-            "type": "number",
-            "format": "double"
-          },
-          "selectedLoadoutTier": {
-            "type": "string"
-          },
-          "customShopItemIds": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        }
-      },
       "BalloonAscentGameSettings": {
         "required": [
           "gameEnabled",
@@ -25513,9 +25208,6 @@
           }
         }
       },
-      "DiagnosticSeverity": {
-        "type": "integer"
-      },
       "DiscordIntegrationDto": {
         "required": [
           "hasToken",
@@ -26295,37 +25987,6 @@
           }
         }
       },
-      "EconomyVarianceSummary": {
-        "required": [
-          "grossGoldCatchVariancePercent",
-          "successRateVariancePercent",
-          "accidentRateVariancePercent",
-          "netGoldAttemptVariancePercent",
-          "summaryNotes"
-        ],
-        "type": "object",
-        "properties": {
-          "grossGoldCatchVariancePercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "successRateVariancePercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "accidentRateVariancePercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "netGoldAttemptVariancePercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "summaryNotes": {
-            "type": "string"
-          }
-        }
-      },
       "EmoteRefreshResultDto": {
         "required": [
           "count"
@@ -26961,199 +26622,35 @@
           }
         }
       },
-      "FishingBalanceReport": {
+      "FishingBoardWeek": {
         "required": [
-          "startDate",
-          "endDate",
-          "generatedAt",
-          "settingsSnapshot",
-          "projectedEconomy",
-          "realEconomy",
-          "variance",
-          "itemAnalysis",
-          "progressionMilestones",
-          "diagnostics",
-          "totalCatches",
-          "uniqueUsers",
-          "totalGoldEarned",
-          "averageGoldPerCatch",
-          "medianGoldPerCatch",
-          "configuredLineSnapChance",
-          "configuredRodSnapChance",
-          "estimatedSuccessfulAttemptRatePercent",
-          "estimatedTotalAttempts",
-          "estimatedFailedAttempts",
-          "estimatedLineSnaps",
-          "estimatedRodSnaps",
-          "estimatedSnapReplacementCostPerAttempt",
-          "estimatedSnapReplacementCostTotal",
-          "snapAdjustedAverageGoldPerAttempt",
-          "snapAdjustedMedianGoldPerAttempt",
-          "snapAdjustedTotalNetGold",
-          "attemptDataSource",
-          "casualAttemptsPerSession",
-          "activeAttemptsPerSession",
-          "hardcoreAttemptsPerSession",
-          "streamsPerWeekFromAttempts",
-          "attemptsPerWeek",
-          "catchesPerWeek",
-          "topGearTotalCost",
-          "balanceRecommendations"
+          "from",
+          "weightRecords",
+          "valuableCatches",
+          "goldMoves",
+          "total"
         ],
         "type": "object",
         "properties": {
-          "startDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "endDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "generatedAt": {
+          "from": {
             "type": "string",
             "format": "date-time"
           },
-          "settingsSnapshot": {
-            "$ref": "#/components/schemas/BalanceSettingsSnapshot"
-          },
-          "projectedEconomy": {
-            "$ref": "#/components/schemas/ProjectedEconomyModel"
-          },
-          "realEconomy": {
-            "$ref": "#/components/schemas/RealEconomyTelemetry"
-          },
-          "variance": {
-            "$ref": "#/components/schemas/EconomyVarianceSummary"
-          },
-          "itemAnalysis": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ItemEconomyAnalysis"
-            }
-          },
-          "progressionMilestones": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LoadoutProgressionMilestone"
-            }
-          },
-          "diagnostics": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BalanceHealthDiagnostic"
-            }
-          },
-          "totalCatches": {
+          "weightRecords": {
             "type": "integer",
             "format": "int32"
           },
-          "uniqueUsers": {
+          "valuableCatches": {
             "type": "integer",
             "format": "int32"
           },
-          "totalGoldEarned": {
+          "goldMoves": {
             "type": "integer",
             "format": "int32"
           },
-          "averageGoldPerCatch": {
-            "type": "number",
-            "format": "double"
-          },
-          "medianGoldPerCatch": {
-            "type": "number",
-            "format": "double"
-          },
-          "configuredLineSnapChance": {
-            "type": "number",
-            "format": "double"
-          },
-          "configuredRodSnapChance": {
-            "type": "number",
-            "format": "double"
-          },
-          "estimatedSuccessfulAttemptRatePercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "estimatedTotalAttempts": {
+          "total": {
             "type": "integer",
             "format": "int32"
-          },
-          "estimatedFailedAttempts": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "estimatedLineSnaps": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "estimatedRodSnaps": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "estimatedSnapReplacementCostPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "estimatedSnapReplacementCostTotal": {
-            "type": "number",
-            "format": "double"
-          },
-          "snapAdjustedAverageGoldPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "snapAdjustedMedianGoldPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "snapAdjustedTotalNetGold": {
-            "type": "number",
-            "format": "double"
-          },
-          "attemptDataSource": {
-            "type": "string"
-          },
-          "casualAttemptsPerSession": {
-            "type": "number",
-            "format": "double"
-          },
-          "activeAttemptsPerSession": {
-            "type": "number",
-            "format": "double"
-          },
-          "hardcoreAttemptsPerSession": {
-            "type": "number",
-            "format": "double"
-          },
-          "streamsPerWeekFromAttempts": {
-            "type": "number",
-            "format": "double"
-          },
-          "attemptsPerWeek": {
-            "type": "number",
-            "format": "double"
-          },
-          "catchesPerWeek": {
-            "type": "number",
-            "format": "double"
-          },
-          "topGearTotalCost": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "balanceRecommendations": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         }
       },
@@ -27378,6 +26875,83 @@
           "caughtAtUtc": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "FishingCheckup": {
+        "required": [
+          "historyDays",
+          "streams",
+          "players",
+          "gold",
+          "goldByGroup",
+          "upgrades",
+          "upgradesByGroup",
+          "boards",
+          "boardWeeks"
+        ],
+        "type": "object",
+        "properties": {
+          "historyDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "streams": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "players": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gold": {
+            "$ref": "#/components/schemas/FishingCheckupAnswer"
+          },
+          "goldByGroup": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingGroupGold"
+            }
+          },
+          "upgrades": {
+            "$ref": "#/components/schemas/FishingCheckupAnswer"
+          },
+          "upgradesByGroup": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingGroupUpgrade"
+            }
+          },
+          "boards": {
+            "$ref": "#/components/schemas/FishingCheckupAnswer"
+          },
+          "boardWeeks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingBoardWeek"
+            }
+          }
+        }
+      },
+      "FishingCheckupAnswer": {
+        "required": [
+          "status",
+          "answer",
+          "suggestion"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string"
+          },
+          "suggestion": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -27698,6 +27272,160 @@
           "amount": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "FishingGoldPerCast": {
+        "required": [
+          "earned",
+          "repairs",
+          "accidents",
+          "net"
+        ],
+        "type": "object",
+        "properties": {
+          "earned": {
+            "type": "number",
+            "format": "double"
+          },
+          "repairs": {
+            "type": "number",
+            "format": "double"
+          },
+          "accidents": {
+            "type": "number",
+            "format": "double"
+          },
+          "net": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "FishingGroupGold": {
+        "required": [
+          "group",
+          "players",
+          "earnedPerStream",
+          "repairsPerStream",
+          "accidentsPerStream",
+          "netPerStream"
+        ],
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "players": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "earnedPerStream": {
+            "type": "number",
+            "format": "double"
+          },
+          "repairsPerStream": {
+            "type": "number",
+            "format": "double"
+          },
+          "accidentsPerStream": {
+            "type": "number",
+            "format": "double"
+          },
+          "netPerStream": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "FishingGroupUpgrade": {
+        "required": [
+          "group",
+          "players",
+          "canBuyNow",
+          "saving",
+          "cannotEarn",
+          "ownsEverything",
+          "weeksToNext"
+        ],
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "players": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "canBuyNow": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "saving": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cannotEarn": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ownsEverything": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "weeksToNext": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "FishingHabits": {
+        "required": [
+          "from",
+          "to",
+          "streams",
+          "streamsPerWeek",
+          "players",
+          "bonusTimePercent",
+          "groups"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "streams": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "streamsPerWeek": {
+            "type": "number",
+            "format": "double"
+          },
+          "players": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bonusTimePercent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingPlayerHabits"
+            }
           }
         }
       },
@@ -28037,6 +27765,43 @@
           }
         }
       },
+      "FishingOdds": {
+        "required": [
+          "lineSnapChance",
+          "rodSnapChance",
+          "reelJamChance",
+          "tackleBoxLostChance",
+          "netBreakChance",
+          "repairCostMultiplier"
+        ],
+        "type": "object",
+        "properties": {
+          "lineSnapChance": {
+            "type": "number",
+            "format": "double"
+          },
+          "rodSnapChance": {
+            "type": "number",
+            "format": "double"
+          },
+          "reelJamChance": {
+            "type": "number",
+            "format": "double"
+          },
+          "tackleBoxLostChance": {
+            "type": "number",
+            "format": "double"
+          },
+          "netBreakChance": {
+            "type": "number",
+            "format": "double"
+          },
+          "repairCostMultiplier": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "FishingOptionDto": {
         "required": [
           "id",
@@ -28328,6 +28093,88 @@
           }
         }
       },
+      "FishingPlayerHabits": {
+        "required": [
+          "group",
+          "castsPerStream",
+          "attendancePercent",
+          "castsPerWeek"
+        ],
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "castsPerStream": {
+            "type": "number",
+            "format": "double"
+          },
+          "attendancePercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "castsPerWeek": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "FishingPricingSettings": {
+        "required": [
+          "targetWeeks",
+          "playerGroup",
+          "historyDays",
+          "bonusTimePercent",
+          "bonusLuckMultiplier"
+        ],
+        "type": "object",
+        "properties": {
+          "targetWeeks": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playerGroup": {
+            "type": "string"
+          },
+          "historyDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bonusTimePercent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "bonusLuckMultiplier": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "FishingPricingSettingsDto": {
+        "required": [
+          "settings",
+          "savedHabits"
+        ],
+        "type": "object",
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/FishingPricingSettings"
+          },
+          "savedHabits": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FishingHabits"
+              }
+            ]
+          }
+        }
+      },
       "FishingRarityChanceDto": {
         "required": [
           "rarity",
@@ -28341,6 +28188,32 @@
           "chance": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "FishingSetPlan": {
+        "required": [
+          "set",
+          "items",
+          "weeks"
+        ],
+        "type": "object",
+        "properties": {
+          "set": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingSetWeeks"
+            }
           }
         }
       },
@@ -28533,6 +28406,33 @@
           },
           "announceCooldownInChat": {
             "type": "boolean"
+          }
+        }
+      },
+      "FishingSetWeeks": {
+        "required": [
+          "group",
+          "currentWeeks",
+          "recommendedWeeks"
+        ],
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "currentWeeks": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "recommendedWeeks": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -29403,6 +29303,104 @@
           "catchCount": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "FishingWhatIf": {
+        "required": [
+          "current",
+          "sets",
+          "weeks"
+        ],
+        "type": "object",
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/FishingOdds"
+          },
+          "sets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingWhatIfSet"
+            }
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingWhatIfWeeks"
+            }
+          }
+        }
+      },
+      "FishingWhatIfRequest": {
+        "required": [
+          "odds"
+        ],
+        "type": "object",
+        "properties": {
+          "odds": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FishingOdds"
+              }
+            ]
+          }
+        }
+      },
+      "FishingWhatIfSet": {
+        "required": [
+          "set",
+          "items",
+          "currentNet",
+          "changed"
+        ],
+        "type": "object",
+        "properties": {
+          "set": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "currentNet": {
+            "type": "number",
+            "format": "double"
+          },
+          "changed": {
+            "$ref": "#/components/schemas/FishingGoldPerCast"
+          }
+        }
+      },
+      "FishingWhatIfWeeks": {
+        "required": [
+          "group",
+          "currentWeeks",
+          "changedWeeks"
+        ],
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "currentWeeks": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "changedWeeks": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -31404,171 +31402,6 @@
           }
         }
       },
-      "ItemEconomyAnalysis": {
-        "required": [
-          "shopItemId",
-          "itemName",
-          "equipmentSlot",
-          "cost",
-          "isConsumable",
-          "maxUses",
-          "maxDurability",
-          "durabilityLossPerUse",
-          "disableBreaking",
-          "isUnbreakable",
-          "durabilityUpkeepPerAttempt",
-          "accidentRiskPerAttempt",
-          "totalOperatingCostPerAttempt",
-          "expectedGrossGoldBoostPerAttempt",
-          "netValuePerAttempt",
-          "paybackAttempts",
-          "economicRating",
-          "playersWhoCanAfford",
-          "percentageWhoCanAfford",
-          "attemptsNeededToBuy",
-          "sessionsToAffordCasual",
-          "sessionsToAffordActive",
-          "sessionsToAffordHardcore",
-          "weeksToAffordActive",
-          "hasEffectPreview",
-          "effectMetric",
-          "effectBaselineValue",
-          "effectWithItemValue",
-          "effectRelativeChangePercent",
-          "primaryBoostCategory",
-          "boostSummary",
-          "trophyRole"
-        ],
-        "type": "object",
-        "properties": {
-          "shopItemId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "itemName": {
-            "type": "string"
-          },
-          "equipmentSlot": {
-            "type": "string"
-          },
-          "cost": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "isConsumable": {
-            "type": "boolean"
-          },
-          "maxUses": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
-          },
-          "maxDurability": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
-          },
-          "durabilityLossPerUse": {
-            "type": "number",
-            "format": "double"
-          },
-          "disableBreaking": {
-            "type": "boolean"
-          },
-          "isUnbreakable": {
-            "type": "boolean"
-          },
-          "durabilityUpkeepPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "accidentRiskPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "totalOperatingCostPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "expectedGrossGoldBoostPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "netValuePerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "paybackAttempts": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          },
-          "economicRating": {
-            "type": "string"
-          },
-          "playersWhoCanAfford": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "percentageWhoCanAfford": {
-            "type": "number",
-            "format": "double"
-          },
-          "attemptsNeededToBuy": {
-            "type": "number",
-            "format": "double"
-          },
-          "sessionsToAffordCasual": {
-            "type": "number",
-            "format": "double"
-          },
-          "sessionsToAffordActive": {
-            "type": "number",
-            "format": "double"
-          },
-          "sessionsToAffordHardcore": {
-            "type": "number",
-            "format": "double"
-          },
-          "weeksToAffordActive": {
-            "type": "number",
-            "format": "double"
-          },
-          "hasEffectPreview": {
-            "type": "boolean"
-          },
-          "effectMetric": {
-            "type": "string"
-          },
-          "effectBaselineValue": {
-            "type": "number",
-            "format": "double"
-          },
-          "effectWithItemValue": {
-            "type": "number",
-            "format": "double"
-          },
-          "effectRelativeChangePercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "primaryBoostCategory": {
-            "type": "string"
-          },
-          "boostSummary": {
-            "type": "string"
-          },
-          "trophyRole": {
-            "type": "string"
-          }
-        }
-      },
       "JoinDropGameRequest": {
         "type": "object",
         "properties": {
@@ -32477,90 +32310,6 @@
             "items": {
               "$ref": "#/components/schemas/LiveStarshipCrewRole"
             }
-          }
-        }
-      },
-      "LoadoutProgressionMilestone": {
-        "required": [
-          "weeks",
-          "label",
-          "tiers"
-        ],
-        "type": "object",
-        "properties": {
-          "weeks": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "label": {
-            "type": "string"
-          },
-          "tiers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LoadoutProgressionTier"
-            }
-          }
-        }
-      },
-      "LoadoutProgressionTier": {
-        "required": [
-          "tierName",
-          "attemptsPerSession",
-          "streamsPerWeek",
-          "attemptsPerWeek",
-          "projectedAttempts",
-          "projectedCatches",
-          "projectedGrossGold",
-          "projectedUpkeepSink",
-          "projectedAccidentSink",
-          "projectedNetGold",
-          "maxGearProgressPercent"
-        ],
-        "type": "object",
-        "properties": {
-          "tierName": {
-            "type": "string"
-          },
-          "attemptsPerSession": {
-            "type": "number",
-            "format": "double"
-          },
-          "streamsPerWeek": {
-            "type": "number",
-            "format": "double"
-          },
-          "attemptsPerWeek": {
-            "type": "number",
-            "format": "double"
-          },
-          "projectedAttempts": {
-            "type": "number",
-            "format": "double"
-          },
-          "projectedCatches": {
-            "type": "number",
-            "format": "double"
-          },
-          "projectedGrossGold": {
-            "type": "number",
-            "format": "double"
-          },
-          "projectedUpkeepSink": {
-            "type": "number",
-            "format": "double"
-          },
-          "projectedAccidentSink": {
-            "type": "number",
-            "format": "double"
-          },
-          "projectedNetGold": {
-            "type": "number",
-            "format": "double"
-          },
-          "maxGearProgressPercent": {
-            "type": "number",
-            "format": "double"
           }
         }
       },
@@ -34158,27 +33907,30 @@
           }
         }
       },
-      "PricingPreviewRequest": {
-        "type": "object",
-        "properties": {
-          "targetWeeksForEndgame": {
-            "type": "integer",
-            "format": "int32",
-            "default": 26
-          }
-        }
-      },
       "PricingPreviewResponseDto": {
         "required": [
-          "targetWeeksForEndgame",
+          "settings",
+          "habitsSource",
+          "habits",
+          "bonusTimePercent",
           "recommendedPrices",
-          "items"
+          "items",
+          "sets"
         ],
         "type": "object",
         "properties": {
-          "targetWeeksForEndgame": {
-            "type": "integer",
-            "format": "int32"
+          "settings": {
+            "$ref": "#/components/schemas/FishingPricingSettings"
+          },
+          "habitsSource": {
+            "type": "string"
+          },
+          "habits": {
+            "$ref": "#/components/schemas/FishingHabits"
+          },
+          "bonusTimePercent": {
+            "type": "number",
+            "format": "double"
           },
           "recommendedPrices": {
             "type": "object",
@@ -34191,6 +33943,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PricingPreviewItemDto"
+            }
+          },
+          "sets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingSetPlan"
             }
           }
         }
@@ -34262,35 +34020,6 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
-          }
-        }
-      },
-      "ProjectedEconomyModel": {
-        "required": [
-          "baselineGrossGoldPerCatch",
-          "baselineGrossGoldPerAttempt",
-          "baselineSuccessRatePercent",
-          "tierEconomics"
-        ],
-        "type": "object",
-        "properties": {
-          "baselineGrossGoldPerCatch": {
-            "type": "number",
-            "format": "double"
-          },
-          "baselineGrossGoldPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "baselineSuccessRatePercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "tierEconomics": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TierProjectedEconomics"
             }
           }
         }
@@ -35239,260 +34968,6 @@
           },
           "effectsNoteHtml": {
             "type": "string"
-          }
-        }
-      },
-      "RealEconomyTelemetry": {
-        "required": [
-          "totalCatches",
-          "totalAttemptsRecorded",
-          "uniqueFishers",
-          "totalGrossGoldEarned",
-          "averageGoldPerCatch",
-          "medianGoldPerCatch",
-          "observedSuccessRatePercent",
-          "attemptDataSource",
-          "observedRarityCounts",
-          "observedRarityPercentages",
-          "observedRarePlusPercent",
-          "observedStarCounts",
-          "observedThreeStarPercent",
-          "observedTwoStarPercent",
-          "observedOneStarPercent",
-          "observedAverageWeight",
-          "heaviestFishName",
-          "heaviestFishWeight",
-          "heaviestFishCatcher",
-          "heaviestFishStars",
-          "heaviestFishRarity",
-          "totalAccidentsRecorded",
-          "rodSnapsRecorded",
-          "lineSnapsRecorded",
-          "reelJamsRecorded",
-          "tackleBoxLossesRecorded",
-          "netBreaksRecorded",
-          "totalGoldLostToAccidents",
-          "averageAccidentLossPerAttempt",
-          "estimatedDurabilityUpkeepIncurred",
-          "averageDurabilityUpkeepPerAttempt",
-          "durabilityDataSource",
-          "totalRepairsRecorded",
-          "totalGoldSpentOnRepairs",
-          "averageRepairCostPerRepair",
-          "repairsBySlot",
-          "repairGoldBySlot",
-          "netGoldPerAttempt",
-          "medianNetGoldPerAttempt",
-          "netTotalGoldFlow",
-          "casualAttemptsPerSession",
-          "activeAttemptsPerSession",
-          "hardcoreAttemptsPerSession",
-          "streamsPerWeek",
-          "attemptsPerWeek",
-          "catchesPerWeek"
-        ],
-        "type": "object",
-        "properties": {
-          "totalCatches": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "totalAttemptsRecorded": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "uniqueFishers": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "totalGrossGoldEarned": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "averageGoldPerCatch": {
-            "type": "number",
-            "format": "double"
-          },
-          "medianGoldPerCatch": {
-            "type": "number",
-            "format": "double"
-          },
-          "observedSuccessRatePercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "attemptDataSource": {
-            "type": "string"
-          },
-          "observedRarityCounts": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          "observedRarityPercentages": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "number",
-              "format": "double"
-            }
-          },
-          "observedRarePlusPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "observedStarCounts": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          "observedThreeStarPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "observedTwoStarPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "observedOneStarPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "observedAverageWeight": {
-            "type": "number",
-            "format": "double"
-          },
-          "heaviestFishName": {
-            "type": "string"
-          },
-          "heaviestFishWeight": {
-            "type": "number",
-            "format": "double"
-          },
-          "heaviestFishCatcher": {
-            "type": "string"
-          },
-          "heaviestFishStars": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "heaviestFishRarity": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/FishRarity"
-              }
-            ]
-          },
-          "totalAccidentsRecorded": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "rodSnapsRecorded": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "lineSnapsRecorded": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "reelJamsRecorded": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "tackleBoxLossesRecorded": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "netBreaksRecorded": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "totalGoldLostToAccidents": {
-            "type": "number",
-            "format": "double"
-          },
-          "averageAccidentLossPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "estimatedDurabilityUpkeepIncurred": {
-            "type": "number",
-            "format": "double"
-          },
-          "averageDurabilityUpkeepPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "durabilityDataSource": {
-            "type": "string"
-          },
-          "totalRepairsRecorded": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "totalGoldSpentOnRepairs": {
-            "type": "number",
-            "format": "double"
-          },
-          "averageRepairCostPerRepair": {
-            "type": "number",
-            "format": "double"
-          },
-          "repairsBySlot": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          "repairGoldBySlot": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "number",
-              "format": "double"
-            }
-          },
-          "netGoldPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "medianNetGoldPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "netTotalGoldFlow": {
-            "type": "number",
-            "format": "double"
-          },
-          "casualAttemptsPerSession": {
-            "type": "number",
-            "format": "double"
-          },
-          "activeAttemptsPerSession": {
-            "type": "number",
-            "format": "double"
-          },
-          "hardcoreAttemptsPerSession": {
-            "type": "number",
-            "format": "double"
-          },
-          "streamsPerWeek": {
-            "type": "number",
-            "format": "double"
-          },
-          "attemptsPerWeek": {
-            "type": "number",
-            "format": "double"
-          },
-          "catchesPerWeek": {
-            "type": "number",
-            "format": "double"
           }
         }
       },
@@ -43720,117 +43195,6 @@
           },
           "darkPalette": {
             "$ref": "#/components/schemas/ThemePaletteDto"
-          }
-        }
-      },
-      "TierProjectedEconomics": {
-        "required": [
-          "tierName",
-          "totalLoadoutCost",
-          "successRatePercent",
-          "grossGoldPerCatch",
-          "grossGoldPerAttempt",
-          "durabilityUpkeepPerAttempt",
-          "accidentSinkPerAttempt",
-          "consumableSinkPerAttempt",
-          "netGoldPerAttempt",
-          "profitMarginPercent",
-          "equippedItems",
-          "rarityBoostPercent",
-          "starBoostPercent",
-          "weightBoostPercent",
-          "expectedRarePlusPercent",
-          "expectedThreeStarPercent",
-          "expectedTwoStarPercent",
-          "expectedOneStarPercent",
-          "expectedAverageWeight",
-          "expectedRarityPercentages"
-        ],
-        "type": "object",
-        "properties": {
-          "tierName": {
-            "type": "string"
-          },
-          "totalLoadoutCost": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "successRatePercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "grossGoldPerCatch": {
-            "type": "number",
-            "format": "double"
-          },
-          "grossGoldPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "durabilityUpkeepPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "accidentSinkPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "consumableSinkPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "netGoldPerAttempt": {
-            "type": "number",
-            "format": "double"
-          },
-          "profitMarginPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "equippedItems": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "rarityBoostPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "starBoostPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "weightBoostPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "expectedRarePlusPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "expectedThreeStarPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "expectedTwoStarPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "expectedOneStarPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "expectedAverageWeight": {
-            "type": "number",
-            "format": "double"
-          },
-          "expectedRarityPercentages": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "number",
-              "format": "double"
-            }
           }
         }
       },

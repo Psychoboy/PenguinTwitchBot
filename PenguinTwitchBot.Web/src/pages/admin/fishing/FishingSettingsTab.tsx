@@ -398,7 +398,7 @@ export function FishingSettingsTab({
           <div>
             <Text fw={700} size="sm" c="ptbError">Danger Zone</Text>
             <Text size="xs" c="dimmed">
-              Permanently deletes all player catches, gold balances, purchased items, and snap history. Fish types, shop items, tournament history, and saved loadout slots remain intact.
+              Permanently deletes all player catches, gold balances, purchased items, and accident and repair history. Fish types, shop items, tournament history, and saved loadout slots remain intact. How often viewers fish is saved first, so prices can still be worked out.
             </Text>
           </div>
           <Button

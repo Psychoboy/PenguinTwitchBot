@@ -82,7 +82,7 @@ public sealed class FishingShopAdminController(
     [ProducesResponseType(typeof(Dictionary<string, int>), StatusCodes.Status200OK)]
     public async Task<ActionResult<Dictionary<string, int>>> CalculateRecommendedPrices([FromBody] CalculatePricesRequest? request)
     {
-        var weeks = Math.Clamp(request?.TargetWeeksForEndgame ?? 26, 4, 52);
+        var weeks = Math.Clamp(request?.TargetWeeksForEndgame ?? 26, 1, 260);
         var prices = await analyticsService.CalculateRecommendedPricing(weeks);
         return Ok(prices);
     }

@@ -1,8 +1,11 @@
+using PenguinTwitchBot.Bot.Commands.Fishing;
+
 namespace PenguinTwitchBot.Models.Api.V1;
 
-public sealed record BalanceReportRequest(DateTime? StartDate = null, DateTime? EndDate = null);
+/// <param name="Odds">Null uses the current settings.</param>
+public sealed record FishingWhatIfRequest(FishingOdds? Odds);
 
-public sealed record PricingPreviewRequest(int TargetWeeksForEndgame = 26);
+public sealed record FishingPricingSettingsDto(FishingPricingSettings Settings, FishingHabits? SavedHabits);
 
 public sealed record PricingPreviewItemDto(
     string ItemName,
@@ -12,9 +15,13 @@ public sealed record PricingPreviewItemDto(
     int Delta);
 
 public sealed record PricingPreviewResponseDto(
-    int TargetWeeksForEndgame,
+    FishingPricingSettings Settings,
+    string HabitsSource,
+    FishingHabits Habits,
+    double BonusTimePercent,
     Dictionary<string, int> RecommendedPrices,
-    List<PricingPreviewItemDto> Items);
+    List<PricingPreviewItemDto> Items,
+    List<FishingSetPlan> Sets);
 
 public sealed record ApplyPricingRequest(Dictionary<string, int> PriceUpdates);
 

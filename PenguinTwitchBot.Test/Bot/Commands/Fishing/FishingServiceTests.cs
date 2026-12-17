@@ -39,12 +39,11 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
             _context = _serviceProvider.GetRequiredService<ApplicationDbContext>();
 
             var fishingLogger = Substitute.For<ILogger<FishingService>>();
-            var analyticsLogger = Substitute.For<ILogger<FishingAnalyticsService>>();
             _pointsSystem = Substitute.For<IPointsSystem>();
             _pointsSystem.AddPointsByUserId(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>())
                 .Returns(Task.FromResult(0L));
             _fishingService = new FishingService(_scopeFactory, fishingLogger, _pointsSystem);
-            _analyticsService = new FishingAnalyticsService(_scopeFactory, analyticsLogger, _fishingService);
+            _analyticsService = new FishingAnalyticsService(_scopeFactory, _fishingService, Substitute.For<IFishingHabitsService>());
         }
 
         public void Dispose()
