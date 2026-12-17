@@ -300,6 +300,32 @@
         return { x: cx, y: cy };
     }
 
+    let hasBoardSettings = false;
+
+    function applyBoardSettings(msg) {
+        hasBoardSettings = true;
+        if (typeof msg.stripPosition === 'string') boardConfig.stripPosition = msg.stripPosition;
+        if (typeof msg.slideDirection === 'string') boardConfig.slideDirection = msg.slideDirection;
+        if (typeof msg.isReversed === 'boolean') boardConfig.isReversed = msg.isReversed;
+        else boardConfig.isReversed = (boardConfig.slideDirection === 'RightToLeft' || boardConfig.slideDirection === 'BottomToTop');
+        if (typeof msg.trackThicknessPercent === 'number') boardConfig.trackThicknessPercent = msg.trackThicknessPercent;
+        if (typeof msg.boardAlpha === 'number') boardConfig.boardAlpha = msg.boardAlpha;
+        if (typeof msg.showBoardBorders === 'boolean') boardConfig.showBoardBorders = msg.showBoardBorders;
+        if (typeof msg.targetAlpha === 'number') boardConfig.targetAlpha = msg.targetAlpha;
+        if (typeof msg.collisionMode === 'string') boardConfig.collisionMode = msg.collisionMode;
+        if (typeof msg.condition === 'string') boardConfig.condition = msg.condition;
+        if (typeof msg.conditionLabel === 'string') boardConfig.conditionLabel = msg.conditionLabel;
+        if (typeof msg.targetDistancePercent === 'number') boardConfig.targetDistancePercent = msg.targetDistancePercent;
+        if (typeof msg.powerVariancePercent === 'number') boardConfig.powerVariancePercent = msg.powerVariancePercent;
+        if (typeof msg.cupCaptureSpeedMultiplier === 'number') boardConfig.cupCaptureSpeedMultiplier = msg.cupCaptureSpeedMultiplier;
+        if (typeof msg.maxStrokesPerPlayer === 'number') boardConfig.maxStrokesPerPlayer = msg.maxStrokesPerPlayer;
+        if (typeof msg.strokePenaltyPoints === 'number') boardConfig.strokePenaltyPoints = msg.strokePenaltyPoints;
+        if (typeof msg.maxScore === 'number') boardConfig.maxScore = msg.maxScore;
+        if (typeof msg.driverPowerMultiplier === 'number') boardConfig.driverPowerMultiplier = msg.driverPowerMultiplier;
+        if (typeof msg.wedgePowerMultiplier === 'number') boardConfig.wedgePowerMultiplier = msg.wedgePowerMultiplier;
+        if (typeof msg.putterPowerMultiplier === 'number') boardConfig.putterPowerMultiplier = msg.putterPowerMultiplier;
+    }
+
     function handleWsMessage(msg) {
         if (!msg || typeof msg !== 'object') return;
         if (renderLoop) renderLoop.wake();
@@ -336,26 +362,7 @@
                 preloadThemeImages(currentTheme);
             }
 
-            if (typeof msg.stripPosition === 'string') boardConfig.stripPosition = msg.stripPosition;
-            if (typeof msg.slideDirection === 'string') boardConfig.slideDirection = msg.slideDirection;
-            if (typeof msg.isReversed === 'boolean') boardConfig.isReversed = msg.isReversed;
-            else boardConfig.isReversed = (boardConfig.slideDirection === 'RightToLeft' || boardConfig.slideDirection === 'BottomToTop');
-            if (typeof msg.trackThicknessPercent === 'number') boardConfig.trackThicknessPercent = msg.trackThicknessPercent;
-            if (typeof msg.boardAlpha === 'number') boardConfig.boardAlpha = msg.boardAlpha;
-            if (typeof msg.showBoardBorders === 'boolean') boardConfig.showBoardBorders = msg.showBoardBorders;
-            if (typeof msg.targetAlpha === 'number') boardConfig.targetAlpha = msg.targetAlpha;
-            if (typeof msg.collisionMode === 'string') boardConfig.collisionMode = msg.collisionMode;
-            if (typeof msg.condition === 'string') boardConfig.condition = msg.condition;
-            if (typeof msg.conditionLabel === 'string') boardConfig.conditionLabel = msg.conditionLabel;
-            if (typeof msg.targetDistancePercent === 'number') boardConfig.targetDistancePercent = msg.targetDistancePercent;
-            if (typeof msg.powerVariancePercent === 'number') boardConfig.powerVariancePercent = msg.powerVariancePercent;
-            if (typeof msg.cupCaptureSpeedMultiplier === 'number') boardConfig.cupCaptureSpeedMultiplier = msg.cupCaptureSpeedMultiplier;
-            if (typeof msg.maxStrokesPerPlayer === 'number') boardConfig.maxStrokesPerPlayer = msg.maxStrokesPerPlayer;
-            if (typeof msg.strokePenaltyPoints === 'number') boardConfig.strokePenaltyPoints = msg.strokePenaltyPoints;
-            if (typeof msg.maxScore === 'number') boardConfig.maxScore = msg.maxScore;
-            if (typeof msg.driverPowerMultiplier === 'number') boardConfig.driverPowerMultiplier = msg.driverPowerMultiplier;
-            if (typeof msg.wedgePowerMultiplier === 'number') boardConfig.wedgePowerMultiplier = msg.wedgePowerMultiplier;
-            if (typeof msg.putterPowerMultiplier === 'number') boardConfig.putterPowerMultiplier = msg.putterPowerMultiplier;
+            applyBoardSettings(msg);
 
             boardConfig.visibleUntil = nowMs() + sessionState.totalDurationSeconds * 1000 + 6000;
 
@@ -369,6 +376,8 @@
             DropGamesCommon.broadcastGameStatus('golf', false);
             sessionState.endedAtMs = nowMs();
             boardConfig.visibleUntil = nowMs() + 6000;
+            // Refreshed mid-round: without this the board would appear in its default position.
+            if (!hasBoardSettings) applyBoardSettings(msg);
             if (msg.headerConfig) Object.assign(headerConfig, msg.headerConfig);
             else if (msg.session && msg.session.headerConfig) Object.assign(headerConfig, msg.session.headerConfig);
 
@@ -387,25 +396,7 @@
         if (!msg || !msg.dropToken) return;
         sessionState.totalDrops++;
 
-        if (typeof msg.stripPosition === 'string') boardConfig.stripPosition = msg.stripPosition;
-        if (typeof msg.slideDirection === 'string') boardConfig.slideDirection = msg.slideDirection;
-        if (typeof msg.isReversed === 'boolean') boardConfig.isReversed = msg.isReversed;
-        else if (typeof msg.slideDirection === 'string') {
-            boardConfig.isReversed = (boardConfig.slideDirection === 'RightToLeft' || boardConfig.slideDirection === 'BottomToTop');
-        }
-        if (typeof msg.collisionMode === 'string') boardConfig.collisionMode = msg.collisionMode;
-        if (typeof msg.condition === 'string') boardConfig.condition = msg.condition;
-        if (typeof msg.conditionLabel === 'string') boardConfig.conditionLabel = msg.conditionLabel;
-        if (typeof msg.targetDistancePercent === 'number') boardConfig.targetDistancePercent = msg.targetDistancePercent;
-        if (typeof msg.powerVariancePercent === 'number') boardConfig.powerVariancePercent = msg.powerVariancePercent;
-        if (typeof msg.cupCaptureSpeedMultiplier === 'number') boardConfig.cupCaptureSpeedMultiplier = msg.cupCaptureSpeedMultiplier;
-        if (typeof msg.trackThicknessPercent === 'number') boardConfig.trackThicknessPercent = msg.trackThicknessPercent;
-        if (typeof msg.boardAlpha === 'number') boardConfig.boardAlpha = msg.boardAlpha;
-        if (typeof msg.showBoardBorders === 'boolean') boardConfig.showBoardBorders = msg.showBoardBorders;
-        if (typeof msg.targetAlpha === 'number') boardConfig.targetAlpha = msg.targetAlpha;
-        if (typeof msg.maxStrokesPerPlayer === 'number') boardConfig.maxStrokesPerPlayer = msg.maxStrokesPerPlayer;
-        if (typeof msg.strokePenaltyPoints === 'number') boardConfig.strokePenaltyPoints = msg.strokePenaltyPoints;
-        if (typeof msg.maxScore === 'number') boardConfig.maxScore = msg.maxScore;
+        applyBoardSettings(msg);
         if (msg.theme) {
             currentTheme = msg.theme;
             preloadThemeImages(currentTheme);

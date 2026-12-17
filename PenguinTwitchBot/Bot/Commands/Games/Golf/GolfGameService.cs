@@ -466,7 +466,16 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                     headerConfig,
                     sounds = soundBundle,
                     isOtherGameActive,
-                    activeGames
+                    activeGames,
+                    condition = _currentSessionCondition.ToString(),
+                    targetDistancePercent = _currentSessionTargetDistance,
+                    stripPosition = gSettings.StripPosition.ToString(),
+                    slideDirection = gSettings.SlideDirection.ToString(),
+                    isReversed = (gSettings.SlideDirection is CurlingSlideDirection.RightToLeft or CurlingSlideDirection.BottomToTop),
+                    boardAlpha = gSettings.BoardAlpha,
+                    showBoardBorders = gSettings.ShowBoardBorders,
+                    targetAlpha = gSettings.TargetAlpha,
+                    trackThicknessPercent = gSettings.TrackThicknessPercent
                 }, _jsonOptions);
 
                 await QueueWsMessageAsync(WsTopics.Golf, wsPayload, "Golf session_end");
