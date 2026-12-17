@@ -80,7 +80,7 @@ Reads a message aloud through the overlay.
 
 | Setting | Default | Notes |
 |---|---|---|
-| Username to get voice from |  | Uses this viewer's chosen voice. If they have none, a random voice. |
+| Username to get voice from |  | Uses this viewer's chosen voice, or a voice you saved under this name. If there is none, a random voice. |
 | Message | Required | The message that will be spoken by the TTS system. Supports variables like `%user%`, `%target%`, `%message%`. |
 
 If the text-to-speech filter blocks the message, it is not read out, and the action runs the [Catch steps](/actions/#when-something-goes-wrong).

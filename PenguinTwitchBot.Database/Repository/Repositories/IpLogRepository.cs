@@ -75,7 +75,9 @@ namespace PenguinTwitchBot.Database.Repository.Repositories
                             pairs.Add(new IpLogUsersWithSameIp
                             {
                                 User1 = distinctUsers[i].Username,
-                                User2 = distinctUsers[j].Username
+                                User2 = distinctUsers[j].Username,
+                                User1Id = distinctUsers[i].UserId,
+                                User2Id = distinctUsers[j].UserId
                             });
                         }
                     }

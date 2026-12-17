@@ -211,16 +211,16 @@ public sealed class FollowTrackerTests : IDisposable
     }
 
     [Fact]
-    public async Task GetPersistedFollowerByUsernameAsync_NormalizesAndFindsFollower()
+    public async Task GetPersistedFollowerByUserIdAsync_FindsFollower()
     {
         var followDate = new DateTime(2026, 11, 21, 12, 0, 0, DateTimeKind.Utc);
         await _tracker.TryBeginFollowDispatchAsync("uid-1", "MixedCaseUser", "MixedCaseUser", followDate);
 
-        var found = await _tracker.GetPersistedFollowerByUsernameAsync("MIXEDCASEUSER");
+        var found = await _tracker.GetPersistedFollowerByUserIdAsync("uid-1");
         Assert.NotNull(found);
         Assert.Equal("uid-1", found!.UserId);
 
-        Assert.Null(await _tracker.GetPersistedFollowerByUsernameAsync("missinguser"));
+        Assert.Null(await _tracker.GetPersistedFollowerByUserIdAsync("uid-missing"));
     }
 
     [Fact]
@@ -290,9 +290,9 @@ public sealed class FollowTrackerTests : IDisposable
         Assert.Equal(1, result.AddedCount);
         Assert.Equal(1, result.RemovedCount);
         Assert.Equal(3, result.TotalPersistedFollowers);
-        Assert.Null(await _tracker.GetPersistedFollowerByUsernameAsync("oldunfollower"));
-        Assert.NotNull(await _tracker.GetPersistedFollowerByUsernameAsync("justfollowed"));
-        Assert.NotNull(await _tracker.GetPersistedFollowerByUsernameAsync("brandnew"));
+        Assert.Null(await _tracker.GetPersistedFollowerByUserIdAsync("uid-unfollowed"));
+        Assert.NotNull(await _tracker.GetPersistedFollowerByUserIdAsync("uid-live-recent"));
+        Assert.NotNull(await _tracker.GetPersistedFollowerByUserIdAsync("uid-new"));
     }
 
     [Fact]

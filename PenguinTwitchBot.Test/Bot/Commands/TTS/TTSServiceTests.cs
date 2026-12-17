@@ -15,6 +15,8 @@ using PenguinTwitchBot.Bot.TwitchServices;
 using PenguinTwitchBot.Database.Bot.Models;
 using PenguinTwitchBot.Database.Bot.Models.Commands;
 using PenguinTwitchBot.Database.Repository;
+using PenguinTwitchBot.Database.Bot.Core.Database;
+using Microsoft.EntityFrameworkCore;
 using PenguinTwitchBot.Services;
 using Xunit;
 
@@ -33,6 +35,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.TTS
         private readonly ITTSSettingsService _ttsSettingsService = Substitute.For<ITTSSettingsService>();
         private readonly ITwitchService _twitchService = Substitute.For<ITwitchService>();
 
+        private readonly PenguinTwitchBot.Bot.Commands.Features.IViewerFeature _viewerFeature = Substitute.For<PenguinTwitchBot.Bot.Commands.Features.IViewerFeature>();
+
         private TTSService CreateSut()
         {
             return new TTSService(
@@ -45,7 +49,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.TTS
                 _ttsPlayerService,
                 _piperService,
                 _ttsSettingsService,
-                _twitchService
+                _twitchService,
+                _viewerFeature
             );
         }
 
@@ -190,6 +195,33 @@ namespace PenguinTwitchBot.Test.Bot.Commands.TTS
             // Assert
             await _twitchService.Received(1).WillBePermittedByAutomod(expectedFullMessage);
             await _dispatcher.DidNotReceive().Publish(Arg.Any<TTSCreateNotification>());
+        }
+
+        [Fact]
+        public async Task GetRandomVoice_UsesUserIdForViewersAndTheNameForNamedVoices()
+        {
+            using var connection = PenguinTwitchBot.Test.Helpers.SqliteTestDatabase.CreateConnection();
+            var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(connection).Options;
+            await using (var db = new ApplicationDbContext(options))
+            {
+                await db.Database.EnsureCreatedAsync();
+                db.UserRegisteredVoices.AddRange(
+                    new UserRegisteredVoice { UserId = "1", Username = "oldname", Name = "viewer-voice" },
+                    new UserRegisteredVoice { Username = "narrator", Name = "named-voice" });
+                db.RegisteredVoices.Add(new RegisteredVoice { Name = "pool-voice" });
+                await db.SaveChangesAsync();
+            }
+            await using var provider = new ServiceCollection()
+                .AddScoped<IUnitOfWork>(_ => new UnitOfWork(new ApplicationDbContext(options)))
+                .BuildServiceProvider();
+            _scopeFactory.CreateScope().Returns(_ => provider.CreateScope());
+            _viewerFeature.GetViewerId("newname").Returns("1");
+            _viewerFeature.GetViewerId("oldname").Returns("2");
+            var sut = CreateSut();
+
+            Assert.Equal("viewer-voice", (await sut.GetRandomVoice("newname"))!.Name);
+            Assert.Equal("named-voice", (await sut.GetRandomVoice("Narrator"))!.Name);
+            Assert.Equal("pool-voice", (await sut.GetRandomVoice("oldname"))!.Name);
         }
 
         [Theory]

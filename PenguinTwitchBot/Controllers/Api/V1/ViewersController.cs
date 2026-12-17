@@ -148,8 +148,9 @@ public sealed class ViewersController(
     {
         var pairs = (await ipLogFeature.GetAllDuplicateIps()).Data;
         var excluded = (await giveawayFeature.GetAllExclusions())
-            .Select(x => x.Username)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .Select(x => x.UserId)
+            .Where(x => x.Length > 0)
+            .ToHashSet();
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var result = new List<SharedIpPairDto>();
@@ -160,7 +161,7 @@ public sealed class ViewersController(
             seen.Add(pair.User2);
             if (isNew)
             {
-                result.Add(new SharedIpPairDto(pair.User1, pair.User2, excluded.Contains(pair.User1), excluded.Contains(pair.User2)));
+                result.Add(new SharedIpPairDto(pair.User1, pair.User2, excluded.Contains(pair.User1Id), excluded.Contains(pair.User2Id)));
             }
         }
 
@@ -169,7 +170,7 @@ public sealed class ViewersController(
 
     private async Task<ViewerProfileDto> BuildProfile(Viewer viewer)
     {
-        var follower = await viewerFeature.GetFollowerAsync(viewer.Username);
+        var follower = await viewerFeature.GetFollowerByUserIdAsync(viewer.UserId);
         var points = new List<ViewerPointRankDto>();
         foreach (var pointType in await pointsSystem.GetPointTypes())
         {

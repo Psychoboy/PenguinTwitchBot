@@ -16,21 +16,14 @@ public sealed class GiveawayAdminController(
     IGiveawayFeature giveawayFeature,
     IDatabaseTools databaseTools,
     IPointsSystem pointsSystem,
-    IDisplayNameResolver? displayNameResolver = null) : ControllerBase
+    IViewerFeature viewerFeature,
+    IDisplayNameResolver displayNames) : ControllerBase
 {
     [HttpGet("draw")]
     [ProducesResponseType(typeof(GiveawayDrawStateDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<GiveawayDrawStateDto>> GetDrawState()
     {
-        var pastWinners = await giveawayFeature.PastWinners();
-        var prize = await giveawayFeature.GetPrize();
-        var imageUrl = await giveawayFeature.GetImageUrl();
-        var pointType = await pointsSystem.GetPointTypeForGame("GiveawayFeature");
-        return Ok(new GiveawayDrawStateDto(
-            prize ?? string.Empty,
-            imageUrl,
-            pointType?.Name,
-            pastWinners.Select(MapWinner).ToList()));
+        return Ok(await BuildDrawStateAsync(await giveawayFeature.PastWinners()));
     }
 
     [HttpPost("draw")]
@@ -48,14 +41,21 @@ public sealed class GiveawayAdminController(
                 statusCode: StatusCodes.Status409Conflict);
         }
 
+        return Ok(await BuildDrawStateAsync(afterWinners));
+    }
+
+    private async Task<GiveawayDrawStateDto> BuildDrawStateAsync(List<GiveawayWinner> winners)
+    {
         var prize = await giveawayFeature.GetPrize();
         var imageUrl = await giveawayFeature.GetImageUrl();
         var pointType = await pointsSystem.GetPointTypeForGame("GiveawayFeature");
-        return Ok(new GiveawayDrawStateDto(
+        var exclusions = await giveawayFeature.GetAllExclusions();
+        return new GiveawayDrawStateDto(
             prize ?? string.Empty,
             imageUrl,
             pointType?.Name,
-            afterWinners.Select(MapWinner).ToList()));
+            await MapWinnersAsync(winners),
+            exclusions.Count(e => e.UserId.Length == 0 && (e.ExpireDateTime == null || e.ExpireDateTime > DateTime.UtcNow)));
     }
 
     [HttpPost("close")]
@@ -214,7 +214,7 @@ public sealed class GiveawayAdminController(
     public async Task<ActionResult<IReadOnlyList<GiveawayWinnerAdminDto>>> GetWinners()
     {
         var winners = await giveawayFeature.PastWinners();
-        return Ok(winners.Select(MapWinner).ToList());
+        return Ok(await MapWinnersAsync(winners));
     }
 
     [HttpPut("winners/{id:guid}")]
@@ -234,7 +234,7 @@ public sealed class GiveawayAdminController(
         existing.ClaimedBy = request.ClaimedBy ?? string.Empty;
 
         await giveawayFeature.UpdateWinner(existing);
-        return Ok(MapWinner(existing));
+        return Ok((await MapWinnersAsync([existing]))[0]);
     }
 
     [HttpGet("exclusions")]
@@ -242,7 +242,8 @@ public sealed class GiveawayAdminController(
     public async Task<ActionResult<IReadOnlyList<GiveawayExclusionDto>>> GetExclusions()
     {
         var items = await giveawayFeature.GetAllExclusions();
-        return Ok(items.Select(MapExclusion).ToList());
+        var names = await displayNames.LoginsByUserIdsAsync(items.Select(e => e.UserId));
+        return Ok(items.Select(e => MapExclusion(e, names)).ToList());
     }
 
     [HttpPost("exclusions")]
@@ -254,15 +255,26 @@ public sealed class GiveawayAdminController(
             return Problem(title: "Username required", detail: "Username is required.", statusCode: StatusCodes.Status400BadRequest);
         }
 
+        var username = request.Username.Trim().TrimStart('@');
+        var userId = await viewerFeature.GetViewerId(username);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Problem(
+                title: "Viewer not found",
+                detail: $"Couldn't find '{username}' on Twitch. Check the spelling.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
         var entity = new GiveawayExclusion
         {
-            Username = request.Username.Trim(),
+            UserId = userId,
+            Username = username,
             ExpireDateTime = request.ExpireDateTimeUtc,
             Reason = request.Reason?.Trim()
         };
 
         await giveawayFeature.AddExclusion(entity);
-        return StatusCode(StatusCodes.Status201Created, MapExclusion(entity));
+        return StatusCode(StatusCodes.Status201Created, MapExclusion(entity, await displayNames.LoginsByUserIdsAsync([userId])));
     }
 
     [HttpDelete("exclusions/{id:guid}")]
@@ -280,19 +292,26 @@ public sealed class GiveawayAdminController(
         return NoContent();
     }
 
-    private static GiveawayWinnerAdminDto MapWinner(GiveawayWinner w) =>
+    private async Task<IReadOnlyList<GiveawayWinnerAdminDto>> MapWinnersAsync(List<GiveawayWinner> winners)
+    {
+        var names = await displayNames.ByUserIdsAsync(winners.Select(w => w.UserId));
+        return winners.Select(w => MapWinner(w, names)).ToList();
+    }
+
+    private static GiveawayWinnerAdminDto MapWinner(GiveawayWinner w, IReadOnlyDictionary<string, string> names) =>
         new(
             w.Id,
-            w.Username,
+            names.Get(w.UserId, w.Username),
             DateTime.SpecifyKind(w.WinningDate, DateTimeKind.Utc),
             w.Prize,
             w.PrizeTier,
             w.IsFollowing,
             w.Email,
-            w.ClaimedBy);
+            w.ClaimedBy,
+            w.UserId.Length > 0);
 
-    private async Task<IReadOnlyDictionary<string, string>> ResolveNamesAsync(IEnumerable<GiveawayFairnessUserResult> rows) =>
-        displayNameResolver == null ? new Dictionary<string, string>() : await displayNameResolver.ByUsernamesAsync(rows.Select(row => row.Username));
+    private Task<IReadOnlyDictionary<string, string>> ResolveNamesAsync(IEnumerable<GiveawayFairnessUserResult> rows) =>
+        displayNames.ByUsernamesAsync(rows.Select(row => row.Username));
 
     private static GiveawayFairnessReportDto MapReport(GiveawayFairnessReport r, IReadOnlyDictionary<string, string> names) =>
         new(
@@ -308,10 +327,11 @@ public sealed class GiveawayAdminController(
                 row.AbsoluteDeltaPercent,
                 names.Get(row.Username))).ToList());
 
-    private static GiveawayExclusionDto MapExclusion(GiveawayExclusion e) =>
+    private static GiveawayExclusionDto MapExclusion(GiveawayExclusion e, IReadOnlyDictionary<string, string> names) =>
         new(
             e.Id,
-            e.Username,
+            names.Get(e.UserId, e.Username),
             e.ExpireDateTime.HasValue ? DateTime.SpecifyKind(e.ExpireDateTime.Value, DateTimeKind.Utc) : null,
-            e.Reason);
+            e.Reason,
+            e.UserId.Length > 0);
 }

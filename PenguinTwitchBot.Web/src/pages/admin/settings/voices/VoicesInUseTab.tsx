@@ -21,6 +21,7 @@ import {
   type VoicesStateDto,
 } from '../../../../api/settingsAdminApi';
 import { StatTile } from '../../../../components/StatTile';
+import { UnmatchedBadge } from '../../../../components/UnmatchedBadge';
 import { TablePaginationFooter } from '../../../../components/TablePaginationFooter';
 import { formatBytes } from '../../../../utils/format';
 import { PIPER_KEY, GOOGLE_NOT_CONFIGURED, engineMeta, voiceKey, EngineBadge, PreviewButton, type VoiceActions, type RemoveTarget } from './voiceShared';
@@ -197,7 +198,12 @@ export function InUseTab({
                   <Table.Tbody>
                     {pageRows.map((v) => (
                       <Table.Tr key={v.id}>
-                        <Table.Td><Text size="sm" fw={600}>{v.username}</Text></Table.Td>
+                        <Table.Td>
+                          <Group gap={6} wrap="nowrap">
+                            <Text size="sm" fw={600}>{v.username}</Text>
+                            {!v.isMatched && <UnmatchedBadge label="Name only" tooltip="Not a Twitch account. Actions can still use this voice by its name." />}
+                          </Group>
+                        </Table.Td>
                         <Table.Td>
                           <Group gap={6} wrap="nowrap">
                             <Text size="sm">{v.name}</Text>

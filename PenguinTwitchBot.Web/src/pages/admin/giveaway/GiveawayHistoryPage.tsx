@@ -26,6 +26,7 @@ import {
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
+import { UnmatchedBadge } from '../../../components/UnmatchedBadge';
 
 export function GiveawayHistoryPage() {
   return (
@@ -190,7 +191,12 @@ function GiveawayHistoryContent() {
                 <Table.Tbody>
                   {filtered.map((w) => (
                     <Table.Tr key={w.id}>
-                      <Table.Td><Text size="xs" fw={600}>{w.username}</Text></Table.Td>
+                      <Table.Td>
+                        <Group gap={6} wrap="nowrap">
+                          <Text size="xs" fw={600}>{w.username}</Text>
+                          {!w.isMatched && <UnmatchedBadge tooltip="No known viewer has this name any more. This is the name they won under." />}
+                        </Group>
+                      </Table.Td>
                       <Table.Td><Text size="xs">{w.prize}</Text></Table.Td>
                       <Table.Td><Text size="xs">{new Date(w.winningDateUtc).toLocaleDateString()}</Text></Table.Td>
                       <Table.Td><Text size="xs">{w.prizeTier || '-'}</Text></Table.Td>

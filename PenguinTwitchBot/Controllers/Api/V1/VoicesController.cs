@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Bot.Commands.Features;
 using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +18,8 @@ public sealed class VoicesController(
     IGoogleVoiceCatalogService googleCatalog,
     IFeatureRuntimeCoordinator featureRuntimeCoordinator,
     ITTSSettingsService ttsSettingsService,
+    IViewerFeature viewerFeature,
+    IDisplayNameResolver displayNames,
     ILogger<VoicesController> logger) : ControllerBase
 {
     public const int MaxPreviewTextLength = 200;
@@ -32,6 +35,7 @@ public sealed class VoicesController(
     {
         var registered = await ttsService.GetRegisteredVoices();
         var userVoices = await ttsService.GetUserRegisteredVoices();
+        var names = await displayNames.LoginsByUserIdsAsync(userVoices.Select(v => v.UserId));
         var threads = await ttsService.GetKokoroThreads();
         var catalog = await googleCatalog.GetAsync();
         var pronunciations = await ttsSettingsService.GetPronunciationsAsync();
@@ -40,7 +44,7 @@ public sealed class VoicesController(
             threads,
             Environment.ProcessorCount,
             registered.Select(v => new RegisteredVoiceDto(v.Id, v.Type.ToString(), v.Name, v.LanguageCode, v.Sex.ToString())).ToList(),
-            userVoices.Select(v => new UserVoiceDto(v.Id, v.Username, v.Type.ToString(), v.Name, v.LanguageCode, v.Sex.ToString())).ToList(),
+            userVoices.Select(v => new UserVoiceDto(v.Id, names.Get(v.UserId, v.Username), v.UserId.Length > 0, v.Type.ToString(), v.Name, v.LanguageCode, v.Sex.ToString())).ToList(),
             new GoogleEngineStatusDto(googleCatalog.IsConfigured, catalog.Voices.Count, catalog.RefreshedUtc),
             piperService.GetCachedModels().Select(m => new PiperCachedModelDto(m.Key, m.SizeBytes)).ToList(),
             pronunciations.Select(p => new TtsPronunciationDto(p.Word, p.SpokenAs)).ToList()));
@@ -197,6 +201,7 @@ public sealed class VoicesController(
 
         await ttsService.RegisterUserVoice(new UserRegisteredVoice
         {
+            UserId = await viewerFeature.GetViewerId(username) ?? string.Empty,
             Username = username,
             Type = parsed.Type,
             Name = parsed.Name,

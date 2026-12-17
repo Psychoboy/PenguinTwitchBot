@@ -140,7 +140,7 @@ public partial class TwitchExtensionController
                 MaxAffordableEntries: 0));
         }
         var userTickets = (await _pointsSystem.GetUserPointsByUsernameAndGame(viewer.Username, "GiveawayFeature")).Points;
-        var userEntries = await _giveawayFeature.GetEntriesCount(viewer.Username);
+        var userEntries = await _giveawayFeature.GetEntriesCountByUserId(viewer.UserId);
         var maxAffordable = pointsPerEntry > 0 ? userTickets / pointsPerEntry : 0;
 
         return Ok(new ExtensionGiveawayViewerResponse(
@@ -183,7 +183,7 @@ public partial class TwitchExtensionController
             {
                 return BadRequest(new { success = false, message = result.Error!.Message });
             }
-            var newEntries = await _giveawayFeature.GetEntriesCount(viewer.Username);
+            var newEntries = await _giveawayFeature.GetEntriesCountByUserId(viewer.UserId);
             return Ok(new { success = true, message = result.Value, entries = newEntries });
         }
         catch (Exception ex)

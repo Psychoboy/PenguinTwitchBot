@@ -215,7 +215,7 @@ namespace PenguinTwitchBot.Tests.Bot.Commands
             };
 
             var viewerFeatureMock = new Mock<PenguinTwitchBot.Bot.Commands.Features.IViewerFeature>();
-            viewerFeatureMock.Setup(v => v.IsFollowerByUsername(It.IsAny<string>())).ReturnsAsync(false);
+            viewerFeatureMock.Setup(v => v.IsFollowerByUserId(It.IsAny<string>())).ReturnsAsync(false);
 
             var scopeMock = new Mock<IServiceScope>();
             scopeMock.Setup(s => s.ServiceProvider.GetService(typeof(PenguinTwitchBot.Bot.Commands.Features.IViewerFeature))).Returns(viewerFeatureMock.Object);

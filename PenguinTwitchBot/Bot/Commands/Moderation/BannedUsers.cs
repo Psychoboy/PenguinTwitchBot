@@ -47,133 +47,66 @@ namespace PenguinTwitchBot.Bot.Commands.Moderation
         {
             try
             {
+                var currentBans = (await _twitchService.GetAllBannedViewers())
+                    .Where(x => x.ExpiresAt == null)
+                    .DistinctBy(x => x.UserId)
+                    .ToDictionary(x => x.UserId, x => x.UserLogin);
+
                 await using var scope = _scopeFactory.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-                var bannedUsers = await db.BannedViewers.GetAllAsync();
-                var curBannedUsers = await _twitchService.GetAllBannedViewers();
-                foreach (var bannedUser in curBannedUsers)
+                var saved = (await db.BannedViewers.GetAllAsync()).ToList();
+                var outdated = saved.Where(x => !currentBans.ContainsKey(x.UserId)).ToList();
+                var kept = saved.Except(outdated).ToList();
+                foreach (var ban in kept) ban.Username = currentBans[ban.UserId];
+                db.BannedViewers.RemoveRange(outdated);
+
+                var missing = currentBans.Keys.Except(kept.Select(x => x.UserId)).ToList();
+                await db.BannedViewers.AddRangeAsync(missing.Select(x => new BannedViewer { UserId = x, Username = currentBans[x] }));
+                if (outdated.Count + missing.Count > 0)
                 {
-                    var exists = await BanExists(bannedUser.UserLogin);
-                    if (exists == false)
-                    {
-                        if (bannedUser.ExpiresAt.HasValue == false) continue;
-                        _logger.LogInformation("{user} didn't exist in banned user list adding...", bannedUser.UserLogin);
-                        await AddBannedUser(new Events.BanEventArgs
-                        {
-                            Name = bannedUser.UserLogin,
-                            BanEndsAt = bannedUser.ExpiresAt,
-                            UserId = bannedUser.UserId
-                        });
-                    }
+                    _logger.LogInformation("Banned user list updated: {Added} added, {Removed} removed.", missing.Count, outdated.Count);
                 }
 
-                foreach (var bannedUser in bannedUsers)
-                {
-                    if (curBannedUsers.Exists(x => x.UserLogin.Equals(bannedUser.Username, StringComparison.OrdinalIgnoreCase)) == false)
-                    {
-                        _logger.LogInformation("{user} shouldn't exist in banned user list removing...", bannedUser.Username);
-                        await RemoveBannedUser(bannedUser.Username);
-                    }
-                }
+                var flagged = (await db.ViewersTime.Find(x => x.banned).Select(x => x.UserId).ToListAsync())
+                    .Union(await db.ViewerMessageCounts.Find(x => x.banned).Select(x => x.UserId).ToListAsync())
+                    .Union(await db.UserPoints.Find(x => x.Banned).Select(x => x.UserId).ToListAsync());
+                await SetBannedFlags(db, flagged.Where(x => !currentBans.ContainsKey(x)), false);
+                await SetBannedFlags(db, missing, true);
+                await db.SaveChangesAsync();
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                _logger.LogCritical("Failed getting banned users.");
+                _logger.LogCritical(ex, "Failed getting banned users.");
             }
-        }
-
-        private async Task<bool> BanExists(string name)
-        {
-            await using var scope = _scopeFactory.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var bannedUser = await db.BannedViewers.Find(x => x.Username.Equals(name)).FirstOrDefaultAsync();
-            return bannedUser != null;
         }
 
         private async Task ServiceBackbone_BanEvent(object? sender, Events.BanEventArgs e)
         {
+            if (!e.IsUnBan && e.BanEndsAt != null) return;
 
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var saved = await db.BannedViewers.Find(x => x.UserId == e.UserId).ToListAsync();
             if (e.IsUnBan)
             {
-                await RemoveBannedUser(e.Name);
+                db.BannedViewers.RemoveRange(saved);
             }
-            else
+            else if (saved.Count == 0)
             {
-                await AddBannedUser(e);
+                await db.BannedViewers.AddAsync(new BannedViewer { UserId = e.UserId, Username = e.Name });
             }
-        }
-
-        private async Task RemoveBannedUser(string name)
-        {
-            await using var scope = _scopeFactory.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var bannedUser = await db.BannedViewers.Find(x => x.Username.Equals(name)).FirstOrDefaultAsync();
-            if (bannedUser != null)
-            {
-                db.BannedViewers.Remove(bannedUser);
-
-            }
-
-            var viewerTime = await db.ViewersTime.Find(x => x.Username == name).FirstOrDefaultAsync();
-            if (viewerTime != null)
-            {
-                viewerTime.banned = false;
-                db.ViewersTime.Update(viewerTime);
-            }
-
-            var viewerMessages = await db.ViewerMessageCounts.Find(x => x.Username == name).FirstOrDefaultAsync();
-            if (viewerMessages != null)
-            {
-                viewerMessages.banned = false;
-                db.ViewerMessageCounts.Update(viewerMessages);
-            }
-
-            var userPoints = await db.UserPoints.Find(x => x.Username.Equals(name)).ToListAsync();
-            foreach (var userPoint in userPoints)
-            {
-                userPoint.Banned = false;
-                db.UserPoints.Update(userPoint);
-            }
-
+            await SetBannedFlags(db, [e.UserId], !e.IsUnBan);
             await db.SaveChangesAsync();
         }
 
-        private async Task AddBannedUser(Events.BanEventArgs e)
+        private static async Task SetBannedFlags(IUnitOfWork db, IEnumerable<string> userIds, bool banned)
         {
-            var name = e.Name;
-            if (e.BanEndsAt != null) return;
-            await using var scope = _scopeFactory.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var bannedUser = await db.BannedViewers.Find(x => x.Username.Equals(name)).FirstOrDefaultAsync();
-            if (bannedUser == null)
+            foreach (var ids in userIds.Chunk(500))
             {
-                bannedUser = new BannedViewer { Username = name };
-                db.BannedViewers.Add(bannedUser);
-
+                foreach (var row in await db.ViewersTime.Find(x => ids.Contains(x.UserId)).ToListAsync()) row.banned = banned;
+                foreach (var row in await db.ViewerMessageCounts.Find(x => ids.Contains(x.UserId)).ToListAsync()) row.banned = banned;
+                foreach (var row in await db.UserPoints.Find(x => ids.Contains(x.UserId)).ToListAsync()) row.Banned = banned;
             }
-
-            var viewerTime = await db.ViewersTime.Find(x => x.Username == name).FirstOrDefaultAsync();
-            if (viewerTime != null)
-            {
-                viewerTime.banned = true;
-                db.ViewersTime.Update(viewerTime);
-            }
-
-            var viewerMessages = await db.ViewerMessageCounts.Find(x => x.Username == name).FirstOrDefaultAsync();
-            if (viewerMessages != null)
-            {
-                viewerMessages.banned = true;
-                db.ViewerMessageCounts.Update(viewerMessages);
-            }
-
-            var userPoints = await db.UserPoints.Find(x => x.Username.Equals(name)).ToListAsync();
-            foreach(var userPoint in userPoints)
-            {
-                userPoint.Banned = true;
-                db.UserPoints.Update(userPoint);
-            }
-
-            await db.SaveChangesAsync();
         }
 
         public override Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)

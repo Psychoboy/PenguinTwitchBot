@@ -15,7 +15,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213115217_UsageAnalyticsUserId";
+    public override string LastMigrationId => "20261217032529_ViewerUserIds";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -322,6 +322,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Username")
                     .IsRequired()
                     .IsUnicode(true)
@@ -329,7 +333,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("Username");
+                b.HasIndex("UserId");
 
                 b.ToTable("BannedViewers");
             });
@@ -2098,6 +2102,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Reason")
                     .HasColumnType("TEXT");
 
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Username")
                     .IsRequired()
                     .HasColumnType("TEXT");
@@ -2129,6 +2137,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<string>("PrizeTier")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("UserId")
                     .IsRequired()
                     .HasColumnType("TEXT");
 
@@ -3031,14 +3043,18 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Type")
                     .HasColumnType("INTEGER");
 
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Username")
                     .IsRequired()
                     .HasColumnType("TEXT");
 
                 b.HasKey("Id");
 
-                b.HasIndex("Username")
-                    .HasDatabaseName("IX_UserRegisteredVoices_Username");
+                b.HasIndex("UserId")
+                    .HasDatabaseName("IX_UserRegisteredVoices_UserId");
 
                 b.ToTable("UserRegisteredVoices");
             });

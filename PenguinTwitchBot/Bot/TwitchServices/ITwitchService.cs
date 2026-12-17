@@ -31,7 +31,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
         Task<string> GetStreamTitle();
         Task<User?> GetUserByName(string user);
         Task<User?> GetUserById(string userId);
-        Task<Follower?> GetUserFollow(string user);
+        Task<Follower?> GetUserFollow(string userId);
         Task<string?> GetUserId(string user);
         Task<int> GetViewerCount();
         Task<bool> IsStreamOnline();

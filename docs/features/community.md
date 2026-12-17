@@ -15,6 +15,8 @@ Open **Community → Viewers** and type at least 3 letters of a name. Click **Vi
 
 The bot has no ban button. Time out and ban people on Twitch, or use [banned words](#banned-words) to do it automatically.
 
+Someone you ban permanently on Twitch is left out of the leaderboards, and the quotes they added are hidden. This ends when you unban them, and changing their name doesn't get around it. Timeouts don't count.
+
 ### Second accounts
 
 **Shared IP Accounts**, at the bottom of the page, lists accounts that used your bot's website from the same address. Use it when someone might be entering a giveaway twice.

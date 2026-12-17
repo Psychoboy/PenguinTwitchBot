@@ -270,19 +270,18 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             return result;
         }
 
-        public async Task<Follower?> GetUserFollow(string user)
+        public async Task<Follower?> GetUserFollow(string userId)
         {
             var broadcasterId = await GetBroadcasterUserId();
-            var userId = await GetUserId(user);
-            if (userId == null) return null;
             if (broadcasterId == null) return null;
             if (broadcasterId == userId)
             {
+                var broadcaster = await GetUserById(userId);
                 return new()
                 {
                     UserId = userId,
-                    DisplayName = user,
-                    Username = user,
+                    DisplayName = broadcaster?.DisplayName ?? string.Empty,
+                    Username = broadcaster?.Login ?? string.Empty,
                     FollowDate = DateTime.UtcNow
                 };
 
@@ -313,12 +312,12 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             catch (Exception ex) when (ex.GetType().Name == "HttpResponseException")
             {
                 var error = ex.Message;
-                _logger.LogError("Error doing GetUserFollow():{user} {error}", user, error);
+                _logger.LogError("Error doing GetUserFollow():{user} {error}", userId, error);
             }
             catch (Exception ex)
             {
                 var error = ex.Message;
-                _logger.LogError("Error doing GetUserFollow():{user} {error}", user, error);
+                _logger.LogError("Error doing GetUserFollow():{user} {error}", userId, error);
             }
             return null;
         }

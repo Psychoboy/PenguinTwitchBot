@@ -199,7 +199,7 @@ namespace PenguinTwitchBot.Tests
 
             commandHandler.IsCoolDownExpiredWithMessage(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()).Returns(true);
 
-            viewerFeature.IsFollowerByUsername(Arg.Any<string>()).Returns(false);
+            viewerFeature.IsFollowerByUserId(Arg.Any<string>()).Returns(false);
 
             // Act
 

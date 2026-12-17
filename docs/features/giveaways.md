@@ -62,11 +62,13 @@ Entries stay until you reset, so a giveaway can run over several streams.
 
 In **Giveaways → Giveaway Exclusions**, add a username, an optional end date (in UTC) and a reason. Use it for someone who just won, or who entered with several accounts.
 
-Excluded people can still buy entries, but they're left out when you close or draw. Tell them, so they don't waste points. After the end date they're back in, without you doing anything.
+Excluded people can still buy entries, but they're never picked, and the bot doesn't tell them. After the end date they're back in, without you doing anything.
+
+An exclusion stays with the Twitch account, so changing their name doesn't get anyone back in. **Not matched** next to a name means the bot couldn't find an account for it, so nobody is excluded. If you know the new name, add it and delete the old one. **Draw Giveaway** also warns you while there are any.
 
 ## Past winners
 
-**Giveaways → Giveaway History** lists every winner with the date, prize and tier. Click the pencil to correct the prize or note an email address and who claimed it.
+**Giveaways → Giveaway History** lists every winner with the date, prize and tier. Click the pencil to correct the prize or note an email address and who claimed it. Winners appear under their current name, or the name they won under if it's marked **Not matched**.
 
 Emails and claim details are hidden behind dots so you can open the page on stream. Click the eye to show them.
 

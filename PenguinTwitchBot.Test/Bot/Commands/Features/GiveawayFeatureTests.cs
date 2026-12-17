@@ -68,8 +68,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             prizeQueryable = new List<Setting> { testPrize }.BuildMockDbSet().AsQueryable();
             emptyPrizeQueryable = new List<Setting> { }.BuildMockDbSet().AsQueryable();
 
-            testGiveawayEntriesA = new GiveawayEntry { Username = "UserA", Tickets = 10 };
-            testGiveawayEntriesB = new GiveawayEntry { Username = "UserB", Tickets = 100 };
+            testGiveawayEntriesA = new GiveawayEntry { UserId = "id-UserA", Username = "UserA", Tickets = 10 };
+            testGiveawayEntriesB = new GiveawayEntry { UserId = "id-UserB", Username = "UserB", Tickets = 100 };
             testGiveawayEntriesQueryable = new List<GiveawayEntry> { testGiveawayEntriesA, testGiveawayEntriesB }.BuildMockDbSet().AsQueryable();
             emptyTestGiveawayEntriesQueryable = new List<GiveawayEntry> { }.BuildMockDbSet().AsQueryable();
 
@@ -192,7 +192,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             dbContext.GiveawayEntries.GetAllAsync().Returns(testGiveawayEntriesQueryable);
             var excludedUsers = new List<GiveawayExclusion>
             {
-                new GiveawayExclusion { Username = "UserB" }
+                new GiveawayExclusion { UserId = "id-UserB", Username = "UserB" }
             }.BuildMockDbSet().AsQueryable();
             dbContext.GiveawayExclusions.Find(x => true).ReturnsForAnyArgs(excludedUsers);
 
@@ -204,6 +204,23 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             Assert.Equal("UserA", giveawayFeature.ClosedTickets[0]);
         }
 
+
+        [Fact]
+        public async Task Close_MatchesExclusionsByUserIdOnly()
+        {
+            dbContext.GiveawayEntries.GetAllAsync().Returns(testGiveawayEntriesQueryable);
+            var exclusions = new List<GiveawayExclusion>
+            {
+                new GiveawayExclusion { UserId = "id-UserB", Username = "name-before-rename" },
+                new GiveawayExclusion { UserId = "someone-else", Username = "UserA" },
+                new GiveawayExclusion { Username = "unmatched" }
+            }.BuildMockDbSet().AsQueryable();
+            dbContext.GiveawayExclusions.Find(x => true).ReturnsForAnyArgs(exclusions);
+
+            await giveawayFeature.Close();
+
+            Assert.Equal("UserA", Assert.Single(giveawayFeature.ClosedTickets));
+        }
 
         [Fact]
         public async Task Reset_ShouldReset()
@@ -248,9 +265,9 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             dbContext.GiveawayEntries.GetAllAsync().Returns(testGiveawayEntriesQueryable);
             dbContext.Settings.Find(x => true).ReturnsForAnyArgs(prizeQueryable);
             dbContext.GiveawayExclusions.Find(x => true).ReturnsForAnyArgs(testGiveawayExclusionQueryable);
-            viewerFeature.IsFollowerByUsername(Arg.Any<string>()).Returns(true);
+            viewerFeature.IsFollowerByUserId(Arg.Any<string>()).Returns(true);
             var viewer = new Viewer { DisplayName = "Displayed Name", Title = "" };
-            viewerFeature.GetViewerByUserName(Arg.Any<string>()).Returns(viewer);
+            viewerFeature.GetViewerByUserId(Arg.Any<string>()).Returns(viewer);
 
             // Act
             await giveawayFeature.Draw();
@@ -270,8 +287,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             dbContext.GiveawayEntries.GetAllAsync().Returns(testGiveawayEntriesQueryable);
             var excludedUsers = new List<GiveawayExclusion>
             {
-                new GiveawayExclusion { Username = "UserA" },
-                new GiveawayExclusion { Username = "UserB" }
+                new GiveawayExclusion { UserId = "id-UserA", Username = "UserA" },
+                new GiveawayExclusion { UserId = "id-UserB", Username = "UserB" }
             }.BuildMockDbSet().AsQueryable();
             dbContext.GiveawayExclusions.Find(x => true).ReturnsForAnyArgs(excludedUsers);
             gameSettingsService.GetStringSetting(Arg.Any<string>(), "draw.noentries", Arg.Any<string>()).Returns("No eligible entries for the giveaway draw.");
@@ -288,11 +305,11 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
         public void WeightedSelector_ShouldMapExactTicketRanges()
         {
             // Arrange
-            var weightedEntries = new List<(string Username, int Tickets)>
+            var weightedEntries = new List<GiveawayFeature.WeightedEntry>
             {
-                ("UserA", 2),
-                ("UserB", 3),
-                ("UserC", 5)
+                new("id-UserA", "UserA", 2),
+                new("id-UserB", "UserB", 3),
+                new("id-UserC", "UserC", 5)
             };
             var totalTickets = 10;
             var winCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -316,7 +333,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
         public void WeightedSelector_ShouldThrow_ForOutOfRangeIndex()
         {
             // Arrange
-            var weightedEntries = new List<(string Username, int Tickets)> { ("UserA", 1) };
+            var weightedEntries = new List<GiveawayFeature.WeightedEntry> { new("id-UserA", "UserA", 1) };
 
             // Act / Assert
             Assert.Throws<ArgumentOutOfRangeException>(() => GiveawayFeature.SelectWinnerFromWeightedEntries(weightedEntries, 1, -1));
@@ -327,11 +344,11 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
         public void FairnessReport_ShouldIncludeExpectedPercentages()
         {
             // Arrange
-            var weightedEntries = new List<(string Username, int Tickets)>
+            var weightedEntries = new List<GiveawayFeature.WeightedEntry>
             {
-                ("UserA", 2),
-                ("UserB", 3),
-                ("UserC", 5)
+                new("id-UserA", "UserA", 2),
+                new("id-UserB", "UserB", 3),
+                new("id-UserC", "UserC", 5)
             };
 
             // Act
@@ -347,10 +364,10 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
         public void WeightedPoolFingerprint_ShouldBeStable_ForSameInput()
         {
             // Arrange
-            var weightedEntries = new List<(string Username, int Tickets)>
+            var weightedEntries = new List<GiveawayFeature.WeightedEntry>
             {
-                ("UserB", 3),
-                ("UserA", 2)
+                new("id-UserB", "UserB", 3),
+                new("id-UserA", "UserA", 2)
             };
 
             // Act
@@ -365,11 +382,11 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
         public void MonteCarloReport_ShouldReturnConsistentShape_WithSeed()
         {
             // Arrange
-            var weightedEntries = new List<(string Username, int Tickets)>
+            var weightedEntries = new List<GiveawayFeature.WeightedEntry>
             {
-                ("UserA", 2),
-                ("UserB", 3),
-                ("UserC", 5)
+                new("id-UserA", "UserA", 2),
+                new("id-UserB", "UserB", 3),
+                new("id-UserC", "UserC", 5)
             };
 
             // Act
@@ -634,7 +651,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             // Arrange
             dbContext.GiveawayEntries.Find(x => true).ReturnsForAnyArgs(testGiveawayEntriesQueryable);
             var viewer = new Viewer { DisplayName = "Displayed Name", Title = "" };
-            viewerFeature.GetViewerByUserName(Arg.Any<string>()).Returns(viewer);
+            viewerFeature.GetViewerByUserId(Arg.Any<string>()).Returns(viewer);
 
             pointsSystem.GetUserPointsByUsernameAndGame(Arg.Any<string>(), "GiveawayFeature").Returns(new UserPoints
             {
@@ -713,9 +730,9 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             dbContext.GiveawayEntries.GetAllAsync().Returns(testGiveawayEntriesQueryable);
             dbContext.Settings.Find(x => true).ReturnsForAnyArgs(prizeQueryable);
             dbContext.GiveawayExclusions.Find(x => true).ReturnsForAnyArgs(testGiveawayExclusionQueryable);
-            viewerFeature.IsFollowerByUsername(Arg.Any<string>()).Returns(true);
+            viewerFeature.IsFollowerByUserId(Arg.Any<string>()).Returns(true);
             var viewer = new Viewer { DisplayName = "Displayed Name", Title = "" };
-            viewerFeature.GetViewerByUserName(Arg.Any<string>()).Returns(viewer);
+            viewerFeature.GetViewerByUserId(Arg.Any<string>()).Returns(viewer);
 
 
 
@@ -739,9 +756,9 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             dbContext.GiveawayEntries.GetAllAsync().Returns(testGiveawayEntriesQueryable);
             dbContext.Settings.Find(x => true).ReturnsForAnyArgs(prizeQueryable);
             dbContext.GiveawayExclusions.Find(x => true).ReturnsForAnyArgs(testGiveawayExclusionQueryable);
-            viewerFeature.IsFollowerByUsername(Arg.Any<string>()).Returns(true);
+            viewerFeature.IsFollowerByUserId(Arg.Any<string>()).Returns(true);
             var viewer = new Viewer { DisplayName = "Displayed Name", Title = "" };
-            viewerFeature.GetViewerByUserName(Arg.Any<string>()).Returns(viewer);
+            viewerFeature.GetViewerByUserId(Arg.Any<string>()).Returns(viewer);
 
 
 

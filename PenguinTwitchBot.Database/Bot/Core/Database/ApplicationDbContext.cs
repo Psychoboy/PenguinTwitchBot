@@ -539,8 +539,8 @@ namespace PenguinTwitchBot.Database.Bot.Core.Database
                 .HasDatabaseName("IX_Aliases_AliasName");
 
             modelBuilder.Entity<UserRegisteredVoice>()
-                .HasIndex(u => u.Username)
-                .HasDatabaseName("IX_UserRegisteredVoices_Username");
+                .HasIndex(u => u.UserId)
+                .HasDatabaseName("IX_UserRegisteredVoices_UserId");
 
             modelBuilder.Entity<Song>()
                 .HasIndex(s => s.SongId)

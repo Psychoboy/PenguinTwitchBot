@@ -30014,7 +30014,8 @@
           "prize",
           "imageUrl",
           "pointTypeName",
-          "pastWinners"
+          "pastWinners",
+          "unmatchedExclusions"
         ],
         "type": "object",
         "properties": {
@@ -30038,6 +30039,10 @@
             "items": {
               "$ref": "#/components/schemas/GiveawayWinnerAdminDto"
             }
+          },
+          "unmatchedExclusions": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -30046,7 +30051,8 @@
           "id",
           "username",
           "expireDateTimeUtc",
-          "reason"
+          "reason",
+          "isMatched"
         ],
         "type": "object",
         "properties": {
@@ -30069,6 +30075,9 @@
               "null",
               "string"
             ]
+          },
+          "isMatched": {
+            "type": "boolean"
           }
         }
       },
@@ -30371,7 +30380,8 @@
           "prizeTier",
           "isFollowing",
           "email",
-          "claimedBy"
+          "claimedBy",
+          "isMatched"
         ],
         "type": "object",
         "properties": {
@@ -30400,6 +30410,9 @@
           },
           "claimedBy": {
             "type": "string"
+          },
+          "isMatched": {
+            "type": "boolean"
           }
         }
       },
@@ -44472,6 +44485,7 @@
         "required": [
           "id",
           "username",
+          "isMatched",
           "type",
           "name",
           "languageCode",
@@ -44485,6 +44499,9 @@
           },
           "username": {
             "type": "string"
+          },
+          "isMatched": {
+            "type": "boolean"
           },
           "type": {
             "type": "string"
