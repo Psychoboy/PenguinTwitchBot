@@ -543,7 +543,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Curling
             var activeGames = DropGameBroadcastCoordinator.GetActiveGameNames(dropRegistry);
             var isOtherGameActive = activeGames.Any(g => !string.Equals(g, "curling", StringComparison.OrdinalIgnoreCase));
 
-            var isHorizontal = cSettings.StripPosition is CurlingStripPosition.Bottom or CurlingStripPosition.Top;
+            var isHorizontal = cSettings.StripPosition is OverlayStripPosition.Bottom or OverlayStripPosition.Top;
 
             var wsPayload = JsonSerializer.Serialize(new
             {

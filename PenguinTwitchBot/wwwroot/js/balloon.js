@@ -293,7 +293,7 @@
             if (msg.target) {
                 const cx = typeof msg.target.centerX === 'number' ? msg.target.centerX : 0.50;
                 targetCloud.baseCenterX = cx;
-                if (targetCloud.centerX === undefined || targetCloud.visibleUntil <= performance.now()) {
+                if (targetCloud.centerX === undefined || !isTargetCloudShown(performance.now())) {
                     targetCloud.centerX = cx;
                     targetCloud.phase = 0;
                 }
@@ -314,7 +314,7 @@
             sessionState.isActive = false;
             DropGamesCommon.broadcastGameStatus('balloon', false);
             sessionState.endedAtMs = performance.now();
-            targetCloud.visibleUntil = performance.now() + 6000;
+            targetCloud.visibleUntil = 0;
             if (msg.headerConfig) Object.assign(headerConfig, msg.headerConfig);
             else if (msg.session && msg.session.headerConfig) Object.assign(headerConfig, msg.session.headerConfig);
             if (msg.sounds && soundManager) soundManager.updateBundle(msg.sounds);
@@ -403,7 +403,7 @@
                 if (msg.target) {
                     const cx = typeof msg.target.centerX === 'number' ? msg.target.centerX : 0.50;
                     targetCloud.baseCenterX = cx;
-                    if (targetCloud.centerX === undefined || targetCloud.visibleUntil <= performance.now()) {
+                    if (targetCloud.centerX === undefined || !isTargetCloudShown(performance.now())) {
                         targetCloud.centerX = cx;
                         targetCloud.phase = 0;
                     }
@@ -430,6 +430,7 @@
                 playSound(b.sounds?.balloonLaunch || { enabled: true }, 'launch', 480);
                 cannon.recoil = 1;
 
+                b.inRound = sessionState.isActive;
                 activeBalloons.push(b);
             } catch (err) {
                 console.error('Error handling balloon_drop:', err);
@@ -531,6 +532,8 @@
 
         ctx.clearRect(0, 0, width, height);
 
+        DropGamesCommon.holdRoundEndWhileMoving(sessionState, now, activeBalloons.some(b => b.inRound && !b.completed));
+
         const isVisible = activeBalloons.length > 0 ||
                           activeHazards.length > 0 ||
                           particles.length > 0 ||
@@ -540,13 +543,15 @@
                           now < targetCloud.visibleUntil;
 
         if (isVisible) {
-            if (typeof DropGamesCommon !== 'undefined' && DropGamesCommon.syncAmbientParticles && DropGamesCommon.updateAndDrawAmbientParticles) {
-                DropGamesCommon.syncAmbientParticles(ambientParticles, { width, height, currentTheme, isVisible: true });
-                DropGamesCommon.updateAndDrawAmbientParticles(ctx, ambientParticles, { dtSec: dt, width, height, currentTheme, isVisible: true });
-            }
+            const fadeAlpha = DropGamesCommon.boardAlpha(sessionState, now, activeBalloons.length > 0, targetCloud.visibleUntil);
+            DropGamesCommon.syncAmbientParticles(ambientParticles, { width, height, currentTheme, isVisible: true });
+            DropGamesCommon.updateAndDrawAmbientParticles(ctx, ambientParticles, { dtSec: dt, width, height, currentTheme, isVisible: true, alpha: fadeAlpha });
             updateTargetCloud(dt);
-            drawTargetCloud();
+            drawTargetCloud(fadeAlpha);
+            ctx.save();
+            ctx.globalAlpha = fadeAlpha;
             drawCannon(dt);
+            ctx.restore();
             updateAndDrawHazards(dt, now);
             updateAndDrawBalloons(dt, now);
             updateAndDrawParticles(dt);
@@ -575,15 +580,19 @@
         targetCloud.centerX = baseCx + Math.sin(targetCloud.phase) * span;
     }
 
-    function drawTargetCloud() {
+    function isTargetCloudShown(now) {
+        return sessionState.isActive || DropGamesCommon.isRoundEnding(sessionState, now) || now < targetCloud.visibleUntil;
+    }
+
+    function drawTargetCloud(fadeAlpha) {
         const cx = targetCloud.centerX * width;
         const cy = targetCloud.y * height;
         const hw = targetCloud.halfWidth * width;
         const bHw = targetCloud.bullseyeHalfWidth * width;
-        const cloudAlpha = typeof targetCloud.alpha === 'number' ? targetCloud.alpha : 1.0;
+        const cloudAlpha = (typeof targetCloud.alpha === 'number' ? targetCloud.alpha : 1.0) * fadeAlpha;
 
         ctx.save();
-        ctx.globalAlpha = Math.max(0.05, Math.min(1.0, cloudAlpha));
+        ctx.globalAlpha = Math.min(1.0, cloudAlpha);
 
         // Custom cloud platform image if provided
         if (currentTheme && currentTheme.balloonCloudPlatformImageUrl) {
@@ -755,7 +764,7 @@
 
     function drawBullseyeRing(cx, cy, bHw, cloudAlpha = 1.0) {
         ctx.save();
-        ctx.globalAlpha = Math.max(0.05, Math.min(1.0, cloudAlpha));
+        ctx.globalAlpha = Math.min(1.0, cloudAlpha);
         const primaryCol = currentTheme?.targetColor || '#38EF7D';
         const accentCol = currentTheme?.accentColor || '#FFD166';
         const centerCol = currentTheme?.primaryColor || '#E76F51';
@@ -1162,42 +1171,9 @@
                     }
                 } else {
                     // Winners who successfully landed on the cloud platform:
-                    if (typeof DropGamesCommon !== 'undefined' && DropGamesCommon.calculateDropAlpha) {
-                        const alphaRes = DropGamesCommon.calculateDropAlpha(b.landedAtMs || now, now, sessionState, isLeader);
-                        dropAlpha = alphaRes.alpha;
-                        shouldRemove = alphaRes.shouldRemove;
-                    } else if (sessionState.isActive) {
-                        if (isLeader) {
-                            dropAlpha = 1.0;
-                            shouldRemove = false;
-                        } else {
-                            const dimDelay = 3500;
-                            const dimDuration = 2000;
-                            if (elapsed > dimDelay) {
-                                const t = Math.min(1.0, (elapsed - dimDelay) / dimDuration);
-                                dropAlpha = 1.0 - (0.60 * t);
-                            } else {
-                                dropAlpha = 1.0;
-                            }
-                            shouldRemove = false;
-                        }
-                    } else if (sessionState.endedAtMs) {
-                        const postRoundAge = (now - sessionState.endedAtMs) / 1000;
-                        if (postRoundAge > 6.0) {
-                            shouldRemove = true;
-                        } else if (postRoundAge > 3.5) {
-                            dropAlpha = Math.max(0.0, 1.0 - ((postRoundAge - 3.5) / 2.5));
-                        }
-                    } else {
-                        const lingerTime = 8000;
-                        const fadeTime = 2500;
-                        if (elapsed > lingerTime) {
-                            dropAlpha = Math.max(0.0, 1.0 - ((elapsed - lingerTime) / fadeTime));
-                            if (dropAlpha <= 0.0) {
-                                shouldRemove = true;
-                            }
-                        }
-                    }
+                    const alphaRes = DropGamesCommon.calculateDropAlpha(b.landedAtMs || now, now, sessionState, isLeader);
+                    dropAlpha = alphaRes.alpha;
+                    shouldRemove = alphaRes.shouldRemove;
                 }
             }
 
@@ -1703,186 +1679,25 @@
 
     function drawSessionBanner(now) {
         const hasActiveBalloon = activeBalloons.some(b => !b.completed || (now - (b.landedAtMs || now)) < 6000);
-        if (typeof DropGamesCommon !== 'undefined' && DropGamesCommon.drawSessionBanner) {
-            const res = DropGamesCommon.drawSessionBanner(ctx, {
-                now,
-                width,
-                headerConfig,
-                sessionState,
-                currentBannerY,
-                currentGame: 'balloon',
-                activeOtherGames,
-                isOtherGameActive,
-                otherDropsActiveUntilMs,
-                hasActiveDrops: hasActiveBalloon,
-                itemPluralName: 'Balloons',
-                primaryColor: currentTheme?.primaryColor || '#38BDF8',
-                accentColor: currentTheme?.accentColor || '#FFE066'
-            });
-            currentBannerY = res.currentBannerY;
-            if (!sessionState.isActive && !hasActiveBalloon && activeBalloons.length === 0) {
-                sessionState.totalDrops = 0;
-            }
-            return;
+        const res = DropGamesCommon.drawSessionBanner(ctx, {
+            now,
+            width,
+            headerConfig,
+            sessionState,
+            currentBannerY,
+            currentGame: 'balloon',
+            activeOtherGames,
+            isOtherGameActive,
+            otherDropsActiveUntilMs,
+            hasActiveDrops: hasActiveBalloon,
+            itemPluralName: 'Balloons',
+            primaryColor: currentTheme?.primaryColor || '#38BDF8',
+            accentColor: currentTheme?.accentColor || '#FFE066'
+        });
+        currentBannerY = res.currentBannerY;
+        if (!sessionState.isActive && !hasActiveBalloon && activeBalloons.length === 0) {
+            sessionState.totalDrops = 0;
         }
-
-        // Fallback banner drawing
-        let targetY = typeof headerConfig.yOffset === 'number' ? headerConfig.yOffset : 18;
-        if (headerConfig.autoAvoidOverlap !== false) {
-            let slot = (typeof DropGamesCommon !== 'undefined' && DropGamesCommon.calculateBannerStackSlot)
-                ? DropGamesCommon.calculateBannerStackSlot('balloon', activeOtherGames)
-                : (isOtherGameActive ? 1 : 0);
-            if (activeOtherGames.size === 0 && !isOtherGameActive && now < otherDropsActiveUntilMs && slot === 0) slot = 1;
-            targetY += slot * 54;
-        }
-        currentBannerY += (targetY - currentBannerY) * 0.15;
-        const bannerY = Math.round(currentBannerY);
-
-        if (!sessionState.isActive) {
-            if (sessionState.endedAtMs) {
-                const ageSec = (now - sessionState.endedAtMs) / 1000;
-                if (ageSec <= 6.0) {
-                    if (headerConfig.showBanner === false) return;
-
-                    const bannerW = Math.min(width * 0.72, 480);
-                    const bannerH = 46;
-                    const bannerX = getBannerX(bannerW);
-                    const bannerCenterX = bannerX + bannerW / 2;
-
-                    ctx.save();
-                    const alpha = Math.max(0, 1.0 - (ageSec / 6.0));
-                    ctx.globalAlpha = alpha;
-
-                    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-                    ctx.strokeStyle = '#10B981';
-                    ctx.lineWidth = 2;
-                    ctx.beginPath();
-                    if (typeof ctx.roundRect === 'function') {
-                        ctx.roundRect(bannerX, bannerY, bannerW, bannerH, 23);
-                    } else {
-                        ctx.rect(bannerX, bannerY, bannerW, bannerH);
-                    }
-                    ctx.fill();
-                    ctx.stroke();
-
-                    ctx.font = '700 17px Fredoka, Rubik, sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillStyle = '#34D399';
-                    ctx.shadowColor = 'rgba(0,0,0,0.85)';
-                    ctx.shadowBlur = 6;
-                    ctx.fillText(`Round Closed! Total Balloons: ${sessionState.totalDrops}`, bannerCenterX, bannerY + bannerH / 2);
-                    ctx.restore();
-                    return;
-                } else {
-                    sessionState.endedAtMs = 0;
-                    sessionState.totalDrops = 0;
-                    return;
-                }
-            }
-
-            if (hasActiveBalloon && sessionState.totalDrops > 0 && headerConfig.showFreePlayCounter !== false) {
-                ctx.save();
-                const pillW = 210;
-                const pillH = 38;
-                const pillX = getBannerX(pillW);
-
-                ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-                ctx.strokeStyle = currentTheme?.primaryColor || '#38BDF8';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                if (typeof ctx.roundRect === 'function') {
-                    ctx.roundRect(pillX, bannerY, pillW, pillH, 19);
-                } else {
-                    ctx.rect(pillX, bannerY, pillW, pillH);
-                }
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.font = '700 16px Fredoka, Rubik, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillStyle = '#FFFFFF';
-                ctx.shadowColor = 'rgba(0,0,0,0.85)';
-                ctx.shadowBlur = 6;
-                ctx.fillText(`Balloons: ${sessionState.totalDrops}`, pillX + pillW / 2, bannerY + pillH / 2);
-                ctx.restore();
-            } else if (!hasActiveBalloon && activeBalloons.length === 0) {
-                sessionState.totalDrops = 0;
-            }
-            return;
-        }
-
-        if (headerConfig.showBanner === false) return;
-
-        const showTimer = headerConfig.showTimer !== false;
-        const showCount = headerConfig.showCount !== false;
-
-        let bannerW;
-        if (showTimer && showCount) {
-            bannerW = Math.min(width * 0.72, 480);
-        } else if (showTimer) {
-            bannerW = Math.min(width * 0.45, 270);
-        } else if (showCount) {
-            bannerW = Math.min(width * 0.40, 230);
-        } else {
-            bannerW = Math.min(width * 0.35, 180);
-        }
-
-        const bannerH = 46;
-        const bannerX = getBannerX(bannerW);
-        const bannerCenterX = bannerX + bannerW / 2;
-
-        ctx.save();
-        const remainingSec = Math.max(0, Math.ceil((sessionState.endsAtMs - now) / 1000));
-        const totalSec = Math.max(1, sessionState.totalDurationSeconds || 60);
-        const progress = Math.max(0, Math.min(1, remainingSec / totalSec));
-
-        const mins = Math.floor(remainingSec / 60);
-        const secs = remainingSec % 60;
-        const timeStr = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
-
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-        ctx.strokeStyle = currentTheme?.primaryColor || '#38BDF8';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') {
-            ctx.roundRect(bannerX, bannerY, bannerW, bannerH, 23);
-        } else {
-            ctx.rect(bannerX, bannerY, bannerW, bannerH);
-        }
-        ctx.fill();
-        ctx.stroke();
-
-        const barW = (bannerW - 32) * progress;
-        ctx.fillStyle = currentTheme?.accentColor || '#FFE066';
-        ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') {
-            ctx.roundRect(bannerX + 16, bannerY + bannerH - 8, barW, 4, 2);
-        } else {
-            ctx.rect(bannerX + 16, bannerY + bannerH - 8, barW, 4);
-        }
-        ctx.fill();
-
-        let bannerText = '';
-        if (showTimer && showCount) {
-            bannerText = `Round Ends: ${timeStr}  |  Balloons: ${sessionState.totalDrops}`;
-        } else if (showTimer) {
-            bannerText = `Round Ends: ${timeStr}`;
-        } else if (showCount) {
-            bannerText = `Balloons: ${sessionState.totalDrops}`;
-        }
-
-        if (bannerText) {
-            ctx.font = '700 17px Fredoka, Rubik, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillStyle = '#FFFFFF';
-            ctx.shadowColor = 'rgba(0,0,0,0.85)';
-            ctx.shadowBlur = 6;
-            ctx.fillText(bannerText, bannerCenterX, bannerY + bannerH / 2 - 2);
-        }
-        ctx.restore();
     }
 
     renderLoop = DropGamesCommon.createRenderLoop(render, function () {

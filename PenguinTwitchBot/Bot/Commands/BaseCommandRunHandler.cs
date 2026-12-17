@@ -30,6 +30,7 @@ namespace PenguinTwitchBot.Bot.Commands
         IStarshipExpeditionSettingsStore starshipSettingsStore,
         ILogger<BaseCommandRunHandler> logger,
         IRacingGameService? racingGameService = null,
+        Games.Platform.IPlatformRouletteService? platformRouletteService = null,
         Analytics.IUsageTracker? usageTracker = null) : Application.Notifications.INotificationHandler<RunCommandNotification>
     {
         public async Task Handle(RunCommandNotification notification, CancellationToken cancellationToken)
@@ -52,7 +53,7 @@ namespace PenguinTwitchBot.Bot.Commands
             if (commandService != null && commandService.CommandProperties.Disabled == false && CommandHandler.CheckIfAllowedInSharedChat(eventArgs, commandService.CommandProperties))
             {
                 if (commandService.CommandProperties is DefaultCommand dc &&
-                    dc.ModuleName is "ParachuteDrop" or "PlinkoDrop" or "BalloonAscent" or "Curling" or "Golf" or "Racing" or "Fishing")
+                    dc.ModuleName is "ParachuteDrop" or "PlinkoDrop" or "BalloonAscent" or "Curling" or "Golf" or "Racing" or Games.Platform.PlatformRouletteService.ModuleNameValue or "Fishing")
                 {
                     eventArgs.SkipLock = true;
                 }
@@ -97,6 +98,7 @@ namespace PenguinTwitchBot.Bot.Commands
                 "Curling" => IsDropGameAvailable(dropSettings.Curling.GameEnabled, curlingGameService.GetCurrentSession()?.IsActive, IsStopCommand(dropSettings.Curling.ControlCommandMinimumRank, commandArgument, eventArgs), isStartCommand),
                 "Golf" => IsDropGameAvailable(dropSettings.Golf.GameEnabled, golfGameService.GetCurrentSession()?.IsActive, IsStopCommand(dropSettings.Golf.ControlCommandMinimumRank, commandArgument, eventArgs), isStartCommand),
                 "Racing" => IsDropGameAvailable(dropSettings.Racing.GameEnabled, racingGameService?.GetCurrentSession()?.IsActive, IsRacingStopCommand(dropSettings.Racing.ControlCommandMinimumRank, commandArgument, eventArgs), isStartCommand),
+                Games.Platform.PlatformRouletteService.ModuleNameValue => IsDropGameAvailable(dropSettings.Platform.GameEnabled, platformRouletteService?.GetCurrentSession()?.IsActive, IsStopCommand(dropSettings.Platform.ControlCommandMinimumRank, commandArgument, eventArgs), isStartCommand),
                 "StarshipExpedition" => await IsStarshipAvailableForCommandAsync(commandArgument, isStartCommand, eventArgs),
                 _ => true
             };

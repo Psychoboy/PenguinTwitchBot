@@ -590,6 +590,12 @@ PenguinTwitchBot/wwwroot/media/*
 !PenguinTwitchBot/wwwroot/media/racing_crash.wav
 !PenguinTwitchBot/wwwroot/media/racing_boost.wav
 !PenguinTwitchBot/wwwroot/media/racing_win.wav
+!PenguinTwitchBot/wwwroot/media/platform_land.wav
+!PenguinTwitchBot/wwwroot/media/platform_wobble.wav
+!PenguinTwitchBot/wwwroot/media/platform_fakeout.wav
+!PenguinTwitchBot/wwwroot/media/platform_drumroll.wav
+!PenguinTwitchBot/wwwroot/media/platform_fall.wav
+!PenguinTwitchBot/wwwroot/media/platform_win.wav
 !PenguinTwitchBot/wwwroot/media/fishing_cast.mp3
 !PenguinTwitchBot/wwwroot/media/fishing_bite.mp3
 !PenguinTwitchBot/wwwroot/media/fishing_catch_common.mp3

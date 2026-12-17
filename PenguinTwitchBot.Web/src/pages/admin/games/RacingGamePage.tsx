@@ -304,7 +304,7 @@ export function RacingGamePage() {
               Physics & Hazards
             </Tabs.Tab>
             <Tabs.Tab value="points-audio" leftSection={<Volume2 size={14} />}>
-              Points & Audio
+              Score & Audio
             </Tabs.Tab>
             <Tabs.Tab value="messages" leftSection={<MessageSquare size={14} />}>
               Messages & Chat
@@ -658,8 +658,8 @@ export function RacingGamePage() {
                       </div>
 
                       <NumberInput
-                        label="Derby Knockout Bonus Points"
-                        description="Bonus points awarded to a driver whenever they total an opponent kart."
+                        label="Derby Knockout Bonus Score"
+                        description="Score added to a driver whenever they total an opponent kart."
                         min={0}
                         max={500}
                         allowDecimal={false}
@@ -677,7 +677,7 @@ export function RacingGamePage() {
             </Grid>
           </Tabs.Panel>
 
-          {/* TAB 4: POINTS & AUDIO */}
+          {/* TAB 4: SCORE & AUDIO */}
           <Tabs.Panel value="points-audio">
             <Grid gap="md" align="flex-start">
               <Grid.Col span={{ base: 12, md: 7 }}>
@@ -687,13 +687,17 @@ export function RacingGamePage() {
                       <Group gap="xs">
                         <Trophy size={16} />
                         <Text fw={700} size="sm">
-                          Championship Points Payout
+                          Placement Score
                         </Text>
                       </Group>
+                      <Text size="xs" c="dimmed">
+                        Each racer's score is sent to the Race End trigger as %Score%. Racing does not pay points
+                        itself: use an Outcome Automation on Race End to turn the score into points.
+                      </Text>
                       <Grid gap="md">
                         <Grid.Col span={{ base: 12, sm: 6, lg: 3 }}>
                           <NumberInput
-                            label="1st Place Points"
+                            label="1st Place Score"
                             min={0}
                             max={1000}
                             allowDecimal={false}
@@ -705,7 +709,7 @@ export function RacingGamePage() {
                         </Grid.Col>
                         <Grid.Col span={{ base: 12, sm: 6, lg: 3 }}>
                           <NumberInput
-                            label="2nd Place Points"
+                            label="2nd Place Score"
                             min={0}
                             max={1000}
                             allowDecimal={false}
@@ -717,7 +721,7 @@ export function RacingGamePage() {
                         </Grid.Col>
                         <Grid.Col span={{ base: 12, sm: 6, lg: 3 }}>
                           <NumberInput
-                            label="3rd Place Points"
+                            label="3rd Place Score"
                             min={0}
                             max={1000}
                             allowDecimal={false}
@@ -729,7 +733,7 @@ export function RacingGamePage() {
                         </Grid.Col>
                         <Grid.Col span={{ base: 12, sm: 6, lg: 3 }}>
                           <NumberInput
-                            label="Participation Points"
+                            label="Participation Score"
                             min={0}
                             max={1000}
                             allowDecimal={false}

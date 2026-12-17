@@ -821,8 +821,8 @@
         curling: 3,
         golf: 4,
         ufo: 5,
-        raceway: 6,
-        submarine: 7
+        racing: 6,
+        platform: 7
     };
 
     function calculateBannerStackSlot(currentGame, activeOtherGames) {
@@ -893,7 +893,7 @@
                         const bannerCenterX = bannerX + bannerW / 2;
 
                         ctx.save();
-                        const alpha = Math.max(0, 1.0 - (ageSec / 6.0));
+                        const alpha = roundEndAlpha(sessionState.endedAtMs, now);
                         ctx.globalAlpha = alpha;
 
                         ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
@@ -1078,34 +1078,57 @@
         }
     }
 
+    const ROUND_END_HOLD_MS = 3500;
+    const ROUND_END_MS = 6000;
+
+    /** Shared post-round fade for every part of an overlay: holds, then fades out together. 1 while no round has ended. */
+    function roundEndAlpha(endedAtMs, now) {
+        if (!endedAtMs) return 1.0;
+        const age = now - endedAtMs;
+        if (age <= ROUND_END_HOLD_MS) return 1.0;
+        return Math.max(0.0, 1.0 - ((age - ROUND_END_HOLD_MS) / (ROUND_END_MS - ROUND_END_HOLD_MS)));
+    }
+
+    /** True while a finished round is still holding or fading. Once it has faded out, free play takes over again. */
+    function isRoundEnding(sessionState, now) {
+        return !!(sessionState && !sessionState.isActive && sessionState.endedAtMs && now - sessionState.endedAtMs < ROUND_END_MS);
+    }
+
+    /** Keeps the post-round fade from starting while a piece is still in play, so it can land and report its result. */
+    function holdRoundEndWhileMoving(sessionState, now, isMoving) {
+        if (sessionState && !sessionState.isActive && sessionState.endedAtMs && isMoving) {
+            sessionState.endedAtMs = now;
+        }
+    }
+
+    /** Opacity for an overlay's board or target: solid in a round, the shared fade after one, a short fade after free play. */
+    function boardAlpha(sessionState, now, hasPieces, visibleUntil) {
+        const s = sessionState || {};
+        if (s.isActive) return 1.0;
+        if (isRoundEnding(s, now)) return roundEndAlpha(s.endedAtMs, now);
+        if (hasPieces) return 1.0;
+        return Math.min(1.0, Math.max(0.0, ((visibleUntil || 0) - now) / 800));
+    }
+
     function calculateDropAlpha(landedAtMs, now, sessionState, isLeader, options) {
         const elapsed = now - (landedAtMs || now);
         const sState = sessionState || {};
 
-        if (sState.isActive) {
-            if (isLeader) {
-                return { alpha: 1.0, shouldRemove: false };
+        const roundOver = !!sState.endedAtMs && !sState.isActive && now - sState.endedAtMs >= ROUND_END_MS;
+        const freePlayAfterRound = roundOver && (!landedAtMs || landedAtMs > sState.endedAtMs + ROUND_END_MS);
+        if (sState.isActive || (sState.endedAtMs && !freePlayAfterRound)) {
+            let alpha = 1.0;
+            if (!isLeader) {
+                const dimDelay = (options && options.dimDelay) || 3500;
+                const dimDuration = (options && options.dimDuration) || 2000;
+                const minAlpha = (options && typeof options.minAlpha === 'number') ? options.minAlpha : 0.40;
+                if (elapsed > dimDelay) {
+                    alpha = 1.0 - ((1.0 - minAlpha) * Math.min(1.0, (elapsed - dimDelay) / dimDuration));
+                }
             }
-            const dimDelay = (options && options.dimDelay) || 3500;
-            const dimDuration = (options && options.dimDuration) || 2000;
-            const minAlpha = (options && typeof options.minAlpha === 'number') ? options.minAlpha : 0.40;
-
-            if (elapsed > dimDelay) {
-                const t = Math.min(1.0, (elapsed - dimDelay) / dimDuration);
-                return { alpha: 1.0 - ((1.0 - minAlpha) * t), shouldRemove: false };
-            }
-            return { alpha: 1.0, shouldRemove: false };
-        }
-
-        if (sState.endedAtMs) {
-            const postRoundAge = (now - sState.endedAtMs) / 1000;
-            if (postRoundAge > 6.0) {
-                return { alpha: 0.0, shouldRemove: true };
-            }
-            if (postRoundAge > 3.5) {
-                return { alpha: Math.max(0.0, 1.0 - ((postRoundAge - 3.5) / 2.5)), shouldRemove: false };
-            }
-            return { alpha: 1.0, shouldRemove: false };
+            if (sState.isActive) return { alpha: alpha, shouldRemove: false };
+            const fade = roundEndAlpha(sState.endedAtMs, now);
+            return { alpha: alpha * fade, shouldRemove: fade <= 0.0 };
         }
 
         // Single drop / free play mode
@@ -1374,6 +1397,7 @@
         const height = typeof opts.height === 'number' ? opts.height : 1080;
         const currentTheme = opts.currentTheme;
         const isVisible = opts.isVisible !== false;
+        const fadeAlpha = typeof opts.alpha === 'number' ? opts.alpha : 1.0;
 
         if (!isVisible) {
             if (ambientParticles.length > 0) ambientParticles.length = 0;
@@ -1407,7 +1431,7 @@
             ctx.save();
             ctx.translate(p.x, p.y);
             ctx.rotate(p.angle);
-            ctx.globalAlpha = p.alpha;
+            ctx.globalAlpha = p.alpha * fadeAlpha;
 
             if (pType === 'petals') {
                 ctx.fillStyle = currentTheme.secondaryColor || '#FFB7C5';
@@ -1680,8 +1704,9 @@
         const greenImage = options.greenImage;
         const flagImage = options.flagImage;
         const now = typeof options.now === 'number' ? options.now : Date.now();
+        const fade = typeof options.fade === 'number' ? Math.max(0, Math.min(1, options.fade)) : 1.0;
 
-        if (alpha <= 0.005) return;
+        if (alpha <= 0.005 || fade <= 0.005) return;
 
         let fringeCol = theme.secondaryColor || '#15803D';
         let turfInner = '#4ADE80';
@@ -1736,11 +1761,12 @@
         }
 
         ctx.save();
+        ctx.globalAlpha = fade;
         ctx.translate(cx, cy);
 
         // Putting green surface (custom sprite or compact lush radial green + fringe)
         ctx.save();
-        ctx.globalAlpha = alpha;
+        ctx.globalAlpha = alpha * fade;
         if (greenImage && ((greenImage.naturalWidth || greenImage.width || 0) > 0)) {
             ctx.drawImage(greenImage, -greenRadius * 1.15, -greenRadius * 1.15, greenRadius * 2.3, greenRadius * 2.3);
         } else {
@@ -1774,7 +1800,7 @@
         // Sunken Cup (high visibility even when green is semi-transparent)
         const cupAlpha = Math.min(1.0, Math.max(0.75, alpha * 1.65));
         ctx.save();
-        ctx.globalAlpha = cupAlpha;
+        ctx.globalAlpha = cupAlpha * fade;
         ctx.beginPath();
         ctx.arc(0, 0, cupRadius + 1.6, 0, Math.PI * 2);
         ctx.fillStyle = cupRimCol;
@@ -2171,6 +2197,10 @@
         drawSessionBanner: drawSessionBanner,
         updateAndDrawPopups: updateAndDrawPopups,
         calculateDropAlpha: calculateDropAlpha,
+        roundEndAlpha: roundEndAlpha,
+        holdRoundEndWhileMoving: holdRoundEndWhileMoving,
+        isRoundEnding: isRoundEnding,
+        boardAlpha: boardAlpha,
         sortDropsForDraw: sortDropsForDraw,
         drawCircularDecal: drawCircularDecal,
         drawInwardNametag: drawInwardNametag,

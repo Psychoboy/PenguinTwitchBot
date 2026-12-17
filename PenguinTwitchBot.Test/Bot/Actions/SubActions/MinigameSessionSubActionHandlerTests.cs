@@ -7,6 +7,7 @@ using PenguinTwitchBot.Bot.Commands.Games.Curling;
 using PenguinTwitchBot.Bot.Commands.Games.Golf;
 using PenguinTwitchBot.Bot.Commands.Games.Parachute;
 using PenguinTwitchBot.Bot.Commands.Games.Plinko;
+using PenguinTwitchBot.Bot.Commands.Games.Platform;
 using PenguinTwitchBot.Bot.Commands.Games.Racing;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
@@ -99,6 +100,23 @@ public class MinigameSessionSubActionHandlerTests
 
         await stopHandler.ExecuteAsync(new CurlingStopSessionType { ClearQueue = true }, vars);
 
+        await service.Received(1).ClearSessionQueueAsync();
+        await service.Received(1).StopSessionAsync("Tester");
+    }
+
+    [Fact]
+    public async Task PlatformHandlers_StartJoinAndStopTheRound()
+    {
+        var service = Substitute.For<IPlatformRouletteService>();
+        var vars = new ConcurrentDictionary<string, string> { ["User"] = "Tester", ["UserId"] = "42", ["Args"] = "3 Kappa" };
+
+        await new PlatformStartSessionHandler(service).ExecuteAsync(new PlatformStartSessionType { DurationSeconds = "45", ThemeOverrideId = "winter" }, vars);
+        await service.Received(1).StartSessionAsync(45, "winter", "Tester");
+
+        await new PlatformJoinHandler(service).ExecuteAsync(new PlatformJoinType(), vars);
+        await service.Received(1).JoinAsync(Arg.Is<CommandEventArgs>(e => e.DisplayName == "Tester"), "3 Kappa", true);
+
+        await new PlatformStopSessionHandler(service).ExecuteAsync(new PlatformStopSessionType { ClearQueue = true }, vars);
         await service.Received(1).ClearSessionQueueAsync();
         await service.Received(1).StopSessionAsync("Tester");
     }
@@ -207,7 +225,8 @@ public class MinigameSessionSubActionHandlerTests
         var curling = Substitute.For<ICurlingGameService>();
         var golf = Substitute.For<IGolfGameService>();
         var racing = Substitute.For<IRacingGameService>();
-        var handler = new StopDropGameSessionHandler(parachute, plinko, balloon, curling, golf, racing);
+        var platform = Substitute.For<IPlatformRouletteService>();
+        var handler = new StopDropGameSessionHandler(parachute, plinko, balloon, curling, golf, racing, platform);
         var vars = new ConcurrentDictionary<string, string> { ["User"] = "Moderator" };
 
         await handler.ExecuteAsync(new StopDropGameSessionType { GameType = null! }, vars);
@@ -224,6 +243,8 @@ public class MinigameSessionSubActionHandlerTests
         await golf.Received(1).StopSessionAsync("Moderator");
         await racing.Received(1).ClearSessionQueueAsync();
         await racing.Received(1).StopSessionAsync("Moderator");
+        await platform.Received(1).ClearSessionQueueAsync();
+        await platform.Received(1).StopSessionAsync("Moderator");
     }
 }
 

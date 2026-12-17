@@ -497,6 +497,13 @@ namespace PenguinTwitchBot.CustomMiddleware
                 isCore: false,
                 description: "Stream racing minigame with simultaneous mass-start Grand Prix, solo time trials, edge & perimeter circuits, drafting, and collisions."
             );
+            services.AddRuntimeFeatureService<Bot.Commands.Games.Platform.IPlatformRouletteService, Bot.Commands.Games.Platform.PlatformRouletteService>(
+                FeatureKeys.DropGames,
+                "Platforms Roulette",
+                moduleName: Bot.Commands.Games.Platform.PlatformRouletteService.ModuleNameValue,
+                isCore: false,
+                description: "Platforms Roulette stream overlay minigame: hop on a pad and be the last one standing."
+            );
             services.AddRuntimeFeatureService<Bot.Core.Points.IPointsSystem, Bot.Core.Points.PointsSystem>(
                 FeatureKeys.PointsSystem,
                 "Points",

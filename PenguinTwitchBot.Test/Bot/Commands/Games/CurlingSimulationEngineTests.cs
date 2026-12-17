@@ -143,7 +143,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
         {
             var settings = new CurlingGameSettings
             {
-                StripPosition = CurlingStripPosition.Bottom,
+                StripPosition = OverlayStripPosition.Bottom,
                 SlideDirection = CurlingSlideDirection.LeftToRight,
                 ScoringType = CurlingScoringType.CurlingHouse,
                 PowerVariancePercent = 0.0
@@ -181,7 +181,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
         {
             var settings = new CurlingGameSettings
             {
-                StripPosition = CurlingStripPosition.Bottom,
+                StripPosition = OverlayStripPosition.Bottom,
                 SlideDirection = CurlingSlideDirection.RightToLeft,
                 ScoringType = CurlingScoringType.CurlingHouse,
                 PowerVariancePercent = 0.0
@@ -242,7 +242,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
         {
             var settings = new CurlingGameSettings
             {
-                StripPosition = CurlingStripPosition.Bottom,
+                StripPosition = OverlayStripPosition.Bottom,
                 SlideDirection = CurlingSlideDirection.LeftToRight,
                 ScoringType = CurlingScoringType.CurlingHouse,
                 PowerVariancePercent = 8.0

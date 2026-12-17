@@ -65,6 +65,15 @@ Enters a viewer into the active Race lobby or triggers a Solo Time Trial on the 
 | Emote / Vehicle Decal | `%Args%` | Optional Twitch/7TV/BTTV/FFZ emote name, image URL, or `%Args%` for the racer's vehicle decal. |
 | Theme Override |  | Leave on the default to use the game's own theme |
 
+### Join Platforms Roulette
+
+Puts a viewer on a platform in the open Platforms Roulette round. A round opens first if none is open and auto start is on.
+
+| Setting | Default | Notes |
+|---|---|---|
+| Username | `%User%` | Viewer to put on a platform. Supports variables like `%User%`. |
+| Platform and Emote (Optional) | `%Args%` | Same as typing after `!platform`: a platform number, an emote, or both (for example `3 Kappa`). |
+
 ### Parachute Drop
 
 Drops a viewer's character or emote onto the Parachute Drop overlay minigame.
@@ -163,6 +172,15 @@ Starts a timed Parachute Drop session on the overlay.
 | Session Duration (Seconds) | `100` | Duration of the Parachute Drop round in seconds (e.g. 100). Leave blank to use saved game settings. Supports `%variables%`. |
 | Theme Override |  | Leave on the default to use the game's own theme |
 
+### Start Platforms Roulette Round
+
+Opens a Platforms Roulette round for joining.
+
+| Setting | Default | Notes |
+|---|---|---|
+| Join Time (Seconds) |  | How long joining stays open. Leave blank to use the saved game settings. Supports `%variables%`. |
+| Theme Override | Use Active Game Theme | Optional theme for this round. |
+
 ### Start Plinko Session
 
 Starts a timed Plinko Bounce session on the overlay.
@@ -197,11 +215,11 @@ Starts a Starship Expedition using saved game settings or optional custom overri
 
 ### Stop All Minigame Sessions
 
-Stops active timed sessions and clears queues across Parachute, Plinko, Balloon, Curling, Golf, and Racing (or a selected game).
+Stops active timed sessions and clears queues across Parachute, Plinko, Balloon, Curling, Golf, Racing, and Platforms Roulette (or a selected game).
 
 | Setting | Default | Notes |
 |---|---|---|
-| Minigame | Balloon Ascent (!balloon) | **Choices:** Parachute Drop (!drop), Plinko Bounce (!plinko), Balloon Ascent (!balloon), Curling / Shuffleboard (!curl), Golf Chip & Putt (!golf), Racing (!race), All Minigames |
+| Minigame | Balloon Ascent (!balloon) | **Choices:** Parachute Drop (!drop), Plinko Bounce (!plinko), Balloon Ascent (!balloon), Curling / Shuffleboard (!curl), Golf Chip & Putt (!golf), Racing (!race), Platforms Roulette (!platform), All Minigames |
 
 ### Stop Balloon Session
 
@@ -234,6 +252,14 @@ Stops the active Parachute Drop session on the overlay.
 | Setting | Default | Notes |
 |---|---|---|
 | Clear Queued Sessions | On | Also cancel any queued Parachute Drop sessions waiting to start. |
+
+### Stop Platforms Roulette Round
+
+Stops the Platforms Roulette round without scoring it.
+
+| Setting | Default | Notes |
+|---|---|---|
+| Clear Queued Rounds | On | Also cancel any queued Platforms Roulette rounds. |
 
 ### Stop Plinko Session
 

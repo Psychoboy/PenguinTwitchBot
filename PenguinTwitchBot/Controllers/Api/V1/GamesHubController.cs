@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Commands;
 using PenguinTwitchBot.Bot.Commands.Games.Common;
+using PenguinTwitchBot.Bot.Commands.Games.Starship;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Services.Games;
@@ -23,6 +24,8 @@ public sealed class GamesHubController(
     IActionManagementService actionManagementService,
     ICommandHandler commandHandler,
     IPointsSystem pointsSystem,
+    IDropGamesSettingsService dropGamesSettingsService,
+    IStarshipExpeditionSettingsStore starshipSettingsStore,
     IServiceProvider serviceProvider) : ControllerBase
 {
     [HttpGet("hub")]
@@ -30,6 +33,7 @@ public sealed class GamesHubController(
     public async Task<ActionResult<GamesHubResponseDto>> GetHub()
     {
         var pacing = await BuildPacingDtoAsync();
+        var gameSwitches = await LoadGameSwitchesAsync();
         var games = GameDescriptorRegistry.All
             .Select(g => new GameHubItemDto(
                 g.Id,
@@ -39,7 +43,7 @@ public sealed class GamesHubController(
                 g.DefaultCommandName,
                 g.CommandLabel,
                 g.FeatureKey,
-                featureRuntimeCoordinator.IsEnabled(g.FeatureKey),
+                featureRuntimeCoordinator.IsEnabled(g.FeatureKey) && gameSwitches.GetValueOrDefault(g.Id, true),
                 featureRuntimeCoordinator.HasFeature(g.FeatureKey),
                 g.Description,
                 g.HelpTopic,
@@ -50,6 +54,23 @@ public sealed class GamesHubController(
             pacing,
             featureRuntimeCoordinator.IsEnabled(FeatureKeys.DropGames),
             games));
+    }
+
+    // Overlay games under Drop Games also have their own Enable switch on their settings page.
+    private async Task<Dictionary<string, bool>> LoadGameSwitchesAsync()
+    {
+        var drop = await dropGamesSettingsService.GetSettingsAsync();
+        return new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["parachute"] = drop.Parachute.GameEnabled,
+            ["plinko"] = drop.Plinko.GameEnabled,
+            ["balloon"] = drop.Balloon.GameEnabled,
+            ["curling"] = drop.Curling.GameEnabled,
+            ["golf"] = drop.Golf.GameEnabled,
+            ["racing"] = drop.Racing.GameEnabled,
+            ["platform"] = drop.Platform.GameEnabled,
+            ["starship"] = (await starshipSettingsStore.LoadAsync()).GameEnabled
+        };
     }
 
     [HttpPut("pacing")]

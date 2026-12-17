@@ -61,6 +61,8 @@ public static class GameDescriptorRegistry
             "GolfCourse", "Success", "Chip a shot onto the green."),
         Create("racing", "Racing", GameKind.Overlay, "/games/racing", "race", FeatureKeys.DropGames,
             "DirectionsCar", "Warning", "Race or enter a destruction derby.", additionalCommands: ["timetrial"], triggerGroupTitle: "Racing & Destruction Derby"),
+        Create("platform", "Platforms Roulette", GameKind.Overlay, "/games/platform", "platform", FeatureKeys.DropGames,
+            "ViewColumn", "Secondary", "Hop on a pad and hope yours is the last one standing.", helpTopic: "platform-game"),
         Create("starship", "Starship Expedition", GameKind.Overlay, "/games/starship", "starship", FeatureKeys.DropGames,
             "RocketLaunch", "Tertiary", "Take the crew on a branching space voyage.", displayCommand: "!expedition"),
         Create("ufoclaw", "UFO Claw", GameKind.Overlay, "/games/ufoclaw", "joinclaw", FeatureKeys.DropGames,

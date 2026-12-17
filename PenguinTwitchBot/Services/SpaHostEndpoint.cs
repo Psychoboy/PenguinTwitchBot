@@ -83,6 +83,7 @@ public static class SpaHostEndpoint
         "/games/curling",
         "/games/golf",
         "/games/racing",
+        "/games/platform",
         "/games/ufoclaw",
         "/games/starship",
         "/raidhistory",

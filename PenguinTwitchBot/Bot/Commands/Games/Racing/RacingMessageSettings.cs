@@ -14,8 +14,8 @@ public sealed class RacingMessageSettings
     public const string DefaultChampionshipFinalComplete = "🏆 Championship Final Complete! Results: {results}";
     public const string DefaultDerbyFinalComplete = "🏆 Demolition Championship Final Complete! Results: {results}";
     public const string DefaultRaceComplete = "🏁 Race Complete! Results: {results}";
-    public const string DefaultRaceWin = "🏆 {user} took 1ST PLACE ({time}s)! +{points} points!";
-    public const string DefaultDerbyChampion = "🏆 {user} is the LAST KART STANDING in the Demolition Derby with {kills} knockouts! +{points} points!";
+    public const string DefaultRaceWin = "🏆 {user} took 1ST PLACE ({time}s) with a score of {score}!";
+    public const string DefaultDerbyChampion = "🏆 {user} is the LAST KART STANDING in the Demolition Derby with {kills} knockouts and a score of {score}!";
     public const string DefaultDerbyKnockout = "💥 {attacker} totaled {victim}! ({attackerKills} KOs)";
     public const string DefaultTimeTrialComplete = "⏱️ {user} completed their Time Trial hot lap in {time}s with {wrecks} collisions!";
     public const string DefaultRaceInProgress = "@{user}, a race is currently in progress! Wait for the checkered flag.";

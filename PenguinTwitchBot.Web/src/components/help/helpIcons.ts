@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import {
   SpellCheck,
+  AlignEndHorizontal,
   ArchiveRestore,
   AudioLines,
   BadgeCheck,
@@ -220,6 +221,7 @@ const HELP_ICONS: Record<string, LucideIcon> = {
   Update: RefreshCw,
   Verified: BadgeCheck,
   Videocam: Video,
+  ViewColumn: AlignEndHorizontal,
   ViewList: LayoutGrid,
   VolumeUp: Volume2,
   Widgets: LayoutGrid,

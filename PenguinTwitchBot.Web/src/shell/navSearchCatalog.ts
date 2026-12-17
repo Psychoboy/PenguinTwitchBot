@@ -11,6 +11,7 @@ export const OVERLAY_GAME_NAV_ITEMS: NavGameItem[] = [
   { label: 'Curling / Shuffleboard', href: '/games/curling', featureKey: 'DropGames' },
   { label: 'Golf (Chip & Putt)', href: '/games/golf', featureKey: 'DropGames' },
   { label: 'Racing', href: '/games/racing', featureKey: 'DropGames' },
+  { label: 'Platforms Roulette', href: '/games/platform', featureKey: 'DropGames' },
   { label: 'Starship Expedition', href: '/games/starship', featureKey: 'DropGames' },
   { label: 'UFO Claw', href: '/games/ufoclaw', featureKey: 'DropGames' },
   { label: 'Wheel Spin', href: '/wheelspin', featureKey: 'WheeledGame' },

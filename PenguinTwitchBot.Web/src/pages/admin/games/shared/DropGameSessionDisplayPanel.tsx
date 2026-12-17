@@ -10,6 +10,7 @@ interface DropGameSessionDisplayPanelProps<T extends DropGameCommonSessionHeader
   settings: T;
   onChange: (patch: Partial<T>) => void;
   showPlinkoExtras?: boolean;
+  roundOnly?: boolean;
   maxHeaderYOffset?: number;
 }
 
@@ -28,6 +29,7 @@ export function DropGameSessionDisplayPanel<T extends DropGameCommonSessionHeade
   settings,
   onChange,
   showPlinkoExtras = false,
+  roundOnly = false,
   maxHeaderYOffset = 200,
 }: DropGameSessionDisplayPanelProps<T>) {
   const rec = settings as unknown as Record<string, unknown>;
@@ -46,11 +48,13 @@ export function DropGameSessionDisplayPanel<T extends DropGameCommonSessionHeade
             </Text>
           </div>
 
-          <Switch
-            label={`Enable Timed Session Mode (When off, ${entryNoun.toLowerCase()} run anytime in free-play mode)`}
-            checked={settings.sessionModeEnabled}
-            onChange={(e) => onChange({ sessionModeEnabled: e.currentTarget.checked } as Partial<T>)}
-          />
+          {!roundOnly && (
+            <Switch
+              label={`Enable Timed Session Mode (When off, ${entryNoun.toLowerCase()} run anytime in free-play mode)`}
+              checked={settings.sessionModeEnabled}
+              onChange={(e) => onChange({ sessionModeEnabled: e.currentTarget.checked } as Partial<T>)}
+            />
+          )}
 
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
             <Select
@@ -65,7 +69,7 @@ export function DropGameSessionDisplayPanel<T extends DropGameCommonSessionHeade
             />
           </SimpleGrid>
 
-          {settings.sessionModeEnabled && (
+          {(roundOnly || settings.sessionModeEnabled) && (
             <>
               <Stack gap={4}>
                 <Switch
@@ -92,6 +96,7 @@ export function DropGameSessionDisplayPanel<T extends DropGameCommonSessionHeade
                     onChange({ defaultSessionDurationSeconds: v } as Partial<T>)
                   }
                 />
+                {!roundOnly && (
                 <NumberInput
                   label={`Max ${entryNoun} Per User Per Round`}
                   description="0 = Unlimited during the round"
@@ -104,6 +109,7 @@ export function DropGameSessionDisplayPanel<T extends DropGameCommonSessionHeade
                     onChange({ maxDropsPerUserPerSession: v } as Partial<T>)
                   }
                 />
+                )}
               </SimpleGrid>
             </>
           )}
@@ -127,7 +133,7 @@ export function DropGameSessionDisplayPanel<T extends DropGameCommonSessionHeade
 
           {showPlinkoExtras && (
             <Switch
-              label="Auto-Avoid Overlap with Parachute (Stacks headers vertically when both games run simultaneously)"
+              label="Auto-Avoid Overlap with Other Games (Stacks headers vertically when games run at the same time)"
               checked={autoAvoidOverlap}
               onChange={(e) =>
                 onChange({ autoAvoidOverlap: e.currentTarget.checked } as unknown as Partial<T>)
@@ -186,13 +192,15 @@ export function DropGameSessionDisplayPanel<T extends DropGameCommonSessionHeade
                     onChange({ [countFieldKey]: e.currentTarget.checked } as unknown as Partial<T>)
                   }
                 />
-                <Switch
-                  label="Show Free-Play Pill"
-                  checked={settings.showFreePlayCounter}
-                  onChange={(e) =>
-                    onChange({ showFreePlayCounter: e.currentTarget.checked } as Partial<T>)
-                  }
-                />
+                {!roundOnly && (
+                  <Switch
+                    label="Show Free-Play Pill"
+                    checked={settings.showFreePlayCounter}
+                    onChange={(e) =>
+                      onChange({ showFreePlayCounter: e.currentTarget.checked } as Partial<T>)
+                    }
+                  />
+                )}
               </SimpleGrid>
             </>
           )}

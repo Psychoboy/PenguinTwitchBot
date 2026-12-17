@@ -1,6 +1,6 @@
 # Themes & Emote Customization
 
-The **Minigame Themes** page (`/games/themes`) gives full visual and audio control over how **Parachute Drop**, **Plinko Bounce**, **Balloon Ascent**, **Curling / Shuffleboard**, **Golf (Chip & Putt)**, and **Racing & Destruction Derby** look and sound on your stream.
+The **Minigame Themes** page (`/games/themes`) gives full visual and audio control over how **Parachute Drop**, **Plinko Bounce**, **Balloon Ascent**, **Curling / Shuffleboard**, **Golf (Chip & Putt)**, **Racing & Destruction Derby**, and **Platforms Roulette** look and sound on your stream.
 
 ## Built-In Seasonal Presets
 
@@ -19,7 +19,7 @@ Create unlimited custom themes with your own visual assets:
 - **Canopies, Platforms & Stones**: Custom parachute domes, balloon canopies, curling stone decals, and target landing platforms/clouds.
 - **Plinko Peg Art**: Custom pin textures and bucket styling.
 - **Colors**: Primary, secondary, highlight, and board/track border accent colors.
-- **Custom Sound Bundles**: Assign dedicated audio stings for round starts, round ends, launches, wins, bullseyes, pops, collisions, and racing soundtracks from your Bot Media Library.
+- **Custom Sound Bundles**: Assign dedicated audio stings for round starts, round ends, launches, wins, bullseyes, pops, collisions, racing soundtracks, and the Platforms Roulette wobbles, false alarms, drumroll and falls from your Bot Media Library.
 
 ## Emote & Image Support
 

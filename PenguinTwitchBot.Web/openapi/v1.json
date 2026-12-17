@@ -6693,6 +6693,120 @@
         }
       }
     },
+    "/api/v1/admin/games/drop/platform": {
+      "get": {
+        "tags": [
+          "DropGamesExtendedAdmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DropGameStateDtoOfPlatformRouletteGameSettings"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "DropGamesExtendedAdmin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformRouletteGameSettings"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformRouletteGameSettings"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformRouletteGameSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DropGameStateDtoOfPlatformRouletteGameSettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/games/drop/platform/reset": {
+      "post": {
+        "tags": [
+          "DropGamesExtendedAdmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DropGameStateDtoOfPlatformRouletteGameSettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/games/drop/platform/test": {
+      "post": {
+        "tags": [
+          "DropGamesExtendedAdmin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DropGameTestActionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DropGameTestActionRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/DropGameTestActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DropGameTestActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/games/drop/curling": {
       "get": {
         "tags": [
@@ -24936,7 +25050,7 @@
             "type": "string"
           },
           "stripPosition": {
-            "$ref": "#/components/schemas/CurlingStripPosition"
+            "$ref": "#/components/schemas/OverlayStripPosition"
           },
           "slideDirection": {
             "$ref": "#/components/schemas/CurlingSlideDirection"
@@ -25086,9 +25200,6 @@
         "type": "integer"
       },
       "CurlingSlideDirection": {
-        "type": "integer"
-      },
-      "CurlingStripPosition": {
         "type": "integer"
       },
       "CurlingTargetDistanceMode": {
@@ -25495,6 +25606,39 @@
           }
         }
       },
+      "DropGameStateDtoOfPlatformRouletteGameSettings": {
+        "required": [
+          "dropGamesEnabled",
+          "overlayKey",
+          "themes",
+          "settings"
+        ],
+        "type": "object",
+        "properties": {
+          "dropGamesEnabled": {
+            "type": "boolean"
+          },
+          "overlayKey": {
+            "type": "string"
+          },
+          "themes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DropThemeSummaryDto"
+            }
+          },
+          "settings": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlatformRouletteGameSettings"
+              }
+            ]
+          }
+        }
+      },
       "DropGameStateDtoOfPlinkoGameSettings": {
         "required": [
           "dropGamesEnabled",
@@ -25696,6 +25840,14 @@
           "racingCrashSound",
           "racingBoostSound",
           "racingWinSound",
+          "platformStartSound",
+          "platformEndSound",
+          "platformLandSound",
+          "platformWobbleSound",
+          "platformFakeOutSound",
+          "platformDrumrollSound",
+          "platformFallSound",
+          "platformWinSound",
           "dropSoundUrl",
           "dropletHitSoundUrl",
           "winSoundUrl",
@@ -25952,6 +26104,30 @@
             "$ref": "#/components/schemas/DropGameSoundOverride"
           },
           "racingWinSound": {
+            "$ref": "#/components/schemas/DropGameSoundOverride"
+          },
+          "platformStartSound": {
+            "$ref": "#/components/schemas/DropGameSoundOverride"
+          },
+          "platformEndSound": {
+            "$ref": "#/components/schemas/DropGameSoundOverride"
+          },
+          "platformLandSound": {
+            "$ref": "#/components/schemas/DropGameSoundOverride"
+          },
+          "platformWobbleSound": {
+            "$ref": "#/components/schemas/DropGameSoundOverride"
+          },
+          "platformFakeOutSound": {
+            "$ref": "#/components/schemas/DropGameSoundOverride"
+          },
+          "platformDrumrollSound": {
+            "$ref": "#/components/schemas/DropGameSoundOverride"
+          },
+          "platformFallSound": {
+            "$ref": "#/components/schemas/DropGameSoundOverride"
+          },
+          "platformWinSound": {
             "$ref": "#/components/schemas/DropGameSoundOverride"
           },
           "dropSoundUrl": {
@@ -30535,7 +30711,7 @@
             "type": "string"
           },
           "stripPosition": {
-            "$ref": "#/components/schemas/CurlingStripPosition"
+            "$ref": "#/components/schemas/OverlayStripPosition"
           },
           "slideDirection": {
             "$ref": "#/components/schemas/CurlingSlideDirection"
@@ -33041,6 +33217,9 @@
           }
         }
       },
+      "OverlayStripPosition": {
+        "type": "integer"
+      },
       "OverlayWidgetEditorDto": {
         "required": [
           "id",
@@ -33530,6 +33709,160 @@
           },
           "isDownloaded": {
             "type": "boolean"
+          }
+        }
+      },
+      "PlatformRouletteGameSettings": {
+        "required": [
+          "gameEnabled",
+          "activeThemeId",
+          "stripPosition",
+          "trackThicknessPercent",
+          "padAlpha",
+          "padCount",
+          "secondsBetweenFalls",
+          "enableSuspense",
+          "allowPadChoice",
+          "winScore",
+          "scorePerPadOutlasted",
+          "maxPlayers",
+          "maxConcurrentSounds",
+          "startSound",
+          "endSound",
+          "landSound",
+          "wobbleSound",
+          "fakeOutSound",
+          "drumrollSound",
+          "fallSound",
+          "winSound",
+          "autoStartOnCommand",
+          "defaultSessionDurationSeconds",
+          "controlCommandMinimumRank",
+          "announceSessionStatusInChat",
+          "sessionStartChatMessageTemplate",
+          "sessionEndChatMessageTemplate",
+          "autoAvoidOverlap",
+          "showHeaderBanner",
+          "showTimer",
+          "showDropCount",
+          "headerPosition",
+          "headerCustomYOffset",
+          "nameFontSize"
+        ],
+        "type": "object",
+        "properties": {
+          "gameEnabled": {
+            "type": "boolean"
+          },
+          "activeThemeId": {
+            "type": "string"
+          },
+          "stripPosition": {
+            "$ref": "#/components/schemas/OverlayStripPosition"
+          },
+          "trackThicknessPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "padAlpha": {
+            "type": "number",
+            "format": "double"
+          },
+          "padCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "secondsBetweenFalls": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enableSuspense": {
+            "type": "boolean"
+          },
+          "allowPadChoice": {
+            "type": "boolean"
+          },
+          "winScore": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scorePerPadOutlasted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxPlayers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxConcurrentSounds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startSound": {
+            "$ref": "#/components/schemas/DropGameSoundConfig"
+          },
+          "endSound": {
+            "$ref": "#/components/schemas/DropGameSoundConfig"
+          },
+          "landSound": {
+            "$ref": "#/components/schemas/DropGameSoundConfig"
+          },
+          "wobbleSound": {
+            "$ref": "#/components/schemas/DropGameSoundConfig"
+          },
+          "fakeOutSound": {
+            "$ref": "#/components/schemas/DropGameSoundConfig"
+          },
+          "drumrollSound": {
+            "$ref": "#/components/schemas/DropGameSoundConfig"
+          },
+          "fallSound": {
+            "$ref": "#/components/schemas/DropGameSoundConfig"
+          },
+          "winSound": {
+            "$ref": "#/components/schemas/DropGameSoundConfig"
+          },
+          "autoStartOnCommand": {
+            "type": "boolean"
+          },
+          "defaultSessionDurationSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "controlCommandMinimumRank": {
+            "$ref": "#/components/schemas/Rank"
+          },
+          "announceSessionStatusInChat": {
+            "type": "boolean"
+          },
+          "sessionStartChatMessageTemplate": {
+            "type": "string"
+          },
+          "sessionEndChatMessageTemplate": {
+            "type": "string"
+          },
+          "autoAvoidOverlap": {
+            "type": "boolean"
+          },
+          "showHeaderBanner": {
+            "type": "boolean"
+          },
+          "showTimer": {
+            "type": "boolean"
+          },
+          "showDropCount": {
+            "type": "boolean"
+          },
+          "headerPosition": {
+            "type": "string"
+          },
+          "headerCustomYOffset": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nameFontSize": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -34367,7 +34700,7 @@
             "$ref": "#/components/schemas/RacingTrackType"
           },
           "stripPosition": {
-            "$ref": "#/components/schemas/CurlingStripPosition"
+            "$ref": "#/components/schemas/OverlayStripPosition"
           },
           "trackThicknessPercent": {
             "type": "number",

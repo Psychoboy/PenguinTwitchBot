@@ -11,7 +11,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         Balloon,
         Curling,
         Golf,
-        Racing
+        Racing,
+        Platform
     }
 
     public enum RacingTrackType
@@ -39,6 +40,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         public CurlingGameSettings Curling { get; set; } = new();
         public GolfGameSettings Golf { get; set; } = new();
         public RacingGameSettings Racing { get; set; } = new();
+        public PlatformRouletteGameSettings Platform { get; set; } = new();
         public List<DropGameTheme> Themes { get; set; } = [];
     }
 
@@ -146,6 +148,16 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         public DropGameSoundOverride RacingCrashSound { get; set; } = new();
         public DropGameSoundOverride RacingBoostSound { get; set; } = new();
         public DropGameSoundOverride RacingWinSound { get; set; } = new();
+
+        // Platforms Roulette Sound Overrides
+        public DropGameSoundOverride PlatformStartSound { get; set; } = new();
+        public DropGameSoundOverride PlatformEndSound { get; set; } = new();
+        public DropGameSoundOverride PlatformLandSound { get; set; } = new();
+        public DropGameSoundOverride PlatformWobbleSound { get; set; } = new();
+        public DropGameSoundOverride PlatformFakeOutSound { get; set; } = new();
+        public DropGameSoundOverride PlatformDrumrollSound { get; set; } = new();
+        public DropGameSoundOverride PlatformFallSound { get; set; } = new();
+        public DropGameSoundOverride PlatformWinSound { get; set; } = new();
 
         // Legacy sound properties for database JSON backward compatibility
         public string DropSoundUrl { get; set; } = "";
@@ -427,6 +439,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         public DropGameEffectiveSoundDto? RacingCrash { get; set; }
         public DropGameEffectiveSoundDto? RacingBoost { get; set; }
         public DropGameEffectiveSoundDto? RacingWin { get; set; }
+        public DropGameEffectiveSoundDto? PlatformLand { get; set; }
+        public DropGameEffectiveSoundDto? PlatformWobble { get; set; }
+        public DropGameEffectiveSoundDto? PlatformFakeOut { get; set; }
+        public DropGameEffectiveSoundDto? PlatformDrumroll { get; set; }
+        public DropGameEffectiveSoundDto? PlatformFall { get; set; }
     }
 
     public interface IDropGameHeaderSettings
@@ -547,7 +564,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games
 
         // Track & Layout Configuration
         public RacingTrackType TrackType { get; set; } = RacingTrackType.Perimeter;
-        public CurlingStripPosition StripPosition { get; set; } = CurlingStripPosition.Bottom;
+        public OverlayStripPosition StripPosition { get; set; } = OverlayStripPosition.Bottom;
         private double _trackThicknessPercent = 4.2;
         public double TrackThicknessPercent
         {
@@ -643,7 +660,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games
 
         public int DerbyKnockoutPoints { get; set; } = 20;
 
-        // Championship Points & Payouts
+        // Placement score, sent to triggers as %Score%
         public int WinPointsFirst { get; set; } = 25;
         public int WinPointsSecond { get; set; } = 18;
         public int WinPointsThird { get; set; } = 15;
@@ -711,7 +728,124 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         }
     }
 
-    public enum CurlingStripPosition
+    public class PlatformRouletteGameSettings : IDropGameHeaderSettings, IDropGameSessionSettings
+    {
+        public bool GameEnabled { get; set; }
+        public string ActiveThemeId { get; set; } = "spring";
+
+        public OverlayStripPosition StripPosition { get; set; } = OverlayStripPosition.Bottom;
+
+        private double _trackThicknessPercent = 14.0;
+        public double TrackThicknessPercent
+        {
+            get => _trackThicknessPercent;
+            set => _trackThicknessPercent = Math.Clamp(value, 10.0, 25.0);
+        }
+
+        private double _padAlpha = 1.0;
+        public double PadAlpha
+        {
+            get => _padAlpha;
+            set => _padAlpha = Math.Clamp(value, 0.1, 1.0);
+        }
+
+        private int _padCount = 5;
+        public int PadCount
+        {
+            get => _padCount;
+            set => _padCount = Math.Clamp(value, 3, 8);
+        }
+
+        private int _secondsBetweenFalls = 4;
+        public int SecondsBetweenFalls
+        {
+            get => _secondsBetweenFalls;
+            set => _secondsBetweenFalls = Math.Clamp(value, 1, 30);
+        }
+
+        public bool EnableSuspense { get; set; } = true;
+        public bool AllowPadChoice { get; set; } = true;
+
+        private int _winScore = 25;
+        public int WinScore
+        {
+            get => _winScore;
+            set => _winScore = Math.Max(0, value);
+        }
+
+        private int _scorePerPadOutlasted = 2;
+        public int ScorePerPadOutlasted
+        {
+            get => _scorePerPadOutlasted;
+            set => _scorePerPadOutlasted = Math.Max(0, value);
+        }
+
+        private int _maxPlayers = 100;
+        public int MaxPlayers
+        {
+            get => _maxPlayers;
+            set => _maxPlayers = Math.Clamp(value, 2, 500);
+        }
+
+        private int _maxConcurrentSounds = 3;
+        public int MaxConcurrentSounds
+        {
+            get => _maxConcurrentSounds;
+            set => _maxConcurrentSounds = Math.Clamp(value, 1, 5);
+        }
+
+        public DropGameSoundConfig StartSound { get; set; } = new() { Enabled = true, AudioFile = "/media/round_start.wav", Volume = 65 };
+        public DropGameSoundConfig EndSound { get; set; } = new() { Enabled = true, AudioFile = "/media/round_end.wav", Volume = 65 };
+        public DropGameSoundConfig LandSound { get; set; } = new() { Enabled = true, AudioFile = "/media/platform_land.wav", Volume = 55 };
+        public DropGameSoundConfig WobbleSound { get; set; } = new() { Enabled = true, AudioFile = "/media/platform_wobble.wav", Volume = 55 };
+        public DropGameSoundConfig FakeOutSound { get; set; } = new() { Enabled = true, AudioFile = "/media/platform_fakeout.wav", Volume = 60 };
+        public DropGameSoundConfig DrumrollSound { get; set; } = new() { Enabled = true, AudioFile = "/media/platform_drumroll.wav", Volume = 50 };
+        public DropGameSoundConfig FallSound { get; set; } = new() { Enabled = true, AudioFile = "/media/platform_fall.wav", Volume = 65 };
+        public DropGameSoundConfig WinSound { get; set; } = new() { Enabled = true, AudioFile = "/media/platform_win.wav", Volume = 70 };
+
+        [JsonIgnore]
+        public bool SessionModeEnabled { get => true; set { } }
+
+        [JsonIgnore]
+        public int MaxDropsPerUserPerSession { get => 1; set { } }
+
+        public bool AutoStartOnCommand { get; set; } = true;
+
+        private int _defaultSessionDurationSeconds = 45;
+        public int DefaultSessionDurationSeconds
+        {
+            get => _defaultSessionDurationSeconds;
+            set => _defaultSessionDurationSeconds = Math.Clamp(value, 10, 600);
+        }
+
+        public Rank ControlCommandMinimumRank { get; set; } = Rank.Moderator;
+        public bool AnnounceSessionStatusInChat { get; set; } = true;
+        public string SessionStartChatMessageTemplate { get; set; } = "Platforms Roulette is open for {duration}s! Type !platform to hop on a pad, or !platform [number] [emote] to pick one.";
+        public string SessionEndChatMessageTemplate { get; set; } = "Platforms Roulette is over! {winners_summary}";
+
+        public bool AutoAvoidOverlap { get; set; } = true;
+        public bool ShowHeaderBanner { get; set; } = true;
+        public bool ShowTimer { get; set; } = true;
+        public bool ShowDropCount { get; set; } = true;
+
+        [JsonIgnore]
+        public bool ShowItemCount => ShowDropCount;
+
+        [JsonIgnore]
+        public bool ShowFreePlayCounter { get => false; set { } }
+
+        public string HeaderPosition { get; set; } = "TopCenter";
+        public int HeaderCustomYOffset { get; set; } = 18;
+
+        private int _nameFontSize = 16;
+        public int NameFontSize
+        {
+            get => _nameFontSize;
+            set => _nameFontSize = Math.Clamp(value, 12, 36);
+        }
+    }
+
+    public enum OverlayStripPosition
     {
         Bottom = 0,
         Top = 1,
@@ -763,7 +897,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         public string ActiveThemeId { get; set; } = "spring";
 
         // Track Layout & Positioning
-        public CurlingStripPosition StripPosition { get; set; } = CurlingStripPosition.Bottom;
+        public OverlayStripPosition StripPosition { get; set; } = OverlayStripPosition.Bottom;
         public CurlingSlideDirection SlideDirection { get; set; } = CurlingSlideDirection.LeftToRight;
         public double TrackThicknessPercent { get; set; } = 14.0;
 
@@ -876,7 +1010,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         public string ActiveThemeId { get; set; } = "spring";
 
         // Strip Layout & Invisible Fairway
-        public CurlingStripPosition StripPosition { get; set; } = CurlingStripPosition.Bottom;
+        public OverlayStripPosition StripPosition { get; set; } = OverlayStripPosition.Bottom;
         public CurlingSlideDirection SlideDirection { get; set; } = CurlingSlideDirection.LeftToRight;
         public double TrackThicknessPercent { get; set; } = 14.0;
 

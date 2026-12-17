@@ -117,6 +117,29 @@ public class ActionsToolsAndAutomationControllersTests
     }
 
     [Fact]
+    public async Task Automation_OnlyAddsScorePointsWhenTheScoreIsAboveZero()
+    {
+        var actions = Substitute.For<IActionManagementService>();
+        actions.GetAllActionsAsync().Returns([]);
+        ActionType? created = null;
+        actions.CreateActionAsync(Arg.Do<ActionType>(a => created = a)).Returns(c => c.Arg<ActionType>());
+        var commands = Substitute.For<ICommandHandler>();
+        commands.GetDefaultCommandByDefaultCommandName("platform").Returns(new global::PenguinTwitchBot.Database.Bot.Models.Commands.DefaultCommand { Id = Guid.NewGuid() });
+        var controller = Automation(actions, commands);
+
+        var request = new CreateGameAutomationRequest("platform", "Platforms Roulette", global::PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations.DefaultCommandEventTypes.PlatformLose,
+            null, true, "Fell", true, "Coins", "Add", null, "%Score%", true, "%User% fell", null);
+        Assert.IsType<OkObjectResult>((await controller.CreateAutomation(request)).Result);
+
+        Assert.NotNull(created);
+        var guard = Assert.IsType<global::PenguinTwitchBot.Database.Bot.Actions.SubActions.Types.LogicIfElseType>(created!.SubActions[0]);
+        Assert.Equal("%Score%", guard.LeftValue);
+        Assert.Equal(global::PenguinTwitchBot.Database.Bot.Actions.SubActions.Types.ComparisonOperator.GreaterThan, guard.Operator);
+        Assert.IsType<global::PenguinTwitchBot.Database.Bot.Actions.SubActions.Types.ManagePointsType>(Assert.Single(guard.TrueSubActions));
+        Assert.IsType<global::PenguinTwitchBot.Database.Bot.Actions.SubActions.Types.SendMessageType>(created.SubActions[1]);
+    }
+
+    [Fact]
     public void Automation_PreviewAmountRejectsBadInputAndFormatsValidAmounts()
     {
         var controller = Automation(Substitute.For<IActionManagementService>(), Substitute.For<ICommandHandler>());

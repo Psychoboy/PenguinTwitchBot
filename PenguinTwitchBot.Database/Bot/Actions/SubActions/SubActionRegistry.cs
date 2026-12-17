@@ -166,6 +166,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions
                     or SubActionTypes.GolfStartSession or SubActionTypes.GolfStopSession
                     or SubActionTypes.RacingStartSession or SubActionTypes.RacingStopSession
                     or SubActionTypes.RacingJoin
+                    or SubActionTypes.PlatformJoin or SubActionTypes.PlatformStartSession or SubActionTypes.PlatformStopSession
                     => SubActionCategories.Minigames,
 
                 _ => SubActionCategories.General
@@ -190,6 +191,8 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions
                     => MinigameGroups.Golf,
                 SubActionTypes.RacingJoin or SubActionTypes.RacingStartSession or SubActionTypes.RacingStopSession
                     => MinigameGroups.Racing,
+                SubActionTypes.PlatformJoin or SubActionTypes.PlatformStartSession or SubActionTypes.PlatformStopSession
+                    => MinigameGroups.Platform,
                 SubActionTypes.StarshipStartExpedition or SubActionTypes.StarshipStopExpedition
                     or SubActionTypes.StarshipShowStatus or SubActionTypes.StarshipShowEvent
                     => MinigameGroups.Starship,

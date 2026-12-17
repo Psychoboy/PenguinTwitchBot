@@ -221,7 +221,23 @@ public sealed class GameAutomationController(
                 {
                     return Problem(title: "Invalid points sub-action", detail: validation, statusCode: StatusCodes.Status400BadRequest);
                 }
-                action.SubActions.Add(pointsSubAction);
+                if (operation != ManagePointsOperation.Set && amountExpr.Contains('%'))
+                {
+                    // A score of 0 (first pad to fall, no-score finish) would fail the points step and stop the action.
+                    pointsSubAction.Index = 0;
+                    action.SubActions.Add(new LogicIfElseType
+                    {
+                        Index = action.SubActions.Count,
+                        LeftValue = amountExpr,
+                        Operator = ComparisonOperator.GreaterThan,
+                        RightValue = "0",
+                        TrueSubActions = [pointsSubAction]
+                    });
+                }
+                else
+                {
+                    action.SubActions.Add(pointsSubAction);
+                }
             }
 
             if (request.AddMessageSubAction)
@@ -415,17 +431,16 @@ public sealed class GameAutomationController(
                        eventType.StartsWith("Racing.", StringComparison.OrdinalIgnoreCase);
         var isTimeTrial = string.Equals(defaultCommandName, "timetrial", StringComparison.OrdinalIgnoreCase) ||
                           eventType == DefaultCommandEventTypes.RacingTimeTrialComplete;
-        var isScoreOutcome = eventType.EndsWith(".Win", StringComparison.OrdinalIgnoreCase) ||
-                             eventType.EndsWith(".Bullseye", StringComparison.OrdinalIgnoreCase) ||
-                             eventType == DefaultCommandEventTypes.RacingPodium ||
-                             eventType == DefaultCommandEventTypes.RacingDerbyKnockout ||
-                             eventType == DefaultCommandEventTypes.RacingEnd;
+        // RacingEnd fires for every racer with their full score, so it is the only racing outcome that pays.
+        var isScoreOutcome = isRacing
+            ? eventType == DefaultCommandEventTypes.RacingEnd
+            : eventType.EndsWith(".Win", StringComparison.OrdinalIgnoreCase) ||
+              eventType.EndsWith(".Bullseye", StringComparison.OrdinalIgnoreCase) ||
+              eventType == DefaultCommandEventTypes.PlatformLose;
 
         var addPoints = isScoreOutcome;
         var addMessage = isScoreOutcome || eventType is DefaultCommandEventTypes.UfoClawResult or DefaultCommandEventTypes.WheelSpinResult || isRacing;
-        var amountExpr = eventType == DefaultCommandEventTypes.PlinkoWin
-            ? "1"
-            : (isRacing && !isTimeTrial) ? "%PointsAwarded%" : isScoreOutcome ? "%Score%" : "1";
+        var amountExpr = eventType == DefaultCommandEventTypes.PlinkoWin || isTimeTrial || !isScoreOutcome ? "1" : "%Score%";
 
         return (addPoints, addMessage, amountExpr);
     }
@@ -456,16 +471,20 @@ public sealed class GameAutomationController(
             DefaultCommandEventTypes.CurlingLose => "%User% missed the button with %Score% pts on %IceCondition% (target %TargetDistance%%)",
             DefaultCommandEventTypes.CurlingStart => "%TriggeredBy% started Curling on %Condition% (target %TargetDistance%%) for %Duration%s.",
             DefaultCommandEventTypes.CurlingEnd => "Curling round ended: %TotalDrops% stones in %Duration%s.",
+            DefaultCommandEventTypes.PlatformWin => "%User% survived on platform %Pad% with a score of %Score%!",
+            DefaultCommandEventTypes.PlatformLose => "%User% fell from platform %Pad% after outlasting %PadsOutlasted% platforms (score %Score%).",
+            DefaultCommandEventTypes.PlatformStart => "%TriggeredBy% started Platforms Roulette with %Pads% platforms. Type !platform to join!",
+            DefaultCommandEventTypes.PlatformEnd => "Platforms Roulette ended: %WinnersSummary%",
             DefaultCommandEventTypes.GolfBullseye => "%User% finished on the green with %Score% pts (%StrokeNumber% stroke(s))! (bullseye on %GreenCondition%, pin %PinDistance%%)",
             DefaultCommandEventTypes.GolfWin => "%User% finished on the green with %Score% pts (%StrokeNumber% stroke(s))! (%GreenCondition%, pin %PinDistance%%)",
             DefaultCommandEventTypes.GolfLose => "%User% missed the green with %Score% pts (%StrokeNumber% stroke(s), %GreenCondition%, pin %PinDistance%%)",
             DefaultCommandEventTypes.GolfStart => "%TriggeredBy% started Golf on %Condition% (pin %TargetDistance%%) for %Duration%s.",
             DefaultCommandEventTypes.GolfEnd => "Golf round ended: %TotalDrops% shots in %Duration%s.",
             DefaultCommandEventTypes.RacingComplete => "The %GameMode% race has concluded! Winner: %Winner% (%WinnerLapTime%s)! Results: %ResultsSummary%",
-            DefaultCommandEventTypes.RacingWin => "%User% took 1ST PLACE in the %RacingMode% race with a time of %LapTime%s! (+%PointsAwarded% pts)",
+            DefaultCommandEventTypes.RacingWin => "%User% took 1ST PLACE in the %RacingMode% race with a time of %LapTime%s! (score %Score%)",
             DefaultCommandEventTypes.RacingPodium => "%User% took %Placement% place on the podium in %LapTime%s!",
             DefaultCommandEventTypes.RacingEnd => "%User% finished the race in %Placement% place (%LapTime%s)!",
-            DefaultCommandEventTypes.RacingDerbyKnockout => "%Attacker% totaled %Victim%'s kart in the Demolition Derby! (+%PointsAwarded% pts)",
+            DefaultCommandEventTypes.RacingDerbyKnockout => "%Attacker% totaled %Victim%'s kart in the Demolition Derby! (+%Score% bonus)",
             DefaultCommandEventTypes.RacingWreck => "%User% suffered a crash during the race (%WreckCount% wrecks)!",
             DefaultCommandEventTypes.RacingStart => "The green flag has dropped! %RacerCount% drivers are racing on %TrackType% (%Theme%)!",
             DefaultCommandEventTypes.RacingLobbyOpened => "A new %GameMode% race lobby is open! Type !race to join (%Duration%s)! (%Theme%)",

@@ -18,11 +18,12 @@ namespace PenguinTwitchBot.Bot.Notifications
         public const string Curling = "curling";
         public const string Golf = "golf";
         public const string Racing = "racing";
+        public const string Platform = "platform";
         public const string Starship = "starship";
         public const string UfoClaw = "ufoclaw";
         public const string Credits = "credits";
 
-        public static readonly IReadOnlyList<string> All = [Chat, Alerts, Clips, Fishing, Wheel, Overlay, Events, Parachute, Plinko, Balloon, Curling, Golf, Racing, Starship, UfoClaw, Credits];
+        public static readonly IReadOnlyList<string> All = [Chat, Alerts, Clips, Fishing, Wheel, Overlay, Events, Parachute, Plinko, Balloon, Curling, Golf, Racing, Platform, Starship, UfoClaw, Credits];
 
         private static readonly FrozenSet<string> Known = All.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 

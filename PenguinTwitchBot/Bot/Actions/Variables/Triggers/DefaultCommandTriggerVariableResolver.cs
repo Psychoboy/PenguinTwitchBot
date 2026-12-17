@@ -118,6 +118,10 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
                 ResolveCurlingVariables(variables, source, category, eventType);
                 break;
 
+            case "platform":
+                ResolvePlatformVariables(variables, source, category, eventType);
+                break;
+
             case "golf":
             case "putt":
             case "chip":
@@ -174,6 +178,7 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             else if (nameLower.Contains("steal")) commandName = "steal";
             else if (nameLower.Contains("heist")) commandName = "heist";
             else if (nameLower.Contains("death")) commandName = "death";
+            else if (nameLower.Contains("platform")) commandName = "platform";
             else if (nameLower.Contains("parachute") || nameLower.Contains("drop")) commandName = "drop";
             else if (nameLower.Contains("plinko")) commandName = "plinko";
             else if (nameLower.Contains("balloon") || nameLower.Contains("float")) commandName = "balloon";
@@ -185,7 +190,18 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
 
         if (string.IsNullOrEmpty(eventType) && !string.IsNullOrEmpty(commandName))
         {
-            if (commandName == "joinclaw")
+            if (commandName == "platform")
+            {
+                if (nameLower.Contains("win") || nameLower.Contains("surviv"))
+                    eventType = DefaultCommandEventTypes.PlatformWin;
+                else if (nameLower.Contains("lose") || nameLower.Contains("fell") || nameLower.Contains("fall"))
+                    eventType = DefaultCommandEventTypes.PlatformLose;
+                else if (nameLower.Contains("start"))
+                    eventType = DefaultCommandEventTypes.PlatformStart;
+                else if (nameLower.Contains("end"))
+                    eventType = DefaultCommandEventTypes.PlatformEnd;
+            }
+            else if (commandName == "joinclaw")
                 eventType = DefaultCommandEventTypes.UfoClawResult;
             else if (commandName == "spinwheel" || nameLower.Contains("result"))
                 eventType = DefaultCommandEventTypes.WheelSpinResult;
@@ -658,8 +674,8 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("Attacker", "Driver who delivered the total knockout", source, category, "SpeedyPenguin");
             variables.SetVariable("Victim", "Driver whose kart was totaled", source, category, "DriftKing");
             variables.SetVariable("KnockoutCount", "Total knockouts achieved by this driver in the match", source, category, "1");
-            variables.SetVariable("PointsAwarded", "Bonus points awarded for the knockout", source, category, "20");
-            variables.SetVariable("Score", "Bonus points awarded for the knockout (same as PointsAwarded)", source, category, "20");
+            variables.SetVariable("Score", "Knockout bonus score", source, category, "20");
+            variables.SetVariable("PointsAwarded", "Older name for Score", source, category, "20");
             variables.SetVariable("RacingMode", "Racing game mode", source, category, "DestructionDerby");
             variables.SetVariable("Theme", "Active seasonal or custom theme name", source, category, "Spring (Cherry Blossoms)");
         }
@@ -695,10 +711,36 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("WreckCount", "Number of collisions / wrecks suffered during the race", source, category, "0");
             variables.SetVariable("KnockoutCount", "Number of opponent karts totaled in Destruction Derby", source, category, "0");
             variables.SetVariable("IsTotaled", "True if the racer's kart was totaled in Destruction Derby", source, category, "False");
-            variables.SetVariable("PointsAwarded", "Championship / currency points awarded for finishing", source, category, "25");
-            variables.SetVariable("Score", "Point score achieved (same as PointsAwarded)", source, category, "25");
+            variables.SetVariable("Score", "Placement score for this finish (use it as the points amount in an automation)", source, category, "25");
+            variables.SetVariable("PointsAwarded", "Older name for Score", source, category, "25");
+            variables.SetVariable("HeatEliminated", "True if the racer finished outside the qualifying places of a tournament heat", source, category, "False");
             variables.SetVariable("RacingMode", "Racing game mode", source, category, "GrandPrix");
             variables.SetVariable("Theme", "Active seasonal or custom theme name", source, category, "Spring (Cherry Blossoms)");
+        }
+    }
+
+    private static void ResolvePlatformVariables(Dictionary<string, ActionVariableInfo> variables, string source, string category, string? eventType)
+    {
+        variables.SetVariable("Game", "Game name", source, category, "Platforms Roulette");
+        variables.SetVariable("Theme", "Active seasonal or custom theme name", source, category, "Winter (Snowflakes)");
+        variables.SetVariable("Pads", "Number of platforms in the round", source, category, "5");
+        variables.SetVariable("PlayerCount", "Players in the round", source, category, "12");
+        variables.SetVariable("Duration", "Join window in seconds", source, category, "60");
+        variables.SetVariable("TriggeredBy", "Who started the round", source, category, "System");
+        if (eventType != null && eventType.Equals(DefaultCommandEventTypes.PlatformEnd, StringComparison.OrdinalIgnoreCase))
+        {
+            variables.SetVariable("WinnerCount", "Players on the last platform standing", source, category, "3");
+            variables.SetVariable("WinningPad", "Number of the last platform standing (0 if nobody won)", source, category, "4");
+            variables.SetVariable("WinnersSummary", "Chat-ready summary of the winners", source, category, "PenguinFan, IceBreaker and Waddles survived on pad 4 with a score of 33!");
+            variables.SetVariable("Stopped", "True if a mod stopped the round early", source, category, "False");
+        }
+        else if (eventType != null && (eventType.Equals(DefaultCommandEventTypes.PlatformWin, StringComparison.OrdinalIgnoreCase) ||
+                                       eventType.Equals(DefaultCommandEventTypes.PlatformLose, StringComparison.OrdinalIgnoreCase)))
+        {
+            variables.SetVariable("Pad", "Platform the player stood on", source, category, "4");
+            variables.SetVariable("PadsOutlasted", "How many platforms dropped before this player's", source, category, "3");
+            variables.SetVariable("Score", "Score for this player (use it as the points amount in an automation)", source, category, "33");
+            variables.SetVariable("IsWin", "True if the player's platform was the last one standing", source, category, "True");
         }
     }
 

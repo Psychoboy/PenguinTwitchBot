@@ -529,6 +529,7 @@
       { "title": "Curling / Shuffleboard", "icon": "SportsHockey", "file": "drop-games/curling.md" },
       { "title": "Golf (Chip & Putt)", "icon": "GolfCourse", "file": "drop-games/golf.md" },
       { "title": "Racing", "icon": "DirectionsCar", "file": "drop-games/racing.md" },
+      { "title": "Platforms Roulette", "icon": "ViewColumn", "file": "drop-games/platform.md" },
       { "title": "Themes & Emotes", "icon": "Palette", "file": "drop-games/themes.md" },
       { "title": "Triggers & Sub-Actions", "icon": "Bolt", "file": "drop-games/subactions.md", "docs": "actions/game-triggers" }
     ]
@@ -584,6 +585,16 @@
       { "title": "Curling Mechanics", "icon": "SportsHockey", "file": "drop-games/curling.md" },
       { "title": "Overlay & HUD", "icon": "Tv", "file": "drop-games/overview.md" },
       { "title": "Triggers & Automation", "icon": "Bolt", "file": "drop-games/subactions.md", "docs": "actions/game-triggers" }
+    ]
+  },
+  {
+    "id": "platform-game",
+    "section": "Games",
+    "title": "Platforms Roulette Guide",
+    "icon": "ViewColumn",
+    "tabs": [
+      { "title": "Platforms Roulette", "icon": "ViewColumn", "file": "drop-games/platform.md" },
+      { "title": "Overlay & HUD", "icon": "Tv", "file": "drop-games/overview.md" }
     ]
   },
   {

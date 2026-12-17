@@ -70,7 +70,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Curling
             var slideDist = CalculateSlideDistance(v0, dragMultiplier);
 
             // Determine orientation: horizontal vs vertical
-            var isHorizontal = settings.StripPosition is CurlingStripPosition.Bottom or CurlingStripPosition.Top;
+            var isHorizontal = settings.StripPosition is OverlayStripPosition.Bottom or OverlayStripPosition.Top;
             var isReversed = SlideShotPhysics.ResolveIsReversed(settings.SlideDirection, record.DropToken, isReversedOverride);
 
             var startPos = SlideShotPhysics.DefaultTeePosition(isReversed);

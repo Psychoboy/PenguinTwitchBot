@@ -91,7 +91,7 @@ Launches fireworks from [Fireworks](/actions/sub-actions#fireworks) steps. **Tes
 
 ### Games
 
-**Parachute Drop, Plinko Bounce, Balloon Ascent, Curling & Shuffleboard, Golf, Racing, UFO Claw, Wheel** and the two **Starship Expedition** widgets show those [games](/guides/games). Their settings are on each game's page.
+**Parachute Drop, Plinko Bounce, Balloon Ascent, Curling & Shuffleboard, Golf, Racing, Platforms Roulette, UFO Claw, Wheel** and the two **Starship Expedition** widgets show those [games](/guides/games). Their settings are on each game's page.
 
 ### Timer
 

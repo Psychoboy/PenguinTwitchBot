@@ -14,7 +14,7 @@ Racing is **off by default**. Turn on **Enable Racing** at the top of `/games/ra
 - **Open Lobby Countdown**: When a race starts (either manually, via sub-action, or automatically when a viewer types `!race`), a lobby countdown timer opens (`LobbyDurationSeconds`, default `45s`).
 - **Grid Lineup**: Viewers join by typing `!race [emote]` (or aliases `!racing`, `!kart`, `!grandprix`) in chat. Each racer appears in the starting grid with their Twitch username color and custom emote or theme kart.
 - **Green Flag & Laps**: Once the lobby timer expires (or a moderator runs `!race launch` / `!race go`), the starting lights count down and all racers launch simultaneously for the configured number of laps (`TotalLaps`, default `3`).
-- **Photo Finish & Podium**: Final placements (`1st`, `2nd`, `3rd`, etc.) and lap times are determined on the overlay and reported back to the bot to award points and fire triggers.
+- **Photo Finish & Podium**: Final placements (`1st`, `2nd`, `3rd`, etc.) and lap times are determined on the overlay and reported back to the bot to score each racer and fire triggers.
 
 ### 2. Last Kart Elimination (`Elimination`)
 - **Lap-by-Lap Elimination**: Works like Grand Prix, except at the end of every lap, the racer in **last place** is eliminated from the track until only the top finishers remain!
@@ -28,7 +28,7 @@ Racing is **off by default**. Turn on **Enable Racing** at the top of `/games/ra
 - Whenever more viewers join the lobby than can fit on the track at once (`MaxRacersPerHeat`, default `12`), the bot automatically organizes a **Multi-Heat Tournament**:
   1. Entrants are divided evenly across qualifying heats (e.g., *Heat 1 of 3*, *Heat 2 of 3*, *Heat 3 of 3*).
   2. The top finishers (or top survivors in Destruction Derby) from each qualifying heat advance to the **Championship Final**.
-  3. Points and placement triggers are awarded during the Championship Final, and `%IsTournamentFinal%` is set to `True`.
+  3. Placement triggers fire during the Championship Final, and `%IsTournamentFinal%` is set to `True`. Racers who do not qualify get a **Race End** trigger with the participation score when their heat finishes, with `%HeatEliminated%` set to `True`. Use it in a Logic If/Else step if an automation should only run for final results.
 
 ### 5. Solo Time Trial (`!timetrial` / `!tt`)
 - Viewers can run a solo 1-lap hot-lap time trial anytime no mass-start lobby or race is active.
@@ -83,9 +83,10 @@ Just like Parachute Drop and Plinko, **Racing sessions automatically queue** if 
 
 ---
 
-## Points & Outcome Automations
+## Score & Outcome Automations
 
-- **Built-in Point Payouts**: Configure automatic point rewards on `/games/racing` for **1st Place** (`WinPointsFirst`), **2nd Place** (`WinPointsSecond`), **3rd Place** (`WinPointsThird`), **Participation** (`ParticipationPoints`), and **Destruction Derby Knockout Bonus** (`DerbyKnockoutPoints`). The total points awarded to a racer are passed to triggers in both `%PointsAwarded%` and `%Score%`.
+- **Placement Score**: Racing does not pay points itself, like every other overlay game. Set the score for **1st Place**, **2nd Place**, **3rd Place**, **Participation** and the **Derby Knockout Bonus** on the **Score & Audio** tab. Each racer's total is passed to triggers as `%Score%` (`%PointsAwarded%` still works as an older name).
+- **Paying Points**: The default Outcome Automation for **Race End** adds `%Score%` points when the score is above 0, because Race End fires once for every racer. Win, Podium and Knockout fire too, so only add points there if you want an extra bonus.
 - **Outcome Automations Wizard**: At the bottom of `/games/racing`, you can configure one-click automated actions (such as chat announcements, sound effects, or extra point bonuses) for both **Mass Race & Derby Outcomes (`!race`)** and **Solo Time Trial Outcomes (`!timetrial`)**.
 - **Trigger Filters**: When attaching actions to Racing triggers (`Racing Win`, `Racing Podium`, `Racing - Racer Finished`, `Racing - Race Match Concluded`, `Racing - Destruction Derby Knockout`, `Racing Collision / Wreck`), you can filter by:
   - **Placements** (e.g., `1` or `1,2,3`)

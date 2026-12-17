@@ -13,6 +13,8 @@ public static class UsageGameNames
         ["Curling"] = "Curling",
         ["Golf"] = "Golf",
         ["Racing"] = "Racing",
+        ["PlatformRoulette"] = "Platforms Roulette",
+        ["platform"] = "Platforms Roulette",
         ["StarshipExpedition"] = "Starship Expedition",
         ["starship"] = "Starship Expedition",
         ["Fishing"] = "Fishing",
@@ -30,7 +32,7 @@ public static class UsageGameNames
         ["First"] = "First",
     };
 
-    private static readonly HashSet<string> ControlArguments = new(StringComparer.OrdinalIgnoreCase) { "start", "stop", "advance" };
+    private static readonly HashSet<string> ControlArguments = new(StringComparer.OrdinalIgnoreCase) { "start", "stop", "advance", "go" };
 
     public static string? Resolve(string? moduleOrGameType) =>
         moduleOrGameType != null && ByModule.TryGetValue(moduleOrGameType, out var name) ? name : null;

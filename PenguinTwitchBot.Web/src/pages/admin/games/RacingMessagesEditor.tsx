@@ -63,12 +63,12 @@ const WINNERS_FIELDS: MessageFieldSpec[] = [
   {
     key: 'raceWin',
     label: '1st Place Winner Announcement',
-    description: 'Placeholders: {user}, {time}, {points}',
+    description: 'Placeholders: {user}, {time}, {score}',
   },
   {
     key: 'derbyChampion',
     label: 'Demolition Derby Champion Announcement',
-    description: 'Placeholders: {user}, {kills}, {points}, {time}',
+    description: 'Placeholders: {user}, {kills}, {score}, {time}',
   },
   {
     key: 'derbyKnockout',

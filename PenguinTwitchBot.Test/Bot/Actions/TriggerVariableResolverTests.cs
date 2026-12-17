@@ -61,6 +61,19 @@ namespace PenguinTwitchBot.Test.Bot.Actions
             Assert.Contains(TriggerCatalog.AllTriggers, trigger => trigger.DefaultCommandName == "joinclaw" && trigger.DefaultCommandEventType == DefaultCommandEventTypes.UfoClawResult);
         }
 
+        [Theory]
+        [InlineData("Platforms Roulette - Survived", "PadsOutlasted")]
+        [InlineData("Platforms Roulette - Round Ended", "WinnersSummary")]
+        public void DefaultCommandTriggerVariableResolver_InfersPlatformEventsFromTheName(string name, string expectedVariable)
+        {
+            var resolver = new DefaultCommandTriggerVariableResolver();
+            var variables = new Dictionary<string, ActionVariableInfo>();
+
+            resolver.ResolveVariables(new TriggerType { Type = TriggerTypes.DefaultCommand, Name = name }, variables);
+
+            Assert.True(variables.ContainsKey(expectedVariable));
+        }
+
         [Fact]
         public void DefaultCommandTriggerVariableResolver_ResolvesGambleVariables()
         {

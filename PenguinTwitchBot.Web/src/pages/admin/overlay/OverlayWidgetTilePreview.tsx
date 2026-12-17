@@ -200,6 +200,7 @@ export function getWidgetTileColor(widgetType: string): string {
     case 'curling':
     case 'golf':
     case 'racing':
+    case 'platform':
       return 'rgba(0, 150, 136, 0.32)';
     default:
       return 'rgba(96, 125, 139, 0.35)';

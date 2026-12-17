@@ -578,6 +578,7 @@
         if (currentTheme && currentTheme.golfGreenImageUrl) getLoadedImage(currentTheme.golfGreenImageUrl);
         if (currentTheme && currentTheme.golfFlagPinImageUrl) getLoadedImage(currentTheme.golfFlagPinImageUrl);
 
+        newBall.inRound = sessionState.isActive;
         activeBalls.push(newBall);
         ensureHeartbeat();
         const sounds = msg.sounds || sessionState.sounds || {};
@@ -951,11 +952,12 @@
 
         const m = getTrackMetrics();
         stepPhysics(dt, m);
+        DropGamesCommon.holdRoundEndWhileMoving(sessionState, now, activeBalls.some(b => b.inRound && !b.completed));
 
         // Clean up expired balls first
         for (let i = activeBalls.length - 1; i >= 0; i--) {
             const ball = activeBalls[i];
-            if (ball.completed && typeof DropGamesCommon !== 'undefined' && DropGamesCommon.calculateDropAlpha) {
+            if (ball.completed) {
                 const fade = DropGamesCommon.calculateDropAlpha(ball.landedAtMs, now, sessionState, ball.isLeader, {
                     dimDelay: 3500,
                     dimDuration: 2000,
@@ -980,31 +982,27 @@
         const isCourseVisible = sessionState.isActive || hasActiveBalls || now < boardConfig.visibleUntil;
 
         if (isCourseVisible) {
-            if (typeof DropGamesCommon !== 'undefined') {
-                if (DropGamesCommon.syncAmbientParticles) {
-                    DropGamesCommon.syncAmbientParticles(ambientParticles, {
-                        width,
-                        height,
-                        currentTheme,
-                        isVisible: isCourseVisible,
-                        maxDensity: 45
-                    });
-                }
-                if (DropGamesCommon.updateAndDrawAmbientParticles) {
-                    DropGamesCommon.updateAndDrawAmbientParticles(ctx, ambientParticles, {
-                        dtSec: dt,
-                        width,
-                        height,
-                        currentTheme,
-                        isVisible: isCourseVisible
-                    });
-                }
-            }
+            const fadeAlpha = DropGamesCommon.boardAlpha(sessionState, now, hasActiveBalls, boardConfig.visibleUntil);
+            DropGamesCommon.syncAmbientParticles(ambientParticles, {
+                width,
+                height,
+                currentTheme,
+                isVisible: isCourseVisible,
+                maxDensity: 45
+            });
+            DropGamesCommon.updateAndDrawAmbientParticles(ctx, ambientParticles, {
+                dtSec: dt,
+                width,
+                height,
+                currentTheme,
+                isVisible: isCourseVisible,
+                alpha: fadeAlpha
+            });
 
             // Optional fairway backdrop (default 0.0 = completely invisible!)
             if (boardConfig.boardAlpha > 0.005) {
                 ctx.save();
-                ctx.globalAlpha = Math.max(0, Math.min(1, boardConfig.boardAlpha));
+                ctx.globalAlpha = Math.max(0, Math.min(1, boardConfig.boardAlpha)) * fadeAlpha;
                 ctx.fillStyle = '#14532D';
                 ctx.fillRect(m.x, m.y, m.w, m.h);
                 ctx.restore();
@@ -1012,6 +1010,7 @@
 
             if (boardConfig.showBoardBorders) {
                 ctx.save();
+                ctx.globalAlpha = fadeAlpha;
                 ctx.strokeStyle = 'rgba(74, 222, 128, 0.35)';
                 ctx.lineWidth = 1.5;
                 ctx.strokeRect(m.x + 1, m.y + 1, m.w - 2, m.h - 2);
@@ -1022,21 +1021,23 @@
             const greenImg = (currentTheme && currentTheme.golfGreenImageUrl) ? getLoadedImage(currentTheme.golfGreenImageUrl) : null;
             const flagImg = (currentTheme && currentTheme.golfFlagPinImageUrl) ? getLoadedImage(currentTheme.golfFlagPinImageUrl) : null;
 
-            if (typeof DropGamesCommon !== 'undefined' && DropGamesCommon.drawGolfGreen) {
-                DropGamesCommon.drawGolfGreen(ctx, {
-                    cx: m.targetCenterX,
-                    cy: m.targetCenterY,
-                    greenRadius: m.greenRadius,
-                    cupRadius: m.cupRadius,
-                    alpha: typeof boardConfig.targetAlpha === 'number' ? boardConfig.targetAlpha : 0.45,
-                    theme: currentTheme || {},
-                    greenImage: greenImg,
-                    flagImage: flagImg,
-                    now: now
-                });
-            }
+            DropGamesCommon.drawGolfGreen(ctx, {
+                cx: m.targetCenterX,
+                cy: m.targetCenterY,
+                greenRadius: m.greenRadius,
+                cupRadius: m.cupRadius,
+                alpha: typeof boardConfig.targetAlpha === 'number' ? boardConfig.targetAlpha : 0.45,
+                fade: fadeAlpha,
+                theme: currentTheme || {},
+                greenImage: greenImg,
+                flagImage: flagImg,
+                now: now
+            });
 
+            ctx.save();
+            ctx.globalAlpha = fadeAlpha;
             drawConditionPill(m);
+            ctx.restore();
         } else {
             if (ambientParticles.length > 0) ambientParticles.length = 0;
             if (particles.length > 0) particles.length = 0;

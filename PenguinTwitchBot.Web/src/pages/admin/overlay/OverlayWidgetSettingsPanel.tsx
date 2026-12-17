@@ -73,6 +73,7 @@ const GAME_ROUTES: Record<string, { label: string; route: string }> = {
   curling: { label: 'Curling & Shuffleboard', route: '/games/curling' },
   golf: { label: 'Golf (Chip & Putt)', route: '/games/golf' },
   racing: { label: 'Racing Minigame', route: '/games/racing' },
+  platform: { label: 'Platforms Roulette', route: '/games/platform' },
 };
 
 interface OverlayWidgetSettingsPanelProps {
