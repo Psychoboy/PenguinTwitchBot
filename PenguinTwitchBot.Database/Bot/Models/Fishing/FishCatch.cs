@@ -17,5 +17,9 @@ namespace PenguinTwitchBot.Database.Bot.Models.Fishing
         public double Weight { get; set; } = 0;
         public int GoldEarned { get; set; } = 0;
         public DateTime CaughtAt { get; set; } = DateTime.UtcNow;
+
+        // Null means the catch predates this being recorded.
+        public bool? FrenzyActive { get; set; }
+        public bool? BoostModeActive { get; set; }
     }
 }

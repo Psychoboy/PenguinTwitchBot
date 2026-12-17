@@ -1133,11 +1133,17 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
 
+                b.Property<bool?>("BoostModeActive")
+                    .HasColumnType("boolean");
+
                 b.Property<DateTime>("CaughtAt")
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<Guid>("FishTypeId")
                     .HasColumnType("uuid");
+
+                b.Property<bool?>("FrenzyActive")
+                    .HasColumnType("boolean");
 
                 b.Property<int>("GoldEarned")
                     .HasColumnType("integer");

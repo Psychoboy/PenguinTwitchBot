@@ -331,7 +331,9 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 Stars = stars,
                 Weight = weight,
                 GoldEarned = gold,
-                CaughtAt = DateTime.UtcNow
+                CaughtAt = DateTime.UtcNow,
+                FrenzyActive = activeFrenzy != null,
+                BoostModeActive = settings?.BoostMode == true
             };
 
             db.FishCatches.Add(fishCatch);

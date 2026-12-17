@@ -1127,11 +1127,17 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("TEXT");
 
+                b.Property<bool?>("BoostModeActive")
+                    .HasColumnType("INTEGER");
+
                 b.Property<DateTime>("CaughtAt")
                     .HasColumnType("TEXT");
 
                 b.Property<Guid>("FishTypeId")
                     .HasColumnType("TEXT");
+
+                b.Property<bool?>("FrenzyActive")
+                    .HasColumnType("INTEGER");
 
                 b.Property<int>("GoldEarned")
                     .HasColumnType("INTEGER");
