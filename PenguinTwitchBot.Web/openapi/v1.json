@@ -30014,8 +30014,7 @@
           "prize",
           "imageUrl",
           "pointTypeName",
-          "pastWinners",
-          "unmatchedExclusions"
+          "pastWinners"
         ],
         "type": "object",
         "properties": {
@@ -30039,10 +30038,6 @@
             "items": {
               "$ref": "#/components/schemas/GiveawayWinnerAdminDto"
             }
-          },
-          "unmatchedExclusions": {
-            "type": "integer",
-            "format": "int32"
           }
         }
       },

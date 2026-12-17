@@ -104,11 +104,9 @@ public class LiveToolsControllersTests
     public async Task GiveawayAdminController_ReportsUnmatchedExclusions()
     {
         var giveaway = Substitute.For<IGiveawayFeature>();
-        giveaway.PastWinners().Returns([]);
         giveaway.GetAllExclusions().Returns(
         [
             new GiveawayExclusion { Username = "gone" },
-            new GiveawayExclusion { Username = "expired", ExpireDateTime = DateTime.UtcNow.AddDays(-1) },
             new GiveawayExclusion { UserId = "7", Username = "oldname" },
         ]);
         var names = Substitute.For<IDisplayNameResolver>();
@@ -116,10 +114,8 @@ public class LiveToolsControllersTests
         var controller = CreateGiveawayController(giveaway, Substitute.For<IViewerFeature>(), names);
 
         var list = (IReadOnlyList<GiveawayExclusionDto>)((OkObjectResult)(await controller.GetExclusions()).Result!).Value!;
-        var draw = (GiveawayDrawStateDto)((OkObjectResult)(await controller.GetDrawState()).Result!).Value!;
 
-        Assert.Equal([("gone", false), ("expired", false), ("newname", true)], list.Select(e => (e.Username, e.IsMatched)));
-        Assert.Equal(1, draw.UnmatchedExclusions);
+        Assert.Equal([("gone", false), ("newname", true)], list.Select(e => (e.Username, e.IsMatched)));
     }
 
     private static GiveawayAdminController CreateGiveawayController(

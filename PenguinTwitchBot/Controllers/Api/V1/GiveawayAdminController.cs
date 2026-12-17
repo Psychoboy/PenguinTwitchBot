@@ -49,13 +49,11 @@ public sealed class GiveawayAdminController(
         var prize = await giveawayFeature.GetPrize();
         var imageUrl = await giveawayFeature.GetImageUrl();
         var pointType = await pointsSystem.GetPointTypeForGame("GiveawayFeature");
-        var exclusions = await giveawayFeature.GetAllExclusions();
         return new GiveawayDrawStateDto(
             prize ?? string.Empty,
             imageUrl,
             pointType?.Name,
-            await MapWinnersAsync(winners),
-            exclusions.Count(e => e.UserId.Length == 0 && (e.ExpireDateTime == null || e.ExpireDateTime > DateTime.UtcNow)));
+            await MapWinnersAsync(winners));
     }
 
     [HttpPost("close")]

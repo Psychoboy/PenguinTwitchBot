@@ -64,7 +64,7 @@ In **Giveaways → Giveaway Exclusions**, add a username, an optional end date (
 
 Excluded people can still buy entries, but they're never picked, and the bot doesn't tell them. After the end date they're back in, without you doing anything.
 
-An exclusion stays with the Twitch account, so changing their name doesn't get anyone back in. **Not matched** next to a name means the bot couldn't find an account for it, so nobody is excluded. If you know the new name, add it and delete the old one. **Draw Giveaway** also warns you while there are any.
+An exclusion stays with the Twitch account, so changing their name doesn't get anyone back in. **Not matched** next to a name means the bot couldn't find an account for it, so nobody is excluded. If you know the new name, add it and delete the old one.
 
 ## Past winners
 

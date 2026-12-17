@@ -1,7 +1,5 @@
 import {
   Accordion,
-  Alert,
-  Anchor,
   Badge,
   Button,
   Card,
@@ -19,7 +17,6 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   Dices,
   Gift,
   Heart,
@@ -31,7 +28,6 @@ import {
   Trophy,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   closeGiveaway,
   drawGiveawayWinner,
@@ -151,12 +147,6 @@ function GiveawayDrawContent() {
           <Title order={2}>Draw Giveaway</Title>
           <HelpButton topic="giveaway-draw" />
         </Group>
-
-        {query.data.unmatchedExclusions > 0 && (
-          <Alert color="ptbWarning" icon={<AlertTriangle size={16} />}>
-            {query.data.unmatchedExclusions === 1 ? '1 exclusion has' : `${query.data.unmatchedExclusions} exclusions have`} no effect. <Anchor component={Link} to="/giveaway/exclusions" size="sm">Check before you draw</Anchor>
-          </Alert>
-        )}
 
         <Card withBorder className="ptb-surface" padding="md">
           <Group justify="center" gap="sm" wrap="wrap">

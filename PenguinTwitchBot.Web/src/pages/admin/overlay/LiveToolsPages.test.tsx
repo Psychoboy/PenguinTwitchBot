@@ -117,7 +117,7 @@ describe('CP-2.2 Overlays & Live Tools Pages', () => {
       }
       return Promise.resolve(
         new Response(
-          JSON.stringify({ prize: 'Space Ship', imageUrl: null, pastWinners: [], unmatchedExclusions: 1 }),
+          JSON.stringify({ prize: 'Space Ship', imageUrl: null, pastWinners: [] }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         )
       );
@@ -128,8 +128,6 @@ describe('CP-2.2 Overlays & Live Tools Pages', () => {
       expect(screen.getByText('Draw Giveaway')).toBeInTheDocument();
       expect(screen.getByText('Space Ship')).toBeInTheDocument();
     });
-    expect(screen.getByText(/1 exclusion has no effect/)).toBeInTheDocument();
-    expect(screen.queryByText(/oldname/)).not.toBeInTheDocument();
     unmount();
 
     renderWithProviders(<GiveawayExclusionsPage />);

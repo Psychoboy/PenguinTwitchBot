@@ -15,8 +15,7 @@ public sealed record GiveawayDrawStateDto(
     string Prize,
     string? ImageUrl,
     string? PointTypeName,
-    IReadOnlyList<GiveawayWinnerAdminDto> PastWinners,
-    int UnmatchedExclusions);
+    IReadOnlyList<GiveawayWinnerAdminDto> PastWinners);
 
 public sealed record GiveawayPointTypeOptionDto(Guid Id, string Name);
 
