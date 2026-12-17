@@ -55,7 +55,7 @@ Add, change or turn off fish. For each you can set a weight, gold, categories su
 | Durability | Wears out and breaks, and can be repaired |
 | Admin Only | Hidden from the shop, so you can give it as a prize |
 
-**Generate Default Items** adds a balanced set. **Update Item Prices** works out prices from how long you want the best gear to take.
+**Generate Default Items** adds a balanced set. **Update Item Prices** works out prices from how many weeks you want the best gear to take. For more choices, use [Balance Analysis](#set-prices).
 
 ### Tournaments
 
@@ -95,14 +95,30 @@ The three wizards here make actions for channel points or bits: several casts at
 At 0, the cooldown set for `!fish` under **Default Commands** is used instead.
 
 ::: danger Reset All User Data
-This deletes everyone's catches, gold and gear for good. Fish and shop items stay.
+This deletes everyone's catches, gold, gear and repair history for good. Fish and shop items stay. [Make a backup](/running/backups) first.
+
+The bot saves how often your viewers fish before it deletes anything, so it can still [suggest prices](#set-prices).
 :::
 
 ### Players and Simulator
 
 **Players** lets you give or take gold, and give items. **Simulator** runs up to 10,000 pretend casts with the gear you choose, so you can check prices before viewers do.
 
-**Fishing Admin → Balance Analysis** compares real catches with the expected ones, and suggests prices. [How to read it](/reference/features/fishing/balance-analysis).
+### Check the balance
+
+**Fishing Admin → Balance Analysis** answers three questions from how your viewers really fish:
+
+- Are players gaining or losing gold?
+- How long until their next upgrade?
+- Are the boards still moving?
+
+If something needs changing, it suggests one thing to try. To see what other accident chances or repair costs would do first, use the **What If** tab. [How it decides](/reference/features/fishing/balance-analysis).
+
+### Set prices
+
+In **Balance Analysis → Dynamic Pricing**, choose how many weeks it should take to earn every set, and whether that's for your casual, regular or heavy players. **Calculate Prices** shows the new prices and how long each set would take. Nothing changes until you click **Apply Recommendations**.
+
+Prices are based on how often your viewers really fish, and on your current fish, accidents and repairs. If you run a lot of frenzies, the bot counts those too. [All the settings](/reference/features/fishing/balance-analysis#dynamic-pricing).
 
 ## Use it in actions
 

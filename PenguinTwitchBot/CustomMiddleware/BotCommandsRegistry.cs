@@ -519,6 +519,7 @@ namespace PenguinTwitchBot.CustomMiddleware
             services.AddSingleton<IFishingShopService, FishingShopService>();
             services.AddSingleton<IFishingInventoryService, FishingInventoryService>();
             services.AddSingleton<IFishingGameplayService, FishingGameplayService>();
+            services.AddSingleton<IFishingHabitsService, FishingHabitsService>();
             services.AddSingleton<IFishingAnalyticsService, FishingAnalyticsService>();
             services.AddSingleton<IFishingLeaderboardService, FishingLeaderboardService>();
             services.AddSingleton<IFishingHelpDataService, FishingHelpDataService>();

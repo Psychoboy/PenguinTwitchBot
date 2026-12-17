@@ -12,6 +12,7 @@ namespace PenguinTwitchBot.Controllers.Api.V1;
 [Authorize(Roles = "Streamer, Editor")]
 public sealed class FishingToolsController(
     IFishingAnalyticsService analyticsService,
+    IFishingHabitsService habitsService,
     IFishingShopService shopService,
     IFishingHelpDataService helpDataService,
     ImageProcessingService imageProcessor,
@@ -20,73 +21,40 @@ public sealed class FishingToolsController(
     private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".gif", ".webp"];
     private static readonly string[] VariantSuffixes = ["_thumbnail", "_small", "_medium", "_large"];
 
-    [HttpPost("balance-report")]
-    [ProducesResponseType(typeof(FishingBalanceReport), StatusCodes.Status200OK)]
-    public async Task<ActionResult<FishingBalanceReport>> GetBalanceReport([FromBody] BalanceReportRequest? request)
+    [HttpGet("checkup")]
+    [ProducesResponseType(typeof(FishingCheckup), StatusCodes.Status200OK)]
+    public async Task<ActionResult<FishingCheckup>> GetCheckup() => Ok(await analyticsService.GetCheckup());
+
+    [HttpPost("what-if")]
+    [ProducesResponseType(typeof(FishingWhatIf), StatusCodes.Status200OK)]
+    public async Task<ActionResult<FishingWhatIf>> TryOdds([FromBody] FishingWhatIfRequest request) => Ok(await analyticsService.TryOdds(request.Odds));
+
+    [HttpGet("pricing/settings")]
+    [ProducesResponseType(typeof(FishingPricingSettingsDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<FishingPricingSettingsDto>> GetPricingSettings() =>
+        Ok(new FishingPricingSettingsDto(await habitsService.GetPricingSettings(), await habitsService.GetSavedHabits()));
+
+    [HttpPost("pricing/save-habits")]
+    [ProducesResponseType(typeof(FishingHabits), StatusCodes.Status200OK)]
+    public async Task<ActionResult<FishingHabits>> SaveHabits()
     {
-        if (request?.StartDate != null && request.EndDate != null && request.StartDate > request.EndDate)
-        {
-            return Problem(
-                title: "Invalid date range",
-                detail: "StartDate cannot be after EndDate.",
+        var habits = await habitsService.SaveHabits();
+        return habits != null
+            ? Ok(habits)
+            : Problem(
+                title: "Nothing to save",
+                detail: "Nobody has fished in the chosen number of days.",
                 statusCode: StatusCodes.Status400BadRequest);
-        }
-
-        var report = await analyticsService.AnalyzeGameBalance(request?.StartDate, request?.EndDate);
-        return Ok(report);
-    }
-
-    [HttpPost("balance-simulate")]
-    [ProducesResponseType(typeof(BalanceSimulationResult), StatusCodes.Status200OK)]
-    public async Task<ActionResult<BalanceSimulationResult>> SimulateBalance([FromBody] BalanceSimulationScenario? scenario)
-    {
-        if (scenario == null)
-        {
-            return Problem(
-                title: "Invalid scenario",
-                detail: "Simulation scenario payload is required.",
-                statusCode: StatusCodes.Status400BadRequest);
-        }
-
-        if (!double.IsFinite(scenario.LineSnapChance) ||
-            !double.IsFinite(scenario.RodSnapChance) ||
-            !double.IsFinite(scenario.ReelJamChance) ||
-            !double.IsFinite(scenario.TackleBoxLostChance) ||
-            !double.IsFinite(scenario.NetBreakChance) ||
-            !double.IsFinite(scenario.RepairCostMultiplier) ||
-            !double.IsFinite(scenario.AttemptsPerSession) ||
-            !double.IsFinite(scenario.StreamsPerWeek))
-        {
-            return Problem(
-                title: "Invalid scenario",
-                detail: "All simulation numeric parameters must be finite numbers.",
-                statusCode: StatusCodes.Status400BadRequest);
-        }
-
-        var normalized = new BalanceSimulationScenario
-        {
-            LineSnapChance = Math.Clamp(scenario.LineSnapChance, 0.0, 1.0),
-            RodSnapChance = Math.Clamp(scenario.RodSnapChance, 0.0, 1.0),
-            ReelJamChance = Math.Clamp(scenario.ReelJamChance, 0.0, 1.0),
-            TackleBoxLostChance = Math.Clamp(scenario.TackleBoxLostChance, 0.0, 1.0),
-            NetBreakChance = Math.Clamp(scenario.NetBreakChance, 0.0, 1.0),
-            RepairCostMultiplier = Math.Clamp(scenario.RepairCostMultiplier, 0.0, 10.0),
-            AttemptsPerSession = Math.Clamp(scenario.AttemptsPerSession, 1.0, 500.0),
-            StreamsPerWeek = Math.Clamp(scenario.StreamsPerWeek, 0.5, 28.0),
-            SelectedLoadoutTier = string.IsNullOrWhiteSpace(scenario.SelectedLoadoutTier) ? "Mid" : scenario.SelectedLoadoutTier.Trim(),
-            CustomShopItemIds = scenario.CustomShopItemIds ?? []
-        };
-
-        var result = await analyticsService.SimulateScenario(normalized);
-        return Ok(result);
     }
 
     [HttpPost("pricing/preview")]
     [ProducesResponseType(typeof(PricingPreviewResponseDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<PricingPreviewResponseDto>> PreviewPricing([FromBody] PricingPreviewRequest? request)
+    public async Task<ActionResult<PricingPreviewResponseDto>> PreviewPricing([FromBody] FishingPricingSettings? request)
     {
-        var weeks = Math.Clamp(request?.TargetWeeksForEndgame ?? 26, 4, 52);
-        var recommended = await analyticsService.CalculateRecommendedPricing(weeks);
+        var settings = (request ?? await habitsService.GetPricingSettings()).Normalize();
+        await habitsService.SavePricingSettings(settings);
+        var plan = await analyticsService.PlanPricing(settings);
+        var recommended = plan.Prices;
         var allItems = await shopService.GetAllShopItems();
 
         var previewRows = allItems
@@ -109,7 +77,14 @@ public sealed class FishingToolsController(
             })
             .ToList();
 
-        return Ok(new PricingPreviewResponseDto(weeks, previewRows.ToDictionary(r => r.ItemName, r => r.RecommendedPrice, StringComparer.OrdinalIgnoreCase), previewRows));
+        return Ok(new PricingPreviewResponseDto(
+            plan.Settings,
+            plan.HabitsSource.ToString(),
+            plan.Habits,
+            plan.BonusTimePercent,
+            previewRows.ToDictionary(r => r.ItemName, r => r.RecommendedPrice, StringComparer.OrdinalIgnoreCase),
+            previewRows,
+            plan.Sets));
     }
 
     [HttpPost("pricing/apply")]

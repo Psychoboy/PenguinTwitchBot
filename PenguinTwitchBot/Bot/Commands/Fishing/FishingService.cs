@@ -1732,6 +1732,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
             // Remove all user snap history records
             await db.FishingSnapEvents.ExecuteDeleteAllAsync();
+
+            await db.FishingRepairEvents.ExecuteDeleteAllAsync();
         }
 
         public async Task<int> SyncAllFishRarities()

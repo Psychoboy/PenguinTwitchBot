@@ -25,41 +25,17 @@ public sealed class FishingToolsControllerTests
         env.WebRootPath.Returns(webRootPath ?? Path.Combine(Path.GetTempPath(), $"ptb-test-{Guid.NewGuid():N}"));
         var imageProcessor = new ImageProcessingService(NullLogger<ImageProcessingService>.Instance);
 
-        analytics.AnalyzeGameBalance(Arg.Any<DateTime?>(), Arg.Any<DateTime?>())
-            .Returns(new FishingBalanceReport { TopGearTotalCost = 5000 });
-        analytics.SimulateScenario(Arg.Any<BalanceSimulationScenario>())
-            .Returns(new BalanceSimulationResult { FinancialStatus = "Sustainable Growth", NetGoldPerAttempt = 12.5 });
-        analytics.CalculateRecommendedPricing(Arg.Any<int>())
-            .Returns(new Dictionary<string, int> { ["Pro Rod"] = 1200 });
+        analytics.PlanPricing(Arg.Any<FishingPricingSettings>())
+            .Returns(x => new FishingPricingPlan(
+                x.Arg<FishingPricingSettings>(), FishingHabitsSource.Default, FishingHabits.CreateDefault(DateTime.UtcNow), 0,
+                new Dictionary<string, int> { ["Pro Rod"] = 1200 }, []));
         shop.GetAllShopItems().Returns([
             new FishingShopItem { Id = Guid.NewGuid(), Name = "Pro Rod", Cost = 800, EquipmentSlot = EquipmentSlot.Rod },
             new FishingShopItem { Id = Guid.NewGuid(), Name = "Worm Bait", Cost = 20, EquipmentSlot = EquipmentSlot.Bait, MaxUses = 5 }
         ]);
 
-        var controller = new FishingToolsController(analytics, shop, help, imageProcessor, env);
+        var controller = new FishingToolsController(analytics, Substitute.For<IFishingHabitsService>(), shop, help, imageProcessor, env);
         return (controller, analytics, shop);
-    }
-
-    [Fact]
-    public async Task GetBalanceReport_RejectsInvertedDateRange()
-    {
-        var (controller, _, _) = CreateController();
-        var req = new BalanceReportRequest(DateTime.UtcNow, DateTime.UtcNow.AddDays(-1));
-
-        var result = await controller.GetBalanceReport(req);
-        var obj = Assert.IsType<ObjectResult>(result.Result);
-        Assert.Equal(StatusCodes.Status400BadRequest, obj.StatusCode);
-    }
-
-    [Fact]
-    public async Task SimulateBalance_RejectsNonFiniteParameters()
-    {
-        var (controller, _, _) = CreateController();
-        var scenario = new BalanceSimulationScenario { LineSnapChance = double.NaN };
-
-        var result = await controller.SimulateBalance(scenario);
-        var obj = Assert.IsType<ObjectResult>(result.Result);
-        Assert.Equal(StatusCodes.Status400BadRequest, obj.StatusCode);
     }
 
     [Fact]
@@ -67,7 +43,7 @@ public sealed class FishingToolsControllerTests
     {
         var (controller, _, _) = CreateController();
 
-        var result = await controller.PreviewPricing(new PricingPreviewRequest(26));
+        var result = await controller.PreviewPricing(new FishingPricingSettings());
         var ok = Assert.IsType<OkObjectResult>(result.Result);
         var body = Assert.IsType<PricingPreviewResponseDto>(ok.Value);
         Assert.Single(body.Items);

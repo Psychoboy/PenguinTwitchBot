@@ -26,6 +26,7 @@ public sealed class FishingAdminControllerTests
         public IFishingShopService ShopService { get; } = Substitute.For<IFishingShopService>();
         public IFishingInventoryService InventoryService { get; } = Substitute.For<IFishingInventoryService>();
         public IFishingAnalyticsService AnalyticsService { get; } = Substitute.For<IFishingAnalyticsService>();
+        public IFishingHabitsService HabitsService { get; } = Substitute.For<IFishingHabitsService>();
         public IFishingHelpDataService HelpDataService { get; } = Substitute.For<IFishingHelpDataService>();
         public IFishingOverlayDisplaySettingsService OverlayDisplayService { get; } = Substitute.For<IFishingOverlayDisplaySettingsService>();
         public IFishingAudioResolver AudioResolver { get; } = Substitute.For<IFishingAudioResolver>();
@@ -57,7 +58,7 @@ public sealed class FishingAdminControllerTests
         }
 
         public FishingAdminController Admin() => new(
-            FishingService, ShopService, AnalyticsService, OverlayDisplayService, AudioResolver, FrenzyService,
+            FishingService, ShopService, AnalyticsService, HabitsService, OverlayDisplayService, AudioResolver, FrenzyService,
             MessageSettingsService, PointsSystem, OverlaySecurity, CommandHandler, ActionCommandService,
             NullLogger<FishingAdminController>.Instance);
 
@@ -77,6 +78,20 @@ public sealed class FishingAdminControllerTests
             NullLogger<FishingTournamentsAdminController>.Instance);
 
         public FishingPlayersAdminController Players() => new(FishingService, ShopService, InventoryService);
+    }
+
+    [Fact]
+    public async Task ResetAllUserData_SavesHabitsFirst()
+    {
+        var fixture = new Fixture();
+
+        await fixture.Admin().ResetAllUserData();
+
+        Received.InOrder(() =>
+        {
+            fixture.HabitsService.SaveHabitsBeforeReset();
+            fixture.FishingService.ResetAllUserData();
+        });
     }
 
     [Fact]

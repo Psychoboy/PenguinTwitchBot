@@ -824,9 +824,9 @@ export function FishingShopItemsTab({
               <Group align="flex-end" gap="xs">
                 <NumberInput
                   size="xs"
-                  label="Target Weeks for Endgame (4-52)"
-                  min={4}
-                  max={52}
+                  label="Weeks to Earn Every Set (1-260)"
+                  min={1}
+                  max={260}
                   allowDecimal={false}
                   value={targetWeeks}
                   onChange={(v) => {

@@ -19,6 +19,7 @@ public sealed class FishingAdminController(
     IFishingService fishingService,
     IFishingShopService shopService,
     IFishingAnalyticsService analyticsService,
+    IFishingHabitsService habitsService,
     IFishingOverlayDisplaySettingsService overlayDisplaySettingsService,
     IFishingAudioResolver audioResolver,
     IFishingFrenzyService frenzyService,
@@ -41,6 +42,7 @@ public sealed class FishingAdminController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ResetAllUserData()
     {
+        await habitsService.SaveHabitsBeforeReset();
         await fishingService.ResetAllUserData();
         return NoContent();
     }
