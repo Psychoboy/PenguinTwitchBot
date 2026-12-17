@@ -1,5 +1,6 @@
 import {
   Alert,
+  Autocomplete,
   Badge,
   Button,
   Group,
@@ -18,7 +19,7 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ChevronRight, Search } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   fetchTriggerMetadata,
@@ -28,6 +29,7 @@ import {
   type TriggerCatalogItemDto,
   type TriggerCategoryDto,
 } from '../../../../api/actionsAdminApi';
+import { QuickCreateCommandForm } from './QuickCreateCommandForm';
 import { TwitchEventTriggerPanel, type TwitchEventConfigModel } from './TwitchEventTriggerPanel';
 import { triggerDisplayName } from './actionSummaries';
 
@@ -175,6 +177,15 @@ const RACING_EVENTS = new Set([
   'Racing.Start', 'Racing.Complete', 'Racing.LobbyOpened', 'Racing.TimeTrialComplete',
 ]);
 
+const RACER_EVENTS = new Set(['Racing.End', 'Racing.Win', 'Racing.Podium', 'Racing.Wreck', 'Racing.DerbyKnockout']);
+const RACING_OUTCOME_OPTIONS = [
+  { value: 'Any', label: 'Any Outcome' },
+  { value: 'Survived', label: 'Survived Only' },
+  { value: 'Totaled', label: 'Totaled / Eliminated Only' },
+  { value: 'CleanRace', label: 'Clean Race Only (0 Wrecks)' },
+];
+const TIME_TRIAL_OUTCOME_OPTIONS = RACING_OUTCOME_OPTIONS.filter((o) => o.value === 'Any' || o.value === 'CleanRace');
+
 const GOLF_SHOT_EVENTS = new Set(['Golf.Bullseye', 'Golf.Win', 'Golf.Lose']);
 
 const METADATA_DEPENDENT_TYPES = new Set([
@@ -201,6 +212,7 @@ export function TriggerEditorModal({
   const [step, setStep] = useState<'category' | 'item' | 'configure'>(isEditMode ? 'configure' : 'category');
   const [selectedCategory, setSelectedCategory] = useState<TriggerCategoryDto | null>(null);
   const [searchText, setSearchText] = useState('');
+  const [minigameGroupId, setMinigameGroupId] = useState<string | null>(null);
 
   const parsedInit = useMemo(() => tryParseJsonObject(initial?.configuration), [initial]);
   const initRaw = parsedInit.data;
@@ -214,6 +226,15 @@ export function TriggerEditorModal({
   const [timerGroupId, setTimerGroupId] = useState<string | null>(initial?.timerGroupId ?? null);
   const [defaultCommandId, setDefaultCommandId] = useState<string | null>(initial?.defaultCommandId ?? null);
   const [defaultEventType, setDefaultEventType] = useState<string>(asString(initRaw.EventType));
+  const [creating, setCreating] = useState(false);
+  const [createdCommands, setCreatedCommands] = useState<{ id: string; name: string }[]>([]);
+  const [createdKeywords, setCreatedKeywords] = useState<{ id: string; name: string }[]>([]);
+  const withCreated = (options: { id: string; name: string }[], created: { id: string; name: string }[]) => [
+    ...options,
+    ...created.filter((c) => !options.some((o) => o.id === c.id)),
+  ];
+  const commandOptions = withCreated(bootstrap.actionCommands, createdCommands);
+  const keywordOptions = withCreated(bootstrap.keywords, createdKeywords);
 
   // Twitch Event
   const [twitchConfig, setTwitchConfig] = useState<TwitchEventConfigModel>({
@@ -230,6 +251,11 @@ export function TriggerEditorModal({
   const [racingOutcomeFilter, setRacingOutcomeFilter] = useState<string>(asString(initRaw.RacingOutcomeFilter, 'Any'));
   const [racingMinKnockouts, setRacingMinKnockouts] = useState<number | null>(asNullableNumber(initRaw.MinKnockouts));
   const [golfHoleInOneFilter, setGolfHoleInOneFilter] = useState<string>(asString(initRaw.GolfHoleInOneFilter, 'Any'));
+  const isRacerEvent = RACER_EVENTS.has(defaultEventType);
+  const outcomeOptions = isRacerEvent
+    ? RACING_OUTCOME_OPTIONS
+    : defaultEventType === 'Racing.TimeTrialComplete' ? TIME_TRIAL_OUTCOME_OPTIONS : [];
+  const supportsOutcome = outcomeOptions.length > 0;
 
   // Fishing configs
   const [fishTypeIds, setFishTypeIds] = useState<string[]>(asStringArray(initRaw.FishTypeIds));
@@ -296,6 +322,7 @@ export function TriggerEditorModal({
 
   const selectCatalogItem = (item: TriggerCatalogItemDto) => {
     setType(item.type);
+    setCreating(false);
     setStep('configure');
 
     if (item.type === 'TwitchEvent' && item.twitchEventName) {
@@ -330,6 +357,14 @@ export function TriggerEditorModal({
     }
   };
 
+  const categoryItems = visibleItems.filter((i) => i.categoryId === selectedCategory?.id);
+  const isMinigameCategory = selectedCategory?.id === 'minigames';
+  const minigameGroups = (meta?.minigameTriggerGroups ?? []).filter((g) => categoryItems.some((i) => i.minigameGroupId === g.id));
+  const choosingMinigame = isMinigameCategory && !minigameGroupId;
+  const selectedMinigame = minigameGroups.find((g) => g.id === minigameGroupId);
+  const prizeLabels = meta?.prizeLabels[defaultEventType] ?? [];
+  const unknownPrizeLabel =
+    prizeLabel.trim() !== '' && prizeLabels.length > 0 && !prizeLabels.some((l) => l.toLowerCase() === prizeLabel.trim().toLowerCase());
   const selectedDefaultCommand = bootstrap.defaultCommands.find((d) => d.id === defaultCommandId) ?? null;
   const availableDefaultEventTypes = useMemo(() => {
     if (!meta || !selectedDefaultCommand) return [];
@@ -408,12 +443,14 @@ export function TriggerEditorModal({
         cfg.PrizeLabel = prizeLabel.trim();
       }
       if (RACING_EVENTS.has(defaultEventType)) {
-        if (racingPlacements.length > 0) cfg.Placements = racingPlacements.map(Number);
-        if (racingMinPlacement != null) cfg.MinPlacement = racingMinPlacement;
-        if (racingMaxPlacement != null) cfg.MaxPlacement = racingMaxPlacement;
+        if (isRacerEvent) {
+          if (racingPlacements.length > 0) cfg.Placements = racingPlacements.map(Number);
+          if (racingMinPlacement != null) cfg.MinPlacement = racingMinPlacement;
+          if (racingMaxPlacement != null) cfg.MaxPlacement = racingMaxPlacement;
+        }
         if (racingGameModes.length > 0) cfg.RacingGameModes = racingGameModes;
-        if (racingOutcomeFilter && racingOutcomeFilter !== 'Any') cfg.RacingOutcomeFilter = racingOutcomeFilter;
-        if (racingMinKnockouts != null) cfg.MinKnockouts = racingMinKnockouts;
+        if (racingOutcomeFilter !== 'Any' && outcomeOptions.some((o) => o.value === racingOutcomeFilter)) cfg.RacingOutcomeFilter = racingOutcomeFilter;
+        if (isRacerEvent && racingMinKnockouts != null) cfg.MinKnockouts = racingMinKnockouts;
       }
       if (GOLF_SHOT_EVENTS.has(defaultEventType) && golfHoleInOneFilter !== 'Any') {
         cfg.GolfHoleInOneFilter = golfHoleInOneFilter;
@@ -548,6 +585,7 @@ export function TriggerEditorModal({
                         key={cat.id}
                         onClick={() => {
                           setSelectedCategory(cat);
+                          setMinigameGroupId(null);
                           setStep('item');
                         }}
                       >
@@ -570,11 +608,26 @@ export function TriggerEditorModal({
 
           {step === 'item' && selectedCategory && meta && (
             <Stack gap="sm">
-              <Text size="sm" fw={700}>{selectedCategory.name} Triggers</Text>
+              <Text size="sm" fw={700}>
+                {choosingMinigame ? 'Minigames: choose a game' : `${selectedMinigame?.title ?? selectedCategory.name} Triggers`}
+              </Text>
               <ScrollArea.Autosize mah={400}>
                 <Stack gap="xs">
-                  {visibleItems
-                    .filter((i) => i.categoryId === selectedCategory.id)
+                  {choosingMinigame && minigameGroups.map((g) => (
+                    <UnstyledButton key={g.id} onClick={() => setMinigameGroupId(g.id)}>
+                      <Paper withBorder p="sm" radius="xs">
+                        <Group justify="space-between" wrap="nowrap">
+                          <Stack gap={2}>
+                            <Text size="sm" fw={700}>{g.title}</Text>
+                            <Text size="xs" c="dimmed">{g.description}</Text>
+                          </Stack>
+                          <ChevronRight size={16} />
+                        </Group>
+                      </Paper>
+                    </UnstyledButton>
+                  ))}
+                  {!choosingMinigame && categoryItems
+                    .filter((i) => !isMinigameCategory || i.minigameGroupId === minigameGroupId)
                     .map((item) => (
                       <UnstyledButton key={item.id} onClick={() => selectCatalogItem(item)}>
                         <Paper withBorder p="xs" radius="xs">
@@ -603,15 +656,36 @@ export function TriggerEditorModal({
                       required
                       searchable
                       clearable
-                      error={!commandId ? 'Select an Action Command before saving.' : undefined}
-                      data={bootstrap.actionCommands.map((c) => ({ value: c.id, label: c.name }))}
+                      disabled={creating}
+                      error={!commandId && !creating ? 'Select an Action Command before saving.' : undefined}
+                      data={commandOptions.map((c) => ({ value: c.id, label: c.name }))}
                       value={commandId}
                       onChange={(v) => {
                         setCommandId(v);
-                        const match = bootstrap.actionCommands.find((c) => c.id === v);
-                        if (match) setName(match.name.startsWith('!') ? match.name : `!${match.name}`);
+                        const match = commandOptions.find((c) => c.id === v);
+                        if (match) setName(match.name);
                       }}
                     />
+                    {creating ? (
+                      <QuickCreateCommandForm
+                        kind="command"
+                        existingNames={commandOptions.map((c) => c.name)}
+                        onCancel={() => setCreating(false)}
+                        onCreated={(c) => {
+                          setCreatedCommands((prev) => [...prev, c]);
+                          setCommandId(c.id);
+                          setName(c.name);
+                          setCreating(false);
+                        }}
+                      />
+                    ) : (
+                      <Group justify="space-between">
+                        <Text size="sm" c="dimmed">Or create a new command</Text>
+                        <Button size="xs" variant="light" leftSection={<Plus size={14} />} onClick={() => setCreating(true)}>
+                          Create New
+                        </Button>
+                      </Group>
+                    )}
                     <TextInput label="Trigger Name" readOnly value={name} />
                   </>
                 )}
@@ -623,15 +697,36 @@ export function TriggerEditorModal({
                       required
                       searchable
                       clearable
-                      error={!keywordId ? 'Select a Keyword before saving.' : undefined}
-                      data={bootstrap.keywords.map((k) => ({ value: k.id, label: k.name }))}
+                      disabled={creating}
+                      error={!keywordId && !creating ? 'Select a Keyword before saving.' : undefined}
+                      data={keywordOptions.map((k) => ({ value: k.id, label: k.name }))}
                       value={keywordId}
                       onChange={(v) => {
                         setKeywordId(v);
-                        const match = bootstrap.keywords.find((k) => k.id === v);
+                        const match = keywordOptions.find((k) => k.id === v);
                         if (match) setName(match.name);
                       }}
                     />
+                    {creating ? (
+                      <QuickCreateCommandForm
+                        kind="keyword"
+                        existingNames={keywordOptions.map((k) => k.name)}
+                        onCancel={() => setCreating(false)}
+                        onCreated={(k) => {
+                          setCreatedKeywords((prev) => [...prev, k]);
+                          setKeywordId(k.id);
+                          setName(k.name);
+                          setCreating(false);
+                        }}
+                      />
+                    ) : (
+                      <Group justify="space-between">
+                        <Text size="sm" c="dimmed">Or create a new keyword</Text>
+                        <Button size="xs" variant="light" leftSection={<Plus size={14} />} onClick={() => setCreating(true)}>
+                          Create New
+                        </Button>
+                      </Group>
+                    )}
                     <TextInput label="Trigger Name" readOnly value={name} />
                   </>
                 )}
@@ -699,30 +794,39 @@ export function TriggerEditorModal({
                       />
                     )}
                     {PRIZE_LABEL_EVENTS.has(defaultEventType) && (
-                      <TextInput
-                        label="Prize Label Filter (Optional)"
-                        description="Leave empty to fire on any prize outcome."
+                      <Autocomplete
+                        label="Prize Filter (Optional)"
+                        description={prizeLabels.length > 0
+                          ? 'Pick a saved prize label or type one. Leave empty for any prize.'
+                          : 'Only run for this exact prize label (case-insensitive). Leave empty for any prize.'}
+                        inputWrapperOrder={['label', 'input', 'description', 'error']}
+                        data={prizeLabels}
                         value={prizeLabel}
-                        onChange={(e) => setPrizeLabel(e.currentTarget.value)}
+                        onChange={setPrizeLabel}
+                        error={unknownPrizeLabel ? 'No saved prize has this label.' : undefined}
                       />
                     )}
                     {RACING_EVENTS.has(defaultEventType) && (
                       <Paper withBorder p="sm" radius="sm">
                         <Stack gap="xs">
                           <Text size="xs" fw={700}>Racing Trigger Filters (Optional)</Text>
-                          <MultiSelect
-                            size="xs"
-                            label="Specific Placements"
-                            placeholder="Any placement"
-                            data={Array.from({ length: 16 }, (_, i) => ({ value: String(i + 1), label: `Place #${i + 1}` }))}
-                            value={racingPlacements}
-                            onChange={setRacingPlacements}
-                          />
-                          <SimpleGrid cols={2} spacing="xs">
-                            <NumberInput size="xs" label="Min Placement (>=)" min={1} max={32} allowDecimal={false} value={racingMinPlacement ?? ''} onChange={(v) => setRacingMinPlacement(typeof v === 'number' ? v : null)} />
-                            <NumberInput size="xs" label="Max Placement (<=)" min={1} max={32} allowDecimal={false} value={racingMaxPlacement ?? ''} onChange={(v) => setRacingMaxPlacement(typeof v === 'number' ? v : null)} />
-                          </SimpleGrid>
-                          <SimpleGrid cols={2} spacing="xs">
+                          {isRacerEvent && (
+                            <>
+                              <MultiSelect
+                                size="xs"
+                                label="Specific Placements"
+                                placeholder="Any placement"
+                                data={Array.from({ length: 16 }, (_, i) => ({ value: String(i + 1), label: `Place #${i + 1}` }))}
+                                value={racingPlacements}
+                                onChange={setRacingPlacements}
+                              />
+                              <SimpleGrid cols={2} spacing="xs">
+                                <NumberInput size="xs" label="Min Placement (>=)" min={1} max={32} allowDecimal={false} value={racingMinPlacement ?? ''} onChange={(v) => setRacingMinPlacement(typeof v === 'number' ? v : null)} />
+                                <NumberInput size="xs" label="Max Placement (<=)" min={1} max={32} allowDecimal={false} value={racingMaxPlacement ?? ''} onChange={(v) => setRacingMaxPlacement(typeof v === 'number' ? v : null)} />
+                              </SimpleGrid>
+                            </>
+                          )}
+                          <SimpleGrid cols={supportsOutcome ? 2 : 1} spacing="xs">
                             <MultiSelect
                               size="xs"
                               label="Game Mode Filter"
@@ -736,20 +840,19 @@ export function TriggerEditorModal({
                               value={racingGameModes}
                               onChange={setRacingGameModes}
                             />
+                            {supportsOutcome && (
                             <Select
                               size="xs"
                               label="Outcome Status"
-                              data={[
-                                { value: 'Any', label: 'Any Outcome' },
-                                { value: 'Survived', label: 'Survived Only' },
-                                { value: 'Totaled', label: 'Totaled / Eliminated Only' },
-                                { value: 'CleanRace', label: 'Clean Race Only (0 Wrecks)' },
-                              ]}
-                              value={racingOutcomeFilter}
+                              data={outcomeOptions}
+                              value={outcomeOptions.some((o) => o.value === racingOutcomeFilter) ? racingOutcomeFilter : 'Any'}
                               onChange={(v) => setRacingOutcomeFilter(v ?? 'Any')}
                             />
+                            )}
                           </SimpleGrid>
-                          <NumberInput size="xs" label="Min Knockouts Required" min={1} max={20} allowDecimal={false} value={racingMinKnockouts ?? ''} onChange={(v) => setRacingMinKnockouts(typeof v === 'number' ? v : null)} />
+                          {isRacerEvent && (
+                            <NumberInput size="xs" label="Min Knockouts Required" min={1} max={20} allowDecimal={false} value={racingMinKnockouts ?? ''} onChange={(v) => setRacingMinKnockouts(typeof v === 'number' ? v : null)} />
+                          )}
                         </Stack>
                       </Paper>
                     )}
@@ -896,7 +999,10 @@ export function TriggerEditorModal({
                   size="xs"
                   variant="subtle"
                   leftSection={<ArrowLeft size={14} />}
-                  onClick={() => setStep(step === 'configure' && selectedCategory ? 'item' : 'category')}
+                  onClick={() => {
+                    if (step === 'item' && minigameGroupId) setMinigameGroupId(null);
+                    else setStep(step === 'configure' && selectedCategory ? 'item' : 'category');
+                  }}
                 >
                   Back
                 </Button>

@@ -10,6 +10,8 @@ The quickest way is the **Set Up Automation** button in the **Outcome Automation
 
 Every trigger on this page except fishing ones also has `%user%`, `%name%`, `%userid%` and the other [command variables](/actions/variables#from-a-command-or-keyword). On round triggers, the user is whoever started the round.
 
+To add one by hand, click **Add Trigger → Minigames**, pick the game, then the trigger.
+
 ## Parachute Drop
 
 Every trigger here gives you `%Theme%`.
@@ -75,6 +77,8 @@ Every trigger here gives you `%Theme%`, `%Game%`.
 
 Every trigger here gives you `%Game%`, `%Theme%`.
 
+Every racing trigger can be limited to some game modes. The triggers for one racer (Racer Finished, 1st Place, Podium Finish, Crash / Wreck and Derby Knockout) can also filter by **Placement**, **Outcome Status** (survived, totaled or a clean race) and **Min Knockouts**. Time Trial Completed can filter for a clean race only. The editor shows only the filters a trigger supports.
+
 | Trigger | Runs | Also gives you |
 |---|---|---|
 | 1st Place (Win) | When a racer finishes in 1st place in a Grand Prix or wins a Destruction Derby | `%Placement%`, `%LapTime%`, `%WreckCount%`, `%KnockoutCount%`, `%IsTotaled%`, `%PointsAwarded%`, `%Score%`, `%RacingMode%` |
@@ -121,11 +125,15 @@ Every trigger here gives you `%ChosenWire%`, `%CorrectWire%`.
 |---|---|---|
 | Result | When the wheel finishes spinning and awards an outcome | `%WheelSpinResult%`, `%WinningLabel%`, `%WinningMessage%`, `%WheelName%`, `%WinningIndex%`, `%IsNameWheel%` |
 
+To run only for one prize, set **Prize Filter**. It suggests the labels on your saved wheels and warns you if no prize has the label you typed.
+
 ## UFO Claw
 
 | Trigger | Runs | Gives you |
 |---|---|---|
 | Result | Once when the claw reveals its selected prize or viewer | `%GrabId%`, `%OperationId%`, `%Mode%`, `%UfoClawResult%`, `%WinningLabel%`, `%WinningValue%`, `%WinningEntryId%`, `%WinningIndex%`, `%PrizeSetId%`, `%PrizeSetName%`, `%WinningUserId%`, `%WinningLogin%`, `%WinningDisplayName%`, `%IsViewerDraw%`, `%EntriesCount%`, `%RemovedAfterWin%`, `%WinningMessage%` |
+
+**Prize Filter** works the same way, with the labels from your prize sets.
 
 ## Bank Heist
 

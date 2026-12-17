@@ -6,6 +6,7 @@ import {
   Paper,
   Stack,
   Text,
+  Tooltip,
 } from '@mantine/core';
 import {
   Pencil,
@@ -24,7 +25,13 @@ export function ActionTriggersPanel({ editor }: { editor: ManageActionsEditor })
     setTriggerModal,
     activeAction,
     deleteTriggerMutation,
+    query,
   } = editor;
+  const featureOff = (t: { type: string; defaultCommandId?: string | null }) =>
+    Boolean(
+      query.data?.featureDisabledTriggerTypes.includes(t.type) ||
+      (t.type === 'DefaultCommand' && query.data?.defaultCommands.find((d) => d.id === t.defaultCommandId)?.featureDisabled),
+    );
 
   return (
     <Paper withBorder p="md" radius="sm">
@@ -66,6 +73,11 @@ export function ActionTriggersPanel({ editor }: { editor: ManageActionsEditor })
                   )}
                   {summary && <Text size="xs" c="dimmed" truncate>{summary}</Text>}
                   {!t.enabled && <Badge size="xs" color="gray">Disabled</Badge>}
+                  {featureOff(t) && (
+                    <Tooltip label="This trigger's feature is turned off, so it won't fire.">
+                      <Badge size="xs" color="ptbWarning" variant="outline">Feature Disabled</Badge>
+                    </Tooltip>
+                  )}
                 </Group>
                 <Group gap={4}>
                   <ActionIcon size="sm" variant="subtle" onClick={() => setTriggerModal({ open: true, editing: t })} aria-label={`Edit trigger ${displayName}`}><Pencil size={13} /></ActionIcon>

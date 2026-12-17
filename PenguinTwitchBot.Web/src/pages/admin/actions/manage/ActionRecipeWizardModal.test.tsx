@@ -18,6 +18,7 @@ const bootstrap: ActionsWorkspaceBootstrapDto = {
   pointTypes: [],
   audioFiles: [],
   counterNames: [],
+  featureDisabledTriggerTypes: [],
 };
 
 const baseRecipe = {
@@ -87,6 +88,7 @@ const context = {
   groups: ['Chat'],
   commands: [],
   counterNames: [],
+  featureDisabledTriggerTypes: [],
   pointTypes: [],
   fishingCategories: ['Legendary Pond'],
   fireworksWidgetPresent: false,

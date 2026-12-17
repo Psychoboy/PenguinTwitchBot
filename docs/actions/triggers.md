@@ -10,8 +10,8 @@ Each trigger gives the action variables, such as who followed or how many viewer
 
 | Trigger | Runs when | Set it up in |
 |---|---|---|
-| Chat Command | Someone types the command | **Commands → Action Commands** |
-| Chat Keyword | A message contains a word or pattern | **Commands → Keywords** |
+| Chat Command | Someone types the command | The trigger (**Create New**) or **Commands → Action Commands** |
+| Chat Keyword | A message contains a word or pattern | The trigger (**Create New**) or **Commands → Keywords** |
 
 Both give you the [command variables](/actions/variables#from-a-command-or-keyword). Ranks and cooldowns belong to the command, not the trigger: see [Commands and keywords](/actions/commands).
 
@@ -87,7 +87,7 @@ There's no viewer, so `%user%` is you.
 
 ## Games and fishing
 
-Wins, losses, catches, round starts and tournament results. See [Game and fishing triggers](/actions/game-triggers).
+Wins, losses, catches, round starts and tournament results. Under **Minigames**, pick the game first, then its trigger. See [Game and fishing triggers](/actions/game-triggers).
 
 ## Death counter
 
@@ -108,3 +108,5 @@ You don't need a Manual trigger to start an action from [another action](/action
 ## Turn a trigger off
 
 Each trigger has its own switch, so you can stop an action answering raids without losing the setup. Deleting a trigger doesn't delete the command, keyword or timer behind it.
+
+A **Feature Disabled** badge means the feature behind the trigger, such as fishing or a game, is turned off, so the trigger won't fire until you turn it back on.

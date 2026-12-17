@@ -106,6 +106,7 @@ describe('ManageActionsPage (CP-3.2 / 3.3 / 3.4)', () => {
             pointTypes: [],
             audioFiles: [],
             counterNames: [],
+            featureDisabledTriggerTypes: [],
           }),
           { status: 200 }
         )
@@ -194,6 +195,7 @@ describe('ManageActionsPage (CP-3.2 / 3.3 / 3.4)', () => {
             pointTypes: [],
             audioFiles: [],
             counterNames: [],
+            featureDisabledTriggerTypes: [],
           }}
           onChange={onChange}
           onClose={vi.fn()}
@@ -306,6 +308,7 @@ describe('ManageActionsPage (CP-3.2 / 3.3 / 3.4)', () => {
             pointTypes: [],
             audioFiles: [],
             counterNames: [],
+            featureDisabledTriggerTypes: [],
           }),
           { status: 200 }
         )
@@ -369,6 +372,7 @@ describe('ManageActionsPage (CP-3.2 / 3.3 / 3.4)', () => {
             pointTypes: [],
             audioFiles: [],
             counterNames: [],
+            featureDisabledTriggerTypes: [],
           }),
           { status: 200 }
         )

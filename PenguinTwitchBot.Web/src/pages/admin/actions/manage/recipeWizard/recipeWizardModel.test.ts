@@ -29,7 +29,7 @@ const context: RecipeWizardContextDto = {
   groups: [],
   commands: [{ name: 'lurk', enabled: true }],
   counterNames: ['deaths'],
-  pointTypes: [{ id: 'p1', name: 'Coins', canonicalName: null }],
+  pointTypes: [{ id: 'p1', name: 'Coins', canonicalName: null, featureDisabled: false }],
   fishingCategories: [],
   fireworksWidgetPresent: false,
 };

@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Commands;
+using PenguinTwitchBot.Bot.Actions.Triggers;
 using PenguinTwitchBot.Bot.Commands.Misc;
+using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Bot.Queues;
 using PenguinTwitchBot.Bot.Services;
@@ -29,7 +31,8 @@ public sealed class ActionsAdminController(
     IAutoTimers autoTimers,
     IPointsSystem pointsSystem,
     ICounterService counterService,
-    MediaUploadService mediaUploadService) : ControllerBase
+    MediaUploadService mediaUploadService,
+    IFeatureRuntimeCoordinator featureRuntimeCoordinator) : ControllerBase
 {
     [HttpGet("bootstrap")]
     [ProducesResponseType(typeof(ActionsWorkspaceBootstrapDto), StatusCodes.Status200OK)]
@@ -44,6 +47,10 @@ public sealed class ActionsAdminController(
         var pointTypes = await pointsSystem.GetPointTypes();
         var counters = await counterService.GetAllCountersAsync();
         var audioFiles = mediaUploadService.GetAudioFiles();
+        var disabledModules = featureRuntimeCoordinator.GetFeatures()
+            .Where(f => !f.IsEnabled)
+            .Select(f => f.ModuleName)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var queueNameSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "default" };
         foreach (var q in queues)
@@ -64,12 +71,16 @@ public sealed class ActionsAdminController(
             Enum.GetNames<TriggerTypes>(),
             Enum.GetNames<SubActionTypes>().Where(n => n != nameof(SubActionTypes.None)).ToList(),
             actionCmds.OrderBy(c => c.CommandName).Select(c => new ActionRefOptionDto(c.Id, $"!{c.CommandName}")).ToList(),
-            defaultCmds.OrderBy(c => c.CustomCommandName).Select(c => new ActionRefOptionDto(c.Id, $"!{c.CustomCommandName}", c.CommandName)).ToList(),
+            defaultCmds.OrderBy(c => c.CustomCommandName).Select(c => new ActionRefOptionDto(c.Id, $"!{c.CustomCommandName}", c.CommandName, disabledModules.Contains(c.ModuleName ?? ""))).ToList(),
             keywords.OrderBy(k => k.CommandName).Select(k => new ActionRefOptionDto(k.Id, k.CommandName)).ToList(),
             timers.OrderBy(t => t.Name).Select(t => new ActionRefOptionDto(t.Id, t.Name)).ToList(),
             pointTypes.OrderBy(p => p.Name).Select(p => new ActionRefOptionDto(p.Id, p.Name)).ToList(),
             audioFiles,
-            counters.Select(c => c.CounterName).OrderBy(n => n).ToList()));
+            counters.Select(c => c.CounterName).OrderBy(n => n).ToList(),
+            Enum.GetValues<TriggerTypes>()
+                .Where(t => !TriggerFeatureGate.IsAvailable(t, featureRuntimeCoordinator))
+                .Select(t => t.ToString())
+                .ToList()));
     }
 
     [HttpGet("{id:guid}")]

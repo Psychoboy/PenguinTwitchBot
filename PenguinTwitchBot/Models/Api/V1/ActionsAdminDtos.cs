@@ -36,7 +36,7 @@ public sealed record ActionDetailDto(
     IReadOnlyList<ActionSubActionDto> SubActions,
     IReadOnlyList<ActionSubActionDto> CatchSubActions);
 
-public sealed record ActionRefOptionDto(Guid Id, string Name, string? CanonicalName = null);
+public sealed record ActionRefOptionDto(Guid Id, string Name, string? CanonicalName = null, bool FeatureDisabled = false);
 
 public sealed record ActionsWorkspaceBootstrapDto(
     IReadOnlyList<ActionDetailDto> Actions,
@@ -49,7 +49,8 @@ public sealed record ActionsWorkspaceBootstrapDto(
     IReadOnlyList<ActionRefOptionDto> TimerGroups,
     IReadOnlyList<ActionRefOptionDto> PointTypes,
     IReadOnlyList<string> AudioFiles,
-    IReadOnlyList<string> CounterNames);
+    IReadOnlyList<string> CounterNames,
+    IReadOnlyList<string> FeatureDisabledTriggerTypes);
 
 public sealed record SaveSubActionRequest(
     Guid? Id,
