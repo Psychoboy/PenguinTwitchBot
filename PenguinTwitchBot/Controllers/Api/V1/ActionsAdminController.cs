@@ -47,6 +47,10 @@ public sealed class ActionsAdminController(
         var pointTypes = await pointsSystem.GetPointTypes();
         var counters = await counterService.GetAllCountersAsync();
         var audioFiles = mediaUploadService.GetAudioFiles();
+        var disabledModules = featureRuntimeCoordinator.GetFeatures()
+            .Where(f => !f.IsEnabled)
+            .Select(f => f.ModuleName)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var queueNameSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "default" };
         foreach (var q in queues)
@@ -67,7 +71,7 @@ public sealed class ActionsAdminController(
             Enum.GetNames<TriggerTypes>(),
             Enum.GetNames<SubActionTypes>().Where(n => n != nameof(SubActionTypes.None)).ToList(),
             actionCmds.OrderBy(c => c.CommandName).Select(c => new ActionRefOptionDto(c.Id, $"!{c.CommandName}")).ToList(),
-            defaultCmds.OrderBy(c => c.CustomCommandName).Select(c => new ActionRefOptionDto(c.Id, $"!{c.CustomCommandName}", c.CommandName, c.DisabledByFeature)).ToList(),
+            defaultCmds.OrderBy(c => c.CustomCommandName).Select(c => new ActionRefOptionDto(c.Id, $"!{c.CustomCommandName}", c.CommandName, disabledModules.Contains(c.ModuleName ?? ""))).ToList(),
             keywords.OrderBy(k => k.CommandName).Select(k => new ActionRefOptionDto(k.Id, k.CommandName)).ToList(),
             timers.OrderBy(t => t.Name).Select(t => new ActionRefOptionDto(t.Id, t.Name)).ToList(),
             pointTypes.OrderBy(p => p.Name).Select(p => new ActionRefOptionDto(p.Id, p.Name)).ToList(),

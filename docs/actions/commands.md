@@ -18,6 +18,7 @@ Recipes make the command and the action together. To do it by hand:
 
 1. In **Actions → Manage Actions**, open the action and click **Add Trigger → Chat Command**.
 2. Choose the command, or click **Create New** to make one right there. Type the name without `!`, and click **Create**.
+3. Click **Add Trigger**.
 
 You can also make commands first under **Commands → Action Commands → New Action Command**.
 
@@ -84,7 +85,7 @@ Keywords can cost points too, but stay silent if someone doesn't have enough.
 
 ## Keywords
 
-A keyword starts an action when it appears in a message. Add a **Chat Keyword** trigger to an action and click **Create New**, or make one first under **Commands → Keywords → New Keyword**. The **Keyword reaction** recipe does the second part for you.
+A keyword starts an action when it appears in a message. Add a **Chat Keyword** trigger to an action, click **Create New**, click **Create**, then **Add Trigger**. Or make one first under **Commands → Keywords → New Keyword**. The **Keyword reaction** recipe does the second part for you.
 
 | Setting | What it does |
 |---|---|

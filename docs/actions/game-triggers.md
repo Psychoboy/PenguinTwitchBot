@@ -77,11 +77,7 @@ Every trigger here gives you `%Theme%`, `%Game%`.
 
 Every trigger here gives you `%Game%`, `%Theme%`.
 
-Every racing trigger can be limited to some game modes. Some can be narrowed further, and the editor only shows the filters that trigger supports:
-
-- **Placement:** Racer Finished, 1st Place and Podium Finish.
-- **Outcome Status** (survived, totaled or a clean race): those three, plus Crash / Wreck.
-- **Min Knockouts:** Derby Knockout, and Racer Finished when Destruction Derby is one of the chosen modes.
+Every racing trigger can be limited to some game modes. The triggers for one racer (Racer Finished, 1st Place, Podium Finish, Crash / Wreck and Derby Knockout) can also filter by **Placement**, **Outcome Status** (survived, totaled or a clean race) and **Min Knockouts**. Time Trial Completed can filter for a clean race only. The editor shows only the filters a trigger supports.
 
 | Trigger | Runs | Also gives you |
 |---|---|---|

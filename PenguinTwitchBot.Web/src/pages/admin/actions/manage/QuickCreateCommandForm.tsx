@@ -31,7 +31,8 @@ export function QuickCreateCommandForm({ kind, existingNames, onCreated, onCance
   });
 
   const name = isKeyword ? commandName.trim() : commandName.trim().replace(/^!/, '');
-  const displayName = isKeyword ? name : `!${name}`;
+  const shownName = (n: string) => (isKeyword ? n : `!${n}`);
+  const displayName = shownName(name);
   const duplicate = name.length > 0 && existingNames.some((n) => n.toLowerCase() === displayName.toLowerCase());
   const nameError = duplicate ? `${displayName} already exists. Select it above instead.` : undefined;
   const canSave = name.length > 0 && !duplicate && !(base.cost > 0 && !base.pointTypeId);
@@ -42,10 +43,9 @@ export function QuickCreateCommandForm({ kind, existingNames, onCreated, onCance
         ? createKeyword({ ...base, commandName: name, response: '', isRegex, isCaseSensitive })
         : createActionCommand({ ...base, commandName: name }),
     onSuccess: (created) => {
-      notifications.show({ title: 'Created', message: `${displayName} created.`, color: 'ptbSuccess' });
+      notifications.show({ title: 'Created', message: `${shownName(created.commandName)} created.`, color: 'ptbSuccess' });
       void queryClient.invalidateQueries({ queryKey: ['admin-actions-bootstrap'] });
       void queryClient.invalidateQueries({ queryKey: [isKeyword ? 'admin-keywords' : 'admin-action-commands'] });
-      onCreated({ id: created.id, name: displayName });
     },
     onError: (err) =>
       notifications.show({ title: 'Create Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
@@ -85,7 +85,11 @@ export function QuickCreateCommandForm({ kind, existingNames, onCreated, onCance
         />
         <Group justify="flex-end" gap="xs">
           <Button size="xs" variant="default" onClick={onCancel}>Cancel</Button>
-          <Button size="xs" disabled={!canSave} loading={createMutation.isPending} onClick={() => createMutation.mutate()}>
+          <Button size="xs" disabled={!canSave} loading={createMutation.isPending} onClick={() =>
+              createMutation.mutate(undefined, {
+                onSuccess: (created) => onCreated({ id: created.id, name: shownName(created.commandName) }),
+              })
+            }>
             Create
           </Button>
         </Group>

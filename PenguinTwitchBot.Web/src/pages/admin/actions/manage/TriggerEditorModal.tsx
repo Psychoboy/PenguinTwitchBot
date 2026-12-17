@@ -177,8 +177,14 @@ const RACING_EVENTS = new Set([
   'Racing.Start', 'Racing.Complete', 'Racing.LobbyOpened', 'Racing.TimeTrialComplete',
 ]);
 
-const RACING_PLACEMENT_EVENTS = new Set(['Racing.End', 'Racing.Win', 'Racing.Podium']);
-const RACING_OUTCOME_EVENTS = new Set([...RACING_PLACEMENT_EVENTS, 'Racing.Wreck']);
+const RACER_EVENTS = new Set(['Racing.End', 'Racing.Win', 'Racing.Podium', 'Racing.Wreck', 'Racing.DerbyKnockout']);
+const RACING_OUTCOME_OPTIONS = [
+  { value: 'Any', label: 'Any Outcome' },
+  { value: 'Survived', label: 'Survived Only' },
+  { value: 'Totaled', label: 'Totaled / Eliminated Only' },
+  { value: 'CleanRace', label: 'Clean Race Only (0 Wrecks)' },
+];
+const TIME_TRIAL_OUTCOME_OPTIONS = RACING_OUTCOME_OPTIONS.filter((o) => o.value === 'Any' || o.value === 'CleanRace');
 
 const GOLF_SHOT_EVENTS = new Set(['Golf.Bullseye', 'Golf.Win', 'Golf.Lose']);
 
@@ -221,13 +227,14 @@ export function TriggerEditorModal({
   const [defaultCommandId, setDefaultCommandId] = useState<string | null>(initial?.defaultCommandId ?? null);
   const [defaultEventType, setDefaultEventType] = useState<string>(asString(initRaw.EventType));
   const [creating, setCreating] = useState(false);
-  const [createdOptions, setCreatedOptions] = useState<{ id: string; name: string }[]>([]);
-  const withCreated = (options: { id: string; name: string }[]) => [
+  const [createdCommands, setCreatedCommands] = useState<{ id: string; name: string }[]>([]);
+  const [createdKeywords, setCreatedKeywords] = useState<{ id: string; name: string }[]>([]);
+  const withCreated = (options: { id: string; name: string }[], created: { id: string; name: string }[]) => [
     ...options,
-    ...createdOptions.filter((c) => !options.some((o) => o.id === c.id)),
+    ...created.filter((c) => !options.some((o) => o.id === c.id)),
   ];
-  const commandOptions = withCreated(bootstrap.actionCommands);
-  const keywordOptions = withCreated(bootstrap.keywords);
+  const commandOptions = withCreated(bootstrap.actionCommands, createdCommands);
+  const keywordOptions = withCreated(bootstrap.keywords, createdKeywords);
 
   // Twitch Event
   const [twitchConfig, setTwitchConfig] = useState<TwitchEventConfigModel>({
@@ -244,10 +251,11 @@ export function TriggerEditorModal({
   const [racingOutcomeFilter, setRacingOutcomeFilter] = useState<string>(asString(initRaw.RacingOutcomeFilter, 'Any'));
   const [racingMinKnockouts, setRacingMinKnockouts] = useState<number | null>(asNullableNumber(initRaw.MinKnockouts));
   const [golfHoleInOneFilter, setGolfHoleInOneFilter] = useState<string>(asString(initRaw.GolfHoleInOneFilter, 'Any'));
-  const supportsPlacement = RACING_PLACEMENT_EVENTS.has(defaultEventType);
-  const supportsOutcome = RACING_OUTCOME_EVENTS.has(defaultEventType);
-  const supportsKnockouts =
-    defaultEventType === 'Racing.DerbyKnockout' || (defaultEventType === 'Racing.End' && racingGameModes.includes('DestructionDerby'));
+  const isRacerEvent = RACER_EVENTS.has(defaultEventType);
+  const outcomeOptions = isRacerEvent
+    ? RACING_OUTCOME_OPTIONS
+    : defaultEventType === 'Racing.TimeTrialComplete' ? TIME_TRIAL_OUTCOME_OPTIONS : [];
+  const supportsOutcome = outcomeOptions.length > 0;
 
   // Fishing configs
   const [fishTypeIds, setFishTypeIds] = useState<string[]>(asStringArray(initRaw.FishTypeIds));
@@ -435,14 +443,14 @@ export function TriggerEditorModal({
         cfg.PrizeLabel = prizeLabel.trim();
       }
       if (RACING_EVENTS.has(defaultEventType)) {
-        if (supportsPlacement) {
+        if (isRacerEvent) {
           if (racingPlacements.length > 0) cfg.Placements = racingPlacements.map(Number);
           if (racingMinPlacement != null) cfg.MinPlacement = racingMinPlacement;
           if (racingMaxPlacement != null) cfg.MaxPlacement = racingMaxPlacement;
         }
         if (racingGameModes.length > 0) cfg.RacingGameModes = racingGameModes;
-        if (supportsOutcome && racingOutcomeFilter && racingOutcomeFilter !== 'Any') cfg.RacingOutcomeFilter = racingOutcomeFilter;
-        if (supportsKnockouts && racingMinKnockouts != null) cfg.MinKnockouts = racingMinKnockouts;
+        if (racingOutcomeFilter !== 'Any' && outcomeOptions.some((o) => o.value === racingOutcomeFilter)) cfg.RacingOutcomeFilter = racingOutcomeFilter;
+        if (isRacerEvent && racingMinKnockouts != null) cfg.MinKnockouts = racingMinKnockouts;
       }
       if (GOLF_SHOT_EVENTS.has(defaultEventType) && golfHoleInOneFilter !== 'Any') {
         cfg.GolfHoleInOneFilter = golfHoleInOneFilter;
@@ -648,6 +656,7 @@ export function TriggerEditorModal({
                       required
                       searchable
                       clearable
+                      disabled={creating}
                       error={!commandId && !creating ? 'Select an Action Command before saving.' : undefined}
                       data={commandOptions.map((c) => ({ value: c.id, label: c.name }))}
                       value={commandId}
@@ -663,7 +672,7 @@ export function TriggerEditorModal({
                         existingNames={commandOptions.map((c) => c.name)}
                         onCancel={() => setCreating(false)}
                         onCreated={(c) => {
-                          setCreatedOptions((prev) => [...prev, c]);
+                          setCreatedCommands((prev) => [...prev, c]);
                           setCommandId(c.id);
                           setName(c.name);
                           setCreating(false);
@@ -688,6 +697,7 @@ export function TriggerEditorModal({
                       required
                       searchable
                       clearable
+                      disabled={creating}
                       error={!keywordId && !creating ? 'Select a Keyword before saving.' : undefined}
                       data={keywordOptions.map((k) => ({ value: k.id, label: k.name }))}
                       value={keywordId}
@@ -703,7 +713,7 @@ export function TriggerEditorModal({
                         existingNames={keywordOptions.map((k) => k.name)}
                         onCancel={() => setCreating(false)}
                         onCreated={(k) => {
-                          setCreatedOptions((prev) => [...prev, k]);
+                          setCreatedKeywords((prev) => [...prev, k]);
                           setKeywordId(k.id);
                           setName(k.name);
                           setCreating(false);
@@ -800,7 +810,7 @@ export function TriggerEditorModal({
                       <Paper withBorder p="sm" radius="sm">
                         <Stack gap="xs">
                           <Text size="xs" fw={700}>Racing Trigger Filters (Optional)</Text>
-                          {supportsPlacement && (
+                          {isRacerEvent && (
                             <>
                               <MultiSelect
                                 size="xs"
@@ -834,18 +844,13 @@ export function TriggerEditorModal({
                             <Select
                               size="xs"
                               label="Outcome Status"
-                              data={[
-                                { value: 'Any', label: 'Any Outcome' },
-                                { value: 'Survived', label: 'Survived Only' },
-                                { value: 'Totaled', label: 'Totaled / Eliminated Only' },
-                                { value: 'CleanRace', label: 'Clean Race Only (0 Wrecks)' },
-                              ]}
-                              value={racingOutcomeFilter}
+                              data={outcomeOptions}
+                              value={outcomeOptions.some((o) => o.value === racingOutcomeFilter) ? racingOutcomeFilter : 'Any'}
                               onChange={(v) => setRacingOutcomeFilter(v ?? 'Any')}
                             />
                             )}
                           </SimpleGrid>
-                          {supportsKnockouts && (
+                          {isRacerEvent && (
                             <NumberInput size="xs" label="Min Knockouts Required" min={1} max={20} allowDecimal={false} value={racingMinKnockouts ?? ''} onChange={(v) => setRacingMinKnockouts(typeof v === 'number' ? v : null)} />
                           )}
                         </Stack>

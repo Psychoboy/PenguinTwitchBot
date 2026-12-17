@@ -19,11 +19,17 @@ const item = (id: string, defaultCommandName: string, defaultCommandEventType: s
 });
 
 const metadata = {
-  categories: [{ id: 'minigames', name: 'Minigames', description: 'Games', order: 1 }],
+  categories: [
+    { id: 'chat', name: 'Chat', description: 'Chat triggers', order: 0 },
+    { id: 'minigames', name: 'Minigames', description: 'Games', order: 1 },
+  ],
   items: [
+    { ...item('chat-command', '', '', 'Chat Command', ''), type: 'Command', categoryId: 'chat', defaultCommandName: null, defaultCommandEventType: null, minigameGroupId: null },
+    { ...item('chat-keyword', '', '', 'Chat Keyword', ''), type: 'Keyword', categoryId: 'chat', defaultCommandName: null, defaultCommandEventType: null, minigameGroupId: null },
     item('race-start', 'race', 'Racing.Start', 'Race Started', 'racing'),
     item('race-end', 'race', 'Racing.End', 'Race End', 'racing'),
-    item('race-knockout', 'race', 'Racing.DerbyKnockout', 'Derby Knockout', 'racing'),
+    item('race-wreck', 'race', 'Racing.Wreck', 'Crash / Wreck', 'racing'),
+    item('race-tt', 'timetrial', 'Racing.TimeTrialComplete', 'Time Trial Completed', 'racing'),
     item('wheel-result', 'wheel', 'WheelSpin.Result', 'Wheel Result', 'wheel'),
   ],
   twitchEvents: [],
@@ -63,7 +69,10 @@ const bootstrap: ActionsWorkspaceBootstrapDto = {
 };
 
 function renderModal(onSave = vi.fn()) {
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(metadata), { status: 200 }));
+  vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+    const body = init?.method === 'POST' ? { ...JSON.parse(String(init.body)), id: 'created-id' } : metadata;
+    return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+  });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
@@ -111,19 +120,37 @@ describe('TriggerEditorModal', () => {
     expect(hasField('Min Knockouts Required')).toBe(false);
   });
 
-  it('offers placement and outcome filters on Race End', async () => {
+  it.each(['Race End', 'Crash / Wreck'])('offers every racer filter on %s', async (trigger) => {
     renderModal();
-    await openTrigger('Racing (!race)', 'Race End');
+    await openTrigger('Racing (!race)', trigger);
     expect(hasField('Specific Placements')).toBe(true);
     expect(hasField('Outcome Status')).toBe(true);
-    expect(hasField('Min Knockouts Required')).toBe(false);
+    expect(hasField('Min Knockouts Required')).toBe(true);
   });
 
-  it('offers only knockouts and game mode on Derby Knockout', async () => {
+  it('offers only the clean race outcome on time trials', async () => {
     renderModal();
-    await openTrigger('Racing (!race)', 'Derby Knockout');
-    expect(hasField('Min Knockouts Required')).toBe(true);
+    await openTrigger('Racing (!race)', 'Time Trial Completed');
     expect(hasField('Specific Placements')).toBe(false);
+    expect(hasField('Min Knockouts Required')).toBe(false);
+    fireEvent.click(screen.getAllByLabelText('Outcome Status').find((el) => el.tagName === 'INPUT')!);
+    expect(screen.getByRole('option', { name: 'Clean Race Only (0 Wrecks)' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Survived Only' })).not.toBeInTheDocument();
+  });
+
+  it('keeps a new command out of the keyword list', async () => {
+    renderModal();
+    fireEvent.click(await screen.findByText('Chat'));
+    fireEvent.click(screen.getByText('Chat Command'));
+    fireEvent.click(screen.getByRole('button', { name: 'Create New' }));
+    fireEvent.change(screen.getByLabelText(/Command Name/), { target: { value: 'hydrate' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    expect(await screen.findAllByDisplayValue('!hydrate')).not.toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByText('Chat Keyword'));
+    fireEvent.click(screen.getAllByLabelText(/Select Keyword/).find((el) => el.tagName === 'INPUT')!);
+    expect(screen.queryByRole('option', { name: '!hydrate' })).not.toBeInTheDocument();
   });
 
   it('flags a prize label no saved prize uses', async () => {

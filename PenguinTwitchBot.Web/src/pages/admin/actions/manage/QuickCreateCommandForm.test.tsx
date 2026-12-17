@@ -2,6 +2,7 @@ import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QuickCreateCommandForm } from './QuickCreateCommandForm';
 
@@ -58,6 +59,38 @@ describe('QuickCreateCommandForm', () => {
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith({ id: 'new-id', name: 'good morning' }));
     expect(posts[0].url).toContain('/keywords');
     expect(posts[0].body).toMatchObject({ commandName: 'good morning', isCaseSensitive: true, isRegex: false });
+  });
+
+  it('does not select the new command if the form was cancelled while creating', async () => {
+    let finish: (r: Response) => void = () => {};
+    const created = new Promise<Response>((resolve) => { finish = resolve; });
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) =>
+      init?.method === 'POST' ? created : Promise.resolve(new Response(JSON.stringify([]), { status: 200 })),
+    );
+    const onCreated = vi.fn();
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return open
+        ? <QuickCreateCommandForm kind="command" existingNames={[]} onCreated={onCreated} onCancel={() => setOpen(false)} />
+        : <span>closed</span>;
+    }
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MantineProvider>
+          <Notifications />
+          <Harness />
+        </MantineProvider>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText(/Command Name/), { target: { value: 'late' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    finish(new Response(JSON.stringify({ id: 'late-id', commandName: 'late' }), { status: 201 }));
+
+    expect(await screen.findByText('!late created.')).toBeInTheDocument();
+    expect(onCreated).not.toHaveBeenCalled();
   });
 
   it('blocks a name that already exists', () => {
