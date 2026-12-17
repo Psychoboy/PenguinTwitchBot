@@ -329,4 +329,61 @@ describe('ManageActionsPage (CP-3.2 / 3.3 / 3.4)', () => {
     await waitFor(() => expect(screen.getByTestId('location-search')).toHaveTextContent('?actionId=a1'));
     expect(screen.getByLabelText(/Action Name/)).toHaveValue('First Action edited');
   });
+
+  it('keeps groups open after saving, including the one opened by selecting an action', async () => {
+    const games = { ...actionFixture('a2', 'Second Action'), group: 'Games' };
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/executions')) return Promise.resolve(new Response('[]', { status: 200 }));
+      if (init?.method === 'PUT') return Promise.resolve(new Response(String(init.body), { status: 200 }));
+      if (url.includes('/api/v1/app/bootstrap')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              applicationTitle: 'Test Bot',
+              streamOnline: true,
+              twitchServiceStatus: 'Connected',
+              sessionRevoked: false,
+              currentVersion: '1.0.0',
+              upgradeAvailable: false,
+              supportLinks: { gitHubUrl: 'https://example.com', starCitizenReferralUrl: 'https://example.com' },
+              user: { isAuthenticated: true, userId: 'u1', username: 'Streamer1', roles: ['Streamer'] },
+              features: {},
+              themePreference: { themeId: 'default', isDarkMode: true },
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            actions: [actionFixture('a1', 'First Action'), games],
+            queueNames: ['default'],
+            triggerTypes: [],
+            subActionTypes: [],
+            actionCommands: [],
+            defaultCommands: [],
+            keywords: [],
+            timerGroups: [],
+            pointTypes: [],
+            audioFiles: [],
+            counterNames: [],
+          }),
+          { status: 200 }
+        )
+      );
+    });
+
+    renderWithProviders(<ManageActionsPage />, ['/actions/manage?actionId=a1']);
+
+    const groupHeader = async (name: string) => (await screen.findAllByText(name)).find((el) => el.closest('button'))!;
+    fireEvent.click(await groupHeader('Games'));
+    fireEvent.change(await screen.findByLabelText(/Action Name/), { target: { value: 'First Action edited' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByLabelText(/Action Name/)).not.toBeInTheDocument());
+    expect(screen.getByText('First Action')).toBeInTheDocument();
+    expect(screen.getByText('Second Action')).toBeInTheDocument();
+  });
 });

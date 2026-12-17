@@ -417,6 +417,7 @@ export function summarizeSubAction(
     case 'BalloonStartSession':
     case 'CurlingStartSession':
     case 'GolfStartSession':
+    case 'PlatformStartSession':
       return dropSession(v);
     case 'ParachuteStopSession':
     case 'PlinkoStopSession':
@@ -424,6 +425,7 @@ export function summarizeSubAction(
     case 'CurlingStopSession':
     case 'GolfStopSession':
     case 'RacingStopSession':
+    case 'PlatformStopSession':
       return stopSession(v);
     case 'RacingStartSession':
       return join([str(v, 'GameMode') && humanize(str(v, 'GameMode')), str(v, 'TrackType') && humanize(str(v, 'TrackType')).toLowerCase(), num(v, 'TotalLaps') != null && plural(num(v, 'TotalLaps')!, 'lap'), dropSession(v)]) || null;
@@ -437,6 +439,7 @@ export function summarizeSubAction(
     case 'CurlingSlide':
     case 'GolfPutt':
     case 'RacingJoin':
+    case 'PlatformJoin':
       return str(v, 'Username') ? `For ${str(v, 'Username')}` : null;
     case 'ParachuteDroplets':
       return num(v, 'Count') != null ? plural(num(v, 'Count')!, 'droplet') : null;

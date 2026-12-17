@@ -165,7 +165,7 @@ public sealed class ActionsToolsController(
         new("twitch-viewers", SubActionCategories.TwitchAndViewers, "Stream uptime, follow age, viewer actions, and giveaways", 8),
         new("variables-utilities", SubActionCategories.VariablesAndUtilities, "Variables, counters, random numbers, APIs, and file output", 9),
         new("ai", SubActionCategories.Ai, "Generate AI responses and custom prompts with OpenAI", 10),
-        new("minigames", SubActionCategories.Minigames, "Parachute, Plinko, Balloon, Curling, Golf, Racing, Starship, UFO Claw, and timed game sessions", 11)
+        new("minigames", SubActionCategories.Minigames, "Parachute, Plinko, Balloon, Curling, Golf, Racing, Platforms Roulette, Starship, UFO Claw, and timed game sessions", 11)
     ];
 
     private static readonly IReadOnlyList<MinigameGroupDto> AllMinigameGroups =
@@ -176,6 +176,7 @@ public sealed class ActionsToolsController(
         new(MinigameGroups.Curling, "Curling / Shuffleboard (!curl)", "Throw curling stones down the ice sheet or start/stop timed sessions"),
         new(MinigameGroups.Golf, "Golf - Chip & Putt (!golf)", "Take golf shots onto the green or start/stop timed sessions"),
         new(MinigameGroups.Racing, "Racing & Destruction Derby (!race)", "Join race or solo time trial, open race lobbies (Grand Prix, Elimination, Derby), or stop sessions"),
+        new(MinigameGroups.Platform, "Platforms Roulette (!platform)", "Join a round, or start/stop Platforms Roulette rounds"),
         new(MinigameGroups.Starship, "Starship Expedition (!expedition)", "Start/stop cooperative starship voyages or show overlay status/event widgets"),
         new(MinigameGroups.UfoClaw, "UFO Claw Machine (!claw)", "Trigger claw grabs, open/close viewer queues, show/hide overlay, or reset winners"),
         new(MinigameGroups.AllMinigames, "All Minigames (Global Control)", "Stop all active overlay minigame sessions and clear session queues at once")
