@@ -69,15 +69,12 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             };
 
             var variables = new ConcurrentDictionary<string, string>();
-            var stopwatch = Stopwatch.StartNew();
 
             // Act
-            await handler.ExecuteAsync(delayType, variables);
-            stopwatch.Stop();
+            var execution = handler.ExecuteAsync(delayType, variables);
 
             // Assert
-            // Should complete quickly without delay
-            Assert.True(stopwatch.ElapsedMilliseconds < 50);
+            Assert.True(execution.IsCompletedSuccessfully);
         }
 
         [Fact]
