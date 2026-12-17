@@ -7,6 +7,7 @@ using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Commands;
 using PenguinTwitchBot.Bot.Commands.Misc;
 using PenguinTwitchBot.Bot.Core.Points;
+using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Bot.Queues;
 using PenguinTwitchBot.Bot.Services;
 using PenguinTwitchBot.Controllers.Api.V1;
@@ -29,7 +30,8 @@ public class ActionsAdminControllerTests
             Substitute.For<IAutoTimers>(),
             Substitute.For<IPointsSystem>(),
             Substitute.For<ICounterService>(),
-            null!);
+            null!,
+            Substitute.For<IFeatureRuntimeCoordinator>());
 
     private static SubActionEditorController CreateSubActionEditor() => new(null!);
 

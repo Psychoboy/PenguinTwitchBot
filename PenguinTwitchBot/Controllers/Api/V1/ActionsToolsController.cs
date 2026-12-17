@@ -6,15 +6,19 @@ using PenguinTwitchBot.Bot.Actions.SubActions;
 using PenguinTwitchBot.Bot.Actions.Triggers;
 using PenguinTwitchBot.Bot.Actions.Variables;
 using PenguinTwitchBot.Bot.Commands.Fishing;
+using PenguinTwitchBot.Bot.Commands.Games.UfoClaw;
+using PenguinTwitchBot.Bot.Commands.WheelSpin;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Bot.Overlay;
 using PenguinTwitchBot.Bot.Overlay.Credits;
 using PenguinTwitchBot.Bot.TwitchServices;
 using PenguinTwitchBot.Bot.Validation;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions;
+using PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
 using PenguinTwitchBot.Database.Bot.Models.Fishing;
+using PenguinTwitchBot.Services.Games;
 
 namespace PenguinTwitchBot.Controllers.Api.V1;
 
@@ -51,7 +55,8 @@ public sealed class ActionsToolsController(
                     item.Description,
                     item.DefaultCommandName,
                     item.DefaultCommandEventType,
-                    item.TwitchEventName));
+                    item.TwitchEventName,
+                    item.CategoryId == "minigames" ? GameDescriptorRegistry.FindByCommandName(item.DefaultCommandName)?.Id : null));
             }
         }
 
@@ -149,8 +154,41 @@ public sealed class ActionsToolsController(
                 nameof(FishingAttemptOutcome.ReelJammed),
                 nameof(FishingAttemptOutcome.TackleBoxLost),
                 nameof(FishingAttemptOutcome.NetBroken)
-            ]));
+            ],
+            GameDescriptorRegistry.All
+                .Where(game => game.OutcomeEventTypes.Count > 0)
+                .Select(game => new MinigameTriggerGroupDto(game.Id, $"{game.TriggerGroupTitle ?? game.Title} ({game.CommandLabel})", game.Description))
+                .ToList(),
+            await GetPrizeLabelsAsync()));
     }
+
+    private async Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetPrizeLabelsAsync()
+    {
+        var services = HttpContext?.RequestServices;
+        var wheelLabels = Enumerable.Empty<string>();
+        var clawLabels = Enumerable.Empty<string>();
+        try
+        {
+            if (services?.GetService<IWheelService>() is { } wheels)
+                wheelLabels = (await wheels.GetWheels()).SelectMany(w => w.Properties.Select(p => p.Label));
+            if (services?.GetService<IUfoClawService>() is { } claw)
+                clawLabels = (await claw.GetAsync()).Settings.PrizeSets.SelectMany(set => set.Entries.Select(e => e.Label));
+        }
+        catch
+        {
+            // Suggestions only; a label can still be typed
+        }
+
+        return new Dictionary<string, IReadOnlyList<string>>
+        {
+            [DefaultCommandEventTypes.WheelSpinResult] = CleanLabels(wheelLabels),
+            [DefaultCommandEventTypes.UfoClawResult] = CleanLabels(clawLabels)
+        };
+    }
+
+    private static List<string> CleanLabels(IEnumerable<string> labels) =>
+        labels.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(l => l, StringComparer.OrdinalIgnoreCase).ToList();
 
     private static readonly IReadOnlyList<SubActionCategoryDto> AllSubActionCategories =
     [

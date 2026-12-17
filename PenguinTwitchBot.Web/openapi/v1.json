@@ -21052,6 +21052,10 @@
               "null",
               "string"
             ]
+          },
+          "featureDisabled": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -21120,7 +21124,8 @@
           "timerGroups",
           "pointTypes",
           "audioFiles",
-          "counterNames"
+          "counterNames",
+          "featureDisabledTriggerTypes"
         ],
         "type": "object",
         "properties": {
@@ -21185,6 +21190,12 @@
             }
           },
           "counterNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "featureDisabledTriggerTypes": {
             "type": "array",
             "items": {
               "type": "string"
@@ -32816,6 +32827,25 @@
           }
         }
       },
+      "MinigameTriggerGroupDto": {
+        "required": [
+          "id",
+          "title",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
       "MiscPointAssignmentDto": {
         "required": [
           "gameName",
@@ -43713,7 +43743,8 @@
           "description",
           "defaultCommandName",
           "defaultCommandEventType",
-          "twitchEventName"
+          "twitchEventName",
+          "minigameGroupId"
         ],
         "type": "object",
         "properties": {
@@ -43748,6 +43779,12 @@
             ]
           },
           "twitchEventName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "minigameGroupId": {
             "type": [
               "null",
               "string"
@@ -43792,7 +43829,9 @@
           "fishTypes",
           "fishRarities",
           "equipmentSlots",
-          "accidentTypes"
+          "accidentTypes",
+          "minigameTriggerGroups",
+          "prizeLabels"
         ],
         "type": "object",
         "properties": {
@@ -43860,6 +43899,21 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "minigameTriggerGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MinigameTriggerGroupDto"
+            }
+          },
+          "prizeLabels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           }
         }

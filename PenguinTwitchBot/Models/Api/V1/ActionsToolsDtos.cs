@@ -15,7 +15,13 @@ public sealed record TriggerCatalogItemDto(
     string Description,
     string? DefaultCommandName,
     string? DefaultCommandEventType,
-    string? TwitchEventName);
+    string? TwitchEventName,
+    string? MinigameGroupId);
+
+public sealed record MinigameTriggerGroupDto(
+    string Id,
+    string Title,
+    string Description);
 
 public sealed record TwitchEventMetaDto(
     string Name,
@@ -43,7 +49,9 @@ public sealed record TriggerMetadataResponse(
     IReadOnlyList<FishTypeTriggerOptionDto> FishTypes,
     IReadOnlyList<string> FishRarities,
     IReadOnlyList<string> EquipmentSlots,
-    IReadOnlyList<string> AccidentTypes);
+    IReadOnlyList<string> AccidentTypes,
+    IReadOnlyList<MinigameTriggerGroupDto> MinigameTriggerGroups,
+    IReadOnlyDictionary<string, IReadOnlyList<string>> PrizeLabels);
 
 public sealed record AvailableVariablesRequest(
     Guid? ActionId,

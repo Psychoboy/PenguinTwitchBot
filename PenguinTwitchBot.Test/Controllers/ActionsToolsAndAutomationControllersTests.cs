@@ -9,12 +9,14 @@ using PenguinTwitchBot.Bot.Actions.Triggers;
 using PenguinTwitchBot.Bot.Actions.Variables;
 using PenguinTwitchBot.Bot.Actions.Variables.Triggers;
 using PenguinTwitchBot.Bot.Commands;
+using PenguinTwitchBot.Bot.Commands.WheelSpin;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Bot.Overlay;
 using PenguinTwitchBot.Controllers.Api.V1;
 using PenguinTwitchBot.Database.Bot.Actions;
 using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
+using PenguinTwitchBot.Database.Bot.Models.Wheel;
 using PenguinTwitchBot.Models.Api.V1;
 
 namespace PenguinTwitchBot.Test.Controllers;
@@ -45,6 +47,33 @@ public class ActionsToolsAndAutomationControllersTests
             new ActionsToolsController(actions, Substitute.For<IFeatureRuntimeCoordinator>(), Substitute.For<IStreamTimerService>(), config),
             user,
             services ?? ProblemServices());
+    }
+
+    [Fact]
+    public async Task TriggerMetadata_GroupsMinigameTriggersByGameAndListsPrizeLabels()
+    {
+        var features = Substitute.For<IFeatureRuntimeCoordinator>();
+        features.IsEnabled(Arg.Any<string>()).Returns(true);
+        var wheels = Substitute.For<IWheelService>();
+        wheels.GetWheels().Returns([
+            new Wheel { Properties = [new WheelProperty { Label = "Jackpot" }, new WheelProperty { Label = " jackpot " }, new WheelProperty { Label = "" }] }
+        ]);
+        var config = new ConfigurationBuilder().Build();
+        var controller = WithContext(
+            new ActionsToolsController(Substitute.For<IActionManagementService>(), features, Substitute.For<IStreamTimerService>(), config),
+            Role("Streamer"),
+            ProblemServices(s => s.AddSingleton(wheels)));
+
+        var meta = Assert.IsType<TriggerMetadataResponse>(Assert.IsType<OkObjectResult>((await controller.GetTriggerMetadata()).Result).Value);
+
+        var groupIds = meta.MinigameTriggerGroups.Select(g => g.Id).ToHashSet();
+        var minigameItems = meta.Items.Where(i => i.CategoryId == "minigames").ToList();
+        Assert.NotEmpty(minigameItems);
+        Assert.Contains(minigameItems, i => i.MinigameGroupId == "racing");
+        Assert.All(minigameItems, i => Assert.Contains(i.MinigameGroupId ?? "", groupIds));
+        Assert.All(meta.Items.Where(i => i.CategoryId != "minigames"), i => Assert.Null(i.MinigameGroupId));
+        Assert.Equal(["Jackpot"], meta.PrizeLabels["WheelSpin.Result"]);
+        Assert.Empty(meta.PrizeLabels["UfoClaw.Result"]);
     }
 
     [Fact]
