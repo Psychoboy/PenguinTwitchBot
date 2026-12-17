@@ -6,6 +6,7 @@ namespace PenguinTwitchBot.Database.Bot.Models.Giveaway
     {
         [Key]
         public Guid Id { get; set; }
+        public string UserId { get; set; } = string.Empty;
         public string Username { get; set; } = "";
         public DateTime WinningDate { get; set; } = DateTime.UtcNow;
         public string Prize { get; set; } = "";

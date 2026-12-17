@@ -29,7 +29,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             ) : BaseCommandService(serviceBackbone, commandHandler, "GiveawayFeature", dispatcher), IHostedService, IGiveawayFeature
     {
         private readonly List<string> Tickets = new();
-        private readonly List<(string Username, int Tickets)> WeightedEntries = new();
+        private readonly List<WeightedEntry> WeightedEntries = new();
         private int TotalWeightedTickets = 0;
         private DrawDebugSnapshot? LastDrawSnapshot;
         private readonly List<GiveawayWinner> Winners = new();
@@ -143,17 +143,17 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                     }
                 case "entries":
                     {
-                        await Entries(e.Name, e.DisplayName);
+                        await Entries(e);
                         return CommandResult.Ok();
                     }
             }
             return CommandResult.NoOp();
         }
 
-        private async Task Entries(string name, string displayName)
+        private async Task Entries(CommandEventArgs e)
         {
-            var entries = await GetEntriesCount(name);
-            await ServiceBackbone.SendChatMessage($"{(string.IsNullOrWhiteSpace(displayName) ? name : displayName)} has {entries} entries into the giveaway.");
+            var entries = await GetEntriesCountByUserId(e.UserId);
+            await ServiceBackbone.SendChatMessage($"{(string.IsNullOrWhiteSpace(e.DisplayName) ? e.Name : e.DisplayName)} has {entries} entries into the giveaway.");
         }
 
         public async Task<string> GetPrize()
@@ -442,14 +442,19 @@ namespace PenguinTwitchBot.Bot.Commands.Features
 
             var entries = await GetEntries();
             var exclusions = await GetExclusions();
-            var excludedUsers = exclusions
-                .Select(x => x.Username)
-                .Where(x => !string.IsNullOrWhiteSpace(x))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var unmatched = exclusions.Count(x => string.IsNullOrEmpty(x.UserId));
+            if (unmatched > 0)
+            {
+                logger.LogWarning("{Count} giveaway exclusions don't match a Twitch account and have no effect.", unmatched);
+            }
+            var excludedUserIds = exclusions
+                .Select(x => x.UserId)
+                .Where(x => !string.IsNullOrEmpty(x))
+                .ToHashSet();
 
             foreach (var entry in entries)
             {
-                if (excludedUsers.Contains(entry.Username))
+                if (excludedUserIds.Contains(entry.UserId))
                 {
                     continue;
                 }
@@ -461,7 +466,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
 
                 // Keep a compact list for visibility while preserving weighted draw odds.
                 Tickets.Add(entry.Username);
-                WeightedEntries.Add((entry.Username, entry.Tickets));
+                WeightedEntries.Add(new WeightedEntry(entry.UserId, entry.Username, entry.Tickets));
                 TotalWeightedTickets += entry.Tickets;
             }
         }
@@ -517,6 +522,8 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         }
 
         public List<string> ClosedTickets { get { return Tickets; } }
+
+        internal readonly record struct WeightedEntry(string UserId, string Username, int Tickets);
 
         internal sealed record DrawDebugSnapshot(
             DateTime DrawTimeUtc,
@@ -581,6 +588,11 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             {
                 await Close();
             }
+            else
+            {
+                // Exclusions may have changed since the giveaway was closed.
+                await RebuildWeightedPool();
+            }
 
             try
             {
@@ -619,8 +631,8 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                     LastDrawSnapshot.WinnerUsername,
                     LastDrawSnapshot.WinnerTickets);
 
-                var viewer = await viewerFeature.GetViewerByUserName(winningTicket);
-                var isFollower = await viewerFeature.IsFollowerByUsername(winningTicket);
+                var viewer = await viewerFeature.GetViewerByUserId(winner.Value.UserId);
+                var isFollower = await viewerFeature.IsFollowerByUserId(winner.Value.UserId);
                 var prize = await GetPrize();
 
                 var message = await gameSettingsService.GetStringSetting(ModuleName, "WINNER", "(name) won the (prize) with a (chance)% of winning and (isfollowingCheck) following");
@@ -637,7 +649,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
 #endif
                 logger.LogInformation("Drawing a ticket: {message}", message);
                 await ServiceBackbone.SendChatMessage(message);
-                await AddWinner(viewer, isFollower);
+                await AddWinner(winner.Value, viewer, isFollower);
             }
             catch (Exception ex)
             {
@@ -645,8 +657,8 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             }
         }
 
-        internal static (string Username, int Tickets)? SelectWinnerFromWeightedEntries(
-            IReadOnlyList<(string Username, int Tickets)> weightedEntries,
+        internal static WeightedEntry? SelectWinnerFromWeightedEntries(
+            IReadOnlyList<WeightedEntry> weightedEntries,
             int totalWeightedTickets,
             int winningTicketIndex)
         {
@@ -679,7 +691,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         }
 
         internal static string BuildWeightedPoolFingerprint(
-            IReadOnlyList<(string Username, int Tickets)> weightedEntries,
+            IReadOnlyList<WeightedEntry> weightedEntries,
             int totalWeightedTickets)
         {
             var normalized = string.Join("|", weightedEntries
@@ -693,7 +705,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         }
 
         internal static string BuildFairnessReport(
-            IReadOnlyList<(string Username, int Tickets)> weightedEntries,
+            IReadOnlyList<WeightedEntry> weightedEntries,
             int totalWeightedTickets,
             int maxUsers = 10)
         {
@@ -716,7 +728,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         }
 
         internal static GiveawayFairnessReport GenerateMonteCarloFairnessReport(
-            IReadOnlyList<(string Username, int Tickets)> weightedEntries,
+            IReadOnlyList<WeightedEntry> weightedEntries,
             int totalWeightedTickets,
             int iterations,
             int? seed)
@@ -801,10 +813,8 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             return winners.OrderByDescending(x => x.WinningDate).ToList();
         }
 
-        private async Task AddWinner(Viewer? viewer, bool isFollower)
+        private async Task AddWinner(WeightedEntry entry, Viewer? viewer, bool isFollower)
         {
-            if (viewer == null) return;
-
             var prize = await GetPrize();
             var prizeTier = await GetPrizeTier();
             await using (var scope = scopeFactory.CreateAsyncScope())
@@ -812,7 +822,8 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
                 var winner = new GiveawayWinner()
                 {
-                    Username = viewer.DisplayName,
+                    UserId = entry.UserId,
+                    Username = viewer?.DisplayName ?? entry.Username,
                     Prize = prize,
                     PrizeTier = prizeTier,
                     IsFollowing = isFollower
@@ -979,18 +990,6 @@ namespace PenguinTwitchBot.Bot.Commands.Features
 
             var legacyEntries = await db.GiveawayEntries.Find(x => x.Username.Equals(viewer.Username)).FirstOrDefaultAsync();
             return legacyEntries != null && string.IsNullOrEmpty(legacyEntries.UserId) ? legacyEntries.Tickets : 0;
-        }
-
-        public async Task<long> GetEntriesCount(string sender)
-        {
-            await using var scope = scopeFactory.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var giveawayEntries = await db.GiveawayEntries.Find(x => x.Username.Equals(sender)).FirstOrDefaultAsync();
-            giveawayEntries ??= new GiveawayEntry
-            {
-                Username = sender
-            };
-            return giveawayEntries.Tickets;
         }
 
         public async Task StartAsync(CancellationToken cancellationToken)

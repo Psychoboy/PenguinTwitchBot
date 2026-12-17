@@ -297,7 +297,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             twitchService.GetUserFollow("test").Returns(testFollower);
 
             //Act
-            var result = await viewerFeature.GetFollowerAsync("test");
+            var result = await viewerFeature.GetFollowerByUserIdAsync("test");
 
             //Assert
             Assert.Equal(testFollower, result);
@@ -311,10 +311,20 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             twitchService.GetUserFollow("test").ReturnsNull();
 
             //Act
-            var result = await viewerFeature.GetFollowerAsync("test");
+            var result = await viewerFeature.GetFollowerByUserIdAsync("test");
 
             //Assert
             Assert.Null(result);
+        }
+
+        [Fact]
+        public async Task GetFollowerAsync_LooksUpWhoHasTheNameNow()
+        {
+            var testFollower = new Follower { UserId = "current", Username = "test" };
+            twitchService.GetUserId("test").Returns("current");
+            twitchService.GetUserFollow("current").Returns(testFollower);
+
+            Assert.Equal(testFollower, await viewerFeature.GetFollowerAsync("test"));
         }
 
         [Fact]
@@ -325,7 +335,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             twitchService.GetUserFollow("test").ReturnsNull();
 
             //Act
-            var result = await viewerFeature.IsFollowerByUsername("test");
+            var result = await viewerFeature.IsFollowerByUserId("test");
 
             //Assert
             Assert.False(result);
@@ -339,7 +349,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             twitchService.GetUserFollow("test").Returns(testFollower);
 
             //Act
-            var result = await viewerFeature.IsFollowerByUsername("test");
+            var result = await viewerFeature.IsFollowerByUserId("test");
 
             //Assert
             Assert.True(result);

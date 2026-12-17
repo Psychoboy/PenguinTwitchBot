@@ -30046,7 +30046,8 @@
           "id",
           "username",
           "expireDateTimeUtc",
-          "reason"
+          "reason",
+          "isMatched"
         ],
         "type": "object",
         "properties": {
@@ -30069,6 +30070,9 @@
               "null",
               "string"
             ]
+          },
+          "isMatched": {
+            "type": "boolean"
           }
         }
       },
@@ -30371,7 +30375,8 @@
           "prizeTier",
           "isFollowing",
           "email",
-          "claimedBy"
+          "claimedBy",
+          "isMatched"
         ],
         "type": "object",
         "properties": {
@@ -30400,6 +30405,9 @@
           },
           "claimedBy": {
             "type": "string"
+          },
+          "isMatched": {
+            "type": "boolean"
           }
         }
       },
@@ -44472,6 +44480,7 @@
         "required": [
           "id",
           "username",
+          "isMatched",
           "type",
           "name",
           "languageCode",
@@ -44485,6 +44494,9 @@
           },
           "username": {
             "type": "string"
+          },
+          "isMatched": {
+            "type": "boolean"
           },
           "type": {
             "type": "string"

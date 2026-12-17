@@ -506,20 +506,14 @@ namespace PenguinTwitchBot.Bot.Core
             return true;
         }
 
-        public async Task<Follower?> GetPersistedFollowerByUsernameAsync(
-            string username,
+        public async Task<Follower?> GetPersistedFollowerByUserIdAsync(
+            string userId,
             CancellationToken cancellationToken = default)
         {
-            var normalized = UsernameNormalizer.Normalize(username);
-            if (string.IsNullOrWhiteSpace(normalized))
-            {
-                return null;
-            }
-
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             return await db.Followers
-                .Find(f => f.Username == normalized)
+                .Find(f => f.UserId == userId)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(cancellationToken);
         }

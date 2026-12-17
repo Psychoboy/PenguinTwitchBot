@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Bot.Commands.Features;
 using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Application.Alert.Notification;
 using PenguinTwitchBot.Application.TTS;
@@ -25,6 +26,7 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
         IPiperService piperService,
         PenguinTwitchBot.Services.ITTSSettingsService ttsSettingsService,
         ITwitchService twitchService,
+        IViewerFeature viewerFeature,
         PenguinTwitchBot.Bot.Commands.Moderation.IModeratorFilterService? moderatorFilterService = null
         ) : BaseCommandService(serviceBackbone, commandHandler, "TTSService", dispatcher), IHostedService, ITTSService
     {
@@ -69,7 +71,7 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
             if (!command.CommandProperties.CommandName.Equals("say")) return CommandResult.Ok();
             if (string.IsNullOrWhiteSpace(e.Arg)) return CommandResult.Ok();
 
-            var userVoices = await GetUserRegisteredVoices(e.Name);
+            var userVoices = await GetUserRegisteredVoices(e.UserId);
             BaseVoice? voice = userVoices.Cast<BaseVoice>().ToList().RandomElementOrDefault();
             if (voice == null)
             {
@@ -182,7 +184,7 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
 
         public async Task<BaseVoice?> GetRandomVoice(string name)
         {
-            var userVoices = await GetUserRegisteredVoices(name);
+            var userVoices = await GetVoicesByName(name);
             if (userVoices.Count > 0)
             {
                 return userVoices.RandomElementOrDefault();
@@ -289,11 +291,26 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
             return (await db.UserRegisteredVoices.GetAllAsync()).ToList();
         }
 
-        public async Task<List<UserRegisteredVoice>> GetUserRegisteredVoices(string username)
+        public async Task<List<UserRegisteredVoice>> GetUserRegisteredVoices(string userId)
         {
+            if (string.IsNullOrEmpty(userId)) return [];
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            return await db.UserRegisteredVoices.Find(x => username.Equals(x.Username)).ToListAsync();
+            return await db.UserRegisteredVoices.Find(x => x.UserId == userId).ToListAsync();
+        }
+
+        private async Task<List<UserRegisteredVoice>> GetVoicesByName(string name)
+        {
+            // Voices saved under a name that isn't a Twitch account are only reachable by that name.
+            var normalized = UsernameNormalizer.Normalize(name);
+            await using (var scope = scopeFactory.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                var named = await db.UserRegisteredVoices.Find(x => x.UserId == "" && x.Username == normalized).ToListAsync();
+                if (named.Count > 0) return named;
+            }
+
+            return await GetUserRegisteredVoices(await viewerFeature.GetCurrentUserId(name) ?? string.Empty);
         }
 
         public override async Task Register()

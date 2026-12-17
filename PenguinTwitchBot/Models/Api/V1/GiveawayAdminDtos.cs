@@ -8,7 +8,8 @@ public sealed record GiveawayWinnerAdminDto(
     string PrizeTier,
     bool IsFollowing,
     string Email,
-    string ClaimedBy);
+    string ClaimedBy,
+    bool IsMatched);
 
 public sealed record GiveawayDrawStateDto(
     string Prize,
@@ -74,7 +75,8 @@ public sealed record GiveawayExclusionDto(
     Guid Id,
     string Username,
     DateTime? ExpireDateTimeUtc,
-    string? Reason);
+    string? Reason,
+    bool IsMatched);
 
 public sealed record CreateGiveawayExclusionRequest(
     string Username,

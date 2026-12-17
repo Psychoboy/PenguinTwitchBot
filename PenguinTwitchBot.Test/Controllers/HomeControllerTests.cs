@@ -68,7 +68,7 @@ public class HomeControllerTests
                 ProfileImageUrl = "https://cdn.example/streamer.png"
             });
 
-        viewerFeature.IsFollowerByUsername("streamer").Returns(true);
+        viewerFeature.IsFollowerByUserId("1").Returns(true);
         viewerFeature.GetViewerByUserId("1").Returns(new Viewer
         {
             isMod = true,

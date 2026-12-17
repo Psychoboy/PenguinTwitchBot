@@ -289,7 +289,7 @@ public class TwitchExtensionControllerTests
         _giveawayFeature.GetPointsPerEntry().Returns(50);
         _pointsSystem.GetUserPointsByUsernameAndGame("luckyviewer", "GiveawayFeature")
             .Returns(new UserPoints { Points = 250 });
-        _giveawayFeature.GetEntriesCount("luckyviewer").Returns(2);
+        _giveawayFeature.GetEntriesCountByUserId("67890").Returns(2);
 
         var result = await controller.GetGiveawayViewer();
 

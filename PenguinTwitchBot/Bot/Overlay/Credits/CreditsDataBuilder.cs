@@ -176,7 +176,7 @@ namespace PenguinTwitchBot.Bot.Overlay.Credits
                 giveawayWinners = await db.GiveawayWinners
                     .Find(w => w.WinningDate >= window.StartUtc && w.WinningDate <= window.EndUtc)
                     .OrderByDescending(w => w.WinningDate)
-                    .Select(w => new GiveawayWinnerRow(w.Username, w.Prize, w.WinningDate))
+                    .Select(w => new GiveawayWinnerRow(w.UserId, w.Username, w.Prize, w.WinningDate))
                     .ToListAsync(cancellationToken);
             }
 
@@ -502,7 +502,7 @@ namespace PenguinTwitchBot.Bot.Overlay.Credits
                         if (!MatchesDetailFilter(w.Prize, section.DetailFilter)) continue;
 
                         target.Add(new CandidateEntry(
-                            string.Empty,
+                            w.UserId,
                             norm,
                             w.Username,
                             null,
@@ -1119,7 +1119,7 @@ namespace PenguinTwitchBot.Bot.Overlay.Credits
             HashSet<string> CustomExcluded);
 
         private sealed record SampleUserSeed(string UserId, string Username, string DisplayName);
-        private sealed record GiveawayWinnerRow(string Username, string Prize, DateTime WinningDate);
+        private sealed record GiveawayWinnerRow(string UserId, string Username, string Prize, DateTime WinningDate);
         private sealed record FishCatchRow(string UserId, string Username, int GoldEarned, double Weight, DateTime CaughtAt);
         private sealed record ViewerRoleRow(string UserId, string Username, string DisplayName, bool IsMod, bool IsVip, DateTime LastSeen);
     }

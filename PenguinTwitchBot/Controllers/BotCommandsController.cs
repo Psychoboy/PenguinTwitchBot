@@ -1,5 +1,6 @@
 using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Actions.Utilities;
+using PenguinTwitchBot.Bot.Commands.Features;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Events.Chat;
 using Microsoft.AspNetCore.Mvc;
@@ -13,7 +14,8 @@ namespace PenguinTwitchBot.Controllers
         IConfiguration configuration,
         IServiceBackbone serviceBackbone,
         IActionManagementService actionManagementService,
-        IAction actionExecutor) : ControllerBase
+        IAction actionExecutor,
+        IViewerFeature viewerFeature) : ControllerBase
     {
         [HttpPut("/commands")]
         public async Task<ActionResult> RunCommand([FromHeader] string webauth, [FromHeader] string user, [FromHeader] string message)
@@ -39,6 +41,7 @@ namespace PenguinTwitchBot.Controllers
                     Args = [.. messageArg.Split(" ")],
                     Command = command[1..],
                     IsWhisper = true,
+                    UserId = await viewerFeature.GetCurrentUserId(user.ToLower()) ?? string.Empty,
                     Name = user.ToLower(),
                     DisplayName = user,
                     IsSub = true,

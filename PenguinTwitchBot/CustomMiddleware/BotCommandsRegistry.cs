@@ -124,6 +124,7 @@ namespace PenguinTwitchBot.CustomMiddleware
                 description: "The core Twitch websocket service that handles all events from twitch including chat messages, subscriptions, raids, and more."
             );
 
+            services.AddHostedService<Bot.Commands.Moderation.UserIdBackfillService>();
             services.AddRuntimeFeatureService<Bot.Commands.Features.IViewerFeature, Bot.Commands.Features.ViewerFeature>(
                 FeatureKeys.ViewerFeature,
                 "Viewer Feature",

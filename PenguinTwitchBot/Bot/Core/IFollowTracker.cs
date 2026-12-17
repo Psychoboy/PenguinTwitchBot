@@ -90,8 +90,8 @@ namespace PenguinTwitchBot.Bot.Core
 
         Task<bool> TryRunScheduledSyncIfDueAsync(DateTime? nowUtc = null, CancellationToken cancellationToken = default);
 
-        Task<Follower?> GetPersistedFollowerByUsernameAsync(
-            string username,
+        Task<Follower?> GetPersistedFollowerByUserIdAsync(
+            string userId,
             CancellationToken cancellationToken = default);
 
         Task<PersistedFollowerPage> GetPersistedFollowersPageAsync(

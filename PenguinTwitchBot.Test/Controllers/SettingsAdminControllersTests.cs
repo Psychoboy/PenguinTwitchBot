@@ -159,7 +159,7 @@ public class SettingsAdminControllersTests
         tts.IsPiperVoiceCompatible(Arg.Any<string>()).Returns(true);
         var settings = Substitute.For<ITTSSettingsService>();
         settings.GetPronunciationsAsync().Returns(Array.Empty<TtsPronunciation>());
-        var controller = new VoicesController(tts, piper, google, features, settings, NullLogger<VoicesController>.Instance);
+        var controller = new VoicesController(tts, piper, google, features, settings, Substitute.For<PenguinTwitchBot.Bot.Commands.Features.IViewerFeature>(), Substitute.For<IDisplayNameResolver>(), NullLogger<VoicesController>.Instance);
         return new VoicesFixture(controller, tts, piper, google, settings);
     }
 

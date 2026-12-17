@@ -42,7 +42,7 @@ They can also enter on the website. They can add entries as often as they like, 
 Someone with 10 entries is ten times as likely to win as someone with 1.
 
 - If you draw without closing first, the bot closes it for you.
-- **Winners stay in the draw.** If you draw again, the same person can win again. To prevent that, add them to the [exclusions](#leave-someone-out), then re-open and close the giveaway before the next draw.
+- **Winners stay in the draw.** If you draw again, the same person can win again. To prevent that, add them to the [exclusions](#leave-someone-out) before the next draw.
 - **Re-open Giveaway** lets people enter again and keeps the entries.
 
 From chat, the streamer can use `!open`, `!close`, `!draw`, `!setprize name of prize` and `!resetdraw`.
@@ -62,11 +62,13 @@ Entries stay until you reset, so a giveaway can run over several streams.
 
 In **Giveaways → Giveaway Exclusions**, add a username, an optional end date (in UTC) and a reason. Use it for someone who just won, or who entered with several accounts.
 
-Excluded people can still buy entries, but they're left out when you close or draw. Tell them, so they don't waste points. After the end date they're back in, without you doing anything.
+Excluded people can still buy entries, but they're never picked, and the bot doesn't tell them. After the end date they're back in, without you doing anything.
+
+An exclusion stays with the Twitch account, so changing their name doesn't get anyone back in. **Not matched** next to a name means the bot couldn't find an account for it, so nobody is excluded. If you know the new name, add it and delete the old one.
 
 ## Past winners
 
-**Giveaways → Giveaway History** lists every winner with the date, prize and tier. Click the pencil to correct the prize or note an email address and who claimed it.
+**Giveaways → Giveaway History** lists every winner with the date, prize and tier. Click the pencil to correct the prize or note an email address and who claimed it. Winners appear under their current name, or the name they won under if it's marked **Not matched**.
 
 Emails and claim details are hidden behind dots so you can open the page on stream. Click the eye to show them.
 

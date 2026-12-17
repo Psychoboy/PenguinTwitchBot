@@ -4,7 +4,7 @@ public sealed record VoiceDto(string Type, string Name, string? LanguageCode, st
 
 public sealed record RegisteredVoiceDto(Guid Id, string Type, string Name, string? LanguageCode, string Sex);
 
-public sealed record UserVoiceDto(Guid Id, string Username, string Type, string Name, string? LanguageCode, string Sex);
+public sealed record UserVoiceDto(Guid Id, string Username, bool IsMatched, string Type, string Name, string? LanguageCode, string Sex);
 
 public sealed record PiperVoiceDto(string Type, string Name, string? LanguageCode, string Sex, bool IsCompatible, bool IsDownloaded);
 

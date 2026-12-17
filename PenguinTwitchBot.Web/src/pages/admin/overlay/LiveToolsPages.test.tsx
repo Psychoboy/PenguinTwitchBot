@@ -107,7 +107,10 @@ describe('CP-2.2 Overlays & Live Tools Pages', () => {
       if (url.includes('/exclusions')) {
         return Promise.resolve(
           new Response(
-            JSON.stringify([{ id: 'e1', username: 'BotAccount', expireDateTimeUtc: null, reason: 'Bot' }]),
+            JSON.stringify([
+              { id: 'e1', username: 'BotAccount', expireDateTimeUtc: null, reason: 'Bot', isMatched: true },
+              { id: 'e2', username: 'oldname', expireDateTimeUtc: null, reason: null, isMatched: false },
+            ]),
             { status: 200, headers: { 'Content-Type': 'application/json' } }
           )
         );
@@ -132,6 +135,8 @@ describe('CP-2.2 Overlays & Live Tools Pages', () => {
       expect(screen.getByText('Giveaway Exclusions')).toBeInTheDocument();
       expect(screen.getByText('BotAccount')).toBeInTheDocument();
     });
+    expect(screen.getByText(/couldn't find a Twitch account for oldname/)).toBeInTheDocument();
+    expect(screen.getAllByText('Not matched')).toHaveLength(1);
   });
 
   it('renders WheelSpinPage', async () => {

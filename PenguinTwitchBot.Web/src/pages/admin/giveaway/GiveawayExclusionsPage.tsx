@@ -1,5 +1,6 @@
 import {
   ActionIcon,
+  Alert,
   Anchor,
   Button,
   Card,
@@ -16,7 +17,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2, UserX } from 'lucide-react';
+import { AlertTriangle, Plus, Trash2, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -29,6 +30,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
+import { UnmatchedBadge } from '../../../components/UnmatchedBadge';
 
 export function GiveawayExclusionsPage() {
   return (
@@ -95,7 +97,8 @@ function GiveawayExclusionsContent() {
     );
   }
 
-  const exclusions = query.data ?? [];
+  const exclusions = [...(query.data ?? [])].sort((a, b) => Number(a.isMatched) - Number(b.isMatched));
+  const unmatched = exclusions.filter((e) => !e.isMatched);
 
   return (
     <Container fluid py="sm">
@@ -107,9 +110,15 @@ function GiveawayExclusionsContent() {
             <HelpButton topic="giveaway-exclusions" />
           </Group>
           <Text size="xs" c="dimmed">
-            Manage disqualified users, bots, and cooldown exclusions prevented from entering giveaways.
+            Excluded viewers can still enter, but they are never picked. The bot doesn't tell them.
           </Text>
         </Stack>
+
+        {unmatched.length > 0 && (
+          <Alert color="ptbWarning" icon={<AlertTriangle size={16} />} title="Some exclusions have no effect">
+            The bot couldn't find a Twitch account for {unmatched.map((e) => e.username).join(', ')}. They may have changed their name or deleted the account. If you know the new name, add it and delete the old one.
+          </Alert>
+        )}
 
         <Grid gap="md">
           <Grid.Col span={{ base: 12, md: 7 }}>
@@ -131,9 +140,16 @@ function GiveawayExclusionsContent() {
                       {exclusions.map((item) => (
                         <Table.Tr key={item.id}>
                           <Table.Td>
-                            <Anchor component={Link} to={`/community/viewers/edit?name=${encodeURIComponent(item.username)}`} size="xs">
-                              {item.username}
-                            </Anchor>
+                            {item.isMatched ? (
+                              <Anchor component={Link} to={`/community/viewers/edit?name=${encodeURIComponent(item.username)}`} size="xs">
+                                {item.username}
+                              </Anchor>
+                            ) : (
+                              <Group gap={6} wrap="nowrap">
+                                <Text size="xs">{item.username}</Text>
+                                <UnmatchedBadge tooltip="No Twitch account found, so nobody is excluded by this." />
+                              </Group>
+                            )}
                           </Table.Td>
                           <Table.Td>
                             <Text size="xs">

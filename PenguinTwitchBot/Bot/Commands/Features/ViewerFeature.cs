@@ -256,26 +256,27 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             await Task.CompletedTask;
         }
 
-        public async Task<bool> IsFollowerByUsername(string username)
-        {
-            var follower = await GetFollowerAsync(username);
-            return follower != null;
-        }
+        public async Task<bool> IsFollowerByUserId(string userId) => await GetFollowerByUserIdAsync(userId) != null;
 
         public async Task<Follower?> GetFollowerAsync(string username)
         {
+            var userId = await GetCurrentUserId(username);
+            return userId == null ? null : await GetFollowerByUserIdAsync(userId);
+        }
+
+        public async Task<Follower?> GetFollowerByUserIdAsync(string userId)
+        {
+            if (string.IsNullOrWhiteSpace(userId)) return null;
             if (_followTracker != null && await _followTracker.GetCheckLocalTableFirstAsync())
             {
-                var persisted = await _followTracker.GetPersistedFollowerByUsernameAsync(username);
+                var persisted = await _followTracker.GetPersistedFollowerByUserIdAsync(userId);
                 if (persisted != null)
                 {
                     return persisted;
                 }
             }
 
-            var follower = await _twitchService.GetUserFollow(username);
-            if (follower == null) return null;
-            return follower;
+            return await _twitchService.GetUserFollow(userId);
         }
 
         public async Task<DateTime?> GetUserCreatedAsync(string username)
@@ -411,12 +412,9 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             _viewerCache.TryRemove(normalized, out _);
             _viewerCache.TryRemove(username, out _);
 
-            Viewer? viewer = null;
-            if (!string.IsNullOrWhiteSpace(userId))
-            {
-                viewer = await GetViewerByUserId(userId);
-            }
-            viewer ??= await GetViewerByUserName(normalized);
+            var viewer = string.IsNullOrWhiteSpace(userId)
+                ? await GetViewerByUserName(normalized)
+                : await GetViewerByUserId(userId);
 
             if (viewer == null)
             {
@@ -453,12 +451,9 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             _viewerCache.TryRemove(normalized, out _);
             _viewerCache.TryRemove(username, out _);
 
-            Viewer? viewer = null;
-            if (!string.IsNullOrWhiteSpace(userId))
-            {
-                viewer = await GetViewerByUserId(userId);
-            }
-            viewer ??= await GetViewerByUserName(normalized);
+            var viewer = string.IsNullOrWhiteSpace(userId)
+                ? await GetViewerByUserName(normalized)
+                : await GetViewerByUserId(userId);
 
             if (viewer == null) return;
             viewer.isSub = false;
@@ -633,6 +628,10 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             return Task.FromResult(CommandResult.NoOp());
         }
 
+
+        // Asks Twitch who has the name now, because a saved viewer may have given it up.
+        public async Task<string?> GetCurrentUserId(string username) =>
+            await _twitchService.GetUserId(username) ?? await GetViewerId(username);
 
         public async Task<string?> GetViewerId(string username)
         {

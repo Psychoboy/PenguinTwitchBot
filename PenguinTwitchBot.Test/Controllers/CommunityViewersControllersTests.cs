@@ -180,10 +180,10 @@ public class CommunityViewersControllersTests
             [
                 new IpLogUsersWithSameIp { User1 = "a", User2 = "b" },
                 new IpLogUsersWithSameIp { User1 = "B", User2 = "A" },
-                new IpLogUsersWithSameIp { User1 = "a", User2 = "c" },
+                new IpLogUsersWithSameIp { User1 = "a", User2 = "c", User1Id = "1", User2Id = "3" },
             ],
         });
-        fx.Giveaway.GetAllExclusions().Returns([new GiveawayExclusion { Username = "C" }]);
+        fx.Giveaway.GetAllExclusions().Returns([new GiveawayExclusion { UserId = "3", Username = "old-c" }, new GiveawayExclusion { Username = "a" }]);
 
         var result = await fx.Create().GetSharedIps();
 

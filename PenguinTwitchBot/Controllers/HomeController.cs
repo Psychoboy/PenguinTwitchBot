@@ -227,7 +227,7 @@ namespace PenguinTwitchBot.Controllers
                 new Claim("SessionIssued", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString())
             };
 
-            if (await viewerFeature.IsFollowerByUsername(user.Login))
+            if (await viewerFeature.IsFollowerByUserId(user.Id))
             {
                 claims.Add(new Claim(ClaimTypes.Role, "Follower"));
             }

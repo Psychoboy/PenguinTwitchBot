@@ -20,7 +20,7 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
         Task DeleteRegisteredUserVoice(UserRegisteredVoice voice);
         Task DeleteRegisteredVoice(RegisteredVoice voice);
         Task RegisterUserVoice(UserRegisteredVoice voice);
-        Task<List<UserRegisteredVoice>> GetUserRegisteredVoices(string username);
+        Task<List<UserRegisteredVoice>> GetUserRegisteredVoices(string userId);
         Task<List<UserRegisteredVoice>> GetUserRegisteredVoices();
         Task SayMessage(BaseVoice? voice, string message);
         Task<string> PreviewVoice(BaseVoice voice);

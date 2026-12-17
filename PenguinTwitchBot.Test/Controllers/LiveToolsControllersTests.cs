@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Services;
 using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -60,7 +61,9 @@ public class LiveToolsControllersTests
         var controller = new GiveawayAdminController(
             Substitute.For<IGiveawayFeature>(),
             Substitute.For<IDatabaseTools>(),
-            Substitute.For<IPointsSystem>());
+            Substitute.For<IPointsSystem>(),
+            Substitute.For<IViewerFeature>(),
+            Substitute.For<IDisplayNameResolver>());
 
         var result = await controller.SavePrize(new SaveGiveawayPrizeRequest("  ", null, null, null));
 
@@ -72,18 +75,60 @@ public class LiveToolsControllersTests
     public async Task GiveawayAdminController_AddExclusionCreatesRecord()
     {
         var giveaway = Substitute.For<IGiveawayFeature>();
-        var controller = new GiveawayAdminController(
-            giveaway,
-            Substitute.For<IDatabaseTools>(),
-            Substitute.For<IPointsSystem>());
+        var viewers = Substitute.For<IViewerFeature>();
+        viewers.GetCurrentUserId("TestBot").Returns("42");
+        var controller = CreateGiveawayController(giveaway, viewers);
 
-        var result = await controller.AddExclusion(new CreateGiveawayExclusionRequest("TestBot", null, "Bot account"));
+        var result = await controller.AddExclusion(new CreateGiveawayExclusionRequest(" @TestBot ", null, "Bot account"));
 
         var created = Assert.IsType<ObjectResult>(result.Result);
         Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
         var dto = Assert.IsType<GiveawayExclusionDto>(created.Value);
         Assert.Equal("TestBot", dto.Username);
-        await giveaway.Received(1).AddExclusion(Arg.Is<GiveawayExclusion>(e => e.Username == "TestBot"));
+        await giveaway.Received(1).AddExclusion(Arg.Is<GiveawayExclusion>(e => e.UserId == "42" && e.Username == "TestBot"));
+    }
+
+    [Fact]
+    public async Task GiveawayAdminController_AddExclusionRejectsUnknownViewer()
+    {
+        var giveaway = Substitute.For<IGiveawayFeature>();
+        var controller = CreateGiveawayController(giveaway, Substitute.For<IViewerFeature>());
+
+        var result = await controller.AddExclusion(new CreateGiveawayExclusionRequest("typo", null, null));
+
+        Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsType<ObjectResult>(result.Result).StatusCode);
+        await giveaway.DidNotReceiveWithAnyArgs().AddExclusion(default!);
+    }
+
+    [Fact]
+    public async Task GiveawayAdminController_ReportsUnmatchedExclusions()
+    {
+        var giveaway = Substitute.For<IGiveawayFeature>();
+        giveaway.GetAllExclusions().Returns(
+        [
+            new GiveawayExclusion { Username = "gone" },
+            new GiveawayExclusion { UserId = "7", Username = "oldname" },
+        ]);
+        var names = Substitute.For<IDisplayNameResolver>();
+        names.LoginsByUserIdsAsync(default!).ReturnsForAnyArgs(new Dictionary<string, string> { ["7"] = "newname" });
+        var controller = CreateGiveawayController(giveaway, Substitute.For<IViewerFeature>(), names);
+
+        var list = (IReadOnlyList<GiveawayExclusionDto>)((OkObjectResult)(await controller.GetExclusions()).Result!).Value!;
+
+        Assert.Equal([("gone", false), ("newname", true)], list.Select(e => (e.Username, e.IsMatched)));
+    }
+
+    private static GiveawayAdminController CreateGiveawayController(
+        IGiveawayFeature giveaway,
+        IViewerFeature viewers,
+        IDisplayNameResolver? names = null)
+    {
+        if (names == null)
+        {
+            names = Substitute.For<IDisplayNameResolver>();
+            names.LoginsByUserIdsAsync(default!).ReturnsForAnyArgs(new Dictionary<string, string>());
+        }
+        return new GiveawayAdminController(giveaway, Substitute.For<IDatabaseTools>(), Substitute.For<IPointsSystem>(), viewers, names);
     }
 
     [Fact]

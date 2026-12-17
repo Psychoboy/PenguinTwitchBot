@@ -8,13 +8,15 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         List<string> GetCurrentViewers();
         Task<string> GetDisplayNameByUsername(string username);
         Task<Follower?> GetFollowerAsync(string username);
+        Task<Follower?> GetFollowerByUserIdAsync(string userId);
         Task<string> GetNameWithTitle(string username);
         Task<DateTime?> GetUserCreatedAsync(string username);
         Task<Viewer?> GetViewerById(Guid id);
         Task<Viewer?> GetViewerByUserName(string username);
         Task<Viewer?> GetViewerByUserId(string userId);
         Task<string?> GetViewerId(string username);
-        Task<bool> IsFollowerByUsername(string username);
+        Task<string?> GetCurrentUserId(string username);
+        Task<bool> IsFollowerByUserId(string userId);
         Task<bool> IsModerator(string username);
         Task<bool> IsSubscriber(string username);
         Task OnChatMessage(ChatMessageEventArgs e);
