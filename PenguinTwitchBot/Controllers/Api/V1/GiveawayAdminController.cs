@@ -254,7 +254,7 @@ public sealed class GiveawayAdminController(
         }
 
         var username = request.Username.Trim().TrimStart('@');
-        var userId = await viewerFeature.GetViewerId(username);
+        var userId = await viewerFeature.GetCurrentUserId(username);
         if (string.IsNullOrEmpty(userId))
         {
             return Problem(

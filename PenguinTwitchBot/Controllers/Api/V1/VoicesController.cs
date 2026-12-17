@@ -201,7 +201,7 @@ public sealed class VoicesController(
 
         await ttsService.RegisterUserVoice(new UserRegisteredVoice
         {
-            UserId = await viewerFeature.GetViewerId(username) ?? string.Empty,
+            UserId = await viewerFeature.GetCurrentUserId(username) ?? string.Empty,
             Username = username,
             Type = parsed.Type,
             Name = parsed.Name,

@@ -215,13 +215,14 @@ namespace PenguinTwitchBot.Test.Bot.Commands.TTS
                 .AddScoped<IUnitOfWork>(_ => new UnitOfWork(new ApplicationDbContext(options)))
                 .BuildServiceProvider();
             _scopeFactory.CreateScope().Returns(_ => provider.CreateScope());
-            _viewerFeature.GetViewerId("newname").Returns("1");
-            _viewerFeature.GetViewerId("oldname").Returns("2");
+            _viewerFeature.GetCurrentUserId("newname").Returns("1");
+            _viewerFeature.GetCurrentUserId("oldname").Returns("2");
             var sut = CreateSut();
 
             Assert.Equal("viewer-voice", (await sut.GetRandomVoice("newname"))!.Name);
             Assert.Equal("named-voice", (await sut.GetRandomVoice("Narrator"))!.Name);
             Assert.Equal("pool-voice", (await sut.GetRandomVoice("oldname"))!.Name);
+            Assert.Empty(await sut.GetUserRegisteredVoices(""));
         }
 
         [Theory]

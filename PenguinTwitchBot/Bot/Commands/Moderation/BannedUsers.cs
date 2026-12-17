@@ -24,6 +24,7 @@ namespace PenguinTwitchBot.Bot.Commands.Moderation
             _timer.Start();
         }
 
+        private readonly SemaphoreSlim _banLock = new(1, 1);
         private int _timerRunning;
 
         private async void OnTimerElapsed(object? sender, System.Timers.ElapsedEventArgs e)
@@ -45,6 +46,8 @@ namespace PenguinTwitchBot.Bot.Commands.Moderation
 
         private async Task UpdateBannedUsers()
         {
+            // Held while asking Twitch, so a ban that arrives meanwhile isn't undone by an older list.
+            await _banLock.WaitAsync();
             try
             {
                 var currentBans = (await _twitchService.GetAllBannedViewers())
@@ -78,12 +81,29 @@ namespace PenguinTwitchBot.Bot.Commands.Moderation
             {
                 _logger.LogCritical(ex, "Failed getting banned users.");
             }
+            finally
+            {
+                _banLock.Release();
+            }
         }
 
         private async Task ServiceBackbone_BanEvent(object? sender, Events.BanEventArgs e)
         {
             if (!e.IsUnBan && e.BanEndsAt != null) return;
 
+            await _banLock.WaitAsync();
+            try
+            {
+                await ApplyBanEvent(e);
+            }
+            finally
+            {
+                _banLock.Release();
+            }
+        }
+
+        private async Task ApplyBanEvent(Events.BanEventArgs e)
+        {
             await using var scope = _scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             var saved = await db.BannedViewers.Find(x => x.UserId == e.UserId).ToListAsync();

@@ -125,6 +125,23 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Moderation
             }
         }
 
+        [Fact]
+        public async Task BanDuringSync_IsKept()
+        {
+            var twitchList = new TaskCompletionSource<List<BannedUser>>();
+            _twitchService.GetAllBannedViewers().Returns(twitchList.Task);
+            var sync = _sut.Register();
+            // Raising the event blocks until the handler is done, and the handler waits for the sync.
+            var ban = Task.Run(() => RaiseBan(new BanEventArgs { UserId = "5", Name = "justbanned" }));
+            await Task.Delay(50);
+
+            twitchList.SetResult([]);
+            await Task.WhenAll(sync, ban).WaitAsync(TimeSpan.FromSeconds(10));
+
+            await using var db = new ApplicationDbContext(_options);
+            Assert.Equal("5", (await db.BannedViewers.SingleAsync()).UserId);
+        }
+
         private async Task RaiseBan(BanEventArgs e)
         {
             _backbone.BanEvent += Raise.Event<AsyncEventHandler<BanEventArgs>>(this, e);

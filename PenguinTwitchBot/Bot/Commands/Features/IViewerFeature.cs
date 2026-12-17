@@ -15,6 +15,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         Task<Viewer?> GetViewerByUserName(string username);
         Task<Viewer?> GetViewerByUserId(string userId);
         Task<string?> GetViewerId(string username);
+        Task<string?> GetCurrentUserId(string username);
         Task<bool> IsFollowerByUserId(string userId);
         Task<bool> IsModerator(string username);
         Task<bool> IsSubscriber(string username);

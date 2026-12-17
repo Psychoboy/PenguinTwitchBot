@@ -318,6 +318,16 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
         }
 
         [Fact]
+        public async Task GetFollowerAsync_LooksUpWhoHasTheNameNow()
+        {
+            var testFollower = new Follower { UserId = "current", Username = "test" };
+            twitchService.GetUserId("test").Returns("current");
+            twitchService.GetUserFollow("current").Returns(testFollower);
+
+            Assert.Equal(testFollower, await viewerFeature.GetFollowerAsync("test"));
+        }
+
+        [Fact]
         public async Task IsFollower_ShouldReturnFalse()
         {
             //Arrange

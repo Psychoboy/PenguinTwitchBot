@@ -588,6 +588,11 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             {
                 await Close();
             }
+            else
+            {
+                // Exclusions may have changed since the giveaway was closed.
+                await RebuildWeightedPool();
+            }
 
             try
             {

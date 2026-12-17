@@ -30,7 +30,7 @@ For more control, use the **TTS reader** [recipe](/actions/#make-an-action) or a
 
 - **The pool** is for everyone without their own voice. The bot picks one at random each time.
 - **Viewer voices:** click **Assign Viewer Voice** to give someone their own. With several, one is picked at random each time. The voice stays theirs if they change their name.
-- **Name only:** the name isn't a Twitch account. Use it to give a [TTS action](/actions/sub-actions#tts) its own voice, such as `narrator`.
+- **Name only:** the bot found no Twitch account with that name, so it won't follow a name change. Use it to give a [TTS action](/actions/sub-actions#tts) its own voice, such as `narrator`.
 - **Empty pool:** the bot uses a Kokoro voice for your computer's language.
 
 ## Fix how names sound

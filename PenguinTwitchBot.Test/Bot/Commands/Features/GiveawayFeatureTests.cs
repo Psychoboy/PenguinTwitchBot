@@ -223,6 +223,21 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
         }
 
         [Fact]
+        public async Task Draw_HonoursExclusionsAddedAfterClosing()
+        {
+            dbContext.GiveawayEntries.GetAllAsync().Returns(testGiveawayEntriesQueryable);
+            dbContext.Settings.Find(x => true).ReturnsForAnyArgs(prizeQueryable);
+            dbContext.GiveawayExclusions.Find(x => true).ReturnsForAnyArgs(testGiveawayExclusionQueryable);
+            await giveawayFeature.Close();
+            var exclusions = new List<GiveawayExclusion> { new GiveawayExclusion { UserId = "id-UserB" } }.BuildMockDbSet().AsQueryable();
+            dbContext.GiveawayExclusions.Find(x => true).ReturnsForAnyArgs(exclusions);
+
+            await giveawayFeature.Draw();
+
+            await dbContext.GiveawayWinners.Received(1).AddAsync(Arg.Is<GiveawayWinner>(w => w.UserId == "id-UserA"));
+        }
+
+        [Fact]
         public async Task Reset_ShouldReset()
         {
             // Arrange

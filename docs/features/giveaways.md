@@ -42,7 +42,7 @@ They can also enter on the website. They can add entries as often as they like, 
 Someone with 10 entries is ten times as likely to win as someone with 1.
 
 - If you draw without closing first, the bot closes it for you.
-- **Winners stay in the draw.** If you draw again, the same person can win again. To prevent that, add them to the [exclusions](#leave-someone-out), then re-open and close the giveaway before the next draw.
+- **Winners stay in the draw.** If you draw again, the same person can win again. To prevent that, add them to the [exclusions](#leave-someone-out) before the next draw.
 - **Re-open Giveaway** lets people enter again and keeps the entries.
 
 From chat, the streamer can use `!open`, `!close`, `!draw`, `!setprize name of prize` and `!resetdraw`.

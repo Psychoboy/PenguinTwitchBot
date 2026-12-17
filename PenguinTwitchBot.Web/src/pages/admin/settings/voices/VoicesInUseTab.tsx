@@ -201,7 +201,7 @@ export function InUseTab({
                         <Table.Td>
                           <Group gap={6} wrap="nowrap">
                             <Text size="sm" fw={600}>{v.username}</Text>
-                            {!v.isMatched && <UnmatchedBadge label="Name only" tooltip="Not a Twitch account. Actions can still use this voice by its name." />}
+                            {!v.isMatched && <UnmatchedBadge label="Name only" tooltip="No Twitch account found. Actions can still use this voice by its name." />}
                           </Group>
                         </Table.Td>
                         <Table.Td>

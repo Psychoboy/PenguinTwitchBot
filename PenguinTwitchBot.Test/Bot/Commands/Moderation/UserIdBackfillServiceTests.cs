@@ -80,6 +80,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Moderation
             {
                 db.GiveawayExclusions.AddRange(Exclusion("Lurker"), Exclusion("not a login"));
                 db.GiveawayWinners.Add(new GiveawayWinner { Username = "lurker" });
+                db.GiveawayEntries.Add(new GiveawayEntry { Username = "lurker", Tickets = 2 });
             });
             _twitch.GetUsers(Arg.Is<List<string>>(x => x.Count == 1 && x[0] == "lurker")).Returns([new User("9", "lurker", "Lurker", "", DateTime.UtcNow)]);
 
@@ -89,6 +90,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Moderation
             var exclusions = await db.GiveawayExclusions.ToDictionaryAsync(x => x.Username, x => x.UserId);
             Assert.Equal("9", exclusions["Lurker"]);
             Assert.Equal("", exclusions["not a login"]);
+            Assert.Equal("9", (await db.GiveawayEntries.SingleAsync()).UserId);
             Assert.Equal("", (await db.GiveawayWinners.SingleAsync()).UserId);
         }
 

@@ -260,7 +260,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
 
         public async Task<Follower?> GetFollowerAsync(string username)
         {
-            var userId = await GetViewerId(username);
+            var userId = await GetCurrentUserId(username);
             return userId == null ? null : await GetFollowerByUserIdAsync(userId);
         }
 
@@ -628,6 +628,10 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             return Task.FromResult(CommandResult.NoOp());
         }
 
+
+        // Asks Twitch who has the name now, because a saved viewer may have given it up.
+        public async Task<string?> GetCurrentUserId(string username) =>
+            await _twitchService.GetUserId(username) ?? await GetViewerId(username);
 
         public async Task<string?> GetViewerId(string username)
         {

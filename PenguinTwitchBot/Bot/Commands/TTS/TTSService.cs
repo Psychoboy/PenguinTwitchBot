@@ -293,6 +293,7 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
 
         public async Task<List<UserRegisteredVoice>> GetUserRegisteredVoices(string userId)
         {
+            if (string.IsNullOrEmpty(userId)) return [];
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             return await db.UserRegisteredVoices.Find(x => x.UserId == userId).ToListAsync();
@@ -309,8 +310,7 @@ namespace PenguinTwitchBot.Bot.Commands.TTS
                 if (named.Count > 0) return named;
             }
 
-            var userId = await viewerFeature.GetViewerId(name);
-            return string.IsNullOrEmpty(userId) ? [] : await GetUserRegisteredVoices(userId);
+            return await GetUserRegisteredVoices(await viewerFeature.GetCurrentUserId(name) ?? string.Empty);
         }
 
         public override async Task Register()

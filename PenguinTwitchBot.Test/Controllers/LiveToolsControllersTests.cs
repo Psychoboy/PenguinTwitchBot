@@ -76,7 +76,7 @@ public class LiveToolsControllersTests
     {
         var giveaway = Substitute.For<IGiveawayFeature>();
         var viewers = Substitute.For<IViewerFeature>();
-        viewers.GetViewerId("TestBot").Returns("42");
+        viewers.GetCurrentUserId("TestBot").Returns("42");
         var controller = CreateGiveawayController(giveaway, viewers);
 
         var result = await controller.AddExclusion(new CreateGiveawayExclusionRequest(" @TestBot ", null, "Bot account"));
