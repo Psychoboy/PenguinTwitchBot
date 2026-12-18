@@ -154,6 +154,11 @@ function EmotePickerInput({
   );
 }
 
+function selectedChoice(game: LiveDropGameItemDto, value: string | null | undefined): number | null {
+  const choice = Number(value);
+  return Number.isInteger(choice) && choice >= 1 && choice <= game.choiceCount ? choice : null;
+}
+
 export function joinButtonLabel(game: LiveDropGameItemDto): string {
   if (game.canEnter) {
     return game.maxEntriesPerUser > 1
@@ -620,7 +625,7 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
                                   value: String(i + 1),
                                   label: `Platform ${i + 1}`,
                                 }))}
-                                value={gameChoices[game.gameType] ?? null}
+                                value={selectedChoice(game, gameChoices[game.gameType])?.toString() ?? null}
                                 onChange={(val) => {
                                   setGameChoices((prev) => ({ ...prev, [game.gameType]: val }));
                                 }}
@@ -635,7 +640,7 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
                                 joinDropMutation.mutate({
                                   gameType: game.gameType,
                                   inputParam: gameInputs[game.gameType],
-                                  choice: game.choiceCount > 0 ? Number(gameChoices[game.gameType]) || null : null,
+                                  choice: selectedChoice(game, gameChoices[game.gameType]),
                                   supportsEmoteInput: game.supportsEmoteInput,
                                 })
                               }

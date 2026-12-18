@@ -923,6 +923,11 @@ public sealed class ViewerGameActionService(
                 return new ViewerGameActionResult(false, limitMsg);
             }
 
+            if (choice is > 0 && adapter.GetChoiceCountAsync != null && choice > await adapter.GetChoiceCountAsync())
+            {
+                return new ViewerGameActionResult(false, "That platform isn't available this round. Pick another one.");
+            }
+
             var trimmedParam = inputParam?.Trim() ?? string.Empty;
             string? resolvedEmoteUrl = null;
             if (adapter.SupportsEmote && !string.IsNullOrWhiteSpace(trimmedParam) && emoteService != null)

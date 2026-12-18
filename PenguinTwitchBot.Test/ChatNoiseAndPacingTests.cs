@@ -225,6 +225,7 @@ public class ChatNoiseAndPacingTests
         var platform = new Mock<PenguinTwitchBot.Bot.Commands.Games.Platform.IPlatformRouletteService>();
         platform.Setup(p => p.GetUserSessionEntryStatusAsync("u1", "player")).ReturnsAsync((0, 1, true, (string?)null));
         platform.Setup(p => p.JoinAsync(It.IsAny<CommandEventArgs>(), It.IsAny<string?>(), It.IsAny<bool>())).ReturnsAsync(true);
+        platform.Setup(p => p.GetPadChoiceCountAsync()).ReturnsAsync(3);
 
         var svc = new ViewerGameActionService(
             features.Object,
@@ -242,6 +243,11 @@ public class ChatNoiseAndPacingTests
 
         Assert.True(result.Success);
         platform.Verify(p => p.JoinAsync(It.Is<CommandEventArgs>(e => e.UserId == "u1"), "2", true), Times.Once);
+
+        var unavailable = await svc.JoinDropGameAsync("platform", "u1", "player", "Player", choice: 8);
+
+        Assert.False(unavailable.Success);
+        platform.Verify(p => p.JoinAsync(It.IsAny<CommandEventArgs>(), It.IsAny<string?>(), It.IsAny<bool>()), Times.Once);
     }
 
     [Fact]
