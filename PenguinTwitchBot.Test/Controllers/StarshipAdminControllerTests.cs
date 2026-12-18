@@ -126,6 +126,28 @@ public class StarshipAdminControllerTests
     }
 
     [Fact]
+    public async Task LiveControl_StartPassesSignedInUserId()
+    {
+        var (controller, _, _, expeditionService) = CreateController();
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                [
+                    new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Name, "streamer"),
+                    new System.Security.Claims.Claim("DisplayName", "Streamer"),
+                    new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, "123"),
+                ], "test"))
+            }
+        };
+
+        await controller.LiveControl("start", CancellationToken.None);
+
+        await expeditionService.Received(1).StartExpeditionAsync("Streamer", null, null, null, null, Arg.Any<CancellationToken>(), "123");
+    }
+
+    [Fact]
     public async Task SaveSection_RejectsNullCustomSectorElementWithBadRequest()
     {
         var (controller, _, _, _) = CreateController();

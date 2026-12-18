@@ -61,6 +61,7 @@ function ManageActionsContent() {
     setNewTriggers,
     setDraftRev,
     pendingActionSwitch,
+    isLeavePending,
     cancelActionSwitch,
     wizardOpen,
     setWizardOpen,
@@ -193,7 +194,7 @@ function ManageActionsContent() {
         </Grid>
       </Stack>
 
-      <Modal opened={Boolean(pendingActionSwitch)} onClose={cancelActionSwitch} title="Unsaved Changes" centered>
+      <Modal opened={Boolean(pendingActionSwitch) || isLeavePending} onClose={cancelActionSwitch} title="Unsaved Changes" centered>
         <Stack gap="md">
           <Text size="sm">You have unsaved changes. Discard them?</Text>
           <Group justify="flex-end">

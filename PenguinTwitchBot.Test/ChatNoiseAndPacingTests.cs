@@ -218,6 +218,39 @@ public class ChatNoiseAndPacingTests
     }
 
     [Fact]
+    public async Task ViewerGameActionService_PassesChosenPlatformToPlatformRoulette()
+    {
+        var features = new Mock<IFeatureRuntimeCoordinator>();
+        features.Setup(f => f.IsEnabled(FeatureKeys.DropGames)).Returns(true);
+        var platform = new Mock<PenguinTwitchBot.Bot.Commands.Games.Platform.IPlatformRouletteService>();
+        platform.Setup(p => p.GetUserSessionEntryStatusAsync("u1", "player")).ReturnsAsync((0, 1, true, (string?)null));
+        platform.Setup(p => p.JoinAsync(It.IsAny<CommandEventArgs>(), It.IsAny<string?>(), It.IsAny<bool>())).ReturnsAsync(true);
+        platform.Setup(p => p.GetPadChoiceCountAsync()).ReturnsAsync(3);
+
+        var svc = new ViewerGameActionService(
+            features.Object,
+            Mock.Of<IFishingService>(),
+            Mock.Of<IFishingGameplayService>(),
+            Mock.Of<IFishingCooldownService>(),
+            Mock.Of<ICommandHandler>(),
+            Mock.Of<IParachuteDropService>(),
+            Mock.Of<IPlinkoDropService>(),
+            Mock.Of<IRaffleRuntimeService>(),
+            Mock.Of<ILogger<ViewerGameActionService>>(),
+            platformRouletteService: platform.Object);
+
+        var result = await svc.JoinDropGameAsync("platform", "u1", "player", "Player", choice: 2);
+
+        Assert.True(result.Success);
+        platform.Verify(p => p.JoinAsync(It.Is<CommandEventArgs>(e => e.UserId == "u1"), "2", true), Times.Once);
+
+        var unavailable = await svc.JoinDropGameAsync("platform", "u1", "player", "Player", choice: 8);
+
+        Assert.False(unavailable.Success);
+        platform.Verify(p => p.JoinAsync(It.IsAny<CommandEventArgs>(), It.IsAny<string?>(), It.IsAny<bool>()), Times.Once);
+    }
+
+    [Fact]
     public async Task RuntimeDefaultCommandHandler_DirectFishingCooldownOverridesDefaultFishCooldown()
     {
         var commandProperties = new DefaultCommand

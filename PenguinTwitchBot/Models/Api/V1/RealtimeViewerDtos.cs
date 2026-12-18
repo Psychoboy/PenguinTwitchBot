@@ -76,7 +76,7 @@ public sealed record EnterGiveawayResponseDto(
     int EntrantsCount,
     int EntriesCount);
 
-public sealed record JoinDropGameRequest(string? InputParam = null);
+public sealed record JoinDropGameRequest(string? InputParam = null, int? Choice = null);
 
 public sealed record VoteStarshipRequest(string ChoiceId, bool ConfirmRisk = false);
 

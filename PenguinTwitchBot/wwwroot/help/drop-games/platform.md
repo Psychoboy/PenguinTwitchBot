@@ -21,7 +21,7 @@ Each viewer can join a round once. The round can hold up to **Max Players Per Ro
 - Moderators (or the rank set in **Control Command Minimum Rank**) can use `!platform go` to close joining early, and `!platform stop` to stop the round and clear the queue. A stopped round is not scored, and fires only Round Ended.
 - If another round is already running, a new start is queued and begins a few seconds after the current one ends.
 
-Viewers logged into the bot website can also join from **Live Games** (`/play`) while joining is open, with an optional emote. Their pad is picked for them.
+Viewers logged into the bot website can also join from **Live Games** (`/play`) while joining is open, with an optional emote. When **Let Viewers Pick a Pad** is on, they can also choose a pad there; otherwise their pad is picked for them.
 
 There is no free play: every round has a joining time, then the pads fall.
 

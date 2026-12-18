@@ -31,12 +31,16 @@ export function castFishingLine(): Promise<ViewerFishingCastResultDto> {
   return apiFetch<ViewerFishingCastResultDto>('/api/v1/live-games/fishing/cast', { method: 'POST' });
 }
 
-export function joinDropGame(gameType: string, inputParam?: string): Promise<ViewerGameActionResultDto> {
+export function joinDropGame(
+  gameType: string,
+  inputParam?: string,
+  choice?: number | null
+): Promise<ViewerGameActionResultDto> {
   return apiFetch<ViewerGameActionResultDto>(
     `/api/v1/live-games/drop-games/${encodeURIComponent(gameType)}/join`,
     {
       method: 'POST',
-      body: JSON.stringify({ inputParam: inputParam?.trim() || null }),
+      body: JSON.stringify({ inputParam: inputParam?.trim() ? inputParam.trim() : null, choice: choice ?? null }),
     }
   );
 }

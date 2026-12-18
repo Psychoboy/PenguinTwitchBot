@@ -31605,6 +31605,13 @@
               "null",
               "string"
             ]
+          },
+          "choice": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -32093,6 +32100,11 @@
               "null",
               "string"
             ]
+          },
+          "choiceCount": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },

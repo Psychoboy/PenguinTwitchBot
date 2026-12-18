@@ -61,6 +61,7 @@ public sealed class LiveGamesController(
             username,
             displayName,
             request?.InputParam,
+            request?.Choice,
             cancellationToken);
         return Ok(result);
     }
