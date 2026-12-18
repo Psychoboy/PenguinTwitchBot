@@ -40,7 +40,7 @@ export function joinDropGame(
     `/api/v1/live-games/drop-games/${encodeURIComponent(gameType)}/join`,
     {
       method: 'POST',
-      body: JSON.stringify({ inputParam: inputParam?.trim() || null, choice: choice ?? null }),
+      body: JSON.stringify({ inputParam: inputParam?.trim() ? inputParam.trim() : null, choice: choice ?? null }),
     }
   );
 }

@@ -175,9 +175,13 @@ export function useManageActions() {
 
   useEffect(() => {
     if (!hasUnsavedChanges) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
     window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
   }, [hasUnsavedChanges]);
 
   const isLeavePending = leaveBlocker.state === 'blocked';

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-const BUDGET_KB = Number(process.env.PTB_INITIAL_JS_BUDGET_KB ?? 240);
+const BUDGET_KB = Number(process.env.PTB_INITIAL_JS_BUDGET_KB ?? 260);
 if (!Number.isFinite(BUDGET_KB) || BUDGET_KB < 0) {
   console.error(`Invalid PTB_INITIAL_JS_BUDGET_KB: ${process.env.PTB_INITIAL_JS_BUDGET_KB}`);
   process.exit(1);

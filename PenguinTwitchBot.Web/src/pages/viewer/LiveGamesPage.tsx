@@ -621,7 +621,9 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
                                   label: `Platform ${i + 1}`,
                                 }))}
                                 value={gameChoices[game.gameType] ?? null}
-                                onChange={(val) => setGameChoices((prev) => ({ ...prev, [game.gameType]: val }))}
+                                onChange={(val) => {
+                                  setGameChoices((prev) => ({ ...prev, [game.gameType]: val }));
+                                }}
                                 disabled={!isAuthenticated || isBusy}
                               />
                             )}
