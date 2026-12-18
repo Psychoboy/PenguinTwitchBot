@@ -209,6 +209,73 @@ describe('LiveGamesPage', () => {
     });
   });
 
+  it('sends the chosen platform when joining Platforms Roulette', async () => {
+    const joinBodies: unknown[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const json = (data: unknown) =>
+        Promise.resolve(new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      if (url.includes('/api/v1/app/bootstrap')) {
+        return json({
+          applicationTitle: 'Test Bot',
+          user: { isAuthenticated: true, userId: 'u1', username: 'Player1', roles: ['Viewer'] },
+          features: {},
+          supportLinks: {},
+          themePreference: { themeId: 'default', isDarkMode: true },
+        });
+      }
+      if (url.includes('/api/v1/live-games/emotes')) return json({ items: [], totalCount: 0 });
+      if (url.includes('/drop-games/platform/join')) {
+        joinBodies.push(JSON.parse(String(init?.body)));
+        return json({ success: true, message: "You're in!" });
+      }
+      return json({
+        anyInteractiveFeatureEnabled: true,
+        fishingEnabled: false,
+        dropGamesEnabled: true,
+        fishingCooldown: null,
+        activeDropGames: [
+          {
+            gameType: 'platform',
+            displayName: 'Platforms Roulette',
+            commandHint: '!platform',
+            remainingSeconds: 45,
+            totalEntries: 0,
+            supportsEmoteInput: true,
+            supportsPowerInput: false,
+            userEntries: 0,
+            maxEntriesPerUser: 1,
+            canEnter: true,
+            isClosed: false,
+            closeRemainingSeconds: 0,
+            choiceCount: 3,
+          },
+        ],
+        activeRaffles: [],
+        starship: null,
+        fishingCanCast: false,
+      });
+    });
+
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MantineProvider>
+          <MemoryRouter>
+            <LiveGamesPage />
+          </MemoryRouter>
+        </MantineProvider>
+      </QueryClientProvider>
+    );
+
+    const platformSelect = await screen.findByPlaceholderText('Random platform');
+    await waitFor(() => expect(platformSelect).toBeEnabled());
+    fireEvent.click(platformSelect);
+    fireEvent.click(await screen.findByText('Platform 2'));
+    fireEvent.click(screen.getByRole('button', { name: 'Join (!platform)' }));
+
+    await waitFor(() => expect(joinBodies).toEqual([{ inputParam: null, choice: 2 }]));
+  });
+
   it('labels the join button with the reason entry is blocked', () => {
     const golf = {
       gameType: 'golf',
@@ -223,6 +290,7 @@ describe('LiveGamesPage', () => {
       canEnter: false,
       isClosed: false,
       closeRemainingSeconds: 0,
+      choiceCount: 0,
     };
     expect(joinButtonLabel({ ...golf, entryBlockedReason: 'BallInMotion' })).toBe('Ball in motion...');
     expect(joinButtonLabel({ ...golf, entryBlockedReason: 'BallSunk' })).toBe('In the hole!');

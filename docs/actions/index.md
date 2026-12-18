@@ -29,6 +29,8 @@ New to this? [Make your first command](/guides/first-command) first. These pages
 3. Under **SubActions**, click **Add SubAction** and choose the first thing it should do. Add more, and use the arrows to put them in order.
 4. Click **Save**, then **Test**.
 
+If you switch actions or leave the page with unsaved changes, the bot asks before discarding them.
+
 ## Settings
 
 | Setting | Default | What it does |

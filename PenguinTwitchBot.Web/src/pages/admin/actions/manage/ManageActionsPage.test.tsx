@@ -1,7 +1,7 @@
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { Link, MemoryRouter, useLocation } from 'react-router-dom';
+import { createMemoryRouter, Link, RouterProvider, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ActionApiInfoModal } from './ActionApiInfoModal';
 import { AvailableVariablesModal } from './AvailableVariablesModal';
@@ -15,7 +15,7 @@ function renderWithProviders(ui: React.ReactElement, initialEntries: string[] = 
   return render(
     <QueryClientProvider client={queryClient}>
       <MantineProvider>
-        <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
+        <RouterProvider router={createMemoryRouter([{ path: '*', element: ui }], { initialEntries })} />
       </MantineProvider>
     </QueryClientProvider>
   );
@@ -26,7 +26,9 @@ function LocationProbe() {
   return (
     <>
       <span data-testid="location-search">{location.search}</span>
+      <span data-testid="location-path">{location.pathname}</span>
       <Link to="/actions/manage?actionId=a2">Jump to a2</Link>
+      <Link to="/actions/history">Leave page</Link>
     </>
   );
 }
@@ -271,7 +273,7 @@ describe('ManageActionsPage (CP-3.2 / 3.3 / 3.4)', () => {
     await waitFor(() => expect(actionsCalls).toBeGreaterThan(before));
   });
 
-  it('keeps the current action and its link when a Quick Jump is dismissed with Stay', async () => {
+  it('asks before a Quick Jump or leaving the page with unsaved changes', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url.includes('/executions')) return Promise.resolve(new Response('[]', { status: 200 }));
@@ -331,6 +333,15 @@ describe('ManageActionsPage (CP-3.2 / 3.3 / 3.4)', () => {
 
     await waitFor(() => expect(screen.getByTestId('location-search')).toHaveTextContent('?actionId=a1'));
     expect(screen.getByLabelText(/Action Name/)).toHaveValue('First Action edited');
+
+    fireEvent.click(screen.getByText('Leave page'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stay' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stay' })).not.toBeInTheDocument());
+    expect(screen.getByTestId('location-path')).toHaveTextContent('/actions/manage');
+
+    fireEvent.click(screen.getByText('Leave page'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(screen.getByTestId('location-path')).toHaveTextContent('/actions/history'));
   });
 
   it('keeps groups open after saving, including the one opened by selecting an action', async () => {

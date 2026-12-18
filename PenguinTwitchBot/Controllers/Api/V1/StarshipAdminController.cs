@@ -1,4 +1,5 @@
 using PenguinTwitchBot.Models.Api.V1;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Commands.Games.Starship;
@@ -150,12 +151,13 @@ public sealed class StarshipAdminController(
     {
         try
         {
-            var actor = User?.Identity?.Name;
+            var actor = User?.FindFirst("DisplayName")?.Value ?? User?.Identity?.Name;
             var actorName = string.IsNullOrWhiteSpace(actor) ? "Streamer" : actor;
+            var actorUserId = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             switch (action.Trim().ToLowerInvariant())
             {
                 case "start":
-                    return Ok(await expeditionService.StartExpeditionAsync(actorName, cancellationToken: cancellationToken));
+                    return Ok(await expeditionService.StartExpeditionAsync(actorName, cancellationToken: cancellationToken, startedByUserId: actorUserId));
                 case "advance":
                     return Ok(await expeditionService.AdvanceEventAsync(cancellationToken));
                 case "stop":

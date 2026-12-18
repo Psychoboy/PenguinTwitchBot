@@ -2,7 +2,14 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Center, Loader } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PageViewReporter } from './components/PageViewReporter';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  Outlet,
+  Route,
+  RouterProvider,
+  useLocation,
+} from 'react-router-dom';
 import { SignalRProvider, useSignalR } from './realtime/SignalRProvider';
 import { AppShellLayout } from './shell/AppShellLayout';
 import { PtbThemeProvider } from './theme/ThemeProvider';
@@ -289,109 +296,121 @@ function PresenceReporter() {
   return null;
 }
 
+function RootLayout() {
+  return (
+    <>
+      <PresenceReporter />
+      <PageViewReporter />
+      <Suspense fallback={<PageLoader />}>
+        <Outlet />
+      </Suspense>
+    </>
+  );
+}
+
+const router = createBrowserRouter(
+  createRoutesFromElements(
+    <Route element={<RootLayout />}>
+      <Route path="/musicplayer" element={<MusicPlayerPage />} />
+      <Route element={<AppShellLayout />}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/commands" element={<CommandsPage />} />
+        <Route path="/acommands" element={<AudioCommandsPage />} />
+        <Route path="/quotes" element={<QuotesPage />} />
+        <Route path="/leaderboards" element={<LeaderboardsPage />} />
+        <Route path="/songrequests" element={<SongRequestsPage />} />
+        <Route path="/giveaway" element={<GiveawayPage />} />
+        <Route path="/play" element={<LiveGamesPage />} />
+        <Route path="/fishing/leaderboard" element={<FishingLeaderboardPage />} />
+        <Route path="/fishing/tournaments" element={<FishingTournamentsPage />} />
+        <Route path="/fishing/help" element={<FishingHelpPage />} />
+        <Route path="/fishing/shop" element={<FishingShopPage />} />
+        <Route path="/fishing/inventory" element={<FishingInventoryPage />} />
+        <Route path="/music" element={<MusicManagerPage />} />
+        <Route path="/playlists" element={<MusicManagerPage />} />
+        <Route path="/bannedsongs" element={<MusicManagerPage />} />
+        <Route path="/songcooldowns" element={<MusicManagerPage />} />
+        <Route path="/viewplaylist/:id" element={<ViewPlaylistPage />} />
+        <Route path="/overlay/editor" element={<OverlayEditorPage />} />
+        <Route path="/overlay/fireworks-queue" element={<FireworksQueuePage />} />
+        <Route path="/overlay/timer" element={<StreamTimerPage />} />
+        <Route path="/overlay/credits" element={<CreditsPage />} />
+        <Route path="/giveaway/draw" element={<GiveawayDrawPage />} />
+        <Route path="/giveaway/settings" element={<GiveawaySettingsPage />} />
+        <Route path="/giveaway/history" element={<GiveawayHistoryPage />} />
+        <Route path="/giveaway/exclusions" element={<GiveawayExclusionsPage />} />
+        <Route path="/wheelspin" element={<WheelSpinPage />} />
+        <Route path="/commands/default" element={<DefaultCommandsPage />} />
+        <Route path="/commands/aliases" element={<AliasesPage />} />
+        <Route path="/commands/external" element={<ExternalCommandsPage />} />
+        <Route path="/actions/commands" element={<ActionCommandsPage />} />
+        <Route path="/actions/keywords" element={<KeywordsPage />} />
+        <Route path="/keywords" element={<KeywordsPage />} />
+        <Route path="/actions/audiocommands" element={<AudioCommandsAdminPage />} />
+        <Route path="/commands/cooldowns" element={<CommandCooldownsPage />} />
+        <Route path="/actions/timers" element={<TimersPage />} />
+        <Route path="/actions/counters" element={<CountersPage />} />
+        <Route path="/actions/globalvariables" element={<GlobalVariablesPage />} />
+        <Route path="/actions/queues" element={<QueuesPage />} />
+        <Route path="/actions/history" element={<ActionHistoryPage />} />
+        <Route path="/actions/manage" element={<ManageActionsPage />} />
+        <Route path="/tools/media" element={<MediaManagerPage />} />
+        <Route path="/games" element={<GamesHubPage />} />
+        <Route path="/games/chat-settings" element={<ChatGameSettingsPage />} />
+        <Route path="/games/raffles" element={<RaffleDefaultsPage />} />
+        <Route path="/games/themes" element={<GameThemesPage />} />
+        <Route path="/games/parachute" element={<ParachuteDropPage />} />
+        <Route path="/games/plinko" element={<PlinkoBouncePage />} />
+        <Route path="/games/balloon" element={<BalloonAscentPage />} />
+        <Route path="/games/curling" element={<CurlingGamePage />} />
+        <Route path="/games/golf" element={<GolfGamePage />} />
+        <Route path="/games/racing" element={<RacingGamePage />} />
+        <Route path="/games/platform" element={<PlatformRoulettePage />} />
+        <Route path="/games/ufoclaw" element={<UfoClawPage />} />
+        <Route path="/games/starship" element={<StarshipExpeditionPage />} />
+        <Route path="/fishing/admin" element={<FishingAdminPage />} />
+        <Route path="/fishing/balance-analysis" element={<FishingBalanceAnalysisPage />} />
+        <Route path="/fishing/imageprocessing" element={<ImageProcessingPage />} />
+        <Route path="/raidhistory" element={<RaidHistoryPage />} />
+        <Route path="/community/auto-shoutouts" element={<AutoShoutoutsPage />} />
+        <Route path="/blacklist" element={<BlacklistPage />} />
+        <Route path="/blacklist/:id" element={<BlacklistPage />} />
+        <Route path="/settings/channel-points" element={<ChannelPointsPage />} />
+        <Route path="/voices" element={<VoicesPage />} />
+        <Route path="/community/viewers" element={<ViewersPage />} />
+        <Route path="/community/viewers/edit" element={<ViewerProfilePage />} />
+        <Route path="/community/subscribers" element={<SubscribersPage />} />
+        <Route path="/community/connected-viewers" element={<ConnectedViewersPage />} />
+        <Route path="/community/known-bots" element={<KnownBotsPage />} />
+        <Route path="/community/quotes" element={<ManageQuotesPage />} />
+        <Route path="/settings/announcements" element={<AnnouncementsPage />} />
+        <Route path="/settings/loyalty-bonuses" element={<LoyaltyBonusesPage />} />
+        <Route path="/settings/raidrewards" element={<RaidRewardsPage />} />
+        <Route path="/settings/points" element={<PointSettingsPage />} />
+        <Route path="/obs/connections" element={<ObsConnectionsPage />} />
+        <Route path="/tools/followers" element={<FollowerSyncPage />} />
+        <Route path="/settings/websockets" element={<WebSocketSettingsPage />} />
+        <Route path="/validation-status" element={<ValidationStatusPage />} />
+        <Route path="/tools/analytics" element={<UsageAnalyticsPage />} />
+        <Route path="/backups" element={<BackupsPage />} />
+        <Route path="/settings/updates" element={<UpdatesLogsPage />} />
+        <Route path="/getting-started" element={<GettingStartedPage />} />
+        <Route path="/settings/bot-auth" element={<BotAuthPage />} />
+        <Route path="/settings/integrations" element={<IntegrationSettingsPage />} />
+        <Route path="/settings/app" element={<AppSettingsPage />} />
+        <Route path="/settings/themes" element={<ThemeSettingsPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Route>
+  )
+);
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <PtbThemeProvider>
         <SignalRProvider>
-          <BrowserRouter>
-            <PresenceReporter />
-            <PageViewReporter />
-            <Suspense fallback={<PageLoader />}>
-              <Routes>
-                <Route path="/musicplayer" element={<MusicPlayerPage />} />
-                <Route element={<AppShellLayout />}>
-                  <Route path="/" element={<HomePage />} />
-                  <Route path="/commands" element={<CommandsPage />} />
-                  <Route path="/acommands" element={<AudioCommandsPage />} />
-                  <Route path="/quotes" element={<QuotesPage />} />
-                  <Route path="/leaderboards" element={<LeaderboardsPage />} />
-                  <Route path="/songrequests" element={<SongRequestsPage />} />
-                  <Route path="/giveaway" element={<GiveawayPage />} />
-                  <Route path="/play" element={<LiveGamesPage />} />
-                  <Route path="/fishing/leaderboard" element={<FishingLeaderboardPage />} />
-                  <Route path="/fishing/tournaments" element={<FishingTournamentsPage />} />
-                  <Route path="/fishing/help" element={<FishingHelpPage />} />
-                  <Route path="/fishing/shop" element={<FishingShopPage />} />
-                  <Route path="/fishing/inventory" element={<FishingInventoryPage />} />
-                  <Route path="/music" element={<MusicManagerPage />} />
-                  <Route path="/playlists" element={<MusicManagerPage />} />
-                  <Route path="/bannedsongs" element={<MusicManagerPage />} />
-                  <Route path="/songcooldowns" element={<MusicManagerPage />} />
-                  <Route path="/viewplaylist/:id" element={<ViewPlaylistPage />} />
-                  <Route path="/overlay/editor" element={<OverlayEditorPage />} />
-                  <Route path="/overlay/fireworks-queue" element={<FireworksQueuePage />} />
-                  <Route path="/overlay/timer" element={<StreamTimerPage />} />
-                  <Route path="/overlay/credits" element={<CreditsPage />} />
-                  <Route path="/giveaway/draw" element={<GiveawayDrawPage />} />
-                  <Route path="/giveaway/settings" element={<GiveawaySettingsPage />} />
-                  <Route path="/giveaway/history" element={<GiveawayHistoryPage />} />
-                  <Route path="/giveaway/exclusions" element={<GiveawayExclusionsPage />} />
-                  <Route path="/wheelspin" element={<WheelSpinPage />} />
-                  <Route path="/commands/default" element={<DefaultCommandsPage />} />
-                  <Route path="/commands/aliases" element={<AliasesPage />} />
-                  <Route path="/commands/external" element={<ExternalCommandsPage />} />
-                  <Route path="/actions/commands" element={<ActionCommandsPage />} />
-                  <Route path="/actions/keywords" element={<KeywordsPage />} />
-                  <Route path="/keywords" element={<KeywordsPage />} />
-                  <Route path="/actions/audiocommands" element={<AudioCommandsAdminPage />} />
-                  <Route path="/commands/cooldowns" element={<CommandCooldownsPage />} />
-                  <Route path="/actions/timers" element={<TimersPage />} />
-                  <Route path="/actions/counters" element={<CountersPage />} />
-                  <Route path="/actions/globalvariables" element={<GlobalVariablesPage />} />
-                  <Route path="/actions/queues" element={<QueuesPage />} />
-                  <Route path="/actions/history" element={<ActionHistoryPage />} />
-                  <Route path="/actions/manage" element={<ManageActionsPage />} />
-                  <Route path="/tools/media" element={<MediaManagerPage />} />
-                  <Route path="/games" element={<GamesHubPage />} />
-                  <Route path="/games/chat-settings" element={<ChatGameSettingsPage />} />
-                  <Route path="/games/raffles" element={<RaffleDefaultsPage />} />
-                  <Route path="/games/themes" element={<GameThemesPage />} />
-                  <Route path="/games/parachute" element={<ParachuteDropPage />} />
-                  <Route path="/games/plinko" element={<PlinkoBouncePage />} />
-                  <Route path="/games/balloon" element={<BalloonAscentPage />} />
-                  <Route path="/games/curling" element={<CurlingGamePage />} />
-                  <Route path="/games/golf" element={<GolfGamePage />} />
-                  <Route path="/games/racing" element={<RacingGamePage />} />
-                  <Route path="/games/platform" element={<PlatformRoulettePage />} />
-                  <Route path="/games/ufoclaw" element={<UfoClawPage />} />
-                  <Route path="/games/starship" element={<StarshipExpeditionPage />} />
-                  <Route path="/fishing/admin" element={<FishingAdminPage />} />
-                  <Route path="/fishing/balance-analysis" element={<FishingBalanceAnalysisPage />} />
-                  <Route path="/fishing/imageprocessing" element={<ImageProcessingPage />} />
-                  <Route path="/raidhistory" element={<RaidHistoryPage />} />
-                  <Route path="/community/auto-shoutouts" element={<AutoShoutoutsPage />} />
-                  <Route path="/blacklist" element={<BlacklistPage />} />
-                  <Route path="/blacklist/:id" element={<BlacklistPage />} />
-                  <Route path="/settings/channel-points" element={<ChannelPointsPage />} />
-                  <Route path="/voices" element={<VoicesPage />} />
-                  <Route path="/community/viewers" element={<ViewersPage />} />
-                  <Route path="/community/viewers/edit" element={<ViewerProfilePage />} />
-                  <Route path="/community/subscribers" element={<SubscribersPage />} />
-                  <Route path="/community/connected-viewers" element={<ConnectedViewersPage />} />
-                  <Route path="/community/known-bots" element={<KnownBotsPage />} />
-                  <Route path="/community/quotes" element={<ManageQuotesPage />} />
-                  <Route path="/settings/announcements" element={<AnnouncementsPage />} />
-                  <Route path="/settings/loyalty-bonuses" element={<LoyaltyBonusesPage />} />
-                  <Route path="/settings/raidrewards" element={<RaidRewardsPage />} />
-                  <Route path="/settings/points" element={<PointSettingsPage />} />
-                  <Route path="/obs/connections" element={<ObsConnectionsPage />} />
-                  <Route path="/tools/followers" element={<FollowerSyncPage />} />
-                  <Route path="/settings/websockets" element={<WebSocketSettingsPage />} />
-                  <Route path="/validation-status" element={<ValidationStatusPage />} />
-                  <Route path="/tools/analytics" element={<UsageAnalyticsPage />} />
-                  <Route path="/backups" element={<BackupsPage />} />
-                  <Route path="/settings/updates" element={<UpdatesLogsPage />} />
-                  <Route path="/getting-started" element={<GettingStartedPage />} />
-                  <Route path="/settings/bot-auth" element={<BotAuthPage />} />
-                  <Route path="/settings/integrations" element={<IntegrationSettingsPage />} />
-                  <Route path="/settings/app" element={<AppSettingsPage />} />
-                  <Route path="/settings/themes" element={<ThemeSettingsPage />} />
-                  <Route path="*" element={<NotFoundPage />} />
-                </Route>
-              </Routes>
-            </Suspense>
-          </BrowserRouter>
+          <RouterProvider router={router} />
         </SignalRProvider>
       </PtbThemeProvider>
     </QueryClientProvider>

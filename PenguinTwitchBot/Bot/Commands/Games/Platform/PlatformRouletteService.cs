@@ -20,6 +20,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
         Task<DropGameSessionDto?> StopSessionAsync(string? triggeredBy = null);
         Task<bool> JoinAsync(CommandEventArgs eventArgs, string? input, bool allowDirectUrlOrPath = true);
         DropGameSessionDto? GetCurrentSession();
+        Task<int> GetPadChoiceCountAsync();
         Task<(int UsedEntries, int MaxEntries, bool CanEnter, string? BlockedReason)> GetUserSessionEntryStatusAsync(string userId, string username);
         int GetQueuedSessionCount();
         Task ClearSessionQueueAsync();
@@ -108,6 +109,12 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
         }
 
         public DropGameSessionDto? GetCurrentSession() => _sessionManager.GetCurrentSessionDto(GameName);
+
+        public async Task<int> GetPadChoiceCountAsync()
+        {
+            if (!(await settingsService.GetSettingsAsync()).Platform.AllowPadChoice) return 0;
+            lock (_roundLock) return _phase == Phase.Joining ? _padCount : 0;
+        }
 
         public async Task<(int UsedEntries, int MaxEntries, bool CanEnter, string? BlockedReason)> GetUserSessionEntryStatusAsync(string userId, string username)
         {

@@ -1,7 +1,7 @@
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useBlocker, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   createAction,
   createActionTrigger,
@@ -169,6 +169,19 @@ export function useManageActions() {
 
   const hasUnsavedChanges = isNewAction || Boolean(draft);
 
+  const leaveBlocker = useBlocker(
+    ({ currentLocation, nextLocation }) => hasUnsavedChanges && currentLocation.pathname !== nextLocation.pathname
+  );
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasUnsavedChanges]);
+
+  const isLeavePending = leaveBlocker.state === 'blocked';
+
   const patchDraft = (updater: (prev: SaveActionPayload) => SaveActionPayload) => {
     if (!currentDraft) return;
     setDraftRev((r) => r + 1);
@@ -265,6 +278,10 @@ export function useManageActions() {
   };
 
   const cancelActionSwitch = () => {
+    if (isLeavePending) {
+      leaveBlocker.reset();
+      return;
+    }
     setPendingActionSwitch(null);
     if (searchParams.get('actionId') !== (isNewAction ? null : selectedId)) {
       setSearchParams(!isNewAction && selectedId ? { actionId: selectedId } : {}, { replace: true });
@@ -278,6 +295,10 @@ export function useManageActions() {
     setNewTriggers([]);
     setDraft(null);
     setDraftRev(0);
+    if (isLeavePending) {
+      leaveBlocker.proceed();
+      return;
+    }
     if (!pending) return;
     if (pending.type === 'select') {
       applyActionSelect(pending.id);
@@ -434,6 +455,7 @@ export function useManageActions() {
     setDraftRev,
     pendingActionSwitch,
     setPendingActionSwitch,
+    isLeavePending,
     wizardOpen,
     setWizardOpen,
     exportOpen,

@@ -47,7 +47,8 @@ public sealed record LiveDropGameItem(
     string? ContextSummary = null,
     bool IsClosed = false,
     int CloseRemainingSeconds = 0,
-    string? EntryBlockedReason = null);
+    string? EntryBlockedReason = null,
+    int ChoiceCount = 0);
 
 public sealed record LiveStarshipChoiceItem(
     string ChoiceId,
@@ -127,7 +128,7 @@ public interface IViewerGameActionService
     Task<ViewerFishingCastResult> CastFishingLineAsync(string userId, string username, string displayName, CancellationToken ct = default);
     Task<FishingCooldownStatus> GetEffectiveFishingCooldownStatusAsync(string userId, string? username);
     Task<(bool CanCast, string? UnavailableReason)> GetFishingAvailabilityAsync();
-    Task<ViewerGameActionResult> JoinDropGameAsync(string gameType, string userId, string username, string displayName, string? inputParam = null, CancellationToken ct = default);
+    Task<ViewerGameActionResult> JoinDropGameAsync(string gameType, string userId, string username, string displayName, string? inputParam = null, int? choice = null, CancellationToken ct = default);
     Task<ViewerGameActionResult> EnterRaffleAsync(string raffleKey, string userId, string username, CancellationToken ct = default);
     Task<ViewerGameActionResult> JoinStarshipAsync(string userId, string username, string displayName, CancellationToken ct = default);
     Task<ViewerGameActionResult> VoteStarshipAsync(string userId, string username, string displayName, string choiceId, bool confirmRisk = false, CancellationToken ct = default);
@@ -194,7 +195,8 @@ public sealed class ViewerGameActionService(
         Func<DropGameSessionDto?> GetSession,
         Func<string, string, Task<(int UsedEntries, int MaxEntries, bool CanEnter, string? BlockedReason)>> GetEntryStatusAsync,
         Func<CommandEventArgs, string?, string, Task<string>> TriggerAsync,
-        Func<string, string, Task<string?>>? GetLiveContextAsync = null);
+        Func<string, string, Task<string?>>? GetLiveContextAsync = null,
+        Func<Task<int>>? GetChoiceCountAsync = null);
 
     private IReadOnlyDictionary<string, DropGameAdapter> BuildDropGameAdapters()
     {
@@ -256,7 +258,8 @@ public sealed class ViewerGameActionService(
                 "platform", "Platforms Roulette", PlatformRouletteService.CommandName, true, false,
                 () => platformRouletteService.GetCurrentSession(),
                 (uid, uname) => platformRouletteService.GetUserSessionEntryStatusAsync(uid, uname),
-                async (e, safeEmote, _) => await platformRouletteService.JoinAsync(e, safeEmote) ? e.UserId : string.Empty);
+                async (e, safeEmote, _) => await platformRouletteService.JoinAsync(e, safeEmote) ? e.UserId : string.Empty,
+                GetChoiceCountAsync: platformRouletteService.GetPadChoiceCountAsync);
         }
 
         return map;
@@ -294,7 +297,8 @@ public sealed class ViewerGameActionService(
                     userId,
                     username,
                     () => adapter.GetEntryStatusAsync(uid, uname),
-                    adapter.GetLiveContextAsync != null ? () => adapter.GetLiveContextAsync(uid, uname) : null);
+                    adapter.GetLiveContextAsync != null ? () => adapter.GetLiveContextAsync(uid, uname) : null,
+                    adapter.GetChoiceCountAsync);
             }
         }
 
@@ -882,7 +886,7 @@ public sealed class ViewerGameActionService(
         }
     }
 
-    public async Task<ViewerGameActionResult> JoinDropGameAsync(string gameType, string userId, string username, string displayName, string? inputParam = null, CancellationToken ct = default)
+    public async Task<ViewerGameActionResult> JoinDropGameAsync(string gameType, string userId, string username, string displayName, string? inputParam = null, int? choice = null, CancellationToken ct = default)
     {
         if (!featureRuntimeCoordinator.IsEnabled(FeatureKeys.DropGames))
         {
@@ -928,6 +932,8 @@ public sealed class ViewerGameActionService(
 
             // Only pass through an emote URL the viewer is authorized to use (never let unverified names fall back to another viewer's sub emotes)
             var safeEmoteArg = adapter.SupportsEmote ? resolvedEmoteUrl : trimmedParam;
+            if (choice is > 0 && adapter.GetChoiceCountAsync != null)
+                safeEmoteArg = $"{choice} {safeEmoteArg}".Trim();
             var eventArgs = new CommandEventArgs
             {
                 UserId = userId,
@@ -1104,7 +1110,8 @@ public sealed class ViewerGameActionService(
         string? userId,
         string? username,
         Func<Task<(int UsedEntries, int MaxEntries, bool CanEnter, string? BlockedReason)>> entryStatusFactory,
-        Func<Task<string?>>? contextFactory = null)
+        Func<Task<string?>>? contextFactory = null,
+        Func<Task<int>>? choiceCountFactory = null)
     {
         if (session is { IsActive: true } && session.RemainingSeconds > 0)
         {
@@ -1136,7 +1143,8 @@ public sealed class ViewerGameActionService(
                 max,
                 canEnter,
                 contextSummary,
-                EntryBlockedReason: blockedReason));
+                EntryBlockedReason: blockedReason,
+                ChoiceCount: choiceCountFactory != null ? await choiceCountFactory() : 0));
             return;
         }
 

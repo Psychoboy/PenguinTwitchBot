@@ -8,6 +8,7 @@ import {
   Container,
   Group,
   Modal,
+  Select,
   SimpleGrid,
   Skeleton,
   Stack,
@@ -190,6 +191,7 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
   const [now, setNow] = useState(() => Date.now());
   const [lastFishMessage, setLastFishMessage] = useState<string | null>(null);
   const [gameInputs, setGameInputs] = useState<Record<string, string>>(() => loadSavedEmotes());
+  const [gameChoices, setGameChoices] = useState<Record<string, string | null>>({});
   const [pendingRisk, setPendingRisk] = useState<{
     choiceId: string;
     message: string;
@@ -302,11 +304,13 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
     mutationFn: ({
       gameType,
       inputParam,
+      choice,
     }: {
       gameType: string;
       inputParam?: string;
+      choice?: number | null;
       supportsEmoteInput?: boolean;
-    }) => joinDropGame(gameType, inputParam),
+    }) => joinDropGame(gameType, inputParam, choice),
     onSuccess: (res, vars) => {
       if (res.success && !vars.supportsEmoteInput) {
         setGameInputs((prev) => ({ ...prev, [vars.gameType]: '' }));
@@ -606,6 +610,21 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
                                 disabled={!isAuthenticated || isBusy}
                               />
                             ) : null}
+                            {game.choiceCount > 0 && (
+                              <Select
+                                size="xs"
+                                aria-label="Platform"
+                                placeholder="Random platform"
+                                clearable
+                                data={Array.from({ length: game.choiceCount }, (_, i) => ({
+                                  value: String(i + 1),
+                                  label: `Platform ${i + 1}`,
+                                }))}
+                                value={gameChoices[game.gameType] ?? null}
+                                onChange={(val) => setGameChoices((prev) => ({ ...prev, [game.gameType]: val }))}
+                                disabled={!isAuthenticated || isBusy}
+                              />
+                            )}
                             <Button
                               fullWidth
                               disabled={!isAuthenticated || !game.canEnter || isBusy}
@@ -614,6 +633,7 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
                                 joinDropMutation.mutate({
                                   gameType: game.gameType,
                                   inputParam: gameInputs[game.gameType],
+                                  choice: game.choiceCount > 0 ? Number(gameChoices[game.gameType]) || null : null,
                                   supportsEmoteInput: game.supportsEmoteInput,
                                 })
                               }
