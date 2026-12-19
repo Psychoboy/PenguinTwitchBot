@@ -331,7 +331,7 @@ public sealed class UfoClawService(
         if (updated != null) await BroadcastAsync(updated);
         if (resolved != null)
         {
-            if (updated!.Settings.AnnounceSessionStatusInChat) await AnnounceAsync(ResultMessage(updated.Settings.Messages, resolved));
+            if (updated!.Settings.AnnounceSessionStatusInChat) await AnnounceAsync(ResultMessage(resolved.Rules.Messages, resolved));
             try
             {
                 var winner = resolved.Winner;

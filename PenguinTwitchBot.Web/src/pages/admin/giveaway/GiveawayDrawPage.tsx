@@ -69,6 +69,7 @@ function GiveawayDrawContent() {
   const [livePrize, setLivePrize] = useState<string | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [confirmRefundOpen, setConfirmRefundOpen] = useState(false);
+  const [openingRefund, setOpeningRefund] = useState(false);
 
   const query = useQuery({
     queryKey: ['giveaway-admin-draw'],
@@ -132,6 +133,17 @@ function GiveawayDrawContent() {
     },
     onError: (err) => notifications.show({ title: 'Refund Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
+
+  const handleRefundClick = async () => {
+    setOpeningRefund(true);
+    const { isSuccess } = await query.refetch();
+    setOpeningRefund(false);
+    if (isSuccess) {
+      setConfirmRefundOpen(true);
+    } else {
+      notifications.show({ title: 'Refund unavailable', message: 'Could not load the current price and entries. Try again.', color: 'ptbError' });
+    }
+  };
 
   const resetMutation = useMutation({
     mutationFn: () => resetGiveaway(false),
@@ -205,10 +217,8 @@ function GiveawayDrawContent() {
               size="md"
               variant="default"
               leftSection={<Undo2 size={18} />}
-              onClick={() => {
-                void query.refetch();
-                setConfirmRefundOpen(true);
-              }}
+              loading={openingRefund}
+              onClick={() => void handleRefundClick()}
             >
               Close & Refund
             </Button>

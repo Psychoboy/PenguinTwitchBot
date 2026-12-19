@@ -238,6 +238,7 @@ public class UfoClawTests
         await prizeService.SaveSettingsAsync(settings);
         await prizeService.ControlAsync("show", "prizes", "set");
         await prizeService.ControlAsync("grab");
+        await prizeService.UpdateSettingsAsync(current => current.Messages.PrizeResult = "Edited mid-grab");
         await prizeService.ControlAsync("hide");
 
         Assert.Equal(enabled ? ["Go Test prizes", "Winner 25 Test prizes 1"] : [], sent);
