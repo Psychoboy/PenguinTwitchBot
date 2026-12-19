@@ -71,6 +71,23 @@ public class TwitchEventTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("CustomPowerUpRewardId", "Reward ID of the custom power-up", source, category, "reward-123");
             variables.SetVariable("HasBitsMessage", "True if a message was included with the bits", source, category, "true");
         }
+        else if (triggerName.Contains("CustomPowerUp", StringComparison.OrdinalIgnoreCase))
+        {
+            variables.SetVariable("UserId", "Twitch user ID of the redeeming user", source, category, "12345678");
+            variables.SetVariable("Name", "Twitch login name of the redeeming user", source, category, "penguin_fan");
+            variables.SetVariable("Username", "Twitch login name of the redeeming user", source, category, "penguin_fan");
+            variables.SetVariable("DisplayName", "Twitch display name of the redeeming user", source, category, "Penguin_Fan");
+            variables.SetVariable("User", "The redeeming user", source, category, "Penguin_Fan");
+            variables.SetVariable("CustomPowerUpTitle", "Title of the custom Power-up", source, category, "Confetti");
+            variables.SetVariable("CustomPowerUpRewardId", "ID of the custom Power-up", source, category, "reward-123");
+            variables.SetVariable("CustomPowerUpPrompt", "Prompt shown to the viewer", source, category, "What should I say?");
+            variables.SetVariable("RedemptionId", "ID of this redemption", source, category, "redemption-123");
+            variables.SetVariable("Amount", "Price of the Power-up in bits", source, category, "500");
+            variables.SetVariable("Bits", "Price of the Power-up in bits (alias for Amount)", source, category, "500");
+            variables.SetVariable("UserInput", "Text the viewer entered when redeeming", source, category, "Hello!");
+            variables.SetVariable("Message", "Text the viewer entered when redeeming", source, category, "Hello!");
+            variables.SetVariable("rawInput", "Sanitized user input", source, category, "Hello!");
+        }
         else if (triggerName.Contains("Cheer", StringComparison.OrdinalIgnoreCase) || triggerName.Contains("Bits", StringComparison.OrdinalIgnoreCase))
         {
             // ChannelCheer

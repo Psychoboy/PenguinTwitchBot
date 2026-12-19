@@ -26,9 +26,11 @@ import {
   RotateCcw,
   Star,
   Trophy,
+  Undo2,
 } from 'lucide-react';
 import { useState } from 'react';
 import {
+  closeAndRefundGiveaway,
   closeGiveaway,
   drawGiveawayWinner,
   fetchGiveawayDrawState,
@@ -66,6 +68,7 @@ function GiveawayDrawContent() {
   const [liveWinners, setLiveWinners] = useState<LiveWinnerPayload[]>([]);
   const [livePrize, setLivePrize] = useState<string | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [confirmRefundOpen, setConfirmRefundOpen] = useState(false);
 
   const query = useQuery({
     queryKey: ['giveaway-admin-draw'],
@@ -106,6 +109,28 @@ function GiveawayDrawContent() {
     mutationFn: openGiveaway,
     onSuccess: () => notifications.show({ title: 'Re-opened', message: 'Giveaway re-opened.', color: 'ptbSuccess' }),
     onError: (err) => notifications.show({ title: 'Re-open Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
+  });
+
+  const refundMutation = useMutation({
+    mutationFn: closeAndRefundGiveaway,
+    onSuccess: ({ refundedViewers, refundedPoints, failedUsernames }) => {
+      setConfirmRefundOpen(false);
+      notifications.show({
+        title: 'Closed and refunded',
+        message: `Returned ${refundedPoints.toLocaleString()} points to ${refundedViewers.toLocaleString()} viewers.`,
+        color: 'ptbSuccess',
+      });
+      if (failedUsernames.length > 0) {
+        notifications.show({
+          title: 'Some refunds failed',
+          message: `These viewers kept their entries: ${failedUsernames.join(', ')}. You can try again.`,
+          color: 'ptbError',
+          autoClose: false,
+        });
+      }
+      void queryClient.invalidateQueries({ queryKey: ['giveaway-admin-draw'] });
+    },
+    onError: (err) => notifications.show({ title: 'Refund Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
   const resetMutation = useMutation({
@@ -175,6 +200,17 @@ function GiveawayDrawContent() {
               onClick={() => openMutation.mutate()}
             >
               Re-open Giveaway
+            </Button>
+            <Button
+              size="md"
+              variant="default"
+              leftSection={<Undo2 size={18} />}
+              onClick={() => {
+                void query.refetch();
+                setConfirmRefundOpen(true);
+              }}
+            >
+              Close & Refund
             </Button>
             <Button
               size="md"
@@ -273,6 +309,17 @@ function GiveawayDrawContent() {
           </Accordion.Item>
         </Accordion>
       </Stack>
+
+      <ConfirmDialog
+        opened={confirmRefundOpen}
+        title="Close & Refund"
+        message={<>This closes the giveaway, removes all <strong>{query.data.entriesCount.toLocaleString()}</strong> entries from <strong>{query.data.entrantsCount.toLocaleString()}</strong> viewers and gives back <strong>{query.data.pointsPerEntry.toLocaleString()} {query.data.pointTypeName || 'points'}</strong> for each entry. If you changed the price or point type since people entered, set it back first.</>}
+        confirmLabel="Close & Refund"
+        confirmColor="ptbWarning"
+        pending={refundMutation.isPending}
+        onConfirm={() => refundMutation.mutate()}
+        onClose={() => setConfirmRefundOpen(false)}
+      />
 
       <ConfirmDialog
         opened={confirmResetOpen}

@@ -338,6 +338,28 @@ namespace PenguinTwitchBot.Bot.Actions.Utilities
             return dictionary;
         }
 
+        public static ConcurrentDictionary<string, string> ToDictionary(CustomPowerUpRedemptionEventArgs eventArgs)
+        {
+            return new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["UserId"] = eventArgs.UserId,
+                ["Name"] = eventArgs.Username,
+                ["Username"] = eventArgs.Username,
+                ["DisplayName"] = eventArgs.DisplayName,
+                ["User"] = eventArgs.DisplayName,
+                ["CustomPowerUpTitle"] = eventArgs.Title,
+                ["CustomPowerUpRewardId"] = eventArgs.RewardId,
+                ["CustomPowerUpPrompt"] = eventArgs.Prompt,
+                ["RedemptionId"] = eventArgs.RedemptionId,
+                ["Amount"] = eventArgs.Bits.ToString(),
+                ["Bits"] = eventArgs.Bits.ToString(),
+                ["UserInput"] = eventArgs.UserInput,
+                ["Message"] = eventArgs.UserInput,
+                ["rawInput"] = eventArgs.UserInput,
+                ["CustomPowerUpRedemptionEventArgs"] = JsonSerializer.Serialize(eventArgs)
+            };
+        }
+
         public static ConcurrentDictionary<string, string> ToDictionary(ChatNotificationEventArgs eventArgs)
         {
             if (eventArgs == null)

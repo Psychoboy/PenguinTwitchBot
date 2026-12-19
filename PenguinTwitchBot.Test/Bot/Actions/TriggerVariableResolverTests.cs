@@ -345,6 +345,22 @@ namespace PenguinTwitchBot.Test.Bot.Actions
         }
 
         [Fact]
+        public void CustomPowerUpRedemption_AdvertisedVariablesMatchTheEvent()
+        {
+            var advertised = new Dictionary<string, ActionVariableInfo>();
+            new TwitchEventTriggerVariableResolver().ResolveVariables(
+                new TriggerType { Type = TriggerTypes.TwitchEvent, Name = "ChannelCustomPowerUpRedemptionAdd" }, advertised);
+
+            var actual = PenguinTwitchBot.Bot.Actions.Utilities.TwitchEventArgsConverter.ToDictionary(
+                new PenguinTwitchBot.Bot.Events.CustomPowerUpRedemptionEventArgs { Title = "Confetti", RewardId = "reward-1", Bits = 250 });
+
+            Assert.Contains("CustomPowerUpTitle", advertised.Keys);
+            Assert.All(advertised.Keys, key => Assert.True(actual.ContainsKey(key), key));
+            Assert.True(new TwitchEventTriggerConfig { CustomPowerUpTitles = ["confetti"], MinAmount = 250 }.Matches(actual));
+            Assert.False(new TwitchEventTriggerConfig { CustomPowerUpRewardIds = ["other"] }.Matches(actual));
+        }
+
+        [Fact]
         public void TwitchEventTriggerVariableResolver_ResolvesFromConfigurationEventName()
         {
             var resolver = new TwitchEventTriggerVariableResolver();

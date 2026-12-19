@@ -130,7 +130,13 @@ public sealed class UfoClawService(
         return entries.Where(entry => entry.Enabled && entry.Weight > 0 && removed?.Contains(entry.Id) != true).ToList();
     }
 
-    private async Task MutateAsync(Action<UfoClawDocument> mutation)
+    private Task MutateAsync(Action<UfoClawDocument> mutation) => TryMutateAsync(document =>
+    {
+        mutation(document);
+        return true;
+    });
+
+    private async Task TryMutateAsync(Func<UfoClawDocument, bool> mutation)
     {
         UfoClawDocument next;
         await _lock.WaitAsync();
@@ -138,7 +144,7 @@ public sealed class UfoClawService(
         {
             _document ??= await store.LoadAsync();
             next = UfoClawStore.Copy(_document);
-            mutation(next);
+            if (!mutation(next)) return;
             next.Revision++;
             await store.SaveAsync(next);
             _document = next;
@@ -167,6 +173,7 @@ public sealed class UfoClawService(
         if (!_active) throw new InvalidOperationException("UFO Claw is disabled.");
         await TickAsync();
         var prizeGrab = false;
+        string? announcement = null;
         await MutateAsync(document =>
         {
             if (!document.Settings.Enabled && operation != "hide") throw new InvalidOperationException("UFO Claw is disabled in settings.");
@@ -202,8 +209,13 @@ public sealed class UfoClawService(
                     document.Mode = "viewers";
                     document.Grab = null;
                     document.Visible = true;
+                    if (document.Settings.AnnounceSessionStatusInChat) announcement = document.Settings.Messages.EntriesOpen;
                     break;
-                case "close": document.EntriesOpen = false; break;
+                case "close":
+                    if (document.EntriesOpen && document.Settings.AnnounceSessionStatusInChat)
+                        announcement = Format(document.Settings.Messages.EntriesClose, ("count", Number(document.Viewers.Count)));
+                    document.EntriesOpen = false;
+                    break;
                 case "reset": document.Removed.Remove(document.Mode == "viewers" ? "viewers" : document.PrizeSetId); document.Grab = null; break;
                 case "grab":
                     if (Busy(document)) throw new InvalidOperationException("The claw is busy.");
@@ -219,10 +231,13 @@ public sealed class UfoClawService(
                     };
                     document.Visible = true;
                     prizeGrab = document.Mode == "prizes";
+                    if (document.Settings.AnnounceSessionStatusInChat)
+                        announcement = Format(document.Settings.Messages.GrabStart, ("count", Number(entries.Count)), ("set", document.Grab.PrizeSetName));
                     break;
                 default: throw new ArgumentException("Unknown UFO claw operation.");
             }
         });
+        await AnnounceAsync(announcement);
         if (operation == "hide") await TickAsync();
         if (prizeGrab && !string.IsNullOrWhiteSpace(caller?.UserId))
             usageTracker?.Record(Analytics.UsageCategories.Minigame, Analytics.UsageGameNames.Resolve(ModuleName), caller.UserId);
@@ -232,24 +247,44 @@ public sealed class UfoClawService(
     {
         if (!string.Equals(CommandHandler.GetCommandDefaultName(eventArgs.Command), CommandName, StringComparison.OrdinalIgnoreCase)) return CommandResult.Ok();
         if (!_active || ServiceBackbone.IsKnownBot(eventArgs.Name) || string.IsNullOrWhiteSpace(eventArgs.UserId)) return CommandResult.Ok();
-        try
+        var result = await JoinAsync(eventArgs);
+        var document = await GetAsync();
+        var messages = document.Settings.Messages;
+        var reply = result switch
         {
-            await JoinAsync(eventArgs);
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
-        {
-            await RespondWithMessage(eventArgs, exception.Message);
-        }
+            UfoClawJoinResult.Joined => messages.Joined,
+            UfoClawJoinResult.AlreadyJoined => messages.AlreadyJoined,
+            UfoClawJoinResult.Full => messages.EntriesFullReply,
+            _ => messages.EntriesClosedReply
+        };
+        await RespondWithMessage(eventArgs, Format(reply, ("count", Number(document.Viewers.Count)),
+            ("max", UfoClawStore.MaxEntries.ToString("N0", CultureInfo.InvariantCulture)), ("user", eventArgs.DisplayName)));
         return CommandResult.Ok();
     }
 
-    public Task JoinAsync(CommandEventArgs viewer) => MutateAsync(document =>
+    public async Task<UfoClawJoinResult> JoinAsync(CommandEventArgs viewer)
     {
-        if (!_active || !document.Settings.Enabled || !document.EntriesOpen) throw new InvalidOperationException("UFO claw entries are closed.");
         if (ServiceBackbone.IsKnownBot(viewer.Name) || string.IsNullOrWhiteSpace(viewer.UserId)) throw new InvalidOperationException("A viewer identity is required.");
-        if (document.Viewers.Any(entry => entry.UserId == viewer.UserId)) return;
-        document.Viewers.Add(new UfoClawEntry { Id = viewer.UserId, UserId = viewer.UserId, Login = viewer.Name, Label = viewer.DisplayName, Weight = 1 });
-    });
+        var result = UfoClawJoinResult.Closed;
+        await TryMutateAsync(document =>
+        {
+            if (!_active || !document.Settings.Enabled || !document.EntriesOpen) return false;
+            if (document.Viewers.Any(entry => entry.UserId == viewer.UserId))
+            {
+                result = UfoClawJoinResult.AlreadyJoined;
+                return false;
+            }
+            if (document.Viewers.Count >= UfoClawStore.MaxEntries)
+            {
+                result = UfoClawJoinResult.Full;
+                return false;
+            }
+            document.Viewers.Add(new UfoClawEntry { Id = viewer.UserId, UserId = viewer.UserId, Login = viewer.Name, Label = viewer.DisplayName, Weight = 1 });
+            result = UfoClawJoinResult.Joined;
+            return true;
+        });
+        return result;
+    }
 
     public async Task TickAsync()
     {
@@ -296,6 +331,7 @@ public sealed class UfoClawService(
         if (updated != null) await BroadcastAsync(updated);
         if (resolved != null)
         {
+            if (updated!.Settings.AnnounceSessionStatusInChat) await AnnounceAsync(ResultMessage(updated.Settings.Messages, resolved));
             try
             {
                 var winner = resolved.Winner;
@@ -312,6 +348,28 @@ public sealed class UfoClawService(
         }
     }
 
+    private async Task AnnounceAsync(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return;
+        try { await ServiceBackbone.SendChatMessage(message); }
+        catch (Exception exception) { logger.LogError(exception, "Unable to send the UFO claw chat message."); }
+    }
+
+    private static string ResultMessage(UfoClawMessageSettings messages, UfoClawGrab grab) =>
+        FormatResult(grab.Mode == "viewers" ? messages.ViewerResult : messages.PrizeResult, grab);
+
+    private static string OverlayResultText(UfoClawGrab grab) =>
+        FormatResult(grab.Mode == "viewers" ? grab.Rules.Messages.OverlayViewerResult : grab.Rules.Messages.OverlayPrizeResult, grab);
+
+    private static string FormatResult(string? template, UfoClawGrab grab) => Format(template,
+        ("count", Number(grab.Entries.Count)), ("set", grab.PrizeSetName), ("value", grab.Winner.Value), ("winner", grab.Winner.Label));
+
+    private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private static string Format(string? template, params (string Name, string Value)[] placeholders) =>
+        placeholders.Aggregate(template ?? "", (text, placeholder) =>
+            text.Replace($"{{{placeholder.Name}}}", placeholder.Value, StringComparison.OrdinalIgnoreCase));
+
     public static Dictionary<string, string> ResultVariables(UfoClawGrab grab) => new()
     {
         ["GrabId"] = grab.Id.ToString(), ["OperationId"] = grab.Id.ToString(), ["Mode"] = grab.Mode,
@@ -321,7 +379,7 @@ public sealed class UfoClawService(
         ["WinningUserId"] = grab.Winner.UserId ?? "", ["WinningLogin"] = grab.Winner.Login ?? "",
         ["WinningDisplayName"] = grab.Mode == "viewers" ? grab.Winner.Label : "", ["IsViewerDraw"] = (grab.Mode == "viewers").ToString().ToLowerInvariant(),
         ["EntriesCount"] = grab.Entries.Count.ToString(CultureInfo.InvariantCulture), ["RemovedAfterWin"] = grab.Rules.RemoveWinners.ToString().ToLowerInvariant(),
-        ["WinningMessage"] = $"The claw chose {grab.Winner.Label}!"
+        ["WinningMessage"] = ResultMessage(grab.Rules.Messages, grab)
     };
 
     public object OverlayState(UfoClawDocument document) => new
@@ -337,7 +395,7 @@ public sealed class UfoClawService(
                 RightSafeGapPixels = document.Settings.RightSafeGapPixels
             }
             : document.Settings with { PrizeSets = [] },
-        grab = document.Grab == null ? null : new { document.Grab.Id, document.Grab.StartedAtUtc, document.Grab.WinningIndex, document.Grab.Completed }
+        grab = document.Grab == null ? null : new { document.Grab.Id, document.Grab.StartedAtUtc, document.Grab.WinningIndex, document.Grab.Completed, ResultText = OverlayResultText(document.Grab) }
     };
 
     private async Task BroadcastAsync(UfoClawDocument document)

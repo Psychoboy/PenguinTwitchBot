@@ -21,6 +21,8 @@ export type GiveawayWinnerAdminDto = ApiSchema<'GiveawayWinnerAdminDto'>;
 
 export type GiveawayDrawStateDto = ApiSchema<'GiveawayDrawStateDto'>;
 
+export type GiveawayRefundDto = ApiSchema<'GiveawayRefundDto'>;
+
 export type GiveawayPointTypeOptionDto = ApiSchema<'GiveawayPointTypeOptionDto'>;
 
 export type GiveawayFairnessRowDto = ApiSchema<'GiveawayFairnessRowDto'>;
@@ -184,6 +186,10 @@ export function closeGiveaway(): Promise<void> {
 
 export function openGiveaway(): Promise<void> {
   return apiFetch<void>('/api/v1/giveaway/admin/open', { method: 'POST' });
+}
+
+export function closeAndRefundGiveaway(): Promise<GiveawayRefundDto> {
+  return apiFetch<GiveawayRefundDto>('/api/v1/giveaway/admin/refund', { method: 'POST' });
 }
 
 export function resetGiveaway(backup = false): Promise<void> {

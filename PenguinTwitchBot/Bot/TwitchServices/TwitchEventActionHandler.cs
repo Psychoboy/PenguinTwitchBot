@@ -83,6 +83,11 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             await ExecuteActionsForEventAsync("ChannelBitsUse", TwitchEventArgsConverter.ToDictionary(eventArgs));
         }
 
+        public async Task HandleCustomPowerUpRedemptionAsync(CustomPowerUpRedemptionEventArgs eventArgs)
+        {
+            await ExecuteActionsForEventAsync("ChannelCustomPowerUpRedemptionAdd", TwitchEventArgsConverter.ToDictionary(eventArgs));
+        }
+
         public async Task HandleChatNotificationAsync(ChatNotificationEventArgs eventArgs)
         {
             await ExecuteActionsForEventAsync("ChannelChatNotification", TwitchEventArgsConverter.ToDictionary(eventArgs));
@@ -179,6 +184,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
         Task HandleChannelUnbanAsync(BanEventArgs eventArgs);
         Task HandleAdBreakBeginAsync(AdBreakStartEventArgs eventArgs);
         Task HandleBitsUseAsync(BitsUseEventArgs eventArgs);
+        Task HandleCustomPowerUpRedemptionAsync(CustomPowerUpRedemptionEventArgs eventArgs);
         Task HandleChatNotificationAsync(ChatNotificationEventArgs eventArgs);
     }
 }

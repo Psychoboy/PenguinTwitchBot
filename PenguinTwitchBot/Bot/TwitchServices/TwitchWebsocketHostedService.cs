@@ -913,6 +913,33 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             }
         }
 
+        internal async Task OnCustomPowerUpRedeemed(object? _, ChannelCustomPowerUpRedemptionEventArgs payload)
+        {
+            try
+            {
+                if (DidProcessMessage(payload.Metadata)) return;
+                var powerUp = payload.Event.CustomPowerUp;
+                logger.LogInformation("Custom Power-up redeemed: {Title} by {UserLogin}", powerUp.Title, payload.Event.UserLogin);
+
+                await twitchEventActionHandler.HandleCustomPowerUpRedemptionAsync(new CustomPowerUpRedemptionEventArgs
+                {
+                    RedemptionId = payload.Event.Id,
+                    UserId = payload.Event.UserId,
+                    Username = payload.Event.UserLogin,
+                    DisplayName = payload.Event.UserName,
+                    RewardId = powerUp.Id,
+                    Title = powerUp.Title,
+                    Prompt = powerUp.Prompt ?? string.Empty,
+                    Bits = powerUp.Bits,
+                    UserInput = ViewerInputSanitizer.Sanitize(payload.Event.UserInput)
+                });
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error in websocket message");
+            }
+        }
+
         internal async Task OnChannelPointRedeemed(object? _, ChannelPointsCustomRewardRedemptionEventArgs payload)
         {
             try
@@ -1190,6 +1217,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             eventSubWebsocketClient.ChannelRaid += OnChannelRaid;
 
             eventSubWebsocketClient.ChannelBitsUse += OnChannelBitsUse;
+            eventSubWebsocketClient.ChannelCustomPowerUpRedemptionAdd += OnCustomPowerUpRedeemed;
 
             eventSubWebsocketClient.StreamOnline += OnStreamOnline;
             eventSubWebsocketClient.StreamOffline += OnStreamOffline;
@@ -1233,6 +1261,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             eventSubWebsocketClient.ChannelUnban -= OnChannelUnBan;
 
             eventSubWebsocketClient.ChannelBitsUse -= OnChannelBitsUse;
+            eventSubWebsocketClient.ChannelCustomPowerUpRedemptionAdd -= OnCustomPowerUpRedeemed;
             eventSubWebsocketClient.ChannelAdBreakBegin -= ChannelAdBreakBegin;
             eventSubWebsocketClient.ChannelChatMessage -= ChannelChatMessage;
             eventSubWebsocketClient.ChannelChatNotification -= OnChannelChatNotification;

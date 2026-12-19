@@ -629,6 +629,38 @@ public class TwitchWebsocketHostedServiceTests
             e.UserId == "uid-1" && e.Name == "testuser" && e.Amount == 100));
     }
 
+    private static ChannelCustomPowerUpRedemptionEventArgs CreateCustomPowerUpArgs() => new()
+    {
+        Metadata = CreateMetadata("msg-1"),
+        Event = new ChannelCustomPowerUpRedemption
+        {
+            Id = "redemption-1", UserId = "uid-1", UserLogin = "testuser", UserName = "TestUser", UserInput = "hello",
+            CustomPowerUp = new() { Id = "reward-1", Title = "Confetti", Bits = 250, Prompt = "Say something" }
+        }
+    };
+
+    [Fact]
+    public async Task OnCustomPowerUpRedeemed_WithUserInput_CallsHandler()
+    {
+        _memoryCache.TryGetValue(Arg.Any<object>(), out Arg.Any<object>()!).Returns(false);
+        await _service.OnCustomPowerUpRedeemed(this, CreateCustomPowerUpArgs());
+        await _twitchEventActionHandler.Received(1).HandleCustomPowerUpRedemptionAsync(Arg.Is<CustomPowerUpRedemptionEventArgs>(e =>
+            e.RedemptionId == "redemption-1" && e.UserId == "uid-1" && e.Username == "testuser" && e.DisplayName == "TestUser" &&
+            e.RewardId == "reward-1" && e.Title == "Confetti" && e.Bits == 250 && e.Prompt == "Say something" && e.UserInput == "hello"));
+    }
+
+    [Fact]
+    public async Task OnCustomPowerUpRedeemed_WhenAlreadyProcessed_ReturnsEarly()
+    {
+        _memoryCache.TryGetValue(Arg.Any<object>(), out Arg.Any<object>()!).Returns(x =>
+        {
+            x[1] = "cached";
+            return true;
+        });
+        await _service.OnCustomPowerUpRedeemed(this, CreateCustomPowerUpArgs());
+        await _twitchEventActionHandler.DidNotReceive().HandleCustomPowerUpRedemptionAsync(Arg.Any<CustomPowerUpRedemptionEventArgs>());
+    }
+
     [Fact]
     public async Task OnChannelBitsUse_WhenAlreadyProcessed_ReturnsEarly()
     {

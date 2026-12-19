@@ -669,8 +669,9 @@
             if (frame.captured && frame.heldPrize) drawPrize(frame.heldPrize, frame.prizeX, frame.prizeY, true);
             drawUfo(frame, seconds);
             if (frame.reveal && selected) {
-                result.textContent = selected.label;
-                result.hidden = false;
+                const text = state.grab.resultText ?? selected.label;
+                result.textContent = text;
+                result.hidden = !text;
             }
             if (state.grab && frame.reveal) void acknowledgeAnimation(state.grab.id);
             if (state.grab && frame.phase !== lastPhase) {

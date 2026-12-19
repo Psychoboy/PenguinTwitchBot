@@ -10733,6 +10733,25 @@
         }
       }
     },
+    "/api/v1/giveaway/admin/refund": {
+      "post": {
+        "tags": [
+          "GiveawayAdmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GiveawayRefundDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/giveaway/admin/reset": {
       "post": {
         "tags": [
@@ -30201,6 +30220,9 @@
           "prize",
           "imageUrl",
           "pointTypeName",
+          "pointsPerEntry",
+          "entrantsCount",
+          "entriesCount",
           "pastWinners"
         ],
         "type": "object",
@@ -30219,6 +30241,18 @@
               "null",
               "string"
             ]
+          },
+          "pointsPerEntry": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "entrantsCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "entriesCount": {
+            "type": "integer",
+            "format": "int32"
           },
           "pastWinners": {
             "type": "array",
@@ -30347,6 +30381,30 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "GiveawayRefundDto": {
+        "required": [
+          "refundedViewers",
+          "refundedPoints",
+          "failedUsernames"
+        ],
+        "type": "object",
+        "properties": {
+          "refundedViewers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "refundedPoints": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "failedUsernames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -44079,6 +44137,57 @@
           }
         }
       },
+      "UfoClawMessageSettings": {
+        "required": [
+          "entriesOpen",
+          "entriesClose",
+          "grabStart",
+          "prizeResult",
+          "viewerResult",
+          "entriesClosedReply",
+          "entriesFullReply",
+          "joined",
+          "alreadyJoined",
+          "overlayPrizeResult",
+          "overlayViewerResult"
+        ],
+        "type": "object",
+        "properties": {
+          "entriesOpen": {
+            "type": "string"
+          },
+          "entriesClose": {
+            "type": "string"
+          },
+          "grabStart": {
+            "type": "string"
+          },
+          "prizeResult": {
+            "type": "string"
+          },
+          "viewerResult": {
+            "type": "string"
+          },
+          "entriesClosedReply": {
+            "type": "string"
+          },
+          "entriesFullReply": {
+            "type": "string"
+          },
+          "joined": {
+            "type": "string"
+          },
+          "alreadyJoined": {
+            "type": "string"
+          },
+          "overlayPrizeResult": {
+            "type": "string"
+          },
+          "overlayViewerResult": {
+            "type": "string"
+          }
+        }
+      },
       "UfoClawPresetDto": {
         "required": [
           "operation",
@@ -44139,7 +44248,9 @@
           "rightSafeGapPixels",
           "vesselImageUrl",
           "grabSoundUrl",
-          "revealSoundUrl"
+          "revealSoundUrl",
+          "announceSessionStatusInChat",
+          "messages"
         ],
         "type": "object",
         "properties": {
@@ -44216,6 +44327,12 @@
               "null",
               "string"
             ]
+          },
+          "announceSessionStatusInChat": {
+            "type": "boolean"
+          },
+          "messages": {
+            "$ref": "#/components/schemas/UfoClawMessageSettings"
           }
         }
       },
@@ -44230,6 +44347,7 @@
           "visible",
           "entriesOpen",
           "settings",
+          "defaultMessages",
           "viewers",
           "completedGrab"
         ],
@@ -44262,6 +44380,9 @@
           },
           "settings": {
             "$ref": "#/components/schemas/UfoClawSettings"
+          },
+          "defaultMessages": {
+            "$ref": "#/components/schemas/UfoClawMessageSettings"
           },
           "viewers": {
             "type": "array",

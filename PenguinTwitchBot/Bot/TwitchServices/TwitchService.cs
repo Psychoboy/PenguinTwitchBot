@@ -194,6 +194,9 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             response = await CreateWebsocketEventSubscription("channel.bits.use", "1", new() { { "broadcaster_user_id", userId } }, sessionId);
             ValidateEventSubscription(response, "channel.bits.use");
 
+            response = await CreateWebsocketEventSubscription("channel.custom_power_up_redemption.add", "1", new() { { "broadcaster_user_id", userId } }, sessionId);
+            ValidateEventSubscription(response, "channel.custom_power_up_redemption.add");
+
             response = await CreateWebsocketEventSubscription("channel.channel_points_custom_reward_redemption.add", "1", new() { { "broadcaster_user_id", userId } }, sessionId);
             ValidateEventSubscription(response, "channel.channel_points_custom_reward_redemption.add");
 

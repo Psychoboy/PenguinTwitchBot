@@ -47,6 +47,14 @@ Someone with 10 entries is ten times as likely to win as someone with 1.
 
 From chat, the streamer can use `!open`, `!close`, `!draw`, `!setprize name of prize` and `!resetdraw`.
 
+## Call it off and refund
+
+To cancel a giveaway, or if you left one open by mistake, open **Draw Giveaway** and click **Close & Refund**. It closes the giveaway, removes every entry and gives each viewer their points back, including anyone on the exclusion list.
+
+Refunds use the current **Points Per Entry** and **Point Type**. If you changed either since people entered, set it back first.
+
+If someone can't be refunded, they keep their entries and the page tells you who. Click the button again to retry; nobody is paid twice.
+
 ## Start the next one
 
 Entries stay until you reset, so a giveaway can run over several streams.

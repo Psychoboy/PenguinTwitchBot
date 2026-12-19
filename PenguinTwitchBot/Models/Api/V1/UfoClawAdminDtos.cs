@@ -22,6 +22,7 @@ public sealed record UfoClawStateDto(
     bool Visible,
     bool EntriesOpen,
     UfoClawSettings Settings,
+    UfoClawMessageSettings DefaultMessages,
     IReadOnlyList<UfoClawViewerRowDto> Viewers,
     UfoClawCompletedGrabDto? CompletedGrab);
 
