@@ -90,13 +90,13 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
         public List<string> PowerUpTypes { get; set; } = new();
 
         /// <summary>
-        /// For ChannelBitsUse (custom_power_up) - filter by specific custom Power-Up title(s).
+        /// For ChannelBitsUse (custom_power_up) and ChannelCustomPowerUpRedemptionAdd - filter by specific custom Power-Up title(s).
         /// Empty or null means ANY custom power-up title.
         /// </summary>
         public List<string> CustomPowerUpTitles { get; set; } = new();
 
         /// <summary>
-        /// For ChannelBitsUse (custom_power_up) - filter by specific custom Power-Up reward ID(s).
+        /// For ChannelBitsUse (custom_power_up) and ChannelCustomPowerUpRedemptionAdd - filter by specific custom Power-Up reward ID(s).
         /// Empty or null means ANY custom power-up reward.
         /// </summary>
         public List<string> CustomPowerUpRewardIds { get; set; } = new();

@@ -112,6 +112,47 @@ public class UfoClawTests
     }
 
     [Fact]
+    public async Task JoinRepliesUseConfiguredMessages()
+    {
+        var store = new MemoryStore();
+        var backbone = new Mock<IServiceBackbone>();
+        var replies = new List<string>();
+        backbone.Setup(item => item.SendChatMessage("Viewer", It.IsAny<string>(), true))
+            .Callback((string _, string message, bool _) => replies.Add(message)).Returns(Task.CompletedTask);
+        var commands = new Mock<ICommandHandler>();
+        commands.Setup(item => item.GetCommandDefaultName("joinclaw")).Returns(UfoClawService.CommandName);
+        var service = new UfoClawService(backbone.Object, commands.Object, Mock.Of<IPenguinDispatcher>(), store,
+            Mock.Of<IWebSocketMessenger>(), Mock.Of<IDefaultCommandTriggerService>(), NullLogger<UfoClawService>.Instance,
+            new FakeTimeProvider(DateTimeOffset.UtcNow));
+        var settings = Settings();
+        settings.Messages = new() { EntriesClosedReply = "{user} closed", Joined = "in {count}", AlreadyJoined = "again" };
+        await service.SaveSettingsAsync(settings);
+        var join = new CommandEventArgs { Command = "joinclaw", UserId = "1", Name = "viewer", DisplayName = "Viewer" };
+
+        await service.OnCommand(null, join);
+        await service.ControlAsync("open");
+        await service.OnCommand(null, join);
+        await service.OnCommand(null, join);
+
+        Assert.Equal(["Viewer closed", "in 1", "again"], replies);
+    }
+
+    [Fact]
+    public async Task ResultTextFollowsConfiguredTemplates()
+    {
+        var service = CreateService(new MemoryStore(), new FakeTimeProvider(DateTimeOffset.UtcNow));
+        var settings = Settings();
+        settings.Messages = new() { PrizeResult = "Won {winner}", OverlayPrizeResult = "{winner}: {value}" };
+        await service.SaveSettingsAsync(settings);
+        await service.ControlAsync("show", "prizes", "set");
+        await service.ControlAsync("grab");
+
+        var overlay = JsonSerializer.SerializeToElement(await service.GetOverlayAsync(), UfoClawStore.JsonOptions);
+        Assert.Equal("Winner: 25", overlay.GetProperty("grab").GetProperty("resultText").GetString());
+        Assert.Equal("Won Winner", UfoClawService.ResultVariables((await service.GetAsync()).Grab!)["WinningMessage"]);
+    }
+
+    [Fact]
     public async Task UpdateSettingsAppliesChangesAtomicallyAndRejectsInvalidValues()
     {
         var store = new MemoryStore();
@@ -157,6 +198,50 @@ public class UfoClawTests
         Assert.Equal("true", variables["RemovedAfterWin"]);
         triggers.Verify(trigger => trigger.TriggerDefaultCommandEventAsync(UfoClawService.CommandName, DefaultCommandEventTypes.UfoClawResult,
             It.IsAny<CommandEventArgs>(), It.IsAny<Dictionary<string, string>>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ChatAnnouncementsUseTemplatesOnlyWhenEnabled(bool enabled)
+    {
+        var sent = new List<string>();
+        var backbone = new Mock<IServiceBackbone>();
+        backbone.Setup(item => item.SendChatMessage(It.IsAny<string>()))
+            .Callback((string message) => sent.Add(message)).Returns(Task.CompletedTask);
+        var service = new UfoClawService(backbone.Object, Mock.Of<ICommandHandler>(), Mock.Of<IPenguinDispatcher>(), new MemoryStore(),
+            Mock.Of<IWebSocketMessenger>(), Mock.Of<IDefaultCommandTriggerService>(), NullLogger<UfoClawService>.Instance,
+            new FakeTimeProvider(DateTimeOffset.UtcNow));
+        var settings = Settings();
+        settings.AnnounceSessionStatusInChat = enabled;
+        settings.Messages = new()
+        {
+            EntriesOpen = "Claw open", EntriesClose = "{count} in", GrabStart = "Go {set}",
+            PrizeResult = "{winner} {value} {set} {count}", ViewerResult = "{winner} of {count}"
+        };
+        await service.SaveSettingsAsync(settings);
+
+        await service.ControlAsync("open");
+        await service.JoinAsync(new() { UserId = "123", Name = "viewer", DisplayName = "Viewer" });
+        await service.ControlAsync("close");
+        await service.ControlAsync("close");
+        await service.ControlAsync("grab");
+        await service.ControlAsync("hide");
+        await service.ControlAsync("hide");
+
+        Assert.Equal(enabled ? ["Claw open", "1 in", "Go Viewers", "Viewer of 1"] : [], sent);
+
+        sent.Clear();
+        var prizeService = new UfoClawService(backbone.Object, Mock.Of<ICommandHandler>(), Mock.Of<IPenguinDispatcher>(), new MemoryStore(),
+            Mock.Of<IWebSocketMessenger>(), Mock.Of<IDefaultCommandTriggerService>(), NullLogger<UfoClawService>.Instance,
+            new FakeTimeProvider(DateTimeOffset.UtcNow));
+        await prizeService.SaveSettingsAsync(settings);
+        await prizeService.ControlAsync("show", "prizes", "set");
+        await prizeService.ControlAsync("grab");
+        await prizeService.UpdateSettingsAsync(current => current.Messages.PrizeResult = "Edited mid-grab");
+        await prizeService.ControlAsync("hide");
+
+        Assert.Equal(enabled ? ["Go Test prizes", "Winner 25 Test prizes 1"] : [], sent);
     }
 
     [Fact]
@@ -276,7 +361,7 @@ public class UfoClawTests
         await service.ControlAsync("reset");
         Assert.Equal(2, UfoClawService.Eligible(await service.GetAsync()).Count);
         await service.ControlAsync("close");
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.JoinAsync(viewer));
+        Assert.Equal(UfoClawJoinResult.Closed, await service.JoinAsync(viewer));
     }
 
     [Fact]

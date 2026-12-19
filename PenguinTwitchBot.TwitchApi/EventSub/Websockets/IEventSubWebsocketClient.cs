@@ -21,6 +21,7 @@ namespace PenguinTwitchBot.TwitchApi.EventSub.Websockets
         event AsyncEventHandler<ChannelAdBreakBeginEventArgs>? ChannelAdBreakBegin;
         event AsyncEventHandler<ChannelBanEventArgs>? ChannelBan;
         event AsyncEventHandler<ChannelBitsUseEventArgs>? ChannelBitsUse;
+        event AsyncEventHandler<ChannelCustomPowerUpRedemptionEventArgs>? ChannelCustomPowerUpRedemptionAdd;
         event AsyncEventHandler<ChannelChatMessageEventArgs>? ChannelChatMessage;
         event AsyncEventHandler<ChannelChatMessageDeleteEventArgs>? ChannelChatMessageDelete;
         event AsyncEventHandler<ChannelChatNotificationEventArgs>? ChannelChatNotification;

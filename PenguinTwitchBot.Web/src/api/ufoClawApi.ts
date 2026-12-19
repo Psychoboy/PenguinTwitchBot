@@ -19,6 +19,8 @@ export interface UfoClawPrizeSetDto {
   entries: UfoClawEntryDto[];
 }
 
+export type UfoClawMessageSettingsDto = ApiSchema<'UfoClawMessageSettings'>;
+
 export interface UfoClawSettingsDto {
   enabled: boolean;
   prizeSets: UfoClawPrizeSetDto[];
@@ -38,6 +40,8 @@ export interface UfoClawSettingsDto {
   vesselImageUrl?: string | null;
   grabSoundUrl?: string | null;
   revealSoundUrl?: string | null;
+  announceSessionStatusInChat: boolean;
+  messages: UfoClawMessageSettingsDto;
 }
 
 export type UfoClawCompletedGrabDto = ApiSchema<'UfoClawCompletedGrabDto'>;

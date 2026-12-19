@@ -46,6 +46,24 @@ Someone who joins during a grab counts for the next one.
 | Show prize pit background | Turn off to show only the balls |
 | Artwork and sounds | Use your own from the Media Library |
 
+## Messages
+
+Every message is on the **Messages & Chat** tab. Clear a field to turn that message off, or click the restore icon to get the default back.
+
+**Announce Claw Status in Chat** controls the announcements and results. It's off at first. If an action already posts the result, turn one of them off so it isn't said twice.
+
+| Message | When it's used | Placeholders |
+|---|---|---|
+| Entries Open, Entries Closed | Viewer entries open or close | `{count}` (Closed only) |
+| Grab Start | The claw starts moving | `{set}`, `{count}` |
+| Prize Result | The claw grabs a prize | `{winner}`, `{value}`, `{set}`, `{count}` |
+| Viewer Result | The claw grabs a viewer | `{winner}`, `{count}` |
+| Entries Not Open, Draw Full | Someone can't join | `{user}`, and `{max}` for Draw Full |
+| Viewer Joined, Viewer Already Joined | Someone types `!joinclaw`. Empty at first to keep chat quiet | `{user}`, `{count}` |
+| Overlay result text | Shown on stream at the reveal | The same as the result messages |
+
+Replies to `!joinclaw` don't depend on the switch. `%WinningMessage%` in an action is the Prize Result or Viewer Result message, even when the switch is off.
+
 ## Give the prize
 
 On the **Automation** tab, make an action for the result. Useful variables:

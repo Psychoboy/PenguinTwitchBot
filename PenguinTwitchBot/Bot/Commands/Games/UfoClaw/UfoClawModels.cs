@@ -22,6 +22,27 @@ public sealed record UfoClawPrizeSet
     public List<UfoClawEntry> Entries { get; set; } = [];
 }
 
+public sealed record UfoClawMessageSettings
+{
+    public string EntriesOpen { get; set; } = "The UFO Claw is open! Type !joinclaw to enter the draw!";
+    public string EntriesClose { get; set; } = "UFO Claw entries are closed! {count} viewers are in the draw.";
+    public string GrabStart { get; set; } = "The UFO Claw is moving in! Who or what will it grab?";
+    public string PrizeResult { get; set; } = "The claw chose {winner}!";
+    public string ViewerResult { get; set; } = "The claw chose {winner}!";
+    public string EntriesClosedReply { get; set; } = "UFO claw entries are closed.";
+    public string EntriesFullReply { get; set; } = "The UFO claw draw is full (maximum {max} viewers).";
+    public string Joined { get; set; } = "";
+    public string AlreadyJoined { get; set; } = "";
+    public string OverlayPrizeResult { get; set; } = "{winner}";
+    public string OverlayViewerResult { get; set; } = "{winner}";
+
+    [JsonIgnore]
+    public IEnumerable<string?> All =>
+        [EntriesOpen, EntriesClose, GrabStart, PrizeResult, ViewerResult, EntriesClosedReply, EntriesFullReply, Joined, AlreadyJoined, OverlayPrizeResult, OverlayViewerResult];
+}
+
+public enum UfoClawJoinResult { Joined, AlreadyJoined, Closed, Full }
+
 public sealed record UfoClawSettings
 {
     public bool Enabled { get; set; } = true;
@@ -42,6 +63,8 @@ public sealed record UfoClawSettings
     public string? VesselImageUrl { get; set; }
     public string? GrabSoundUrl { get; set; }
     public string? RevealSoundUrl { get; set; }
+    public bool AnnounceSessionStatusInChat { get; set; }
+    public UfoClawMessageSettings Messages { get; set; } = new();
 }
 
 public sealed record UfoClawGrab

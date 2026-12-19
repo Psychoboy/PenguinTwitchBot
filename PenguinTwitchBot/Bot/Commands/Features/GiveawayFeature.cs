@@ -582,6 +582,64 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             await hubContext.Clients.All.SendAsync("GiveawayIsClosed", isClosed);
         }
 
+        public async Task<GiveawayRefundResult> CloseAndRefund()
+        {
+            await Close();
+
+            var pointsPerEntry = await GetPointsPerEntry();
+            var pointTypeId = (await pointsSystem.GetPointTypeForGame(ModuleName)).GetId();
+            var refundedViewers = 0;
+            var refundedPoints = 0L;
+            var failed = new List<string>();
+
+            foreach (var entry in await GetEntries())
+            {
+                try
+                {
+                    var points = await RefundEntry(entry, pointTypeId, pointsPerEntry);
+                    if (points == 0) continue;
+                    refundedViewers++;
+                    refundedPoints += points;
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "Could not refund the giveaway entries of {Username}; they were kept.", entry.Username);
+                    failed.Add(entry.Username);
+                }
+            }
+
+            await RebuildWeightedPool();
+            logger.LogInformation("Giveaway refunded {Points} points to {Viewers} viewers; {Failed} failed.", refundedPoints, refundedViewers, failed.Count);
+            return new GiveawayRefundResult(refundedViewers, refundedPoints, failed);
+        }
+
+        private async Task<long> RefundEntry(GiveawayEntry listed, Guid pointTypeId, int pointsPerEntry)
+        {
+            var userId = listed.UserId;
+            if (string.IsNullOrEmpty(userId))
+            {
+                // Legacy rows were stored without a UserId.
+                userId = (await viewerFeature.GetViewerByUserName(listed.Username))?.UserId;
+                if (string.IsNullOrEmpty(userId)) throw new InvalidOperationException("No viewer matches this entry.");
+            }
+
+            using var userLock = await UserLocks.AcquireAsync(userId, CancellationToken.None);
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var entry = await db.GiveawayEntries.GetByIdAsync(listed.Id);
+            if (entry == null) return 0;
+
+            var points = (long)entry.Tickets * pointsPerEntry;
+            if (points > 0 && !await pointsSystem.AddPointsByUserIdOnce(userId, pointTypeId, points, $"giveaway-refund:{entry.Id}"))
+            {
+                throw new InvalidOperationException("The points could not be added.");
+            }
+
+            db.GiveawayEntries.Remove(entry);
+            await db.SaveChangesAsync();
+            return points;
+        }
+
         public async Task Draw()
         {
             if (TotalWeightedTickets == 0)

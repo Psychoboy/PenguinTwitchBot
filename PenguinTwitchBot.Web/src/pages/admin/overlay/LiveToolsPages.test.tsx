@@ -1,6 +1,6 @@
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GiveawayDrawPage } from '../giveaway/GiveawayDrawPage';
@@ -117,7 +117,7 @@ describe('CP-2.2 Overlays & Live Tools Pages', () => {
       }
       return Promise.resolve(
         new Response(
-          JSON.stringify({ prize: 'Space Ship', imageUrl: null, pastWinners: [] }),
+          JSON.stringify({ prize: 'Space Ship', imageUrl: null, pointTypeName: 'Tickets', pointsPerEntry: 69, entrantsCount: 2, entriesCount: 5, pastWinners: [] }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         )
       );
@@ -128,6 +128,8 @@ describe('CP-2.2 Overlays & Live Tools Pages', () => {
       expect(screen.getByText('Draw Giveaway')).toBeInTheDocument();
       expect(screen.getByText('Space Ship')).toBeInTheDocument();
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Close & Refund' }));
+    expect(await screen.findByText('69 Tickets')).toBeInTheDocument();
     unmount();
 
     renderWithProviders(<GiveawayExclusionsPage />);

@@ -702,6 +702,30 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             dbContext.GiveawayEntries.Received(1)
                 .Update(Arg.Is<GiveawayEntry>(e => e.Tickets == expectedEntries));
         }
+
+        [Fact]
+        public async Task CloseAndRefund_ReturnsPointsAndKeepsEntriesThatFail()
+        {
+            SetupPointsPerEntry(69);
+            var pointType = new PointType { Id = Guid.NewGuid() };
+            var paid = new GiveawayEntry { Id = Guid.NewGuid(), UserId = "1", Username = Sender, Tickets = 3 };
+            var failing = new GiveawayEntry { Id = Guid.NewGuid(), UserId = "2", Username = "broken", Tickets = 1 };
+            dbContext.GiveawayEntries.GetAllAsync().Returns([paid, failing]);
+            dbContext.GiveawayEntries.GetByIdAsync(paid.Id).Returns(paid);
+            dbContext.GiveawayEntries.GetByIdAsync(failing.Id).Returns(failing);
+            dbContext.GiveawayExclusions.Find(x => true).ReturnsForAnyArgs(noExclusionsQueryable);
+            pointsSystem.GetPointTypeForGame("GiveawayFeature").Returns(pointType);
+            pointsSystem.AddPointsByUserIdOnce("1", pointType.Id, 207, $"giveaway-refund:{paid.Id}").Returns(true);
+
+            var result = await giveawayFeature.CloseAndRefund();
+
+            Assert.True(giveawayFeature.IsClosed());
+            Assert.Equal(1, result.RefundedViewers);
+            Assert.Equal(207, result.RefundedPoints);
+            Assert.Equal(["broken"], result.FailedUsernames);
+            dbContext.GiveawayEntries.Received(1).Remove(paid);
+            dbContext.GiveawayEntries.DidNotReceive().Remove(failing);
+        }
     }
 }
 

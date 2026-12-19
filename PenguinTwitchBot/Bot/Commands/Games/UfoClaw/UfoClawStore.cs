@@ -14,6 +14,7 @@ public interface IUfoClawStore
 public sealed partial class UfoClawStore(IServiceScopeFactory scopeFactory) : IUfoClawStore
 {
     public const string SettingKey = "ufo_claw.v1";
+    public const int MaxEntries = 10000;
     public static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         Converters = { new PenguinTwitchBot.Database.Bot.DatabaseTools.LegacyIntCompatibleGuidJsonConverter(), new PenguinTwitchBot.Database.Bot.DatabaseTools.LegacyIntCompatibleNullableGuidJsonConverter() }, PropertyNameCaseInsensitive = true };
 
@@ -84,6 +85,9 @@ public sealed partial class UfoClawStore(IServiceScopeFactory scopeFactory) : IU
                 throw new ArgumentException("Every prize set needs an ID and a name of at most 200 characters.");
             ValidateEntries(set.Entries);
         }
+        settings.Messages ??= new UfoClawMessageSettings();
+        if (settings.Messages.All.Any(message => message?.Length > 500))
+            throw new ArgumentException("Messages can be at most 500 characters.");
         ValidateMedia(settings.VesselImageUrl);
         ValidateMedia(settings.GrabSoundUrl);
         ValidateMedia(settings.RevealSoundUrl);
@@ -91,7 +95,7 @@ public sealed partial class UfoClawStore(IServiceScopeFactory scopeFactory) : IU
 
     private static void ValidateEntries(List<UfoClawEntry> entries)
     {
-        if (entries.Count > 10000 || entries.Select(entry => entry.Id).Distinct(StringComparer.Ordinal).Count() != entries.Count)
+        if (entries.Count > MaxEntries || entries.Select(entry => entry.Id).Distinct(StringComparer.Ordinal).Count() != entries.Count)
             throw new ArgumentException("Entries need unique IDs (maximum 10,000 per pool).");
         foreach (var entry in entries)
         {

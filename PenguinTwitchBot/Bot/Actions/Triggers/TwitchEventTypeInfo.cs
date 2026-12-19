@@ -178,6 +178,19 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 },
                 new TwitchEventInfo
                 {
+                    Name = "ChannelCustomPowerUpRedemptionAdd",
+                    DisplayName = "Custom Power-up Redemption",
+                    Description = "Triggers when someone redeems one of your custom Power-ups",
+                    SupportsFiltering = true,
+                    FilterOptions = new List<string> { "MinAmount", "MaxAmount", "CustomPowerUpTitles", "CustomPowerUpRewardIds" },
+                    AvailableVariables = new List<string>
+                    {
+                        "UserId", "Name", "Username", "DisplayName", "User", "CustomPowerUpTitle", "CustomPowerUpRewardId",
+                        "CustomPowerUpPrompt", "RedemptionId", "Amount", "Bits", "UserInput", "Message"
+                    }
+                },
+                new TwitchEventInfo
+                {
                     Name = "ChannelChatNotification",
                     DisplayName = "Channel Chat Notification",
                     Description = "Triggers on chat notification events (sub, resub, raid, watch streak, announcement, etc.)",

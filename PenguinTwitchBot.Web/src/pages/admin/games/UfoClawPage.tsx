@@ -30,6 +30,7 @@ import {
   Gift,
   GripVertical,
   Lock,
+  MessageSquare,
   Palette,
   Plus,
   RefreshCw,
@@ -54,6 +55,7 @@ import { dbToGain, gainToDb } from './shared/audioDecibels';
 import { DecibelVolumeSlider } from './shared/DecibelVolumeSlider';
 import { GameOutcomeAutomationPanel } from './shared/GameOutcomeAutomationPanel';
 import { OverlayGameLayout } from './shared/OverlayGameLayout';
+import { UfoClawMessagesEditor } from './UfoClawMessagesEditor';
 
 function newClientId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -379,6 +381,9 @@ export function UfoClawPage() {
               </Tabs.Tab>
               <Tabs.Tab value="appearance" leftSection={<Palette size={14} />}>
                 Appearance & Sound
+              </Tabs.Tab>
+              <Tabs.Tab value="messages" leftSection={<MessageSquare size={14} />}>
+                Messages & Chat
               </Tabs.Tab>
               <Tabs.Tab value="automation" leftSection={<Zap size={14} />}>
                 Automation
@@ -858,7 +863,38 @@ export function UfoClawPage() {
               </Grid>
             </Tabs.Panel>
 
-            {/* TAB 4: AUTOMATION */}
+            {/* TAB 4: MESSAGES & CHAT */}
+            <Tabs.Panel value="messages">
+              <Stack gap="md">
+                <Paper withBorder p="md" radius="sm" className="ptb-surface">
+                  <Group justify="space-between" align="center" wrap="wrap" gap="md">
+                    <div>
+                      <Text fw={700} size="sm">
+                        Claw Chat Broadcasts
+                      </Text>
+                      <Text size="sm" c="dimmed">
+                        Sends the announcements and results below to chat. If an action already posts the result, turn one of them off. Replies to !joinclaw are always sent unless you clear them.
+                      </Text>
+                    </div>
+                    <Switch
+                      label="Announce Claw Status in Chat"
+                      checked={settings.announceSessionStatusInChat}
+                      onChange={(e) => {
+                        const checked = e.currentTarget.checked;
+                        updateSettings((cur) => ({ ...cur, announceSessionStatusInChat: checked }));
+                      }}
+                    />
+                  </Group>
+                </Paper>
+                <UfoClawMessagesEditor
+                  messages={settings.messages}
+                  defaultMessages={data.defaultMessages}
+                  onChange={(messages) => updateSettings((cur) => ({ ...cur, messages }))}
+                />
+              </Stack>
+            </Tabs.Panel>
+
+            {/* TAB 5: AUTOMATION */}
             <Tabs.Panel value="automation">
               <Paper withBorder p="md" radius="sm" className="ptb-surface">
                 <GameOutcomeAutomationPanel

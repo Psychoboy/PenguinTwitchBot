@@ -53,6 +53,9 @@ public sealed class GiveawayAdminController(
             prize ?? string.Empty,
             imageUrl,
             pointType?.Name,
+            await giveawayFeature.GetPointsPerEntry(),
+            await giveawayFeature.GetEntrantsCount(),
+            await giveawayFeature.GetEntriesCount(),
             await MapWinnersAsync(winners));
     }
 
@@ -70,6 +73,14 @@ public sealed class GiveawayAdminController(
     {
         await giveawayFeature.Open();
         return NoContent();
+    }
+
+    [HttpPost("refund")]
+    [ProducesResponseType(typeof(GiveawayRefundDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<GiveawayRefundDto>> CloseAndRefund()
+    {
+        var result = await giveawayFeature.CloseAndRefund();
+        return Ok(new GiveawayRefundDto(result.RefundedViewers, result.RefundedPoints, result.FailedUsernames));
     }
 
     [HttpPost("reset")]

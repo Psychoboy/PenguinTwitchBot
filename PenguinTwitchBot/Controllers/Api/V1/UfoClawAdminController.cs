@@ -155,6 +155,7 @@ public sealed class UfoClawAdminController(
             doc.Visible,
             doc.EntriesOpen,
             doc.Settings,
+            new UfoClawMessageSettings(),
             viewers,
             completedGrab);
     }

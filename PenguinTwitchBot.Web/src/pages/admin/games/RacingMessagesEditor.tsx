@@ -1,6 +1,5 @@
-import { Accordion, ActionIcon, Grid, Paper, Stack, Text, TextInput, Tooltip } from '@mantine/core';
-import { RotateCcw } from 'lucide-react';
 import type { RacingMessageSettingsDto } from '../../../api/dropGamesApi';
+import { GameMessagesEditor, type GameMessageField } from './shared/GameMessagesEditor';
 
 interface RacingMessagesEditorProps {
   messages: RacingMessageSettingsDto;
@@ -8,15 +7,7 @@ interface RacingMessagesEditorProps {
   onChange: (next: RacingMessageSettingsDto) => void;
 }
 
-interface MessageFieldSpec {
-  key: keyof RacingMessageSettingsDto;
-  label: string;
-  description?: string;
-  resetToEmpty?: boolean;
-  spanSm?: number;
-}
-
-const BROADCAST_FIELDS: MessageFieldSpec[] = [
+const BROADCAST_FIELDS: GameMessageField<RacingMessageSettingsDto>[] = [
   {
     key: 'sessionStart',
     label: 'Lobby Open Announcement',
@@ -59,7 +50,7 @@ const BROADCAST_FIELDS: MessageFieldSpec[] = [
   },
 ];
 
-const WINNERS_FIELDS: MessageFieldSpec[] = [
+const WINNERS_FIELDS: GameMessageField<RacingMessageSettingsDto>[] = [
   {
     key: 'raceWin',
     label: '1st Place Winner Announcement',
@@ -82,7 +73,7 @@ const WINNERS_FIELDS: MessageFieldSpec[] = [
   },
 ];
 
-const COMMAND_RESPONSE_FIELDS: MessageFieldSpec[] = [
+const COMMAND_RESPONSE_FIELDS: GameMessageField<RacingMessageSettingsDto>[] = [
   {
     key: 'raceInProgress',
     label: 'Race Currently In Progress Response',
@@ -102,17 +93,15 @@ const COMMAND_RESPONSE_FIELDS: MessageFieldSpec[] = [
     key: 'userJoined',
     label: 'Racer Joined Starting Grid (Optional)',
     description: 'Placeholders: {user}, {position}. Leave empty to avoid chat flood.',
-    resetToEmpty: true,
   },
   {
     key: 'alreadyJoined',
     label: 'Racer Already Registered (Optional)',
     description: 'Placeholders: {user}. Leave empty for quiet deduplication.',
-    resetToEmpty: true,
   },
 ];
 
-const OVERLAY_BANNER_FIELDS: MessageFieldSpec[] = [
+const OVERLAY_BANNER_FIELDS: GameMessageField<RacingMessageSettingsDto>[] = [
   {
     key: 'overlayLobbyTitle',
     label: 'Lobby Banner Title',
@@ -147,79 +136,20 @@ const OVERLAY_BANNER_FIELDS: MessageFieldSpec[] = [
   },
 ];
 
-export function RacingMessagesEditor({
-  messages,
-  defaultMessages,
-  onChange,
-}: RacingMessagesEditorProps) {
-  const updateField = (key: keyof RacingMessageSettingsDto, value: string) => {
-    onChange({ ...messages, [key]: value });
-  };
+const SECTIONS = [
+  { value: 'broadcast', title: 'Broadcast & Race Announcements', fields: BROADCAST_FIELDS },
+  { value: 'winners', title: 'Winners & Race Outcomes', fields: WINNERS_FIELDS },
+  { value: 'commands', title: 'Viewer Command Responses (!race)', fields: COMMAND_RESPONSE_FIELDS },
+  { value: 'overlay', title: 'Overlay On-Screen Banners & Titles', fields: OVERLAY_BANNER_FIELDS },
+];
 
-  const renderFields = (fields: MessageFieldSpec[]) => (
-    <Grid gap="sm">
-      {fields.map((field) => {
-        const defaultValue = field.resetToEmpty ? '' : (defaultMessages[field.key] ?? '');
-        return (
-          <Grid.Col key={String(field.key)} span={{ base: 12, sm: field.spanSm ?? 12 }}>
-            <TextInput
-              label={field.label}
-              description={field.description}
-              value={messages[field.key] ?? ''}
-              onChange={(e) => updateField(field.key, e.currentTarget.value)}
-              rightSection={
-                <Tooltip label="Reset to default">
-                  <ActionIcon
-                    variant="subtle"
-                    color="gray"
-                    aria-label={`Reset ${field.label} to default`}
-                    onClick={() => updateField(field.key, defaultValue)}
-                  >
-                    <RotateCcw size={16} />
-                  </ActionIcon>
-                </Tooltip>
-              }
-            />
-          </Grid.Col>
-        );
-      })}
-    </Grid>
-  );
-
+export function RacingMessagesEditor(props: RacingMessagesEditorProps) {
   return (
-    <Paper withBorder p="md" radius="sm" className="ptb-surface">
-      <Stack gap="sm">
-        <div>
-          <Text fw={600} size="lg">
-            Race Chat & Overlay Messages
-          </Text>
-          <Text size="sm" c="dimmed">
-            Customize any default message used by the Racing Game in Twitch chat and on the stream overlay. Clear a field to disable the message or click the restore icon to revert to its default response.
-          </Text>
-        </div>
-
-        <Accordion multiple variant="separated" defaultValue={['broadcast', 'winners']}>
-          <Accordion.Item value="broadcast">
-            <Accordion.Control>Broadcast & Race Announcements</Accordion.Control>
-            <Accordion.Panel>{renderFields(BROADCAST_FIELDS)}</Accordion.Panel>
-          </Accordion.Item>
-
-          <Accordion.Item value="winners">
-            <Accordion.Control>Winners & Race Outcomes</Accordion.Control>
-            <Accordion.Panel>{renderFields(WINNERS_FIELDS)}</Accordion.Panel>
-          </Accordion.Item>
-
-          <Accordion.Item value="commands">
-            <Accordion.Control>Viewer Command Responses (!race)</Accordion.Control>
-            <Accordion.Panel>{renderFields(COMMAND_RESPONSE_FIELDS)}</Accordion.Panel>
-          </Accordion.Item>
-
-          <Accordion.Item value="overlay">
-            <Accordion.Control>Overlay On-Screen Banners & Titles</Accordion.Control>
-            <Accordion.Panel>{renderFields(OVERLAY_BANNER_FIELDS)}</Accordion.Panel>
-          </Accordion.Item>
-        </Accordion>
-      </Stack>
-    </Paper>
+    <GameMessagesEditor
+      {...props}
+      title="Race Chat & Overlay Messages"
+      sections={SECTIONS}
+      defaultOpen={['broadcast', 'winners']}
+    />
   );
 }

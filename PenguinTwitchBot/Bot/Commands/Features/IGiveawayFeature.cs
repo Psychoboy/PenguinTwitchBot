@@ -3,6 +3,8 @@ using System.Collections.Generic;
 
 namespace PenguinTwitchBot.Bot.Commands.Features
 {
+    public sealed record GiveawayRefundResult(int RefundedViewers, long RefundedPoints, IReadOnlyList<string> FailedUsernames);
+
     public interface IGiveawayFeature
     {
         Task<string> GetPrize();
@@ -34,6 +36,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         Task Open();
         Task Close();
         Task Reset();
+        Task<GiveawayRefundResult> CloseAndRefund();
         Task Draw();
         Task<List<GiveawayWinner>> PastWinners();
         Task<List<GiveawayWinner>> GetPastWinnersOrThrowAsync();

@@ -285,6 +285,18 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
             },
             new()
             {
+                Id = "twitch-channelcustompowerupredemptionadd",
+                Type = TriggerTypes.TwitchEvent,
+                CategoryId = "twitch",
+                CategoryName = "Twitch & Stream",
+                DisplayName = "Custom Power-up Redemption",
+                Description = "Triggers when someone redeems one of your custom Power-ups",
+                Icon = "Bolt",
+                Color = "Secondary",
+                TwitchEventName = "ChannelCustomPowerUpRedemptionAdd"
+            },
+            new()
+            {
                 Id = "twitch-channelchatnotification",
                 Type = TriggerTypes.TwitchEvent,
                 CategoryId = "twitch",

@@ -154,7 +154,7 @@ public sealed class TwitchEventReactionRecipe : TwitchResponseRecipeBase
             "Respond to a follow, subscription, gift, cheer, or raid with chat, alert, sound, or fireworks.",
             "Recipes / Twitch Events",
             "follow, subscription, gift, cheer, or raid event",
-            ["ChannelFollow", "ChannelSubscribe", "ChannelSubscriptionMessage", "ChannelSubscriptionGift", "ChannelCheer", "ChannelBitsUse", "ChannelRaid"])
+            ["ChannelFollow", "ChannelSubscribe", "ChannelSubscriptionMessage", "ChannelSubscriptionGift", "ChannelCheer", "ChannelBitsUse", "ChannelCustomPowerUpRedemptionAdd", "ChannelRaid"])
     {
     }
 }

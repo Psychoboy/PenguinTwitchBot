@@ -194,6 +194,17 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             response = await CreateWebsocketEventSubscription("channel.bits.use", "1", new() { { "broadcaster_user_id", userId } }, sessionId);
             ValidateEventSubscription(response, "channel.bits.use");
 
+            // Only feeds an optional trigger, so a rejection must not stop the events below.
+            try
+            {
+                response = await CreateWebsocketEventSubscription("channel.custom_power_up_redemption.add", "1", new() { { "broadcaster_user_id", userId } }, sessionId);
+                ValidateEventSubscription(response, "channel.custom_power_up_redemption.add");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not subscribe to custom Power-up redemptions; that trigger won't run.");
+            }
+
             response = await CreateWebsocketEventSubscription("channel.channel_points_custom_reward_redemption.add", "1", new() { { "broadcaster_user_id", userId } }, sessionId);
             ValidateEventSubscription(response, "channel.channel_points_custom_reward_redemption.add");
 

@@ -1,6 +1,6 @@
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { BalloonAscentPage } from './BalloonAscentPage';
@@ -19,6 +19,7 @@ vi.mock('../../../api/ufoClawApi', async (importOriginal) => {
   return {
     ...actual,
     fetchUfoClawState: vi.fn(async () => ({
+      defaultMessages: { prizeResult: 'Default {winner}' },
       dropGamesEnabled: true,
       overlayKey: 'test-key',
       busy: false,
@@ -47,6 +48,20 @@ vi.mock('../../../api/ufoClawApi', async (importOriginal) => {
         vesselImageUrl: '',
         grabSoundUrl: '',
         revealSoundUrl: '',
+        announceSessionStatusInChat: true,
+        messages: {
+          entriesOpen: 'Claw open',
+          entriesClose: '',
+          grabStart: '',
+          prizeResult: 'Got {winner}',
+          viewerResult: '',
+          entriesClosedReply: '',
+          entriesFullReply: '',
+          joined: '',
+          alreadyJoined: '',
+          overlayPrizeResult: '{winner}',
+          overlayViewerResult: '{winner}',
+        },
         prizeSets: [
           {
             id: 'set1',
@@ -563,5 +578,9 @@ describe('CP-3.5D UFO Claw', () => {
       expect(screen.getAllByDisplayValue('Default Prizes').length).toBeGreaterThan(0);
       expect(screen.getByDisplayValue('Mystery Box')).toBeInTheDocument();
     });
+    fireEvent.click(screen.getByRole('tab', { name: 'Messages & Chat' }));
+    expect(await screen.findByDisplayValue('Got {winner}')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Prize Result Announcement to default' }));
+    expect(await screen.findByDisplayValue('Default {winner}')).toBeInTheDocument();
   });
 });

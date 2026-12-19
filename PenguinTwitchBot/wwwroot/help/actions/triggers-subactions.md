@@ -5,7 +5,7 @@
 An action runs when **any** of its triggers fires.
 
 - **Chat**: A command or a keyword. Make it first under **Commands**.
-- **Twitch**: Follows, subs, gifts, cheers, raids, channel points, ads, going live. Use the limits to react only to some, such as raids of 10 or more. Leave a limit empty for no limit.
+- **Twitch**: Follows, subs, gifts, cheers, raids, channel points, custom Power-ups, ads, going live. Use the limits to react only to some, such as raids of 10 or more. Leave a limit empty for no limit.
 - **Timer Group**: A repeating timer.
 - **Games and fishing**: Wins, losses, catches and round results. **Set Up Automation** on a game's page makes the action for you.
 

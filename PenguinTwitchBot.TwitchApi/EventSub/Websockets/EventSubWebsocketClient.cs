@@ -27,6 +27,7 @@ namespace PenguinTwitchBot.TwitchApi.EventSub.Websockets
         public event AsyncEventHandler<ChannelAdBreakBeginEventArgs>? ChannelAdBreakBegin;
         public event AsyncEventHandler<ChannelBanEventArgs>? ChannelBan;
         public event AsyncEventHandler<ChannelBitsUseEventArgs>? ChannelBitsUse;
+        public event AsyncEventHandler<ChannelCustomPowerUpRedemptionEventArgs>? ChannelCustomPowerUpRedemptionAdd;
         public event AsyncEventHandler<ChannelChatMessageEventArgs>? ChannelChatMessage;
         public event AsyncEventHandler<ChannelChatMessageDeleteEventArgs>? ChannelChatMessageDelete;
         public event AsyncEventHandler<ChannelChatNotificationEventArgs>? ChannelChatNotification;
@@ -377,6 +378,7 @@ namespace PenguinTwitchBot.TwitchApi.EventSub.Websockets
                 ("channel.ad_break.begin", "1") => InvokeEventSubEvent<ChannelAdBreakBeginEventArgs, ChannelAdBreakBegin>(ChannelAdBreakBegin),
                 ("channel.ban", "1") => InvokeEventSubEvent<ChannelBanEventArgs, ChannelBan>(ChannelBan),
                 ("channel.bits.use", "1") => InvokeEventSubEvent<ChannelBitsUseEventArgs, ChannelBitsUse>(ChannelBitsUse),
+                ("channel.custom_power_up_redemption.add", "1") => InvokeEventSubEvent<ChannelCustomPowerUpRedemptionEventArgs, ChannelCustomPowerUpRedemption>(ChannelCustomPowerUpRedemptionAdd),
                 ("channel.chat.message", "1") => InvokeEventSubEvent<ChannelChatMessageEventArgs, ChannelChatMessage>(ChannelChatMessage),
                 ("channel.chat.message_delete", "1") => InvokeEventSubEvent<ChannelChatMessageDeleteEventArgs, ChannelChatMessageDelete>(ChannelChatMessageDelete),
                 ("channel.chat.notification", "1") => InvokeEventSubEvent<ChannelChatNotificationEventArgs, ChannelChatNotification>(ChannelChatNotification),

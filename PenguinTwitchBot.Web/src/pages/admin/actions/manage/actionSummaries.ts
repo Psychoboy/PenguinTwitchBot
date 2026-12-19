@@ -94,6 +94,7 @@ const TWITCH_EVENT_LABELS: Record<string, string> = {
   ChannelPointsCustomRewardRedemptionAdd: 'Channel point redemption',
   ChannelAdBreakBegin: 'Ad break',
   ChannelBitsUse: 'Bits use',
+  ChannelCustomPowerUpRedemptionAdd: 'Custom Power-up',
   ChannelChatNotification: 'Chat notification',
   StreamOnline: 'Stream online',
   StreamOffline: 'Stream offline',
