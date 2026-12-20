@@ -204,6 +204,25 @@ jobs:
       shell: pwsh
       run: packaging/windows/test.ps1 -Arch x64
 
+  # Not in the needs of the release job: the ARM runner sometimes freezes, and that must not stop a release.
+  test-windows-arm64:
+    needs: [windows-installer]
+    runs-on: windows-11-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Download installer and portable build
+      uses: actions/download-artifact@v4
+      with:
+        pattern: release-win*-arm64*
+        merge-multiple: true
+    - name: Install, start, upgrade and uninstall
+      shell: pwsh
+      run: packaging/windows/test.ps1 -Arch arm64
+
   test-linux:
     needs: [build]
     runs-on: ${{ matrix.os }}
