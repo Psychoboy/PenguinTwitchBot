@@ -59,8 +59,19 @@ describe('TwitchEventTriggerPanel custom Power-ups', () => {
     expect(screen.getAllByText('Not on Twitch (old)').length).toBeGreaterThan(0);
   });
 
-  it('allows typing names when Twitch returns no Power-ups', () => {
+  it('only selects Power-ups that match both the saved names and IDs', () => {
+    const onChange = renderPanel({ CustomPowerUpTitles: ['Confetti', 'Rain'], CustomPowerUpRewardIds: ['p1'] }, [
+      ...powerUps,
+      { id: 'p3', title: 'Snow', bits: 50 },
+    ]);
+    pick('Snow (50 bits)');
+    expect(onChange).toHaveBeenCalledWith({ EventName: EVENT, CustomPowerUpRewardIds: ['p1', 'p3'], CustomPowerUpTitles: [] });
+  });
+
+  it('allows typing names and IDs when Twitch returns no Power-ups', () => {
     renderPanel({}, []);
-    expect(screen.getAllByLabelText('Custom Power-up Names').some((el) => el.tagName === 'INPUT')).toBe(true);
+    for (const label of ['Custom Power-up Names', 'Custom Power-up IDs']) {
+      expect(screen.getAllByLabelText(label).some((el) => el.tagName === 'INPUT')).toBe(true);
+    }
   });
 });

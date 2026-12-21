@@ -1,11 +1,9 @@
 import {
   Accordion,
   Alert,
-  Autocomplete,
   Badge,
   Box,
   Button,
-  type ComboboxItem,
   Divider,
   Group,
   Loader,
@@ -58,6 +56,7 @@ import { AlertSubActionEditor, type AlertSubActionValues } from './AlertSubActio
 import { PlaySoundSubActionEditor } from './PlaySoundSubActionEditor';
 import { QueryErrorAlert } from '../../../../components/QueryErrorAlert';
 import { FireworksTestButton } from './subActionEditor/FireworksTestButton';
+import { LookupField } from './subActionEditor/LookupField';
 import { IfElseSentenceBuilder } from './subActionEditor/IfElseSentenceBuilder';
 import { ObsColorField } from './subActionEditor/ObsColorField';
 import { TextFieldAssist } from './subActionEditor/TextFieldAssist';
@@ -443,8 +442,12 @@ export function SubActionEditorModal({
   const insertToken = (propName: string, token: string) => {
     const current = String(valuesRef.current[propName] ?? mergedValues[propName] ?? '');
     const el = inputRefs.current.get(propName);
-    const start = el?.selectionStart ?? current.length;
-    const end = el?.selectionEnd ?? current.length;
+    // A chosen option shows its name, not its stored value, so the token replaces it whole
+    const showsName = fields.some(
+      (f) => f.propertyName === propName && f.allowCustomValue && f.selectOptions?.some((o) => o.value === current),
+    );
+    const start = showsName ? 0 : (el?.selectionStart ?? current.length);
+    const end = showsName ? current.length : (el?.selectionEnd ?? current.length);
     updateFieldValue(propName, current.slice(0, start) + token + current.slice(end));
     const caret = start + (token.endsWith('()$') ? token.length - 2 : token.length);
     window.requestAnimationFrame(() => {
@@ -583,59 +586,17 @@ export function SubActionEditorModal({
 
       const strVal = rawVal == null ? '' : String(rawVal);
       if (field.allowCustomValue) {
-        const labelByValue = new Map<string, string>();
-        for (const o of optionItems) {
-          if (!labelByValue.has(o.value)) {
-            labelByValue.set(o.value, o.label);
-          }
-        }
-        const uniqueValues = Array.from(labelByValue.keys());
-        const selectedLabel = labelByValue.get(strVal);
-        const showSelected = selectedLabel !== undefined && selectedLabel !== strVal;
         return (
-          <Autocomplete
+          <LookupField
             key={field.propertyName}
             label={field.label}
-            description={
-              showSelected ? (
-                <>
-                  {field.helperText ? <>{field.helperText}<br /></> : null}
-                  Selected: {selectedLabel}
-                </>
-              ) : (field.helperText ?? undefined)
-            }
+            description={field.helperText ?? undefined}
             required={field.required}
-            limit={200}
-            data={uniqueValues}
-            filter={({ options, search, limit }) => {
-              const term = search.trim().toLowerCase();
-              const matches = term && !labelByValue.has(search)
-                ? (options as ComboboxItem[]).filter(
-                    (o) => o.value.toLowerCase().includes(term) || (labelByValue.get(o.value) ?? '').toLowerCase().includes(term),
-                  )
-                : (options as ComboboxItem[]);
-              return matches.slice(0, limit);
-            }}
-            renderOption={({ option }) => {
-              const display = labelByValue.get(option.value);
-              return display && display !== option.value ? (
-                <Text size="sm">{display}</Text>
-              ) : (
-                <Text size="sm">{option.value}</Text>
-              );
-            }}
+            options={optionItems}
             value={strVal}
-            rightSection={
-              strVal ? (
-                <UnstyledButton
-                  onClick={() => updateFieldValue(field.propertyName, '', true)}
-                  aria-label={`Clear ${field.label}`}
-                >
-                  <X size={14} />
-                </UnstyledButton>
-              ) : null
-            }
-            onChange={(v) => updateFieldValue(field.propertyName, v, labelByValue.has(v))}
+            ref={registerInput(field.propertyName)}
+            onFocus={() => (lastFocusedFieldRef.current = field.propertyName)}
+            onChange={(v, isOption) => updateFieldValue(field.propertyName, v, isOption)}
           />
         );
       }

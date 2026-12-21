@@ -111,35 +111,39 @@ function CustomPowerUpFilter({ powerUps, config, onPatch }: CustomPowerUpFilterP
           value={titles}
           onChange={(v) => onPatch({ CustomPowerUpTitles: v })}
         />
-        {ids.length > 0 && (
-          <TagsInput
-            size="xs"
-            label="Custom Power-up IDs"
-            value={ids}
-            onChange={(v) => onPatch({ CustomPowerUpRewardIds: v })}
-          />
-        )}
+        <TagsInput
+          size="xs"
+          label="Custom Power-up IDs"
+          description="IDs still match after a rename. If you enter names too, a Power-up must match both."
+          value={ids}
+          onChange={(v) => onPatch({ CustomPowerUpRewardIds: v })}
+        />
       </Stack>
     );
   }
 
   // Triggers saved by name show as the matching Power-up, and switch to its ID on the next change
-  const selected = [...ids];
+  const titleIds: string[] = [];
   const missingTitles: string[] = [];
   for (const title of titles) {
     const matches = powerUps.filter((p) => p.title.toLowerCase() === title.trim().toLowerCase());
     if (matches.length === 0) missingTitles.push(title);
-    selected.push(...matches.map((p) => p.id));
+    titleIds.push(...matches.map((p) => p.id));
   }
-  const value = Array.from(new Set(selected));
-  const missingIds = value.filter((id) => !powerUps.some((p) => p.id === id));
+  const isMissing = (id: string) => !powerUps.some((p) => p.id === id);
+  // A trigger with both saved only runs for Power-ups that match both
+  const both = ids.length > 0 && titles.length > 0;
+  const value = both
+    ? ids.filter((id) => titleIds.includes(id) || isMissing(id))
+    : Array.from(new Set([...ids, ...titleIds]));
+  const missingIds = value.filter(isMissing);
 
   return (
     <Stack gap="xs">
       <MultiSelect
         size="xs"
         label="Custom Power-ups"
-        placeholder={value.length === 0 ? 'Any Power-up' : undefined}
+        placeholder={ids.length === 0 && titles.length === 0 ? 'Any Power-up' : undefined}
         searchable
         clearable
         data={[
