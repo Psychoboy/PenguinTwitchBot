@@ -35,6 +35,7 @@ public class TwitchServiceSubscriptionTests
             _authClient,
             Substitute.For<IChatClient>(),
             Substitute.For<IChannelPointsClient>(),
+            Substitute.For<IBitsClient>(),
             _moderationClient,
             Substitute.For<IChannelsClient>(),
             Substitute.For<IStreamsClient>(),

@@ -59,10 +59,10 @@ public sealed class UfoClawControlType : SubActionType, ISubActionUIProvider
                 fields.Add(new()
                 {
                     PropertyName = nameof(PrizeSetId),
-                    Label = "Prize Set ID",
+                    Label = "Prize Set",
                     FieldType = UIFieldType.Text,
                     DependsOn = [nameof(Operation), nameof(Mode)],
-                    HelperText = "For Show Prize Set. Copy the ID from UFO Claw management. Supports %variables%."
+                    HelperText = "Choose a prize set, or enter its ID. Supports %variables%."
                 });
             }
         }
@@ -100,7 +100,7 @@ public sealed class UfoClawControlType : SubActionType, ISubActionUIProvider
         var mode = values.GetValueOrDefault(nameof(Mode)) as string ?? Mode;
         if (operation is not ("show" or "hide" or "grab" or "open" or "close" or "reset")) return "Select a valid operation.";
         if (mode is not ("prizes" or "viewers")) return "Select a valid mode.";
-        if (operation == "show" && mode == "prizes" && string.IsNullOrWhiteSpace(values.GetValueOrDefault(nameof(PrizeSetId)) as string ?? PrizeSetId)) return "Select a prize set ID.";
+        if (operation == "show" && mode == "prizes" && string.IsNullOrWhiteSpace(values.GetValueOrDefault(nameof(PrizeSetId)) as string ?? PrizeSetId)) return "Select a prize set.";
         return null;
     }
 }

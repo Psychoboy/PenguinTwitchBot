@@ -25,6 +25,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
         private readonly IAuthClient _authClient;
         private readonly IChatClient _chatClient;
         private readonly IChannelPointsClient _channelPointsClient;
+        private readonly IBitsClient _bitsClient;
         private readonly IModerationClient _moderationClient;
         private readonly IChannelsClient _channelsClient;
         private readonly IStreamsClient _streamsClient;
@@ -51,6 +52,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             IAuthClient authClient,
             IChatClient chatClient,
             IChannelPointsClient channelPointsClient,
+            IBitsClient bitsClient,
             IModerationClient moderationClient,
             IChannelsClient channelsClient,
             IStreamsClient streamsClient,
@@ -72,6 +74,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             _authClient = authClient;
             _chatClient = chatClient;
             _channelPointsClient = channelPointsClient;
+            _bitsClient = bitsClient;
             _moderationClient = moderationClient;
             _channelsClient = channelsClient;
             _streamsClient = streamsClient;

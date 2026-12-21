@@ -25235,6 +25235,26 @@
       "CurlingTargetDistanceMode": {
         "type": "integer"
       },
+      "CustomPowerUpOptionDto": {
+        "required": [
+          "id",
+          "title",
+          "bits"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "bits": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "DefaultCommandAdminDto": {
         "required": [
           "id",
@@ -43892,6 +43912,7 @@
           "items",
           "twitchEvents",
           "channelPointRewards",
+          "customPowerUps",
           "streamTimerNames",
           "streamTimerZeroPrefix",
           "creditProfileNames",
@@ -43927,6 +43948,12 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "customPowerUps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomPowerUpOptionDto"
             }
           },
           "streamTimerNames": {

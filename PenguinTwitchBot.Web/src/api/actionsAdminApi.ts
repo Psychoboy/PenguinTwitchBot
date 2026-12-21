@@ -193,6 +193,7 @@ export type TwitchEventMetaDto = ApiSchema<'TwitchEventMetaDto'>;
 
 export type FishTypeTriggerOptionDto = ApiSchema<'FishTypeTriggerOptionDto'>;
 
+export type CustomPowerUpOptionDto = ApiSchema<'CustomPowerUpOptionDto'>;
 export type TriggerMetadataResponse = ApiSchema<'TriggerMetadataResponse'>;
 
 export type AvailableVariableDto = ApiSchema<'AvailableVariableDto'>;

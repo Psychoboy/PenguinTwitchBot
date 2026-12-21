@@ -288,6 +288,8 @@ Show, hide, grab, or manage viewer entries in the UFO Claw Machine.
 | Setting | Default | Notes |
 |---|---|---|
 | Operation | Grab from current pool | **Choices:** Grab from current pool, Show selected pool on overlay, Hide overlay, Open fresh viewer entries, Close viewer entries, Reset removed winners |
+| Pool Mode | Prize set | Only for Show. **Choices:** Prize set, Viewer entries |
+| Prize Set |  | Only for showing a prize set. Choose one, or enter its ID. Supports `%variables%`. |
 
 ## Fishing
 

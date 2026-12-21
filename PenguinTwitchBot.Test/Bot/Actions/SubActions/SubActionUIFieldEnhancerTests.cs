@@ -5,10 +5,14 @@ using OBSWebsocketDotNet;
 using OBSWebsocketDotNet.Types;
 using PenguinTwitchBot.Bot.Actions.SubActions;
 using PenguinTwitchBot.Bot.Core.Points;
+using PenguinTwitchBot.Bot.Commands;
+using PenguinTwitchBot.Bot.Commands.Games.UfoClaw;
 using PenguinTwitchBot.Bot.Commands.Misc;
 using PenguinTwitchBot.Bot.ObsConnector;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.UI;
+using PenguinTwitchBot.Database.Bot.Models.Commands;
+using PenguinTwitchBot.Database.Bot.Models.Games;
 using PenguinTwitchBot.Database.Bot.Models.Obs;
 using PenguinTwitchBot.Database.Bot.Models.Points;
 using PenguinTwitchBot.Database.Bot.Models.Timers;
@@ -58,6 +62,7 @@ public class SubActionUIFieldEnhancerTests
         var pointsSystem = Substitute.For<IPointsSystem>();
         pointsSystem.GetPointTypes().Returns(Task.FromResult<IEnumerable<PointType>>(
         [new PointType { Id = pointTypeId, Name = "Tickets" }]));
+        pointsSystem.GetPointTypesForGames().Returns([new PointGamePair { Setting = new GameSetting { GameName = "heist" } }]);
         var services = new ServiceCollection();
         services.AddSingleton(pointsSystem);
         var provider = services.BuildServiceProvider();
@@ -70,6 +75,10 @@ public class SubActionUIFieldEnhancerTests
         var pointTypeOption = Assert.Single(pointTypeField.SelectOptions!);
         Assert.Equal(pointTypeId, pointTypeOption.Id);
         Assert.Equal("Tickets", pointTypeOption.Name);
+
+        var pointGameField = fields.Single(field => field.PropertyName == nameof(RaffleStartType.PointGameName));
+        Assert.Equal(["heist", "raffle"], pointGameField.Options!);
+        Assert.True(pointGameField.AllowCustomValue);
 
         subAction.SetValues(new Dictionary<string, object?> { [nameof(RaffleStartType.PointTypeId)] = pointTypeId.ToString() });
         Assert.Equal(pointTypeId, subAction.PointTypeId);
@@ -96,6 +105,48 @@ public class SubActionUIFieldEnhancerTests
         Assert.Equal(UIFieldType.Select, keyField.FieldType);
         Assert.True(keyField.AllowCustomValue);
         Assert.Equal(["Daily", "weekly"], keyField.Options!);
+    }
+
+    [Fact]
+    public async Task GetEnhancedFields_UfoClawShow_OffersPrizeSetsByName()
+    {
+        var claw = Substitute.For<IUfoClawService>();
+        claw.GetAsync().Returns(new UfoClawDocument
+        {
+            Settings = new UfoClawSettings { PrizeSets = [new UfoClawPrizeSet { Id = "set-1", Name = "Big Prizes" }] }
+        });
+        var provider = new ServiceCollection().AddSingleton(claw).BuildServiceProvider();
+
+        var fields = await SubActionUIFieldEnhancer.GetEnhancedFieldsAsync(new UfoClawControlType { Operation = "show" }, provider);
+
+        var field = fields.Single(f => f.PropertyName == nameof(UfoClawControlType.PrizeSetId));
+        Assert.Equal(UIFieldType.Select, field.FieldType);
+        Assert.True(field.AllowCustomValue);
+        var option = Assert.Single(field.SelectOptions!);
+        Assert.Equal(("Big Prizes", "set-1"), (option.Name, option.Value));
+    }
+
+    [Fact]
+    public async Task GetEnhancedFields_ResetCooldowns_OffersTheNamesCooldownsAreStoredUnder()
+    {
+        var actionCommands = Substitute.For<IActionCommandService>();
+        actionCommands.GetAllAsync().Returns([new ActionCommand { CommandName = "hydrate" }]);
+        var commandHandler = Substitute.For<ICommandHandler>();
+        commandHandler.GetDefaultCommandsFromDb().Returns([new DefaultCommand { CommandName = "ffa", CustomCommandName = "brawl" }]);
+        var keywords = Substitute.For<IActionKeywordService>();
+        keywords.GetAllAsync().Returns([new ActionKeyword { CommandName = "hello" }]);
+        var provider = new ServiceCollection()
+            .AddSingleton(actionCommands).AddSingleton(commandHandler).AddSingleton(keywords)
+            .BuildServiceProvider();
+
+        var fields = await SubActionUIFieldEnhancer.GetEnhancedFieldsAsync(new ResetCooldownsType(), provider);
+
+        var field = fields.Single(f => f.PropertyName == nameof(ResetCooldownsType.CommandName));
+        Assert.True(field.AllowCustomValue);
+        Assert.Equal("%CooldownCommandName%", field.SelectOptions![0].Value);
+        Assert.Equal(
+            ["!brawl (Default)=ffa", "!hydrate (Action)=hydrate", "hello (Keyword)=keyword hello"],
+            field.SelectOptions.Skip(1).Select(o => $"{o.Name}={o.Value}"));
     }
 
     [Fact]

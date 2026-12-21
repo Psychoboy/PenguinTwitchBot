@@ -156,6 +156,28 @@ describe('SubActionEditorModal', () => {
     expect(await screen.findByText('True branch runs', {}, { timeout: 2000 })).toBeInTheDocument();
   });
 
+  it('inserts a variable chip into the lookup field that has focus', async () => {
+    mockApi({
+      subActionType: 'ResetCooldowns',
+      fields: [
+        field({ propertyName: 'CommandName', label: 'Command', fieldType: 'Select', allowCustomValue: true, selectOptions: [{ name: '!brawl (Default)', value: 'ffa' }] }),
+        field({ propertyName: 'UserName', label: 'User', fieldType: 'Text' }),
+      ],
+    });
+    renderModal(vi.fn(), { subActionType: 'ResetCooldowns', properties: { CommandName: 'ffa', UserName: 'someone' } });
+
+    const user = (await screen.findByLabelText('User')) as HTMLInputElement;
+    const command = screen.getAllByLabelText('Command').find((el) => el.tagName === 'INPUT') as HTMLInputElement;
+    expect(command.value).toBe('!brawl (Default)');
+    fireEvent.focus(user);
+    fireEvent.focus(command);
+    fireEvent.blur(command);
+    fireEvent.click(await screen.findByText('%user%'));
+
+    await waitFor(() => expect(command.value).toBe('%user%'));
+    expect(user.value).toBe('someone');
+  });
+
   it('test fires fireworks and explains a missing widget', async () => {
     const calls: unknown[] = [];
     mockApi({

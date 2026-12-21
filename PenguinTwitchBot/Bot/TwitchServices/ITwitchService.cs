@@ -1,3 +1,4 @@
+using PenguinTwitchBot.TwitchApi.Models.Bits;
 using PenguinTwitchBot.TwitchApi.Models.ChannelPoints;
 using PenguinTwitchBot.TwitchApi.Models.Channels;
 using PenguinTwitchBot.TwitchApi.Models.Chat;
@@ -50,6 +51,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
         event EventHandler<TwitchServiceStatus>? ServiceStatusChanged;
         Task<IEnumerable<Chatter>> GetCurrentChatters();
         Task<IEnumerable<ChannelPointReward>> GetChannelPointRewards();
+        Task<IReadOnlyList<CustomPowerUpReward>> GetCustomPowerUps();
         Task<bool> UpdateChannelPointReward(string rewardId, UpdateCustomRewardRequest request);
         Task<IEnumerable<ChannelPointReward>> GetChannelPointRewards(bool onlyManageable);
         Task CreateChannelPointReward(CreateChannelPointRewardRequest request);

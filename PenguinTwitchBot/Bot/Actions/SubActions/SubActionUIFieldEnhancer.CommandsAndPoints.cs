@@ -1,7 +1,9 @@
 using PenguinTwitchBot.Bot.Commands;
+using PenguinTwitchBot.Bot.Commands.Games.UfoClaw;
 using PenguinTwitchBot.Bot.Commands.Misc;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Bot.TwitchServices;
+using PenguinTwitchBot.Database.Bot.Actions;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.UI;
 using PenguinTwitchBot.Database.Repository;
@@ -283,6 +285,20 @@ public static partial class SubActionUIFieldEnhancer
     {
         var pointsSystem = serviceProvider.GetRequiredService<IPointsSystem>();
         var pointTypes = await pointsSystem.GetPointTypes();
+        var pointGameField = fields.FirstOrDefault(field => field.PropertyName == nameof(RaffleStartType.PointGameName));
+        if (pointGameField is not null)
+        {
+            pointGameField.FieldType = UIFieldType.Select;
+            pointGameField.AllowCustomValue = true;
+            pointGameField.Options = (await pointsSystem.GetPointTypesForGames())
+                .Select(pair => pair.Setting.GameName)
+                .Append("raffle")
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+
         var pointTypeField = fields.FirstOrDefault(field => field.PropertyName == nameof(RaffleStartType.PointTypeId));
         if (pointTypeField is null)
             return fields;
@@ -336,6 +352,49 @@ public static partial class SubActionUIFieldEnhancer
                 : "Type or select the global variable name directly, without % signs."
         });
 
+        return fields;
+    }
+
+    private static async Task<List<SubActionUIField>> EnhanceResetCooldownsAsync(List<SubActionUIField> fields, IServiceProvider serviceProvider)
+    {
+        var commandField = fields.FirstOrDefault(f => f.PropertyName == nameof(ResetCooldownsType.CommandName));
+        if (commandField is null)
+            return fields;
+
+        var actionCommands = await serviceProvider.GetRequiredService<IActionCommandService>().GetAllAsync();
+        var defaultCommands = await serviceProvider.GetRequiredService<ICommandHandler>().GetDefaultCommandsFromDb();
+        var keywords = await serviceProvider.GetRequiredService<IActionKeywordService>().GetAllAsync();
+
+        // Values are the names cooldowns are stored under, which differ from what viewers type
+        var options = actionCommands
+            .Select(c => new SelectOption { Name = $"!{c.CommandName.TrimStart('!')} (Action)", Value = c.CommandName })
+            .Concat(defaultCommands.Select(c => new SelectOption { Name = $"!{c.CustomCommandName.TrimStart('!')} (Default)", Value = c.CommandName }))
+            .Concat(keywords.Select(k => new SelectOption { Name = $"{k.CommandName} (Keyword)", Value = $"keyword {k.CommandName}" }))
+            .DistinctBy(o => o.Value)
+            .OrderBy(o => o.Name, StringComparer.OrdinalIgnoreCase);
+
+        commandField.FieldType = UIFieldType.Select;
+        commandField.AllowCustomValue = true;
+        commandField.SelectOptions =
+        [
+            new SelectOption { Name = "The command that ran this action", Value = $"%{ActionExecutionVariableKeys.CooldownCommandName}%" },
+            .. options
+        ];
+        return fields;
+    }
+
+    private static async Task<List<SubActionUIField>> EnhanceUfoClawPrizeSetAsync(List<SubActionUIField> fields, IServiceProvider serviceProvider)
+    {
+        var prizeSetField = fields.FirstOrDefault(f => f.PropertyName == nameof(UfoClawControlType.PrizeSetId));
+        if (prizeSetField is null || serviceProvider.GetService<IUfoClawService>() is not { } claw)
+            return fields;
+
+        prizeSetField.FieldType = UIFieldType.Select;
+        prizeSetField.AllowCustomValue = true;
+        prizeSetField.SelectOptions = (await claw.GetAsync()).Settings.PrizeSets
+            .Select(set => new SelectOption { Name = set.Name, Value = set.Id })
+            .OrderBy(o => o.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
         return fields;
     }
 

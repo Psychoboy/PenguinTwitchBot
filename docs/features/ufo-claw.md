@@ -78,6 +78,6 @@ On the **Automation** tab, make an action for the result. Useful variables:
 
 When you draw a viewer, the action runs for that viewer, so a [Manage Points](/actions/sub-actions#manage-points) step pays the right person. When you grab a prize from the dashboard, it isn't anyone's, so name who gets it.
 
-Use the [UFO Claw Control](/actions/game-sub-actions) step to show, grab and hide from an action. It can also choose the prize set by its number.
+Use the [UFO Claw Control](/actions/game-sub-actions) step to show, grab and hide from an action. To show a prize set, choose it from the list.
 
 [All variables](/actions/game-triggers)

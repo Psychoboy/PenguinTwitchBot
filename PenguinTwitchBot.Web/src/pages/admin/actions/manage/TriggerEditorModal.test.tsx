@@ -34,6 +34,7 @@ const metadata = {
   ],
   twitchEvents: [],
   channelPointRewards: [],
+  customPowerUps: [],
   streamTimerNames: ['Default'],
   streamTimerZeroPrefix: '',
   creditProfileNames: [],
