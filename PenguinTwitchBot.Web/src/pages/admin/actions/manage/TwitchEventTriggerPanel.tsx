@@ -5,16 +5,18 @@ import {
   Button,
   Checkbox,
   Group,
+  MultiSelect,
   NumberInput,
   Paper,
   Select,
   SimpleGrid,
   Stack,
+  TagsInput,
   Text,
   TextInput,
 } from '@mantine/core';
 import { Plus, Trash2 } from 'lucide-react';
-import type { TwitchEventMetaDto } from '../../../../api/actionsAdminApi';
+import type { CustomPowerUpOptionDto, TwitchEventMetaDto } from '../../../../api/actionsAdminApi';
 
 export interface TwitchEventConfigModel {
   EventName: string;
@@ -78,6 +80,7 @@ const ANNOUNCEMENT_COLORS = [
 interface TwitchEventTriggerPanelProps {
   events: TwitchEventMetaDto[];
   channelPointRewards: string[];
+  customPowerUps: CustomPowerUpOptionDto[];
   config: TwitchEventConfigModel;
   onChange: (next: TwitchEventConfigModel) => void;
 }
@@ -88,9 +91,77 @@ function toggleArrayItem(list: string[] | undefined, value: string, checked: boo
   return arr.filter((v) => v !== value);
 }
 
+interface CustomPowerUpFilterProps {
+  powerUps: CustomPowerUpOptionDto[];
+  config: TwitchEventConfigModel;
+  onPatch: (partial: Partial<TwitchEventConfigModel>) => void;
+}
+
+function CustomPowerUpFilter({ powerUps, config, onPatch }: CustomPowerUpFilterProps) {
+  const ids = config.CustomPowerUpRewardIds ?? [];
+  const titles = config.CustomPowerUpTitles ?? [];
+
+  if (powerUps.length === 0) {
+    return (
+      <Stack gap="xs">
+        <TagsInput
+          size="xs"
+          label="Custom Power-up Names"
+          description="No Power-ups were found on Twitch. Type a name and press Enter."
+          value={titles}
+          onChange={(v) => onPatch({ CustomPowerUpTitles: v })}
+        />
+        {ids.length > 0 && (
+          <TagsInput
+            size="xs"
+            label="Custom Power-up IDs"
+            value={ids}
+            onChange={(v) => onPatch({ CustomPowerUpRewardIds: v })}
+          />
+        )}
+      </Stack>
+    );
+  }
+
+  // Triggers saved by name show as the matching Power-up, and switch to its ID on the next change
+  const selected = [...ids];
+  const missingTitles: string[] = [];
+  for (const title of titles) {
+    const matches = powerUps.filter((p) => p.title.toLowerCase() === title.trim().toLowerCase());
+    if (matches.length === 0) missingTitles.push(title);
+    selected.push(...matches.map((p) => p.id));
+  }
+  const value = Array.from(new Set(selected));
+  const missingIds = value.filter((id) => !powerUps.some((p) => p.id === id));
+
+  return (
+    <Stack gap="xs">
+      <MultiSelect
+        size="xs"
+        label="Custom Power-ups"
+        placeholder={value.length === 0 ? 'Any Power-up' : undefined}
+        searchable
+        clearable
+        data={[
+          ...powerUps.map((p) => ({ value: p.id, label: `${p.title} (${p.bits} bits)` })),
+          ...missingIds.map((id) => ({ value: id, label: `Not on Twitch (${id})` })),
+        ]}
+        value={value}
+        onChange={(v) => onPatch({ CustomPowerUpRewardIds: v, CustomPowerUpTitles: [] })}
+      />
+      {missingTitles.length > 0 && (
+        <Alert color="ptbWarning" variant="light" py="xs">
+          Not on Twitch: {missingTitles.join(', ')}. Choose a Power-up above to replace it.
+        </Alert>
+      )}
+    </Stack>
+  );
+}
+
 export function TwitchEventTriggerPanel({
   events,
   channelPointRewards,
+  customPowerUps,
   config,
   onChange,
 }: TwitchEventTriggerPanelProps) {
@@ -350,80 +421,8 @@ export function TwitchEventTriggerPanel({
                   </Stack>
                 )}
 
-                {opts.has('CustomPowerUpTitles') && (
-                  <Stack gap="xs">
-                    <Text size="xs" fw={600}>Custom Power Up Titles</Text>
-                    {(config.CustomPowerUpTitles ?? []).map((title, idx) => (
-                      <Group key={idx} gap="xs" wrap="nowrap">
-                        <TextInput
-                          size="xs"
-                          style={{ flex: 1 }}
-                          placeholder={`Title ${idx + 1}`}
-                          value={title}
-                          onChange={(e) => {
-                            const next = [...(config.CustomPowerUpTitles ?? [])];
-                            next[idx] = e.currentTarget.value;
-                            patch({ CustomPowerUpTitles: next });
-                          }}
-                        />
-                        <ActionIcon
-                          size="sm"
-                          variant="subtle"
-                          color="ptbError"
-                          aria-label="Remove power up title"
-                          onClick={() => patch({ CustomPowerUpTitles: (config.CustomPowerUpTitles ?? []).filter((_, i) => i !== idx) })}
-                        >
-                          <Trash2 size={14} />
-                        </ActionIcon>
-                      </Group>
-                    ))}
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      leftSection={<Plus size={13} />}
-                      onClick={() => patch({ CustomPowerUpTitles: [...(config.CustomPowerUpTitles ?? []), ''] })}
-                    >
-                      Add Title
-                    </Button>
-                  </Stack>
-                )}
-
                 {opts.has('CustomPowerUpRewardIds') && (
-                  <Stack gap="xs">
-                    <Text size="xs" fw={600}>Custom Power Up Reward IDs</Text>
-                    {(config.CustomPowerUpRewardIds ?? []).map((rid, idx) => (
-                      <Group key={idx} gap="xs" wrap="nowrap">
-                        <TextInput
-                          size="xs"
-                          style={{ flex: 1 }}
-                          placeholder={`Reward ID ${idx + 1}`}
-                          value={rid}
-                          onChange={(e) => {
-                            const next = [...(config.CustomPowerUpRewardIds ?? [])];
-                            next[idx] = e.currentTarget.value;
-                            patch({ CustomPowerUpRewardIds: next });
-                          }}
-                        />
-                        <ActionIcon
-                          size="sm"
-                          variant="subtle"
-                          color="ptbError"
-                          aria-label="Remove reward ID"
-                          onClick={() => patch({ CustomPowerUpRewardIds: (config.CustomPowerUpRewardIds ?? []).filter((_, i) => i !== idx) })}
-                        >
-                          <Trash2 size={14} />
-                        </ActionIcon>
-                      </Group>
-                    ))}
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      leftSection={<Plus size={13} />}
-                      onClick={() => patch({ CustomPowerUpRewardIds: [...(config.CustomPowerUpRewardIds ?? []), ''] })}
-                    >
-                      Add Reward ID
-                    </Button>
-                  </Stack>
+                  <CustomPowerUpFilter powerUps={customPowerUps} config={config} onPatch={patch} />
                 )}
 
                 {opts.has('NoticeTypes') && (

@@ -28,7 +28,7 @@ Both give you the [command variables](/actions/variables#from-a-command-or-keywo
 | Channel Raid | Another streamer raids you | Minimum and maximum viewers | `%Viewers%` |
 | Channel Point Redemption | Someone redeems a reward | Reward names | `%RewardTitle%`, `%UserInput%` |
 | Bits Use | Someone uses bits on a cheer or power-up | Amount, type, power-up | `%Bits%`, `%Type%`, `%IsPowerUp%`, `%PowerUpType%`, `%CustomPowerUpTitle%` |
-| Custom Power-up Redemption | Someone redeems one of your custom Power-ups | Price in bits, Power-up name or ID | `%CustomPowerUpTitle%`, `%UserInput%`, `%Bits%`, `%CustomPowerUpPrompt%`, `%RedemptionId%` |
+| Custom Power-up Redemption | Someone redeems one of your custom Power-ups | Price in bits, Power-ups | `%CustomPowerUpTitle%`, `%UserInput%`, `%Bits%`, `%CustomPowerUpPrompt%`, `%RedemptionId%` |
 | Channel Ban | Someone is banned or timed out | | `%BanEndsAt%` |
 | Channel Unban | Someone is unbanned | | |
 | Ad Break Begin | Ads start | Automatic or started by you, length | `%DurationSeconds%`, `%IsAutomatic%` |
@@ -46,7 +46,7 @@ Both give you the [command variables](/actions/variables#from-a-command-or-keywo
 - **Gift bombs:** one person gifting 20 subs fires **Subscription Gift** once, with `%GiftAmount%` as 20. It also fires **Channel Subscribe** for each person who got one. Turn on **Exclude gifted subs** there, or you'll send 21 messages.
 - **Anonymous** cheers and gifts have no viewer, so check the wording still makes sense.
 - **Cheers and Bits Use overlap.** A cheer can fire both. Use one of them.
-- **Custom Power-ups** fire both **Custom Power-up Redemption** and **Bits Use**. Use the first: it gives you what the viewer typed, and also runs when you redeem one yourself. With no Power-up chosen, it runs for every one. Make the Power-ups on Twitch, since the bot can't create or refund them.
+- **Custom Power-ups** fire both **Custom Power-up Redemption** and **Bits Use**. Use the first: it gives you what the viewer typed, and also runs when you redeem one yourself. Choose your Power-ups from the list, which comes from Twitch. They still match if you rename them. With none chosen, it runs for every one. Make the Power-ups on Twitch, since the bot can't create or refund them.
 - **Channel points:** choose the reward in the trigger. With none chosen, it runs for every reward. See [Channel point rewards](/guides/channel-points).
 
 ### Chat Notification

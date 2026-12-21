@@ -85,6 +85,8 @@ namespace PenguinTwitchBot.CustomMiddleware
             services.AddSingleton<IChatClient, ChatClient>();
             services.AddSingleton<IChannelPointsTransport, ChannelPointsTransport>();
             services.AddSingleton<IChannelPointsClient, ChannelPointsClient>();
+            services.AddSingleton<IBitsTransport, BitsTransport>();
+            services.AddSingleton<IBitsClient, BitsClient>();
             services.AddSingleton<IModerationTransport, ModerationTransport>();
             services.AddSingleton<IModerationClient, ModerationClient>();
             services.AddSingleton<IChannelsTransport, ChannelsTransport>();

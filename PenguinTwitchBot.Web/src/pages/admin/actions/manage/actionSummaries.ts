@@ -104,6 +104,11 @@ function twitchEventLabel(eventName: string): string {
   return TWITCH_EVENT_LABELS[eventName] ?? humanize(eventName.replace(/^Channel/, ''));
 }
 
+function countPowerUps(ids: string[]): string | null {
+  if (ids.length === 0) return null;
+  return ids.length === 1 ? '1 chosen Power-up' : `${ids.length} chosen Power-ups`;
+}
+
 function summarizeTwitchEvent(c: Values): string | null {
   const eventName = str(c, 'EventName');
   if (!eventName) return null;
@@ -145,6 +150,7 @@ function summarizeTwitchEvent(c: Values): string | null {
     list(c, 'BitsTypes').map(humanize).join(' or '),
     list(c, 'PowerUpTypes').map(humanize).join(' or '),
     list(c, 'CustomPowerUpTitles').map(quote).join(' or '),
+    countPowerUps(list(c, 'CustomPowerUpRewardIds')),
     list(c, 'NoticeTypes').map(humanize).join(' or '),
     range(num(c, 'MinWatchStreak'), num(c, 'MaxWatchStreak'), 'stream watch streak'),
     range(num(c, 'MinRaidViewers'), num(c, 'MaxRaidViewers'), 'raid viewers'),

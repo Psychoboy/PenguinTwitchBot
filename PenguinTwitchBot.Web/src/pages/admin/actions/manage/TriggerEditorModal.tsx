@@ -756,6 +756,7 @@ export function TriggerEditorModal({
                     <TwitchEventTriggerPanel
                       events={visibleTwitchEvents}
                       channelPointRewards={meta.channelPointRewards}
+                      customPowerUps={meta.customPowerUps}
                       config={twitchConfig}
                       onChange={(next) => {
                         setTwitchConfig(next);

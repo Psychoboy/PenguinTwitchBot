@@ -71,6 +71,7 @@ public sealed class ActionsToolsController(
             .ToList();
 
         var rewardTitles = new List<string>();
+        var customPowerUps = new List<CustomPowerUpOptionDto>();
         var twitchService = HttpContext?.RequestServices.GetService<ITwitchService>();
         if (twitchService != null)
         {
@@ -83,6 +84,10 @@ public sealed class ActionsToolsController(
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
                     .Cast<string>()
+                    .ToList();
+                customPowerUps = (await twitchService.GetCustomPowerUps())
+                    .OrderBy(p => p.Title, StringComparer.OrdinalIgnoreCase)
+                    .Select(p => new CustomPowerUpOptionDto(p.Id, p.Title, p.Bits))
                     .ToList();
             }
             catch
@@ -141,6 +146,7 @@ public sealed class ActionsToolsController(
             itemDtos,
             twitchEvents,
             rewardTitles,
+            customPowerUps,
             timerNames,
             StreamTimerService.ZeroTriggerNamePrefix,
             creditProfileNames,

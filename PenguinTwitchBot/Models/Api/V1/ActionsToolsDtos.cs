@@ -37,11 +37,17 @@ public sealed record FishTypeTriggerOptionDto(
     string Rarity,
     IReadOnlyList<string> Categories);
 
+public sealed record CustomPowerUpOptionDto(
+    string Id,
+    string Title,
+    int Bits);
+
 public sealed record TriggerMetadataResponse(
     IReadOnlyList<TriggerCategoryDto> Categories,
     IReadOnlyList<TriggerCatalogItemDto> Items,
     IReadOnlyList<TwitchEventMetaDto> TwitchEvents,
     IReadOnlyList<string> ChannelPointRewards,
+    IReadOnlyList<CustomPowerUpOptionDto> CustomPowerUps,
     IReadOnlyList<string> StreamTimerNames,
     string StreamTimerZeroPrefix,
     IReadOnlyList<string> CreditProfileNames,

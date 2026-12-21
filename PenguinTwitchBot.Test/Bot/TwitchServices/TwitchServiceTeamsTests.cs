@@ -36,6 +36,7 @@ public class TwitchServiceTeamsTests
             Substitute.For<IAuthClient>(),
             Substitute.For<IChatClient>(),
             Substitute.For<IChannelPointsClient>(),
+            Substitute.For<IBitsClient>(),
             Substitute.For<IModerationClient>(),
             Substitute.For<IChannelsClient>(),
             _streamsClient,

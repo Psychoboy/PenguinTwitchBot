@@ -13,11 +13,13 @@ using PenguinTwitchBot.Bot.Commands.WheelSpin;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Bot.Overlay;
+using PenguinTwitchBot.Bot.TwitchServices;
 using PenguinTwitchBot.Controllers.Api.V1;
 using PenguinTwitchBot.Database.Bot.Actions;
 using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
 using PenguinTwitchBot.Database.Bot.Models.Wheel;
 using PenguinTwitchBot.Models.Api.V1;
+using PenguinTwitchBot.TwitchApi.Models.Bits;
 
 namespace PenguinTwitchBot.Test.Controllers;
 
@@ -74,6 +76,19 @@ public class ActionsToolsAndAutomationControllersTests
         Assert.All(meta.Items.Where(i => i.CategoryId != "minigames"), i => Assert.Null(i.MinigameGroupId));
         Assert.Equal(["Jackpot"], meta.PrizeLabels["WheelSpin.Result"]);
         Assert.Empty(meta.PrizeLabels["UfoClaw.Result"]);
+    }
+
+    [Fact]
+    public async Task TriggerMetadata_ListsCustomPowerUpsByTitle()
+    {
+        var twitch = Substitute.For<ITwitchService>();
+        twitch.GetChannelPointRewards().Returns([]);
+        twitch.GetCustomPowerUps().Returns([new CustomPowerUpReward("2", "Rain", 100), new CustomPowerUpReward("1", "Confetti", 300)]);
+        var controller = Tools(Substitute.For<IActionManagementService>(), null, Role("Streamer"), ProblemServices(s => s.AddSingleton(twitch)));
+
+        var meta = Assert.IsType<TriggerMetadataResponse>(Assert.IsType<OkObjectResult>((await controller.GetTriggerMetadata()).Result).Value);
+
+        Assert.Equal([new CustomPowerUpOptionDto("1", "Confetti", 300), new CustomPowerUpOptionDto("2", "Rain", 100)], meta.CustomPowerUps);
     }
 
     [Fact]

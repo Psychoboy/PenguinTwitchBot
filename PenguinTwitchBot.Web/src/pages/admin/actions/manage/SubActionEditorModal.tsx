@@ -609,7 +609,7 @@ export function SubActionEditorModal({
             data={uniqueValues}
             filter={({ options, search, limit }) => {
               const term = search.trim().toLowerCase();
-              const matches = term
+              const matches = term && !labelByValue.has(search)
                 ? (options as ComboboxItem[]).filter(
                     (o) => o.value.toLowerCase().includes(term) || (labelByValue.get(o.value) ?? '').toLowerCase().includes(term),
                   )

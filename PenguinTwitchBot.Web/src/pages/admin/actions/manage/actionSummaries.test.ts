@@ -21,6 +21,7 @@ describe('summarizeTrigger', () => {
     expect(twitch({ EventName: 'ChannelSubscriptionGift', MaxGiftAmount: 5 })).toBe('Gift subs: up to 5 gifts');
     expect(twitch({ EventName: 'ChannelAdBreakBegin', IsAutomatic: false, MinAdDuration: 60 })).toBe('Ad break: manual, 60+ seconds');
     expect(twitch({ EventName: 'ChannelCustomPowerUpRedemptionAdd', CustomPowerUpTitles: ['Confetti'] })).toBe('Custom Power-up: "Confetti"');
+    expect(twitch({ EventName: 'ChannelCustomPowerUpRedemptionAdd', CustomPowerUpRewardIds: ['a', 'b'] })).toBe('Custom Power-up: 2 chosen Power-ups');
     expect(twitch({ EventName: 'ChannelFollow' })).toBe('Any follow');
   });
 

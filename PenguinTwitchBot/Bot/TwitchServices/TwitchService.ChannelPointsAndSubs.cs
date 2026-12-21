@@ -1,3 +1,4 @@
+using PenguinTwitchBot.TwitchApi.Models.Bits;
 using PenguinTwitchBot.TwitchApi.Models.ChannelPoints;
 using PenguinTwitchBot.TwitchApi.Models.Subscriptions;
 
@@ -79,6 +80,29 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error getting channel point rewards.");
+            }
+            return [];
+        }
+
+        public async Task<IReadOnlyList<CustomPowerUpReward>> GetCustomPowerUps()
+        {
+            try
+            {
+                var broadcasterId = await GetBroadcasterUserId();
+                if (string.IsNullOrWhiteSpace(broadcasterId))
+                {
+                    _logger.LogError("Error getting broadcaster id.");
+                    return [];
+                }
+
+                return await _bitsClient.GetCustomPowerUpsAsync(
+                    _configuration["twitchClientId"]!,
+                    _accessToken,
+                    broadcasterId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting custom Power-ups.");
             }
             return [];
         }

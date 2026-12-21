@@ -163,7 +163,7 @@ Clears a command's cooldown. Use it when a command turned out not to do anything
 
 | Setting | Default | Notes |
 |---|---|---|
-| Command | `%CooldownCommandName%` | Defaults to the current action trigger command. Use `%CooldownCommandName%` if you want to keep it dynamic. |
+| Command | `%CooldownCommandName%` | Choose a command or keyword. Defaults to the current action trigger command. Use `%CooldownCommandName%` if you want to keep it dynamic. |
 | User | `%CooldownUserName%` | Defaults to the triggering user. Use `%CooldownUserName%` if you want to keep it dynamic. |
 | Reset User Cooldown | On |  |
 | Reset Global Cooldown | On |  |
@@ -676,7 +676,7 @@ Opens a raffle.
 | Raffle Key | Required | Unique key used by start, enter, end, and query subactions. |
 | Raffle Name |  | Display name written to variables for messages. |
 | Join Command |  | Optional command name written to variables for announcements. |
-| Point Game | `raffle` | Point game that winners will be awarded when the raffle ends. |
+| Point Game | `raffle` | Choose one or type a new name. Point game that winners will be awarded when the raffle ends. |
 | Point Type Override |  | Optional point type to use for this raffle. Empty keeps the point-game mapping. |
 | Winner Count | `1` | At least 1 |
 | Total Award | `0` | You can enter a number or a `%variable%`. |
