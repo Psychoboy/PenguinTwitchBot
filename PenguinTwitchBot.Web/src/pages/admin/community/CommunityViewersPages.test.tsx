@@ -377,6 +377,24 @@ describe('CP-3.7B Community viewer pages', () => {
 
     expect(await screen.findByText('avip')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove VIP' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Update Roles' })).not.toBeInTheDocument();
+  });
+
+  it('ViewersPage updates roles from Twitch and reloads the list', async () => {
+    const spy = mockFetch((url, init) => {
+      if (url.endsWith('/api/v1/viewers/roles/update') && init?.method === 'POST') return noContent();
+      if (url.endsWith('/api/v1/viewers/roles')) return json([roleViewer('v1', 'avip', { vip: true }, new Date().toISOString())]);
+      return undefined;
+    });
+
+    renderAt('/community/viewers', <ViewersPage />);
+
+    expect(await screen.findByText('avip')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Update Roles' }));
+    await waitFor(() =>
+      expect(findCall(spy, (u, i) => u.endsWith('/viewers/roles/update') && i?.method === 'POST')).toBeDefined(),
+    );
+    await waitFor(() => expect(spy.mock.calls.filter(([u]) => String(u).endsWith('/api/v1/viewers/roles')).length).toBe(2));
   });
 
   it('ViewersPage hides shared IP accounts from Moderators who are not Editors', async () => {

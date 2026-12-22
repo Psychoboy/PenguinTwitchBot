@@ -46,13 +46,6 @@
         };
     }
 
-    function evenSample(list, limit) {
-        if (list.length <= limit) return list;
-        const picked = [];
-        for (let i = 0; i < limit; i++) picked.push(list[Math.floor((i * list.length) / limit)]);
-        return picked;
-    }
-
     function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 
     function spriteBudget(requested, active, max) {
@@ -168,7 +161,6 @@
         createFreshness: createFreshness,
         spriteBudget: spriteBudget,
         ballistic: ballistic,
-        evenSample: evenSample,
         stepBall: stepBall,
         spiral: spiral,
         seasonFor: seasonFor,
@@ -456,8 +448,8 @@
                 }
             },
             spell: function (d, count) {
-                const points = textPoints(d.text, count);
-                const size = Math.max(8, Math.round(points.cell * 1.15));
+                const points = textPoints(d.text);
+                const size = Math.max(8, Math.round(points.cell * 0.92));
                 points.list.forEach(function (point, i) {
                     const el = createSprite(d.emotes[i % d.emotes.length], size, d);
                     const sx = rand(0, W());
@@ -547,37 +539,90 @@
             }
         };
 
-        function textPoints(text, wanted) {
-            const canvas = doc.createElement('canvas');
-            const w = 400;
-            const h = 100;
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#000';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            let fontSize = 90;
-            ctx.font = '900 ' + fontSize + 'px Arial Black, Arial, sans-serif';
-            while (fontSize > 10 && ctx.measureText(text).width > w * 0.96) {
-                fontSize -= 4;
-                ctx.font = '900 ' + fontSize + 'px Arial Black, Arial, sans-serif';
-            }
-            ctx.fillText(text, w / 2, h / 2);
-            const data = ctx.getImageData(0, 0, w, h).data;
-            let filled = 0;
-            for (let i = 3; i < data.length; i += 4) if (data[i] > 128) filled++;
-            const step = Math.max(2, Math.floor(Math.sqrt(filled / Math.max(1, wanted))));
-            const scale = Math.min(W() * 0.9 / w, H() * 0.7 / h);
-            const originX = (W() - w * scale) / 2;
-            const originY = (H() - h * scale) / 2;
-            const list = [];
-            for (let y = 0; y < h; y += step) {
-                for (let x = 0; x < w; x += step) {
-                    if (data[(y * w + x) * 4 + 3] > 128) list.push({ x: originX + x * scale, y: originY + y * scale });
+        const GLYPHS = {
+            'A': '01110,10001,10001,11111,10001,10001,10001',
+            'B': '11110,10001,10001,11110,10001,10001,11110',
+            'C': '01110,10001,10000,10000,10000,10001,01110',
+            'D': '11110,10001,10001,10001,10001,10001,11110',
+            'E': '11111,10000,10000,11110,10000,10000,11111',
+            'F': '11111,10000,10000,11110,10000,10000,10000',
+            'G': '01110,10001,10000,10111,10001,10001,01111',
+            'H': '10001,10001,10001,11111,10001,10001,10001',
+            'I': '01110,00100,00100,00100,00100,00100,01110',
+            'J': '00111,00010,00010,00010,00010,10010,01100',
+            'K': '10001,10010,10100,11000,10100,10010,10001',
+            'L': '10000,10000,10000,10000,10000,10000,11111',
+            'M': '10001,11011,10101,10101,10001,10001,10001',
+            'N': '10001,10001,11001,10101,10011,10001,10001',
+            'O': '01110,10001,10001,10001,10001,10001,01110',
+            'P': '11110,10001,10001,11110,10000,10000,10000',
+            'Q': '01110,10001,10001,10001,10101,10010,01101',
+            'R': '11110,10001,10001,11110,10100,10010,10001',
+            'S': '01111,10000,10000,01110,00001,00001,11110',
+            'T': '11111,00100,00100,00100,00100,00100,00100',
+            'U': '10001,10001,10001,10001,10001,10001,01110',
+            'V': '10001,10001,10001,10001,10001,01010,00100',
+            'W': '10001,10001,10001,10101,10101,10101,01010',
+            'X': '10001,10001,01010,00100,01010,10001,10001',
+            'Y': '10001,10001,01010,00100,00100,00100,00100',
+            'Z': '11111,00001,00010,00100,01000,10000,11111',
+            '0': '01110,10001,10011,10101,11001,10001,01110',
+            '1': '00100,01100,00100,00100,00100,00100,01110',
+            '2': '01110,10001,00001,00010,00100,01000,11111',
+            '3': '11111,00010,00100,00010,00001,10001,01110',
+            '4': '00010,00110,01010,10010,11111,00010,00010',
+            '5': '11111,10000,11110,00001,00001,10001,01110',
+            '6': '00110,01000,10000,11110,10001,10001,01110',
+            '7': '11111,00001,00010,00100,01000,01000,01000',
+            '8': '01110,10001,10001,01110,10001,10001,01110',
+            '9': '01110,10001,10001,01111,00001,00010,01100',
+            '!': '00100,00100,00100,00100,00100,00000,00100',
+            '?': '01110,10001,00001,00010,00100,00000,00100'
+        };
+
+        // Each emote is one dot of a 5x7 letter, like a scoreboard, so the text reads with few emotes.
+        function textPoints(text) {
+            const width = function (line) { return line.length * 6 - 1; };
+            const words = text.split(' ').filter(Boolean);
+            let lines = [text];
+            let bestCell = 0;
+            for (let n = 1; n <= Math.min(3, words.length); n++) {
+                const target = text.length / n;
+                const candidate = [''];
+                words.forEach(function (word) {
+                    const last = candidate.length - 1;
+                    if (candidate[last] && candidate.length < n && candidate[last].length + word.length / 2 > target) candidate.push(word);
+                    else candidate[last] = candidate[last] ? candidate[last] + ' ' + word : word;
+                });
+                const cols = Math.max.apply(null, candidate.map(width));
+                const rows = candidate.length * 9 - 2;
+                const cell = Math.min(W() * 0.9 / cols, H() * 0.7 / rows);
+                if (cell > bestCell) {
+                    bestCell = cell;
+                    lines = candidate;
                 }
             }
-            return { list: evenSample(list, Math.max(0, Math.min(cfg.maxSprites - sprites.size, wanted))), cell: step * scale };
+
+            const rows = lines.length * 9 - 2;
+            const originY = (H() - rows * bestCell) / 2 + bestCell / 2;
+            const list = [];
+            lines.forEach(function (line, lineIndex) {
+                const originX = (W() - width(line) * bestCell) / 2 + bestCell / 2;
+                Array.from(line).forEach(function (character, charIndex) {
+                    const glyph = GLYPHS[character];
+                    if (!glyph) return;
+                    glyph.split(',').forEach(function (bits, row) {
+                        for (let col = 0; col < 5; col++) {
+                            if (bits[col] !== '1') continue;
+                            list.push({
+                                x: originX + (charIndex * 6 + col) * bestCell,
+                                y: originY + (lineIndex * 9 + row) * bestCell
+                            });
+                        }
+                    });
+                });
+            });
+            return { list: list, cell: bestCell };
         }
 
         // ---- Physics (only runs while Bounce or Pile emotes are moving) ----
@@ -754,14 +799,21 @@
 
         // ---- Events ----
 
+        let spellShowingUntil = 0;
+
         function spawn(data) {
             if (!cfg.sources[data.source]) return;
             const emotes = (data.emotes || []).filter(function (emote) { return emote && emote.url; });
             const effect = effects[data.effect];
             if (!effect || emotes.length === 0) return;
             const requested = data.effect === 'stamp' ? 1 : data.count || 1;
-            const count = data.effect === 'spell' ? Math.min(requested, cfg.maxSprites - sprites.size) : spriteBudget(requested, sprites.size, cfg.maxSprites);
+            // Spell Text needs every dot to be readable, so it skips Max on screen, but only one shows at a time.
+            if (data.effect === 'spell' && performance.now() < spellShowingUntil) return;
+            const count = data.effect === 'spell' ? requested : spriteBudget(requested, sprites.size, cfg.maxSprites);
             if (count <= 0) return;
+            if (data.effect === 'spell') {
+                spellShowingUntil = performance.now() + Math.max(500, (data.durationMs || 4000) / (data.speed || 1)) + 1000;
+            }
             effect({
                 emotes: emotes,
                 duration: Math.max(500, (data.durationMs || 4000) / (data.speed || 1)),
@@ -782,6 +834,7 @@
         }
 
         function clearAll() {
+            spellShowingUntil = 0;
             Array.from(sprites).forEach(release);
             pileHeights = [];
             Array.from(combos.keys()).forEach(removeCombo);

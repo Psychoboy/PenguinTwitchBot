@@ -19432,6 +19432,31 @@
         }
       }
     },
+    "/api/v1/viewers/roles/update": {
+      "post": {
+        "tags": [
+          "Viewers"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/viewers/{id}/vip": {
       "delete": {
         "tags": [
@@ -38957,7 +38982,8 @@
           "cron",
           "defaultCron",
           "supportsRunOnStartup",
-          "runOnStartup"
+          "runOnStartup",
+          "isCore"
         ],
         "type": "object",
         "properties": {
@@ -38986,6 +39012,9 @@
             "type": "boolean"
           },
           "runOnStartup": {
+            "type": "boolean"
+          },
+          "isCore": {
             "type": "boolean"
           }
         }

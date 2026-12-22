@@ -441,11 +441,22 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
         }
 
         [Fact]
+        public async Task UpdateRoles_NamesTheRolesTwitchCouldNotReturn()
+        {
+            twitchService.GetEditors().ReturnsNull();
+            twitchService.GetModerators().ReturnsNull();
+            twitchService.GetVips().ReturnsNull();
+            twitchService.GetBroadcasterSubscriptionsSnapshotAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("offline"));
+
+            Assert.Equal(["editors", "moderators", "VIPs", "subscribers"], await viewerFeature.UpdateRoles());
+        }
+
+        [Fact]
         public async Task UpdateEditors_WhenFetchFails_ChangesNothing()
         {
             twitchService.GetEditors().ReturnsNull();
 
-            await viewerFeature.UpdateEditors();
+            Assert.False(await viewerFeature.UpdateEditors());
 
             dbContext.Viewers.DidNotReceiveWithAnyArgs().Update(default!);
             await dbContext.DidNotReceive().SaveChangesAsync();

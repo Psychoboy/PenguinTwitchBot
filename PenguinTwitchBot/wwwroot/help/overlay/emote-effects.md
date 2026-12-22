@@ -9,7 +9,7 @@ Puts chat emotes on stream: emotes from chat float up, commands and actions play
 ## Tabs
 
 - **General & Limits**: who shows emotes from chat, which emote sources count, the limits, and the fallback and blocked emotes. **Chat commands need emotes** stops commands from using the fallback, and **Reply with how to use a command** can be turned off for silence.
-- **Effects**: count, duration, size, speed, tilt, randomness, spin, wobble, pulse, glow, rainbow and seasonal hats for each effect. Emotes from chat show one copy each, whatever the count, except Spell Text, which writes the emote's name using its count.
+- **Effects**: count, duration, size, speed, tilt, randomness, spin, wobble, pulse, glow, rainbow and seasonal hats for each effect. Emotes from chat show one copy each, repeats included unless **Show repeated emotes** is off (up to **Max emotes from one message**), whatever the count, except Spell Text, which writes the emote's name. Spell Text draws letters like a scoreboard, one emote per dot, and wraps long text. It uses as many emotes as its letters need, so Count, Size and the emote limits don't apply. Chat is cut at **Max Spell Text length**; actions can use up to 30 characters.
 - **Combos**: when a combo starts, the counter, effects at combo levels, and the **Emote Combo** trigger. Turn off **Track emote combos** to turn it all off.
 - **Seasonal**: a hat or decoration on each emote, picked by date or chosen by you, and an optional snow or confetti layer. In Auto, **Date overrides** set your own decoration for dates you choose, every year, ahead of the built-in seasons.
 - **Commands**: the chat commands. They start for moderators only. Their cooldown, cost and rank are in **Default Commands**.

@@ -47,7 +47,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                 PropertyName = nameof(SpellText),
                 Label = "Text (Spell Text only)",
                 FieldType = UIFieldType.Text,
-                HelperText = "The word drawn out of emotes, e.g. HYPE or %User%. Letters, numbers and spaces."
+                HelperText = "The text drawn out of emotes, e.g. %DisplayName% RAID. Letters, numbers, spaces, ! and ?, up to 30. Spell Text uses one emote per dot of its letters, so Count and Size don't apply."
             },
             new()
             {

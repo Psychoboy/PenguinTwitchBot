@@ -25,7 +25,8 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         Task SaveViewer(Viewer viewer);
         Task<List<Viewer>> SearchForViewer(string name);
         Task<List<Viewer>> GetViewersWithRoles();
-        Task UpdateEditors();
-        Task UpdateModerators();
+        Task<IReadOnlyList<string>> UpdateRoles();
+        Task<bool> UpdateEditors();
+        Task<bool> UpdateModerators();
     }
 }

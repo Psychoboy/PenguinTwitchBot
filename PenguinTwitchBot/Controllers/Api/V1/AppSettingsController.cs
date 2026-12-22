@@ -208,7 +208,7 @@ public sealed class AppSettingsController(
         {
             foreach (var (definition, job, cron) in updates)
             {
-                await scheduledJobSettings.SetJobEnabledAsync(definition.Name, job.Enabled);
+                await scheduledJobSettings.SetJobEnabledAsync(definition.Name, definition.IsCore || job.Enabled);
                 await scheduledJobSettings.SetJobCronAsync(definition.Name, cron);
                 if (definition.SupportsRunOnStartup)
                 {
@@ -271,7 +271,8 @@ public sealed class AppSettingsController(
                 await scheduledJobSettings.GetJobCronAsync(job.Name, job.DefaultCron),
                 job.DefaultCron,
                 job.SupportsRunOnStartup,
-                job.SupportsRunOnStartup && await scheduledJobSettings.GetRunOnStartupAsync(job.Name, true)));
+                job.SupportsRunOnStartup && await scheduledJobSettings.GetRunOnStartupAsync(job.Name, true),
+                job.IsCore));
         }
         return result;
     }

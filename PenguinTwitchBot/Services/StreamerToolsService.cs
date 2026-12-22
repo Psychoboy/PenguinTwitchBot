@@ -46,15 +46,16 @@ public sealed class StreamerToolsService(
         StreamerQuickTool.ForceOffline => twitchWebsocketHostedService.StreamOffline(),
         StreamerQuickTool.UpdateEvents => schedule.UpdateEvents(),
         StreamerQuickTool.UpdateSchedule => schedule.PostSchedule(),
-        StreamerQuickTool.UpdateEditors => UpdateEditorsAndModeratorsAsync(),
+        StreamerQuickTool.UpdateEditors => UpdateRolesAsync(),
         StreamerQuickTool.CleanupLogs => Task.WhenAll(chatHistory.CleanOldLogs(), ipLog.CleanupOldIpLogs()),
         _ => throw new ArgumentOutOfRangeException(nameof(tool), tool, null)
     };
 
-    private async Task UpdateEditorsAndModeratorsAsync()
+    private async Task UpdateRolesAsync()
     {
-        await viewerFeature.UpdateEditors();
-        await viewerFeature.UpdateModerators();
+        var failed = await viewerFeature.UpdateRoles();
+        if (failed.Count > 0)
+            throw new InvalidOperationException($"Couldn't get {string.Join(", ", failed)} from Twitch. The other roles were updated.");
     }
 
     public Task SendAsStreamerAsync(string message) => twitchService.SendMesssageAsStreamer(message);

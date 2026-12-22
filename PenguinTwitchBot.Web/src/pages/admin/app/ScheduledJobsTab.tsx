@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Code, Grid, Group, NumberInput, Select, Skeleton, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
+import { Alert, Badge, Button, Card, Code, Grid, Group, NumberInput, Select, Skeleton, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Info, RefreshCw, Save, Wand } from 'lucide-react';
@@ -119,12 +119,18 @@ export function ScheduledJobsTab() {
                         )}
                       </Table.Td>
                       <Table.Td>
-                        <Switch
-                          aria-label={`Enable ${label}`}
-                          checked={job.enabled}
-                          disabled={saveMutation.isPending}
-                          onChange={(e) => editJob(job.name, { enabled: e.currentTarget.checked })}
-                        />
+                        {meta?.isCore ? (
+                          <Badge size="sm" variant="outline" color="ptbSuccess">
+                            Always On
+                          </Badge>
+                        ) : (
+                          <Switch
+                            aria-label={`Enable ${label}`}
+                            checked={job.enabled}
+                            disabled={saveMutation.isPending}
+                            onChange={(e) => editJob(job.name, { enabled: e.currentTarget.checked })}
+                          />
+                        )}
                       </Table.Td>
                       <Table.Td>
                         <TextInput
