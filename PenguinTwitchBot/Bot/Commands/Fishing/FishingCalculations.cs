@@ -173,9 +173,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 ApplyBoostToRarityWeights(rarityWeights, boost.ShopItem?.BoostType3, boost.ShopItem?.BoostAmount3 ?? 0);
             }
 
-            var countByRarity = pool
-                .GroupBy(f => f.Rarity)
-                .ToDictionary(g => g.Key, g => g.Count());
+            var shareOfTier = ComputeShareOfTier(pool, settings?.PersonSharePercents);
 
             var specificFishBoosts = boosts.Where(b =>
                 b.ShopItem != null &&
@@ -192,8 +190,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                     continue;
                 }
 
-                var countInTier = Math.Max(1, countByRarity.GetValueOrDefault(fish.Rarity, 1));
-                var individualWeight = tierWeight / countInTier;
+                var individualWeight = tierWeight * shareOfTier[fish];
 
                 // Single-fish-only cross-rarity boost (does NOT inflate other fish in the same rarity!)
                 foreach (var boost in specificFishBoosts)
@@ -204,11 +201,38 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                     }
                 }
 
-                result.Add((fish, Math.Max(0.0001, individualWeight)));
+                // No floor: it would inflate small people-fish shares and make zero-share fish catchable.
+                if (individualWeight > 0) result.Add((fish, individualWeight));
             }
 
             return result;
         }
+
+        // Fish in a rarity split it evenly, except each role's people fish together get that role's share of it.
+        // Shares over 100% are scaled down; a rarity with only people fish gives them all of it.
+        internal static Dictionary<FishType, double> ComputeShareOfTier(List<FishType> pool, IReadOnlyDictionary<string, int>? personShares)
+        {
+            var result = new Dictionary<FishType, double>(ReferenceEqualityComparer.Instance);
+            foreach (var tier in pool.GroupBy(f => f.Rarity))
+            {
+                var groups = tier.GroupBy(f => PersonShareRole(f, personShares)).ToList();
+                var hasNormal = groups.Any(g => g.Key == null);
+                var peopleTotal = groups.Where(g => g.Key != null).Sum(g => personShares![g.Key!] / 100.0);
+                var scale = peopleTotal > 0 && (!hasNormal || peopleTotal > 1) ? 1 / peopleTotal : 1;
+                foreach (var group in groups)
+                {
+                    var share = group.Key == null ? Math.Max(0, 1 - peopleTotal * scale) : personShares![group.Key] / 100.0 * scale;
+                    var each = share / group.Count();
+                    foreach (var fish in group) result[fish] = each;
+                }
+            }
+            return result;
+        }
+
+        private static string? PersonShareRole(FishType fish, IReadOnlyDictionary<string, int>? personShares) =>
+            fish.PersonUserId != null && fish.PersonRole != null && personShares?.GetValueOrDefault(fish.PersonRole) > 0
+                ? fish.PersonRole
+                : null;
 
         private static FishType RollFishFromPool(
             List<FishType> pool,

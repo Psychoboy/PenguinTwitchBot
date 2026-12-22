@@ -86,6 +86,7 @@ describe('Viewer Fishing Pages', () => {
               bestCatchFishName: 'Golden Trout',
               bestCatchStars: 3,
               bestCatchGold: 500,
+              peopleGroups: [{ category: 'Mods & VIPs', caughtCount: 2, totalCount: 9 }],
             },
             fishTypesWithCatches: [],
             selectedFishTypeId: null,
@@ -107,7 +108,7 @@ describe('Viewer Fishing Pages', () => {
             goldLeaderboard: [{ rank: 1, name: 'Angler1', amount: 1200 }],
             snapLossLeaderboard: [],
             recentCatches: [],
-            dex: { caughtCount: 5, totalCount: 10, completionPercent: 50, entries: [] },
+            dex: { caughtCount: 5, totalCount: 10, completionPercent: 50, entries: [], peopleGroups: [] },
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         )
@@ -119,6 +120,8 @@ describe('Viewer Fishing Pages', () => {
       expect(screen.getByText('Fishing Leaderboard')).toBeInTheDocument();
       expect(screen.getAllByText('Golden Trout').length).toBeGreaterThan(0);
       expect(screen.getByText('Your Fish Dex')).toBeInTheDocument();
+      expect(screen.getByText('Mods & VIPs')).toBeInTheDocument();
+      expect(screen.getByText('2 / 9')).toBeInTheDocument();
     });
   });
 

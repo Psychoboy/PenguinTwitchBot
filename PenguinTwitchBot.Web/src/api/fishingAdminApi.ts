@@ -474,3 +474,66 @@ export const givePlayerItem = (userId: string, shopItemId: string) =>
     method: 'POST',
     body: JSON.stringify({ userId, shopItemId }),
   });
+
+export type PeopleFishSettings = ApiSchema<'PeopleFishSettings'>;
+export type PeopleFishRoleSettings = ApiSchema<'PeopleFishRoleSettings'>;
+export type PeopleFishStateDto = ApiSchema<'PeopleFishStateDto'>;
+export type PeopleFishPersonDto = ApiSchema<'PeopleFishPersonDto'>;
+export type PeopleFishSyncResponse = ApiSchema<'PeopleFishSyncResponse'>;
+
+export const PEOPLE_FISH_ROLE_LABELS: Record<string, string> = {
+  moderator: 'Moderator',
+  vip: 'VIP',
+  subscriber: 'Subscriber',
+};
+
+export const PERSON_FISH_OVERRIDES = {
+  name: 1,
+  image: 2,
+  rarity: 4,
+  gold: 8,
+  weight: 16,
+  category: 32,
+} as const;
+
+const peopleFishBase = '/api/v1/admin/fishing/people';
+
+export const fetchPeopleFishState = (signal?: AbortSignal) =>
+  apiFetch<PeopleFishStateDto>(peopleFishBase, { signal });
+
+export const savePeopleFishSettings = (settings: PeopleFishSettings) =>
+  apiFetch<PeopleFishStateDto>(peopleFishBase, { method: 'PUT', body: JSON.stringify(settings) });
+
+export const syncPeopleFish = (refreshAvatars: boolean) =>
+  apiFetch<PeopleFishSyncResponse>(`${peopleFishBase}/sync`, {
+    method: 'POST',
+    body: JSON.stringify({ refreshAvatars }),
+  });
+
+export const setPeopleFishOptOut = (userId: string, optedOut: boolean) =>
+  apiFetch<PeopleFishStateDto>(`${peopleFishBase}/opt-out`, {
+    method: 'POST',
+    body: JSON.stringify({ userId, optedOut }),
+  });
+
+export const resetPeopleFish = (fishId: string, fields?: number) =>
+  apiFetch<PeopleFishStateDto>(`${peopleFishBase}/fish/${encodeURIComponent(fishId)}/reset`, {
+    method: 'POST',
+    body: JSON.stringify({ fields: fields ?? null }),
+  });
+
+export const refreshPeopleFishAvatar = (fishId: string) =>
+  apiFetch<PeopleFishStateDto>(`${peopleFishBase}/fish/${encodeURIComponent(fishId)}/refresh-avatar`, {
+    method: 'POST',
+  });
+
+export const linkFishToPerson = (fishId: string, userId: string) =>
+  apiFetch<PeopleFishStateDto>(`${peopleFishBase}/fish/${encodeURIComponent(fishId)}/link`, {
+    method: 'POST',
+    body: JSON.stringify({ userId }),
+  });
+
+export const unlinkFishFromPerson = (fishId: string) =>
+  apiFetch<PeopleFishStateDto>(`${peopleFishBase}/fish/${encodeURIComponent(fishId)}/link`, {
+    method: 'DELETE',
+  });

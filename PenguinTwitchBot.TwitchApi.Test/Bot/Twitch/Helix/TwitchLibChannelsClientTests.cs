@@ -117,4 +117,60 @@ public class ChannelsClientTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => 
             client.GetChannelEditorsAsync("client", "token", "broadcaster123"));
     }
+
+    [Fact]
+    public async Task ChannelsTransport_GetChannelVipsAsync_RequestsAPageAndReturnsCursor()
+    {
+        var handler = new CapturingHandler("""{"data":[{"user_id":"u1","user_name":"Alice","user_login":"alice"}],"pagination":{"cursor":"next"}}""");
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://api.twitch.tv/helix/")
+        });
+
+        var result = await new ChannelsTransport(factory).GetChannelVipsAsync("client", "token", "b1", "abc");
+
+        Assert.Equal("/helix/channels/vips", handler.LastRequestUri!.AbsolutePath);
+        var query = handler.LastRequestUri.Query;
+        Assert.Contains("broadcaster_id=b1", query);
+        Assert.Contains("first=100", query);
+        Assert.Contains("after=abc", query);
+        Assert.Equal("next", result.Cursor);
+        var vip = Assert.Single(result.Data);
+        Assert.Equal(("u1", "alice", "Alice"), (vip.UserId, vip.UserLogin, vip.UserName));
+    }
+
+    [Fact]
+    public async Task ChannelsTransport_RemoveChannelVipAsync_SendsADeleteForTheUser()
+    {
+        var handler = new CapturingHandler("");
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://api.twitch.tv/helix/")
+        });
+
+        await new ChannelsTransport(factory).RemoveChannelVipAsync("client", "token", "b1", "u1");
+
+        Assert.Equal(HttpMethod.Delete, handler.LastMethod);
+        Assert.Equal("/helix/channels/vips", handler.LastRequestUri!.AbsolutePath);
+        Assert.Contains("broadcaster_id=b1", handler.LastRequestUri.Query);
+        Assert.Contains("user_id=u1", handler.LastRequestUri.Query);
+    }
+
+    private sealed class CapturingHandler(string json) : HttpMessageHandler
+    {
+        public Uri? LastRequestUri { get; private set; }
+        public HttpMethod? LastMethod { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            LastRequestUri = request.RequestUri;
+            LastMethod = request.Method;
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+            });
+        }
+    }
 }

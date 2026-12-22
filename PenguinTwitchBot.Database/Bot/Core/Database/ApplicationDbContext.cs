@@ -358,6 +358,10 @@ namespace PenguinTwitchBot.Database.Bot.Core.Database
                 .HasForeignKey(t => t.EntryFeePointTypeId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            modelBuilder.Entity<FishType>()
+                .HasIndex(e => e.PersonUserId)
+                .HasDatabaseName("IX_FishTypes_PersonUserId");
+
             modelBuilder.Entity<FishingTournamentFishType>()
                 .HasIndex(e => new { e.FishingTournamentId, e.FishTypeId })
                 .IsUnique()

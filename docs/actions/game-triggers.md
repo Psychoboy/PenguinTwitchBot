@@ -207,6 +207,7 @@ Every trigger here gives you `%TargetDisplayName%`, `%Amount%`.
 | `%fish_weight%`, `%fish_gold%`, `%fish_rarity%`, `%fish_stars%` | How good it is |
 | `%fish_is_pb%`, `%fish_is_new_species%`, `%fish_is_server_record%` | Whether it's a personal best, a first, or a channel record |
 | `%fish_points_awarded%` | Points paid, such as `+50 Points` |
+| `%fish_person_user_id%`, `%fish_person_role%` | For a [people fish](../features/fishing.md#people-fish), the person's Twitch UserId and role (`moderator`, `vip` or `subscriber`). Empty for other fish |
 
 **A broken item** gives you `%User%`, `%broken_item_name%`, `%broken_item_slot%`, `%broken_item_shop_id%`, `%broken_item_cost%`, `%broken_item_replaced%`, `%broken_items_count%`.
 

@@ -57,6 +57,35 @@ public sealed class ChannelsTransport : IChannelsTransport
         return new GetChannelEditorsResponse(editors);
     }
 
+    public async Task<GetChannelVipsResponse> GetChannelVipsAsync(string clientId, string? accessToken, string broadcasterId, string? after)
+    {
+        using var http = HelixHttp.CreateClient(_httpClientFactory, clientId, accessToken);
+        var url = HelixQuery.Build("channels/vips", new (string Key, string? Value)[]
+        {
+            ("broadcaster_id", broadcasterId),
+            ("first", "100"),
+            ("after", after)
+        });
+        using var response = await http.GetAsync(url);
+        response.EnsureSuccessStatusCode();
+
+        var payload = await HelixJson.DeserializeAsync<GetChannelVipsApiResponse>(response);
+        var vips = payload?.Data.Select(x => new ChannelVip(x.UserId, x.UserName, x.UserLogin)).ToList() ?? [];
+        return new GetChannelVipsResponse(vips, payload?.Pagination?.Cursor);
+    }
+
+    public async Task RemoveChannelVipAsync(string clientId, string? accessToken, string broadcasterId, string userId)
+    {
+        using var http = HelixHttp.CreateClient(_httpClientFactory, clientId, accessToken);
+        var url = HelixQuery.Build("channels/vips", new (string Key, string? Value)[]
+        {
+            ("broadcaster_id", broadcasterId),
+            ("user_id", userId)
+        });
+        using var response = await http.DeleteAsync(url);
+        response.EnsureSuccessStatusCode();
+    }
+
     private static string BuildFollowersUrl(string broadcasterId, string? userId, int first, string? after)
     {
         return HelixQuery.Build("channels/followers", new (string Key, string? Value)[]
@@ -125,6 +154,15 @@ public sealed class ChannelsTransport : IChannelsTransport
 
     private sealed record GetChannelEditorsApiResponse(
         [property: JsonPropertyName("data")] IReadOnlyList<ChannelEditorApiItem> Data);
+
+    private sealed record GetChannelVipsApiResponse(
+        [property: JsonPropertyName("data")] IReadOnlyList<ChannelVipApiItem> Data,
+        [property: JsonPropertyName("pagination")] HelixPagination? Pagination);
+
+    private sealed record ChannelVipApiItem(
+        [property: JsonPropertyName("user_id")] string UserId,
+        [property: JsonPropertyName("user_name")] string UserName,
+        [property: JsonPropertyName("user_login")] string UserLogin);
 
     private sealed record ChannelEditorApiItem(
         [property: JsonPropertyName("user_id")] string UserId,

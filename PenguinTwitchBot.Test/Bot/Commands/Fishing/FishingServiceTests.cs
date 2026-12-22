@@ -85,6 +85,71 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
         #region Diagnostic Tests
 
         [Fact]
+        public async Task SavingAFishFromGetFishTypeById_KeepsItsCategories()
+        {
+            var fish = new FishType
+            {
+                Id = Guid.NewGuid(), Name = "Shark", Enabled = true,
+                Categories = [new FishCategory { Id = Guid.NewGuid(), Category = "Saltwater" }],
+            };
+            _context.FishTypes.Add(fish);
+            await _context.SaveChangesAsync();
+
+            var loaded = await _fishingService.GetFishTypeById(fish.Id);
+            loaded!.ImageFileName = "shark.webp";
+            await _fishingService.UpdateFishType(loaded);
+
+            var saved = await _fishingService.GetFishTypeById(fish.Id);
+            Assert.Equal("Saltwater", Assert.Single(saved!.Categories).Category);
+        }
+
+        [Fact]
+        public async Task PeopleFish_CannotBeDeletedOrSwitchedOnByAFishEdit()
+        {
+            var fish = new FishType { Id = Guid.NewGuid(), Name = "vip", Enabled = false, PersonUserId = "1" };
+            _context.FishTypes.Add(fish);
+            await _context.SaveChangesAsync();
+
+            var stale = await _fishingService.GetFishTypeById(fish.Id);
+            stale!.Enabled = true;
+            await _fishingService.UpdateFishType(stale);
+            await _fishingService.DeleteFishType(fish.Id);
+
+            var saved = await _fishingService.GetFishTypeById(fish.Id);
+            Assert.NotNull(saved);
+            Assert.False(saved.Enabled);
+        }
+
+        [Fact]
+        public async Task GetUserDexSummary_CountsPeopleFishPerCategoryApartFromSpecies()
+        {
+            FishType Person(string category, bool enabled = true) => new()
+            {
+                Id = Guid.NewGuid(), Name = Guid.NewGuid().ToString("N"), Enabled = enabled, PersonUserId = Guid.NewGuid().ToString(),
+                Categories = [new FishCategory { Id = Guid.NewGuid(), Category = category }],
+            };
+            var bass = new FishType { Id = Guid.NewGuid(), Name = "Bass", Enabled = true };
+            var trout = new FishType { Id = Guid.NewGuid(), Name = "Trout", Enabled = true };
+            var vip = Person("Mods & VIPs");
+            var mod = Person("Mods & VIPs");
+            var sub = Person("Subscribers");
+            var gone = Person("Subscribers", enabled: false);
+            _context.FishTypes.AddRange(bass, trout, vip, mod, sub, gone);
+            _context.FishCatches.AddRange(
+                new FishCatch { Id = Guid.NewGuid(), UserId = "u1", FishTypeId = bass.Id },
+                new FishCatch { Id = Guid.NewGuid(), UserId = "u1", FishTypeId = vip.Id },
+                new FishCatch { Id = Guid.NewGuid(), UserId = "u1", FishTypeId = gone.Id });
+            await _context.SaveChangesAsync();
+
+            var summary = await _fishingService.GetUserDexSummaryAsync("u1");
+
+            Assert.Equal((1, 2), (summary.CaughtSpeciesCount, summary.TotalSpeciesCount));
+            Assert.Equal(
+                [new FishingDexGroup("Mods & VIPs", 1, 2), new FishingDexGroup("Subscribers", 0, 1)],
+                summary.PeopleGroups);
+        }
+
+        [Fact]
         public async Task Diagnostic_VerifyShopItemIsStoredCorrectly()
         {
             await SeedTestData();

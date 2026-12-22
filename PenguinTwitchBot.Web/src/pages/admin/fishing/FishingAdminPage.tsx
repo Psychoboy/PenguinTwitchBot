@@ -19,12 +19,14 @@ import {
   Settings,
   ShoppingBag,
   Trophy,
+  UserRound,
   Users,
 } from 'lucide-react';
 import { useState } from 'react';
 import { fetchFishingAdminState } from '../../../api/fishingAdminApi';
 import { FishingFishTypesTab } from './FishingFishTypesTab';
 import { FishingOverlayFrenzyTab } from './FishingOverlayFrenzyTab';
+import { FishingPeopleFishTab, PEOPLE_FISH_QUERY_KEY } from './FishingPeopleFishTab';
 import { FishingPlayersTab } from './FishingPlayersTab';
 import { FishingRewardsMessagesTab } from './FishingRewardsMessagesTab';
 import { FishingSettingsTab } from './FishingSettingsTab';
@@ -53,6 +55,10 @@ function FishingAdminContent() {
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin-fishing-state'] });
+  };
+  const refreshAll = () => {
+    refresh();
+    void queryClient.invalidateQueries({ queryKey: PEOPLE_FISH_QUERY_KEY });
   };
 
   if (query.isLoading) {
@@ -103,7 +109,7 @@ function FishingAdminContent() {
           variant="outline"
           leftSection={<RefreshCw size={13} />}
           loading={query.isFetching}
-          onClick={() => void query.refetch()}
+          onClick={refreshAll}
         >
           Refresh
         </Button>
@@ -127,6 +133,9 @@ function FishingAdminContent() {
         <Tabs.List mb="md">
           <Tabs.Tab value="fish" leftSection={<Fish size={14} />}>
             Fish Types ({data.fishTypes.length})
+          </Tabs.Tab>
+          <Tabs.Tab value="people" leftSection={<UserRound size={14} />}>
+            People Fish
           </Tabs.Tab>
           <Tabs.Tab value="tournaments" leftSection={<Trophy size={14} />}>
             Tournaments ({data.tournaments.length})
@@ -155,8 +164,12 @@ function FishingAdminContent() {
           <FishingFishTypesTab
             fishTypes={data.fishTypes}
             settings={data.settings}
-            onRefresh={refresh}
+            onRefresh={refreshAll}
           />
+        </Tabs.Panel>
+
+        <Tabs.Panel value="people">
+          <FishingPeopleFishTab onRefresh={refresh} />
         </Tabs.Panel>
 
         <Tabs.Panel value="tournaments">

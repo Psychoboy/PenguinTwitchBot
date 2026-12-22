@@ -142,6 +142,13 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 x.Username.Contains(normalizedName) || x.DisplayName.ToLower().Contains(normalizedName)).ToListAsync();
         }
 
+        public async Task<List<Viewer>> GetViewersWithRoles()
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            return await db.Viewers.Find(x => x.isMod || x.isVip || x.isSub).ToListAsync();
+        }
+
         private async void OnEditorTimerElapsed(object? sender, ElapsedEventArgs e)
         {
             if (Interlocked.CompareExchange(ref _editorUpdateRunning, 1, 0) != 0) return;
@@ -149,6 +156,8 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             {
                 await UpdateEditors();
                 await UpdateModerators();
+                await UpdateVips();
+                await UpdateSubscribers();
             }
             catch (Exception ex)
             {
@@ -547,6 +556,47 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 moderators.Select(x => (x.UserId, x.UserLogin, x.UserName)).ToList(),
                 x => x.isMod == true,
                 (v, value) => v.isMod = value);
+        }
+
+        public async Task UpdateVips()
+        {
+            var vips = await _twitchService.GetVips();
+            if (vips == null)
+            {
+                _logger.LogWarning("Skipping VIP sync because the VIP list could not be fetched.");
+                return;
+            }
+
+            await SyncRoleFlag(
+                "VIP",
+                vips.Select(x => (x.UserId, x.UserLogin, x.UserName)).ToList(),
+                x => x.isVip == true,
+                (v, value) => v.isVip = value);
+        }
+
+        public async Task UpdateSubscribers()
+        {
+            BroadcasterSubscriptionsSnapshot snapshot;
+            try
+            {
+                snapshot = await _twitchService.GetBroadcasterSubscriptionsSnapshotAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Skipping subscriber sync because the subscriber list could not be fetched.");
+                return;
+            }
+            if (snapshot.Subscriptions.Count < snapshot.Total)
+            {
+                _logger.LogWarning("Skipping subscriber sync because only {Fetched} of {Total} subscribers were fetched.", snapshot.Subscriptions.Count, snapshot.Total);
+                return;
+            }
+
+            await SyncRoleFlag(
+                "Subscriber",
+                snapshot.Subscriptions.DistinctBy(x => x.UserId).Select(x => (x.UserId, x.UserLogin, x.UserName)).ToList(),
+                x => x.isSub == true,
+                (v, value) => v.isSub = value);
         }
 
         private async Task SyncRoleFlag(

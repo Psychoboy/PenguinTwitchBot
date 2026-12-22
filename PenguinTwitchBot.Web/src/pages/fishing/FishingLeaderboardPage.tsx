@@ -187,6 +187,7 @@ export function FishingLeaderboardPage() {
                   </Text>
                 </Group>
                 <Progress value={data.myDexSummary.completionPercent} color="ptbSuccess" radius="xl" />
+                <PeopleDexLines groups={data.myDexSummary.peopleGroups} />
               </Stack>
               <div>
                 <Text size="xs" c="dimmed">Total Catches</Text>
@@ -772,6 +773,11 @@ export function FishingLeaderboardPage() {
                             </Stack>
                           </SimpleGrid>
                           <Progress value={data.dex.completionPercent} color="ptbSuccess" size="lg" mt="md" radius="xl" />
+                          {data.dex.peopleGroups.length > 0 && (
+                            <Stack gap={4} mt="md">
+                              <PeopleDexLines groups={data.dex.peopleGroups} />
+                            </Stack>
+                          )}
                         </Paper>
                       </Stack>
                     )}
@@ -804,4 +810,15 @@ export function FishingLeaderboardPage() {
       </Stack>
     </Container>
   );
+}
+
+function PeopleDexLines({ groups }: { groups: { category: string; caughtCount: number; totalCount: number }[] }) {
+  return groups.map((group) => (
+    <Group key={group.category} justify="space-between" gap="xs">
+      <Text size="xs" c="dimmed">{group.category}</Text>
+      <Text size="xs" fw={600}>
+        {group.caughtCount} / {group.totalCount}
+      </Text>
+    </Group>
+  ));
 }

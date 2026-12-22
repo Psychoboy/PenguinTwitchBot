@@ -1004,7 +1004,9 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
         public async Task ClearSessionQueueAsync_DuringStartupDelay_CancelsPendingLaunch()
         {
             using var service = CreateService();
-            service.QueuedSessionStartupDelay = TimeSpan.FromMilliseconds(200);
+            // Long enough that a slow runner can't miss the window, short enough that a launch the clear
+            // failed to cancel would start inside the check below.
+            service.QueuedSessionStartupDelay = TimeSpan.FromMilliseconds(1500);
 
             await service.StartRaceLobbyAsync(60, triggeredBy: "Streamer");
             var tcs = new TaskCompletionSource<DropGameSessionDto>();
@@ -1015,7 +1017,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             await service.StopSessionAsync("Finished");
 
             // Synchronize until the request has been dequeued and is reserving the startup window
-            for (var i = 0; i < 50 && !service.HasPendingQueuedLaunch; i++)
+            for (var i = 0; i < 500 && !service.HasPendingQueuedLaunch; i++)
             {
                 await Task.Delay(10);
             }
@@ -1027,11 +1029,12 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             // The queued launch must be canceled
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => tcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
 
-            // Bounded polling verifies no new race is active
+            // Poll past the startup delay so a launch that survived the clear would be seen
+            Assert.False(service.HasPendingQueuedLaunch);
             for (var i = 0; i < 20; i++)
             {
                 Assert.Null(service.GetCurrentSession());
-                await Task.Delay(15);
+                await Task.Delay(100);
             }
         }
 

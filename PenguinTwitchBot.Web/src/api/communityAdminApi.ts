@@ -168,6 +168,14 @@ export function searchViewers(query: string, signal?: AbortSignal): Promise<View
   return apiFetch<ViewerSearchResponse>(`/api/v1/viewers/search?q=${encodeURIComponent(query)}`, { signal });
 }
 
+export function fetchViewersWithRoles(signal?: AbortSignal): Promise<ViewerSummaryDto[]> {
+  return apiFetch<ViewerSummaryDto[]>('/api/v1/viewers/roles', { signal });
+}
+
+export function removeViewerVip(id: string): Promise<void> {
+  return apiFetch<void>(`/api/v1/viewers/${encodeURIComponent(id)}/vip`, { method: 'DELETE' });
+}
+
 export function fetchViewerById(id: string, signal?: AbortSignal): Promise<ViewerProfileDto> {
   return apiFetch<ViewerProfileDto>(`/api/v1/viewers/${encodeURIComponent(id)}`, { signal });
 }

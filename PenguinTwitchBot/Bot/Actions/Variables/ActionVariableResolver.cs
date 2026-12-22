@@ -377,6 +377,8 @@ public class ActionVariableResolver(
                 variables.SetVariable("fish_rarity", "Rarity of the caught fish", source, category, "Rare");
                 variables.SetVariable("fish_stars", "Star rating of the catch", source, category, "2");
                 variables.SetVariable("fish_categories", "Categories of the caught fish", source, category, "River, Freshwater");
+                variables.SetVariable("fish_person_user_id", "Twitch UserId of the person, if the fish is a moderator, VIP or subscriber; empty otherwise", source, category, "12345678");
+                variables.SetVariable("fish_person_role", "moderator, vip or subscriber if the fish is a person; empty otherwise", source, category, "vip");
                 variables.SetVariable("fish_points_awarded", "Points awarded for the catch", source, category, "+50 Points");
                 variables.SetVariable("fish_is_pb", "true if it is a personal best", source, category, "true");
                 variables.SetVariable("fish_is_new_species", "true if the viewer had never caught one", source, category, "false");

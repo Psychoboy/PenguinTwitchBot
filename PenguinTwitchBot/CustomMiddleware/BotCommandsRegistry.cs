@@ -534,6 +534,10 @@ namespace PenguinTwitchBot.CustomMiddleware
             services.AddSingleton<IFishingOverlayAckService, FishingOverlayAckService>();
             services.AddSingleton<IFishingMessageSettingsService, FishingMessageSettingsService>();
             services.AddSingleton<IFishingOverlayDisplaySettingsService, FishingOverlayDisplaySettingsService>();
+            services.AddSingleton<Bot.Commands.Fishing.PeopleFish.IPeopleFishStore, Bot.Commands.Fishing.PeopleFish.PeopleFishStore>();
+            services.AddSingleton<Bot.Commands.Fishing.PeopleFish.PeopleFishService>();
+            services.AddSingleton<Bot.Commands.Fishing.PeopleFish.IPeopleFishService>(sp => sp.GetRequiredService<Bot.Commands.Fishing.PeopleFish.PeopleFishService>());
+            services.AddHostedService(sp => sp.GetRequiredService<Bot.Commands.Fishing.PeopleFish.PeopleFishService>());
             services.AddSingleton<FishingChatCommands>();
             services.AddHostedService(sp => sp.GetRequiredService<FishingChatCommands>());
             services.AddSingleton<PenguinTwitchBot.Bot.Commands.Moderation.ChatPacingCommands>();

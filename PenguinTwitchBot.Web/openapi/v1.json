@@ -14509,6 +14509,338 @@
         }
       }
     },
+    "/api/v1/admin/fishing/people": {
+      "get": {
+        "tags": [
+          "PeopleFishAdmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleFishStateDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "PeopleFishAdmin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleFishSettings"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleFishSettings"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleFishSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleFishStateDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/fishing/people/sync": {
+      "post": {
+        "tags": [
+          "PeopleFishAdmin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PeopleFishSyncRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PeopleFishSyncRequest"
+                  }
+                ]
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PeopleFishSyncRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleFishSyncResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/fishing/people/opt-out": {
+      "post": {
+        "tags": [
+          "PeopleFishAdmin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleFishOptOutRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleFishOptOutRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleFishOptOutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleFishStateDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/fishing/people/fish/{id}/reset": {
+      "post": {
+        "tags": [
+          "PeopleFishAdmin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PeopleFishResetRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PeopleFishResetRequest"
+                  }
+                ]
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PeopleFishResetRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleFishStateDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/fishing/people/fish/{id}/refresh-avatar": {
+      "post": {
+        "tags": [
+          "PeopleFishAdmin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleFishStateDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/fishing/people/fish/{id}/link": {
+      "post": {
+        "tags": [
+          "PeopleFishAdmin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleFishLinkRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleFishLinkRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleFishLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleFishStateDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "PeopleFishAdmin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleFishStateDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/point-settings/point-types": {
       "get": {
         "tags": [
@@ -19067,6 +19399,74 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/viewers/roles": {
+      "get": {
+        "tags": [
+          "Viewers"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ViewerSummaryDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/viewers/{id}/vip": {
+      "delete": {
+        "tags": [
+          "Viewers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
             "content": {
               "application/json": {
                 "schema": {
@@ -27428,7 +27828,8 @@
           "caughtCount",
           "totalCount",
           "completionPercent",
-          "entries"
+          "entries",
+          "peopleGroups"
         ],
         "type": "object",
         "properties": {
@@ -27448,6 +27849,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FishingDexEntryDto"
+            }
+          },
+          "peopleGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingDexGroupDto"
             }
           }
         }
@@ -27483,6 +27890,27 @@
           }
         }
       },
+      "FishingDexGroupDto": {
+        "required": [
+          "category",
+          "caughtCount",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "caughtCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "FishingDexSummaryDto": {
         "required": [
           "caughtSpeciesCount",
@@ -27492,7 +27920,8 @@
           "totalGold",
           "bestCatchFishName",
           "bestCatchStars",
-          "bestCatchGold"
+          "bestCatchGold",
+          "peopleGroups"
         ],
         "type": "object",
         "properties": {
@@ -27529,6 +27958,12 @@
           "bestCatchGold": {
             "type": "integer",
             "format": "int32"
+          },
+          "peopleGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingDexGroupDto"
+            }
           }
         }
       },
@@ -27605,6 +28040,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "isPerson": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -29882,6 +30321,23 @@
             "items": {
               "type": "string"
             }
+          },
+          "personUserId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "personRole": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "personOverrides": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -33876,6 +34332,296 @@
           "subscribers": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "PeopleFishLinkRequest": {
+        "required": [
+          "userId"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          }
+        }
+      },
+      "PeopleFishLinkSuggestionDto": {
+        "required": [
+          "fishId",
+          "fishName",
+          "userId",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "fishId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fishName": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        }
+      },
+      "PeopleFishOptOutRequest": {
+        "required": [
+          "userId",
+          "optedOut"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "optedOut": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PeopleFishPersonDto": {
+        "required": [
+          "userId",
+          "username",
+          "displayName",
+          "lastSeen",
+          "isMod",
+          "isVip",
+          "isSub",
+          "role",
+          "exclusion",
+          "fish"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "lastSeen": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isMod": {
+            "type": "boolean"
+          },
+          "isVip": {
+            "type": "boolean"
+          },
+          "isSub": {
+            "type": "boolean"
+          },
+          "role": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "exclusion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fish": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FishTypeAdminDto"
+              }
+            ]
+          }
+        }
+      },
+      "PeopleFishResetRequest": {
+        "required": [
+          "fields"
+        ],
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PeopleFishRoleSettings": {
+        "required": [
+          "enabled",
+          "rarity",
+          "category",
+          "sharePercent",
+          "baseGold",
+          "baseWeight",
+          "seenWithinDays"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "rarity": {
+            "$ref": "#/components/schemas/FishRarity"
+          },
+          "category": {
+            "type": "string"
+          },
+          "sharePercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "baseGold": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "baseWeight": {
+            "type": "number",
+            "format": "double"
+          },
+          "seenWithinDays": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PeopleFishSettings": {
+        "required": [
+          "version",
+          "enabled",
+          "rolePriority",
+          "roles",
+          "optedOut",
+          "avatarRefreshHours"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "rolePriority": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "roles": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PeopleFishRoleSettings"
+            }
+          },
+          "optedOut": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "avatarRefreshHours": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PeopleFishStateDto": {
+        "required": [
+          "settings",
+          "people",
+          "suggestions"
+        ],
+        "type": "object",
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/PeopleFishSettings"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PeopleFishPersonDto"
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PeopleFishLinkSuggestionDto"
+            }
+          }
+        }
+      },
+      "PeopleFishSyncRequest": {
+        "required": [
+          "refreshAvatars"
+        ],
+        "type": "object",
+        "properties": {
+          "refreshAvatars": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PeopleFishSyncResponse": {
+        "required": [
+          "result",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/PeopleFishSyncResult"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PeopleFishStateDto"
+          }
+        }
+      },
+      "PeopleFishSyncResult": {
+        "required": [
+          "active",
+          "created",
+          "disabled",
+          "avatarsUpdated",
+          "avatarsFailed"
+        ],
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "disabled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "avatarsUpdated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "avatarsFailed": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -46523,6 +47269,9 @@
     },
     {
       "name": "PageViewAnalytics"
+    },
+    {
+      "name": "PeopleFishAdmin"
     },
     {
       "name": "PointSettings"

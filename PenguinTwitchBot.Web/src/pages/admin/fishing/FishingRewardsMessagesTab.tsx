@@ -70,7 +70,7 @@ const COMMAND_RESPONSE_FIELDS: MessageFieldSpec[] = [
   { key: 'gearEmptyResponse', label: 'Gear Empty Response', description: 'Placeholders: {user}' },
   { key: 'repairSuccessResponse', label: 'Repair Success', description: 'Placeholders: {user}, {cost}, {gold}' },
   { key: 'repairNoneNeededResponse', label: 'Repair None Needed', description: 'Placeholders: {user}' },
-  { key: 'dexSummaryResponse', label: 'Dex Summary', description: 'Placeholders: {user}, {caughtSpecies}, {totalSpecies}, {percent}' },
+  { key: 'dexSummaryResponse', label: 'Dex Summary', description: 'Placeholders: {user}, {caughtSpecies}, {totalSpecies}, {percent}, {people} (people fish per category, e.g. " | Subscribers: 3/40")' },
   { key: 'dexFishCaughtResponse', label: 'Dex Fish Caught', description: 'Placeholders: {user}, {fish}, {rarity}, {count}, {stars}, {weight}, {gold}' },
   { key: 'dexFishUncaughtResponse', label: 'Dex Fish Uncaught', description: 'Placeholders: {fish}, {rarity}, {categories}, {weight}, {gold}' },
 ];

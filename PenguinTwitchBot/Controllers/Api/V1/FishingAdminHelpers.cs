@@ -33,7 +33,10 @@ internal static class FishingAdminHelpers
             customSoundUrl,
             customVolDb,
             fish.Enabled,
-            (fish.Categories ?? []).Select(c => c.Category).Where(c => !string.IsNullOrWhiteSpace(c)).ToList());
+            (fish.Categories ?? []).Select(c => c.Category).Where(c => !string.IsNullOrWhiteSpace(c)).ToList(),
+            fish.PersonUserId,
+            fish.PersonRole,
+            (int)fish.PersonOverrides);
     }
 
     internal static FishingShopItemAdminDto MapShopItemDto(FishingShopItem item) => new(

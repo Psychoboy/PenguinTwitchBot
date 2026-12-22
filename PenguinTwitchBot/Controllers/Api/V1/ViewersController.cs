@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot;
 using PenguinTwitchBot.Bot.Admin;
 using PenguinTwitchBot.Bot.Commands.Features;
+using PenguinTwitchBot.Bot.Commands.Fishing.PeopleFish;
+using PenguinTwitchBot.Bot.TwitchServices;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Models;
@@ -21,7 +23,10 @@ public sealed class ViewersController(
     ISubscriptionTracker subscriptionTracker,
     IChatHistory chatHistory,
     IIpLogFeature ipLogFeature,
-    IGiveawayFeature giveawayFeature) : ControllerBase
+    IGiveawayFeature giveawayFeature,
+    ITwitchService twitchService,
+    IPeopleFishService peopleFish,
+    ILogger<ViewersController> logger) : ControllerBase
 {
     public const int MinSearchLength = 3;
     public const int MaxSearchLength = 25;
@@ -46,6 +51,47 @@ public sealed class ViewersController(
         return Ok(new ViewerSearchResponse(
             matches.Take(MaxSearchResults).Select(MapSummary).ToList(),
             matches.Count > MaxSearchResults));
+    }
+
+    [HttpGet("roles")]
+    [ProducesResponseType(typeof(IReadOnlyList<ViewerSummaryDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<ViewerSummaryDto>>> GetViewersWithRoles() =>
+        Ok((await viewerFeature.GetViewersWithRoles())
+            .Where(v => !v.isBroadcaster)
+            .OrderByDescending(v => v.LastSeen)
+            .Select(MapSummary)
+            .ToList());
+
+    [HttpDelete("{id:guid}/vip")]
+    [Authorize(Roles = "Streamer, Editor")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+    public async Task<IActionResult> RemoveVip(Guid id)
+    {
+        var viewer = await viewerFeature.GetViewerById(id);
+        if (viewer is null)
+        {
+            return NotFoundProblem();
+        }
+        if (!await twitchService.RemoveVip(viewer.UserId))
+        {
+            return Problem(title: "Twitch refused", detail: "Twitch didn't remove the VIP. Check the bot's streamer account is connected and try again.", statusCode: StatusCodes.Status502BadGateway);
+        }
+
+        // Re-read so changes saved during the Twitch call (e.g. last seen) aren't overwritten.
+        viewer = await viewerFeature.GetViewerById(id) ?? viewer;
+        viewer.isVip = false;
+        await viewerFeature.SaveViewer(viewer);
+        try
+        {
+            await peopleFish.SyncAsync(refreshAvatars: false);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "People fish sync after removing a VIP failed; the hourly sync will catch up.");
+        }
+        return NoContent();
     }
 
     [HttpGet("{id:guid}")]

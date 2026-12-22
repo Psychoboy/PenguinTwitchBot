@@ -21,11 +21,14 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Coins,
   Edit,
   Fish,
+  Link2,
+  RotateCcw,
+  Unlink,
   Play,
   Plus,
   Search,
@@ -42,7 +45,14 @@ import {
   deleteFishSound,
   deleteFishType,
   FISH_RARITY_OPTIONS,
+  fetchPeopleFishState,
   getRarityMeta,
+  linkFishToPerson,
+  PEOPLE_FISH_ROLE_LABELS,
+  PERSON_FISH_OVERRIDES,
+  resetPeopleFish,
+  unlinkFishFromPerson,
+  type PeopleFishStateDto,
   testCatchOnOverlay,
   updateFishType,
   uploadFishImage,
@@ -52,6 +62,7 @@ import {
 } from '../../../api/fishingAdminApi';
 import { dbToGain, gainToDb } from '../games/shared/audioDecibels';
 import { DecibelVolumeSlider } from '../games/shared/DecibelVolumeSlider';
+import { PEOPLE_FISH_QUERY_KEY } from './FishingPeopleFishTab';
 
 interface FishingFishTypesTabProps {
   fishTypes: FishTypeAdminDto[];
@@ -71,6 +82,9 @@ interface FishDraft {
   largeImageUrl?: string | null;
   customSoundUrl?: string | null;
   customSoundVolumeDb: number;
+  personUserId?: string | null;
+  personRole?: string | null;
+  personOverrides: number;
 }
 
 interface CompletedMediaSteps {
@@ -102,6 +116,14 @@ export function FishingFishTypesTab({
   const [removeExistingSound, setRemoveExistingSound] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<FishTypeAdminDto | null>(null);
   const [playingPreview, setPlayingPreview] = useState(false);
+  const [linkTarget, setLinkTarget] = useState<FishTypeAdminDto | null>(null);
+  const [linkUserId, setLinkUserId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const peopleQuery = useQuery({
+    queryKey: PEOPLE_FISH_QUERY_KEY,
+    queryFn: ({ signal }) => fetchPeopleFishState(signal),
+    enabled: Boolean(linkTarget),
+  });
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const editorSessionRef = useRef(0);
@@ -162,6 +184,7 @@ export function FishingFishTypesTab({
       enabled: true,
       categories: [],
       customSoundVolumeDb: gainToDb(settings.soundVolume ?? 0.8),
+      personOverrides: 0,
     });
     setCategoryInput('');
     setPendingImageFile(null);
@@ -186,6 +209,9 @@ export function FishingFishTypesTab({
       customSoundUrl: fish.customSoundUrl,
       customSoundVolumeDb:
         fish.customSoundVolumeDb ?? gainToDb(settings.soundVolume ?? 0.8),
+      personUserId: fish.personUserId,
+      personRole: fish.personRole,
+      personOverrides: fish.personOverrides ?? 0,
     });
     setCategoryInput('');
     setPendingImageFile(null);
@@ -320,6 +346,89 @@ export function FishingFishTypesTab({
       }),
   });
 
+  const personMutation = useMutation({
+    mutationFn: (vars: {
+      action: () => Promise<PeopleFishStateDto>;
+      fishId: string;
+      done: string;
+      close?: boolean;
+      resetFields?: number;
+      sessionId: number;
+    }) => vars.action(),
+    onSuccess: (state, vars) => {
+      queryClient.setQueryData(PEOPLE_FISH_QUERY_KEY, state);
+      notifications.show({ color: 'ptbSuccess', message: vars.done });
+      onRefresh();
+      if (vars.close) {
+        setLinkTarget(null);
+        if (vars.sessionId === editorSessionRef.current) closeModal();
+        return;
+      }
+      const fish = state.people.find((p) => p.fish?.id === vars.fishId)?.fish;
+      if (!fish || vars.sessionId !== editorSessionRef.current) return;
+      // Only the reset fields take the saved values, so other unsaved edits in the form are kept.
+      const reset = (flag: number) => vars.resetFields === undefined || (vars.resetFields & flag) !== 0;
+      draftRevRef.current += 1;
+      setDraft((prev) =>
+        prev && prev.id === fish.id
+          ? {
+              ...prev,
+              ...(reset(PERSON_FISH_OVERRIDES.name) && { name: fish.name }),
+              ...(reset(PERSON_FISH_OVERRIDES.rarity) && { rarity: fish.rarity }),
+              ...(reset(PERSON_FISH_OVERRIDES.weight) && { baseWeight: fish.baseWeight }),
+              ...(reset(PERSON_FISH_OVERRIDES.gold) && { baseGold: fish.baseGold }),
+              ...(reset(PERSON_FISH_OVERRIDES.category) && { categories: [...fish.categories] }),
+              imageFileName: fish.imageFileName,
+              largeImageUrl: fish.largeImageUrl,
+              personOverrides: fish.personOverrides ?? 0,
+            }
+          : prev,
+      );
+    },
+    onError: (err) =>
+      notifications.show({ color: 'ptbError', message: err instanceof Error ? err.message : 'Something went wrong.' }),
+  });
+
+  const resetField = (flag?: number) => {
+    if (!draft?.id) return;
+    const id = draft.id;
+    personMutation.mutate({
+      action: () => resetPeopleFish(id, flag),
+      fishId: id,
+      done: flag ? 'Reset to the role default.' : `'${draft.name}' reset to defaults.`,
+      resetFields: flag,
+      sessionId: editorSessionRef.current,
+    });
+  };
+
+  const overrideLabel = (text: string, flag: number) =>
+    draft?.personUserId && (draft.personOverrides & flag) !== 0 ? (
+      <Group gap={6} component="span" wrap="nowrap">
+        <span>{text}</span>
+        <Badge size="xs" variant="outline" color="ptbWarning">Edited</Badge>
+        <Button
+          size="compact-xs"
+          variant="subtle"
+          leftSection={<RotateCcw size={10} />}
+          loading={personMutation.isPending}
+          onClick={() => resetField(flag)}
+        >
+          Reset
+        </Button>
+      </Group>
+    ) : (
+      text
+    );
+
+  const linkOptions = useMemo(
+    () =>
+      (peopleQuery.data?.people ?? []).map((p) => ({
+        value: p.userId,
+        label: `${p.displayName || p.username}${p.role ? ` (${PEOPLE_FISH_ROLE_LABELS[p.role] ?? p.role})` : ''}`,
+      })),
+    [peopleQuery.data],
+  );
+
   const testCatchMutation = useMutation({
     mutationFn: testCatchOnOverlay,
     onSuccess: (_, vars) =>
@@ -436,7 +545,14 @@ export function FishingFishTypesTab({
                           )}
                         </Table.Td>
                         <Table.Td>
-                          <Text size="xs" fw={700}>{fish.name}</Text>
+                          <Group gap={6} wrap="nowrap">
+                            <Text size="xs" fw={700}>{fish.name}</Text>
+                            {fish.personUserId && (
+                              <Badge size="xs" variant="light" color="ptbInfo">
+                                {PEOPLE_FISH_ROLE_LABELS[fish.personRole ?? ''] ?? 'Person'}
+                              </Badge>
+                            )}
+                          </Group>
                         </Table.Td>
                         <Table.Td>
                           <Badge size="xs" variant="light" color={rarityMeta.color}>
@@ -496,17 +612,34 @@ export function FishingFishTypesTab({
                                 <Edit size={14} />
                               </ActionIcon>
                             </Tooltip>
-                            <Tooltip label="Delete fish">
-                              <ActionIcon
-                                size="sm"
-                                variant="subtle"
-                                color="ptbError"
-                                aria-label={`Delete ${fish.name}`}
-                                onClick={() => setDeleteTarget(fish)}
-                              >
-                                <Trash2 size={14} />
-                              </ActionIcon>
-                            </Tooltip>
+                            {!fish.personUserId && (
+                              <Tooltip label="Link to person">
+                                <ActionIcon
+                                  size="sm"
+                                  variant="subtle"
+                                  aria-label={`Link ${fish.name} to a person`}
+                                  onClick={() => {
+                                    setLinkUserId(null);
+                                    setLinkTarget(fish);
+                                  }}
+                                >
+                                  <Link2 size={14} />
+                                </ActionIcon>
+                              </Tooltip>
+                            )}
+                            {!fish.personUserId && (
+                              <Tooltip label="Delete fish">
+                                <ActionIcon
+                                  size="sm"
+                                  variant="subtle"
+                                  color="ptbError"
+                                  aria-label={`Delete ${fish.name}`}
+                                  onClick={() => setDeleteTarget(fish)}
+                                >
+                                  <Trash2 size={14} />
+                                </ActionIcon>
+                              </Tooltip>
+                            )}
                           </Group>
                         </Table.Td>
                       </Table.Tr>
@@ -537,14 +670,14 @@ export function FishingFishTypesTab({
             <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
               <TextInput
                 size="xs"
-                label="Fish Name"
+                label={overrideLabel('Fish Name', PERSON_FISH_OVERRIDES.name)}
                 required
                 value={draft.name}
                 onChange={(e) => patchDraft({ name: e.currentTarget.value })}
               />
               <Select
                 size="xs"
-                label="Rarity"
+                label={overrideLabel('Rarity', PERSON_FISH_OVERRIDES.rarity)}
                 allowDeselect={false}
                 data={FISH_RARITY_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
                 value={String(draft.rarity)}
@@ -552,7 +685,7 @@ export function FishingFishTypesTab({
               />
               <NumberInput
                 size="xs"
-                label="Base Weight (kg)"
+                label={overrideLabel('Base Weight (kg)', PERSON_FISH_OVERRIDES.weight)}
                 description="Actual weight varies 0.8x to 1.13x of base, modified by stars (0.01 kg floor)."
                 min={0}
                 step={0.01}
@@ -562,14 +695,14 @@ export function FishingFishTypesTab({
               />
               <NumberInput
                 size="xs"
-                label="Base Gold"
-                description="Rarity auto-updates based on gold thresholds."
+                label={overrideLabel('Base Gold', PERSON_FISH_OVERRIDES.gold)}
+                description={draft.personUserId ? undefined : 'Rarity auto-updates based on gold thresholds.'}
                 min={1}
                 allowDecimal={false}
                 value={draft.baseGold}
                 onChange={(v) => {
                   const nextGold = typeof v === 'number' ? v : Number.parseInt(String(v), 10);
-                  if (Number.isFinite(nextGold) && nextGold >= 1) {
+                  if (!draft.personUserId && Number.isFinite(nextGold) && nextGold >= 1) {
                     patchDraft({
                       baseGold: v,
                       rarity: calculateRarityFromGold(nextGold, settings),
@@ -585,7 +718,7 @@ export function FishingFishTypesTab({
               <Group gap="xs" align="flex-end" wrap="nowrap">
                 <Autocomplete
                   size="xs"
-                  label="Categories"
+                  label={overrideLabel('Categories', PERSON_FISH_OVERRIDES.category)}
                   placeholder="Type or pick a category..."
                   data={allCategories}
                   value={categoryInput}
@@ -636,7 +769,10 @@ export function FishingFishTypesTab({
               <Stack gap="xs">
                 <FileInput
                   size="xs"
-                  label="Fish Image (optional, max 10 MB)"
+                  label={overrideLabel(
+                    draft.personUserId ? 'Fish Image (replaces their Twitch avatar)' : 'Fish Image (optional, max 10 MB)',
+                    PERSON_FISH_OVERRIDES.image,
+                  )}
                   placeholder="Choose PNG, JPG, GIF, or WebP..."
                   accept=".png,.jpg,.jpeg,.gif,.webp"
                   leftSection={<Upload size={13} />}
@@ -724,12 +860,52 @@ export function FishingFishTypesTab({
               </Stack>
             </SimpleGrid>
 
-            <Switch
-              size="xs"
-              label="Enabled (can be caught by players)"
-              checked={draft.enabled}
-              onChange={(e) => patchDraft({ enabled: e.currentTarget.checked })}
-            />
+            {draft.personUserId ? (
+              <Group justify="space-between" gap="xs" wrap="wrap">
+                <Text size="xs" c="dimmed" style={{ flex: 1, minWidth: 220 }}>
+                  {PEOPLE_FISH_ROLE_LABELS[draft.personRole ?? ''] ?? 'People'} fish: the People Fish sync turns it on and off
+                  and keeps it up to date. Fields you change here stay as you set them until you reset them.
+                </Text>
+                <Group gap="xs">
+                  <Button
+                    size="xs"
+                    variant="light"
+                    leftSection={<RotateCcw size={13} />}
+                    disabled={draft.personOverrides === 0}
+                    loading={personMutation.isPending}
+                    onClick={() => resetField()}
+                  >
+                    Reset to defaults
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    color="ptbError"
+                    leftSection={<Unlink size={13} />}
+                    loading={personMutation.isPending}
+                    onClick={() => {
+                      const id = draft.id!;
+                      personMutation.mutate({
+                        action: () => unlinkFishFromPerson(id),
+                        fishId: id,
+                        done: `'${draft.name}' is a normal fish again.`,
+                        close: true,
+                        sessionId: editorSessionRef.current,
+                      });
+                    }}
+                  >
+                    Unlink from person
+                  </Button>
+                </Group>
+              </Group>
+            ) : (
+              <Switch
+                size="xs"
+                label="Enabled (can be caught by players)"
+                checked={draft.enabled}
+                onChange={(e) => patchDraft({ enabled: e.currentTarget.checked })}
+              />
+            )}
 
             <Group justify="space-between" pt="xs">
               <div>
@@ -791,6 +967,55 @@ export function FishingFishTypesTab({
             </Group>
           </Stack>
         )}
+      </Modal>
+
+      <Modal
+        opened={Boolean(linkTarget)}
+        onClose={() => !personMutation.isPending && setLinkTarget(null)}
+        title={`Link ${linkTarget?.name ?? ''} to a person`}
+        size="md"
+        centered
+      >
+        <Stack gap="sm">
+          <Text size="sm">
+            It becomes their people fish. It keeps its name, image, rarity, gold and catches, and you can reset any of them
+            to the role defaults later. A fish the sync already made for them is turned off.
+          </Text>
+          <Select
+            size="xs"
+            label="Person"
+            placeholder={peopleQuery.isLoading ? 'Loading...' : 'Search moderators, VIPs and subscribers'}
+            searchable
+            data={linkOptions}
+            value={linkUserId}
+            onChange={setLinkUserId}
+          />
+          <Group justify="flex-end" gap="xs">
+            <Button size="xs" variant="default" disabled={personMutation.isPending} onClick={() => setLinkTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              size="xs"
+              leftSection={<Link2 size={13} />}
+              disabled={!linkUserId}
+              loading={personMutation.isPending}
+              onClick={() => {
+                if (!linkTarget || !linkUserId) return;
+                const id = linkTarget.id;
+                const userId = linkUserId;
+                personMutation.mutate({
+                  action: () => linkFishToPerson(id, userId),
+                  fishId: id,
+                  done: `'${linkTarget.name}' is linked.`,
+                  close: true,
+                  sessionId: -1,
+                });
+              }}
+            >
+              Link
+            </Button>
+          </Group>
+        </Stack>
       </Modal>
 
       {/* Delete Fish Confirmation Modal */}

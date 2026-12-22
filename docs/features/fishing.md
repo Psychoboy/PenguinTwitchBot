@@ -16,7 +16,7 @@ In the [Overlay Editor](/features/overlay-editor), add the **Fishing** widget. A
 | `!fishstats` | Your gold, catches and best fish |
 | `!fishgear` | What you're using |
 | `!fishrepair` | Repairs your gear |
-| `!fishdex` | Your collection. Add a fish's name to look it up |
+| `!fishdex` | Your collection. Add a fish's name to look it up. [People fish](#people-fish) are counted on their own lines |
 | `!fishfrenzy` | Shows the frenzy that's running |
 | `!fishtourney` or `!blitz` | Shows the tournament that's running |
 
@@ -44,6 +44,20 @@ Open **Fishing Admin → Manage Fish & Shop**.
 ### Fish Types
 
 Add, change or turn off fish. For each you can set a weight, gold, categories such as `Shark`, a picture and its own catch sound. The rarity updates by itself when you change the gold.
+
+### People Fish
+
+Your moderators, VIPs and subscribers can be fish too, with their Twitch picture. Turn it on in the **People Fish** tab.
+
+- **Roles:** each role has its own card: rarity, category, gold, weight, and how recently someone must have been seen in chat to count. Being in the chatter list counts as seen, even without sending a message. By default moderators are Mythical, VIPs Legendary and subscribers Epic. Moderators and VIPs share the **Mods & VIPs** category, and subscribers get **Subscribers**.
+- **One fish per person:** someone with several roles is one fish, using the first role in **Role priority** that's turned on and that they meet. If a VIP hasn't been seen recently enough but is still a subscriber, they become a subscriber fish.
+- **How often they're caught:** **Share of rarity** is the part of that rarity's catches that go to the role's people fish, 25% by default. The rest go to your other fish of that rarity. How often each rarity comes up doesn't change. Two exceptions: if a rarity has only people fish, they share all of it, and if the shares in one rarity add up to more than 100%, they're scaled down to fit and your other fish of that rarity can't be caught.
+- **Keeping it current:** roles come from Twitch every hour, and pictures are checked every 24 hours. **Sync now** updates the fish right away from the roles the bot already has; it doesn't ask Twitch for roles, so a VIP given or removed on Twitch shows after the next hourly check. **Refresh avatars** downloads everyone's picture again. Someone who loses their role, opts out or gets banned has their fish turned off, not deleted, so their catches stay in everyone's history.
+- **Who's left out:** the list shows everyone with a role and why someone isn't a fish: opted out, not seen recently, a bot, banned, or their role is turned off. Use **Opt out** for anyone who'd rather not be a fish.
+- **Changing one person's fish:** edit it on the **Fish Types** tab like any other fish. Anything you change, such as the name, picture, rarity or gold, stays as you set it, and the sync leaves it alone. Each changed field shows **Reset**, and **Reset to defaults** puts everything back to the role settings and their Twitch picture.
+- **A fish you already made for someone:** click **Link to person** on it. It becomes their people fish and keeps its name, picture, rarity, gold and catches. The tab suggests links when a fish has the same name as someone with a role, but names aren't proof, so check it's the right person. Link before turning People Fish on, or the sync makes them a second fish first (that one is turned off when you link).
+- **Fish Dex:** people fish don't count toward the main species total. Each people category gets its own line, such as `Subscribers: 3/40`. In your own Dex Summary message, use `{people}` to show them.
+- **Triggers:** catch triggers get `%fish_person_user_id%` and `%fish_person_role%`, so you can [run an action](/actions/game-triggers) when someone catches a moderator.
 
 ### Shop Items
 

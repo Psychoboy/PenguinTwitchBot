@@ -17,8 +17,7 @@ public sealed class FishingFishAdminController(
     IFishingHelpDataService helpDataService,
     IFishingOverlayDisplaySettingsService overlayDisplaySettingsService,
     IFishingAudioResolver audioResolver,
-    ImageProcessingService imageProcessor,
-    IWebHostEnvironment webHostEnvironment,
+    IFishImageFiles fishImages,
     IUploadLimitSettingsService uploadLimits,
     ILogger<FishingFishAdminController> logger) : ControllerBase
 {
@@ -72,14 +71,29 @@ public sealed class FishingFishAdminController(
             return Problem(title: "Not found", detail: "Fish type not found.", statusCode: StatusCodes.Status404NotFound);
         }
 
+        var before = (existing.Name, existing.Rarity, existing.BaseWeight, existing.BaseGold,
+            Categories: existing.Categories.Select(c => c.Category).Order().ToList());
         existing.Name = request!.Name.Trim();
         existing.Rarity = (FishRarity)request.Rarity;
         existing.BaseWeight = Math.Round(Math.Max(0.0, request.BaseWeight), 2);
         existing.BaseGold = Math.Max(1, request.BaseGold);
-        existing.Enabled = request.Enabled;
         existing.Categories = NormalizeCategories(request.Categories)
             .Select(c => new FishCategory { Id = Guid.NewGuid(), FishTypeId = existing.Id, Category = c })
             .ToList();
+        if (existing.PersonUserId == null)
+        {
+            existing.Enabled = request.Enabled;
+        }
+        else
+        {
+            // People fish are switched on and off by the sync; a changed field becomes an override it leaves alone.
+            if (existing.Name != before.Name) existing.PersonOverrides |= PersonFishOverrides.Name;
+            if (existing.Rarity != before.Rarity) existing.PersonOverrides |= PersonFishOverrides.Rarity;
+            if (existing.BaseWeight != before.BaseWeight) existing.PersonOverrides |= PersonFishOverrides.Weight;
+            if (existing.BaseGold != before.BaseGold) existing.PersonOverrides |= PersonFishOverrides.Gold;
+            if (!existing.Categories.Select(c => c.Category).Order().SequenceEqual(before.Categories))
+                existing.PersonOverrides |= PersonFishOverrides.Category;
+        }
 
         await fishingService.UpdateFishType(existing);
         helpDataService.InvalidateCache();
@@ -97,6 +111,10 @@ public sealed class FishingFishAdminController(
         if (existing == null)
         {
             return Problem(title: "Not found", detail: "Fish type not found.", statusCode: StatusCodes.Status404NotFound);
+        }
+        if (existing.PersonUserId != null)
+        {
+            return Problem(title: "People fish", detail: "The sync would make this fish again. Unlink it, or opt the person out on the People Fish tab.", statusCode: StatusCodes.Status400BadRequest);
         }
 
         await fishingService.DeleteFishType(id);
@@ -131,8 +149,6 @@ public sealed class FishingFishAdminController(
             return Problem(title: "Not found", detail: "Fish type not found.", statusCode: StatusCodes.Status404NotFound);
         }
 
-        var fishesPath = GetFishesDirectory();
-        Directory.CreateDirectory(fishesPath);
         var otherFishKeys = await GetOtherFishMediaKeysAsync(fish.Id);
 
         // Custom audio and its volume override are keyed by the image stem, so keep it unless another fish shares it.
@@ -141,37 +157,17 @@ public sealed class FishingFishAdminController(
             ? oldBase
             : BuildUniqueMediaKey(fish, otherFishKeys);
 
-        var stagingPath = Path.Combine(fishesPath, $".staging-{Guid.NewGuid():N}");
-        ImageProcessingResult processed;
         try
         {
-            await using (var stream = file.OpenReadStream())
-            {
-                processed = await imageProcessor.ProcessImageAsync(stream, stagingPath, baseFileName);
-            }
-
-            foreach (var stagedName in processed.ProcessedFiles.Values.Distinct(StringComparer.OrdinalIgnoreCase))
-            {
-                System.IO.File.Move(Path.Combine(stagingPath, stagedName), Path.Combine(fishesPath, stagedName), overwrite: true);
-            }
-
-            imageProcessor.DeleteOtherFormats(fishesPath, baseFileName);
+            await using var stream = file.OpenReadStream();
+            fish.ImageFileName = await fishImages.SaveAsync(stream, baseFileName);
+            if (fish.PersonUserId != null) fish.PersonOverrides |= PersonFishOverrides.Image;
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Fish image upload for {FishId} could not be processed.", fish.Id);
             return Problem(title: "Invalid image", detail: "The image could not be processed. Make sure it is a valid image file.", statusCode: StatusCodes.Status400BadRequest);
         }
-        finally
-        {
-            TryDeleteDirectory(stagingPath);
-        }
-
-        fish.ImageFileName = processed.ProcessedFiles.TryGetValue("original", out var orig)
-            ? orig
-            : processed.ProcessedFiles.TryGetValue("medium", out var med)
-                ? med
-                : $"{baseFileName}.webp";
 
         await fishingService.UpdateFishType(fish);
         helpDataService.InvalidateCache();
@@ -180,7 +176,7 @@ public sealed class FishingFishAdminController(
             !string.Equals(oldBase, baseFileName, StringComparison.OrdinalIgnoreCase) &&
             !otherFishKeys.Contains(oldBase))
         {
-            imageProcessor.DeleteImageAndVariants(fishesPath, oldBase);
+            fishImages.DeleteImageAndVariants(oldBase);
         }
 
         var overlayDisplay = await overlayDisplaySettingsService.GetAsync();
@@ -372,19 +368,7 @@ public sealed class FishingFishAdminController(
         return otherFishKeys.Contains(baseKey) ? $"{baseKey}_{fish.Id.ToString("N")[..8]}" : baseKey;
     }
 
-    private void TryDeleteDirectory(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Could not remove staging directory {Path}.", path);
-        }
-    }
-
-    private string GetFishesDirectory() => Path.Combine(webHostEnvironment.WebRootPath, "fishes");
+    private string GetFishesDirectory() => fishImages.FishesDirectory;
 
     private static void DeleteExistingSoundFiles(string fishesPath, string soundKey)
     {
