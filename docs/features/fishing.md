@@ -128,4 +128,4 @@ If you made your own `!fish` action before this was built in, turn one of them o
 
 ## Fish pictures
 
-Upload pictures up to 10 MB on each fish. If you copied files into the folder yourself, or pictures load slowly, open **Fishing Admin → Manage Images** and click **Process All Images** to make smaller versions.
+Upload a picture and a sound on each fish, up to the [upload limit](/running/network#upload-limits). If you copied files into the folder yourself, or pictures load slowly, open **Fishing Admin → Manage Images** and click **Process All Images** to make smaller versions. If two files share a name, such as `sunfish.jpg` and `sunfish.webp`, the newest one is used.

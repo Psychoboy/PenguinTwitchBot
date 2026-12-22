@@ -96,8 +96,6 @@ export interface DropGameThemeDto {
   balloonAnvilImageUrl: string;
   balloonNudgeImageUrl: string;
   balloonWindGustImageUrl: string;
-  curlingStoneImageUrl: string;
-  curlingHouseImageUrl: string;
   golfBallImageUrl: string;
   golfFlagPinImageUrl: string;
   golfGreenImageUrl: string;

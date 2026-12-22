@@ -277,7 +277,7 @@
     function getTrackMetrics() {
         const metrics = DropGamesCommon.getStripMetrics(width, height, boardConfig, 84.0);
         const ballRadius = Math.max(11, Math.min(24, metrics.breadth * 0.22));
-        // Compact putting green matching Curling house footprint (~42% of strip breadth radius)
+        // Compact putting green (~42% of strip breadth radius)
         const greenRadius = Math.max(36, Math.min(metrics.breadth * 0.44, ballRadius * 3.2));
         const cupRadius = Math.max(6, Math.min(13, ballRadius * 0.65));
         return {

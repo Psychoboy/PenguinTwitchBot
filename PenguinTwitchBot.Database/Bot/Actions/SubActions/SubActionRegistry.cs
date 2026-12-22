@@ -155,14 +155,13 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions
                     or SubActionTypes.PlinkoDrop or SubActionTypes.StartDropGameSession
                     or SubActionTypes.StopDropGameSession or SubActionTypes.ParachuteRockets
                     or SubActionTypes.BalloonAscent or SubActionTypes.BalloonHazards
-                    or SubActionTypes.CurlingSlide or SubActionTypes.GolfPutt
+                    or SubActionTypes.GolfPutt
                     or SubActionTypes.StarshipShowStatus or SubActionTypes.StarshipShowEvent
                     or SubActionTypes.StarshipStartExpedition or SubActionTypes.StarshipStopExpedition
                     or SubActionTypes.UfoClawControl
                     or SubActionTypes.ParachuteStartSession or SubActionTypes.ParachuteStopSession
                     or SubActionTypes.PlinkoStartSession or SubActionTypes.PlinkoStopSession
                     or SubActionTypes.BalloonStartSession or SubActionTypes.BalloonStopSession
-                    or SubActionTypes.CurlingStartSession or SubActionTypes.CurlingStopSession
                     or SubActionTypes.GolfStartSession or SubActionTypes.GolfStopSession
                     or SubActionTypes.RacingStartSession or SubActionTypes.RacingStopSession
                     or SubActionTypes.RacingJoin
@@ -185,8 +184,6 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions
                 SubActionTypes.BalloonAscent or SubActionTypes.BalloonHazards
                     or SubActionTypes.BalloonStartSession or SubActionTypes.BalloonStopSession
                     => MinigameGroups.Balloon,
-                SubActionTypes.CurlingSlide or SubActionTypes.CurlingStartSession or SubActionTypes.CurlingStopSession
-                    => MinigameGroups.Curling,
                 SubActionTypes.GolfPutt or SubActionTypes.GolfStartSession or SubActionTypes.GolfStopSession
                     => MinigameGroups.Golf,
                 SubActionTypes.RacingJoin or SubActionTypes.RacingStartSession or SubActionTypes.RacingStopSession

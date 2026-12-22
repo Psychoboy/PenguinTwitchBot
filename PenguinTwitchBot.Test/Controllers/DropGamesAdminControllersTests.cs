@@ -5,7 +5,6 @@ using NSubstitute;
 using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.Games.Balloon;
 using PenguinTwitchBot.Bot.Commands.Games.Common;
-using PenguinTwitchBot.Bot.Commands.Games.Curling;
 using PenguinTwitchBot.Bot.Commands.Games.Golf;
 using PenguinTwitchBot.Bot.Commands.Games.Platform;
 using PenguinTwitchBot.Bot.Commands.Games.Parachute;
@@ -82,10 +81,9 @@ public class DropGamesAdminControllersTests
         var platform = Substitute.For<IPlatformRouletteService>();
         var controller = new DropGamesExtendedAdminController(
             _settingsService, _security, Substitute.For<IFeatureRuntimeCoordinator>(),
-            Substitute.For<ICurlingGameService>(), Substitute.For<IGolfGameService>(), racing, platform,
+            Substitute.For<IGolfGameService>(), racing, platform,
             NullLogger<DropGamesExtendedAdminController>.Instance);
 
-        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.SaveCurling(null!)));
         Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.SaveGolf(null!)));
         Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.SaveRacing(null!)));
 
@@ -94,7 +92,6 @@ public class DropGamesAdminControllersTests
         await _settingsService.Received(1).SaveSettingsAsync(_settings);
         await racing.Received(1).ClearSessionQueueAsync();
 
-        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.TestCurling(new DropGameTestActionRequest("explode"))));
         Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.TestGolf(new DropGameTestActionRequest("explode"))));
         var disabled = OkValue(await controller.TestRacing(new DropGameTestActionRequest("explode")));
         Assert.Equal("warning", disabled.Severity);

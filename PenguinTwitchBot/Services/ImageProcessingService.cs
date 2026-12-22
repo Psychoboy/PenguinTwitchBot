@@ -202,6 +202,8 @@ namespace PenguinTwitchBot.Services
                          && !Path.GetFileName(f).Contains("_small")
                          && !Path.GetFileName(f).Contains("_medium")
                          && !Path.GetFileName(f).Contains("_large"))
+                .GroupBy(f => Path.GetFileNameWithoutExtension(f), StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.OrderByDescending(File.GetLastWriteTimeUtc).First())
                 .ToList();
 
             _logger.LogInformation($"Found {files.Count} images to process");
@@ -237,7 +239,16 @@ namespace PenguinTwitchBot.Services
         /// <summary>
         /// Delete old image files (useful when replacing images)
         /// </summary>
-        public void DeleteImageAndVariants(string directory, string baseFileName)
+        public void DeleteImageAndVariants(string directory, string baseFileName) =>
+            DeleteImageFiles(directory, baseFileName, keepExtension: null);
+
+        /// <summary>
+        /// Delete files under the same name in other formats, such as an older upload's .jpg next to the new .webp.
+        /// </summary>
+        public void DeleteOtherFormats(string directory, string baseFileName) =>
+            DeleteImageFiles(directory, baseFileName, keepExtension: ".webp");
+
+        private void DeleteImageFiles(string directory, string baseFileName, string? keepExtension)
         {
             var imageExtensions = new[] { ".webp", ".png", ".jpg", ".jpeg", ".gif", ".bmp" };
 
@@ -252,7 +263,7 @@ namespace PenguinTwitchBot.Services
 
             foreach (var pattern in patterns)
             {
-                foreach (var ext in imageExtensions)
+                foreach (var ext in imageExtensions.Where(e => e != keepExtension))
                 {
                     var filePath = Path.Combine(directory, $"{pattern}{ext}");
                     if (File.Exists(filePath))

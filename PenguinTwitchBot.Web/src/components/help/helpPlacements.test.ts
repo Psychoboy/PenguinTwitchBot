@@ -32,7 +32,6 @@ const PLACEMENTS: [string, string][] = [
   ['games/BalloonAscentPage.tsx', 'helpTopic="balloon-game"'],
   ['games/ChatGameSettingsPage.tsx', 'topic="game-settings"'],
   ['games/ChatGameSettingsPage.tsx', "topic={data.helpTopic ?? 'game-settings'}"],
-  ['games/CurlingGamePage.tsx', 'helpTopic="curling-game"'],
   ['games/PlatformRoulettePage.tsx', 'helpTopic="platform-game"'],
   ['games/GameThemesPage.tsx', 'topic="game-themes"'],
   ['games/GamesHubPage.tsx', 'topic="games-hub"'],

@@ -35,6 +35,11 @@ namespace PenguinTwitchBot.Database.Repository.Repositories
                 .ToList();
         }, LazyThreadSafetyMode.ExecutionAndPublication);
 
+        private static readonly Lazy<HashSet<string>> _discriminators = new(() =>
+            _derivedTypes.Value.Select(d => (string)d.TypeDiscriminator!).ToHashSet(StringComparer.Ordinal));
+
+        public static bool IsKnownDiscriminator(string discriminator) => _discriminators.Value.Contains(discriminator);
+
         public override JsonTypeInfo GetTypeInfo(Type type, JsonSerializerOptions options)
         {
             JsonTypeInfo jsonTypeInfo = base.GetTypeInfo(type, options);
@@ -58,6 +63,48 @@ namespace PenguinTwitchBot.Database.Repository.Repositories
             }
 
             return jsonTypeInfo;
+        }
+    }
+
+    /// <summary>Drops nested sub-actions whose type was removed from the bot, so stored If/Else actions still load.</summary>
+    public sealed class SkipRemovedSubActionsConverter : JsonConverter<List<SubActionType>>
+    {
+        public override List<SubActionType> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            var list = new List<SubActionType>();
+            using var document = JsonDocument.ParseValue(ref reader);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                return list;
+            }
+
+            foreach (var element in document.RootElement.EnumerateArray())
+            {
+                if (element.ValueKind == JsonValueKind.Object &&
+                    element.TryGetProperty("$type", out var discriminator) &&
+                    discriminator.ValueKind == JsonValueKind.String &&
+                    !SubActionTypeResolver.IsKnownDiscriminator(discriminator.GetString()!))
+                {
+                    continue;
+                }
+
+                if (element.Deserialize<SubActionType>(options) is { } subAction)
+                {
+                    list.Add(subAction);
+                }
+            }
+
+            return list;
+        }
+
+        public override void Write(Utf8JsonWriter writer, List<SubActionType> value, JsonSerializerOptions options)
+        {
+            writer.WriteStartArray();
+            foreach (var subAction in value)
+            {
+                JsonSerializer.Serialize(writer, subAction, options);
+            }
+            writer.WriteEndArray();
         }
     }
 }

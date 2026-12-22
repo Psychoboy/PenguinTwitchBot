@@ -65,7 +65,6 @@ public sealed class GamesHubController(
             ["parachute"] = drop.Parachute.GameEnabled,
             ["plinko"] = drop.Plinko.GameEnabled,
             ["balloon"] = drop.Balloon.GameEnabled,
-            ["curling"] = drop.Curling.GameEnabled,
             ["golf"] = drop.Golf.GameEnabled,
             ["racing"] = drop.Racing.GameEnabled,
             ["platform"] = drop.Platform.GameEnabled,

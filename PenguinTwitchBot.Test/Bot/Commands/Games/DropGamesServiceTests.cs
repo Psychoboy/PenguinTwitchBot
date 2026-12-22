@@ -14,7 +14,6 @@ using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Bot.Commands.Games.Parachute;
 using PenguinTwitchBot.Bot.Commands.Games.Plinko;
 using PenguinTwitchBot.Bot.Commands.Games.Balloon;
-using PenguinTwitchBot.Bot.Commands.Games.Curling;
 using PenguinTwitchBot.Bot.Commands.Games.Golf;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Events.Chat;
@@ -77,12 +76,10 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             Assert.False(defaults.Parachute.GameEnabled);
             Assert.False(defaults.Plinko.GameEnabled);
             Assert.False(defaults.Balloon.GameEnabled);
-            Assert.False(defaults.Curling.GameEnabled);
             Assert.False(defaults.Golf.GameEnabled);
             Assert.False(legacyJson.Parachute.GameEnabled);
             Assert.False(legacyJson.Plinko.GameEnabled);
             Assert.False(legacyJson.Balloon.GameEnabled);
-            Assert.False(legacyJson.Curling.GameEnabled);
             Assert.False(legacyJson.Golf.GameEnabled);
         }
 
@@ -96,19 +93,16 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             var parachute = CreateParachuteService(settingsService.Object);
             var plinko = CreatePlinkoService(settingsService.Object);
             var balloon = CreateBalloonService(settingsService: settingsService.Object);
-            var curling = CreateCurlingService(CreateDropRegistry(), settingsService.Object);
             var golf = CreateGolfService(CreateDropRegistry(), settingsService.Object);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => parachute.StartSessionAsync());
             await Assert.ThrowsAsync<InvalidOperationException>(() => plinko.StartSessionAsync());
             await Assert.ThrowsAsync<InvalidOperationException>(() => balloon.StartSessionAsync());
-            await Assert.ThrowsAsync<InvalidOperationException>(() => curling.StartSessionAsync());
             await Assert.ThrowsAsync<InvalidOperationException>(() => golf.StartSessionAsync());
 
             Assert.Empty(await parachute.TriggerParachuteDropAsync(args));
             Assert.Empty(await plinko.TriggerPlinkoDropAsync(args));
             Assert.Empty(await balloon.TriggerBalloonAscentAsync(args));
-            Assert.Empty(await curling.TriggerCurlingSlideAsync(args));
             Assert.Empty(await golf.TriggerGolfShotAsync(args));
         }
 
@@ -119,7 +113,6 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             settings.Parachute.GameEnabled = true;
             settings.Plinko.GameEnabled = true;
             settings.Balloon.GameEnabled = true;
-            settings.Curling.GameEnabled = true;
             settings.Golf.GameEnabled = true;
             var settingsService = new Mock<IDropGamesSettingsService>();
             settingsService.Setup(service => service.GetSettingsAsync()).ReturnsAsync(settings);
@@ -127,27 +120,26 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             var parachute = CreateParachuteService(settingsService.Object);
             var plinko = CreatePlinkoService(settingsService.Object);
             var balloon = CreateBalloonService(settingsService: settingsService.Object);
-            var curling = CreateCurlingService(CreateDropRegistry(), settingsService.Object);
             var golf = CreateGolfService(CreateDropRegistry(), settingsService.Object);
             var startSessions = new Func<Task<DropGameSessionDto>>[]
             {
                 () => parachute.StartSessionAsync(), () => plinko.StartSessionAsync(), () => balloon.StartSessionAsync(),
-                () => curling.StartSessionAsync(), () => golf.StartSessionAsync()
+                () => golf.StartSessionAsync()
             };
             var queuedCounts = new Func<int>[]
             {
                 parachute.GetQueuedSessionCount, plinko.GetQueuedSessionCount, balloon.GetQueuedSessionCount,
-                curling.GetQueuedSessionCount, golf.GetQueuedSessionCount
+                golf.GetQueuedSessionCount
             };
             var clearQueues = new Func<Task>[]
             {
                 parachute.ClearSessionQueueAsync, plinko.ClearSessionQueueAsync, balloon.ClearSessionQueueAsync,
-                curling.ClearSessionQueueAsync, golf.ClearSessionQueueAsync
+                golf.ClearSessionQueueAsync
             };
             var currentSessions = new Func<DropGameSessionDto?>[]
             {
                 parachute.GetCurrentSession, plinko.GetCurrentSession, balloon.GetCurrentSession,
-                curling.GetCurrentSession, golf.GetCurrentSession
+                golf.GetCurrentSession
             };
 
             for (var index = 0; index < startSessions.Length; index++)
@@ -175,7 +167,6 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
                 settings.Parachute.GameEnabled = true;
                 settings.Plinko.GameEnabled = true;
                 settings.Balloon.GameEnabled = true;
-                settings.Curling.GameEnabled = true;
                 settings.Golf.GameEnabled = true;
                 return settings;
             }
@@ -242,23 +233,6 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
                 settingsService ?? CreateSettingsService(),
                 dropRegistry ?? CreateDropRegistry(),
                 NullLogger<BalloonAscentService>.Instance);
-        }
-
-        private CurlingGameService CreateCurlingService(
-            IDropRegistry? dropRegistry = null,
-            IDropGamesSettingsService? settingsService = null)
-        {
-            return new CurlingGameService(
-                _serviceBackbone.Object,
-                _commandHandler.Object,
-                _defaultCommandTriggerService.Object,
-                _scopeFactory.Object,
-                _emoteService.Object,
-                _webSocketMessenger.Object,
-                _dispatcher.Object,
-                settingsService ?? CreateSettingsService(),
-                dropRegistry ?? CreateDropRegistry(),
-                NullLogger<CurlingGameService>.Instance);
         }
 
         private GolfGameService CreateGolfService(
@@ -1189,63 +1163,6 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             };
             await balloonService.OnCommand(this, vipStopArgs);
             Assert.Null(balloonService.GetCurrentSession());
-        }
-
-        [Fact]
-        public async Task Curling_EnforcesConfigurableControlCommandMinimumRank_FromChat()
-        {
-            var settingsService = CreateSettingsService();
-            var curlingService = CreateCurlingService(CreateDropRegistry(), settingsService);
-            var settings = await settingsService.GetSettingsAsync();
-            settings.Curling.ControlCommandMinimumRank = Rank.Moderator;
-            await settingsService.SaveSettingsAsync(settings);
-
-            _commandHandler.Setup(x => x.GetCommand("curling")).Returns(new Command(
-                new BaseCommandProperties { CommandName = "curling" }, curlingService));
-
-            var vipArgs = new CommandEventArgs
-            {
-                Command = "curling",
-                Arg = "start",
-                Args = ["start"],
-                Name = "vipuser",
-                DisplayName = "VipUser",
-                UserId = "vip-1",
-                IsVip = true
-            };
-            await curlingService.OnCommand(this, vipArgs);
-            Assert.Null(curlingService.GetCurrentSession());
-
-            settings.Curling.ControlCommandMinimumRank = Rank.Vip;
-            await settingsService.SaveSettingsAsync(settings);
-
-            await curlingService.OnCommand(this, vipArgs);
-            Assert.NotNull(curlingService.GetCurrentSession());
-
-            var viewerArgs = new CommandEventArgs
-            {
-                Command = "curling",
-                Arg = "stop",
-                Args = ["stop"],
-                Name = "vieweruser",
-                DisplayName = "ViewerUser",
-                UserId = "viewer-1"
-            };
-            await curlingService.OnCommand(this, viewerArgs);
-            Assert.NotNull(curlingService.GetCurrentSession());
-
-            var vipStopArgs = new CommandEventArgs
-            {
-                Command = "curling",
-                Arg = "stop",
-                Args = ["stop"],
-                Name = "vipuser",
-                DisplayName = "VipUser",
-                UserId = "vip-1",
-                IsVip = true
-            };
-            await curlingService.OnCommand(this, vipStopArgs);
-            Assert.Null(curlingService.GetCurrentSession());
         }
 
         [Fact]
@@ -2911,10 +2828,9 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
         }
 
         [Fact]
-        public async Task CurlingAndGolfStartTriggersExposeTriggeredBy()
+        public async Task GolfStartTriggerExposesTriggeredBy()
         {
             var settingsService = CreateSettingsService();
-            var curlingService = CreateCurlingService(CreateDropRegistry(), settingsService);
             var golfService = CreateGolfService(CreateDropRegistry(), settingsService);
             var startVariables = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
             _defaultCommandTriggerService.Setup(x => x.TriggerDefaultCommandEventAsync(
@@ -2924,18 +2840,15 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
                     It.IsAny<Dictionary<string, string>>()))
                 .Callback<string, string, CommandEventArgs, Dictionary<string, string>?>((_, eventType, _, variables) =>
                 {
-                    if (variables != null && eventType is DefaultCommandEventTypes.CurlingStart or DefaultCommandEventTypes.GolfStart)
+                    if (variables != null && eventType is DefaultCommandEventTypes.GolfStart)
                     {
                         startVariables[eventType] = variables;
                     }
                 })
                 .Returns(Task.CompletedTask);
 
-            await curlingService.StartSessionAsync(60, triggeredBy: "CurlingMod");
             await golfService.StartSessionAsync(60, triggeredBy: "GolfMod");
 
-            Assert.Equal("CurlingMod", startVariables[DefaultCommandEventTypes.CurlingStart]["TriggeredBy"]);
-            Assert.Equal("CurlingMod", startVariables[DefaultCommandEventTypes.CurlingStart]["User"]);
             Assert.Equal("GolfMod", startVariables[DefaultCommandEventTypes.GolfStart]["TriggeredBy"]);
             Assert.Equal("GolfMod", startVariables[DefaultCommandEventTypes.GolfStart]["User"]);
         }
@@ -3114,42 +3027,6 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             Assert.DoesNotContain(DefaultCommandEventTypes.BalloonLose, firedEvents);
             Assert.NotNull(outcomeVariables);
             Assert.Equal("6.0", outcomeVariables["DistanceFromCenter"]);
-        }
-
-        [Fact]
-        public async Task CurlingProcessCompletionAsync_OnBullseye_FiresBothBullseyeAndWinTriggers()
-        {
-            var curlingSut = CreateCurlingService();
-            var firedEvents = new List<string>();
-            _defaultCommandTriggerService.Setup(x => x.TriggerDefaultCommandEventAsync(
-                    "curl",
-                    It.IsAny<string>(),
-                    It.IsAny<CommandEventArgs>(),
-                    It.IsAny<Dictionary<string, string>>()))
-                .Callback<string, string, CommandEventArgs, Dictionary<string, string>?>((_, eventType, _, _) => firedEvents.Add(eventType))
-                .Returns(Task.CompletedTask);
-
-            await curlingSut.ProcessCompletionAsync(new PendingDropRecord
-            {
-                DropToken = "curling-bullseye-win-token",
-                GameType = DropGameType.Curling,
-                Username = "winner1",
-                DisplayName = "Winner1",
-                UserId = "2001",
-                EventArgs = new CommandEventArgs { Command = "curl", Name = "winner1", DisplayName = "Winner1", UserId = "2001" },
-                Theme = new DropGameTheme(),
-                CreatedAtUtc = DateTime.UtcNow,
-                EarliestCompletionUtc = DateTime.UtcNow,
-                ExpiresAtUtc = DateTime.UtcNow.AddMinutes(1),
-                Score = 100,
-                IsBullseye = true,
-                IsWin = true,
-                IsHit = true
-            });
-
-            Assert.Contains(DefaultCommandEventTypes.CurlingBullseye, firedEvents);
-            Assert.Contains(DefaultCommandEventTypes.CurlingWin, firedEvents);
-            Assert.DoesNotContain(DefaultCommandEventTypes.CurlingLose, firedEvents);
         }
 
         [Fact]
@@ -4005,31 +3882,31 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
                   .Callback<string, string>((topic, json) => queuedMessages.Add((topic, json)))
                   .Returns(Task.CompletedTask);
 
-            // Broadcast game status for curling -> should notify parachute, plinko, balloon
+            // Broadcast game status for golf -> should notify parachute, plinko, balloon
             await DropGameBroadcastCoordinator.BroadcastOtherGameStatusAsync(
-                mockWs.Object, NullLogger.Instance, WsTopics.Curling, "curling", isOtherGameActive: true);
+                mockWs.Object, NullLogger.Instance, WsTopics.Golf, "golf", isOtherGameActive: true);
 
             var topicsNotified = queuedMessages.Select(m => m.Topic).Distinct().ToList();
             Assert.Contains(WsTopics.Parachute, topicsNotified);
             Assert.Contains(WsTopics.Plinko, topicsNotified);
             Assert.Contains(WsTopics.Balloon, topicsNotified);
-            Assert.DoesNotContain(WsTopics.Curling, topicsNotified);
+            Assert.DoesNotContain(WsTopics.Golf, topicsNotified);
 
             var firstJson = queuedMessages[0].Json;
             Assert.Contains("\"type\":\"other_game_status\"", firstJson);
             Assert.Contains("\"isOtherGameActive\":true", firstJson);
-            Assert.Contains("\"otherGame\":\"curling\"", firstJson);
+            Assert.Contains("\"otherGame\":\"golf\"", firstJson);
 
             queuedMessages.Clear();
 
-            // Broadcast drop active for balloon -> should notify parachute, plinko, curling
+            // Broadcast drop active for balloon -> should notify parachute, plinko, golf
             await DropGameBroadcastCoordinator.BroadcastOtherDropActiveAsync(
                 mockWs.Object, NullLogger.Instance, WsTopics.Balloon, durationSeconds: 8.5);
 
             var dropTopics = queuedMessages.Select(m => m.Topic).Distinct().ToList();
             Assert.Contains(WsTopics.Parachute, dropTopics);
             Assert.Contains(WsTopics.Plinko, dropTopics);
-            Assert.Contains(WsTopics.Curling, dropTopics);
+            Assert.Contains(WsTopics.Golf, dropTopics);
             Assert.DoesNotContain(WsTopics.Balloon, dropTopics);
 
             var dropJson = queuedMessages[0].Json;
@@ -4103,7 +3980,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             Assert.Equal(15, bHeader.YOffset);
             Assert.Equal(19, bHeader.NameFontSize);
 
-            var cSettings = new CurlingGameSettings
+            var cSettings = new GolfGameSettings
             {
                 ShowHeaderBanner = true,
                 ShowTimer = true,
@@ -4126,226 +4003,6 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
         }
 
         [Fact]
-        public async Task DropGameCompleteHandler_Curling_Authorized_TrustsClientOutcome()
-        {
-            var dropRegistry = CreateDropRegistry();
-            var settingsService = CreateSettingsService();
-            var parachuteServiceMock = new Mock<IParachuteDropService>();
-            var plinkoServiceMock = new Mock<IPlinkoDropService>();
-            var balloonServiceMock = new Mock<IBalloonAscentService>();
-            var curlingServiceMock = new Mock<ICurlingGameService>();
-            var coordinatorMock = new Mock<IFeatureRuntimeCoordinator>();
-            coordinatorMock.Setup(c => c.IsEnabled(FeatureKeys.DropGames)).Returns(true);
-            var securityService = CreateOverlaySecurityService();
-            var validKey = await securityService.GetOverlayKeyAsync();
-
-            var now = DateTime.UtcNow;
-            var record = new PendingDropRecord
-            {
-                DropToken = "curling-auth-token",
-                GameType = DropGameType.Curling,
-                Username = "curler_1",
-                DisplayName = "Curler1",
-                UserId = "user-curl-1",
-                EventArgs = new CommandEventArgs { Command = "curl", Name = "curler_1", DisplayName = "Curler1", UserId = "user-curl-1" },
-                Theme = new DropGameTheme(),
-                CreatedAtUtc = now.AddSeconds(-6),
-                EarliestCompletionUtc = now.AddSeconds(-1),
-                ExpiresAtUtc = now.AddSeconds(60)
-            };
-
-            dropRegistry.RegisterDrop(record);
-
-            var handler = new DropGameCompleteHandler(
-                dropRegistry,
-                parachuteServiceMock.Object,
-                plinkoServiceMock.Object,
-                settingsService,
-                securityService,
-                coordinatorMock.Object,
-                balloonServiceMock.Object,
-                curlingServiceMock.Object);
-
-            var notification = new DropGameCompleteNotification(
-                "curling-auth-token",
-                landingX: 0.842,
-                score: 100,
-                isBullseye: true,
-                isWin: true,
-                isHit: true,
-                overlayKey: validKey);
-
-            await handler.Handle(notification, CancellationToken.None);
-
-            curlingServiceMock.Verify(s => s.ProcessCompletionAsync(It.Is<PendingDropRecord>(r =>
-                r.DropToken == "curling-auth-token" &&
-                r.Score == 100 &&
-                r.IsBullseye == true &&
-                r.IsWin == true &&
-                r.IsHit == true &&
-                r.LandingX == 0.842)), Times.Once);
-        }
-
-        [Fact]
-        public async Task DropGameCompleteHandler_Curling_Unauthorized_ReturnsEarly()
-        {
-            var dropRegistry = CreateDropRegistry();
-            var settingsService = CreateSettingsService();
-            var parachuteServiceMock = new Mock<IParachuteDropService>();
-            var plinkoServiceMock = new Mock<IPlinkoDropService>();
-            var balloonServiceMock = new Mock<IBalloonAscentService>();
-            var curlingServiceMock = new Mock<ICurlingGameService>();
-            var coordinatorMock = new Mock<IFeatureRuntimeCoordinator>();
-            coordinatorMock.Setup(c => c.IsEnabled(FeatureKeys.DropGames)).Returns(true);
-            var securityService = CreateOverlaySecurityService();
-
-            var now = DateTime.UtcNow;
-            var record = new PendingDropRecord
-            {
-                DropToken = "curling-unauth-token",
-                GameType = DropGameType.Curling,
-                Username = "attacker",
-                DisplayName = "Attacker",
-                UserId = "attacker-1",
-                EventArgs = new CommandEventArgs { Command = "curl", Name = "attacker", DisplayName = "Attacker", UserId = "attacker-1" },
-                Theme = new DropGameTheme(),
-                CreatedAtUtc = now.AddSeconds(-6),
-                EarliestCompletionUtc = now.AddSeconds(-1),
-                ExpiresAtUtc = now.AddSeconds(60)
-            };
-
-            dropRegistry.RegisterDrop(record);
-
-            var handler = new DropGameCompleteHandler(
-                dropRegistry,
-                parachuteServiceMock.Object,
-                plinkoServiceMock.Object,
-                settingsService,
-                securityService,
-                coordinatorMock.Object,
-                balloonServiceMock.Object,
-                curlingServiceMock.Object);
-
-            var notification = new DropGameCompleteNotification(
-                "curling-unauth-token",
-                landingX: 0.84,
-                score: 100,
-                isBullseye: true,
-                isWin: true,
-                overlayKey: "invalid-key");
-
-            await handler.Handle(notification, CancellationToken.None);
-
-            curlingServiceMock.Verify(s => s.ProcessCompletionAsync(It.IsAny<PendingDropRecord>()), Times.Never);
-        }
-
-        [Fact]
-        public async Task CurlingGameService_TriggerCurlingSlideAsync_RegistersDropAndBroadcasts()
-        {
-            var dropRegistry = CreateDropRegistry();
-            var service = CreateCurlingService(dropRegistry);
-
-            var args = new CommandEventArgs
-            {
-                Command = "curl",
-                Name = "test_curler",
-                DisplayName = "TestCurler",
-                UserId = "curler-100",
-                Args = ["85"]
-            };
-
-            var token = await service.TriggerCurlingSlideAsync(args, power: 85.0);
-
-            Assert.False(string.IsNullOrWhiteSpace(token));
-            var registered = dropRegistry.GetPendingDrop(token);
-            Assert.NotNull(registered);
-            Assert.Equal(DropGameType.Curling, registered.GameType);
-            Assert.Equal("test_curler", registered.Username);
-        }
-
-        [Fact]
-        public async Task CurlingGameService_CenterTarget_StoresEffectiveTargetDistanceOnPendingRecord()
-        {
-            var dropRegistry = CreateDropRegistry();
-            var settingsService = CreateSettingsService();
-            var settings = await settingsService.GetSettingsAsync();
-            settings.Curling.SlideDirection = CurlingSlideDirection.CenterTarget;
-            settings.Curling.TargetDistancePercent = 84.0;
-            await settingsService.SaveSettingsAsync(settings);
-            var service = CreateCurlingService(dropRegistry, settingsService);
-            var args = new CommandEventArgs
-            {
-                Command = "curl",
-                Name = "center_curler",
-                DisplayName = "CenterCurler",
-                UserId = "curler-center"
-            };
-
-            var token = await service.TriggerCurlingSlideAsync(args, power: 80.0);
-
-            var registered = dropRegistry.GetPendingDrop(token);
-            Assert.NotNull(registered);
-            Assert.Equal(50.0, registered.TargetDistancePercent);
-        }
-
-        [Fact]
-        public async Task CurlingGameService_StartAndStopSession_ManagesActiveState()
-        {
-            var dropRegistry = CreateDropRegistry();
-            var service = CreateCurlingService(dropRegistry);
-
-            var session = await service.StartSessionAsync(60, triggeredBy: "TestMod");
-
-            Assert.NotNull(session);
-            Assert.True(session.IsActive);
-            Assert.Equal("curling", session.GameType);
-            Assert.True(dropRegistry.IsSessionActive(DropGameType.Curling));
-
-            var current = service.GetCurrentSession();
-            Assert.NotNull(current);
-            Assert.True(current.IsActive);
-
-            var stopped = await service.StopSessionAsync("TestMod");
-
-            Assert.NotNull(stopped);
-            Assert.False(stopped.IsActive);
-            Assert.False(dropRegistry.IsSessionActive(DropGameType.Curling));
-            Assert.Null(service.GetCurrentSession());
-        }
-
-        [Fact]
-        public async Task CurlingGameService_LastCallCutoff_RejectsLateThrows()
-        {
-            var dropRegistry = CreateDropRegistry();
-            var settingsService = CreateSettingsService();
-            var settings = await settingsService.GetSettingsAsync();
-            settings.Curling.LastCallCutoffSeconds = 10;
-            settings.Curling.DefaultSessionDurationSeconds = 15;
-
-            var service = CreateCurlingService(dropRegistry, settingsService);
-
-            // Start 10-second session (minimum session duration)
-            await service.StartSessionAsync(10, triggeredBy: "TestMod");
-
-            var args = new CommandEventArgs
-            {
-                Command = "curl",
-                Name = "buzzer_beater",
-                DisplayName = "BuzzerBeater",
-                UserId = "bb-1"
-            };
-
-            // Session has 10s total duration <= 10s cutoff, so throw should be rejected
-            var token = await service.TriggerCurlingSlideAsync(args);
-
-            // Should not register in registry because it was rejected by Last Call cutoff
-            var registered = dropRegistry.GetPendingDrop(token);
-            Assert.Null(registered);
-
-            await service.StopSessionAsync("Cleanup");
-        }
-
-        [Fact]
         public async Task MultiGameActiveList_TrackedAndBroadcastCorrectly()
         {
             var dropRegistry = CreateDropRegistry();
@@ -4353,7 +4010,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
 
             var parachuteService = CreateParachuteService(settingsService, dropRegistry);
             var plinkoService = CreatePlinkoService(settingsService, dropRegistry);
-            var curlingService = CreateCurlingService(dropRegistry, settingsService);
+            var golfService = CreateGolfService(dropRegistry, settingsService);
 
             // 1. Start Parachute alone
             var parachuteSession = await parachuteService.StartSessionAsync(60, triggeredBy: "Mod");
@@ -4370,21 +4027,21 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             Assert.Contains("plinko", plinkoSession.ActiveGames);
             Assert.Equal(2, plinkoSession.ActiveGames.Count);
 
-            // 3. Start Curling concurrently (3 games running simultaneously)
-            var curlingSession = await curlingService.StartSessionAsync(60, triggeredBy: "Mod");
-            Assert.True(curlingSession.IsActive);
-            Assert.True(curlingSession.IsOtherGameActive);
-            Assert.Contains("parachute", curlingSession.ActiveGames);
-            Assert.Contains("plinko", curlingSession.ActiveGames);
-            Assert.Contains("curling", curlingSession.ActiveGames);
-            Assert.Equal(3, curlingSession.ActiveGames.Count);
+            // 3. Start Golf concurrently (3 games running simultaneously)
+            var golfSession = await golfService.StartSessionAsync(60, triggeredBy: "Mod");
+            Assert.True(golfSession.IsActive);
+            Assert.True(golfSession.IsOtherGameActive);
+            Assert.Contains("parachute", golfSession.ActiveGames);
+            Assert.Contains("plinko", golfSession.ActiveGames);
+            Assert.Contains("golf", golfSession.ActiveGames);
+            Assert.Equal(3, golfSession.ActiveGames.Count);
 
             // Verify registry tracks all 3 session types
             var activeTypes = dropRegistry.GetActiveSessionTypes();
             Assert.Equal(3, activeTypes.Count);
             Assert.Contains(DropGameType.Parachute, activeTypes);
             Assert.Contains(DropGameType.Plinko, activeTypes);
-            Assert.Contains(DropGameType.Curling, activeTypes);
+            Assert.Contains(DropGameType.Golf, activeTypes);
 
             // 4. Stop Parachute, verify remaining active games
             var stoppedParachute = await parachuteService.StopSessionAsync("Mod");
@@ -4393,7 +4050,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             Assert.True(stoppedParachute.IsOtherGameActive);
             Assert.DoesNotContain("parachute", stoppedParachute.ActiveGames);
             Assert.Contains("plinko", stoppedParachute.ActiveGames);
-            Assert.Contains("curling", stoppedParachute.ActiveGames);
+            Assert.Contains("golf", stoppedParachute.ActiveGames);
 
             var remainingTypes = dropRegistry.GetActiveSessionTypes();
             Assert.Equal(2, remainingTypes.Count);
@@ -4401,7 +4058,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
 
             // Clean up
             await plinkoService.StopSessionAsync("Cleanup");
-            await curlingService.StopSessionAsync("Cleanup");
+            await golfService.StopSessionAsync("Cleanup");
         }
 
         [Fact]
@@ -4832,7 +4489,6 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             var parachuteServiceMock = new Mock<IParachuteDropService>();
             var plinkoServiceMock = new Mock<IPlinkoDropService>();
             var balloonServiceMock = new Mock<IBalloonAscentService>();
-            var curlingServiceMock = new Mock<ICurlingGameService>();
             var golfServiceMock = new Mock<IGolfGameService>();
             var coordinatorMock = new Mock<IFeatureRuntimeCoordinator>();
             coordinatorMock.Setup(c => c.IsEnabled(FeatureKeys.DropGames)).Returns(true);
@@ -4866,7 +4522,6 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
                 securityService,
                 coordinatorMock.Object,
                 balloonServiceMock.Object,
-                curlingServiceMock.Object,
                 golfServiceMock.Object);
 
             // Authorized client reports a configurable score above the former 100-point server clamp.
@@ -4935,47 +4590,6 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
                 w => w.AddToQueue(
                     WsTopics.Golf,
                     It.Is<string>(json => json.Contains("\"type\":\"golf_shot\"") && json.Contains("\"decalUrl\":\"\""))),
-                Times.Once);
-        }
-
-        [Fact]
-        public async Task CurlingGameService_StartSessionAndSlide_IncludesPowerVariancePercentInPayload()
-        {
-            var dropRegistry = CreateDropRegistry();
-            var settingsService = CreateSettingsService();
-            var settings = await settingsService.GetSettingsAsync();
-            settings.Curling.PowerVariancePercent = 4.5;
-            await settingsService.SaveSettingsAsync(settings);
-
-            var curlingService = CreateCurlingService(dropRegistry, settingsService);
-
-            // 1. Session start payload includes powerVariancePercent: 4.5
-            var session = await curlingService.StartSessionAsync(60, triggeredBy: "ModUser");
-            Assert.NotNull(session);
-
-            _webSocketMessenger.Verify(
-                w => w.AddToQueue(
-                    WsTopics.Curling,
-                    It.Is<string>(json => json.Contains("\"type\":\"session_start\"") && json.Contains("\"powerVariancePercent\":4.5"))),
-                Times.Once);
-
-            // 2. Curling slide payload includes powerVariancePercent: 4.5
-            var args = new CommandEventArgs
-            {
-                Command = "curl",
-                Name = "curler_variance_test",
-                DisplayName = "CurlerVarianceTest",
-                UserId = "user-curl-var-1",
-                Args = ["80"]
-            };
-
-            var token = await curlingService.TriggerCurlingSlideAsync(args, power: 80.0);
-            Assert.False(string.IsNullOrWhiteSpace(token));
-
-            _webSocketMessenger.Verify(
-                w => w.AddToQueue(
-                    WsTopics.Curling,
-                    It.Is<string>(json => json.Contains("\"type\":\"curling_slide\"") && json.Contains("\"powerVariancePercent\":4.5"))),
                 Times.Once);
         }
 

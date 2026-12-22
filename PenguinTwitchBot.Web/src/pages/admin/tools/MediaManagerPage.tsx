@@ -1,9 +1,9 @@
-import { Button, Container, FileButton, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Button, Container, FileButton, Group, NumberInput, Paper, Stack, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Images, Upload } from 'lucide-react';
-import { useRef } from 'react';
-import { uploadMediaFile } from '../../../api/liveToolsApi';
+import { useRef, useState } from 'react';
+import { fetchMediaSettings, saveMediaSettings, uploadMediaFile } from '../../../api/liveToolsApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { MEDIA_ACCEPT_ALL, MediaLibraryView } from '../../../components/MediaLibraryView';
 
@@ -66,11 +66,67 @@ export function MediaManagerPage() {
             </FileButton>
           </Group>
 
+          <UploadLimitSetting />
+
           <Paper withBorder p="md" radius="sm">
             <MediaLibraryView showCounts />
           </Paper>
         </Stack>
       </Container>
     </AdminAccessGuard>
+  );
+}
+
+function UploadLimitSetting() {
+  const queryClient = useQueryClient();
+  const settingsQuery = useQuery({ queryKey: ['media-settings'], queryFn: ({ signal }) => fetchMediaSettings(signal) });
+  const [draft, setDraft] = useState<number | null>(null);
+  const saved = settingsQuery.data?.maxUploadSizeMb;
+  const value = draft ?? saved;
+
+  const saveMutation = useMutation({
+    mutationFn: (mb: number) => saveMediaSettings(mb),
+    onSuccess: (result) => {
+      queryClient.setQueryData(['media-settings'], result);
+      setDraft(null);
+      notifications.show({ color: 'ptbSuccess', message: `Max upload size set to ${result.maxUploadSizeMb} MB.` });
+    },
+    onError: (err) =>
+      notifications.show({
+        color: 'ptbError',
+        title: 'Save Failed',
+        message: err instanceof Error ? err.message : 'Failed to save the upload limit.',
+      }),
+  });
+
+  if (!settingsQuery.data) return null;
+
+  return (
+    <Paper withBorder p="md" radius="sm">
+      <Group align="flex-end" gap="sm" wrap="wrap">
+        <NumberInput
+          size="xs"
+          w={180}
+          label="Max Upload Size (MB)"
+          min={1}
+          max={settingsQuery.data.maxAllowedUploadSizeMb}
+          allowDecimal={false}
+          value={value}
+          onChange={(v) => typeof v === 'number' && setDraft(v)}
+        />
+        <Button
+          size="xs"
+          disabled={draft == null || draft === saved}
+          loading={saveMutation.isPending}
+          onClick={() => draft != null && saveMutation.mutate(draft)}
+        >
+          Save
+        </Button>
+        <Text size="xs" c="dimmed" maw={520}>
+          Largest file you can upload anywhere in the bot: media, alerts, sounds and fish. Behind nginx, also raise
+          client_max_body_size, which allows only 1 MB unless you change it.
+        </Text>
+      </Group>
+    </Paper>
   );
 }

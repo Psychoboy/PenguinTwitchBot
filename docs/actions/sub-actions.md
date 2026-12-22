@@ -25,7 +25,7 @@ Shows text, an image or a video on the **Alerts** widget of your [overlay](/guid
 | Custom CSS |  |  |
 | Alert channel |  | Optional channel name to route this alert to a specific overlay; leave blank for default |
 
-Upload files first under **Configuration → Tools → Media Library**. Leave **Alert channel** empty unless you have more than one Alerts widget and want to choose which one shows it.
+Upload files first under **Configuration → Tools → Media Library**, up to its **Max Upload Size**. Leave **Alert channel** empty unless you have more than one Alerts widget and want to choose which one shows it.
 
 ### Fireworks
 

@@ -60,8 +60,6 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
         [InlineData(SubActionTypes.PlinkoStopSession)]
         [InlineData(SubActionTypes.BalloonStartSession)]
         [InlineData(SubActionTypes.BalloonStopSession)]
-        [InlineData(SubActionTypes.CurlingStartSession)]
-        [InlineData(SubActionTypes.CurlingStopSession)]
         [InlineData(SubActionTypes.GolfStartSession)]
         [InlineData(SubActionTypes.GolfStopSession)]
         [InlineData(SubActionTypes.RacingStartSession)]

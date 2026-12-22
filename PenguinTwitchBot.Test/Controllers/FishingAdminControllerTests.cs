@@ -39,6 +39,7 @@ public sealed class FishingAdminControllerTests
         public ICommandHandler CommandHandler { get; } = Substitute.For<ICommandHandler>();
         public IActionCommandService ActionCommandService { get; } = Substitute.For<IActionCommandService>();
         public IWebHostEnvironment WebHostEnv { get; } = Substitute.For<IWebHostEnvironment>();
+        public IUploadLimitSettingsService UploadLimits { get; } = Substitute.For<IUploadLimitSettingsService>();
 
         public Fixture()
         {
@@ -64,7 +65,7 @@ public sealed class FishingAdminControllerTests
 
         public FishingFishAdminController Fish() => new(
             FishingService, HelpDataService, OverlayDisplayService, AudioResolver,
-            new ImageProcessingService(NullLogger<ImageProcessingService>.Instance), WebHostEnv,
+            new ImageProcessingService(NullLogger<ImageProcessingService>.Instance), WebHostEnv, UploadLimits,
             NullLogger<FishingFishAdminController>.Instance);
 
         public FishingShopAdminController Shop() => new(ShopService, AnalyticsService, HelpDataService);
@@ -119,6 +120,22 @@ public sealed class FishingAdminControllerTests
         var result = await f.Settings().SaveCoreSettings(req, CancellationToken.None);
         var obj = Assert.IsType<ObjectResult>(result.Result);
         Assert.Equal(StatusCodes.Status400BadRequest, obj.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(5 * 1024 * 1024 + 1, StatusCodes.Status400BadRequest)]
+    [InlineData(3 * 1024 * 1024, StatusCodes.Status404NotFound)]
+    public async Task UploadFishImage_UsesConfiguredUploadLimit(long length, int expectedStatus)
+    {
+        var f = new Fixture();
+        f.UploadLimits.GetMaxUploadSizeMbAsync().Returns(5);
+        var file = Substitute.For<IFormFile>();
+        file.Length.Returns(length);
+        file.FileName.Returns("fish.png");
+
+        var result = await f.Fish().UploadFishImage(Guid.NewGuid(), file);
+
+        Assert.Equal(expectedStatus, Assert.IsType<ObjectResult>(result.Result).StatusCode);
     }
 
     [Fact]

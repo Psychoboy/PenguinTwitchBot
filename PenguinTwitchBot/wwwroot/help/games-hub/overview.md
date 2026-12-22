@@ -6,7 +6,7 @@ The **Games** hub lets you manage all overlay games, chat games, and stream-wide
 
 ## Stream Chat Pacing Modes
 
-Use the **Quiet / Normal / Blitz** toggle (or Moderator+ chat commands) to control how often action-triggered timed overlay games (Parachute, Plinko, Balloon, Golf, Curling, Racing) and raffles can start:
+Use the **Quiet / Normal / Blitz** toggle (or Moderator+ chat commands) to control how often action-triggered timed overlay games (Parachute, Plinko, Balloon, Golf, Racing) and raffles can start:
 
 | Mode | Chat Command | Behavior |
 | :--- | :--- | :--- |

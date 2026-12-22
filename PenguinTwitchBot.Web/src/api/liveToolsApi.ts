@@ -88,6 +88,17 @@ export function uploadMediaFile(file: File): Promise<MediaUploadResponseDto> {
   });
 }
 
+export type MediaSettingsDto = ApiSchema<'MediaSettingsDto'>;
+
+export const fetchMediaSettings = (signal?: AbortSignal) =>
+  apiFetch<MediaSettingsDto>('/api/v1/media/settings', { signal });
+
+export const saveMediaSettings = (maxUploadSizeMb: number) =>
+  apiFetch<MediaSettingsDto>('/api/v1/media/settings', {
+    method: 'PUT',
+    body: JSON.stringify({ maxUploadSizeMb }),
+  });
+
 export function deleteMediaFile(fileName: string): Promise<void> {
   return apiFetch<void>(`/api/v1/media/${encodeURIComponent(fileName)}`, { method: 'DELETE' });
 }

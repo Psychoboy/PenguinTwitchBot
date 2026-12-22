@@ -112,12 +112,6 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
                 ResolveBalloonVariables(variables, source, category, eventType);
                 break;
 
-            case "curl":
-            case "curling":
-            case "slide":
-                ResolveCurlingVariables(variables, source, category, eventType);
-                break;
-
             case "platform":
                 ResolvePlatformVariables(variables, source, category, eventType);
                 break;
@@ -182,7 +176,6 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             else if (nameLower.Contains("parachute") || nameLower.Contains("drop")) commandName = "drop";
             else if (nameLower.Contains("plinko")) commandName = "plinko";
             else if (nameLower.Contains("balloon") || nameLower.Contains("float")) commandName = "balloon";
-            else if (nameLower.Contains("curl") || nameLower.Contains("slide")) commandName = "curl";
             else if (nameLower.Contains("golf") || nameLower.Contains("putt") || nameLower.Contains("chip")) commandName = "golf";
             else if (nameLower.Contains("time trial") || nameLower.Contains("timetrial")) commandName = "timetrial";
             else if (nameLower.Contains("race") || nameLower.Contains("racing") || nameLower.Contains("derby") || nameLower.Contains("kart")) commandName = "race";
@@ -291,19 +284,6 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
                     eventType = DefaultCommandEventTypes.BalloonStart;
                 else if (nameLower.Contains("end"))
                     eventType = DefaultCommandEventTypes.BalloonEnd;
-            }
-            else if (nameLower.Contains("curl") || nameLower.Contains("slide"))
-            {
-                if (nameLower.Contains("bullseye"))
-                    eventType = DefaultCommandEventTypes.CurlingBullseye;
-                else if (nameLower.Contains("win"))
-                    eventType = DefaultCommandEventTypes.CurlingWin;
-                else if (nameLower.Contains("lose") || nameLower.Contains("miss"))
-                    eventType = DefaultCommandEventTypes.CurlingLose;
-                else if (nameLower.Contains("start"))
-                    eventType = DefaultCommandEventTypes.CurlingStart;
-                else if (nameLower.Contains("end"))
-                    eventType = DefaultCommandEventTypes.CurlingEnd;
             }
             else if (nameLower.Contains("golf") || nameLower.Contains("putt") || nameLower.Contains("chip"))
             {
@@ -566,43 +546,6 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("DistanceFromCenter", "Distance from the sky arch center in percentage points", source, category, "1.5");
             variables.SetVariable("Theme", "Active seasonal or custom theme name", source, category, "Spring (Cherry Blossoms)");
             variables.SetVariable("Game", "Game name", source, category, "BalloonAscent");
-        }
-    }
-
-    private static void ResolveCurlingVariables(Dictionary<string, ActionVariableInfo> variables, string source, string category, string? eventType)
-    {
-        if (eventType != null && (eventType.Equals(DefaultCommandEventTypes.CurlingStart, StringComparison.OrdinalIgnoreCase) ||
-                                  eventType.Equals(DefaultCommandEventTypes.CurlingStarted, StringComparison.OrdinalIgnoreCase)))
-        {
-            variables.SetVariable("Duration", "Total duration of the curling session in seconds", source, category, "100");
-            variables.SetVariable("TriggeredBy", "Username or system that started the session", source, category, "Broadcaster");
-            variables.SetVariable("Theme", "Active theme name of the curling session", source, category, "Winter (Snowflakes)");
-            variables.SetVariable("Condition", "Ice condition used for the curling round", source, category, "Slick Ice");
-            variables.SetVariable("TargetDistance", "Target distance used for the curling round", source, category, "84.0");
-            variables.SetVariable("Game", "Game name", source, category, "Curling");
-        }
-        else if (eventType != null && (eventType.Equals(DefaultCommandEventTypes.CurlingEnd, StringComparison.OrdinalIgnoreCase) ||
-                                       eventType.Equals(DefaultCommandEventTypes.CurlingEnded, StringComparison.OrdinalIgnoreCase)))
-        {
-            variables.SetVariable("TotalDrops", "Total number of curling stones slid during the round", source, category, "20");
-            variables.SetVariable("Duration", "Total duration of the curling session in seconds", source, category, "100");
-            variables.SetVariable("TriggeredBy", "Username or system that started or stopped the session", source, category, "Broadcaster");
-            variables.SetVariable("Theme", "Active theme name of the curling session", source, category, "Winter (Snowflakes)");
-            variables.SetVariable("Game", "Game name", source, category, "Curling");
-        }
-        else
-        {
-            variables.SetVariable("Score", "Curling house ring score achieved (-10 to 100)", source, category, "100");
-            variables.SetVariable("Power", "Launch power used for the slide (1 - 100)", source, category, "80");
-            variables.SetVariable("IsWin", "True if the stone stopped inside a scoring house ring", source, category, "true");
-            variables.SetVariable("IsBullseye", "True if the stone stopped dead-center on the button (100 pts)", source, category, "true");
-            variables.SetVariable("DistanceFromCenter", "Distance from the house center in percentage points", source, category, "0.8");
-            variables.SetVariable("Condition", "Ice condition used for this slide", source, category, "Slick Ice");
-            variables.SetVariable("IceCondition", "Ice condition used for this slide", source, category, "Slick Ice");
-            variables.SetVariable("TargetDistance", "Target distance used for this slide", source, category, "84.0");
-            variables.SetVariable("TargetDistancePercent", "Target distance as a percent of track length", source, category, "84.0");
-            variables.SetVariable("Theme", "Active seasonal or custom theme name", source, category, "Winter (Snowflakes)");
-            variables.SetVariable("Game", "Game name", source, category, "Curling");
         }
     }
 

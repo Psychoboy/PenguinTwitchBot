@@ -4,7 +4,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
 {
     [SubActionMetadata(
         displayName: "Start Minigame Session (Legacy)",
-        description: "Starts a timed round/session for Parachute, Plinko, Balloon Ascent, Curling, Golf, or Racing",
+        description: "Starts a timed round/session for Parachute, Plinko, Balloon Ascent, Golf, or Racing",
         icon: "mdi-timer-play",
         color: "Success",
         category: SubActionCategories.Minigames,
@@ -19,7 +19,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
         }
 
         /// <summary>
-        /// Minigame to start: "Parachute", "Plinko", "Balloon", "Curling", "Golf", "Racing", "RacingGrandPrix", "RacingElimination", or "RacingDerby".
+        /// Minigame to start: "Parachute", "Plinko", "Balloon", "Golf", "Racing", "RacingGrandPrix", "RacingElimination", or "RacingDerby".
         /// </summary>
         public string GameType { get; set; } = "Parachute";
 
@@ -48,7 +48,6 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                         new SelectOption { Value = "Parachute", Name = "Parachute Drop (!drop)" },
                         new SelectOption { Value = "Plinko", Name = "Plinko Bounce (!plinko)" },
                         new SelectOption { Value = "Balloon", Name = "Balloon Ascent (!balloon)" },
-                        new SelectOption { Value = "Curling", Name = "Curling / Shuffleboard (!curl)" },
                         new SelectOption { Value = "Golf", Name = "Golf Chip & Putt (!golf)" },
                         new SelectOption { Value = "Racing", Name = "Racing (!race - Default Mode)" },
                         new SelectOption { Value = "RacingGrandPrix", Name = "Racing - Grand Prix (!race)" },

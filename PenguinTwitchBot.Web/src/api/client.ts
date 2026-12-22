@@ -32,11 +32,11 @@ export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
     } catch {
       // Non-JSON error body
     }
-    throw new ApiError(
-      response.status,
-      problem?.detail || problem?.title || `Request failed with status ${response.status}`,
-      problem
-    );
+    const fallback =
+      response.status === 413
+        ? 'The upload was refused as too large (HTTP 413). If you reach the bot through a reverse proxy such as nginx, raise its upload limit (client_max_body_size).'
+        : `Request failed with status ${response.status}`;
+    throw new ApiError(response.status, problem?.detail || problem?.title || fallback, problem);
   }
 
   if (response.status === 204) {

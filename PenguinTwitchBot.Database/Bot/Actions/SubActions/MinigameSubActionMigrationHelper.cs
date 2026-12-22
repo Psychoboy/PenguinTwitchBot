@@ -38,11 +38,6 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions
                         DurationSeconds = startSession.DurationSeconds,
                         ThemeOverrideId = startSession.ThemeOverrideId
                     },
-                    "curling" or "shuffleboard" => new CurlingStartSessionType
-                    {
-                        DurationSeconds = startSession.DurationSeconds,
-                        ThemeOverrideId = startSession.ThemeOverrideId
-                    },
                     "golf" or "chip" or "putt" => new GolfStartSessionType
                     {
                         DurationSeconds = startSession.DurationSeconds,
@@ -96,7 +91,6 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions
                     "parachute" => new ParachuteStopSessionType { ClearQueue = false },
                     "plinko" => new PlinkoStopSessionType { ClearQueue = false },
                     "balloon" or "balloonascent" => new BalloonStopSessionType { ClearQueue = false },
-                    "curling" or "shuffleboard" => new CurlingStopSessionType { ClearQueue = false },
                     "golf" or "chip" or "putt" => new GolfStopSessionType { ClearQueue = false },
                     "racing" or "race" or "kart" => new RacingStopSessionType { ClearQueue = false },
                     _ => null

@@ -78,7 +78,7 @@ namespace PenguinTwitchBot.Database.Bot.Models.Credits
 
             new(GiveawayWinners, "Giveaway Winners", "Bot Features", "Viewers who won giveaways during the window"),
             new(FishingTopAnglers, "Fishing Top Anglers", "Bot Features", "Top anglers from fishing catches during the window"),
-            new(DropGameWinners, "Drop Game Winners", "Bot Features", "Winners in Parachute, Plinko, Balloon, Curling, Golf, or Racing"),
+            new(DropGameWinners, "Drop Game Winners", "Bot Features", "Winners in Parachute, Plinko, Balloon, Golf, or Racing"),
             new(SongRequesters, "Song Requesters", "Bot Features", "Viewers who requested songs during the window"),
 
             new(CustomStatic, "Custom / Static Cast", "Custom & Dynamic", "Static manual rows (co-streamers, artists, mods, music credits)"),

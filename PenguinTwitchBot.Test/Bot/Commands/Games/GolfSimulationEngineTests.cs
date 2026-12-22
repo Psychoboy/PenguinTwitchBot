@@ -13,7 +13,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             var settings = new GolfGameSettings
             {
                 StripPosition = OverlayStripPosition.Bottom,
-                SlideDirection = CurlingSlideDirection.LeftToRight,
+                SlideDirection = SlideShotDirection.LeftToRight,
                 PowerVariancePercent = 0.0
             };
 
@@ -42,7 +42,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             var settings = new GolfGameSettings
             {
                 StripPosition = OverlayStripPosition.Bottom,
-                SlideDirection = CurlingSlideDirection.LeftToRight,
+                SlideDirection = SlideShotDirection.LeftToRight,
                 PowerVariancePercent = 0.0
             };
 
@@ -70,7 +70,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             var settings = new GolfGameSettings
             {
                 StripPosition = OverlayStripPosition.Bottom,
-                SlideDirection = CurlingSlideDirection.LeftToRight,
+                SlideDirection = SlideShotDirection.LeftToRight,
                 PowerVariancePercent = 0.0,
                 MaxStrokesPerPlayer = 3,
                 StrokePenaltyPoints = 10
@@ -184,7 +184,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             var settings = new GolfGameSettings
             {
                 StripPosition = OverlayStripPosition.Bottom,
-                SlideDirection = CurlingSlideDirection.LeftToRight,
+                SlideDirection = SlideShotDirection.LeftToRight,
                 PowerVariancePercent = 0.0,
                 WedgePowerMultiplier = 1.0
             };
@@ -215,14 +215,14 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             var settingsBase = new GolfGameSettings
             {
                 StripPosition = OverlayStripPosition.Bottom,
-                SlideDirection = CurlingSlideDirection.LeftToRight,
+                SlideDirection = SlideShotDirection.LeftToRight,
                 PowerVariancePercent = 0.0,
                 WedgePowerMultiplier = 1.0
             };
             var settingsBoosted = new GolfGameSettings
             {
                 StripPosition = OverlayStripPosition.Bottom,
-                SlideDirection = CurlingSlideDirection.LeftToRight,
+                SlideDirection = SlideShotDirection.LeftToRight,
                 PowerVariancePercent = 0.0,
                 WedgePowerMultiplier = 1.5
             };
@@ -263,7 +263,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             var settings = new GolfGameSettings
             {
                 StripPosition = OverlayStripPosition.Bottom,
-                SlideDirection = CurlingSlideDirection.LeftToRight,
+                SlideDirection = SlideShotDirection.LeftToRight,
                 PowerVariancePercent = 0.0,
                 PutterPowerMultiplier = 1.0
             };
@@ -291,14 +291,14 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             var settingsBase = new GolfGameSettings
             {
                 StripPosition = OverlayStripPosition.Bottom,
-                SlideDirection = CurlingSlideDirection.LeftToRight,
+                SlideDirection = SlideShotDirection.LeftToRight,
                 PowerVariancePercent = 0.0,
                 DriverPowerMultiplier = 1.0
             };
             var settingsBoosted = new GolfGameSettings
             {
                 StripPosition = OverlayStripPosition.Bottom,
-                SlideDirection = CurlingSlideDirection.LeftToRight,
+                SlideDirection = SlideShotDirection.LeftToRight,
                 PowerVariancePercent = 0.0,
                 DriverPowerMultiplier = 1.25
             };

@@ -4,7 +4,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
 {
     [SubActionMetadata(
         displayName: "Stop All Minigame Sessions",
-        description: "Stops active timed sessions and clears queues across Parachute, Plinko, Balloon, Curling, Golf, Racing, and Platforms Roulette (or a selected game)",
+        description: "Stops active timed sessions and clears queues across Parachute, Plinko, Balloon, Golf, Racing, and Platforms Roulette (or a selected game)",
         icon: "mdi-timer-stop",
         color: "Warning",
         category: SubActionCategories.Minigames,
@@ -18,7 +18,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
         }
 
         /// <summary>
-        /// Minigame to stop: "All", "Parachute", "Plinko", "Balloon", "Curling", "Golf", or "Racing".
+        /// Minigame to stop: "All", "Parachute", "Plinko", "Balloon", "Golf", or "Racing".
         /// </summary>
         public string GameType { get; set; } = "All";
 
@@ -37,7 +37,6 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
                         new SelectOption { Value = "Parachute", Name = "Parachute Drop (!drop)" },
                         new SelectOption { Value = "Plinko", Name = "Plinko Bounce (!plinko)" },
                         new SelectOption { Value = "Balloon", Name = "Balloon Ascent (!balloon)" },
-                        new SelectOption { Value = "Curling", Name = "Curling / Shuffleboard (!curl)" },
                         new SelectOption { Value = "Golf", Name = "Golf Chip & Putt (!golf)" },
                         new SelectOption { Value = "Racing", Name = "Racing (!race)" },
                         new SelectOption { Value = "Platform", Name = "Platforms Roulette (!platform)" },

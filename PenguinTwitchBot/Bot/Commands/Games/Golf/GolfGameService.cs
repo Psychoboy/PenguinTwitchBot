@@ -138,7 +138,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
         {
             var settings = await settingsService.GetSettingsAsync();
             var gSettings = settings.Golf;
-            var targetDistance = gSettings.SlideDirection == CurlingSlideDirection.CenterTarget
+            var targetDistance = gSettings.SlideDirection == SlideShotDirection.CenterTarget
                 ? 50.0
                 : (_sessionManager.ActiveSession != null ? _currentSessionTargetDistance : gSettings.TargetDistancePercent);
             var condition = _sessionManager.ActiveSession != null ? _currentSessionCondition : gSettings.GreenCondition;
@@ -320,7 +320,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                     showBoardBorders = gSettings.ShowBoardBorders,
                     stripPosition = gSettings.StripPosition.ToString(),
                     slideDirection = gSettings.SlideDirection.ToString(),
-                    isReversed = (gSettings.SlideDirection is CurlingSlideDirection.RightToLeft or CurlingSlideDirection.BottomToTop),
+                    isReversed = (gSettings.SlideDirection is SlideShotDirection.RightToLeft or SlideShotDirection.BottomToTop),
                     collisionMode = gSettings.CollisionMode.ToString(),
                     lastCallCutoffSeconds = gSettings.LastCallCutoffSeconds,
                     targetAlpha = gSettings.TargetAlpha,
@@ -471,7 +471,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                     targetDistancePercent = _currentSessionTargetDistance,
                     stripPosition = gSettings.StripPosition.ToString(),
                     slideDirection = gSettings.SlideDirection.ToString(),
-                    isReversed = (gSettings.SlideDirection is CurlingSlideDirection.RightToLeft or CurlingSlideDirection.BottomToTop),
+                    isReversed = (gSettings.SlideDirection is SlideShotDirection.RightToLeft or SlideShotDirection.BottomToTop),
                     boardAlpha = gSettings.BoardAlpha,
                     showBoardBorders = gSettings.ShowBoardBorders,
                     targetAlpha = gSettings.TargetAlpha,
@@ -617,12 +617,12 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
             var userKey = DropGameUserKey.Resolve(eventArgs.UserId, eventArgs.Name);
 
             // Determine direction and reverse
-            var isReversed = gSettings.SlideDirection is CurlingSlideDirection.RightToLeft or CurlingSlideDirection.BottomToTop;
-            if (gSettings.SlideDirection == CurlingSlideDirection.Alternating)
+            var isReversed = gSettings.SlideDirection is SlideShotDirection.RightToLeft or SlideShotDirection.BottomToTop;
+            if (gSettings.SlideDirection == SlideShotDirection.Alternating)
             {
                 isReversed = (Interlocked.Increment(ref _shotCounter) % 2 == 1);
             }
-            if (gSettings.SlideDirection == CurlingSlideDirection.CenterTarget)
+            if (gSettings.SlideDirection == SlideShotDirection.CenterTarget)
             {
                 targetDistance = 50.0;
             }
@@ -1111,7 +1111,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                 return;
             }
 
-            var targetDistance = gSettings.SlideDirection == CurlingSlideDirection.CenterTarget
+            var targetDistance = gSettings.SlideDirection == SlideShotDirection.CenterTarget
                 ? 50.0
                 : (_sessionManager.ActiveSession != null ? _currentSessionTargetDistance : gSettings.TargetDistancePercent);
 

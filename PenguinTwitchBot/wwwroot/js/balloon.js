@@ -263,7 +263,7 @@
             return;
         }
 
-        if (msg.type === 'parachute_drop' || msg.type === 'plinko_drop' || msg.type === 'curling_throw') {
+        if (msg.type === 'parachute_drop' || msg.type === 'plinko_drop') {
             const durSec = typeof msg.durationSeconds === 'number' ? msg.durationSeconds : 10.0;
             otherDropsActiveUntilMs = Math.max(otherDropsActiveUntilMs, performance.now() + (durSec + 6.0) * 1000);
             return;

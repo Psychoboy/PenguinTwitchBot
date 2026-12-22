@@ -49,7 +49,6 @@ These are off until you [turn them on](/guides/games).
 | `!plinko` | Everyone | [Plinko](/reference/features/drop-games/plinko) |
 | `!balloon`, `!float`, `!ascent` | Everyone | [Balloon Ascent](/reference/features/drop-games/balloon) |
 | `!balloonhazards` | Moderators | Sends hazards at the balloons |
-| `!curling`, `!curl`, `!slide`, `!shuffle` | Everyone | [Curling](/reference/features/drop-games/curling) |
 | `!golf`, `!putt`, `!chip`, `!swing` | Everyone | [Golf](/reference/features/drop-games/golf) |
 | `!ball` | Everyone | Shows where your golf ball is. Add a name for someone else's |
 | `!race`, `!racing`, `!kart`, `!grandprix` | Everyone | [Joins a race](/reference/features/drop-games/racing) |

@@ -55,8 +55,6 @@ public static class GameDescriptorRegistry
             "Grain", "Secondary", "Drop a puck through the prize board."),
         Create("balloon", "Balloon Ascent", GameKind.Overlay, "/games/balloon", "balloon", FeatureKeys.DropGames,
             "Air", "Info", "Guide a balloon upward through hazards."),
-        Create("curling", "Curling / Shuffleboard", GameKind.Overlay, "/games/curling", "curl", FeatureKeys.DropGames,
-            "SportsHockey", "Primary", "Slide stones toward the target."),
         Create("golf", "Golf (Chip & Putt)", GameKind.Overlay, "/games/golf", "golf", FeatureKeys.DropGames,
             "GolfCourse", "Success", "Chip a shot onto the green."),
         Create("racing", "Racing", GameKind.Overlay, "/games/racing", "race", FeatureKeys.DropGames,

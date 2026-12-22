@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.Games.Common;
-using PenguinTwitchBot.Bot.Commands.Games.Curling;
 using PenguinTwitchBot.Bot.Commands.Games.Golf;
 using PenguinTwitchBot.Bot.Commands.Games.Platform;
 using PenguinTwitchBot.Bot.Commands.Games.Racing;
@@ -21,7 +20,6 @@ public sealed class DropGamesExtendedAdminController(
     IDropGamesSettingsService settingsService,
     IOverlaySecurityService overlaySecurityService,
     IFeatureRuntimeCoordinator featureRuntimeCoordinator,
-    ICurlingGameService curlingGameService,
     IGolfGameService golfGameService,
     IRacingGameService racingGameService,
     IPlatformRouletteService platformRouletteService,
@@ -140,114 +138,6 @@ public sealed class DropGamesExtendedAdminController(
         FromOwnChannel = true
     };
 
-    // ===================== CURLING / SHUFFLEBOARD =====================
-
-    [HttpGet("curling")]
-    [ProducesResponseType(typeof(DropGameStateDto<CurlingGameSettings>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<DropGameStateDto<CurlingGameSettings>>> GetCurling()
-    {
-        var settings = await settingsService.GetSettingsAsync();
-        return Ok(await BuildStateAsync(settings, settings.Curling));
-    }
-
-    [HttpPut("curling")]
-    [ProducesResponseType(typeof(DropGameStateDto<CurlingGameSettings>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<DropGameStateDto<CurlingGameSettings>>> SaveCurling([FromBody] CurlingGameSettings payload)
-    {
-        if (payload == null)
-            return Problem(title: "Invalid settings", detail: "Curling settings are required.", statusCode: StatusCodes.Status400BadRequest);
-
-        var settings = await settingsService.GetSettingsAsync();
-        settings.Curling = payload;
-        await settingsService.SaveSettingsAsync(settings);
-        if (!settings.Curling.GameEnabled)
-            await curlingGameService.ClearSessionQueueAsync();
-
-        return Ok(await BuildStateAsync(settings, settings.Curling));
-    }
-
-    [HttpPost("curling/reset")]
-    [ProducesResponseType(typeof(DropGameStateDto<CurlingGameSettings>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<DropGameStateDto<CurlingGameSettings>>> ResetCurling()
-    {
-        var settings = await settingsService.GetSettingsAsync();
-        settings.Curling = new CurlingGameSettings();
-        await settingsService.SaveSettingsAsync(settings);
-        if (!settings.Curling.GameEnabled)
-            await curlingGameService.ClearSessionQueueAsync();
-
-        return Ok(await BuildStateAsync(settings, settings.Curling));
-    }
-
-    [HttpPost("curling/test")]
-    [ProducesResponseType(typeof(DropGameTestActionResponse), StatusCodes.Status200OK)]
-    public async Task<ActionResult<DropGameTestActionResponse>> TestCurling([FromBody] DropGameTestActionRequest request)
-    {
-        var settings = await settingsService.GetSettingsAsync();
-        var user = string.IsNullOrWhiteSpace(request.Username) ? "PenguinViewer" : request.Username.Trim();
-        var emote = request.EmoteOrImage?.Trim() ?? string.Empty;
-        var power = Math.Clamp(request.Power ?? 50, 1, 100);
-        var args = BuildPowerEventArgs(user, power);
-
-        switch (request.Action?.Trim().ToLowerInvariant())
-        {
-            case "slide":
-                await curlingGameService.TriggerCurlingSlideAsync(args, power: power, emoteOrImage: emote, allowDirectUrlOrPath: true);
-                return Ok(new DropGameTestActionResponse("Launched test curling stone! Watch your /curling.html overlay.", "info"));
-
-            case "bullseye":
-            {
-                var savedVariance = settings.Curling.PowerVariancePercent;
-                try
-                {
-                    settings.Curling.PowerVariancePercent = 0.0;
-                    await settingsService.SaveSettingsAsync(settings);
-                    var targetDist = settings.Curling.SlideDirection == CurlingSlideDirection.CenterTarget
-                        ? 50.0
-                        : settings.Curling.TargetDistancePercent;
-                    var requiredDist = Math.Max(0.01, (targetDist / 100.0) - 0.05);
-                    var perfectPower = Math.Clamp(100.0 * Math.Sqrt(0.44 * requiredDist) / 0.76, 1.0, 100.0);
-                    await curlingGameService.TriggerCurlingSlideAsync(
-                        args,
-                        power: perfectPower,
-                        emoteOrImage: emote,
-                        allowDirectUrlOrPath: true,
-                        conditionOverride: CurlingIceCondition.Normal,
-                        targetDistanceOverride: targetDist);
-                    return Ok(new DropGameTestActionResponse("Launched guaranteed button curling slide!", "success"));
-                }
-                finally
-                {
-                    if (settings.Curling.PowerVariancePercent != savedVariance)
-                    {
-                        settings.Curling.PowerVariancePercent = savedVariance;
-                        await settingsService.SaveSettingsAsync(settings);
-                    }
-                }
-            }
-
-            case "start-session":
-            {
-                var duration = settings.Curling.DefaultSessionDurationSeconds;
-                var result = await curlingGameService.StartSessionAsync(duration, triggeredBy: "Dashboard");
-                return Ok(result.IsQueued
-                    ? new DropGameTestActionResponse($"Queued Curling session (Position #{result.QueuePosition}) behind active game.", "info")
-                    : new DropGameTestActionResponse($"Started Curling / Shuffleboard session for {duration} seconds!", "success"));
-            }
-
-            case "stop-session":
-            {
-                var stopped = await curlingGameService.StopSessionAsync(triggeredBy: "Dashboard");
-                return Ok(stopped != null
-                    ? new DropGameTestActionResponse("Stopped Curling session.", "warning")
-                    : new DropGameTestActionResponse("No active or queued Curling session to stop.", "info"));
-            }
-
-            default:
-                return Problem(title: "Unknown test action", detail: $"Unknown Curling action '{request.Action}'.", statusCode: StatusCodes.Status400BadRequest);
-        }
-    }
-
     // ===================== GOLF (CHIP & PUTT) =====================
 
     [HttpGet("golf")]
@@ -310,7 +200,7 @@ public sealed class DropGamesExtendedAdminController(
                 {
                     settings.Golf.PowerVariancePercent = 0.0;
                     await settingsService.SaveSettingsAsync(settings);
-                    var targetDist = settings.Golf.SlideDirection == CurlingSlideDirection.CenterTarget
+                    var targetDist = settings.Golf.SlideDirection == SlideShotDirection.CenterTarget
                         ? 50.0
                         : settings.Golf.TargetDistancePercent;
                     var requiredDist = Math.Max(0.05, (targetDist / 100.0) - 0.05);

@@ -33,7 +33,6 @@ namespace PenguinTwitchBot.Database.Bot.Models.Overlay
             new("parachute", "Parachute Drop", "/parachute.html", 1920, 1080),
             new("plinko",    "Plinko Bounce",  "/plinko.html",    1920,  1080),
             new("balloon",   "Balloon Ascent", "/balloon.html",   1920, 1080),
-            new("curling",   "Curling & Shuffleboard", "/curling.html", 1920, 1080),
             new("golf",      "Golf (Chip & Putt)",     "/golf.html",    1920, 1080),
             new("racing",    "Racing Minigame",        "/racing.html",  1920, 1080),
             new("platform",  "Platforms Roulette",     "/platform.html", 1920, 1080),

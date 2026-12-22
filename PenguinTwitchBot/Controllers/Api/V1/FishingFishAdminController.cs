@@ -19,9 +19,9 @@ public sealed class FishingFishAdminController(
     IFishingAudioResolver audioResolver,
     ImageProcessingService imageProcessor,
     IWebHostEnvironment webHostEnvironment,
+    IUploadLimitSettingsService uploadLimits,
     ILogger<FishingFishAdminController> logger) : ControllerBase
 {
-    private const long MaxUploadBytes = 10 * 1024 * 1024;
     private static readonly string[] AllowedImageExtensions = [".png", ".jpg", ".jpeg", ".gif", ".webp"];
     private static readonly string[] AllowedSoundExtensions = [".mp3", ".wav", ".ogg", ".webm"];
 
@@ -105,7 +105,7 @@ public sealed class FishingFishAdminController(
     }
 
     [HttpPost("fish/{id:guid}/image")]
-    [RequestSizeLimit(MaxUploadBytes)]
+    [RequestSizeLimit(UploadLimits.MaxRequestBytes)]
     [ProducesResponseType(typeof(FishTypeAdminDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<FishTypeAdminDto>> UploadFishImage(Guid id, IFormFile? file)
     {
@@ -114,9 +114,9 @@ public sealed class FishingFishAdminController(
             return Problem(title: "Invalid upload", detail: "An image file is required.", statusCode: StatusCodes.Status400BadRequest);
         }
 
-        if (file.Length > MaxUploadBytes)
+        if (await GetOversizeProblemAsync(file, "Image") is { } oversize)
         {
-            return Problem(title: "File too large", detail: "Image file must be 10 MB or smaller.", statusCode: StatusCodes.Status400BadRequest);
+            return oversize;
         }
 
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
@@ -154,6 +154,8 @@ public sealed class FishingFishAdminController(
             {
                 System.IO.File.Move(Path.Combine(stagingPath, stagedName), Path.Combine(fishesPath, stagedName), overwrite: true);
             }
+
+            imageProcessor.DeleteOtherFormats(fishesPath, baseFileName);
         }
         catch (Exception ex)
         {
@@ -186,7 +188,7 @@ public sealed class FishingFishAdminController(
     }
 
     [HttpPost("fish/{id:guid}/sound")]
-    [RequestSizeLimit(MaxUploadBytes)]
+    [RequestSizeLimit(UploadLimits.MaxRequestBytes)]
     [ProducesResponseType(typeof(FishTypeAdminDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<FishTypeAdminDto>> UploadFishSound(Guid id, IFormFile? file, [FromForm] double? volumeDb)
     {
@@ -195,9 +197,9 @@ public sealed class FishingFishAdminController(
             return Problem(title: "Invalid upload", detail: "An audio file is required.", statusCode: StatusCodes.Status400BadRequest);
         }
 
-        if (file.Length > MaxUploadBytes)
+        if (await GetOversizeProblemAsync(file, "Audio") is { } oversize)
         {
-            return Problem(title: "File too large", detail: "Audio file must be 10 MB or smaller.", statusCode: StatusCodes.Status400BadRequest);
+            return oversize;
         }
 
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
@@ -407,4 +409,18 @@ public sealed class FishingFishAdminController(
             .Select(c => c.Length > 128 ? c[..128] : c)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+    private async Task<ObjectResult?> GetOversizeProblemAsync(IFormFile file, string kind)
+    {
+        var limitMb = await uploadLimits.GetMaxUploadSizeMbAsync();
+        if (file.Length <= UploadLimits.ToBytes(limitMb))
+        {
+            return null;
+        }
+
+        return Problem(
+            title: "File too large",
+            detail: $"{kind} file must be {limitMb} MB or smaller. Change it under Media Library → Max Upload Size.",
+            statusCode: StatusCodes.Status400BadRequest);
+    }
 }

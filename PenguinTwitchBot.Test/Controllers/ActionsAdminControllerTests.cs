@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Services;
 using PenguinTwitchBot.Models.Api.V1;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
@@ -33,7 +34,7 @@ public class ActionsAdminControllerTests
             null!,
             Substitute.For<IFeatureRuntimeCoordinator>());
 
-    private static SubActionEditorController CreateSubActionEditor() => new(null!);
+    private static SubActionEditorController CreateSubActionEditor() => new(null!, Substitute.For<IUploadLimitSettingsService>());
 
     [Fact]
     public async Task CreateAction_RejectsBlankName()

@@ -168,8 +168,6 @@ vi.mock('../../../api/gamesAdminApi', () => ({
         balloonAnvilImageUrl: '',
         balloonNudgeImageUrl: '',
         balloonWindGustImageUrl: '',
-        curlingStoneImageUrl: '',
-        curlingHouseImageUrl: '',
         golfBallImageUrl: '',
         golfFlagPinImageUrl: '',
         golfGreenImageUrl: '',

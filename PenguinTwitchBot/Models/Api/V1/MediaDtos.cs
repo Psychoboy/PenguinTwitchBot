@@ -15,3 +15,7 @@ public sealed record MediaUploadResponseDto(
     string BaseName,
     string FileName,
     string RelativeUrl);
+
+public sealed record MediaSettingsDto(int MaxUploadSizeMb, int MaxAllowedUploadSizeMb);
+
+public sealed record SaveMediaSettingsRequest(int MaxUploadSizeMb);

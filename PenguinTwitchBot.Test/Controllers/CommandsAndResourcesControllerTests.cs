@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Services;
 using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -26,7 +27,8 @@ public class CommandsAndResourcesControllerTests
             Substitute.For<IActionKeywordService>(),
             null!,
             Substitute.For<IPointsSystem>(),
-            null!);
+            null!,
+            Substitute.For<IUploadLimitSettingsService>());
 
         var result = await controller.CreateAlias(new SaveAliasRequest("", "test"));
 

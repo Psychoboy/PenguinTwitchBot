@@ -142,7 +142,6 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
             settings.Parachute ??= new ParachuteGameSettings();
             settings.Plinko ??= new PlinkoGameSettings();
             settings.Balloon ??= new BalloonAscentGameSettings();
-            settings.Curling ??= new CurlingGameSettings();
             settings.Golf ??= new GolfGameSettings();
             settings.Racing ??= new RacingGameSettings();
             settings.Platform ??= new PlatformRouletteGameSettings();

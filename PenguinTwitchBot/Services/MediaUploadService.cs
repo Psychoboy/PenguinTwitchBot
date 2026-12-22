@@ -211,7 +211,7 @@ namespace PenguinTwitchBot.Services
             return results.OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        public async Task<MediaUploadResult> UploadAudioAsync(Stream stream, string originalFileName, long maxSizeBytes = 25 * 1024 * 1024)
+        public async Task<MediaUploadResult> UploadAudioAsync(Stream stream, string originalFileName, long maxSizeBytes = UploadLimits.DefaultMb * 1024L * 1024L)
         {
             try
             {
@@ -236,7 +236,7 @@ namespace PenguinTwitchBot.Services
                     stream,
                     maxSizeBytes,
                     "The uploaded file is empty.",
-                    $"File size exceeds maximum allowed size ({maxSizeBytes / (1024 * 1024)} MB).");
+                    $"File size exceeds maximum allowed size ({maxSizeBytes / (1024 * 1024)} MB). Change it under Media Library → Max Upload Size.");
 
                 if (data == null)
                     return MediaUploadResult.Fail(readError!);
@@ -356,7 +356,7 @@ namespace PenguinTwitchBot.Services
             return null;
         }
 
-        public async Task<MediaUploadResult> UploadAlertMediaAsync(Stream stream, string originalFileName, long maxSizeBytes = 50 * 1024 * 1024)
+        public async Task<MediaUploadResult> UploadAlertMediaAsync(Stream stream, string originalFileName, long maxSizeBytes = UploadLimits.DefaultMb * 1024L * 1024L)
         {
             try
             {
@@ -385,7 +385,7 @@ namespace PenguinTwitchBot.Services
                     stream,
                     maxSizeBytes,
                     "The uploaded file is empty.",
-                    $"File size exceeds maximum allowed size ({maxSizeBytes / (1024 * 1024)} MB).");
+                    $"File size exceeds maximum allowed size ({maxSizeBytes / (1024 * 1024)} MB). Change it under Media Library → Max Upload Size.");
 
                 if (data == null)
                     return MediaUploadResult.Fail(readError!);
@@ -411,7 +411,7 @@ namespace PenguinTwitchBot.Services
             }
         }
 
-        public async Task<MediaUploadResult> UploadAlertCompanionAudioAsync(Stream stream, string alertMediaFileName, string originalFileName, long maxSizeBytes = 25 * 1024 * 1024)
+        public async Task<MediaUploadResult> UploadAlertCompanionAudioAsync(Stream stream, string alertMediaFileName, string originalFileName, long maxSizeBytes = UploadLimits.DefaultMb * 1024L * 1024L)
         {
             try
             {
@@ -442,7 +442,7 @@ namespace PenguinTwitchBot.Services
                     stream,
                     maxSizeBytes,
                     "The companion audio file is empty.",
-                    $"Audio size exceeds limit ({maxSizeBytes / (1024 * 1024)} MB).");
+                    $"Audio size exceeds limit ({maxSizeBytes / (1024 * 1024)} MB). Change it under Media Library → Max Upload Size.");
 
                 if (data == null)
                     return MediaUploadResult.Fail(readError!);
@@ -545,7 +545,7 @@ namespace PenguinTwitchBot.Services
             return null;
         }
 
-        public async Task<MediaUploadResult> UploadMediaAsync(Stream stream, string originalFileName, long maxSizeBytes = 50 * 1024 * 1024)
+        public async Task<MediaUploadResult> UploadMediaAsync(Stream stream, string originalFileName, long maxSizeBytes = UploadLimits.DefaultMb * 1024L * 1024L)
         {
             try
             {
@@ -573,7 +573,7 @@ namespace PenguinTwitchBot.Services
                     stream,
                     maxSizeBytes,
                     "The uploaded file is empty.",
-                    $"File size exceeds maximum allowed size ({maxSizeBytes / (1024 * 1024)} MB).");
+                    $"File size exceeds maximum allowed size ({maxSizeBytes / (1024 * 1024)} MB). Change it under Media Library → Max Upload Size.");
 
                 if (data == null)
                     return MediaUploadResult.Fail(readError!);

@@ -6807,120 +6807,6 @@
         }
       }
     },
-    "/api/v1/admin/games/drop/curling": {
-      "get": {
-        "tags": [
-          "DropGamesExtendedAdmin"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DropGameStateDtoOfCurlingGameSettings"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "DropGamesExtendedAdmin"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CurlingGameSettings"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CurlingGameSettings"
-              }
-            },
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/CurlingGameSettings"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DropGameStateDtoOfCurlingGameSettings"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/games/drop/curling/reset": {
-      "post": {
-        "tags": [
-          "DropGamesExtendedAdmin"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DropGameStateDtoOfCurlingGameSettings"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/games/drop/curling/test": {
-      "post": {
-        "tags": [
-          "DropGamesExtendedAdmin"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DropGameTestActionRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DropGameTestActionRequest"
-              }
-            },
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/DropGameTestActionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DropGameTestActionResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/admin/games/drop/golf": {
       "get": {
         "tags": [
@@ -12961,6 +12847,82 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MarkdownPreviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/media/settings": {
+      "get": {
+        "tags": [
+          "Media"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Media"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SaveMediaSettingsRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SaveMediaSettingsRequest"
+                  }
+                ]
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SaveMediaSettingsRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaSettingsDto"
                 }
               }
             }
@@ -25020,221 +24982,6 @@
           }
         }
       },
-      "CurlingCollisionMode": {
-        "type": "integer"
-      },
-      "CurlingGameSettings": {
-        "required": [
-          "gameEnabled",
-          "activeThemeId",
-          "stripPosition",
-          "slideDirection",
-          "trackThicknessPercent",
-          "boardAlpha",
-          "showBoardBorders",
-          "scoringType",
-          "enableShuffleboardKitchenPenalty",
-          "targetDistanceMode",
-          "targetDistancePercent",
-          "targetAlpha",
-          "iceCondition",
-          "enableDynamicIceConditions",
-          "powerVariancePercent",
-          "collisionMode",
-          "lastCallCutoffSeconds",
-          "enableViewerPowerControl",
-          "defaultPowerMin",
-          "defaultPowerMax",
-          "maxConcurrentSounds",
-          "startSound",
-          "endSound",
-          "slideSound",
-          "sweepSound",
-          "hitSound",
-          "scoreSound",
-          "winSound",
-          "foulSound",
-          "sessionModeEnabled",
-          "autoStartOnCommand",
-          "defaultSessionDurationSeconds",
-          "maxDropsPerUserPerSession",
-          "controlCommandMinimumRank",
-          "announceSessionStatusInChat",
-          "sessionStartChatMessageTemplate",
-          "sessionEndChatMessageTemplate",
-          "autoAvoidOverlap",
-          "showHeaderBanner",
-          "showTimer",
-          "showDropCount",
-          "showFreePlayCounter",
-          "headerPosition",
-          "headerCustomYOffset",
-          "nameFontSize"
-        ],
-        "type": "object",
-        "properties": {
-          "gameEnabled": {
-            "type": "boolean"
-          },
-          "activeThemeId": {
-            "type": "string"
-          },
-          "stripPosition": {
-            "$ref": "#/components/schemas/OverlayStripPosition"
-          },
-          "slideDirection": {
-            "$ref": "#/components/schemas/CurlingSlideDirection"
-          },
-          "trackThicknessPercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "boardAlpha": {
-            "type": "number",
-            "format": "double"
-          },
-          "showBoardBorders": {
-            "type": "boolean"
-          },
-          "scoringType": {
-            "$ref": "#/components/schemas/CurlingScoringType"
-          },
-          "enableShuffleboardKitchenPenalty": {
-            "type": "boolean"
-          },
-          "targetDistanceMode": {
-            "$ref": "#/components/schemas/CurlingTargetDistanceMode"
-          },
-          "targetDistancePercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "targetAlpha": {
-            "type": "number",
-            "format": "double"
-          },
-          "iceCondition": {
-            "$ref": "#/components/schemas/CurlingIceCondition"
-          },
-          "enableDynamicIceConditions": {
-            "type": "boolean"
-          },
-          "powerVariancePercent": {
-            "type": "number",
-            "format": "double"
-          },
-          "collisionMode": {
-            "$ref": "#/components/schemas/CurlingCollisionMode"
-          },
-          "lastCallCutoffSeconds": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "enableViewerPowerControl": {
-            "type": "boolean"
-          },
-          "defaultPowerMin": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "defaultPowerMax": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "maxConcurrentSounds": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "startSound": {
-            "$ref": "#/components/schemas/DropGameSoundConfig"
-          },
-          "endSound": {
-            "$ref": "#/components/schemas/DropGameSoundConfig"
-          },
-          "slideSound": {
-            "$ref": "#/components/schemas/DropGameSoundConfig"
-          },
-          "sweepSound": {
-            "$ref": "#/components/schemas/DropGameSoundConfig"
-          },
-          "hitSound": {
-            "$ref": "#/components/schemas/DropGameSoundConfig"
-          },
-          "scoreSound": {
-            "$ref": "#/components/schemas/DropGameSoundConfig"
-          },
-          "winSound": {
-            "$ref": "#/components/schemas/DropGameSoundConfig"
-          },
-          "foulSound": {
-            "$ref": "#/components/schemas/DropGameSoundConfig"
-          },
-          "sessionModeEnabled": {
-            "type": "boolean"
-          },
-          "autoStartOnCommand": {
-            "type": "boolean"
-          },
-          "defaultSessionDurationSeconds": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "maxDropsPerUserPerSession": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "controlCommandMinimumRank": {
-            "$ref": "#/components/schemas/Rank"
-          },
-          "announceSessionStatusInChat": {
-            "type": "boolean"
-          },
-          "sessionStartChatMessageTemplate": {
-            "type": "string"
-          },
-          "sessionEndChatMessageTemplate": {
-            "type": "string"
-          },
-          "autoAvoidOverlap": {
-            "type": "boolean"
-          },
-          "showHeaderBanner": {
-            "type": "boolean"
-          },
-          "showTimer": {
-            "type": "boolean"
-          },
-          "showDropCount": {
-            "type": "boolean"
-          },
-          "showFreePlayCounter": {
-            "type": "boolean"
-          },
-          "headerPosition": {
-            "type": "string"
-          },
-          "headerCustomYOffset": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "nameFontSize": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
-      "CurlingIceCondition": {
-        "type": "integer"
-      },
-      "CurlingScoringType": {
-        "type": "integer"
-      },
-      "CurlingSlideDirection": {
-        "type": "integer"
-      },
-      "CurlingTargetDistanceMode": {
-        "type": "integer"
-      },
       "CustomPowerUpOptionDto": {
         "required": [
           "id",
@@ -25557,39 +25304,6 @@
           }
         }
       },
-      "DropGameStateDtoOfCurlingGameSettings": {
-        "required": [
-          "dropGamesEnabled",
-          "overlayKey",
-          "themes",
-          "settings"
-        ],
-        "type": "object",
-        "properties": {
-          "dropGamesEnabled": {
-            "type": "boolean"
-          },
-          "overlayKey": {
-            "type": "string"
-          },
-          "themes": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DropThemeSummaryDto"
-            }
-          },
-          "settings": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/CurlingGameSettings"
-              }
-            ]
-          }
-        }
-      },
       "DropGameStateDtoOfGolfGameSettings": {
         "required": [
           "dropGamesEnabled",
@@ -25837,8 +25551,6 @@
           "balloonAnvilImageUrl",
           "balloonNudgeImageUrl",
           "balloonWindGustImageUrl",
-          "curlingStoneImageUrl",
-          "curlingHouseImageUrl",
           "golfBallImageUrl",
           "golfFlagPinImageUrl",
           "golfGreenImageUrl",
@@ -25868,14 +25580,6 @@
           "balloonBonkSound",
           "balloonNudgeSound",
           "balloonWinSound",
-          "curlingStartSound",
-          "curlingEndSound",
-          "curlingSlideSound",
-          "curlingSweepSound",
-          "curlingHitSound",
-          "curlingScoreSound",
-          "curlingWinSound",
-          "curlingFoulSound",
           "golfStartSound",
           "golfEndSound",
           "golfStrikeSound",
@@ -25997,12 +25701,6 @@
           "balloonWindGustImageUrl": {
             "type": "string"
           },
-          "curlingStoneImageUrl": {
-            "type": "string"
-          },
-          "curlingHouseImageUrl": {
-            "type": "string"
-          },
           "golfBallImageUrl": {
             "type": "string"
           },
@@ -26088,30 +25786,6 @@
             "$ref": "#/components/schemas/DropGameSoundOverride"
           },
           "balloonWinSound": {
-            "$ref": "#/components/schemas/DropGameSoundOverride"
-          },
-          "curlingStartSound": {
-            "$ref": "#/components/schemas/DropGameSoundOverride"
-          },
-          "curlingEndSound": {
-            "$ref": "#/components/schemas/DropGameSoundOverride"
-          },
-          "curlingSlideSound": {
-            "$ref": "#/components/schemas/DropGameSoundOverride"
-          },
-          "curlingSweepSound": {
-            "$ref": "#/components/schemas/DropGameSoundOverride"
-          },
-          "curlingHitSound": {
-            "$ref": "#/components/schemas/DropGameSoundOverride"
-          },
-          "curlingScoreSound": {
-            "$ref": "#/components/schemas/DropGameSoundOverride"
-          },
-          "curlingWinSound": {
-            "$ref": "#/components/schemas/DropGameSoundOverride"
-          },
-          "curlingFoulSound": {
             "$ref": "#/components/schemas/DropGameSoundOverride"
           },
           "golfStartSound": {
@@ -30803,7 +30477,7 @@
             "$ref": "#/components/schemas/OverlayStripPosition"
           },
           "slideDirection": {
-            "$ref": "#/components/schemas/CurlingSlideDirection"
+            "$ref": "#/components/schemas/SlideShotDirection"
           },
           "trackThicknessPercent": {
             "type": "number",
@@ -30874,7 +30548,7 @@
             "format": "int32"
           },
           "collisionMode": {
-            "$ref": "#/components/schemas/CurlingCollisionMode"
+            "$ref": "#/components/schemas/SlideShotCollisionMode"
           },
           "lastCallCutoffSeconds": {
             "type": "integer",
@@ -32862,6 +32536,23 @@
           },
           "isAudio": {
             "type": "boolean"
+          }
+        }
+      },
+      "MediaSettingsDto": {
+        "required": [
+          "maxUploadSizeMb",
+          "maxAllowedUploadSizeMb"
+        ],
+        "type": "object",
+        "properties": {
+          "maxUploadSizeMb": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxAllowedUploadSizeMb": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -37113,6 +36804,18 @@
           }
         }
       },
+      "SaveMediaSettingsRequest": {
+        "required": [
+          "maxUploadSizeMb"
+        ],
+        "type": "object",
+        "properties": {
+          "maxUploadSizeMb": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "SaveObsConnectionRequest": {
         "required": [
           "name",
@@ -38339,6 +38042,12 @@
             }
           }
         }
+      },
+      "SlideShotCollisionMode": {
+        "type": "integer"
+      },
+      "SlideShotDirection": {
+        "type": "integer"
       },
       "SongCooldownItemDto": {
         "required": [

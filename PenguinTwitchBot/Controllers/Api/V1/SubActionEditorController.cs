@@ -16,7 +16,8 @@ namespace PenguinTwitchBot.Controllers.Api.V1;
 [Produces("application/json")]
 [Authorize(Roles = "Streamer, Editor")]
 public sealed class SubActionEditorController(
-    MediaUploadService mediaUploadService) : ControllerBase
+    MediaUploadService mediaUploadService,
+    IUploadLimitSettingsService uploadLimits) : ControllerBase
 {
     [HttpPost("subaction-schema")]
     [ProducesResponseType(typeof(SubActionSchemaResponse), StatusCodes.Status200OK)]
@@ -167,7 +168,7 @@ public sealed class SubActionEditorController(
     }
 
     [HttpPost("alert-media/upload")]
-    [RequestSizeLimit(55 * 1024 * 1024)]
+    [RequestSizeLimit(UploadLimits.MaxRequestBytes)]
     [ProducesResponseType(typeof(UploadedMediaFileResponse), StatusCodes.Status200OK)]
     public async Task<ActionResult<UploadedMediaFileResponse>> UploadAlertMedia(IFormFile? file)
     {
@@ -177,7 +178,8 @@ public sealed class SubActionEditorController(
         }
 
         await using var stream = file.OpenReadStream();
-        var result = await mediaUploadService.UploadAlertMediaAsync(stream, file.FileName);
+        var result = await mediaUploadService.UploadAlertMediaAsync(stream, file.FileName,
+            UploadLimits.ToBytes(await uploadLimits.GetMaxUploadSizeMbAsync()));
         if (!result.Success || string.IsNullOrWhiteSpace(result.FileName))
         {
             return Problem(title: "Upload failed", detail: result.ErrorMessage ?? "Failed to upload media file.", statusCode: StatusCodes.Status400BadRequest);
@@ -187,7 +189,7 @@ public sealed class SubActionEditorController(
     }
 
     [HttpPost("alert-media/upload-companion")]
-    [RequestSizeLimit(30 * 1024 * 1024)]
+    [RequestSizeLimit(UploadLimits.MaxRequestBytes)]
     [ProducesResponseType(typeof(UploadedMediaFileResponse), StatusCodes.Status200OK)]
     public async Task<ActionResult<UploadedMediaFileResponse>> UploadAlertCompanionAudio([FromForm] string? mediaFileName, IFormFile? file)
     {
@@ -201,7 +203,8 @@ public sealed class SubActionEditorController(
         }
 
         await using var stream = file.OpenReadStream();
-        var result = await mediaUploadService.UploadAlertCompanionAudioAsync(stream, mediaFileName, file.FileName);
+        var result = await mediaUploadService.UploadAlertCompanionAudioAsync(stream, mediaFileName, file.FileName,
+            UploadLimits.ToBytes(await uploadLimits.GetMaxUploadSizeMbAsync()));
         if (!result.Success || string.IsNullOrWhiteSpace(result.FileName))
         {
             return Problem(title: "Upload failed", detail: result.ErrorMessage ?? "Failed to upload companion audio.", statusCode: StatusCodes.Status400BadRequest);

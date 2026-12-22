@@ -132,7 +132,7 @@ function startsWithVowelSound(text: string): boolean {
 }
 
 function getMinigameSortOrder(type: string): number {
-  if (['ParachuteDrop', 'PlinkoDrop', 'BalloonAscent', 'CurlingSlide', 'GolfPutt', 'RacingJoin', 'PlatformJoin'].includes(type)) {
+  if (['ParachuteDrop', 'PlinkoDrop', 'BalloonAscent', 'GolfPutt', 'RacingJoin', 'PlatformJoin'].includes(type)) {
     return 0;
   }
   if (['ParachuteDroplets', 'ParachuteRockets', 'BalloonHazards'].includes(type)) {
@@ -143,7 +143,6 @@ function getMinigameSortOrder(type: string): number {
       'ParachuteStartSession',
       'PlinkoStartSession',
       'BalloonStartSession',
-      'CurlingStartSession',
       'GolfStartSession',
       'RacingStartSession',
       'PlatformStartSession',
@@ -157,7 +156,6 @@ function getMinigameSortOrder(type: string): number {
       'ParachuteStopSession',
       'PlinkoStopSession',
       'BalloonStopSession',
-      'CurlingStopSession',
       'GolfStopSession',
       'RacingStopSession',
       'PlatformStopSession',

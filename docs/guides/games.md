@@ -1,6 +1,6 @@
 # Games on stream
 
-There are two kinds. **Overlay games** appear on your stream: parachute drops, plinko, balloons, curling, golf, racing, Platforms Roulette, a space expedition, a claw machine, a prize wheel and fishing. **Chat games** happen in text: gamble, slots, heist, duel, roulette and others.
+There are two kinds. **Overlay games** appear on your stream: parachute drops, plinko, balloons, golf, racing, Platforms Roulette, a space expedition, a claw machine, a prize wheel and fishing. **Chat games** happen in text: gamble, slots, heist, duel, roulette and others.
 
 ![The games page](/screenshots/games.png)
 

@@ -6,7 +6,6 @@ using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.Games.Balloon;
 using PenguinTwitchBot.Bot.Commands.Games.Common;
-using PenguinTwitchBot.Bot.Commands.Games.Curling;
 using PenguinTwitchBot.Bot.Commands.Games.Golf;
 using PenguinTwitchBot.Bot.Commands.Games.Parachute;
 using PenguinTwitchBot.Bot.Commands.Games.Plinko;
@@ -24,7 +23,6 @@ namespace PenguinTwitchBot.Bot.Commands
         IParachuteDropService parachuteDropService,
         IPlinkoDropService plinkoDropService,
         IBalloonAscentService balloonAscentService,
-        ICurlingGameService curlingGameService,
         IGolfGameService golfGameService,
         IStarshipExpeditionService starshipExpeditionService,
         IStarshipExpeditionSettingsStore starshipSettingsStore,
@@ -53,7 +51,7 @@ namespace PenguinTwitchBot.Bot.Commands
             if (commandService != null && commandService.CommandProperties.Disabled == false && CommandHandler.CheckIfAllowedInSharedChat(eventArgs, commandService.CommandProperties))
             {
                 if (commandService.CommandProperties is DefaultCommand dc &&
-                    dc.ModuleName is "ParachuteDrop" or "PlinkoDrop" or "BalloonAscent" or "Curling" or "Golf" or "Racing" or Games.Platform.PlatformRouletteService.ModuleNameValue or "Fishing")
+                    dc.ModuleName is "ParachuteDrop" or "PlinkoDrop" or "BalloonAscent" or "Golf" or "Racing" or Games.Platform.PlatformRouletteService.ModuleNameValue or "Fishing")
                 {
                     eventArgs.SkipLock = true;
                 }
@@ -95,7 +93,6 @@ namespace PenguinTwitchBot.Bot.Commands
                 "ParachuteDrop" => IsDropGameAvailable(dropSettings.Parachute.GameEnabled, parachuteDropService.GetCurrentSession()?.IsActive, IsStopCommand(dropSettings.Parachute.ControlCommandMinimumRank, commandArgument, eventArgs), isStartCommand),
                 "PlinkoDrop" => IsDropGameAvailable(dropSettings.Plinko.GameEnabled, plinkoDropService.GetCurrentSession()?.IsActive, IsStopCommand(dropSettings.Plinko.ControlCommandMinimumRank, commandArgument, eventArgs), isStartCommand),
                 "BalloonAscent" => IsDropGameAvailable(dropSettings.Balloon.GameEnabled, balloonAscentService.GetCurrentSession()?.IsActive, IsStopCommand(dropSettings.Balloon.ControlCommandMinimumRank, commandArgument, eventArgs), isStartCommand),
-                "Curling" => IsDropGameAvailable(dropSettings.Curling.GameEnabled, curlingGameService.GetCurrentSession()?.IsActive, IsStopCommand(dropSettings.Curling.ControlCommandMinimumRank, commandArgument, eventArgs), isStartCommand),
                 "Golf" => IsDropGameAvailable(dropSettings.Golf.GameEnabled, golfGameService.GetCurrentSession()?.IsActive, IsStopCommand(dropSettings.Golf.ControlCommandMinimumRank, commandArgument, eventArgs), isStartCommand),
                 "Racing" => IsDropGameAvailable(dropSettings.Racing.GameEnabled, racingGameService?.GetCurrentSession()?.IsActive, IsRacingStopCommand(dropSettings.Racing.ControlCommandMinimumRank, commandArgument, eventArgs), isStartCommand),
                 Games.Platform.PlatformRouletteService.ModuleNameValue => IsDropGameAvailable(dropSettings.Platform.GameEnabled, platformRouletteService?.GetCurrentSession()?.IsActive, IsStopCommand(dropSettings.Platform.ControlCommandMinimumRank, commandArgument, eventArgs), isStartCommand),

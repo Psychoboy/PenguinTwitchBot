@@ -818,11 +818,10 @@
         parachute: 0,
         plinko: 1,
         balloon: 2,
-        curling: 3,
-        golf: 4,
-        ufo: 5,
-        racing: 6,
-        platform: 7
+        golf: 3,
+        ufo: 4,
+        racing: 5,
+        platform: 6
     };
 
     function calculateBannerStackSlot(currentGame, activeOtherGames) {
@@ -1965,7 +1964,7 @@
     }
 
     /**
-     * Shared completion queue + heartbeat used by drop-style overlays (curling, golf, ...).
+     * Shared completion queue + heartbeat used by drop-style overlays such as golf.
      * opts: { game, socket, overlayKey, fields: [payload keys sent to the server, dropToken first],
      *         getActiveTokens: () => string[] of in-flight drop tokens }
      * Completions are sent immediately when the socket is open, otherwise queued and flushed on reconnect.

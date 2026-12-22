@@ -8,7 +8,6 @@ export const OVERLAY_GAME_NAV_ITEMS: NavGameItem[] = [
   { label: 'Parachute Drop', href: '/games/parachute', featureKey: 'DropGames' },
   { label: 'Plinko Bounce', href: '/games/plinko', featureKey: 'DropGames' },
   { label: 'Balloon Ascent', href: '/games/balloon', featureKey: 'DropGames' },
-  { label: 'Curling / Shuffleboard', href: '/games/curling', featureKey: 'DropGames' },
   { label: 'Golf (Chip & Putt)', href: '/games/golf', featureKey: 'DropGames' },
   { label: 'Racing', href: '/games/racing', featureKey: 'DropGames' },
   { label: 'Platforms Roulette', href: '/games/platform', featureKey: 'DropGames' },
