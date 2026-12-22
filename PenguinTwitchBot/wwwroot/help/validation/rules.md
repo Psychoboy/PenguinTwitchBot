@@ -16,7 +16,6 @@ Everything the validator looks at, grouped by the categories you see on the [Val
 | Feature turned off | Warning | A trigger or sub-action needs a feature (Fishing, TTS, minigames and so on) that is disabled, so it will not run. |
 | Runs a disabled action | Warning | An Execute Action or For Each Viewer points at an action that is disabled. |
 | OBS connection problem | Error / Warning | An OBS sub-action has no connection selected or the connection no longer exists (error), or the connection is disabled (warning). |
-| Empty chat message | Warning | A Send Message or Reply sub-action has no text. |
 
 Actions with no triggers are not reported.
 
@@ -37,7 +36,9 @@ Command, keyword and timer triggers find their command, keyword or timer group b
 
 ### Sub-actions
 
-Sub-actions are checked for the things they depend on: commands, actions, default commands, point types and timer groups that must exist, valid delays and URLs, file paths, OBS scene and filter names, and complete If/Else conditions.
+Every sub-action is checked with the same rules its editor uses when you save it, so the validator and the editor always agree. For example, an alert needs text, a picture or video, or a sound, but any one of them is enough. A sub-action the editor wouldn't save is an **Error**.
+
+The validator also checks that the commands, actions, default commands, point types and timer groups a sub-action points at still exist (**Error**), and warns about an External API URL that doesn't look like a web address.
 
 ---
 
@@ -53,6 +54,16 @@ Sub-actions are checked for the things they depend on: commands, actions, defaul
 | Keyword that is not a valid regular expression | Error |
 | Two keywords with the same pattern | Warning |
 | Command or keyword that no action uses | Note |
+
+---
+
+### Fishing
+
+| Check | Severity | What it means |
+| :--- | :--- | :--- |
+| Fish with no picture | Warning | An enabled fish has no picture, or its picture file is gone from the fishes folder. Upload one on the fish. |
+| Picture not processed | Warning | Some sizes of the picture are missing, or a newer file with the same name (such as a `sunfish.jpg` you copied in after `sunfish.webp`) hasn't been processed, so the old picture still shows. Click **Process All Images** on [Manage Images](/fishing/imageprocessing). |
+| Fish share a picture | Note | Two or more fish use the same picture file, so they look the same and can't have their own sound. Upload a picture on each fish that should look different. |
 
 ---
 

@@ -1,5 +1,7 @@
 using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
+using PenguinTwitchBot.Database.Bot.Actions.SubActions;
+using PenguinTwitchBot.Database.Bot.Actions.SubActions.UI;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
 using PenguinTwitchBot.Database.Bot.Models.Commands;
@@ -524,17 +526,11 @@ namespace PenguinTwitchBot.Bot.Validation
 
             foreach (var action in allActions)
             {
-                ValidateSubActionList(
-                    action.SubActions, 
-                    commandIds, 
-                    commandNames, 
-                    actionIds, 
-                    defaultCommandNames, 
-                    pointTypeNames,
-                    timerGroupIds,
-                    result, 
-                    action.Id, 
-                    action.Name);
+                foreach (var list in new[] { action.SubActions, action.CatchSubActions })
+                {
+                    ValidateSubActionList(list ?? [], commandIds, commandNames, actionIds, defaultCommandNames,
+                        pointTypeNames, timerGroupIds, result, action.Id, action.Name);
+                }
             }
 
             _logger.LogDebug("SubAction validation found {IssueCount} issues", result.Issues.Count);
@@ -542,7 +538,7 @@ namespace PenguinTwitchBot.Bot.Validation
         }
 
         private void ValidateSubActionList(
-            List<SubActionType> subActions, 
+            List<SubActionType> subActions,
             HashSet<Guid> commandIds,
             HashSet<string> commandNames,
             HashSet<Guid> actionIds,
@@ -555,587 +551,84 @@ namespace PenguinTwitchBot.Bot.Validation
         {
             foreach (var subAction in subActions)
             {
-                // Validate ToggleCommandDisabled subactions
-                if (subAction is ToggleCommandDisabledType toggleCommand)
+                var name = SubActionRegistry.GetMetadata(subAction.SubActionTypes)?.DisplayName ?? subAction.SubActionTypes.ToString();
+                void Add(ValidationIssueType type, ValidationSeverity severity, string message, string? detail = null) =>
+                    result.Issues.Add(new ValidationIssue
+                    {
+                        IssueType = type,
+                        Severity = severity,
+                        EntityType = "SubAction",
+                        EntityId = subAction.Id,
+                        EntityName = name,
+                        Message = message,
+                        Detail = detail,
+                        RelatedActionId = parentActionId,
+                        RelatedActionName = parentActionName
+                    });
+
+                // The same rules the sub-action editor applies on save, so the two can't disagree.
+                if (subAction is ISubActionUIProvider provider)
                 {
-                    if (!string.IsNullOrWhiteSpace(toggleCommand.CommandName) && !commandNames.Contains(toggleCommand.CommandName))
+                    string? error;
+                    try
                     {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionCommandNotFound,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Toggle Command Disabled",
-                            Message = $"SubAction 'Toggle Command Disabled' references non-existent Command: {toggleCommand.CommandName}",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
+                        error = provider.Validate(provider.GetValues());
                     }
-                    else if (string.IsNullOrWhiteSpace(toggleCommand.CommandName))
+                    catch (Exception ex)
                     {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionCommandNotFound,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Toggle Command Disabled",
-                            Message = "SubAction 'Toggle Command Disabled' has missing or empty CommandName",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
+                        _logger.LogWarning(ex, "Validating sub-action {SubActionId} failed.", subAction.Id);
+                        error = "its settings could not be read";
+                    }
+                    if (error != null)
+                    {
+                        Add(ValidationIssueType.SubActionInvalidConfiguration, ValidationSeverity.Error,
+                            $"SubAction '{name}': {error}");
                     }
                 }
 
-                // Validate ExecuteAction subactions
-                if (subAction is ExecuteActionType executeAction)
+                switch (subAction)
                 {
-                    if (!executeAction.ActionId.HasValue || executeAction.ActionId.Value == Guid.Empty)
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionActionNotFound,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Execute Action",
-                            Message = "SubAction 'Execute Action' has missing or invalid ActionId",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                    else if (!actionIds.Contains(executeAction.ActionId.Value))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionActionNotFound,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Execute Action",
-                            Message = $"SubAction 'Execute Action' references non-existent Action ID: {executeAction.ActionId}",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                }
-
-                // Validate ForEachViewer subactions
-                if (subAction is ForEachViewerType forEachViewer)
-                {
-                    if (!forEachViewer.ActionId.HasValue || forEachViewer.ActionId.Value == Guid.Empty)
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionActionNotFound,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "For Each Viewer",
-                            Message = "SubAction 'For Each Viewer' has missing or invalid ActionId",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                    else if (!actionIds.Contains(forEachViewer.ActionId.Value))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionActionNotFound,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "For Each Viewer",
-                            Message = $"SubAction 'For Each Viewer' references non-existent Action ID: {forEachViewer.ActionId}",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                }
-
-                // Validate ExecuteDefaultCommand subactions
-                if (subAction is ExecuteDefaultCommandType executeDefaultCommand)
-                {
-                    if (string.IsNullOrWhiteSpace(executeDefaultCommand.CommandName))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionDefaultCommandNotFound,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Execute Default Command",
-                            Message = "SubAction 'Execute Default Command' has missing or empty CommandName",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                    else if (!defaultCommandNames.Contains(executeDefaultCommand.CommandName))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionDefaultCommandNotFound,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Execute Default Command",
-                            Message = $"SubAction 'Execute Default Command' references non-existent Default Command: '{executeDefaultCommand.CommandName}'",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                }
-
-                // Validate CheckPoints subactions
-                if (subAction is CheckPointsType checkPoints)
-                {
-                    if (string.IsNullOrWhiteSpace(checkPoints.PointTypeName))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionPointTypeNotFound,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Check Points",
-                            Message = "SubAction 'Check Points' has missing or empty PointTypeName",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                    else if (!pointTypeNames.Contains(checkPoints.PointTypeName))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionPointTypeNotFound,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Check Points",
-                            Message = $"SubAction 'Check Points' references non-existent Point Type: '{checkPoints.PointTypeName}'",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-
-                    if (string.IsNullOrWhiteSpace(checkPoints.TargetUser))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Check Points",
-                            Message = "SubAction 'Check Points' has missing or empty TargetUser",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                }
-
-                // Validate TimerGroupSetEnabledState subactions
-                if (subAction is TimerGroupSetEnabledStateType timerGroupSetEnabled)
-                {
-                    if (!timerGroupSetEnabled.TimerGroupId.HasValue || timerGroupSetEnabled.TimerGroupId.Value == Guid.Empty)
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionTimerGroupNotFound,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Toggle Timer Group Enabled",
-                            Message = "SubAction 'Toggle Timer Group Enabled' has missing or invalid TimerGroupId",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                    else if (!timerGroupIds.Contains(timerGroupSetEnabled.TimerGroupId.Value))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionTimerGroupNotFound,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Toggle Timer Group Enabled",
-                            Message = $"SubAction 'Toggle Timer Group Enabled' references non-existent Timer Group ID: {timerGroupSetEnabled.TimerGroupId}",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                }
-
-                // Validate ChannelPointSetEnabledState and ChannelPointSetPausedState subactions
-                if (subAction is ChannelPointSetEnabledStateType channelPointEnabled)
-                {
-                    if (string.IsNullOrWhiteSpace(channelPointEnabled.Text))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Set Channel Point Enabled State",
-                            Message = "SubAction 'Set Channel Point Enabled State' has missing or empty reward name",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                }
-
-                if (subAction is ChannelPointSetPausedStateType channelPointPaused)
-                {
-                    if (string.IsNullOrWhiteSpace(channelPointPaused.Text))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Set Channel Point Paused State",
-                            Message = "SubAction 'Set Channel Point Paused State' has missing or empty reward name",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                }
-
-                // Validate PlaySound subactions
-                if (subAction is PlaySoundType playSound)
-                {
-                    if (string.IsNullOrWhiteSpace(playSound.File))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Play Sound",
-                            Message = "SubAction 'Play Sound' has missing or empty file path",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                }
-
-                // Validate Alert subactions
-                if (subAction is AlertType alert)
-                {
-                    if (string.IsNullOrWhiteSpace(alert.Text))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Alert",
-                            Message = "SubAction 'Alert' has missing or empty alert text",
-                            Detail = "Alert.Text",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-
-                    if (alert.Duration < 1 || alert.Duration > 60)
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Warning,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Alert",
-                            Message = $"SubAction 'Alert' has invalid duration: {alert.Duration} (should be between 1 and 60 seconds)",
-                            Detail = "Alert.Duration",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-
-                    if (alert.Volume < 0 || alert.Volume > 1)
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Warning,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Alert",
-                            Message = $"SubAction 'Alert' has invalid volume: {alert.Volume} (should be between 0 and 1)",
-                            Detail = "Alert.Volume",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                }
-
-                // Validate ExternalApi subactions
-                if (subAction is ExternalApiType externalApi)
-                {
-                    if (string.IsNullOrWhiteSpace(externalApi.Text))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "External API",
-                            Message = "SubAction 'External API' has missing or empty URL",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                    else if (!IsValidUrlFormat(externalApi.Text))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Warning,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "External API",
-                            Message = $"SubAction 'External API' has potentially invalid URL format: {externalApi.Text}",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                }
-
-                // Validate WriteFile subactions
-                if (subAction is WriteFileType writeFile)
-                {
-                    if (string.IsNullOrWhiteSpace(writeFile.File))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Write File",
-                            Message = "SubAction 'Write File' has missing or empty file path",
-                            Detail = "WriteFile.File",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-
-                    if (string.IsNullOrWhiteSpace(writeFile.Text))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Warning,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Write File",
-                            Message = "SubAction 'Write File' has empty content (will write empty string to file)",
-                            Detail = "WriteFile.Text",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                }
-
-                // Validate LogicIfElse subactions
-                if (subAction is LogicIfElseType logicIfElse)
-                {
-                    if (string.IsNullOrWhiteSpace(logicIfElse.LeftValue))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Logic: If/Else",
-                            Message = "SubAction 'Logic: If/Else' has missing or empty Left Value",
-                            Detail = "LogicIfElse.LeftValue",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-
-                    if (string.IsNullOrWhiteSpace(logicIfElse.RightValue))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Logic: If/Else",
-                            Message = "SubAction 'Logic: If/Else' has missing or empty Right Value",
-                            Detail = "LogicIfElse.RightValue",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-
-                    // Recursively validate TrueSubActions
-                    if (logicIfElse.TrueSubActions?.Count > 0)
-                    {
-                        ValidateSubActionList(
-                            logicIfElse.TrueSubActions, 
-                            commandIds, 
-                            commandNames, 
-                            actionIds, 
-                            defaultCommandNames, 
-                            pointTypeNames, 
-                            timerGroupIds,
-                            result, 
-                            parentActionId, 
-                            parentActionName);
-                    }
-
-                    // Recursively validate FalseSubActions
-                    if (logicIfElse.FalseSubActions?.Count > 0)
-                    {
-                        ValidateSubActionList(
-                            logicIfElse.FalseSubActions, 
-                            commandIds, 
-                            commandNames, 
-                            actionIds, 
-                            defaultCommandNames, 
-                            pointTypeNames,
-                            timerGroupIds,
-                            result, 
-                            parentActionId, 
-                            parentActionName);
-                    }
-                }
-
-                // Validate Delay subactions
-                if (subAction is DelayType delay)
-                {
-                    if (string.IsNullOrWhiteSpace(delay.Duration))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Delay",
-                            Message = "SubAction 'Delay' has missing or empty duration",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                    else if (delay.Duration.Contains(' '))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Delay",
-                            Message = "SubAction 'Delay' duration contains spaces",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                }
-
-                // Validate SetVariable subactions
-                if (subAction is SetVariableType setVariable)
-                {
-                    if (string.IsNullOrWhiteSpace(setVariable.Text))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Set Variable",
-                            Message = "SubAction 'Set Variable' has missing or empty variable name",
-                            Detail = "SetVariable.VariableName",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-
-                    if (string.IsNullOrWhiteSpace(setVariable.Value))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Warning,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "Set Variable",
-                            Message = "SubAction 'Set Variable' has empty value (will set variable to empty string)",
-                            Detail = "SetVariable.Value",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                }
-
-                // Validate ObsSetScene subactions
-                if (subAction is ObsSetSceneType obsSetScene)
-                {
-                    if (string.IsNullOrWhiteSpace(obsSetScene.SceneName))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "OBS - Set Scene",
-                            Message = "SubAction 'OBS - Set Scene' has missing or empty scene name",
-                            Detail = "ObsSetScene.SceneName",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-                }
-
-                // Validate ObsSetSceneFilterState subactions
-                if (subAction is ObsSetSceneFilterStateType obsSetFilter)
-                {
-                    if (string.IsNullOrWhiteSpace(obsSetFilter.SceneName))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "OBS - Set Scene Filter State",
-                            Message = "SubAction 'OBS - Set Scene Filter State' has missing or empty scene name",
-                            Detail = "ObsSetSceneFilterState.SceneName",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
-
-                    if (string.IsNullOrWhiteSpace(obsSetFilter.FilterName))
-                    {
-                        result.Issues.Add(new ValidationIssue
-                        {
-                            IssueType = ValidationIssueType.SubActionInvalidConfiguration,
-                            Severity = ValidationSeverity.Error,
-                            EntityType = "SubAction",
-                            EntityId = subAction.Id,
-                            EntityName = "OBS - Set Scene Filter State",
-                            Message = "SubAction 'OBS - Set Scene Filter State' has missing or empty filter name",
-                            Detail = "ObsSetSceneFilterState.FilterName",
-                            RelatedActionId = parentActionId,
-                            RelatedActionName = parentActionName
-                        });
-                    }
+                    case ToggleCommandDisabledType toggleCommand
+                        when !string.IsNullOrWhiteSpace(toggleCommand.CommandName) && !commandNames.Contains(toggleCommand.CommandName):
+                        Add(ValidationIssueType.SubActionCommandNotFound, ValidationSeverity.Error,
+                            $"SubAction '{name}' references non-existent Command: {toggleCommand.CommandName}");
+                        break;
+                    case ExecuteActionType executeAction
+                        when executeAction.ActionId is { } executeId && executeId != Guid.Empty && !actionIds.Contains(executeId):
+                        Add(ValidationIssueType.SubActionActionNotFound, ValidationSeverity.Error,
+                            $"SubAction '{name}' references non-existent Action ID: {executeId}");
+                        break;
+                    case ForEachViewerType forEachViewer
+                        when forEachViewer.ActionId is { } forEachId && forEachId != Guid.Empty && !actionIds.Contains(forEachId):
+                        Add(ValidationIssueType.SubActionActionNotFound, ValidationSeverity.Error,
+                            $"SubAction '{name}' references non-existent Action ID: {forEachId}");
+                        break;
+                    case ExecuteDefaultCommandType executeDefaultCommand
+                        when !string.IsNullOrWhiteSpace(executeDefaultCommand.CommandName) && !defaultCommandNames.Contains(executeDefaultCommand.CommandName):
+                        Add(ValidationIssueType.SubActionDefaultCommandNotFound, ValidationSeverity.Error,
+                            $"SubAction '{name}' references non-existent Default Command: '{executeDefaultCommand.CommandName}'");
+                        break;
+                    case CheckPointsType checkPoints
+                        when !string.IsNullOrWhiteSpace(checkPoints.PointTypeName) && !pointTypeNames.Contains(checkPoints.PointTypeName):
+                        Add(ValidationIssueType.SubActionPointTypeNotFound, ValidationSeverity.Error,
+                            $"SubAction '{name}' references non-existent Point Type: '{checkPoints.PointTypeName}'");
+                        break;
+                    case TimerGroupSetEnabledStateType timerGroup
+                        when timerGroup.TimerGroupId is { } timerGroupId && timerGroupId != Guid.Empty && !timerGroupIds.Contains(timerGroupId):
+                        Add(ValidationIssueType.SubActionTimerGroupNotFound, ValidationSeverity.Error,
+                            $"SubAction '{name}' references non-existent Timer Group ID: {timerGroupId}");
+                        break;
+                    case ExternalApiType externalApi
+                        when !string.IsNullOrWhiteSpace(externalApi.Text) && !IsValidUrlFormat(externalApi.Text):
+                        Add(ValidationIssueType.SubActionInvalidConfiguration, ValidationSeverity.Warning,
+                            $"SubAction '{name}' has potentially invalid URL format: {externalApi.Text}", "ExternalApi.Text");
+                        break;
+                    case LogicIfElseType logicIfElse:
+                        ValidateSubActionList(logicIfElse.TrueSubActions ?? [], commandIds, commandNames, actionIds, defaultCommandNames,
+                            pointTypeNames, timerGroupIds, result, parentActionId, parentActionName);
+                        ValidateSubActionList(logicIfElse.FalseSubActions ?? [], commandIds, commandNames, actionIds, defaultCommandNames,
+                            pointTypeNames, timerGroupIds, result, parentActionId, parentActionName);
+                        break;
                 }
             }
         }
