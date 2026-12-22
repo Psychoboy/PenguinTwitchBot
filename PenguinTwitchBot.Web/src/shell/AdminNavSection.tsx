@@ -75,6 +75,7 @@ import {
   Shield,
   ShieldCheck,
   SlidersHorizontal,
+  SmilePlus,
   Sparkles,
   Swords,
   Ticket,
@@ -124,6 +125,7 @@ const SPA_ROUTE_PREFIXES = [
   '/musicplayer',
   '/overlay/editor',
   '/overlay/fireworks-queue',
+  '/overlay/emote-effects',
   '/overlay/timer',
   '/overlay/credits',
   '/giveaway/draw',
@@ -186,6 +188,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   '/music': ListMusic,
   '/overlay/editor': Layers,
   '/overlay/fireworks-queue': ListOrdered,
+  '/overlay/emote-effects': SmilePlus,
   '/overlay/timer': Timer,
   '/overlay/credits': Clapperboard,
   '/games': LayoutDashboard,
@@ -446,6 +449,7 @@ export function AdminNavSection({
             />
             <NavLink leftSection={navIcon('/overlay/editor')} component={Link} to="/overlay/editor" label="Overlay Editor" active={location.pathname === '/overlay/editor'} className="ptb-nav-link" />
             <NavLink leftSection={navIcon('/overlay/fireworks-queue')} component={Link} to="/overlay/fireworks-queue" label="Fireworks Queue" active={location.pathname === '/overlay/fireworks-queue'} className="ptb-nav-link" />
+            <NavLink leftSection={navIcon('/overlay/emote-effects')} component={Link} to="/overlay/emote-effects" label="Emote Effects" active={location.pathname === '/overlay/emote-effects'} className="ptb-nav-link" />
             <NavLink leftSection={navIcon('/overlay/timer')} component={Link} to="/overlay/timer" label="Stream Timer" active={location.pathname === '/overlay/timer'} className="ptb-nav-link" />
             <NavLink leftSection={navIcon('/overlay/credits')} component={Link} to="/overlay/credits" label="Stream Credits" active={location.pathname === '/overlay/credits'} className="ptb-nav-link" />
           </NavLink>

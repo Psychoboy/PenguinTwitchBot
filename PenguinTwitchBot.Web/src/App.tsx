@@ -71,6 +71,9 @@ const MusicPlayerPage = lazy(() =>
 const StreamTimerPage = lazy(() =>
   import('./pages/admin/overlay/StreamTimerPage').then((m) => ({ default: m.StreamTimerPage }))
 );
+const EmoteEffectsPage = lazy(() =>
+  import('./pages/admin/overlay/EmoteEffectsPage').then((m) => ({ default: m.EmoteEffectsPage }))
+);
 const FireworksQueuePage = lazy(() =>
   import('./pages/admin/overlay/FireworksQueuePage').then((m) => ({ default: m.FireworksQueuePage }))
 );
@@ -330,6 +333,7 @@ const router = createBrowserRouter(
         <Route path="/viewplaylist/:id" element={<ViewPlaylistPage />} />
         <Route path="/overlay/editor" element={<OverlayEditorPage />} />
         <Route path="/overlay/fireworks-queue" element={<FireworksQueuePage />} />
+        <Route path="/overlay/emote-effects" element={<EmoteEffectsPage />} />
         <Route path="/overlay/timer" element={<StreamTimerPage />} />
         <Route path="/overlay/credits" element={<CreditsPage />} />
         <Route path="/giveaway/draw" element={<GiveawayDrawPage />} />

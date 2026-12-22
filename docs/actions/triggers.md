@@ -12,8 +12,9 @@ Each trigger gives the action variables, such as who followed or how many viewer
 |---|---|---|
 | Chat Command | Someone types the command | The trigger (**Create New**) or **Commands → Action Commands** |
 | Chat Keyword | A message contains a word or pattern | The trigger (**Create New**) or **Commands → Keywords** |
+| Emote Combo | Chat starts an emote combo, and at each combo level | **Stream Tools → Emote Effects → Combos**. Gives `%Emote%`, `%EmoteUrl%`, `%ComboCount%` |
 
-Both give you the [command variables](/actions/variables#from-a-command-or-keyword). Ranks and cooldowns belong to the command, not the trigger: see [Commands and keywords](/actions/commands).
+Chat Command and Chat Keyword give you the [command variables](/actions/variables#from-a-command-or-keyword). Ranks and cooldowns belong to the command, not the trigger: see [Commands and keywords](/actions/commands).
 
 ## Twitch events
 

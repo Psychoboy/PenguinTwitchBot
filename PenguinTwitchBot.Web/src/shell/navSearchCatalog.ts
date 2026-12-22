@@ -74,6 +74,7 @@ export const NAV_SEARCH_PAGES: NavSearchPage[] = [
   page('Song Cooldowns', '/songcooldowns', 'Stream Tools > Music Manager', { terms: 'music cooldown song requests' }),
   page('Overlay Editor', '/overlay/editor', 'Stream Tools', { terms: 'overlay' }),
   page('Fireworks Queue', '/overlay/fireworks-queue', 'Stream Tools', { terms: 'overlay fireworks' }),
+  page('Emote Effects', '/overlay/emote-effects', 'Stream Tools', { terms: 'overlay emotes rain explode combo emote wall kappagen seasonal hats' }),
   page('Stream Timer', '/overlay/timer', 'Stream Tools', { terms: 'overlay timer countdown' }),
   page('Stream Credits', '/overlay/credits', 'Stream Tools', { terms: 'overlay credits end screen outro roll' }),
 

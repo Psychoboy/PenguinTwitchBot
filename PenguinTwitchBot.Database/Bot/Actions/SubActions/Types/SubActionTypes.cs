@@ -106,6 +106,7 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
         FishingQuickTournament,
         PlatformJoin,
         PlatformStartSession,
-        PlatformStopSession
+        PlatformStopSession,
+        EmoteEffect
     }
 }

@@ -41,6 +41,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions
                 [SubActionTypes.PlatformJoin] = FeatureKeys.DropGames,
                 [SubActionTypes.PlatformStartSession] = FeatureKeys.DropGames,
                 [SubActionTypes.PlatformStopSession] = FeatureKeys.DropGames,
+                [SubActionTypes.EmoteEffect] = FeatureKeys.EmoteEffects,
                 [SubActionTypes.GolfStartSession] = FeatureKeys.DropGames,
                 [SubActionTypes.GolfStopSession] = FeatureKeys.DropGames,
                 [SubActionTypes.RacingStartSession] = FeatureKeys.DropGames,

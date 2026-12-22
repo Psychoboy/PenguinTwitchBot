@@ -15,6 +15,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { Code, Pencil, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   fetchDefaultCommandsAdmin,
   type DefaultCommandAdminDto,
@@ -28,15 +29,16 @@ import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { useDeepLink } from '../../../hooks/useDeepLink';
 
 export function DefaultCommandsPage() {
+  const [searchParams] = useSearchParams();
   return (
     <AdminAccessGuard>
-      <DefaultCommandsContent />
+      <DefaultCommandsContent key={searchParams.get('search') ?? ''} initialSearch={searchParams.get('search') ?? ''} />
     </AdminAccessGuard>
   );
 }
 
-function DefaultCommandsContent() {
-  const [search, setSearch] = useState('');
+function DefaultCommandsContent({ initialSearch }: { initialSearch: string }) {
+  const [search, setSearch] = useState(initialSearch);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [editingCommand, setEditingCommand] = useState<DefaultCommandAdminDto | null>(null);

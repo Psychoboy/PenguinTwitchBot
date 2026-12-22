@@ -19,6 +19,7 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
+import { MediaUrlPicker } from '../../../../components/MediaUrlPicker';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -616,6 +617,22 @@ export function SubActionEditorModal({
           value={selectValue}
           onChange={(v) => updateFieldValue(field.propertyName, v ?? '', true)}
         />
+      );
+    }
+
+    if (field.fieldType === 'EmoteList') {
+      return (
+        <Stack key={field.propertyName} gap={4}>
+          <MediaUrlPicker
+            label={field.label}
+            helperText={field.helperText ?? undefined}
+            value={rawVal == null ? '' : String(rawVal)}
+            onChange={(v) => updateFieldValue(field.propertyName, v)}
+            allowEmotes
+            allowMultiple
+            allowVariables
+          />
+        </Stack>
       );
     }
 

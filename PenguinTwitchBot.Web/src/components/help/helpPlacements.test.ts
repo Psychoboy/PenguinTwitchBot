@@ -5,6 +5,7 @@ const sources = import.meta.glob('../../pages/admin/**/*.tsx', { query: '?raw', 
 
 const PLACEMENTS: [string, string][] = [
   ['accounts/BotAuthPage.tsx', 'topic="bot-auth"'],
+  ['overlay/EmoteEffectsPage.tsx', 'topic="emote-effects"'],
   ['accounts/IntegrationSettingsPage.tsx', 'topic="integrations"'],
   ['actions/ActionHistoryPage.tsx', 'topic="action-history"'],
   ['actions/CountersPage.tsx', 'topic="counters"'],

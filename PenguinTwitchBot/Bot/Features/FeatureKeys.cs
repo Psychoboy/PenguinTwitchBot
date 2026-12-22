@@ -44,5 +44,6 @@ namespace PenguinTwitchBot.Bot.Features
         public const string WheeledGame = "WheeledGame";
         public const string OpenAI = "OpenAI";
         public const string DropGames = "DropGames";
+        public const string EmoteEffects = "EmoteEffects";
     }
 }

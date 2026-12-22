@@ -138,6 +138,28 @@ export const DEFAULT_COUNTER_SETTINGS: CounterWidgetSettings = {
   counters: [],
 };
 
+export interface EmoteWidgetSettings {
+  scale: number;
+  maxSprites: number;
+  showPassive: boolean;
+  showCommands: boolean;
+  showSubActions: boolean;
+  showCombos: boolean;
+  showComboCounter: boolean;
+  counterPosition: string;
+}
+
+export const DEFAULT_EMOTE_WIDGET_SETTINGS: EmoteWidgetSettings = {
+  scale: 1,
+  maxSprites: 150,
+  showPassive: true,
+  showCommands: true,
+  showSubActions: true,
+  showCombos: true,
+  showComboCounter: true,
+  counterPosition: '',
+};
+
 export const DEFAULT_FIREWORKS_SETTINGS: FireworksWidgetSettings = {
   muteSounds: false,
   maxQueuedBursts: null,
@@ -188,6 +210,8 @@ export function getWidgetTileColor(widgetType: string): string {
       return 'rgba(255, 152, 0, 0.25)';
     case 'fireworks':
       return 'rgba(156, 39, 176, 0.35)';
+    case 'emotes':
+      return 'rgba(255, 87, 34, 0.3)';
     case 'credits':
       return 'rgba(63, 81, 181, 0.35)';
     case 'ufoclaw':

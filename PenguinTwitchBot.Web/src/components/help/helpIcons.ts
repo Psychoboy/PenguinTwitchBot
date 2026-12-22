@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import {
   SpellCheck,
+  SmilePlus,
   AlignEndHorizontal,
   ArchiveRestore,
   AudioLines,
@@ -142,6 +143,7 @@ const HELP_ICONS: Record<string, LucideIcon> = {
   DashboardCustomize: LayoutTemplate,
   DirectionsCar: Car,
   EditNote: FilePen,
+  EmojiEmotions: SmilePlus,
   EmojiEvents: Trophy,
   Extension: Puzzle,
   FactCheck: ClipboardCheck,
