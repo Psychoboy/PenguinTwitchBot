@@ -8,6 +8,7 @@ using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Notifications;
 using PenguinTwitchBot.Bot.WebSocketEvents;
 using PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations;
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Services;
 using PenguinTwitchBot.Database.Bot.Models.Overlay;
 
@@ -273,7 +274,7 @@ public sealed class EmoteEffectsService(
             }
             var url = await emoteService.ResolveEmoteUrlAsync(item);
             if (url != null) result.Add(new EmoteImage(item, url));
-            else logger.LogDebug("Emote effect skipped unknown emote {Emote}", item);
+            else logger.LogDebug("Emote effect skipped unknown emote {Emote}", LogSanitizer.Clean(item));
         }
         return result;
     }
