@@ -43,7 +43,6 @@ namespace PenguinTwitchBot.Bot.Validation
         SubActionInvalidConfiguration,
         SubActionObsConnectionMissing,
         SubActionObsConnectionUnavailable,
-        SubActionEmptyMessage,
 
         // Command-related issues
         CommandNoTriggers,
@@ -67,14 +66,19 @@ namespace PenguinTwitchBot.Bot.Validation
         RaidRewardPointTypeMissing,
         ObsConnectionFailing,
         FireworksWidgetMissing,
-        LegacyFireworksDetected
+        LegacyFireworksDetected,
+
+        // Fishing issues
+        FishImageMissing,
+        FishImageNotProcessed,
+        FishImageShared
     }
 
     public class ValidationIssue
     {
         public ValidationIssueType IssueType { get; set; }
         public ValidationSeverity Severity { get; set; }
-        public string EntityType { get; set; } = string.Empty; // "Trigger", "SubAction", "Action", "Command", "Keyword", "Timer", "Settings" or "Integration"
+        public string EntityType { get; set; } = string.Empty; // "Trigger", "SubAction", "Action", "Command", "Keyword", "Timer", "Settings", "Integration", "Overlay" or "Fish"
         public Guid? EntityId { get; set; }
         public string EntityName { get; set; } = string.Empty;
         public string Message { get; set; } = string.Empty;

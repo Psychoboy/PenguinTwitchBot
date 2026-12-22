@@ -51,6 +51,8 @@ const CATEGORY_LABELS: Record<string, string> = {
   Timer: 'Timers',
   Settings: 'Settings',
   Integration: 'Integrations',
+  Overlay: 'Overlays',
+  Fish: 'Fishing',
 };
 
 const SEVERITY_ORDER: Record<ValidationSeverity, number> = { Error: 0, Warning: 1, Info: 2 };

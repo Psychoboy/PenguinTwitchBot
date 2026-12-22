@@ -95,7 +95,7 @@ The numbers stay on your computer. Turn off areas you don't want counted in its 
 
 ## Validation Status
 
-**Configuration → Tools → Validation Status** looks for things that can't work: a step that runs a deleted action, two commands with one name, an OBS step without a connection, or a feature that's turned off. It never changes anything.
+**Configuration → Tools → Validation Status** looks for things that can't work: a step that runs a deleted action, two commands with one name, an OBS step without a connection, a feature that's turned off, or a fish picture that's missing or out of date. It never changes anything.
 
 - **Error:** won't work.
 - **Warning:** probably not what you want.

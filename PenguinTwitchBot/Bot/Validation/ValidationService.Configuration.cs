@@ -8,6 +8,8 @@ using PenguinTwitchBot.Database.Bot.Actions.SubActions;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 using PenguinTwitchBot.Database.Bot.DatabaseTools;
 using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
+using PenguinTwitchBot.Database.Bot.Models.Fishing;
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.Database.Repository;
 using PenguinTwitchBot.Services;
 
@@ -113,12 +115,14 @@ namespace PenguinTwitchBot.Bot.Validation
             Run("features", () => CheckFeatureGates(actions, features, result));
             Run("disabled targets", () => CheckDisabledTargets(actions, result));
             Run("obs", () => CheckObs(actions, obsConnections, result));
-            Run("messages", () => CheckEmptyMessages(actions, result));
             Run("commands", () => CheckCommands(actions, actionCommands, defaultCommands, result));
             Run("keywords", () => CheckKeywords(keywords, result));
             Run("timers", () => CheckTimerGroups(actions, timerGroups, result));
             await RunAsync("point types", () => CheckPointTypeSettings(pointTypes, result, db));
             await RunAsync("raid rewards", () => CheckRaidRewards(raidSettings, pointTypes, result));
+            var fishTypes = await db.FishTypes.GetAsync();
+            var fishesDirectory = sp.GetRequiredService<IFishImageFiles>().FishesDirectory;
+            Run("fish images", () => result.Issues.AddRange(CreateFishImageIssues(fishTypes, fishesDirectory)));
             Run("legacy fireworks", () => result.Issues.AddRange(CreateLegacyFireworksIssues(actions)));
             if (actions.Any(action => action.Enabled && ActiveSubActions(action).Any(subAction => subAction is FireworksType)))
             {
@@ -555,20 +559,88 @@ namespace PenguinTwitchBot.Bot.Validation
             }
         }
 
-        private static void CheckEmptyMessages(List<Database.Bot.Actions.ActionType> actions, ValidationResult result)
+        private static readonly string[] FishImageSourceExtensions = [".webp", ".png", ".jpg", ".jpeg", ".gif", ".bmp"];
+        private static readonly string[] FishImageVariants = ["_thumbnail", "_small", "_medium", "_large"];
+
+        internal static IReadOnlyList<ValidationIssue> CreateFishImageIssues(IEnumerable<FishType> fishTypes, string fishesDirectory)
         {
-            foreach (var action in actions.Where(a => a.Enabled))
+            var allFish = fishTypes.ToList();
+            var issues = new List<ValidationIssue>();
+            var files = Directory.Exists(fishesDirectory)
+                ? Directory.EnumerateFiles(fishesDirectory).ToDictionary(Path.GetFileName, File.GetLastWriteTimeUtc, StringComparer.Ordinal)
+                : new Dictionary<string, DateTime>(StringComparer.Ordinal);
+
+            ValidationIssue ForFish(FishType fish, ValidationIssueType type, ValidationSeverity severity, string message, string suggestion, string link) => new()
             {
-                var empty = ActiveSubActions(action)
-                    .Count(s => s is SendMessageType or ReplyToMessageType && string.IsNullOrWhiteSpace(s.Text));
-                if (empty > 0)
+                IssueType = type,
+                Severity = severity,
+                EntityType = "Fish",
+                EntityId = fish.Id,
+                EntityName = fish.Name,
+                Message = message,
+                Suggestion = suggestion,
+                Link = link
+            };
+
+            foreach (var fish in allFish.Where(f => f.Enabled))
+            {
+                if (string.IsNullOrWhiteSpace(fish.ImageFileName))
                 {
-                    result.Issues.Add(ForAction(action, ValidationIssueType.SubActionEmptyMessage, ValidationSeverity.Warning,
-                        $"Action '{action.Name}' has {empty} chat message sub-action(s) with no text, so nothing will be sent.",
-                        "Add message text or disable those sub-actions.",
-                        $"/actions/manage?actionId={action.Id}"));
+                    issues.Add(ForFish(fish, ValidationIssueType.FishImageMissing, ValidationSeverity.Warning,
+                        $"Fish '{fish.Name}' has no picture.",
+                        "Upload a picture on the fish.", "/fishing/admin"));
+                    continue;
+                }
+
+                var baseName = FishImageHelper.GetBaseName(fish.ImageFileName);
+                var variantTimes = FishImageVariants
+                    .Select(v => files.TryGetValue($"{baseName}{v}.webp", out var time) ? time : (DateTime?)null)
+                    .ToList();
+                var sources = FishImageSourceExtensions
+                    .Select(ext => baseName + ext)
+                    .Where(files.ContainsKey)
+                    .ToList();
+
+                if (variantTimes.All(t => t == null) && sources.Count == 0)
+                {
+                    issues.Add(ForFish(fish, ValidationIssueType.FishImageMissing, ValidationSeverity.Warning,
+                        $"Fish '{fish.Name}' uses the picture '{baseName}', but no file by that name is in the fishes folder.",
+                        "Upload a picture on the fish.", "/fishing/admin"));
+                }
+                else if (variantTimes.Any(t => t == null))
+                {
+                    issues.Add(ForFish(fish, ValidationIssueType.FishImageNotProcessed, ValidationSeverity.Warning,
+                        $"Fish '{fish.Name}' is missing some sizes of its picture '{baseName}', so it may not show everywhere.",
+                        "Click Process All Images, or upload the picture again.", "/fishing/imageprocessing"));
+                }
+                else
+                {
+                    // Processing writes every size at once, so a source well after the newest size was copied in later.
+                    var processedAt = variantTimes.Max()!.Value.AddSeconds(5);
+                    var newer = sources.FirstOrDefault(source => files[source] > processedAt);
+                    if (newer != null)
+                    {
+                        issues.Add(ForFish(fish, ValidationIssueType.FishImageNotProcessed, ValidationSeverity.Warning,
+                            $"Fish '{fish.Name}' still shows its old picture: '{newer}' is newer and hasn't been processed.",
+                            "Click Process All Images to use the newest file, or delete the one you don't want.", "/fishing/imageprocessing"));
+                    }
                 }
             }
+
+            foreach (var group in allFish
+                         .Where(f => !string.IsNullOrWhiteSpace(f.ImageFileName))
+                         .GroupBy(f => FishImageHelper.GetBaseName(f.ImageFileName), StringComparer.OrdinalIgnoreCase)
+                         .Where(g => g.Count() > 1))
+            {
+                var names = string.Join(", ", group.Select(f => $"'{f.Name}'"));
+                var issue = ForFish(group.First(), ValidationIssueType.FishImageShared, ValidationSeverity.Info,
+                    $"Fish {names} share the picture '{group.Key}', so they look the same and can't have their own sound.",
+                    "Upload a picture on each fish that should look different.", "/fishing/admin");
+                issue.Detail = group.Key;
+                issues.Add(issue);
+            }
+
+            return issues;
         }
 
         private static void CheckCommands(
