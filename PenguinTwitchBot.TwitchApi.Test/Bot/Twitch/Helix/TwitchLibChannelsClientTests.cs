@@ -158,7 +158,22 @@ public class ChannelsClientTests
         Assert.Contains("user_id=u1", handler.LastRequestUri.Query);
     }
 
-    private sealed class CapturingHandler(string json) : HttpMessageHandler
+    [Fact]
+    public async Task ChannelsTransport_RemoveChannelVipAsync_TreatsNotAVipAsDone()
+    {
+        var handler = new CapturingHandler("", System.Net.HttpStatusCode.UnprocessableEntity);
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://api.twitch.tv/helix/")
+        });
+
+        await new ChannelsTransport(factory).RemoveChannelVipAsync("client", "token", "b1", "u1");
+
+        Assert.Equal(HttpMethod.Delete, handler.LastMethod);
+    }
+
+    private sealed class CapturingHandler(string json, System.Net.HttpStatusCode status = System.Net.HttpStatusCode.OK) : HttpMessageHandler
     {
         public Uri? LastRequestUri { get; private set; }
         public HttpMethod? LastMethod { get; private set; }
@@ -167,7 +182,7 @@ public class ChannelsClientTests
         {
             LastRequestUri = request.RequestUri;
             LastMethod = request.Method;
-            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            return Task.FromResult(new HttpResponseMessage(status)
             {
                 Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
             });

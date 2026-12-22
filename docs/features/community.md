@@ -13,7 +13,7 @@ Open **Community → Viewers** and type at least 3 letters of a name. Click **Vi
 
 **Custom Title** gives someone a nickname that the bot can use. **Sign Out Everywhere** ends their sessions on your website.
 
-**Moderators, VIPs & Subscribers** lists everyone with a role without searching, most recently seen first. Roles come from Twitch every hour. Filter by role, or by **Not seen in** 30 days up to a year, to find VIPs who haven't been around for a while. **Remove VIP** takes their VIP away on Twitch after you confirm. Only the streamer and editors see it.
+**Moderators, VIPs & Subscribers** lists everyone with a role without searching, most recently seen first. Roles come from Twitch every hour (the **Update Roles** job under [Scheduled Jobs](/features/settings#scheduled-jobs)). Click **Update Roles** on the list to get them right away; people fish update too. Filter by role, or by **Not seen in** 30 days up to a year, to find VIPs who haven't been around for a while. **Remove VIP** takes their VIP away on Twitch after you confirm. Only the streamer and editors see it.
 
 The bot has no ban button. Time out and ban people on Twitch, or use [banned words](#banned-words) to do it automatically.
 

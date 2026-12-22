@@ -62,6 +62,16 @@ public sealed class ViewersController(
             .Select(MapSummary)
             .ToList());
 
+    [HttpPost("roles/update")]
+    [Authorize(Roles = "Streamer, Editor")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> UpdateRoles()
+    {
+        await viewerFeature.UpdateRoles();
+        await SyncPeopleFishAsync();
+        return NoContent();
+    }
+
     [HttpDelete("{id:guid}/vip")]
     [Authorize(Roles = "Streamer, Editor")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -83,15 +93,20 @@ public sealed class ViewersController(
         viewer = await viewerFeature.GetViewerById(id) ?? viewer;
         viewer.isVip = false;
         await viewerFeature.SaveViewer(viewer);
+        await SyncPeopleFishAsync();
+        return NoContent();
+    }
+
+    private async Task SyncPeopleFishAsync()
+    {
         try
         {
             await peopleFish.SyncAsync(refreshAvatars: false);
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "People fish sync after removing a VIP failed; the hourly sync will catch up.");
+            logger.LogWarning(ex, "People fish sync after a role change failed; the hourly sync will catch up.");
         }
-        return NoContent();
     }
 
     [HttpGet("{id:guid}")]

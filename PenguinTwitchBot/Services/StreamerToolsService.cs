@@ -46,16 +46,10 @@ public sealed class StreamerToolsService(
         StreamerQuickTool.ForceOffline => twitchWebsocketHostedService.StreamOffline(),
         StreamerQuickTool.UpdateEvents => schedule.UpdateEvents(),
         StreamerQuickTool.UpdateSchedule => schedule.PostSchedule(),
-        StreamerQuickTool.UpdateEditors => UpdateEditorsAndModeratorsAsync(),
+        StreamerQuickTool.UpdateEditors => viewerFeature.UpdateRoles(),
         StreamerQuickTool.CleanupLogs => Task.WhenAll(chatHistory.CleanOldLogs(), ipLog.CleanupOldIpLogs()),
         _ => throw new ArgumentOutOfRangeException(nameof(tool), tool, null)
     };
-
-    private async Task UpdateEditorsAndModeratorsAsync()
-    {
-        await viewerFeature.UpdateEditors();
-        await viewerFeature.UpdateModerators();
-    }
 
     public Task SendAsStreamerAsync(string message) => twitchService.SendMesssageAsStreamer(message);
 

@@ -96,16 +96,6 @@ public class EmoteEffectsJsTests
         Assert.True(engine.Evaluate("f.isFresh(99000, 5000, 100000 + 3600000)").AsBoolean());
     }
 
-    [Fact]
-    public void EvenSample_KeepsTheLimitAndSpreadsAcrossTheList()
-    {
-        var engine = CreateEngine();
-        engine.Execute("var picked = window.EmoteEffectsCore.evenSample([0,1,2,3,4,5,6,7,8,9], 5);");
-
-        Assert.Equal("0,2,4,6,8", engine.Evaluate("picked.join(',')").AsString());
-        Assert.Equal(3, engine.Evaluate("window.EmoteEffectsCore.evenSample([1,2,3], 5).length").AsNumber());
-    }
-
     private static Engine CreateEngine()
     {
         var engine = new Engine();

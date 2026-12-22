@@ -173,8 +173,14 @@ export function EmoteEffectsPage() {
                         <NumberInput allowDecimal={false} label="Cooldown per viewer (seconds)" min={0} max={3600} value={s.passiveUserCooldownSeconds} onChange={(v) => patch({ passiveUserCooldownSeconds: int(v) })} />
                       </SimpleGrid>
                       <SimpleGrid cols={{ base: 1, sm: 3 }}>
-                        <NumberInput allowDecimal={false} label="Max emotes from one message" description="Different emotes, unless repeats count" min={1} max={50} value={s.maxEmotesPerMessage} onChange={(v) => patch({ maxEmotesPerMessage: int(v) })} />
-                        <Switch mt="lg" label="Count repeats in one message" checked={s.countDuplicates} onChange={(e) => patch({ countDuplicates: e.currentTarget.checked })} />
+                        <NumberInput allowDecimal={false} label="Max emotes from one message" min={1} max={50} value={s.maxEmotesPerMessage} onChange={(v) => patch({ maxEmotesPerMessage: int(v) })} />
+                        <Switch
+                          mt="lg"
+                          label="Show repeated emotes"
+                          description="Kappa Kappa Kappa shows 3. Combos count it once either way"
+                          checked={s.countDuplicates}
+                          onChange={(e) => patch({ countDuplicates: e.currentTarget.checked })}
+                        />
                         <Switch mt="lg" label="Ignore Known Bots" checked={s.ignoreKnownBots} onChange={(e) => patch({ ignoreKnownBots: e.currentTarget.checked })} />
                       </SimpleGrid>
                       <div>
@@ -199,7 +205,7 @@ export function EmoteEffectsPage() {
                       <SimpleGrid cols={{ base: 1, sm: 3 }}>
                         <NumberInput allowDecimal={false} label="Emotes per second" description="Shared by chat, commands and actions" min={1} max={500} value={s.spawnBudgetPerSecond} onChange={(v) => patch({ spawnBudgetPerSecond: int(v) })} />
                         <NumberInput allowDecimal={false} label="Max emotes per effect" description="Caps counts asked for in commands" min={1} max={500} value={s.maxCountPerEffect} onChange={(v) => patch({ maxCountPerEffect: int(v) })} />
-                        <NumberInput allowDecimal={false} label="Max Spell Text length" min={1} max={30} value={s.maxSpellLength} onChange={(v) => patch({ maxSpellLength: int(v) })} />
+                        <NumberInput allowDecimal={false} label="Max Spell Text length" description="From chat. Actions can use up to 30" min={1} max={30} value={s.maxSpellLength} onChange={(v) => patch({ maxSpellLength: int(v) })} />
                       </SimpleGrid>
                     </Stack>
                   </Paper>
@@ -277,10 +283,16 @@ export function EmoteEffectsPage() {
                           <Accordion.Panel>
                             <Stack gap="sm">
                               <SimpleGrid cols={{ base: 2, sm: 4, lg: 7 }}>
-                                <NumberInput allowDecimal={false} label="Count" min={1} max={500} value={style.count} onChange={(v) => patchStyle(info.kind, { count: int(v) })} />
+                                {info.kind !== 'spell' && (
+                                  <NumberInput allowDecimal={false} label="Count" min={1} max={500} value={style.count} onChange={(v) => patchStyle(info.kind, { count: int(v) })} />
+                                )}
                                 <NumberInput allowDecimal={false} label="Duration (ms)" min={500} max={60000} step={250} value={style.durationMs} onChange={(v) => patchStyle(info.kind, { durationMs: int(v) })} />
-                                <NumberInput allowDecimal={false} label="Size (px)" min={8} max={1080} value={style.size} onChange={(v) => patchStyle(info.kind, { size: int(v) })} />
-                                <NumberInput allowDecimal={false} label="Size variance (%)" min={0} max={90} value={style.sizeVariance} onChange={(v) => patchStyle(info.kind, { sizeVariance: int(v) })} />
+                                {info.kind !== 'spell' && (
+                                  <NumberInput allowDecimal={false} label="Size (px)" min={8} max={1080} value={style.size} onChange={(v) => patchStyle(info.kind, { size: int(v) })} />
+                                )}
+                                {info.kind !== 'spell' && (
+                                  <NumberInput allowDecimal={false} label="Size variance (%)" min={0} max={90} value={style.sizeVariance} onChange={(v) => patchStyle(info.kind, { sizeVariance: int(v) })} />
+                                )}
                                 <NumberInput label="Speed" min={0.1} max={5} step={0.1} decimalScale={1} value={style.speed} onChange={(v) => typeof v === 'number' && patchStyle(info.kind, { speed: v })} />
                                 <NumberInput allowDecimal={false} label="Tilt (±°)" description="Random fixed angle" min={0} max={180} value={style.tilt} onChange={(v) => patchStyle(info.kind, { tilt: int(v) })} />
                                 <NumberInput allowDecimal={false} label="Randomness (%)" description="Spread and timing" min={0} max={100} value={style.randomness} onChange={(v) => patchStyle(info.kind, { randomness: int(v) })} />

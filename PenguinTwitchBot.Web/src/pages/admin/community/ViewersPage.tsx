@@ -20,7 +20,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, CircleCheck, Network, Search, ShieldCheck, StarOff, UserRound, Users } from 'lucide-react';
+import { Ban, CircleCheck, Network, RefreshCw, Search, ShieldCheck, StarOff, UserRound, Users } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -28,6 +28,7 @@ import {
   fetchViewersWithRoles,
   removeViewerVip,
   searchViewers,
+  updateViewerRoles,
   VIEWER_SEARCH_MAX,
   VIEWER_SEARCH_MIN,
   type SharedIpPairDto,
@@ -184,6 +185,17 @@ function RolesCard() {
       notifications.show({ title: 'Remove VIP failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
+  const updateMutation = useMutation({
+    mutationFn: updateViewerRoles,
+    onSuccess: () => {
+      notifications.show({ title: 'Roles updated', message: 'Roles are up to date with Twitch.', color: 'ptbSuccess' });
+      void queryClient.invalidateQueries({ queryKey: ROLES_KEY });
+      void queryClient.invalidateQueries({ queryKey: ['admin-viewers-search'] });
+    },
+    onError: (err) =>
+      notifications.show({ title: 'Update Roles failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
+  });
+
   const filtered = useMemo(() => {
     const days = Number(notSeenDays);
     const cutoff = query.dataUpdatedAt - days * 24 * 3600 * 1000;
@@ -212,7 +224,7 @@ function RolesCard() {
               {query.data && <Badge variant="light">{query.data.length}</Badge>}
             </Group>
             <Text size="xs" c="dimmed">
-              Everyone with a role, most recently seen first. Roles are checked with Twitch every hour.
+              Everyone with a role, most recently seen first. Roles are checked with Twitch every hour, or when you click Update Roles.
             </Text>
           </Stack>
           <Group gap="xs">
@@ -241,6 +253,17 @@ function RolesCard() {
               }}
               aria-label="Last seen filter"
             />
+            {isEditorOrStreamer && (
+              <Button
+                size="xs"
+                variant="light"
+                leftSection={<RefreshCw size={14} />}
+                loading={updateMutation.isPending}
+                onClick={() => updateMutation.mutate()}
+              >
+                Update Roles
+              </Button>
+            )}
           </Group>
         </Group>
 

@@ -83,6 +83,8 @@ public sealed class ChannelsTransport : IChannelsTransport
             ("user_id", userId)
         });
         using var response = await http.DeleteAsync(url);
+        // Twitch answers 422 when the user isn't a VIP, which is what removing one wants anyway.
+        if (response.StatusCode == System.Net.HttpStatusCode.UnprocessableEntity) return;
         response.EnsureSuccessStatusCode();
     }
 

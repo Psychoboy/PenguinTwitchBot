@@ -19432,6 +19432,21 @@
         }
       }
     },
+    "/api/v1/viewers/roles/update": {
+      "post": {
+        "tags": [
+          "Viewers"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
     "/api/v1/viewers/{id}/vip": {
       "delete": {
         "tags": [

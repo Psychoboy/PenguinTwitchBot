@@ -19,6 +19,7 @@ public interface IScheduledJobSettingsService
     public const string ValidationSanityCheckJobName = "ValidationSanityCheck";
     public const string RefreshEmoteCacheJobName = "RefreshEmoteCache";
     public const string SyncSubscribersJobName = "SyncSubscribersJob";
+    public const string UpdateRolesJobName = "UpdateRoles";
 
     Task<bool> GetJobEnabledAsync(string jobName, bool defaultValue = true);
     Task<string> GetJobCronAsync(string jobName, string defaultValue);

@@ -64,6 +64,7 @@ Jobs the bot runs by itself:
 | Update Posted Schedule | Every day at 10:00 |
 | Validation Sanity Check | Every day at 5:00 |
 | Refresh Emote Cache | Every day at 3:00 |
+| Update Roles: gets editors, moderators, VIPs and subscribers from Twitch | Every hour |
 | Sync Subscribers | Every day at 4:00, if the bot was disconnected since the last time |
 
 Times are in your computer's time zone. To change one, use the **Cron Builder**, apply it to the job, save and restart the bot.

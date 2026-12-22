@@ -172,6 +172,10 @@ export function fetchViewersWithRoles(signal?: AbortSignal): Promise<ViewerSumma
   return apiFetch<ViewerSummaryDto[]>('/api/v1/viewers/roles', { signal });
 }
 
+export function updateViewerRoles(): Promise<void> {
+  return apiFetch<void>('/api/v1/viewers/roles/update', { method: 'POST' });
+}
+
 export function removeViewerVip(id: string): Promise<void> {
   return apiFetch<void>(`/api/v1/viewers/${encodeURIComponent(id)}/vip`, { method: 'DELETE' });
 }

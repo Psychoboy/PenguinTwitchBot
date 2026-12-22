@@ -144,11 +144,16 @@ public sealed class EmoteEffectsService(
             .Where(emote => !blocked.Contains(emote.Name) && !blocked.Contains(emote.Url)).ToList();
         if (emotes.Count == 0) return 0;
 
-        var text = request.Effect == EmoteEffectKinds.Spell ? CleanSpellText(request.Text, settings.MaxSpellLength) : null;
+        var fromChat = request.Source is EmoteEffectSources.Command or EmoteEffectSources.Passive;
+        var text = request.Effect == EmoteEffectKinds.Spell
+            ? CleanSpellText(request.Text, fromChat ? settings.MaxSpellLength : SpellMaxLength)
+            : null;
         if (request.Effect == EmoteEffectKinds.Spell && string.IsNullOrEmpty(text)) return 0;
 
-        var count = request.Effect == EmoteEffectKinds.Stamp ? 1 : Math.Clamp(request.Count ?? style.Count, 1, 500);
-        if (!request.IgnoreLimits)
+        // Spell Text needs one emote per dot of its letters to be readable; its length limit keeps that in check.
+        var count = text != null ? text.Count(c => c != ' ') * SpellDotsPerLetter
+            : request.Effect == EmoteEffectKinds.Stamp ? 1 : Math.Clamp(request.Count ?? style.Count, 1, 500);
+        if (!request.IgnoreLimits && text == null)
         {
             count = Math.Min(count, settings.MaxCountPerEffect);
             count = TakeBudget(count, settings.SpawnBudgetPerSecond);
@@ -250,7 +255,7 @@ public sealed class EmoteEffectsService(
             count = parsed;
         }
 
-        var spawned = await SpawnAsync(new EmoteSpawnRequest(kind, emotes.DistinctBy(emote => emote.Name).ToList(), EmoteEffectSources.Command, Count: count, Text: text));
+        var spawned = await SpawnAsync(new EmoteSpawnRequest(kind, emotes, EmoteEffectSources.Command, Count: count, Text: text));
         return spawned > 0 ? CommandResult.Ok() : CommandResult.SkipCooldown("No emotes to show.");
     }
 
@@ -391,6 +396,9 @@ public sealed class EmoteEffectsService(
         "moderator" => message.IsMod || message.IsBroadcaster,
         _ => true,
     };
+
+    public const int SpellMaxLength = 30;
+    private const int SpellDotsPerLetter = 20;
 
     public static string CleanSpellText(string? text, int maxLength)
     {

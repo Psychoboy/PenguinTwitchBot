@@ -131,7 +131,7 @@ public sealed class EmoteEffectsSettings
     public bool IgnoreKnownBots { get; set; } = true;
     public string PassiveMinimumRank { get; set; } = "viewer";
     public int MaxEmotesPerMessage { get; set; } = 5;
-    public bool CountDuplicates { get; set; }
+    public bool CountDuplicates { get; set; } = true;
     public int PassiveUserCooldownSeconds { get; set; }
     public int SpawnBudgetPerSecond { get; set; } = 60;
     public int MaxCountPerEffect { get; set; } = 100;

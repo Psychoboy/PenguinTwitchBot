@@ -23,7 +23,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly IFollowTracker? _followTracker;
         private readonly ISubscriptionTracker? _subscriptionTracker;
-        private readonly Timer _editorUpdateTimer = new(TimeSpan.FromHours(1).TotalMilliseconds);
+        private readonly SemaphoreSlim _roleUpdateLock = new(1, 1);
         private readonly Timer _chatterUpdateTimer = new(TimeSpan.FromMinutes(2).TotalMilliseconds);
         private static readonly Prometheus.Gauge ActiveViewers = Prometheus.Metrics.CreateGauge("active_viewers", "Current active viewers in chat");
         private static readonly Prometheus.Gauge CurrentViewers = Prometheus.Metrics.CreateGauge("current_viewers", "Current viewers in chat");
@@ -56,8 +56,6 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 _subscriptionTracker.SyncStateChanged += OnSubscriptionSyncStateChanged;
             }
 
-            _editorUpdateTimer.Elapsed += OnEditorTimerElapsed;
-            _editorUpdateTimer.Start();
             _chatterUpdateTimer.Elapsed += OnChatterUpdaterTimerElapsed;
             _chatterUpdateTimer.Start();
             Prometheus.Metrics.DefaultRegistry.AddBeforeCollectCallback(() =>
@@ -69,7 +67,6 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         
 
         private int _chatterUpdateRunning;
-        private int _editorUpdateRunning;
 
         private async void OnChatterUpdaterTimerElapsed(object? sender, ElapsedEventArgs e)
         {
@@ -149,9 +146,9 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             return await db.Viewers.Find(x => x.isMod || x.isVip || x.isSub).ToListAsync();
         }
 
-        private async void OnEditorTimerElapsed(object? sender, ElapsedEventArgs e)
+        public async Task UpdateRoles()
         {
-            if (Interlocked.CompareExchange(ref _editorUpdateRunning, 1, 0) != 0) return;
+            await _roleUpdateLock.WaitAsync();
             try
             {
                 await UpdateEditors();
@@ -159,13 +156,9 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 await UpdateVips();
                 await UpdateSubscribers();
             }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error in OnEditorTimerElapsed");
-            }
             finally
             {
-                Volatile.Write(ref _editorUpdateRunning, 0);
+                _roleUpdateLock.Release();
             }
         }
 

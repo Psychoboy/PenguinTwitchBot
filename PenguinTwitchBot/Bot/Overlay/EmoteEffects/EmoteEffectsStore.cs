@@ -76,7 +76,7 @@ public sealed class EmoteEffectsStore(IServiceScopeFactory scopeFactory) : IEmot
         Range(settings.PassiveUserCooldownSeconds, 0, 3600, "Per-user cooldown");
         Range(settings.SpawnBudgetPerSecond, 1, 500, "Emotes per second");
         Range(settings.MaxCountPerEffect, 1, 500, "Max emotes per effect");
-        Range(settings.MaxSpellLength, 1, 30, "Max text length");
+        Range(settings.MaxSpellLength, 1, EmoteEffectsService.SpellMaxLength, "Max text length");
         if (settings.BlockedEmotes.Count > 500 || settings.FallbackEmotes.Count > 200)
             throw new ArgumentException("Too many entries in a list.");
 

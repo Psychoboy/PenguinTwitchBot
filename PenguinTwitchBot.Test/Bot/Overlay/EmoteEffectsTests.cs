@@ -131,7 +131,7 @@ public class EmoteEffectsTests
     [Fact]
     public async Task Chat_SpawnsFloatPerEmote_UpToTheMessageCap()
     {
-        var settings = new EmoteEffectsSettings { MaxEmotesPerMessage = 1, CountDuplicates = true };
+        var settings = new EmoteEffectsSettings { MaxEmotesPerMessage = 1 };
         var harness = await CreateAsync(settings);
 
         await harness.Service.HandleChatAsync(Message("1", Kappa(), Text(" catJAM "), Kappa()));
@@ -139,6 +139,24 @@ public class EmoteEffectsTests
         var spawn = Assert.Single(harness.Spawns);
         Assert.Equal(EmoteEffectKinds.Float, spawn.Data["effect"]);
         Assert.Equal(EmoteEffectSources.Passive, spawn.Data["source"]);
+    }
+
+    [Fact]
+    public async Task Chat_RepeatsFloatEachTime_ButCountOnceForCombos()
+    {
+        var settings = new EmoteEffectsSettings { MaxEmotesPerMessage = 2 };
+        settings.Combo.Threshold = 2;
+        var harness = await CreateAsync(settings);
+
+        await harness.Service.HandleChatAsync(Message("1", Kappa(), Text(" "), Kappa(), Text(" "), Kappa()));
+
+        Assert.Equal(2, harness.Spawns.Count(spawn => (string)spawn.Data["source"] == EmoteEffectSources.Passive));
+        Assert.Empty(harness.Combos);
+
+        settings.CountDuplicates = false;
+        var once = await CreateAsync(settings);
+        await once.Service.HandleChatAsync(Message("1", Kappa(), Text(" "), Kappa(), Text(" "), Kappa()));
+        Assert.Single(once.Spawns);
     }
 
     [Fact]
@@ -262,6 +280,20 @@ public class EmoteEffectsTests
         Assert.Equal(0, await harness.Service.SpawnAsync(new EmoteSpawnRequest(EmoteEffectKinds.Spell, [emote], EmoteEffectSources.Command, Text: "  ")));
         Assert.True(await harness.Service.SpawnAsync(new EmoteSpawnRequest(EmoteEffectKinds.Spell, [emote], EmoteEffectSources.Command, Text: "hype!")) > 0);
         Assert.Equal("HYPE!", Assert.Single(harness.Spawns).Data["text"]);
+    }
+
+    [Fact]
+    public async Task Spawn_SpellFromAnActionIsNotCutToTheChatLength_AndGetsEnoughEmotes()
+    {
+        var harness = await CreateAsync(new EmoteEffectsSettings { MaxSpellLength = 4 });
+        var emote = new EmoteImage("Kappa", KappaUrl);
+
+        await harness.Service.SpawnAsync(new EmoteSpawnRequest(EmoteEffectKinds.Spell, [emote], EmoteEffectSources.SubAction, Text: "PenguinFan RAID"));
+        await harness.Service.SpawnAsync(new EmoteSpawnRequest(EmoteEffectKinds.Spell, [emote], EmoteEffectSources.Command, Text: "PenguinFan RAID"));
+
+        Assert.Equal("PENGUINFAN RAID", harness.Spawns[0].Data["text"]);
+        Assert.Equal(14 * 20, harness.Spawns[0].Data["count"]);
+        Assert.Equal("PENG", harness.Spawns[1].Data["text"]);
     }
 
     [Theory]

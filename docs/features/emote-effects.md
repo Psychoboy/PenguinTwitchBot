@@ -36,9 +36,11 @@ Each effect has its own count, duration, size, size variance and speed. Spin, Wo
 - **Randomness** (0 to 100%) widens the spread, paths and timing, so no two plays look the same. Spell Text starts low so the word stays readable.
 - **Seasonal decorations** turns hats on or off for that effect. Spell Text starts with it off.
 
+**Spell Text** draws each letter like a scoreboard: a 5 by 7 grid of dots with one emote per dot, so it stays readable. A letter takes 10 to 20 emotes, and long text wraps onto up to three lines. It always uses as many emotes as its letters need, so Count, Size and the emote limits don't apply; the text length does. From chat, the text is cut at **Max Spell Text length**. Actions can use up to 30 characters, such as `%DisplayName% RAID`. It writes letters, numbers, spaces, `!` and `?`.
+
 ## Commands
 
-Viewers put emotes after the command, such as `!emoterain Kappa PogChamp`. A number sets the count, such as `!emoterain Kappa 30`, up to **Max emotes per effect**. With no emotes, the command uses your **Fallback emotes**, or random channel emotes. Turn on **Chat commands need emotes** to make viewers include one: a command without one doesn't play and its cooldown doesn't start. Actions and combos still use the fallback.
+Viewers put emotes after the command, such as `!emoterain Kappa PogChamp`. Repeating an emote makes more of it, so `!emoterain Kappa Kappa PogChamp` is two thirds Kappa. A number sets the count, such as `!emoterain Kappa 30`, up to **Max emotes per effect**. With no emotes, the command uses your **Fallback emotes**, or random channel emotes. Turn on **Chat commands need emotes** to make viewers include one: a command without one doesn't play and its cooldown doesn't start. Actions and combos still use the fallback.
 
 **Reply with how to use a command** answers a command that's missing its emotes, or Spell Text's text, with its usage. Only people allowed to use the command get a reply. Turn it off for silence.
 
@@ -48,7 +50,7 @@ Each command starts for moderators only, with a 30 second global cooldown. Open 
 
 ## Emotes in chat
 
-**Show emotes used in chat** plays the chosen effect once for each emote a viewer sends, one copy each, whatever the effect's count. Spell Text writes the emote's name instead. Choose who it counts for, a cooldown per viewer, and how many emotes one message can show. That limit counts different emotes, so `Kappa Kappa PogChamp` is 2, unless **Count repeats in one message** is on. Known Bots are ignored. Pick which emote sources count: Twitch, BTTV, FFZ and 7TV. **Blocked emotes** are never shown, anywhere.
+**Show emotes used in chat** plays the chosen effect once for each emote a viewer sends, one copy each, whatever the effect's count. Spell Text writes the emote's name instead. Choose who it counts for, a cooldown per viewer, and how many emotes one message can show. **Show repeated emotes** (on by default) shows every copy, so `Kappa Kappa PogChamp` shows 3; turn it off to show each emote once per message. Either way, for combos, an emote counts once per message however often it's repeated. Known Bots are ignored. Pick which emote sources count: Twitch, BTTV, FFZ and 7TV. **Blocked emotes** are never shown, anywhere.
 
 ## Limits
 
