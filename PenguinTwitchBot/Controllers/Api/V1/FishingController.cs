@@ -154,13 +154,15 @@ public sealed class FishingController(
                     summary.TotalGold,
                     summary.BestCatchFishName,
                     summary.BestCatchStars,
-                    summary.BestCatchGold);
+                    summary.BestCatchGold,
+                    summary.PeopleGroups.Select(MapDexGroup).ToList());
             }
 
             var bestByFish = bestCatchesTask.Result;
             var bestNames = await ResolveNamesAsync(bestByFish.Values);
             var countsByFish = catchCountsTask.Result;
-            var entries = allFish.Select(fish =>
+            // Someone who lost their role keeps their fish in the dex only if you caught it.
+            var entries = allFish.Where(fish => fish.PersonUserId == null || fish.Enabled || bestByFish.ContainsKey(fish.Id)).Select(fish =>
             {
                 bestByFish.TryGetValue(fish.Id, out var best);
                 return new FishingDexEntryDto(
@@ -170,9 +172,11 @@ public sealed class FishingController(
                     UserBest: best == null ? null : MapCatch(best, bestNames));
             }).ToList();
 
-            var caughtCount = bestByFish.Count;
-            var pct = allFish.Count == 0 ? 0 : (int)Math.Round((double)caughtCount / allFish.Count * 100);
-            dexDto = new FishingDexDto(caughtCount, allFish.Count, pct, entries);
+            var speciesFish = allFish.Where(f => f.PersonUserId == null).ToList();
+            var caughtCount = speciesFish.Count(f => bestByFish.ContainsKey(f.Id));
+            var pct = speciesFish.Count == 0 ? 0 : (int)Math.Round((double)caughtCount / speciesFish.Count * 100);
+            var peopleGroups = FishingDexGroup.ForPeople(allFish.Where(f => f.Enabled), bestByFish.Keys.ToHashSet());
+            dexDto = new FishingDexDto(caughtCount, speciesFish.Count, pct, entries, peopleGroups.Select(MapDexGroup).ToList());
         }
 
         return Ok(new FishingLeaderboardOverviewDto(
@@ -252,7 +256,11 @@ public sealed class FishingController(
             BaseWeight: fish.BaseWeight,
             ThumbnailUrl: string.IsNullOrWhiteSpace(fish.ImageFileName) ? null : FishImageHelper.GetImagePath(fish.ImageFileName, ImageSize.Thumbnail),
             MediumImageUrl: string.IsNullOrWhiteSpace(fish.ImageFileName) ? null : FishImageHelper.GetImagePath(fish.ImageFileName, ImageSize.Medium),
-            Categories: fish.Categories.Select(c => c.Category).ToList());
+            Categories: fish.Categories.Select(c => c.Category).ToList(),
+            IsPerson: fish.PersonUserId != null);
+
+    private static FishingDexGroupDto MapDexGroup(FishingDexGroup group) =>
+        new(group.Category, group.CaughtCount, group.TotalCount);
 
     private async Task<IReadOnlyDictionary<string, string>> ResolveNamesAsync(IEnumerable<FishCatch> catches) =>
         displayNameResolver == null ? new Dictionary<string, string>() : await displayNameResolver.ByUserIdsAsync(catches.Select(c => c.UserId));

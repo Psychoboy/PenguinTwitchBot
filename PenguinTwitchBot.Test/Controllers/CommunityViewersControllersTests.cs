@@ -7,6 +7,8 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using PenguinTwitchBot.Bot.Admin;
 using PenguinTwitchBot.Bot.Commands.Features;
+using PenguinTwitchBot.Bot.Commands.Fishing.PeopleFish;
+using PenguinTwitchBot.Bot.TwitchServices;
 using PenguinTwitchBot.Bot.Commands.Misc;
 using PenguinTwitchBot.Bot.Commands.Moderation;
 using PenguinTwitchBot.Bot.Core;
@@ -40,7 +42,11 @@ public class CommunityViewersControllersTests
         public IIpLogFeature IpLogs { get; } = Substitute.For<IIpLogFeature>();
         public IGiveawayFeature Giveaway { get; } = Substitute.For<IGiveawayFeature>();
 
-        public ViewersController Create() => new(Viewers, Loyalty, Points, Subs, Chat, IpLogs, Giveaway);
+        public ITwitchService Twitch { get; } = Substitute.For<ITwitchService>();
+        public IPeopleFishService PeopleFish { get; } = Substitute.For<IPeopleFishService>();
+
+        public ViewersController Create() => new(Viewers, Loyalty, Points, Subs, Chat, IpLogs, Giveaway, Twitch, PeopleFish,
+            NullLogger<ViewersController>.Instance);
     }
 
     [Theory]
@@ -280,9 +286,45 @@ public class CommunityViewersControllersTests
         Assert.Equal(expectIp ? "1.2.3.4" : null, Assert.Single(dto.WebSessions).Ip);
     }
 
+    [Fact]
+    public async Task Viewers_Roles_ListsEveryoneWithARoleExceptTheBroadcasterMostRecentFirst()
+    {
+        var f = new ViewersFixture();
+        f.Viewers.GetViewersWithRoles().Returns(
+        [
+            new Viewer { Username = "old", isVip = true, LastSeen = DateTime.UtcNow.AddDays(-90) },
+            new Viewer { Username = "streamer", isMod = true, isBroadcaster = true, LastSeen = DateTime.UtcNow },
+            new Viewer { Username = "recent", isSub = true, LastSeen = DateTime.UtcNow.AddDays(-1) },
+        ]);
+
+        var result = await f.Create().GetViewersWithRoles();
+
+        var items = Assert.IsAssignableFrom<IReadOnlyList<ViewerSummaryDto>>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(["recent", "old"], items.Select(v => v.Username));
+    }
+
+    [Fact]
+    public async Task Viewers_RemoveVip_ClearsTheFlagOnlyWhenTwitchRemovesIt()
+    {
+        var f = new ViewersFixture();
+        var viewer = new Viewer { Id = Guid.NewGuid(), UserId = "42", Username = "vip", isVip = true };
+        f.Viewers.GetViewerById(viewer.Id).Returns(viewer);
+
+        f.Twitch.RemoveVip("42").Returns(false);
+        Assert.Equal(StatusCodes.Status502BadGateway, StatusOf(await f.Create().RemoveVip(viewer.Id)));
+        Assert.True(viewer.isVip);
+
+        f.Twitch.RemoveVip("42").Returns(true);
+        Assert.IsType<NoContentResult>(await f.Create().RemoveVip(viewer.Id));
+        Assert.False(viewer.isVip);
+        await f.Viewers.Received(1).SaveViewer(viewer);
+        await f.PeopleFish.Received(1).SyncAsync(false, Arg.Any<CancellationToken>());
+    }
+
     [Theory]
     [InlineData(nameof(ViewersController.GetIpLogs))]
     [InlineData(nameof(ViewersController.GetSharedIps))]
+    [InlineData(nameof(ViewersController.RemoveVip))]
     public void Viewers_IpEndpoints_RequireStreamerOrEditor(string method)
     {
         var attribute = typeof(ViewersController).GetMethod(method)!

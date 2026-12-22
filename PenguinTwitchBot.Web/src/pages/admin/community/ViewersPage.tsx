@@ -8,6 +8,8 @@ import {
   Card,
   Container,
   Group,
+  NativeSelect,
+  SegmentedControl,
   Skeleton,
   Stack,
   Table,
@@ -18,11 +20,13 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, CircleCheck, Network, Search, UserRound, Users } from 'lucide-react';
+import { Ban, CircleCheck, Network, Search, ShieldCheck, StarOff, UserRound, Users } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   fetchSharedIps,
+  fetchViewersWithRoles,
+  removeViewerVip,
   searchViewers,
   VIEWER_SEARCH_MAX,
   VIEWER_SEARCH_MIN,
@@ -39,6 +43,17 @@ import { useAppBootstrap } from '../../../hooks/useAppBootstrap';
 import { HelpButton } from '../../../components/help/HelpButton';
 
 const SHARED_IPS_KEY = ['admin-viewers-shared-ips'];
+const ROLES_KEY = ['admin-viewers-roles'];
+
+type RoleFilter = 'all' | 'mod' | 'vip' | 'sub';
+
+const NOT_SEEN_OPTIONS = [
+  { value: '0', label: 'Any time' },
+  { value: '30', label: 'Not seen in 30 days' },
+  { value: '90', label: 'Not seen in 90 days' },
+  { value: '180', label: 'Not seen in 6 months' },
+  { value: '365', label: 'Not seen in a year' },
+];
 
 export function viewerProfilePath(username: string): string {
   return `/community/viewers/edit?name=${encodeURIComponent(username)}`;
@@ -69,6 +84,7 @@ function ViewersContent() {
           </Text>
         </Stack>
         <ViewerSearchCard />
+        <RolesCard />
         {canViewIpData && <SharedIpCard />}
       </Stack>
     </Container>
@@ -145,7 +161,139 @@ function ViewerSearchCard() {
   );
 }
 
-function ViewerResultsTable({ items }: { items: ViewerSummaryDto[] }) {
+function RolesCard() {
+  const queryClient = useQueryClient();
+  const { isEditorOrStreamer } = useAppBootstrap();
+  const [role, setRole] = useState<RoleFilter>('all');
+  const [notSeenDays, setNotSeenDays] = useState('0');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [confirmRemove, setConfirmRemove] = useState<ViewerSummaryDto | null>(null);
+
+  const query = useQuery({ queryKey: ROLES_KEY, queryFn: ({ signal }) => fetchViewersWithRoles(signal) });
+
+  const removeMutation = useMutation({
+    mutationFn: (viewer: ViewerSummaryDto) => removeViewerVip(viewer.id),
+    onSuccess: (_, viewer) => {
+      setConfirmRemove(null);
+      notifications.show({ title: 'VIP removed', message: `${viewer.displayName || viewer.username} is no longer a VIP.`, color: 'ptbSuccess' });
+      void queryClient.invalidateQueries({ queryKey: ROLES_KEY });
+    },
+    onError: (err) =>
+      notifications.show({ title: 'Remove VIP failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
+  });
+
+  const filtered = useMemo(() => {
+    const days = Number(notSeenDays);
+    const cutoff = query.dataUpdatedAt - days * 24 * 3600 * 1000;
+    return (query.data ?? []).filter(
+      (v) =>
+        (role === 'all' ||
+          (role === 'mod' && v.isModerator) ||
+          (role === 'vip' && v.isVip) ||
+          (role === 'sub' && v.isSubscriber)) &&
+        (days === 0 || !v.lastSeenUtc || Date.parse(v.lastSeenUtc) < cutoff),
+    );
+  }, [query.data, query.dataUpdatedAt, role, notSeenDays]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pageRows = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const count = (pick: (v: ViewerSummaryDto) => boolean) => (query.data ?? []).filter(pick).length;
+
+  return (
+    <Card withBorder className="ptb-surface" padding="md">
+      <Stack gap="sm">
+        <Group justify="space-between" wrap="wrap" gap="sm">
+          <Stack gap={2}>
+            <Group gap="xs">
+              <ShieldCheck size={18} color="var(--ptb-primary)" />
+              <Text fw={700}>Moderators, VIPs &amp; Subscribers</Text>
+              {query.data && <Badge variant="light">{query.data.length}</Badge>}
+            </Group>
+            <Text size="xs" c="dimmed">
+              Everyone with a role, most recently seen first. Roles are checked with Twitch every hour.
+            </Text>
+          </Stack>
+          <Group gap="xs">
+            <SegmentedControl
+              size="xs"
+              value={role}
+              onChange={(v) => {
+                setRole(v as RoleFilter);
+                setPage(1);
+              }}
+              data={[
+                { value: 'all', label: 'All' },
+                { value: 'mod', label: `Mods (${count((v) => v.isModerator)})` },
+                { value: 'vip', label: `VIPs (${count((v) => v.isVip)})` },
+                { value: 'sub', label: `Subs (${count((v) => v.isSubscriber)})` },
+              ]}
+            />
+            <NativeSelect
+              size="xs"
+              w={190}
+              data={NOT_SEEN_OPTIONS}
+              value={notSeenDays}
+              onChange={(e) => {
+                setNotSeenDays(e.currentTarget.value);
+                setPage(1);
+              }}
+              aria-label="Last seen filter"
+            />
+          </Group>
+        </Group>
+
+        {query.isLoading ? (
+          <Skeleton height={200} />
+        ) : query.isError && !query.data ? (
+          <QueryErrorAlert title="Could not load viewers with roles" error={query.error} onRetry={() => void query.refetch()} />
+        ) : filtered.length === 0 ? (
+          <Text size="sm" c="dimmed" ta="center" py="lg">
+            No one matches these filters.
+          </Text>
+        ) : (
+          <>
+            <ViewerResultsTable items={pageRows} onRemoveVip={isEditorOrStreamer ? setConfirmRemove : undefined} />
+            <TablePaginationFooter
+              page={safePage}
+              pageSize={pageSize}
+              totalCount={filtered.length}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+              compact
+              labelPrefix="viewers"
+            />
+          </>
+        )}
+      </Stack>
+
+      <ConfirmDialog
+        opened={confirmRemove !== null}
+        title="Remove VIP"
+        message={
+          confirmRemove
+            ? `Remove VIP from ${confirmRemove.displayName || confirmRemove.username} on Twitch? This changes your channel right away; you can give VIP back on Twitch.`
+            : ''
+        }
+        confirmLabel="Remove VIP"
+        pending={removeMutation.isPending}
+        onConfirm={() => confirmRemove && removeMutation.mutate(confirmRemove)}
+        onClose={() => setConfirmRemove(null)}
+      />
+    </Card>
+  );
+}
+
+function ViewerResultsTable({
+  items,
+  onRemoveVip,
+}: {
+  items: ViewerSummaryDto[];
+  onRemoveVip?: (viewer: ViewerSummaryDto) => void;
+}) {
   return (
     <Table.ScrollContainer minWidth={680}>
       <Table highlightOnHover striped verticalSpacing="xs" className="ptb-table">
@@ -190,9 +338,16 @@ function ViewerResultsTable({ items }: { items: ViewerSummaryDto[] }) {
               </Table.Td>
               <Table.Td><RelativeTime value={v.lastSeenUtc} /></Table.Td>
               <Table.Td ta="right">
-                <Button size="xs" variant="light" leftSection={<UserRound size={14} />} component={Link} to={viewerProfilePath(v.username)}>
-                  View Profile
-                </Button>
+                <Group gap="xs" justify="flex-end" wrap="nowrap">
+                  {onRemoveVip && v.isVip && (
+                    <Button size="xs" variant="subtle" color="ptbError" leftSection={<StarOff size={14} />} onClick={() => onRemoveVip(v)}>
+                      Remove VIP
+                    </Button>
+                  )}
+                  <Button size="xs" variant="light" leftSection={<UserRound size={14} />} component={Link} to={viewerProfilePath(v.username)}>
+                    View Profile
+                  </Button>
+                </Group>
               </Table.Td>
             </Table.Tr>
           ))}

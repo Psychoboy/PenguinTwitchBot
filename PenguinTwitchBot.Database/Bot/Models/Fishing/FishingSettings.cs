@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
 
 namespace PenguinTwitchBot.Database.Bot.Models.Fishing
 {
@@ -59,6 +61,10 @@ namespace PenguinTwitchBot.Database.Bot.Models.Fishing
         public int NormalCooldownSeconds { get; set; } = 0;
         public int TournamentCooldownSeconds { get; set; } = 0;
         public bool AnnounceCooldownInChat { get; set; } = false;
+
+        // Filled from the people fish settings when loaded: role -> % of its rarity's catches that go to that role's people fish.
+        [NotMapped, JsonIgnore]
+        public IReadOnlyDictionary<string, int> PersonSharePercents { get; set; } = new Dictionary<string, int>();
 
         /// <summary>Returns a detached shallow copy so callers (e.g. admin editors) cannot mutate cached settings before saving.</summary>
         public FishingSettings Clone() => (FishingSettings)MemberwiseClone();

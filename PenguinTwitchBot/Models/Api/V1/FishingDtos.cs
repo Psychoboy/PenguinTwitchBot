@@ -25,7 +25,10 @@ public sealed record FishingFishTypeDto(
     double BaseWeight,
     string? ThumbnailUrl,
     string? MediumImageUrl,
-    IReadOnlyList<string> Categories);
+    IReadOnlyList<string> Categories,
+    bool IsPerson = false);
+
+public sealed record FishingDexGroupDto(string Category, int CaughtCount, int TotalCount);
 
 public sealed record FishingCatchRowDto(
     string UserId,
@@ -59,7 +62,8 @@ public sealed record FishingDexSummaryDto(
     int TotalGold,
     string? BestCatchFishName,
     int BestCatchStars,
-    int BestCatchGold);
+    int BestCatchGold,
+    IReadOnlyList<FishingDexGroupDto> PeopleGroups);
 
 public sealed record FishingDexEntryDto(
     FishingFishTypeDto Fish,
@@ -71,7 +75,8 @@ public sealed record FishingDexDto(
     int CaughtCount,
     int TotalCount,
     int CompletionPercent,
-    IReadOnlyList<FishingDexEntryDto> Entries);
+    IReadOnlyList<FishingDexEntryDto> Entries,
+    IReadOnlyList<FishingDexGroupDto> PeopleGroups);
 
 public sealed record FishingLeaderboardOverviewDto(
     bool FeatureEnabled,

@@ -1,4 +1,5 @@
 using PenguinTwitchBot.Bot.Actions;
+using PenguinTwitchBot.Bot.Commands.Fishing.PeopleFish;
 using PenguinTwitchBot.Bot.Core.Points;
 using PenguinTwitchBot.Bot.Notifications;
 using PenguinTwitchBot.Services;
@@ -33,6 +34,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         private readonly Lock _cacheLock = new();
         private List<FishType>? _cachedFishTypes;
         private FishingSettings? _cachedSettings;
+        private readonly IPeopleFishStore? _peopleFishStore;
         private readonly SemaphoreSlim _settingsInitLock = new(1, 1);
         private long _fishTypesCacheGeneration;
         private long _settingsCacheGeneration;
@@ -44,8 +46,10 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             IWebSocketMessenger? webSocketMessenger = null,
             IFishingAudioResolver? audioResolver = null,
             IFishingOverlayDisplaySettingsService? overlayDisplaySettingsService = null,
-            IDisplayNameResolver? displayNameResolver = null)
+            IDisplayNameResolver? displayNameResolver = null,
+            IPeopleFishStore? peopleFishStore = null)
         {
+            _peopleFishStore = peopleFishStore;
             _displayNameResolver = displayNameResolver;
             _scopeFactory = scopeFactory;
             _logger = logger;
@@ -147,6 +151,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             existing.BaseGold = fishType.BaseGold;
             existing.ImageFileName = fishType.ImageFileName;
             existing.Enabled = fishType.Enabled;
+            existing.PersonOverrides = fishType.PersonOverrides;
 
             db.FishCategories.RemoveRange(existing.Categories);
             existing.Categories = fishType.Categories
@@ -931,13 +936,13 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
-            var allFish = await GetAllFishTypes();
-            var enabledFishIds = allFish.Where(f => f.Enabled).Select(f => f.Id).ToHashSet();
+            var enabledFish = (await GetAllFishTypes()).Where(f => f.Enabled).ToList();
+            var enabledFishIds = enabledFish.Where(f => f.PersonUserId == null).Select(f => f.Id).ToHashSet();
             var totalEnabledSpecies = enabledFishIds.Count;
 
             var userCatches = db.FishCatches.Find(c => c.UserId == userId);
             var totalCatches = await userCatches.CountAsync();
-            var caughtSpeciesIds = await userCatches.Select(c => c.FishTypeId).Distinct().ToListAsync();
+            var caughtSpeciesIds = (await userCatches.Select(c => c.FishTypeId).Distinct().ToListAsync()).ToHashSet();
             var caughtSpeciesCount = caughtSpeciesIds.Count(id => enabledFishIds.Contains(id));
 
             var bestCatch = await userCatches
@@ -957,7 +962,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 BestCatchFishName = bestCatch?.FishType?.Name,
                 BestCatchWeight = bestCatch?.Weight ?? 0,
                 BestCatchStars = bestCatch?.Stars ?? 0,
-                BestCatchGold = bestCatch?.GoldEarned ?? 0
+                BestCatchGold = bestCatch?.GoldEarned ?? 0,
+                PeopleGroups = FishingDexGroup.ForPeople(enabledFish, caughtSpeciesIds)
             };
         }
 
@@ -1681,6 +1687,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 {
                     settings.CastAnimationMs = 1600;
                 }
+                settings.PersonSharePercents = await LoadPersonSharesAsync();
 
                 lock (_cacheLock)
                 {
@@ -1695,6 +1702,13 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             {
                 _settingsInitLock.Release();
             }
+        }
+
+        private async Task<IReadOnlyDictionary<string, int>> LoadPersonSharesAsync()
+        {
+            if (_peopleFishStore == null) return new Dictionary<string, int>();
+            var people = await _peopleFishStore.LoadAsync();
+            return people.Roles.Where(r => r.Value.Enabled).ToDictionary(r => r.Key, r => r.Value.SharePercent);
         }
 
         public async Task UpdateSettings(FishingSettings settings)

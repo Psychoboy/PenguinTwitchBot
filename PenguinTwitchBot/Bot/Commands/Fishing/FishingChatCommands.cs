@@ -236,7 +236,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                     ("user", e.DisplayName),
                     ("caughtSpecies", summary.CaughtSpeciesCount.ToString()),
                     ("totalSpecies", summary.TotalSpeciesCount.ToString()),
-                    ("percent", summary.CompletionPercent.ToString("0.#")));
+                    ("percent", summary.CompletionPercent.ToString("0.#")),
+                    ("people", string.Concat(summary.PeopleGroups.Select(g => $" | {g.Category}: {g.CaughtCount}/{g.TotalCount}"))));
                 if (!string.IsNullOrWhiteSpace(sumMsg))
                     await ServiceBackbone.ResponseWithMessage(e, sumMsg);
                 return;

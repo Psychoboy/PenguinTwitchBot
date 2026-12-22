@@ -355,6 +355,7 @@ internal partial class Program
         builder.Services.AddSingleton<ICooldownCleanupService, CooldownCleanupService>();
         builder.Services.AddSingleton<IFileCleanupService, FileCleanupService>();
         builder.Services.AddScoped<PenguinTwitchBot.Services.ImageProcessingService>();
+        builder.Services.AddScoped<PenguinTwitchBot.Services.IFishImageFiles, PenguinTwitchBot.Services.FishImageFiles>();
         builder.Services.AddSingleton<PenguinTwitchBot.Services.MediaUploadService>();
         builder.Services.AddScoped<PenguinTwitchBot.Services.DiscordLookupService>();
         builder.Services.AddScoped<PenguinTwitchBot.Services.IDiscordLookupService>(p => p.GetRequiredService<PenguinTwitchBot.Services.DiscordLookupService>());

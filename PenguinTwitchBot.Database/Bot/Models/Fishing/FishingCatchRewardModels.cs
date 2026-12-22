@@ -92,5 +92,20 @@ namespace PenguinTwitchBot.Database.Bot.Models.Fishing
         public double CompletionPercent => TotalSpeciesCount > 0
             ? Math.Round((double)CaughtSpeciesCount / TotalSpeciesCount * 100.0, 1)
             : 0;
+        public List<FishingDexGroup> PeopleGroups { get; set; } = [];
+    }
+
+    // People fish (moderators, VIPs, subscribers) are counted per category, apart from the main species count.
+    public sealed record FishingDexGroup(string Category, int CaughtCount, int TotalCount)
+    {
+        public const string FallbackCategory = "People";
+
+        public static List<FishingDexGroup> ForPeople(IEnumerable<FishType> enabledFish, IReadOnlySet<Guid> caughtIds) =>
+            enabledFish
+                .Where(f => f.PersonUserId != null)
+                .GroupBy(f => f.Categories.Select(c => c.Category).FirstOrDefault(c => !string.IsNullOrWhiteSpace(c)) ?? FallbackCategory)
+                .Select(g => new FishingDexGroup(g.Key, g.Count(f => caughtIds.Contains(f.Id)), g.Count()))
+                .OrderBy(g => g.Category, StringComparer.OrdinalIgnoreCase)
+                .ToList();
     }
 }

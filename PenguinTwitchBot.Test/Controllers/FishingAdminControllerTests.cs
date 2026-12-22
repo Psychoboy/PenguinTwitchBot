@@ -65,7 +65,7 @@ public sealed class FishingAdminControllerTests
 
         public FishingFishAdminController Fish() => new(
             FishingService, HelpDataService, OverlayDisplayService, AudioResolver,
-            new ImageProcessingService(NullLogger<ImageProcessingService>.Instance), WebHostEnv, UploadLimits,
+            new FishImageFiles(new ImageProcessingService(NullLogger<ImageProcessingService>.Instance), WebHostEnv, NullLogger<FishImageFiles>.Instance), UploadLimits,
             NullLogger<FishingFishAdminController>.Instance);
 
         public FishingShopAdminController Shop() => new(ShopService, AnalyticsService, HelpDataService);
@@ -136,6 +136,38 @@ public sealed class FishingAdminControllerTests
         var result = await f.Fish().UploadFishImage(Guid.NewGuid(), file);
 
         Assert.Equal(expectedStatus, Assert.IsType<ObjectResult>(result.Result).StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateFish_OnAPeopleFish_MarksChangedFieldsAsOverridesAndKeepsEnabled()
+    {
+        var f = new Fixture();
+        var fish = new FishType
+        {
+            Id = Guid.NewGuid(), Name = "vip", Rarity = FishRarity.Legendary, BaseGold = 600, BaseWeight = 180, Enabled = true,
+            PersonUserId = "1", PersonRole = "vip", PersonOverrides = PersonFishOverrides.Image,
+            Categories = [new FishCategory { Category = "Mods & VIPs" }],
+        };
+        f.FishingService.GetFishTypeById(fish.Id).Returns(fish);
+
+        await f.Fish().UpdateFish(fish.Id, new SaveFishTypeRequest("vip", (int)FishRarity.Legendary, 180, 50, false, ["Mods & VIPs"], null));
+
+        Assert.Equal(PersonFishOverrides.Image | PersonFishOverrides.Gold, fish.PersonOverrides);
+        Assert.True(fish.Enabled);
+        await f.FishingService.Received(1).UpdateFishType(fish);
+    }
+
+    [Fact]
+    public async Task DeleteFish_RefusesAPeopleFish()
+    {
+        var f = new Fixture();
+        var fish = new FishType { Id = Guid.NewGuid(), PersonUserId = "1" };
+        f.FishingService.GetFishTypeById(fish.Id).Returns(fish);
+
+        var result = await f.Fish().DeleteFish(fish.Id);
+
+        Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsType<ObjectResult>(result).StatusCode);
+        await f.FishingService.DidNotReceive().DeleteFishType(Arg.Any<Guid>());
     }
 
     [Fact]

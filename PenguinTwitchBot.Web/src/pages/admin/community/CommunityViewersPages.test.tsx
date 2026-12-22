@@ -326,6 +326,59 @@ describe('CP-3.7B Community viewer pages', () => {
     });
   });
 
+  const roleViewer = (id: string, name: string, roles: { mod?: boolean; vip?: boolean; sub?: boolean }, lastSeenUtc: string) => ({
+    id,
+    username: name,
+    displayName: name,
+    title: '',
+    isModerator: roles.mod ?? false,
+    isVip: roles.vip ?? false,
+    isSubscriber: roles.sub ?? false,
+    lastSeenUtc,
+  });
+
+  it('ViewersPage lists people with roles, filters old VIPs and removes VIP after confirming', async () => {
+    const spy = mockFetch((url, init) => {
+      if (url.endsWith('/api/v1/viewers/roles')) {
+        return json([
+          roleViewer('v1', 'freshvip', { vip: true }, new Date().toISOString()),
+          roleViewer('v2', 'oldvip', { vip: true }, '2024-01-01T00:00:00Z'),
+          roleViewer('v3', 'somemod', { mod: true }, new Date().toISOString()),
+        ]);
+      }
+      if (url.endsWith('/api/v1/viewers/v2/vip') && init?.method === 'DELETE') return noContent();
+      return undefined;
+    });
+
+    renderAt('/community/viewers', <ViewersPage />);
+
+    expect(await screen.findByText('somemod')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('VIPs (2)'));
+    expect(screen.queryByText('somemod')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Last seen filter'), { target: { value: '365' } });
+    await waitFor(() => expect(screen.queryByText('freshvip')).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove VIP' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove VIP' }));
+    await waitFor(() =>
+      expect(findCall(spy, (u, i) => u.endsWith('/viewers/v2/vip') && i?.method === 'DELETE')).toBeDefined(),
+    );
+  });
+
+  it('ViewersPage hides Remove VIP from Moderators who are not Editors', async () => {
+    mockFetch((url) =>
+      url.endsWith('/api/v1/viewers/roles')
+        ? json([roleViewer('v1', 'avip', { vip: true }, new Date().toISOString())])
+        : undefined,
+    ['Moderator']);
+
+    renderAt('/community/viewers', <ViewersPage />);
+
+    expect(await screen.findByText('avip')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove VIP' })).not.toBeInTheDocument();
+  });
+
   it('ViewersPage hides shared IP accounts from Moderators who are not Editors', async () => {
     const spy = mockFetch(() => undefined, ['Moderator']);
 

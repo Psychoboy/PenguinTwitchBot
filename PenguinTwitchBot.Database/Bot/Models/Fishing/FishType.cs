@@ -16,6 +16,28 @@ namespace PenguinTwitchBot.Database.Bot.Models.Fishing
         public bool Enabled { get; set; } = true;
 
         public ICollection<FishCategory> Categories { get; set; } = [];
+
+        // Set on people fish (moderators, VIPs, subscribers), which the people fish sync keeps up to date.
+        [MaxLength(255)]
+        public string? PersonUserId { get; set; }
+        [MaxLength(32)]
+        public string? PersonRole { get; set; }
+        // Twitch avatar URL the current image was made from, to detect changes.
+        [MaxLength(1024)]
+        public string? PersonImageSource { get; set; }
+        public PersonFishOverrides PersonOverrides { get; set; }
+    }
+
+    [Flags]
+    public enum PersonFishOverrides
+    {
+        None = 0,
+        Name = 1,
+        Image = 2,
+        Rarity = 4,
+        Gold = 8,
+        Weight = 16,
+        Category = 32
     }
 
     public class FishCategory

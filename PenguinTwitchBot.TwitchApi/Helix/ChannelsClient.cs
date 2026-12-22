@@ -18,4 +18,14 @@ public sealed class ChannelsClient(ILogger<ChannelsClient> logger, IChannelsTran
     {
         return ExecuteWithRetryAsync(() => transport.GetChannelEditorsAsync(clientId, accessToken, broadcasterId), "fetch channel editors");
     }
+
+    public Task<GetChannelVipsResponse> GetChannelVipsAsync(string clientId, string? accessToken, string broadcasterId, string? after)
+    {
+        return ExecuteWithRetryAsync(() => transport.GetChannelVipsAsync(clientId, accessToken, broadcasterId, after), "fetch channel VIPs");
+    }
+
+    public Task RemoveChannelVipAsync(string clientId, string? accessToken, string broadcasterId, string userId)
+    {
+        return ExecuteWithRetryAsync(() => transport.RemoveChannelVipAsync(clientId, accessToken, broadcasterId, userId), "remove channel VIP");
+    }
 }

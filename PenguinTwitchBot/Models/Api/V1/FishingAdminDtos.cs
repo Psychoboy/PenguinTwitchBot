@@ -1,4 +1,5 @@
 using PenguinTwitchBot.Bot.Commands.Fishing;
+using PenguinTwitchBot.Bot.Commands.Fishing.PeopleFish;
 using PenguinTwitchBot.Database.Bot.Models.Fishing;
 
 namespace PenguinTwitchBot.Models.Api.V1;
@@ -17,7 +18,10 @@ public sealed record FishTypeAdminDto(
     string? CustomSoundUrl,
     double? CustomSoundVolumeDb,
     bool Enabled,
-    List<string> Categories);
+    List<string> Categories,
+    string? PersonUserId = null,
+    string? PersonRole = null,
+    int PersonOverrides = 0);
 
 public sealed record FishingShopItemAdminDto(
     Guid Id,
@@ -247,3 +251,34 @@ public sealed record ManagePlayerGoldRequest(
 public sealed record GivePlayerItemRequest(
     string UserId,
     Guid ShopItemId);
+
+public sealed record PeopleFishStateDto(
+    PeopleFishSettings Settings,
+    List<PeopleFishPersonDto> People,
+    List<PeopleFishLinkSuggestionDto> Suggestions);
+
+public sealed record PeopleFishPersonDto(
+    string UserId,
+    string Username,
+    string DisplayName,
+    DateTime LastSeen,
+    bool IsMod,
+    bool IsVip,
+    bool IsSub,
+    string? Role,
+    string? Exclusion,
+    FishTypeAdminDto? Fish);
+
+public sealed record PeopleFishLinkSuggestionDto(Guid FishId, string FishName, string UserId, string DisplayName);
+
+public sealed record PeopleFishSyncRequest(bool RefreshAvatars);
+
+public sealed record PeopleFishSyncResponse(
+    PeopleFishSyncResult Result,
+    PeopleFishStateDto State);
+
+public sealed record PeopleFishOptOutRequest(string UserId, bool OptedOut);
+
+public sealed record PeopleFishResetRequest(int? Fields);
+
+public sealed record PeopleFishLinkRequest(string UserId);

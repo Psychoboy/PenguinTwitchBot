@@ -15,7 +15,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222112142_AddEmoteEffectSubAction";
+    public override string LastMigrationId => "20261222132136_AddPeopleFish";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1224,10 +1224,28 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<string>("PersonImageSource")
+                    .HasMaxLength(1024)
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("PersonOverrides")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("PersonRole")
+                    .HasMaxLength(32)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("PersonUserId")
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
                 b.Property<int>("Rarity")
                     .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
+
+                b.HasIndex("PersonUserId")
+                    .HasDatabaseName("IX_FishTypes_PersonUserId");
 
                 b.ToTable("FishTypes");
             });

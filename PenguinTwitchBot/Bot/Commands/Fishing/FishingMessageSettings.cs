@@ -25,7 +25,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         public const string DefaultGearEmptyResponse = "🎣 {user}: No fishing gear equipped! Visit the Fishing Shop to gear up.";
         public const string DefaultRepairSuccessResponse = "🔧 {user}: Repaired all equipped fishing gear for {cost}g! Remaining gold: {gold}g.";
         public const string DefaultRepairNoneNeededResponse = "✅ {user}: All your equipped fishing gear is already at full durability!";
-        public const string DefaultDexSummaryResponse = "📖 {user}'s Fish Dex: {caughtSpecies}/{totalSpecies} species ({percent}%). Try !fishdex <fish name> to look up a specific fish!";
+        public const string DefaultDexSummaryResponse = "📖 {user}'s Fish Dex: {caughtSpecies}/{totalSpecies} species ({percent}%){people}. Try !fishdex <fish name> to look up a specific fish!";
         public const string DefaultDexFishCaughtResponse = "📖 {user} — {fish} ({rarity}): Caught {count}x | PB: {stars}★ {weight}kg ({gold}g).";
         public const string DefaultDexFishUncaughtResponse = "📖 {fish} ({rarity}{categories}): Not caught yet! Base: {weight}kg, {gold}g.";
 

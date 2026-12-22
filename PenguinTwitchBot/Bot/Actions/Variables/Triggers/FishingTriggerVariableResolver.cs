@@ -37,6 +37,8 @@ public class FishingTriggerVariableResolver : ITriggerVariableResolver
                 variables.SetVariable("fish_rarity", "Rarity tier of the catch", source, category, "Rare");
                 variables.SetVariable("fish_stars", "Star quality rating of the catch", source, category, "2");
                 variables.SetVariable("fish_categories", "Categories assigned to the caught fish", source, category, "River, Freshwater");
+                variables.SetVariable("fish_person_user_id", "Twitch UserId of the person, if the fish is a moderator, VIP or subscriber; empty otherwise", source, category, "12345678");
+                variables.SetVariable("fish_person_role", "moderator, vip or subscriber if the fish is a person; empty otherwise", source, category, "vip");
                 break;
             }
 
@@ -75,6 +77,8 @@ public class FishingTriggerVariableResolver : ITriggerVariableResolver
                 variables.SetVariable("fish_rarity", "Rarity tier of the catch", source, category, "Rare");
                 variables.SetVariable("fish_stars", "Star quality rating of the catch", source, category, "3");
                 variables.SetVariable("fish_gold", "Gold awarded for the catch", source, category, "250");
+                variables.SetVariable("fish_person_user_id", "Twitch UserId of the person, if the fish is a moderator, VIP or subscriber; empty otherwise", source, category, "12345678");
+                variables.SetVariable("fish_person_role", "moderator, vip or subscriber if the fish is a person; empty otherwise", source, category, "vip");
                 variables.SetVariable("fishing_tournament_name", "Name of the active tournament", source, category, "Weekend Derby");
                 variables.SetVariable("fishing_tournament_eligible", "True if catch satisfies tournament conditions", source, category, "true");
                 variables.SetVariable("fishing_tournament_id", "ID of tournament", source, category, "1");

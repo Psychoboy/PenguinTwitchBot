@@ -13,6 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MockQueryable.NSubstitute;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using NSubstitute.ReturnsExtensions;
 using PenguinTwitchBot.TwitchApi.EventSub;
 
@@ -471,6 +472,78 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
             Assert.False(editor.isMod);
             await dbContext.Viewers.Received(1).AddAsync(Arg.Is<Viewer>(v => v.UserId == "13" && v.isMod && v.Username == "brandnew"));
             await dbContext.Received(1).SaveChangesAsync();
+        }
+
+        [Fact]
+        public async Task UpdateVips_FlagsCurrentAndClearsRemovedVips()
+        {
+            var removed = new Viewer { UserId = "30", Username = "oldvip", isVip = true };
+            var current = new Viewer { UserId = "31", Username = "vip" };
+            UseViewerStore([removed, current]);
+            twitchService.GetVips().Returns(
+            [
+                new PenguinTwitchBot.TwitchApi.Models.Channels.ChannelVip("31", "Vip", "vip")
+            ]);
+
+            await viewerFeature.UpdateVips();
+
+            Assert.False(removed.isVip);
+            Assert.True(current.isVip);
+        }
+
+        [Fact]
+        public async Task UpdateVips_WhenFetchFails_ChangesNothing()
+        {
+            var vip = new Viewer { UserId = "30", Username = "vip", isVip = true };
+            UseViewerStore([vip]);
+            twitchService.GetVips().ReturnsNull();
+
+            await viewerFeature.UpdateVips();
+
+            Assert.True(vip.isVip);
+            await dbContext.DidNotReceive().SaveChangesAsync();
+        }
+
+        [Fact]
+        public async Task UpdateSubscribers_FlagsCurrentAndClearsLapsedSubs()
+        {
+            var lapsed = new Viewer { UserId = "40", Username = "lapsed", isSub = true };
+            var current = new Viewer { UserId = "41", Username = "sub" };
+            UseViewerStore([lapsed, current]);
+            twitchService.GetBroadcasterSubscriptionsSnapshotAsync(Arg.Any<CancellationToken>()).Returns(
+                new BroadcasterSubscriptionsSnapshot([new PenguinTwitchBot.TwitchApi.Models.Subscriptions.Subscription("41", "sub", "Sub")], 1, 1));
+
+            await viewerFeature.UpdateSubscribers();
+
+            Assert.False(lapsed.isSub);
+            Assert.True(current.isSub);
+        }
+
+        [Fact]
+        public async Task UpdateSubscribers_SkipsAPartialList()
+        {
+            var sub = new Viewer { UserId = "40", Username = "sub", isSub = true };
+            UseViewerStore([sub]);
+            twitchService.GetBroadcasterSubscriptionsSnapshotAsync(Arg.Any<CancellationToken>()).Returns(
+                new BroadcasterSubscriptionsSnapshot([new PenguinTwitchBot.TwitchApi.Models.Subscriptions.Subscription("41", "other", "Other")], 50, 50));
+
+            await viewerFeature.UpdateSubscribers();
+
+            Assert.True(sub.isSub);
+            await dbContext.DidNotReceive().SaveChangesAsync();
+        }
+
+        [Fact]
+        public async Task UpdateSubscribers_WhenFetchFails_ChangesNothing()
+        {
+            var sub = new Viewer { UserId = "40", Username = "sub", isSub = true };
+            UseViewerStore([sub]);
+            twitchService.GetBroadcasterSubscriptionsSnapshotAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("Failed to refresh token"));
+
+            await viewerFeature.UpdateSubscribers();
+
+            Assert.True(sub.isSub);
+            await dbContext.DidNotReceive().SaveChangesAsync();
         }
 
         [Fact]

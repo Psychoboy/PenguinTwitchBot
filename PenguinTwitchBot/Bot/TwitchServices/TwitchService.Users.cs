@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Helpers;
 using PenguinTwitchBot.TwitchApi.Models.Channels;
 using PenguinTwitchBot.TwitchApi.Models.Moderation;
 using PenguinTwitchBot.TwitchApi.Models.Users;
@@ -398,6 +399,62 @@ namespace PenguinTwitchBot.Bot.TwitchServices
                 _logger.LogError(ex, "Error getting editors");
             }
             return null;
+        }
+
+        public async Task<List<ChannelVip>?> GetVips()
+        {
+            var broadcasterId = await GetBroadcasterUserId();
+            if (broadcasterId == null)
+            {
+                _logger.LogError("Error getting broadcaster id.");
+                return null;
+            }
+            try
+            {
+                List<ChannelVip> vips = [];
+                string? after = null;
+                do
+                {
+                    var page = await _channelsClient.GetChannelVipsAsync(
+                        _configuration["twitchClientId"]!,
+                        _accessToken,
+                        broadcasterId,
+                        after);
+                    vips.AddRange(page.Data);
+                    after = page.Cursor;
+                } while (!string.IsNullOrEmpty(after));
+                return vips;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting VIPs");
+            }
+            return null;
+        }
+
+        public async Task<bool> RemoveVip(string userId)
+        {
+            var broadcasterId = await GetBroadcasterUserId();
+            if (broadcasterId == null)
+            {
+                _logger.LogError("Error getting broadcaster id.");
+                return false;
+            }
+            try
+            {
+                await _channelsClient.RemoveChannelVipAsync(_configuration["twitchClientId"]!, _accessToken, broadcasterId, userId);
+                return true;
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.UnprocessableEntity)
+            {
+                // Twitch answers 422 when they aren't a VIP any more, which is the result we wanted.
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error removing VIP {UserId}", LogSanitizer.Clean(userId));
+                return false;
+            }
         }
 
         public async Task<List<Moderator>?> GetModerators()

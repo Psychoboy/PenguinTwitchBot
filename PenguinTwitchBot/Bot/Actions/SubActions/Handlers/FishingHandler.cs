@@ -248,6 +248,8 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                         variables["fish_type_id"] = "0";
                         variables["fish_rarity"] = "Accident";
                         variables["fish_stars"] = "0";
+                        variables["fish_person_user_id"] = string.Empty;
+                        variables["fish_person_role"] = string.Empty;
                         variables["fish_weight"] = "0";
                         variables["fish_gold"] = "0";
                         variables["fish_points_awarded"] = string.Empty;
@@ -376,6 +378,8 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     variables["fish_type_id"] = fishCatch.FishTypeId.ToString();
                     variables["fish_rarity"] = rarity.ToString();
                     variables["fish_stars"] = fishCatch.Stars.ToString();
+                    variables["fish_person_user_id"] = fishCatch.FishType?.PersonUserId ?? string.Empty;
+                    variables["fish_person_role"] = fishCatch.FishType?.PersonRole ?? string.Empty;
                     variables["fish_weight"] = fishCatch.Weight.ToString();
                     variables["fish_gold"] = fishCatch.GoldEarned.ToString();
                     variables["fish_is_new_species"] = attemptResult.IsNewSpecies ? "true" : "false";
