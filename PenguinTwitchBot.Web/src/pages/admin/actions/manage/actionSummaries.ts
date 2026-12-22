@@ -422,14 +422,12 @@ export function summarizeSubAction(
     case 'ParachuteStartSession':
     case 'PlinkoStartSession':
     case 'BalloonStartSession':
-    case 'CurlingStartSession':
     case 'GolfStartSession':
     case 'PlatformStartSession':
       return dropSession(v);
     case 'ParachuteStopSession':
     case 'PlinkoStopSession':
     case 'BalloonStopSession':
-    case 'CurlingStopSession':
     case 'GolfStopSession':
     case 'RacingStopSession':
     case 'PlatformStopSession':
@@ -443,7 +441,6 @@ export function summarizeSubAction(
     case 'ParachuteDrop':
     case 'PlinkoDrop':
     case 'BalloonAscent':
-    case 'CurlingSlide':
     case 'GolfPutt':
     case 'RacingJoin':
     case 'PlatformJoin':

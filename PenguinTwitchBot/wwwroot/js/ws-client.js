@@ -18,7 +18,6 @@
         parachute: 'parachute',
         plinko: 'plinko',
         balloon: 'balloon',
-        curling: 'curling',
         golf: 'golf',
         racing: 'racing',
         platform: 'platform',
@@ -461,7 +460,6 @@
                 if (msg.type === 'chat' || msg.type === 'delete' || msg.type === 'ban' || msg.chatMessage) return 'chat';
                 if (msg.type === 'plinko_drop' || (msg.session && msg.session.game === 'plinko')) return 'plinko';
                 if (msg.type === 'parachute_drop' || msg.type === 'parachute_droplets' || (msg.session && msg.session.game === 'parachute')) return 'parachute';
-                if (msg.type === 'curling_slide' || msg.type === 'curling_drop' || (msg.session && msg.session.game === 'curling')) return 'curling';
                 if (msg.type === 'golf_shot' || msg.type === 'golf_putt' || msg.type === 'golf_drop' || (msg.session && msg.session.game === 'golf')) return 'golf';
                 if (msg.type === 'balloon_drop' || msg.type === 'balloon_hazards' || (msg.session && msg.session.game === 'balloon')) return 'balloon';
                 if (msg.spinTo !== undefined || msg.type === 'wheel') return 'wheel';
@@ -477,7 +475,7 @@
         },
 
         _routePayload: function (topic, payload) {
-            const dropGameTopics = ['plinko', 'parachute', 'curling', 'golf', 'balloon', 'racing', 'platform'];
+            const dropGameTopics = ['plinko', 'parachute', 'golf', 'balloon', 'racing', 'platform'];
 
             this.virtualSockets.forEach(function (vs) {
                 if (!topic) {

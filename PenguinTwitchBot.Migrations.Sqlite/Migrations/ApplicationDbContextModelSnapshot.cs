@@ -15,7 +15,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217114154_AddPlatformRouletteSubActions";
+    public override string LastMigrationId => "20261222103323_AddFishingMaxUploadSize";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3566,54 +3566,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.ToTable("subactions_credits_stop");
-            });
-
-        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Actions.SubActions.Types.CurlingSlideType", b =>
-            {
-                b.HasBaseType("PenguinTwitchBot.Database.Bot.Actions.SubActions.Types.SubActionType");
-
-                b.Property<string>("EmoteOrImage")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("Power")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("ThemeOverrideId")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("Username")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
-
-                b.ToTable("subactions_curling_slide");
-            });
-
-        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Actions.SubActions.Types.CurlingStartSessionType", b =>
-            {
-                b.HasBaseType("PenguinTwitchBot.Database.Bot.Actions.SubActions.Types.SubActionType");
-
-                b.Property<string>("DurationSeconds")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("ThemeOverrideId")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
-
-                b.ToTable("subactions_curling_start_session");
-            });
-
-        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Actions.SubActions.Types.CurlingStopSessionType", b =>
-            {
-                b.HasBaseType("PenguinTwitchBot.Database.Bot.Actions.SubActions.Types.SubActionType");
-
-                b.Property<bool>("ClearQueue")
-                    .HasColumnType("INTEGER");
-
-                b.ToTable("subactions_curling_stop_session");
             });
 
         modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Actions.SubActions.Types.CurrentTimeType", b =>

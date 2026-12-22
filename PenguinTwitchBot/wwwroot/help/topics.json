@@ -526,7 +526,6 @@
       { "title": "Parachute Drop", "icon": "Paragliding", "file": "drop-games/parachute.md" },
       { "title": "Plinko Bounce", "icon": "Casino", "file": "drop-games/plinko.md" },
       { "title": "Balloon Ascent", "icon": "Air", "file": "drop-games/balloon.md" },
-      { "title": "Curling / Shuffleboard", "icon": "SportsHockey", "file": "drop-games/curling.md" },
       { "title": "Golf (Chip & Putt)", "icon": "GolfCourse", "file": "drop-games/golf.md" },
       { "title": "Racing", "icon": "DirectionsCar", "file": "drop-games/racing.md" },
       { "title": "Platforms Roulette", "icon": "ViewColumn", "file": "drop-games/platform.md" },
@@ -572,17 +571,6 @@
     "icon": "Air",
     "tabs": [
       { "title": "Balloon Ascent", "icon": "Air", "file": "drop-games/balloon.md" },
-      { "title": "Overlay & HUD", "icon": "Tv", "file": "drop-games/overview.md" },
-      { "title": "Triggers & Automation", "icon": "Bolt", "file": "drop-games/subactions.md", "docs": "actions/game-triggers" }
-    ]
-  },
-  {
-    "id": "curling-game",
-    "section": "Games",
-    "title": "Curling / Shuffleboard Guide",
-    "icon": "SportsHockey",
-    "tabs": [
-      { "title": "Curling Mechanics", "icon": "SportsHockey", "file": "drop-games/curling.md" },
       { "title": "Overlay & HUD", "icon": "Tv", "file": "drop-games/overview.md" },
       { "title": "Triggers & Automation", "icon": "Bolt", "file": "drop-games/subactions.md", "docs": "actions/game-triggers" }
     ]

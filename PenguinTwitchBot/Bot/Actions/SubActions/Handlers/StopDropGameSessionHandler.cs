@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using PenguinTwitchBot.Bot.Actions.Utilities;
 using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.Games.Balloon;
-using PenguinTwitchBot.Bot.Commands.Games.Curling;
 using PenguinTwitchBot.Bot.Commands.Games.Golf;
 using PenguinTwitchBot.Bot.Commands.Games.Parachute;
 using PenguinTwitchBot.Bot.Commands.Games.Platform;
@@ -17,7 +16,6 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         IParachuteDropService parachuteDropService,
         IPlinkoDropService plinkoDropService,
         IBalloonAscentService? balloonAscentService = null,
-        ICurlingGameService? curlingGameService = null,
         IGolfGameService? golfGameService = null,
         IRacingGameService? racingGameService = null,
         IPlatformRouletteService? platformRouletteService = null) : SubActionHandlerBase<StopDropGameSessionType>
@@ -46,11 +44,6 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                     await balloonAscentService.ClearSessionQueueAsync();
                     await balloonAscentService.StopSessionAsync(triggeredBy);
                 }
-                if (curlingGameService != null)
-                {
-                    await curlingGameService.ClearSessionQueueAsync();
-                    await curlingGameService.StopSessionAsync(triggeredBy);
-                }
                 if (golfGameService != null)
                 {
                     await golfGameService.ClearSessionQueueAsync();
@@ -73,7 +66,6 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 {
                     var g when g.Equals("Plinko", StringComparison.OrdinalIgnoreCase) => DropGameType.Plinko,
                     var g when g.Equals("Balloon", StringComparison.OrdinalIgnoreCase) || g.Equals("BalloonAscent", StringComparison.OrdinalIgnoreCase) => DropGameType.Balloon,
-                    var g when g.Equals("Curling", StringComparison.OrdinalIgnoreCase) || g.Equals("Shuffleboard", StringComparison.OrdinalIgnoreCase) => DropGameType.Curling,
                     var g when g.Equals("Golf", StringComparison.OrdinalIgnoreCase) || g.Equals("Chip", StringComparison.OrdinalIgnoreCase) || g.Equals("Putt", StringComparison.OrdinalIgnoreCase) => DropGameType.Golf,
                     var g when g.Equals("Racing", StringComparison.OrdinalIgnoreCase) || g.Equals("Race", StringComparison.OrdinalIgnoreCase) || g.Equals("Kart", StringComparison.OrdinalIgnoreCase) => DropGameType.Racing,
                     var g when g.Equals("Platform", StringComparison.OrdinalIgnoreCase) || g.Equals("PlatformsRoulette", StringComparison.OrdinalIgnoreCase) => DropGameType.Platform,
@@ -88,10 +80,6 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 else if (gameType == DropGameType.Balloon && balloonAscentService != null)
                 {
                     await balloonAscentService.StopSessionAsync(triggeredBy);
-                }
-                else if (gameType == DropGameType.Curling && curlingGameService != null)
-                {
-                    await curlingGameService.StopSessionAsync(triggeredBy);
                 }
                 else if (gameType == DropGameType.Golf && golfGameService != null)
                 {

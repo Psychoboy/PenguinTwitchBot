@@ -197,7 +197,6 @@ export function getWidgetTileColor(widgetType: string): string {
     case 'parachute':
     case 'plinko':
     case 'balloon':
-    case 'curling':
     case 'golf':
     case 'racing':
     case 'platform':

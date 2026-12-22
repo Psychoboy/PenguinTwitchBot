@@ -32,17 +32,6 @@ Spawns interactive hazards (nudging droplets, slamming anvils, wind gusts, or po
 | Custom Emote / Media |  | Twitch emote code, image URL, or comma-separated pool (e.g. 'sptvAnvil, PogChamp'). Leave blank for default. |
 | Target Player Username |  | Specify a username to target with 'Targeted' pattern, or `%User%`. Leave blank to target any active balloon. |
 
-### Curling / Shuffleboard Slide
-
-Delivers a stone or puck down the ice/runway on the Curling / Shuffleboard overlay minigame.
-
-| Setting | Default | Notes |
-|---|---|---|
-| Player Username | `%User%` | Username displayed on the curling stone. Defaults to `%User%`. |
-| Launch Power (1-100) |  | Delivery power between 1 and 100, or variable like `%Power%`. Leave blank for random calibrated power. |
-| Emote / Decal Image | `%Args%` | Emote code, `%EmoteUrl%`, image URL, or `%Args%`. Leave blank to fall back to the chatter's avatar. |
-| Theme Override |  | Leave on the default to use the game's own theme |
-
 ### Golf Chip & Putt Shot
 
 Strikes a golf ball onto the putting green on the Golf Chip & Putt overlay minigame.
@@ -145,15 +134,6 @@ Starts a timed Balloon Ascent session on the overlay.
 | Session Duration (Seconds) | `100` | Duration of the Balloon Ascent round in seconds (e.g. 100). Leave blank to use saved game settings. Supports `%variables%`. |
 | Theme Override |  | Leave on the default to use the game's own theme |
 
-### Start Curling Session
-
-Starts a timed Curling / Shuffleboard session on the overlay.
-
-| Setting | Default | Notes |
-|---|---|---|
-| Session Duration (Seconds) | `100` | Duration of the Curling round in seconds (e.g. 100). Leave blank to use saved game settings. Supports `%variables%`. |
-| Theme Override |  | Leave on the default to use the game's own theme |
-
 ### Start Golf Session
 
 Starts a timed Golf (Chip & Putt) session on the overlay.
@@ -215,11 +195,11 @@ Starts a Starship Expedition using saved game settings or optional custom overri
 
 ### Stop All Minigame Sessions
 
-Stops active timed sessions and clears queues across Parachute, Plinko, Balloon, Curling, Golf, Racing, and Platforms Roulette (or a selected game).
+Stops active timed sessions and clears queues across Parachute, Plinko, Balloon, Golf, Racing, and Platforms Roulette (or a selected game).
 
 | Setting | Default | Notes |
 |---|---|---|
-| Minigame | Balloon Ascent (!balloon) | **Choices:** Parachute Drop (!drop), Plinko Bounce (!plinko), Balloon Ascent (!balloon), Curling / Shuffleboard (!curl), Golf Chip & Putt (!golf), Racing (!race), Platforms Roulette (!platform), All Minigames |
+| Minigame | Balloon Ascent (!balloon) | **Choices:** Parachute Drop (!drop), Plinko Bounce (!plinko), Balloon Ascent (!balloon), Golf Chip & Putt (!golf), Racing (!race), Platforms Roulette (!platform), All Minigames |
 
 ### Stop Balloon Session
 
@@ -228,14 +208,6 @@ Stops the active Balloon Ascent session on the overlay.
 | Setting | Default | Notes |
 |---|---|---|
 | Clear Queued Sessions | On | Also cancel any queued Balloon Ascent sessions waiting to start. |
-
-### Stop Curling Session
-
-Stops the active Curling / Shuffleboard session on the overlay.
-
-| Setting | Default | Notes |
-|---|---|---|
-| Clear Queued Sessions | On | Also cancel any queued Curling sessions waiting to start. |
 
 ### Stop Golf Session
 

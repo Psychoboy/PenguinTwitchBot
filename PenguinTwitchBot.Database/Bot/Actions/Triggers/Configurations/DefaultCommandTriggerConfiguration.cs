@@ -236,15 +236,6 @@ namespace PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations
         public const string BalloonPopped = "Balloon.Popped";
         public const string BalloonPop = "Balloon.Popped";
 
-        // Curling / Shuffleboard events
-        public const string CurlingStart = "Curling.Start";
-        public const string CurlingStarted = "Curling.Start";
-        public const string CurlingWin = "Curling.Win";
-        public const string CurlingBullseye = "Curling.Bullseye";
-        public const string CurlingLose = "Curling.Lose";
-        public const string CurlingEnd = "Curling.End";
-        public const string CurlingEnded = "Curling.End";
-
         // Platforms Roulette events
         public const string PlatformStart = "Platform.Start";
         public const string PlatformWin = "Platform.Win";

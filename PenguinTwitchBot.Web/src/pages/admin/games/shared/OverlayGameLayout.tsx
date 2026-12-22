@@ -26,7 +26,7 @@ interface OverlayGameLayoutProps {
 }
 
 /**
- * Unified shell for all drop/physics overlay games (Parachute, Plinko, Balloon, Curling, Golf, Racing)
+ * Unified shell for all drop/physics overlay games (Parachute, Plinko, Balloon, Golf, Racing)
  * so headers, back navigation, overlay links, live control bars, and save actions stay consistent.
  */
 export function OverlayGameLayout({

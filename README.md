@@ -25,7 +25,7 @@ Windows may say it "protected your PC", because the installer isn't signed. Clic
 
 - **Commands and automation.** Connect commands, follows, subs, raids, cheers, timers and channel points to chat messages, sounds, alerts, OBS and more. Start from a recipe or a starter pack, with no code.
 - **Alerts and overlays.** Arrange alerts, chat, timers, counters and games in a visual editor, and add one browser source to OBS.
-- **Stream games.** Parachute drops, plinko, balloons, curling, golf, racing, a space expedition, a claw machine, a prize wheel and fishing, all played from chat.
+- **Stream games.** Parachute drops, plinko, balloons, golf, racing, a space expedition, a claw machine, a prize wheel and fishing, all played from chat.
 - **Chat games.** Gamble, slots, heists, duels, roulette, raffles and giveaways.
 - **Points.** As many kinds as you like, earned by watching, subbing, cheering or joining raids.
 - **Song requests.** A YouTube player with playlists, voting, bans and cooldowns.

@@ -45,7 +45,6 @@ public sealed class GameThemesController(
 
         var validIds = new HashSet<string>(settings.Themes.Select(t => t.Id), StringComparer.OrdinalIgnoreCase);
         if (!validIds.Contains(settings.Balloon.ActiveThemeId)) settings.Balloon.ActiveThemeId = "spring";
-        if (!validIds.Contains(settings.Curling.ActiveThemeId)) settings.Curling.ActiveThemeId = "spring";
         if (!validIds.Contains(settings.Golf.ActiveThemeId)) settings.Golf.ActiveThemeId = "spring";
         if (!validIds.Contains(settings.Racing.ActiveThemeId)) settings.Racing.ActiveThemeId = "spring";
         if (!validIds.Contains(settings.Platform.ActiveThemeId)) settings.Platform.ActiveThemeId = "spring";
@@ -91,14 +90,6 @@ public sealed class GameThemesController(
         ["balloonNudgeSound"] = FormatFallback(s.Balloon.NudgeSound),
         ["balloonWinSound"] = FormatFallback(s.Balloon.WinSound),
 
-        ["curlingStartSound"] = FormatFallback(s.Curling.StartSound),
-        ["curlingEndSound"] = FormatFallback(s.Curling.EndSound),
-        ["curlingSlideSound"] = FormatFallback(s.Curling.SlideSound),
-        ["curlingSweepSound"] = FormatFallback(s.Curling.SweepSound),
-        ["curlingHitSound"] = FormatFallback(s.Curling.HitSound),
-        ["curlingScoreSound"] = FormatFallback(s.Curling.ScoreSound),
-        ["curlingWinSound"] = FormatFallback(s.Curling.WinSound),
-        ["curlingFoulSound"] = FormatFallback(s.Curling.FoulSound),
 
         ["golfStartSound"] = FormatFallback(s.Golf.StartSound),
         ["golfEndSound"] = FormatFallback(s.Golf.EndSound),

@@ -49,18 +49,6 @@ Every trigger here gives you `%Theme%`, `%Game%`.
 | Round Started | When a timed balloon ascent session starts | `%Duration%`, `%TriggeredBy%` |
 | Round Ended | When a timed balloon ascent session concludes | `%TotalDrops%`, `%Duration%`, `%TriggeredBy%` |
 
-## Curling
-
-Every trigger here gives you `%Theme%`, `%Game%`.
-
-| Trigger | Runs | Also gives you |
-|---|---|---|
-| Bullseye (Button) | When a curling stone stops dead-center on the button (100 pts) | `%Score%`, `%Power%`, `%IsWin%`, `%IsBullseye%`, `%DistanceFromCenter%`, `%Condition%`, `%IceCondition%`, `%TargetDistance%`, `%TargetDistancePercent%` |
-| Win (In House) | When a curling stone stops inside a scoring ring | `%Score%`, `%Power%`, `%IsWin%`, `%IsBullseye%`, `%DistanceFromCenter%`, `%Condition%`, `%IceCondition%`, `%TargetDistance%`, `%TargetDistancePercent%` |
-| Miss / Gutter | When a curling stone misses the house or slides into the gutter | `%Score%`, `%Power%`, `%IsWin%`, `%IsBullseye%`, `%DistanceFromCenter%`, `%Condition%`, `%IceCondition%`, `%TargetDistance%`, `%TargetDistancePercent%` |
-| Round Started | When a timed curling session starts | `%Duration%`, `%TriggeredBy%`, `%Condition%`, `%TargetDistance%` |
-| Round Ended | When a timed curling session concludes | `%TotalDrops%`, `%Duration%`, `%TriggeredBy%` |
-
 ## Golf
 
 Every trigger here gives you `%Theme%`, `%Game%`.

@@ -209,7 +209,7 @@ public sealed class ActionsToolsController(
         new("twitch-viewers", SubActionCategories.TwitchAndViewers, "Stream uptime, follow age, viewer actions, and giveaways", 8),
         new("variables-utilities", SubActionCategories.VariablesAndUtilities, "Variables, counters, random numbers, APIs, and file output", 9),
         new("ai", SubActionCategories.Ai, "Generate AI responses and custom prompts with OpenAI", 10),
-        new("minigames", SubActionCategories.Minigames, "Parachute, Plinko, Balloon, Curling, Golf, Racing, Platforms Roulette, Starship, UFO Claw, and timed game sessions", 11)
+        new("minigames", SubActionCategories.Minigames, "Parachute, Plinko, Balloon, Golf, Racing, Platforms Roulette, Starship, UFO Claw, and timed game sessions", 11)
     ];
 
     private static readonly IReadOnlyList<MinigameGroupDto> AllMinigameGroups =
@@ -217,7 +217,6 @@ public sealed class ActionsToolsController(
         new(MinigameGroups.Parachute, "Parachute Drop (!drop)", "Drop players, spawn droplets, fire sky rockets, or start/stop timed sessions"),
         new(MinigameGroups.Plinko, "Plinko Bounce (!plinko)", "Drop Plinko chips through the pegboard or start/stop timed sessions"),
         new(MinigameGroups.Balloon, "Balloon Ascent (!balloon)", "Launch viewer balloons, spawn sky hazards, or start/stop timed sessions"),
-        new(MinigameGroups.Curling, "Curling / Shuffleboard (!curl)", "Throw curling stones down the ice sheet or start/stop timed sessions"),
         new(MinigameGroups.Golf, "Golf - Chip & Putt (!golf)", "Take golf shots onto the green or start/stop timed sessions"),
         new(MinigameGroups.Racing, "Racing & Destruction Derby (!race)", "Join race or solo time trial, open race lobbies (Grand Prix, Elimination, Derby), or stop sessions"),
         new(MinigameGroups.Platform, "Platforms Roulette (!platform)", "Join a round, or start/stop Platforms Roulette rounds"),

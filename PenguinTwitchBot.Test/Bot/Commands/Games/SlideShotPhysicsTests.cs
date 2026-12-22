@@ -25,21 +25,19 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
         }
 
         [Fact]
-        public void TravelDistance_MatchesBothEngineWrappers()
+        public void TravelDistance_MatchesGolfEngineWrapper()
         {
             var v0 = SlideShotPhysics.PowerToInitialSpeed(80.0);
-            Assert.Equal(SlideShotPhysics.CalculateTravelDistance(v0, 1.28),
-                PenguinTwitchBot.Bot.Commands.Games.Curling.CurlingSimulationEngine.CalculateSlideDistance(v0, 1.28));
             Assert.Equal(SlideShotPhysics.CalculateTravelDistance(v0, 0.78),
                 PenguinTwitchBot.Bot.Commands.Games.Golf.GolfSimulationEngine.CalculateShotDistance(v0, 0.78));
         }
 
         [Theory]
-        [InlineData(CurlingSlideDirection.LeftToRight, false)]
-        [InlineData(CurlingSlideDirection.TopToBottom, false)]
-        [InlineData(CurlingSlideDirection.RightToLeft, true)]
-        [InlineData(CurlingSlideDirection.BottomToTop, true)]
-        public void ResolveIsReversed_HonorsDirection(CurlingSlideDirection dir, bool expected)
+        [InlineData(SlideShotDirection.LeftToRight, false)]
+        [InlineData(SlideShotDirection.TopToBottom, false)]
+        [InlineData(SlideShotDirection.RightToLeft, true)]
+        [InlineData(SlideShotDirection.BottomToTop, true)]
+        public void ResolveIsReversed_HonorsDirection(SlideShotDirection dir, bool expected)
         {
             Assert.Equal(expected, SlideShotPhysics.ResolveIsReversed(dir, "tok", null));
             Assert.Equal(!expected, SlideShotPhysics.ResolveIsReversed(dir, "tok", !expected));
@@ -48,9 +46,9 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
         [Fact]
         public void ResolveNormalizedTarget_MirrorsWhenReversedAndCentersOnCenterTarget()
         {
-            Assert.Equal(0.84, SlideShotPhysics.ResolveNormalizedTarget(CurlingSlideDirection.LeftToRight, 84.0, false), 6);
-            Assert.Equal(0.16, SlideShotPhysics.ResolveNormalizedTarget(CurlingSlideDirection.RightToLeft, 84.0, true), 6);
-            Assert.Equal(0.50, SlideShotPhysics.ResolveNormalizedTarget(CurlingSlideDirection.CenterTarget, 84.0, false), 6);
+            Assert.Equal(0.84, SlideShotPhysics.ResolveNormalizedTarget(SlideShotDirection.LeftToRight, 84.0, false), 6);
+            Assert.Equal(0.16, SlideShotPhysics.ResolveNormalizedTarget(SlideShotDirection.RightToLeft, 84.0, true), 6);
+            Assert.Equal(0.50, SlideShotPhysics.ResolveNormalizedTarget(SlideShotDirection.CenterTarget, 84.0, false), 6);
         }
 
         [Fact]

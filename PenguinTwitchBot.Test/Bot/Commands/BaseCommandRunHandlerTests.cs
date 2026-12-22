@@ -7,7 +7,6 @@ using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Commands.Games.Parachute;
 using PenguinTwitchBot.Bot.Commands.Games.Plinko;
 using PenguinTwitchBot.Bot.Commands.Games.Balloon;
-using PenguinTwitchBot.Bot.Commands.Games.Curling;
 using PenguinTwitchBot.Bot.Commands.Games.Golf;
 using PenguinTwitchBot.Bot.Commands.Games.Starship;
 using PenguinTwitchBot.Bot.Events.Chat;
@@ -22,7 +21,6 @@ public class BaseCommandRunHandlerTests
     [InlineData("ParachuteDrop", "drop")]
     [InlineData("PlinkoDrop", "plinko")]
     [InlineData("BalloonAscent", "balloon")]
-    [InlineData("Curling", "curling")]
     [InlineData("Golf", "golf")]
     [InlineData("StarshipExpedition", "starship")]
     public async Task DisabledGameCommand_IsLoggedAndNotQueued(string moduleName, string commandName)
@@ -41,7 +39,6 @@ public class BaseCommandRunHandlerTests
         var parachute = new Mock<IParachuteDropService>();
         var plinko = new Mock<IPlinkoDropService>();
         var balloon = new Mock<IBalloonAscentService>();
-        var curling = new Mock<ICurlingGameService>();
         var golf = new Mock<IGolfGameService>();
         var starship = new Mock<IStarshipExpeditionService>();
         starship.Setup(service => service.GetSnapshotAsync(It.IsAny<CancellationToken>())).ReturnsAsync((StarshipExpeditionSnapshot?)null);
@@ -49,7 +46,7 @@ public class BaseCommandRunHandlerTests
         starshipSettings.Setup(store => store.LoadAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new StarshipExpeditionSettings());
         var scopeFactory = new Mock<IServiceScopeFactory>();
         var handler = new BaseCommandRunHandler(commandHandler.Object, scopeFactory.Object,
-            settings.Object, parachute.Object, plinko.Object, balloon.Object, curling.Object, golf.Object,
+            settings.Object, parachute.Object, plinko.Object, balloon.Object, golf.Object,
             starship.Object, starshipSettings.Object, NullLogger<BaseCommandRunHandler>.Instance);
 
         await handler.Handle(new RunCommandNotification

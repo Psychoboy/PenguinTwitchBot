@@ -5,7 +5,6 @@ using PenguinTwitchBot.Bot.Commands;
 using PenguinTwitchBot.Bot.Commands.Fishing;
 using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.Games.Balloon;
-using PenguinTwitchBot.Bot.Commands.Games.Curling;
 using PenguinTwitchBot.Bot.Commands.Games.Platform;
 using PenguinTwitchBot.Bot.Commands.Games.Golf;
 using PenguinTwitchBot.Bot.Commands.Games.Parachute;
@@ -146,7 +145,6 @@ public sealed class ViewerGameActionService(
     ILogger<ViewerGameActionService> logger,
     IBalloonAscentService? balloonAscentService = null,
     IGolfGameService? golfGameService = null,
-    ICurlingGameService? curlingGameService = null,
     IRacingGameService? racingGameService = null,
     IStarshipExpeditionService? starshipExpeditionService = null,
     IEmoteService? emoteService = null,
@@ -231,15 +229,6 @@ public sealed class ViewerGameActionService(
                 (uid, uname) => golfGameService.GetUserSessionEntryStatusAsync(uid, uname),
                 (e, _, rawParam) => golfGameService.TriggerGolfShotAsync(e, ParseOptionalPower(rawParam)),
                 (uid, uname) => golfGameService.GetViewerLiveContextAsync(uid, uname));
-        }
-
-        if (curlingGameService != null)
-        {
-            map["curling"] = new(
-                "curling", "Curling", "curl", false, true,
-                () => curlingGameService.GetCurrentSession(),
-                (uid, uname) => curlingGameService.GetUserSessionEntryStatusAsync(uid, uname),
-                (e, _, rawParam) => curlingGameService.TriggerCurlingSlideAsync(e, ParseOptionalPower(rawParam)));
         }
 
         if (racingGameService != null)

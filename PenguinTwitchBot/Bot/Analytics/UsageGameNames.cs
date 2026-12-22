@@ -10,7 +10,6 @@ public static class UsageGameNames
         ["plinko"] = "Plinko",
         ["BalloonAscent"] = "Balloon Ascent",
         ["balloon"] = "Balloon Ascent",
-        ["Curling"] = "Curling",
         ["Golf"] = "Golf",
         ["Racing"] = "Racing",
         ["PlatformRoulette"] = "Platforms Roulette",

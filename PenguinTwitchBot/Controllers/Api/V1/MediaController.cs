@@ -8,8 +8,26 @@ namespace PenguinTwitchBot.Controllers.Api.V1;
 [Route("api/v1/media")]
 [Produces("application/json")]
 [Authorize(Roles = "Streamer, Editor")]
-public sealed class MediaController(MediaUploadService mediaUploadService) : ControllerBase
+public sealed class MediaController(MediaUploadService mediaUploadService, IUploadLimitSettingsService uploadLimits) : ControllerBase
 {
+    [HttpGet("settings")]
+    [ProducesResponseType(typeof(MediaSettingsDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<MediaSettingsDto>> GetSettings() =>
+        Ok(new MediaSettingsDto(await uploadLimits.GetMaxUploadSizeMbAsync(), UploadLimits.MaxMb));
+
+    [HttpPut("settings")]
+    [ProducesResponseType(typeof(MediaSettingsDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<MediaSettingsDto>> SaveSettings([FromBody] SaveMediaSettingsRequest? request)
+    {
+        if (request == null)
+        {
+            return Problem(title: "Invalid settings", detail: "Settings payload is required.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        await uploadLimits.SetMaxUploadSizeMbAsync(request.MaxUploadSizeMb);
+        return await GetSettings();
+    }
+
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<MediaFileDto>), StatusCodes.Status200OK)]
     public ActionResult<IReadOnlyList<MediaFileDto>> GetFiles([FromQuery] string? kind = null)
@@ -39,7 +57,7 @@ public sealed class MediaController(MediaUploadService mediaUploadService) : Con
     }
 
     [HttpPost]
-    [RequestSizeLimit(55 * 1024 * 1024)]
+    [RequestSizeLimit(UploadLimits.MaxRequestBytes)]
     [ProducesResponseType(typeof(MediaUploadResponseDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<MediaUploadResponseDto>> Upload(IFormFile? file)
     {
@@ -49,7 +67,8 @@ public sealed class MediaController(MediaUploadService mediaUploadService) : Con
         }
 
         await using var stream = file.OpenReadStream();
-        var result = await mediaUploadService.UploadMediaAsync(stream, file.FileName);
+        var result = await mediaUploadService.UploadMediaAsync(stream, file.FileName,
+            UploadLimits.ToBytes(await uploadLimits.GetMaxUploadSizeMbAsync()));
         if (!result.Success)
         {
             return Problem(title: "Upload failed", detail: result.ErrorMessage ?? "Upload failed.", statusCode: StatusCodes.Status400BadRequest);

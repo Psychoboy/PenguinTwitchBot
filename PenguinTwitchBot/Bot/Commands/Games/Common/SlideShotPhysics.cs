@@ -1,7 +1,7 @@
 namespace PenguinTwitchBot.Bot.Commands.Games.Common
 {
     /// <summary>
-    /// Shared physics/layout helpers for "launch along a strip toward a target" games (Curling, Golf, ...).
+    /// Shared physics/layout helpers for "launch along a strip toward a target" games such as Golf.
     /// Game-specific engines keep their own tuning constants, scoring and keyframe shape; everything
     /// that was identical between them lives here.
     /// </summary>
@@ -45,20 +45,20 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
         }
 
         /// <summary>Resolves whether the shot travels in the reverse axis direction (right-to-left / bottom-to-top).</summary>
-        public static bool ResolveIsReversed(CurlingSlideDirection slideDirection, string dropToken, bool? isReversedOverride)
+        public static bool ResolveIsReversed(SlideShotDirection slideDirection, string dropToken, bool? isReversedOverride)
         {
             if (isReversedOverride.HasValue) return isReversedOverride.Value;
-            if (slideDirection == CurlingSlideDirection.Alternating)
+            if (slideDirection == SlideShotDirection.Alternating)
             {
                 return (dropToken.GetHashCode() & 1) == 1;
             }
-            return slideDirection is CurlingSlideDirection.RightToLeft or CurlingSlideDirection.BottomToTop;
+            return slideDirection is SlideShotDirection.RightToLeft or SlideShotDirection.BottomToTop;
         }
 
         /// <summary>Target position normalized along the slide axis, mirrored for reversed shots.</summary>
-        public static double ResolveNormalizedTarget(CurlingSlideDirection slideDirection, double targetDistancePercent, bool isReversed)
+        public static double ResolveNormalizedTarget(SlideShotDirection slideDirection, double targetDistancePercent, bool isReversed)
         {
-            var normalizedTarget = slideDirection == CurlingSlideDirection.CenterTarget
+            var normalizedTarget = slideDirection == SlideShotDirection.CenterTarget
                 ? 0.50
                 : Math.Clamp(targetDistancePercent / 100.0, 0.50, 0.95);
             return isReversed ? 1.0 - normalizedTarget : normalizedTarget;

@@ -224,22 +224,16 @@ export const updateFishType = (
 export const deleteFishType = (id: string) =>
   apiFetch<void>(`/api/v1/admin/fishing/fish/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
-export async function uploadFishImage(id: string, file: File): Promise<FishTypeAdminDto> {
+export function uploadFishImage(id: string, file: File): Promise<FishTypeAdminDto> {
   const form = new FormData();
   form.append('file', file);
-  const res = await fetch(`/api/v1/admin/fishing/fish/${encodeURIComponent(id)}/image`, {
+  return apiFetch<FishTypeAdminDto>(`/api/v1/admin/fishing/fish/${encodeURIComponent(id)}/image`, {
     method: 'POST',
     body: form,
-    credentials: 'include',
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => null);
-    throw new Error(err?.detail || err?.title || `Image upload failed (${res.status})`);
-  }
-  return (await res.json()) as FishTypeAdminDto;
 }
 
-export async function uploadFishSound(
+export function uploadFishSound(
   id: string,
   file: File,
   volumeDb?: number | null,
@@ -247,16 +241,10 @@ export async function uploadFishSound(
   const form = new FormData();
   form.append('file', file);
   if (volumeDb != null) form.append('volumeDb', String(volumeDb));
-  const res = await fetch(`/api/v1/admin/fishing/fish/${encodeURIComponent(id)}/sound`, {
+  return apiFetch<FishTypeAdminDto>(`/api/v1/admin/fishing/fish/${encodeURIComponent(id)}/sound`, {
     method: 'POST',
     body: form,
-    credentials: 'include',
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => null);
-    throw new Error(err?.detail || err?.title || `Sound upload failed (${res.status})`);
-  }
-  return (await res.json()) as FishTypeAdminDto;
 }
 
 export const deleteFishSound = (id: string) =>

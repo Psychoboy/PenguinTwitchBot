@@ -9,7 +9,6 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         Parachute,
         Plinko,
         Balloon,
-        Curling,
         Golf,
         Racing,
         Platform
@@ -37,7 +36,6 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         public ParachuteGameSettings Parachute { get; set; } = new();
         public PlinkoGameSettings Plinko { get; set; } = new();
         public BalloonAscentGameSettings Balloon { get; set; } = new();
-        public CurlingGameSettings Curling { get; set; } = new();
         public GolfGameSettings Golf { get; set; } = new();
         public RacingGameSettings Racing { get; set; } = new();
         public PlatformRouletteGameSettings Platform { get; set; } = new();
@@ -83,8 +81,6 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         public string BalloonAnvilImageUrl { get; set; } = "";
         public string BalloonNudgeImageUrl { get; set; } = "";
         public string BalloonWindGustImageUrl { get; set; } = "";
-        public string CurlingStoneImageUrl { get; set; } = "";
-        public string CurlingHouseImageUrl { get; set; } = "";
         public string GolfBallImageUrl { get; set; } = "";
         public string GolfFlagPinImageUrl { get; set; } = "";
         public string GolfGreenImageUrl { get; set; } = "";
@@ -120,16 +116,6 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         public DropGameSoundOverride BalloonBonkSound { get; set; } = new();
         public DropGameSoundOverride BalloonNudgeSound { get; set; } = new();
         public DropGameSoundOverride BalloonWinSound { get; set; } = new();
-
-        // Curling Sound Overrides
-        public DropGameSoundOverride CurlingStartSound { get; set; } = new();
-        public DropGameSoundOverride CurlingEndSound { get; set; } = new();
-        public DropGameSoundOverride CurlingSlideSound { get; set; } = new();
-        public DropGameSoundOverride CurlingSweepSound { get; set; } = new();
-        public DropGameSoundOverride CurlingHitSound { get; set; } = new();
-        public DropGameSoundOverride CurlingScoreSound { get; set; } = new();
-        public DropGameSoundOverride CurlingWinSound { get; set; } = new();
-        public DropGameSoundOverride CurlingFoulSound { get; set; } = new();
 
         // Golf Sound Overrides
         public DropGameSoundOverride GolfStartSound { get; set; } = new();
@@ -420,12 +406,6 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         public DropGameEffectiveSoundDto? BalloonBonk { get; set; }
         public DropGameEffectiveSoundDto? BalloonNudge { get; set; }
         public DropGameEffectiveSoundDto? BalloonWin { get; set; }
-        public DropGameEffectiveSoundDto? CurlingSlide { get; set; }
-        public DropGameEffectiveSoundDto? CurlingSweep { get; set; }
-        public DropGameEffectiveSoundDto? CurlingHit { get; set; }
-        public DropGameEffectiveSoundDto? CurlingScore { get; set; }
-        public DropGameEffectiveSoundDto? CurlingWin { get; set; }
-        public DropGameEffectiveSoundDto? CurlingFoul { get; set; }
         public DropGameEffectiveSoundDto? GolfStrike { get; set; }
         public DropGameEffectiveSoundDto? GolfBounce { get; set; }
         public DropGameEffectiveSoundDto? GolfCup { get; set; }
@@ -853,7 +833,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         Right = 3
     }
 
-    public enum CurlingSlideDirection
+    public enum SlideShotDirection
     {
         LeftToRight = 0,
         RightToLeft = 1,
@@ -863,131 +843,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         CenterTarget = 5
     }
 
-    public enum CurlingCollisionMode
+    public enum SlideShotCollisionMode
     {
         LockOnRest = 0,
         NoCollision = 1,
         FullCollision = 2
-    }
-
-    public enum CurlingScoringType
-    {
-        CurlingHouse = 0,
-        Shuffleboard = 1
-    }
-
-    public enum CurlingIceCondition
-    {
-        Normal = 0,
-        Slick = 1,
-        HeavyFrost = 2,
-        CrossDrift = 3
-    }
-
-    public enum CurlingTargetDistanceMode
-    {
-        Fixed = 0,
-        RandomizePerRound = 1,
-        RandomizePerShot = 2
-    }
-
-    public class CurlingGameSettings : IDropGameHeaderSettings, IDropGameSessionSettings
-    {
-        public bool GameEnabled { get; set; }
-        public string ActiveThemeId { get; set; } = "spring";
-
-        // Track Layout & Positioning
-        public OverlayStripPosition StripPosition { get; set; } = OverlayStripPosition.Bottom;
-        public CurlingSlideDirection SlideDirection { get; set; } = CurlingSlideDirection.LeftToRight;
-        public double TrackThicknessPercent { get; set; } = 14.0;
-
-        private double _boardAlpha = 0.0;
-        public double BoardAlpha
-        {
-            get => _boardAlpha;
-            set => _boardAlpha = Math.Clamp(value, 0.0, 1.0);
-        }
-
-        public bool ShowBoardBorders { get; set; } = true;
-
-        // Target Placement & Scoring
-        public CurlingScoringType ScoringType { get; set; } = CurlingScoringType.CurlingHouse;
-        public bool EnableShuffleboardKitchenPenalty { get; set; } = false;
-        public CurlingTargetDistanceMode TargetDistanceMode { get; set; } = CurlingTargetDistanceMode.Fixed;
-
-        private double _targetDistancePercent = 84.0;
-        public double TargetDistancePercent
-        {
-            get => _targetDistancePercent;
-            set => _targetDistancePercent = Math.Clamp(value, 60.0, 95.0);
-        }
-
-        private double _targetAlpha = 0.45;
-        public double TargetAlpha
-        {
-            get => _targetAlpha;
-            set => _targetAlpha = Math.Clamp(value, 0.05, 1.0);
-        }
-
-        // Dynamic Sheet Conditions & Friction
-        public CurlingIceCondition IceCondition { get; set; } = CurlingIceCondition.Normal;
-        public bool EnableDynamicIceConditions { get; set; } = true;
-        public double PowerVariancePercent { get; set; } = 7.0;
-
-        // Physics & Anti-Griefing
-        public CurlingCollisionMode CollisionMode { get; set; } = CurlingCollisionMode.LockOnRest;
-        public int LastCallCutoffSeconds { get; set; } = 4;
-        public bool EnableViewerPowerControl { get; set; } = true;
-        public int DefaultPowerMin { get; set; } = 65;
-        public int DefaultPowerMax { get; set; } = 85;
-
-        private int _maxConcurrentSounds = 2;
-        public int MaxConcurrentSounds
-        {
-            get => _maxConcurrentSounds;
-            set => _maxConcurrentSounds = Math.Clamp(value, 1, 5);
-        }
-
-        // Sound Effects (Default enabled)
-        public DropGameSoundConfig StartSound { get; set; } = new() { Enabled = true, AudioFile = "/media/round_start.wav", Volume = 65 };
-        public DropGameSoundConfig EndSound { get; set; } = new() { Enabled = true, AudioFile = "/media/round_end.wav", Volume = 65 };
-        public DropGameSoundConfig SlideSound { get; set; } = new() { Enabled = true, AudioFile = "/media/curling_slide.wav", Volume = 60 };
-        public DropGameSoundConfig SweepSound { get; set; } = new() { Enabled = true, AudioFile = "/media/curling_sweep.wav", Volume = 60 };
-        public DropGameSoundConfig HitSound { get; set; } = new() { Enabled = true, AudioFile = "/media/curling_hit.wav", Volume = 65 };
-        public DropGameSoundConfig ScoreSound { get; set; } = new() { Enabled = true, AudioFile = "/media/curling_score.wav", Volume = 65 };
-        public DropGameSoundConfig WinSound { get; set; } = new() { Enabled = true, AudioFile = "/media/curling_win.wav", Volume = 70 };
-        public DropGameSoundConfig FoulSound { get; set; } = new() { Enabled = true, AudioFile = "/media/curling_foul.wav", Volume = 60 };
-
-        // Win & Outcome Actions
-        // Timed Session / Round settings
-        public bool SessionModeEnabled { get; set; } = false;
-        public bool AutoStartOnCommand { get; set; } = true;
-        public int DefaultSessionDurationSeconds { get; set; } = 90;
-        public int MaxDropsPerUserPerSession { get; set; } = 1; // 0 = unlimited
-        public Rank ControlCommandMinimumRank { get; set; } = Rank.Moderator;
-        public bool AnnounceSessionStatusInChat { get; set; } = true;
-        public string SessionStartChatMessageTemplate { get; set; } = "Curling is now OPEN for {duration}s! Condition: {condition} | Target: {distance}m. Type !curl [power] [emote] to slide!";
-        public string SessionEndChatMessageTemplate { get; set; } = "Curling round is now CLOSED! {count} total stones delivered!";
-
-        // Overlay Header & Display settings
-        public bool AutoAvoidOverlap { get; set; } = true;
-        public bool ShowHeaderBanner { get; set; } = true;
-        public bool ShowTimer { get; set; } = true;
-        public bool ShowDropCount { get; set; } = true;
-
-        [JsonIgnore]
-        public bool ShowItemCount => ShowDropCount;
-
-        public bool ShowFreePlayCounter { get; set; } = true;
-        public string HeaderPosition { get; set; } = "TopCenter";
-        public int HeaderCustomYOffset { get; set; } = 18;
-
-        private int _nameFontSize = 18;
-        public int NameFontSize
-        {
-            get => _nameFontSize;
-            set => _nameFontSize = Math.Clamp(value, 12, 36);
-        }
     }
 
     public enum GolfGreenCondition
@@ -1011,7 +871,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games
 
         // Strip Layout & Invisible Fairway
         public OverlayStripPosition StripPosition { get; set; } = OverlayStripPosition.Bottom;
-        public CurlingSlideDirection SlideDirection { get; set; } = CurlingSlideDirection.LeftToRight;
+        public SlideShotDirection SlideDirection { get; set; } = SlideShotDirection.LeftToRight;
         public double TrackThicknessPercent { get; set; } = 14.0;
 
         private double _boardAlpha = 0.0;
@@ -1105,7 +965,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         }
 
         // Physics & Anti-Griefing
-        public CurlingCollisionMode CollisionMode { get; set; } = CurlingCollisionMode.LockOnRest;
+        public SlideShotCollisionMode CollisionMode { get; set; } = SlideShotCollisionMode.LockOnRest;
         public int LastCallCutoffSeconds { get; set; } = 4;
         public bool EnableViewerPowerControl { get; set; } = true;
         public int DefaultPowerMin { get; set; } = 65;
@@ -1701,7 +1561,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         public int StrokeNumber { get; set; } = 1;
         public int StrokePenalty { get; set; }
 
-        /// <summary>Server-resolved launch power after variance (Curling); broadcast so all overlays simulate identically.</summary>
+        /// <summary>Server-resolved launch power after variance; broadcast so all overlays simulate identically.</summary>
         public double EffectivePower { get; set; }
         public double StartAxisPosition { get; set; } = 0.05;
         public bool IsLipOut { get; set; }

@@ -122,7 +122,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions
         }
 
         [Fact]
-        public void DefaultCommandTriggerVariableResolver_ResolvesGolfAndCurlingConditions()
+        public void DefaultCommandTriggerVariableResolver_ResolvesGolfConditions()
         {
             var resolver = new DefaultCommandTriggerVariableResolver();
             var golfVariables = new Dictionary<string, ActionVariableInfo>();
@@ -140,19 +140,6 @@ namespace PenguinTwitchBot.Test.Bot.Actions
             Assert.Contains("PinDistance", golfVariables.Keys);
             Assert.Contains("TargetDistancePercent", golfVariables.Keys);
 
-            var curlingVariables = new Dictionary<string, ActionVariableInfo>();
-            resolver.ResolveVariables(new TriggerType
-            {
-                Type = TriggerTypes.DefaultCommand,
-                Configuration = System.Text.Json.JsonSerializer.Serialize(new DefaultCommandTriggerConfiguration
-                {
-                    DefaultCommandName = "curl",
-                    EventType = DefaultCommandEventTypes.CurlingWin
-                })
-            }, curlingVariables);
-
-            Assert.Contains("IceCondition", curlingVariables.Keys);
-            Assert.Contains("TargetDistancePercent", curlingVariables.Keys);
 
             var golfStartVariables = new Dictionary<string, ActionVariableInfo>();
             resolver.ResolveVariables(new TriggerType
@@ -167,18 +154,6 @@ namespace PenguinTwitchBot.Test.Bot.Actions
             Assert.Contains("Condition", golfStartVariables.Keys);
             Assert.Contains("TargetDistance", golfStartVariables.Keys);
 
-            var curlingStartVariables = new Dictionary<string, ActionVariableInfo>();
-            resolver.ResolveVariables(new TriggerType
-            {
-                Type = TriggerTypes.DefaultCommand,
-                Configuration = System.Text.Json.JsonSerializer.Serialize(new DefaultCommandTriggerConfiguration
-                {
-                    DefaultCommandName = "curl",
-                    EventType = DefaultCommandEventTypes.CurlingStart
-                })
-            }, curlingStartVariables);
-            Assert.Contains("Condition", curlingStartVariables.Keys);
-            Assert.Contains("TargetDistance", curlingStartVariables.Keys);
         }
 
         [Fact]

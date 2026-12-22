@@ -112,7 +112,9 @@ public sealed class ViewerContentControllersTests : IDisposable
         {
             Assert.True((await media.UploadMediaAsync(stream, "badge.png")).Success);
         }
-        var controller = new MediaController(media);
+        var limits = Substitute.For<IUploadLimitSettingsService>();
+        limits.GetMaxUploadSizeMbAsync().Returns(1);
+        var controller = new MediaController(media, limits);
 
         var images = Assert.IsAssignableFrom<IReadOnlyList<MediaFileDto>>(Assert.IsType<OkObjectResult>(controller.GetFiles("image").Result).Value);
         Assert.Equal("badge.png", Assert.Single(images).FileName);
@@ -123,8 +125,28 @@ public sealed class ViewerContentControllersTests : IDisposable
         var bogus = new FormFile(new MemoryStream(Encoding.ASCII.GetBytes("not an image")), 0, 12, "file", "evil.png");
         Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.Upload(bogus)));
 
+        var tooBig = new byte[1024 * 1024 + 1];
+        png.CopyTo(tooBig, 0);
+        var oversized = new FormFile(new MemoryStream(tooBig), 0, tooBig.Length, "file", "big.png");
+        var oversizedResult = Assert.IsType<ObjectResult>((await controller.Upload(oversized)).Result);
+        Assert.Contains("1 MB", Assert.IsType<ProblemDetails>(oversizedResult.Value).Detail);
+
         Assert.Equal(StatusCodes.Status404NotFound, StatusOf(controller.Delete("missing.png")));
         Assert.IsType<NoContentResult>(controller.Delete("badge.png"));
+    }
+
+    [Fact]
+    public async Task Media_SavesMaxUploadSize()
+    {
+        var limits = Substitute.For<IUploadLimitSettingsService>();
+        limits.GetMaxUploadSizeMbAsync().Returns(75);
+        var controller = new MediaController(new MediaUploadService(_mediaRoot, NullLogger<MediaUploadService>.Instance), limits);
+
+        Assert.Equal(StatusCodes.Status400BadRequest, StatusOf(await controller.SaveSettings(null)));
+        var saved = Assert.IsType<MediaSettingsDto>(Assert.IsType<OkObjectResult>((await controller.SaveSettings(new SaveMediaSettingsRequest(75))).Result).Value);
+
+        await limits.Received(1).SetMaxUploadSizeMbAsync(75);
+        Assert.Equal(new MediaSettingsDto(75, UploadLimits.MaxMb), saved);
     }
 
     [Fact]

@@ -50,7 +50,6 @@ const SPA_GAME_ROUTES = new Set([
   '/games/parachute',
   '/games/plinko',
   '/games/balloon',
-  '/games/curling',
   '/games/golf',
   '/games/racing',
   '/games/platform',

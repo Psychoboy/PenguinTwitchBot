@@ -50,7 +50,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
         private const int MaxMediaTokens = 10;
 
         /// <summary>
-        /// Best-effort parser for commands supporting optional `[power] [emote]` arguments (e.g. `!golf [power] [emote]`, `!curl [power] [emote]`).
+        /// Best-effort parser for commands supporting optional `[power] [emote]` arguments (e.g. `!golf [power] [emote]`).
         /// Recognizes alphanumeric emotes (such as `sptv318`) when power is omitted, and tolerates minor typos on power numbers (such as `75%`, `75p`, `75!`).
         /// </summary>
         public static async Task<(double Power, string? EmoteToken)> ParsePowerAndEmoteAsync(
@@ -603,7 +603,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
             IDropRegistry? dropRegistry)
         {
             var baseTheme = ResolveTheme(settings, requestedThemeId, defaultThemeId);
-            var cacheKey = $"{baseTheme.Id}:{baseTheme.Name}:{baseTheme.PlinkoPegImageUrl}:{baseTheme.DefaultCharacterImageUrl}:{baseTheme.ParachuteCanopyImageUrl}:{baseTheme.TargetPlatformImageUrl}:{baseTheme.BalloonCanopyImageUrl}:{baseTheme.CurlingStoneImageUrl}:{baseTheme.GolfBallImageUrl}:{baseTheme.RacingVehicleImageUrl}:{baseTheme.RacingTrackImageUrl}:{baseTheme.RacingHazardImageUrl}:{baseTheme.RacingBoostImageUrl}";
+            var cacheKey = $"{baseTheme.Id}:{baseTheme.Name}:{baseTheme.PlinkoPegImageUrl}:{baseTheme.DefaultCharacterImageUrl}:{baseTheme.ParachuteCanopyImageUrl}:{baseTheme.TargetPlatformImageUrl}:{baseTheme.BalloonCanopyImageUrl}:{baseTheme.GolfBallImageUrl}:{baseTheme.RacingVehicleImageUrl}:{baseTheme.RacingTrackImageUrl}:{baseTheme.RacingHazardImageUrl}:{baseTheme.RacingBoostImageUrl}";
 
             if (_preparedThemeCache.TryGetValue(cacheKey, out var cachedTheme))
             {
@@ -659,8 +659,6 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
             resolved.BalloonAnvilImageUrl = await ResolveAssetAsync(baseTheme.BalloonAnvilImageUrl);
             resolved.BalloonNudgeImageUrl = await ResolveAssetAsync(baseTheme.BalloonNudgeImageUrl);
             resolved.BalloonWindGustImageUrl = await ResolveAssetAsync(baseTheme.BalloonWindGustImageUrl);
-            resolved.CurlingStoneImageUrl = await ResolveAssetAsync(baseTheme.CurlingStoneImageUrl);
-            resolved.CurlingHouseImageUrl = await ResolveAssetAsync(baseTheme.CurlingHouseImageUrl);
             resolved.GolfBallImageUrl = await ResolveAssetAsync(baseTheme.GolfBallImageUrl);
             resolved.GolfFlagPinImageUrl = await ResolveAssetAsync(baseTheme.GolfFlagPinImageUrl);
             resolved.GolfGreenImageUrl = await ResolveAssetAsync(baseTheme.GolfGreenImageUrl);
@@ -694,8 +692,6 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
             RegisterIfValid(dropRegistry, theme.BalloonAnvilImageUrl);
             RegisterIfValid(dropRegistry, theme.BalloonNudgeImageUrl);
             RegisterIfValid(dropRegistry, theme.BalloonWindGustImageUrl);
-            RegisterIfValid(dropRegistry, theme.CurlingStoneImageUrl);
-            RegisterIfValid(dropRegistry, theme.CurlingHouseImageUrl);
             RegisterIfValid(dropRegistry, theme.GolfBallImageUrl);
             RegisterIfValid(dropRegistry, theme.GolfFlagPinImageUrl);
             RegisterIfValid(dropRegistry, theme.GolfGreenImageUrl);
@@ -899,24 +895,6 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
             };
         }
 
-        public static DropGameSoundBundleDto ResolveCurlingSoundBundle(
-            CurlingGameSettings settings,
-            DropGameTheme theme,
-            MediaUploadService? mediaService)
-        {
-            return new DropGameSoundBundleDto
-            {
-                MaxConcurrentSounds = settings.MaxConcurrentSounds,
-                Start = ResolveSound(settings.StartSound, theme.CurlingStartSound, mediaService),
-                End = ResolveSound(settings.EndSound, theme.CurlingEndSound, mediaService),
-                CurlingSlide = ResolveSound(settings.SlideSound, theme.CurlingSlideSound, mediaService),
-                CurlingSweep = ResolveSound(settings.SweepSound, theme.CurlingSweepSound, mediaService),
-                CurlingHit = ResolveSound(settings.HitSound, theme.CurlingHitSound, mediaService),
-                CurlingScore = ResolveSound(settings.ScoreSound, theme.CurlingScoreSound, mediaService),
-                CurlingWin = ResolveSound(settings.WinSound, theme.CurlingWinSound, mediaService),
-                CurlingFoul = ResolveSound(settings.FoulSound, theme.CurlingFoulSound, mediaService)
-            };
-        }
 
         public static DropGameSoundBundleDto ResolveGolfSoundBundle(
             GolfGameSettings settings,

@@ -1,5 +1,7 @@
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.UI;
+using PenguinTwitchBot.Database.Repository.Repositories;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
 
 namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
 {
@@ -16,9 +18,11 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.Types
         public ComparisonOperator Operator { get; set; } = ComparisonOperator.Equals;
 
         [Column(TypeName = "json")]
+        [JsonConverter(typeof(SkipRemovedSubActionsConverter))]
         public List<SubActionType> TrueSubActions { get; set; } = [];
 
         [Column(TypeName = "json")]
+        [JsonConverter(typeof(SkipRemovedSubActionsConverter))]
         public List<SubActionType> FalseSubActions { get; set; } = [];
 
         public LogicIfElseType()

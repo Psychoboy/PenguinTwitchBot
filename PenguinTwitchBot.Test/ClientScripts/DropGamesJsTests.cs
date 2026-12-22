@@ -52,22 +52,22 @@ namespace PenguinTwitchBot.Test.ClientScripts
                     addEventListener: function() {}
                 };
                 var completionChannel = window.DropGamesCommon.createCompletionChannel({
-                    game: 'curling',
+                    game: 'golf',
                     socket: socket,
                     overlayKey: 'test-key'
                 });
-                window.__curlingReceived = [];
+                window.__golfReceived = [];
                 completionChannel.attach(function(msg) {
-                    window.__curlingReceived.push(msg);
+                    window.__golfReceived.push(msg);
                 });
 
                 // Plinko drops without touching server
                 window.DropGamesCommon.broadcastDropActive('plinko', 8000);
             ");
 
-            Assert.Equal(1, engine.Evaluate("window.__curlingReceived.length").AsNumber());
-            Assert.Equal("other_drop_active", engine.Evaluate("window.__curlingReceived[0].type").AsString());
-            Assert.Equal("plinko", engine.Evaluate("window.__curlingReceived[0].otherGame").AsString());
+            Assert.Equal(1, engine.Evaluate("window.__golfReceived.length").AsNumber());
+            Assert.Equal("other_drop_active", engine.Evaluate("window.__golfReceived[0].type").AsString());
+            Assert.Equal("plinko", engine.Evaluate("window.__golfReceived[0].otherGame").AsString());
         }
 
 
@@ -184,7 +184,7 @@ namespace PenguinTwitchBot.Test.ClientScripts
                 type = "other_game_status",
                 otherGame = "plinko",
                 isOtherGameActive = true,
-                activeGames = new[] { "parachute", "plinko", "curling", "golf" }
+                activeGames = new[] { "parachute", "plinko", "golf" }
             });
             DispatchWsMessage(engine, new
             {
@@ -1073,24 +1073,7 @@ namespace PenguinTwitchBot.Test.ClientScripts
         }
 
 
-        [Fact]
-        public void CurlingJs_LoadsAndExecutesWithoutRuntimeErrors()
-        {
-            var jsDir = FindWwwRootPath();
-            var curlingJsPath = Path.Combine(jsDir, "curling.js");
-            Assert.True(File.Exists(curlingJsPath), $"curling.js not found at {curlingJsPath}");
-            var engine = CreateMockBrowserEngine(out _);
-
-            var ex = Record.Exception(() => ExecuteScriptFile(engine, curlingJsPath));
-            Assert.Null(ex);
-
-            var errorCount = engine.Evaluate("console._errors.length").AsNumber();
-            Assert.Equal(0, errorCount);
-        }
-
-
         [Theory]
-        [InlineData("curling.js", "CurlingEngine")]
         [InlineData("golf.js", "GolfEngine")]
         public void SessionEnd_AfterMidRoundRefresh_UsesConfiguredStripPosition(string script, string engineName)
         {
@@ -1111,299 +1094,22 @@ namespace PenguinTwitchBot.Test.ClientScripts
         }
 
         [Fact]
-        public void CurlingJs_SessionEnd_KeepsTargetFromLastThrow()
-        {
-            var engine = CreateMockBrowserEngine(out _);
-            ExecuteScriptFile(engine, Path.Combine(FindWwwRootPath(), "curling.js"));
-
-            DispatchWsMessage(engine, new { type = "curling_slide", dropToken = "t1", username = "a", power = 75.0, effectivePower = 75.0, targetDistancePercent = 70.0, isReversed = true });
-            DispatchWsMessage(engine, new { type = "session_end", session = new { totalDrops = 1 }, targetDistancePercent = 84.0, isReversed = false });
-
-            Assert.Equal(70.0, engine.Evaluate("window.CurlingEngine.boardConfig.targetDistancePercent").AsNumber());
-            Assert.True(engine.Evaluate("window.CurlingEngine.boardConfig.isReversed").AsBoolean());
-        }
-
-        [Fact]
-        public void CurlingJs_TargetCoversSameShareOfLaneInBothOrientations()
-        {
-            var engine = CreateMockBrowserEngine(out _);
-            ExecuteScriptFile(engine, Path.Combine(FindWwwRootPath(), "curling.js"));
-            const string ratio = "(function(){var m=window.CurlingEngine.getTrackMetrics();return m.stoneRadius/m.length;})()";
-
-            engine.Execute("window.CurlingEngine.boardConfig.stripPosition = 'Bottom';");
-            var horizontal = engine.Evaluate(ratio).AsNumber();
-            engine.Execute("window.CurlingEngine.boardConfig.stripPosition = 'Left';");
-            var vertical = engine.Evaluate(ratio).AsNumber();
-
-            Assert.Equal(horizontal, vertical, 4);
-        }
-
-        [Fact]
-        public void CurlingJs_PowerVarianceAndGuaranteedStraightShot_BehavesAsExpected()
-        {
-            var jsDir = FindWwwRootPath();
-            var curlingJsPath = Path.Combine(jsDir, "curling.js");
-            Assert.True(File.Exists(curlingJsPath), $"curling.js not found at {curlingJsPath}");
-            var engine = CreateMockBrowserEngine(out _);
-
-            var ex = Record.Exception(() => ExecuteScriptFile(engine, curlingJsPath));
-            Assert.Null(ex);
-
-            // 1. Session start with powerVariancePercent: 4.0
-            DispatchWsMessage(engine, new
-            {
-                type = "session_start",
-                session = new { totalDurationSeconds = 60 },
-                powerVariancePercent = 4.0,
-                condition = "Normal",
-                stripPosition = "Bottom",
-                slideDirection = "LeftToRight",
-                targetDistancePercent = 80.0
-            });
-
-            var boardVariance = engine.Evaluate("window.CurlingEngine.boardConfig.powerVariancePercent").AsNumber();
-            Assert.Equal(4.0, boardVariance);
-
-            // 2. Dispatch multiple curling slides with raw power 75.0 and variance active
-            for (var i = 0; i < 5; i++)
-            {
-                DispatchWsMessage(engine, new
-                {
-                    type = "curling_slide",
-                    dropToken = $"var-stone-{i}",
-                    username = $"player{i}",
-                    power = 75.0,
-                    effectivePower = 76.25,
-                    powerVariancePercent = 4.0,
-                    condition = "Normal"
-                });
-            }
-
-            var stonesCount = engine.Evaluate("window.CurlingEngine.activeStones.length").AsNumber();
-            Assert.Equal(5, stonesCount);
-
-            // Client must use the server-resolved effective power (no client-side resampling)
-            var minPower = engine.Evaluate("Math.min(...window.CurlingEngine.activeStones.map(s => s.variedPower))").AsNumber();
-            var maxPower = engine.Evaluate("Math.max(...window.CurlingEngine.activeStones.map(s => s.variedPower))").AsNumber();
-            Assert.Equal(76.25, minPower);
-            Assert.Equal(76.25, maxPower);
-
-            // Same dropToken must yield identical lateral dispersion across overlay instances (seeded PRNG)
-            DispatchWsMessage(engine, new { type = "curling_slide", dropToken = "same-token", username = "a", power = 75.0, effectivePower = 75.0, powerVariancePercent = 4.0, condition = "Normal" });
-            DispatchWsMessage(engine, new { type = "curling_slide", dropToken = "same-token", username = "b", power = 75.0, effectivePower = 75.0, powerVariancePercent = 4.0, condition = "Normal" });
-            var sameV = engine.Evaluate("(function(){var a=window.CurlingEngine.activeStones.filter(s=>s.dropToken==='same-token');return a[0].v===a[1].v && a[0].speedV===a[1].speedV && a[0].drag===a[1].drag;})()").AsBoolean();
-            Assert.True(sameV);
-
-            // Different shots (different dropTokens) with the exact same power must still disperse differently
-            var distinct = engine.Evaluate("(function(){var a=window.CurlingEngine.activeStones.filter(s=>s.dropToken.indexOf('var-stone-')===0);var seen={};a.forEach(s=>{seen[s.v.toFixed(6)+'|'+s.speedV.toFixed(6)+'|'+s.drag.toFixed(6)]=1;});return Object.keys(seen).length;})()").AsNumber();
-            Assert.Equal(5, distinct);
-
-            // Check that curlDirection was assigned (+1 or -1) for varied stones
-            var curlDirs = engine.Evaluate("window.CurlingEngine.activeStones.map(s => Math.abs(s.curlDirection))").AsArray();
-            Assert.All(curlDirs, d => Assert.Equal(1, d.AsNumber()));
-
-            // 3. Dispatch guaranteed button test shot (powerVariancePercent = 0.0)
-            DispatchWsMessage(engine, new
-            {
-                type = "curling_slide",
-                dropToken = "guaranteed-stone-1",
-                username = "admin_test",
-                power = 78.5,
-                powerVariancePercent = 0.0,
-                condition = "Normal"
-            });
-
-            var guaranteedStone = engine.Evaluate("window.CurlingEngine.activeStones.find(s => s.dropToken === 'guaranteed-stone-1')");
-            Assert.NotNull(guaranteedStone);
-
-            // Guaranteed stone must have exact power, zero lateral spawn offset, zero curl direction, and zero lateral speed
-            var guaranteedVariedPower = engine.Evaluate("window.CurlingEngine.activeStones.find(s => s.dropToken === 'guaranteed-stone-1').variedPower").AsNumber();
-            var guaranteedOffsetV = engine.Evaluate("window.CurlingEngine.activeStones.find(s => s.dropToken === 'guaranteed-stone-1').v").AsNumber();
-            var guaranteedCurlDir = engine.Evaluate("window.CurlingEngine.activeStones.find(s => s.dropToken === 'guaranteed-stone-1').curlDirection").AsNumber();
-            var guaranteedSpeedV = engine.Evaluate("window.CurlingEngine.activeStones.find(s => s.dropToken === 'guaranteed-stone-1').speedV").AsNumber();
-
-            Assert.Equal(78.5, guaranteedVariedPower);
-            Assert.Equal(0.0, guaranteedOffsetV);
-            Assert.Equal(0, guaranteedCurlDir);
-            Assert.Equal(0.0, guaranteedSpeedV);
-        }
-
-
-        [Fact]
-        public void CurlingJs_ShuffleboardKitchenPenaltyAndSoundResolution_BehavesAsExpected()
-        {
-            var jsDir = FindWwwRootPath();
-            var curlingJsPath = Path.Combine(jsDir, "curling.js");
-            Assert.True(File.Exists(curlingJsPath), $"curling.js not found at {curlingJsPath}");
-            var engine = CreateMockBrowserEngine(out _);
-
-            var ex = Record.Exception(() => ExecuteScriptFile(engine, curlingJsPath));
-            Assert.Null(ex);
-
-            // Default configuration assertions
-            var defaultKitchen = engine.Evaluate("window.CurlingEngine.boardConfig.enableShuffleboardKitchenPenalty").AsBoolean();
-            var defaultVariance = engine.Evaluate("window.CurlingEngine.boardConfig.powerVariancePercent").AsNumber();
-            Assert.False(defaultKitchen);
-            Assert.Equal(7.0, defaultVariance);
-
-            // Configure Shuffleboard mode with default kitchen penalty disabled
-            engine.Execute(@"
-                window.CurlingEngine.boardConfig.scoringType = 'Shuffleboard';
-                window.CurlingEngine.boardConfig.enableShuffleboardKitchenPenalty = false;
-                var mockMetrics = {
-                    isReversed: false,
-                    targetDistRatio: 0.84,
-                    stoneRadius: 20
-                };
-                var stoneOvershot = {
-                    u: 0.88,
-                    v: 0.5,
-                    isReversed: false
-                };
-                window.CurlingEngine.evaluateStoneOutcome(stoneOvershot, mockMetrics);
-            ");
-
-            var scoreWithoutPenalty = engine.Evaluate("stoneOvershot.score").AsNumber();
-            var isWinWithoutPenalty = engine.Evaluate("stoneOvershot.isWin").AsBoolean();
-            Assert.Equal(0, scoreWithoutPenalty);
-            Assert.False(isWinWithoutPenalty);
-
-            // Configure Shuffleboard mode with kitchen penalty enabled
-            engine.Execute(@"
-                window.CurlingEngine.boardConfig.enableShuffleboardKitchenPenalty = true;
-                window.CurlingEngine.evaluateStoneOutcome(stoneOvershot, mockMetrics);
-            ");
-
-            var scoreWithPenalty = engine.Evaluate("stoneOvershot.score").AsNumber();
-            Assert.Equal(-10, scoreWithPenalty);
-
-            // Verify sound bundle parsing on session_start
-            DispatchWsMessage(engine, new
-            {
-                type = "session_start",
-                session = new { totalDurationSeconds = 45 },
-                sounds = new
-                {
-                    curlingWin = "/audio/theme_win.mp3",
-                    curlingScore = "/audio/theme_score.mp3",
-                    curlingFoul = "/audio/theme_foul.mp3"
-                }
-            });
-
-            var foulSound = engine.Evaluate("window.CurlingEngine.sessionState.sounds.curlingFoul").AsString();
-            var winSound = engine.Evaluate("window.CurlingEngine.sessionState.sounds.curlingWin").AsString();
-            Assert.Equal("/audio/theme_foul.mp3", foulSound);
-            Assert.Equal("/audio/theme_win.mp3", winSound);
-        }
-
-
-        [Fact]
-        public void CurlingJs_StoneSpecificTargetDistanceAndButtonRadius_BehavesAsExpected()
-        {
-            var jsDir = FindWwwRootPath();
-            var curlingJsPath = Path.Combine(jsDir, "curling.js");
-            Assert.True(File.Exists(curlingJsPath), $"curling.js not found at {curlingJsPath}");
-
-            var code = ReadScriptText(curlingJsPath);
-
-            // 1. Verify button disc radius in drawTargetHouse is r * 0.32 matching scoring radius
-            Assert.Contains("ctx.arc(cx, cy, r * 0.32, 0, Math.PI * 2);", code);
-            Assert.DoesNotContain("ctx.arc(cx, cy, r * 0.42, 0, Math.PI * 2);", code);
-
-            var engine = CreateMockBrowserEngine(out _);
-            var ex = Record.Exception(() => ExecuteScriptFile(engine, curlingJsPath));
-            Assert.Null(ex);
-
-            // 2. Dispatch stone 1 with targetDistancePercent: 75.0
-            DispatchWsMessage(engine, new
-            {
-                type = "curling_slide",
-                dropToken = "stone-shot-1",
-                username = "player1",
-                power = 75.0,
-                targetDistancePercent = 75.0
-            });
-
-            // Dispatch stone 2 with targetDistancePercent: 88.0 (mutates boardConfig)
-            DispatchWsMessage(engine, new
-            {
-                type = "curling_slide",
-                dropToken = "stone-shot-2",
-                username = "player2",
-                power = 88.0,
-                targetDistancePercent = 88.0
-            });
-
-            // Verify each stone retained its own target distance
-            var stone1Target = engine.Evaluate("window.CurlingEngine.activeStones.find(s => s.dropToken === 'stone-shot-1').targetDistancePercent").AsNumber();
-            var stone2Target = engine.Evaluate("window.CurlingEngine.activeStones.find(s => s.dropToken === 'stone-shot-2').targetDistancePercent").AsNumber();
-            Assert.Equal(75.0, stone1Target);
-            Assert.Equal(88.0, stone2Target);
-
-            // 3. Evaluate stone 1 when resting at u: 0.75 (exact center of its stone-specific target 75.0%)
-            // Even though mock shared metrics has targetDistRatio: 0.88, stone 1 must score 100 bullseye!
-            engine.Execute(@"
-                window.CurlingEngine.boardConfig.scoringType = 'CurlingHouse';
-                var stone1 = window.CurlingEngine.activeStones.find(s => s.dropToken === 'stone-shot-1');
-                stone1.u = 0.75;
-                stone1.v = 0.0;
-                var sharedMetrics = {
-                    x: 0,
-                    y: 900,
-                    w: 1920,
-                    h: 180,
-                    length: 1920,
-                    breadth: 180,
-                    isHorizontal: true,
-                    targetDistRatio: 0.88,
-                    effectiveTargetRatio: 0.88,
-                    targetCenterX: 1920 * 0.88,
-                    targetCenterY: 990,
-                    stoneRadius: 25,
-                    isReversed: false
-                };
-                window.CurlingEngine.evaluateStoneOutcome(stone1, sharedMetrics);
-            ");
-
-            var stone1Score = engine.Evaluate("stone1.score").AsNumber();
-            var stone1Bullseye = engine.Evaluate("stone1.isBullseye").AsBoolean();
-            Assert.Equal(100, stone1Score);
-            Assert.True(stone1Bullseye);
-
-            // 4. Verify fallback to shared metrics when a stone lacks targetDistRatio / targetDistancePercent
-            engine.Execute(@"
-                var legacyStone = {
-                    u: 0.88,
-                    v: 0.0,
-                    isReversed: false
-                };
-                window.CurlingEngine.evaluateStoneOutcome(legacyStone, sharedMetrics);
-            ");
-
-            var legacyScore = engine.Evaluate("legacyStone.score").AsNumber();
-            var legacyBullseye = engine.Evaluate("legacyStone.isBullseye").AsBoolean();
-            Assert.Equal(100, legacyScore);
-            Assert.True(legacyBullseye);
-        }
-
-
-        [Fact]
         public void DropGamesCommon_CalculateBannerStackSlot_CalculatesCorrectSlots()
         {
             var engine = CreateMockBrowserEngine(out _);
 
             var script = @"
                 var res = {
-                    alone: DropGamesCommon.calculateBannerStackSlot('curling', []),
-                    fourAllParachute: DropGamesCommon.calculateBannerStackSlot('parachute', ['plinko', 'balloon', 'curling']),
-                    fourAllPlinko: DropGamesCommon.calculateBannerStackSlot('plinko', ['parachute', 'balloon', 'curling']),
-                    fourAllBalloon: DropGamesCommon.calculateBannerStackSlot('balloon', ['parachute', 'plinko', 'curling']),
-                    fourAllCurling: DropGamesCommon.calculateBannerStackSlot('curling', ['parachute', 'plinko', 'balloon']),
-                    noParachutePlinko: DropGamesCommon.calculateBannerStackSlot('plinko', ['balloon', 'curling']),
-                    noParachuteBalloon: DropGamesCommon.calculateBannerStackSlot('balloon', ['plinko', 'curling']),
-                    noParachuteCurling: DropGamesCommon.calculateBannerStackSlot('curling', ['plinko', 'balloon']),
-                    setSupport: DropGamesCommon.calculateBannerStackSlot('curling', new Set(['parachute', 'plinko'])),
-                    selfExcluded: DropGamesCommon.calculateBannerStackSlot('curling', ['curling', 'parachute'])
+                    alone: DropGamesCommon.calculateBannerStackSlot('golf', []),
+                    fourAllParachute: DropGamesCommon.calculateBannerStackSlot('parachute', ['plinko', 'balloon', 'golf']),
+                    fourAllPlinko: DropGamesCommon.calculateBannerStackSlot('plinko', ['parachute', 'balloon', 'golf']),
+                    fourAllBalloon: DropGamesCommon.calculateBannerStackSlot('balloon', ['parachute', 'plinko', 'golf']),
+                    fourAllGolf: DropGamesCommon.calculateBannerStackSlot('golf', ['parachute', 'plinko', 'balloon']),
+                    noParachutePlinko: DropGamesCommon.calculateBannerStackSlot('plinko', ['balloon', 'golf']),
+                    noParachuteBalloon: DropGamesCommon.calculateBannerStackSlot('balloon', ['plinko', 'golf']),
+                    noParachuteGolf: DropGamesCommon.calculateBannerStackSlot('golf', ['plinko', 'balloon']),
+                    setSupport: DropGamesCommon.calculateBannerStackSlot('golf', new Set(['parachute', 'plinko'])),
+                    selfExcluded: DropGamesCommon.calculateBannerStackSlot('golf', ['golf', 'parachute'])
                 };
                 res;
             ";
@@ -1413,10 +1119,10 @@ namespace PenguinTwitchBot.Test.ClientScripts
             Assert.Equal(0, result.Get("fourAllParachute").AsNumber());
             Assert.Equal(1, result.Get("fourAllPlinko").AsNumber());
             Assert.Equal(2, result.Get("fourAllBalloon").AsNumber());
-            Assert.Equal(3, result.Get("fourAllCurling").AsNumber());
+            Assert.Equal(3, result.Get("fourAllGolf").AsNumber());
             Assert.Equal(0, result.Get("noParachutePlinko").AsNumber());
             Assert.Equal(1, result.Get("noParachuteBalloon").AsNumber());
-            Assert.Equal(2, result.Get("noParachuteCurling").AsNumber());
+            Assert.Equal(2, result.Get("noParachuteGolf").AsNumber());
             Assert.Equal(2, result.Get("setSupport").AsNumber());
             Assert.Equal(1, result.Get("selfExcluded").AsNumber());
         }
@@ -1444,7 +1150,7 @@ namespace PenguinTwitchBot.Test.ClientScripts
                     now: 1000,
                     width: 1920,
                     currentGame: 'parachute',
-                    activeOtherGames: ['plinko', 'balloon', 'curling'],
+                    activeOtherGames: ['plinko', 'balloon', 'golf'],
                     sessionState: { isActive: true, totalDrops: 5, remainingSeconds: 60 }
                 });
 
@@ -1452,7 +1158,7 @@ namespace PenguinTwitchBot.Test.ClientScripts
                     now: 1000,
                     width: 1920,
                     currentGame: 'plinko',
-                    activeOtherGames: ['parachute', 'balloon', 'curling'],
+                    activeOtherGames: ['parachute', 'balloon', 'golf'],
                     sessionState: { isActive: true, totalDrops: 5, remainingSeconds: 60 }
                 });
 
@@ -1460,14 +1166,14 @@ namespace PenguinTwitchBot.Test.ClientScripts
                     now: 1000,
                     width: 1920,
                     currentGame: 'balloon',
-                    activeOtherGames: ['parachute', 'plinko', 'curling'],
+                    activeOtherGames: ['parachute', 'plinko', 'golf'],
                     sessionState: { isActive: true, totalDrops: 5, remainingSeconds: 60 }
                 });
 
                 var banner3 = DropGamesCommon.drawSessionBanner(mockCtx, {
                     now: 1000,
                     width: 1920,
-                    currentGame: 'curling',
+                    currentGame: 'golf',
                     activeOtherGames: ['parachute', 'plinko', 'balloon'],
                     sessionState: { isActive: true, totalDrops: 5, remainingSeconds: 60 }
                 });
@@ -1657,8 +1363,8 @@ namespace PenguinTwitchBot.Test.ClientScripts
             var completionSent = engine.Evaluate("window.__sentCompletions.some(c => c.dropToken === 'golf-js-token-1')").AsBoolean();
             Assert.True(completionSent, "Expected golf.js to complete the shot and send completion for golf-js-token-1");
 
-            var golfSlot = engine.Evaluate("DropGamesCommon.calculateBannerStackSlot('golf', ['parachute', 'plinko', 'balloon', 'curling'])").AsNumber();
-            Assert.Equal(4, golfSlot);
+            var golfSlot = engine.Evaluate("DropGamesCommon.calculateBannerStackSlot('golf', ['parachute', 'plinko', 'balloon'])").AsNumber();
+            Assert.Equal(3, golfSlot);
         }
 
 

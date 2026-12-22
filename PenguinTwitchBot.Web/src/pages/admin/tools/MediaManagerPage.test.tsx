@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import type { MediaFileDto } from '../../../api/liveToolsApi';
+import { saveMediaSettings, type MediaFileDto } from '../../../api/liveToolsApi';
 import { MediaBrowserModal } from '../../../components/MediaBrowserModal';
 import { MediaManagerPage } from './MediaManagerPage';
 
@@ -51,6 +51,8 @@ vi.mock('../../../api/liveToolsApi', () => ({
     relativeUrl: '/media/newimg.png',
   })),
   deleteMediaFile: vi.fn(async () => undefined),
+  fetchMediaSettings: vi.fn(async () => ({ maxUploadSizeMb: 50, maxAllowedUploadSizeMb: 100 })),
+  saveMediaSettings: vi.fn(async (mb: number) => ({ maxUploadSizeMb: mb, maxAllowedUploadSizeMb: 100 })),
 }));
 
 function renderWithProviders(ui: React.ReactElement) {
@@ -88,6 +90,20 @@ describe('MediaManagerPage & MediaBrowserModal', () => {
     await waitFor(() => {
       expect(screen.getByText('Relative URL')).toBeInTheDocument();
     });
+  });
+
+  it('saves the max upload size', async () => {
+    renderWithProviders(<MediaManagerPage />);
+
+    const input = await screen.findByLabelText('Max Upload Size (MB)');
+    expect(input).toHaveValue('50');
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+
+    fireEvent.change(input, { target: { value: '80' } });
+    fireEvent.click(save);
+
+    await waitFor(() => expect(saveMediaSettings).toHaveBeenCalledWith(80));
   });
 
   it('allows selecting a media file in MediaBrowserModal', async () => {

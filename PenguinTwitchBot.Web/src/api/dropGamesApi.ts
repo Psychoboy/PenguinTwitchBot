@@ -221,38 +221,7 @@ export const runBalloonTest = (payload: DropGameTestActionRequest) =>
     body: JSON.stringify(payload),
   });
 
-// ===================== CURLING, GOLF, RACING =====================
-
-export interface CurlingGameSettingsDto extends DropGameCommonSessionHeader {
-  stripPosition: number;
-  slideDirection: number;
-  trackThicknessPercent: number;
-  boardAlpha: number;
-  targetAlpha: number;
-  showBoardBorders: boolean;
-  scoringType: number;
-  collisionMode: number;
-  enableShuffleboardKitchenPenalty: boolean;
-  enableDynamicIceConditions: boolean;
-  iceCondition: number;
-  targetDistanceMode: number;
-  targetDistancePercent: number;
-  enableViewerPowerControl: boolean;
-  powerVariancePercent: number;
-  defaultPowerMin: number;
-  defaultPowerMax: number;
-  lastCallCutoffSeconds: number;
-  showDropCount: boolean;
-  startSound: DropGameSoundConfigDto;
-  endSound: DropGameSoundConfigDto;
-  slideSound: DropGameSoundConfigDto;
-  sweepSound: DropGameSoundConfigDto;
-  hitSound: DropGameSoundConfigDto;
-  scoreSound: DropGameSoundConfigDto;
-  winSound: DropGameSoundConfigDto;
-  foulSound: DropGameSoundConfigDto;
-  [key: string]: unknown;
-}
+// ===================== GOLF, RACING =====================
 
 export interface GolfGameSettingsDto extends DropGameCommonSessionHeader {
   stripPosition: number;
@@ -430,27 +399,6 @@ export const resetPlatformSettings = () =>
 
 export const runPlatformTest = (payload: DropGameTestActionRequest) =>
   apiFetch<DropGameTestActionResponse>('/api/v1/admin/games/drop/platform/test', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-
-// Curling
-export const fetchCurlingState = (signal?: AbortSignal) =>
-  apiFetch<DropGameStateDto<CurlingGameSettingsDto>>('/api/v1/admin/games/drop/curling', { signal });
-
-export const saveCurlingSettings = (settings: CurlingGameSettingsDto) =>
-  apiFetch<DropGameStateDto<CurlingGameSettingsDto>>('/api/v1/admin/games/drop/curling', {
-    method: 'PUT',
-    body: JSON.stringify(settings),
-  });
-
-export const resetCurlingSettings = () =>
-  apiFetch<DropGameStateDto<CurlingGameSettingsDto>>('/api/v1/admin/games/drop/curling/reset', {
-    method: 'POST',
-  });
-
-export const runCurlingTest = (payload: DropGameTestActionRequest) =>
-  apiFetch<DropGameTestActionResponse>('/api/v1/admin/games/drop/curling/test', {
     method: 'POST',
     body: JSON.stringify(payload),
   });

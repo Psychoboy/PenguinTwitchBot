@@ -43,6 +43,18 @@ Your viewers can use the bot's website too, for commands, leaderboards, giveaway
 
 Then add `https://your-domain/redirect` to your Twitch app's redirect URLs.
 
+### Upload limits
+
+**Max Upload Size** at the top of **Configuration → Tools → Media Library** sets the largest file you can upload anywhere in the bot: media, alerts, sounds and fish. It starts at 50 MB and goes up to 100 MB. Backups have their own, larger limit.
+
+A proxy can refuse a file before the bot sees it. nginx allows only 1 MB unless you change it, so set it at least as high as **Max Upload Size**, or higher for backups:
+
+```nginx
+client_max_body_size 100m;
+```
+
+Put it in the `server` block for the bot, then reload nginx. A refused upload shows **HTTP 413**.
+
 ::: danger Don't forward port 5000 on your router
 Plain `http://` sends sign-ins and tokens unprotected. Always put HTTPS in front.
 :::

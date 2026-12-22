@@ -15,7 +15,6 @@ namespace PenguinTwitchBot.Bot.Notifications
         public const string Parachute = "parachute";
         public const string Plinko = "plinko";
         public const string Balloon = "balloon";
-        public const string Curling = "curling";
         public const string Golf = "golf";
         public const string Racing = "racing";
         public const string Platform = "platform";
@@ -23,7 +22,7 @@ namespace PenguinTwitchBot.Bot.Notifications
         public const string UfoClaw = "ufoclaw";
         public const string Credits = "credits";
 
-        public static readonly IReadOnlyList<string> All = [Chat, Alerts, Clips, Fishing, Wheel, Overlay, Events, Parachute, Plinko, Balloon, Curling, Golf, Racing, Platform, Starship, UfoClaw, Credits];
+        public static readonly IReadOnlyList<string> All = [Chat, Alerts, Clips, Fishing, Wheel, Overlay, Events, Parachute, Plinko, Balloon, Golf, Racing, Platform, Starship, UfoClaw, Credits];
 
         private static readonly FrozenSet<string> Known = All.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 

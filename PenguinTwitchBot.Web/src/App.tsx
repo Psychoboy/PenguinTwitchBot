@@ -158,9 +158,6 @@ const PlinkoBouncePage = lazy(() =>
 const BalloonAscentPage = lazy(() =>
   import('./pages/admin/games/BalloonAscentPage').then((m) => ({ default: m.BalloonAscentPage }))
 );
-const CurlingGamePage = lazy(() =>
-  import('./pages/admin/games/CurlingGamePage').then((m) => ({ default: m.CurlingGamePage }))
-);
 const PlatformRoulettePage = lazy(() =>
   import('./pages/admin/games/PlatformRoulettePage').then((m) => ({ default: m.PlatformRoulettePage }))
 );
@@ -362,7 +359,6 @@ const router = createBrowserRouter(
         <Route path="/games/parachute" element={<ParachuteDropPage />} />
         <Route path="/games/plinko" element={<PlinkoBouncePage />} />
         <Route path="/games/balloon" element={<BalloonAscentPage />} />
-        <Route path="/games/curling" element={<CurlingGamePage />} />
         <Route path="/games/golf" element={<GolfGamePage />} />
         <Route path="/games/racing" element={<RacingGamePage />} />
         <Route path="/games/platform" element={<PlatformRoulettePage />} />

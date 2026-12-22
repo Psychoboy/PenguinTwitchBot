@@ -20,7 +20,7 @@ namespace PenguinTwitchBot.Test.ClientScripts
                 addEventListener: function() {},
                 removeEventListener: function() {},
                 location: { search: '?key=test-secret-key' },
-                WS_TOPICS: { parachute: 'parachute', plinko: 'plinko', balloon: 'balloon', curling: 'curling', golf: 'golf' },
+                WS_TOPICS: { parachute: 'parachute', plinko: 'plinko', balloon: 'balloon', golf: 'golf' },
                 __plinkoTestMode: true,
                 __sentCompletions: [],
                 __sentRaw: [],

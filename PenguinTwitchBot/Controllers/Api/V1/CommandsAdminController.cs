@@ -21,7 +21,8 @@ public sealed class CommandsAdminController(
     IActionKeywordService keywordService,
     AudioCommands audioCommands,
     IPointsSystem pointsSystem,
-    MediaUploadService mediaUploadService) : ControllerBase
+    MediaUploadService mediaUploadService,
+    IUploadLimitSettingsService uploadLimits) : ControllerBase
 {
     [HttpGet("point-types")]
     public async Task<ActionResult<IReadOnlyList<CommandPointTypeDto>>> GetPointTypes()
@@ -376,7 +377,7 @@ public sealed class CommandsAdminController(
     }
 
     [HttpPost("audio-commands/upload")]
-    [RequestSizeLimit(25 * 1024 * 1024)]
+    [RequestSizeLimit(UploadLimits.MaxRequestBytes)]
     public async Task<ActionResult<AudioUploadResultDto>> UploadAudioFile([FromForm] IFormFile? file)
     {
         if (file == null || file.Length == 0)
@@ -385,7 +386,8 @@ public sealed class CommandsAdminController(
         }
 
         await using var stream = file.OpenReadStream();
-        var result = await mediaUploadService.UploadAudioAsync(stream, file.FileName);
+        var result = await mediaUploadService.UploadAudioAsync(stream, file.FileName,
+            UploadLimits.ToBytes(await uploadLimits.GetMaxUploadSizeMbAsync()));
         if (!result.Success || string.IsNullOrWhiteSpace(result.BaseName))
         {
             return Problem(title: "Upload failed", detail: result.ErrorMessage ?? "Failed to upload audio file.", statusCode: StatusCodes.Status400BadRequest);

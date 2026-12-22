@@ -334,6 +334,7 @@ internal partial class Program
         builder.Services.AddSingleton<IGettingStartedService, GettingStartedService>();
         builder.Services.AddSingleton<IUpdateChannelSettingsService, UpdateChannelSettingsService>();
         builder.Services.AddSingleton<IChatHistoryRetentionSettingsService, ChatHistoryRetentionSettingsService>();
+        builder.Services.AddSingleton<IUploadLimitSettingsService, UploadLimitSettingsService>();
         builder.Services.AddSingleton<IIpLogRetentionSettingsService, IpLogRetentionSettingsService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Bot.Analytics.IUsageAnalyticsSettingsService, PenguinTwitchBot.Bot.Analytics.UsageAnalyticsSettingsService>();
         builder.Services.AddSingleton<PenguinTwitchBot.Bot.Analytics.UsageTracker>();

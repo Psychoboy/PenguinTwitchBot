@@ -4,7 +4,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { BalloonAscentPage } from './BalloonAscentPage';
-import { CurlingGamePage } from './CurlingGamePage';
 import { GolfGamePage } from './GolfGamePage';
 import { ParachuteDropPage } from './ParachuteDropPage';
 import { PlatformRoulettePage } from './PlatformRoulettePage';
@@ -286,56 +285,6 @@ vi.mock('../../../api/dropGamesApi', async (importOriginal) => {
         winSound: DEFAULT_SOUND,
       },
     })),
-    fetchCurlingState: vi.fn(async () => ({
-      dropGamesEnabled: true,
-      overlayKey: 'test-key',
-      themes: [{ id: 'spring', name: 'Spring', isStock: true }],
-      settings: {
-        gameEnabled: true,
-        activeThemeId: 'spring',
-        stripPosition: 0,
-        slideDirection: 0,
-        trackThicknessPercent: 8,
-        boardAlpha: 0.72,
-        targetAlpha: 0.9,
-        showBoardBorders: true,
-        scoringType: 0,
-        maxScore: 100,
-        collisionMode: 0,
-        enableDynamicIceConditions: false,
-        iceCondition: 0,
-        targetDistanceMode: 0,
-        targetDistancePercent: 84,
-        enableViewerPowerControl: true,
-        powerVariancePercent: 10,
-        defaultPowerMin: 35,
-        defaultPowerMax: 85,
-        lastCallCutoffSeconds: 10,
-        sessionModeEnabled: true,
-        controlCommandMinimumRank: 5,
-        autoStartOnCommand: true,
-        defaultSessionDurationSeconds: 100,
-        maxDropsPerUserPerSession: 0,
-        showHeaderBanner: true,
-        headerPosition: 'TopCenter',
-        headerCustomYOffset: 18,
-        showTimer: true,
-        showDropCount: true,
-        showFreePlayCounter: true,
-        maxConcurrentSounds: 3,
-        announceSessionStatusInChat: true,
-        sessionStartChatMessageTemplate: '',
-        sessionEndChatMessageTemplate: '',
-        startSound: DEFAULT_SOUND,
-        endSound: DEFAULT_SOUND,
-        slideSound: DEFAULT_SOUND,
-        sweepSound: DEFAULT_SOUND,
-        hitSound: DEFAULT_SOUND,
-        scoreSound: DEFAULT_SOUND,
-        winSound: DEFAULT_SOUND,
-        foulSound: DEFAULT_SOUND,
-      },
-    })),
     fetchGolfState: vi.fn(async () => ({
       dropGamesEnabled: true,
       overlayKey: 'test-key',
@@ -531,16 +480,7 @@ describe('CP-3.5B Drop Games (Parachute, Plinko, Balloon)', () => {
   });
 });
 
-describe('CP-3.5C Drop Games (Curling, Golf, Racing)', () => {
-  it('renders CurlingGamePage with sheet settings and live tester', async () => {
-    renderPage(<CurlingGamePage />);
-    await waitFor(() => {
-      expect(screen.getByText('Curling / Shuffleboard')).toBeInTheDocument();
-      expect(screen.getByText('Sheet Track & Screen Placement')).toBeInTheDocument();
-      expect(screen.getAllByText('Live Curling Tester').length).toBeGreaterThan(0);
-    });
-  });
-
+describe('CP-3.5C Drop Games (Golf, Racing)', () => {
   it('renders PlatformRoulettePage with pad settings, points and live tester', async () => {
     renderPage(<PlatformRoulettePage />);
     await waitFor(() => {

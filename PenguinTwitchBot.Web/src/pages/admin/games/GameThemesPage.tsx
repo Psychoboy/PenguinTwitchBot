@@ -86,20 +86,6 @@ const SOUND_GROUPS: {
     ],
   },
   {
-    groupId: 'curling',
-    label: 'Curling / Shuffleboard Sounds (8)',
-    items: [
-      { key: 'curlingStartSound', title: 'Curling Start Sound' },
-      { key: 'curlingEndSound', title: 'Curling End Sound' },
-      { key: 'curlingSlideSound', title: 'Curling Stone Slide Sound' },
-      { key: 'curlingSweepSound', title: 'Curling Sweeping Sound' },
-      { key: 'curlingHitSound', title: 'Curling Stone Hit Sound' },
-      { key: 'curlingScoreSound', title: 'Curling Score Sound' },
-      { key: 'curlingWinSound', title: 'Curling Bullseye / Win Sound' },
-      { key: 'curlingFoulSound', title: 'Curling Foul / Miss Sound' },
-    ],
-  },
-  {
     groupId: 'golf',
     label: 'Golf (Chip & Putt) Sounds (7)',
     items: [
@@ -205,8 +191,6 @@ function createNewCustomTheme(existingCount: number): DropGameThemeDto {
     balloonAnvilImageUrl: '',
     balloonNudgeImageUrl: '',
     balloonWindGustImageUrl: '',
-    curlingStoneImageUrl: '',
-    curlingHouseImageUrl: '',
     golfBallImageUrl: '',
     golfFlagPinImageUrl: '',
     golfGreenImageUrl: '',
@@ -331,7 +315,7 @@ export function GameThemesPage() {
               <div>
                 <Title order={2}>Minigame Themes &amp; Assets</Title>
                 <Text size="xs" c="dimmed">
-                  Customize seasonal visuals, custom sprites, particle systems, and audio overrides for Balloon Ascent, Curling / Shuffleboard, Golf, Parachute Drop, Plinko, and Racing.
+                  Customize seasonal visuals, custom sprites, particle systems, and audio overrides for Balloon Ascent, Golf, Parachute Drop, Plinko, and Racing.
                 </Text>
               </div>
               <HelpButton topic="game-themes" />
@@ -637,18 +621,6 @@ export function GameThemesPage() {
                               <MediaUrlPicker label="Nudge Hazard Image (Light Bump)" kind="image" allowEmotes entityKey={selectedTheme.id} helperText="Custom light bounce debris sprite." value={selectedTheme.balloonNudgeImageUrl ?? ''} onChange={(v) => updateSelectedTheme((t) => ({ ...t, balloonNudgeImageUrl: v }))} />
                               <MediaUrlPicker label="Wind Gust Hazard Image (Lateral Drift)" kind="image" allowEmotes entityKey={selectedTheme.id} helperText="Custom crosswind / puff sprite." value={selectedTheme.balloonWindGustImageUrl ?? ''} onChange={(v) => updateSelectedTheme((t) => ({ ...t, balloonWindGustImageUrl: v }))} />
                               <MediaUrlPicker label="General / Fallback Hazard Image" kind="image" allowEmotes entityKey={selectedTheme.id} helperText="Optional fallback debris sprite." value={selectedTheme.balloonDebrisImageUrl ?? ''} onChange={(v) => updateSelectedTheme((t) => ({ ...t, balloonDebrisImageUrl: v }))} />
-                            </SimpleGrid>
-                          </Accordion.Panel>
-                        </Accordion.Item>
-
-                        <Accordion.Item value="curling-visuals">
-                          <Accordion.Control>
-                            <Text fw={600} size="sm">Curling / Shuffleboard Visuals</Text>
-                          </Accordion.Control>
-                          <Accordion.Panel>
-                            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-                              <MediaUrlPicker label="Stone / Puck Image" kind="image" allowEmotes entityKey={selectedTheme.id} helperText="Optional custom granite stone or shuffleboard puck sprite." value={selectedTheme.curlingStoneImageUrl ?? ''} onChange={(v) => updateSelectedTheme((t) => ({ ...t, curlingStoneImageUrl: v }))} />
-                              <MediaUrlPicker label="House / Target Rings Image" kind="image" allowEmotes entityKey={selectedTheme.id} helperText="Optional custom house target rings image." value={selectedTheme.curlingHouseImageUrl ?? ''} onChange={(v) => updateSelectedTheme((t) => ({ ...t, curlingHouseImageUrl: v }))} />
                             </SimpleGrid>
                           </Accordion.Panel>
                         </Accordion.Item>

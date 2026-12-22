@@ -80,7 +80,6 @@ public static class SpaHostEndpoint
         "/games/parachute",
         "/games/plinko",
         "/games/balloon",
-        "/games/curling",
         "/games/golf",
         "/games/racing",
         "/games/platform",
