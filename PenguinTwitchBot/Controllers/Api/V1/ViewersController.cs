@@ -65,11 +65,17 @@ public sealed class ViewersController(
     [HttpPost("roles/update")]
     [Authorize(Roles = "Streamer, Editor")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
     public async Task<IActionResult> UpdateRoles()
     {
-        await viewerFeature.UpdateRoles();
-        await SyncPeopleFishAsync();
-        return NoContent();
+        var failed = await viewerFeature.UpdateRoles();
+        var fishSynced = await SyncPeopleFishAsync();
+        if (failed.Count == 0 && fishSynced) return NoContent();
+
+        var detail = failed.Count > 0
+            ? $"Couldn't get {string.Join(", ", failed)} from Twitch, so those weren't changed. The other roles were updated."
+            : "Roles were updated, but people fish weren't. The hourly sync will try again.";
+        return Problem(title: "Roles partly updated", detail: detail, statusCode: StatusCodes.Status502BadGateway);
     }
 
     [HttpDelete("{id:guid}/vip")]
@@ -97,15 +103,17 @@ public sealed class ViewersController(
         return NoContent();
     }
 
-    private async Task SyncPeopleFishAsync()
+    private async Task<bool> SyncPeopleFishAsync()
     {
         try
         {
             await peopleFish.SyncAsync(refreshAvatars: false);
+            return true;
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "People fish sync after a role change failed; the hourly sync will catch up.");
+            return false;
         }
     }
 

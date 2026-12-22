@@ -10,7 +10,9 @@ namespace PenguinTwitchBot.Bot.ScheduledJobs
         {
             try
             {
-                await viewerFeature.UpdateRoles();
+                var failed = await viewerFeature.UpdateRoles();
+                if (failed.Count > 0)
+                    logger.LogWarning("Update Roles couldn't get {Roles} from Twitch.", string.Join(", ", failed));
             }
             catch (Exception ex)
             {

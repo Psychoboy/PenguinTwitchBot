@@ -153,7 +153,8 @@ public sealed class EmoteEffectsService(
         // Spell Text needs one emote per dot of its letters to be readable; its length limit keeps that in check.
         var count = text != null ? text.Count(c => c != ' ') * SpellDotsPerLetter
             : request.Effect == EmoteEffectKinds.Stamp ? 1 : Math.Clamp(request.Count ?? style.Count, 1, 500);
-        if (!request.IgnoreLimits && text == null)
+        var budgeted = !request.IgnoreLimits && text == null;
+        if (budgeted)
         {
             count = Math.Min(count, settings.MaxCountPerEffect);
             count = TakeBudget(count, settings.SpawnBudgetPerSecond);
@@ -166,7 +167,7 @@ public sealed class EmoteEffectsService(
             ["id"] = Guid.NewGuid().ToString("N"),
             ["effect"] = request.Effect,
             ["source"] = request.Source,
-            ["emotes"] = emotes.Take(50).Select(emote => new Dictionary<string, string> { ["name"] = emote.Name, ["url"] = emote.Url }).ToList(),
+            ["emotes"] = Interleave(emotes).Take(50).Select(emote => new Dictionary<string, string> { ["name"] = emote.Name, ["url"] = emote.Url }).ToList(),
             ["count"] = count,
             ["durationMs"] = Math.Clamp(request.DurationMs ?? style.DurationMs, 500, 60000),
             ["size"] = Math.Clamp(request.Size ?? style.Size, 8, 1080),
@@ -186,8 +187,17 @@ public sealed class EmoteEffectsService(
             ["maxAgeMs"] = MaxAgeMs,
         });
         if (sent) return count;
-        if (!request.IgnoreLimits) RefundBudget(count, settings.SpawnBudgetPerSecond);
+        if (budgeted) RefundBudget(count, settings.SpawnBudgetPerSecond);
         return 0;
+    }
+
+    // Repeats stay, but every different emote comes before the second copy of any, so trimming the list keeps them all.
+    internal static IEnumerable<EmoteImage> Interleave(IEnumerable<EmoteImage> emotes)
+    {
+        var groups = emotes.GroupBy(emote => emote.Name).Select(group => group.ToList()).ToList();
+        for (var round = 0; groups.Any(group => round < group.Count); round++)
+            foreach (var group in groups.Where(group => round < group.Count))
+                yield return group[round];
     }
 
     public Task<bool> ClearAsync()

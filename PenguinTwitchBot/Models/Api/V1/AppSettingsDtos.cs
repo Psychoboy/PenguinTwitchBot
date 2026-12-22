@@ -35,7 +35,8 @@ public sealed record ScheduledJobDto(
     string Cron,
     string DefaultCron,
     bool SupportsRunOnStartup,
-    bool RunOnStartup);
+    bool RunOnStartup,
+    bool IsCore);
 
 public sealed record SaveScheduledJobRequest(string? Name, bool Enabled, string? Cron, bool RunOnStartup);
 

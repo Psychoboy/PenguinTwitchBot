@@ -247,6 +247,8 @@ public class AppAndThemeAdminControllersTests
         Assert.False(backup.SupportsRunOnStartup);
         Assert.False(backup.RunOnStartup);
         Assert.NotNull(jobs.Single(j => j.Name == IScheduledJobSettingsService.SyncSubscribersJobName).Note);
+        Assert.True(jobs.Single(j => j.Name == IScheduledJobSettingsService.UpdateRolesJobName).IsCore);
+        Assert.False(backup.IsCore);
     }
 
     [Fact]

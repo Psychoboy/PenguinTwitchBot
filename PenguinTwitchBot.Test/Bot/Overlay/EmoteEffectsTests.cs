@@ -272,6 +272,17 @@ public class EmoteEffectsTests
     }
 
     [Fact]
+    public void Interleave_KeepsEveryDifferentEmoteBeforeRepeats()
+    {
+        var emotes = Enumerable.Repeat(new EmoteImage("Kappa", KappaUrl), 60).Append(new EmoteImage("catJAM", KappaUrl));
+
+        var kept = EmoteEffectsService.Interleave(emotes).Take(50).ToList();
+
+        Assert.Equal(["Kappa", "catJAM", "Kappa"], kept.Take(3).Select(emote => emote.Name));
+        Assert.Equal(50, kept.Count);
+    }
+
+    [Fact]
     public async Task Spawn_SpellNeedsText()
     {
         var harness = await CreateAsync();

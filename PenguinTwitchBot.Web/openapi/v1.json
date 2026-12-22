@@ -19443,6 +19443,16 @@
             "content": {
               "application/json": {}
             }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -38972,7 +38982,8 @@
           "cron",
           "defaultCron",
           "supportsRunOnStartup",
-          "runOnStartup"
+          "runOnStartup",
+          "isCore"
         ],
         "type": "object",
         "properties": {
@@ -39001,6 +39012,9 @@
             "type": "boolean"
           },
           "runOnStartup": {
+            "type": "boolean"
+          },
+          "isCore": {
             "type": "boolean"
           }
         }

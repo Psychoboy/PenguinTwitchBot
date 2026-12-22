@@ -146,15 +146,17 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             return await db.Viewers.Find(x => x.isMod || x.isVip || x.isSub).ToListAsync();
         }
 
-        public async Task UpdateRoles()
+        public async Task<IReadOnlyList<string>> UpdateRoles()
         {
             await _roleUpdateLock.WaitAsync();
             try
             {
-                await UpdateEditors();
-                await UpdateModerators();
-                await UpdateVips();
-                await UpdateSubscribers();
+                var failed = new List<string>();
+                if (!await UpdateEditors()) failed.Add("editors");
+                if (!await UpdateModerators()) failed.Add("moderators");
+                if (!await UpdateVips()) failed.Add("VIPs");
+                if (!await UpdateSubscribers()) failed.Add("subscribers");
+                return failed;
             }
             finally
             {
@@ -519,55 +521,55 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             await UpdateViewer(viewer);
         }
 
-        public async Task UpdateEditors()
+        public async Task<bool> UpdateEditors()
         {
             var editors = await _twitchService.GetEditors();
             if (editors == null)
             {
                 _logger.LogWarning("Skipping editor sync because the editor list could not be fetched.");
-                return;
+                return false;
             }
 
-            await SyncRoleFlag(
+            return await SyncRoleFlag(
                 "Editor",
                 editors.Select(x => (x.UserId, x.UserLogin, x.UserName)).ToList(),
                 x => x.isEditor == true,
                 (v, value) => v.isEditor = value);
         }
 
-        public async Task UpdateModerators()
+        public async Task<bool> UpdateModerators()
         {
             var moderators = await _twitchService.GetModerators();
             if (moderators == null)
             {
                 _logger.LogWarning("Skipping moderator sync because the moderator list could not be fetched.");
-                return;
+                return false;
             }
 
-            await SyncRoleFlag(
+            return await SyncRoleFlag(
                 "Moderator",
                 moderators.Select(x => (x.UserId, x.UserLogin, x.UserName)).ToList(),
                 x => x.isMod == true,
                 (v, value) => v.isMod = value);
         }
 
-        public async Task UpdateVips()
+        public async Task<bool> UpdateVips()
         {
             var vips = await _twitchService.GetVips();
             if (vips == null)
             {
                 _logger.LogWarning("Skipping VIP sync because the VIP list could not be fetched.");
-                return;
+                return false;
             }
 
-            await SyncRoleFlag(
+            return await SyncRoleFlag(
                 "VIP",
                 vips.Select(x => (x.UserId, x.UserLogin, x.UserName)).ToList(),
                 x => x.isVip == true,
                 (v, value) => v.isVip = value);
         }
 
-        public async Task UpdateSubscribers()
+        public async Task<bool> UpdateSubscribers()
         {
             BroadcasterSubscriptionsSnapshot snapshot;
             try
@@ -577,22 +579,22 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Skipping subscriber sync because the subscriber list could not be fetched.");
-                return;
+                return false;
             }
             if (snapshot.Subscriptions.Count < snapshot.Total)
             {
                 _logger.LogWarning("Skipping subscriber sync because only {Fetched} of {Total} subscribers were fetched.", snapshot.Subscriptions.Count, snapshot.Total);
-                return;
+                return false;
             }
 
-            await SyncRoleFlag(
+            return await SyncRoleFlag(
                 "Subscriber",
                 snapshot.Subscriptions.DistinctBy(x => x.UserId).Select(x => (x.UserId, x.UserLogin, x.UserName)).ToList(),
                 x => x.isSub == true,
                 (v, value) => v.isSub = value);
         }
 
-        private async Task SyncRoleFlag(
+        private async Task<bool> SyncRoleFlag(
             string roleName,
             List<(string UserId, string Login, string DisplayName)> members,
             System.Linq.Expressions.Expression<Func<Viewer, bool>> isFlagged,
@@ -642,12 +644,17 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 }
 
                 await db.SaveChangesAsync();
+                return true;
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error updating {role} list", roleName);
+                return false;
             }
-            _viewerCache.Clear();
+            finally
+            {
+                _viewerCache.Clear();
+            }
         }
 
         public override async Task Register()

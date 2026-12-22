@@ -799,14 +799,21 @@
 
         // ---- Events ----
 
+        let spellShowingUntil = 0;
+
         function spawn(data) {
             if (!cfg.sources[data.source]) return;
             const emotes = (data.emotes || []).filter(function (emote) { return emote && emote.url; });
             const effect = effects[data.effect];
             if (!effect || emotes.length === 0) return;
             const requested = data.effect === 'stamp' ? 1 : data.count || 1;
+            // Spell Text needs every dot to be readable, so it skips Max on screen, but only one shows at a time.
+            if (data.effect === 'spell' && performance.now() < spellShowingUntil) return;
             const count = data.effect === 'spell' ? requested : spriteBudget(requested, sprites.size, cfg.maxSprites);
             if (count <= 0) return;
+            if (data.effect === 'spell') {
+                spellShowingUntil = performance.now() + Math.max(500, (data.durationMs || 4000) / (data.speed || 1)) + 1000;
+            }
             effect({
                 emotes: emotes,
                 duration: Math.max(500, (data.durationMs || 4000) / (data.speed || 1)),
@@ -827,6 +834,7 @@
         }
 
         function clearAll() {
+            spellShowingUntil = 0;
             Array.from(sprites).forEach(release);
             pileHeights = [];
             Array.from(combos.keys()).forEach(removeCombo);

@@ -68,6 +68,7 @@ const jobs = [
     defaultCron: '0 0 12 * * ?',
     supportsRunOnStartup: false,
     runOnStartup: false,
+    isCore: false,
   },
   {
     name: 'SyncSubscribersJob',
@@ -78,6 +79,18 @@ const jobs = [
     defaultCron: '0 0 4 * * ?',
     supportsRunOnStartup: true,
     runOnStartup: true,
+    isCore: false,
+  },
+  {
+    name: 'UpdateRoles',
+    label: 'Update Roles',
+    note: null,
+    enabled: true,
+    cron: '0 0 * * * ?',
+    defaultCron: '0 0 * * * ?',
+    supportsRunOnStartup: false,
+    runOnStartup: false,
+    isCore: true,
   },
 ];
 
@@ -209,6 +222,8 @@ describe('AppSettingsPage', () => {
     const cron = await screen.findByLabelText('Trigger Backup cron');
     expect(screen.getByText(jobs[1].note!)).toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: 'Run Trigger Backup on startup' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Enable Update Roles' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Update Roles cron')).toBeEnabled();
 
     fireEvent.change(cron, { target: { value: ' ' } });
     expect(await screen.findByText('Cron is required.')).toBeInTheDocument();

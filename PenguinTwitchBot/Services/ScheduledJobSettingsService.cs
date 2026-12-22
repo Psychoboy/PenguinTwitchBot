@@ -42,7 +42,9 @@ public class ScheduledJobSettingsService(IServiceScopeFactory scopeFactory) : IS
     private const int MaxSaveRetries = 5;
 
     public Task<bool> GetJobEnabledAsync(string jobName, bool defaultValue = true) =>
-        GetBoolSettingAsync($"ScheduledJob.{jobName}.Enabled", defaultValue);
+        ScheduledJobCatalog.Find(jobName)?.IsCore == true
+            ? Task.FromResult(true)
+            : GetBoolSettingAsync($"ScheduledJob.{jobName}.Enabled", defaultValue);
 
     public Task<string> GetJobCronAsync(string jobName, string defaultValue) =>
         GetStringSettingAsync($"ScheduledJob.{jobName}.Cron", defaultValue);
