@@ -63,4 +63,27 @@ describe('FishingFishTypesTab people fish', () => {
     await waitFor(() => expect(resetPeopleFish).toHaveBeenCalledWith('p1', 8));
     expect(screen.queryByText(/Enabled \(can be caught/)).not.toBeInTheDocument();
   });
+
+  it('keeps other unsaved edits when one field is reset', async () => {
+    const saved = fish({ id: 'p1', name: 'SomeVip', baseGold: 600, personUserId: '1', personRole: 'vip', personOverrides: 0 });
+    vi.mocked(resetPeopleFish).mockResolvedValue({
+      settings: {} as never,
+      people: [
+        {
+          userId: '1', username: 'somevip', displayName: 'SomeVip', lastSeen: '', isMod: false, isVip: true, isSub: false,
+          role: 'vip', exclusion: null, fish: saved,
+        },
+      ],
+      suggestions: [],
+    });
+    renderTab([fish({ id: 'p1', name: 'SomeVip', baseGold: 5, personUserId: '1', personRole: 'vip', personOverrides: 8 })]);
+
+    fireEvent.click(screen.getByLabelText('Edit SomeVip'));
+    const name = await screen.findByDisplayValue('SomeVip');
+    fireEvent.change(name, { target: { value: 'Renamed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+
+    expect(await screen.findByDisplayValue('600')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Renamed')).toBeInTheDocument();
+  });
 });

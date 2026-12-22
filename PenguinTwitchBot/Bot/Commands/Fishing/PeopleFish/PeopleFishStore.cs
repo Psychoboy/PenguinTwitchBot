@@ -75,7 +75,7 @@ public sealed class PeopleFishStore(IServiceScopeFactory scopeFactory) : IPeople
             if (role.Category.Length == 0) throw new ArgumentException($"{label}: enter a category.");
             if (role.Category.Length > MaxCategoryLength) throw new ArgumentException($"{label}: the category can be up to {MaxCategoryLength} characters.");
             Range(role.SharePercent, 1, 100, $"{label} share of tier");
-            Range(role.BaseGold, 0, 1_000_000, $"{label} gold");
+            Range(role.BaseGold, 1, 1_000_000, $"{label} gold");
             if (role.BaseWeight is <= 0 or > 1_000_000 || double.IsNaN(role.BaseWeight)) throw new ArgumentException($"{label} weight must be between 0 and 1,000,000.");
             Range(role.SeenWithinDays, 0, 3650, $"{label} seen within (days)");
         }

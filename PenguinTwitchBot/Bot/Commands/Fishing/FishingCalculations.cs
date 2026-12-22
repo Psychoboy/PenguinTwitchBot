@@ -201,7 +201,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                     }
                 }
 
-                result.Add((fish, Math.Max(0.0001, individualWeight)));
+                // No floor: it would inflate small people-fish shares and make zero-share fish catchable.
+                if (individualWeight > 0) result.Add((fish, individualWeight));
             }
 
             return result;

@@ -109,7 +109,7 @@ function FishingAdminContent() {
           variant="outline"
           leftSection={<RefreshCw size={13} />}
           loading={query.isFetching}
-          onClick={() => void query.refetch()}
+          onClick={refreshAll}
         >
           Refresh
         </Button>

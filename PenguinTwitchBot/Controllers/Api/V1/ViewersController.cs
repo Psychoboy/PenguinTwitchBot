@@ -79,6 +79,8 @@ public sealed class ViewersController(
             return Problem(title: "Twitch refused", detail: "Twitch didn't remove the VIP. Check the bot's streamer account is connected and try again.", statusCode: StatusCodes.Status502BadGateway);
         }
 
+        // Re-read so changes saved during the Twitch call (e.g. last seen) aren't overwritten.
+        viewer = await viewerFeature.GetViewerById(id) ?? viewer;
         viewer.isVip = false;
         await viewerFeature.SaveViewer(viewer);
         try

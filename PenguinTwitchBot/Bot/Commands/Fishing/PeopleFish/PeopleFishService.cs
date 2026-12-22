@@ -57,9 +57,13 @@ public sealed class PeopleFishService(
     private static readonly TimeSpan FirstSyncDelay = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan SyncInterval = TimeSpan.FromHours(1);
 
+
     private readonly SemaphoreSlim _syncLock = new(1, 1);
+    // Serializes settings and link edits, so read-modify-write changes can't overwrite each other.
+    private readonly SemaphoreSlim _editLock = new(1, 1);
     private ITimer? _timer;
     private DateTimeOffset _lastAvatarRefresh = DateTimeOffset.MinValue;
+    internal TimeSpan AvatarDownloadTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -77,15 +81,40 @@ public sealed class PeopleFishService(
     {
         _timer?.Dispose();
         _syncLock.Dispose();
+        _editLock.Dispose();
     }
 
     public Task<PeopleFishSettings> GetSettingsAsync() => store.LoadAsync();
 
+    // Opt-outs are only changed through SetOptedOutAsync, so a settings form opened earlier can't undo one.
     public async Task SaveSettingsAsync(PeopleFishSettings settings)
     {
-        await store.SaveAsync(settings);
+        await EditAsync(async () =>
+        {
+            settings.OptedOut = (await store.LoadAsync()).OptedOut;
+            await store.SaveAsync(settings);
+        });
         await SyncAsync(refreshAvatars: false);
     }
+
+    private async Task<T> EditAsync<T>(Func<Task<T>> edit)
+    {
+        await _editLock.WaitAsync();
+        try
+        {
+            return await edit();
+        }
+        finally
+        {
+            _editLock.Release();
+        }
+    }
+
+    private Task EditAsync(Func<Task> edit) => EditAsync(async () =>
+    {
+        await edit();
+        return true;
+    });
 
     private async Task RunScheduledAsync()
     {
@@ -141,10 +170,14 @@ public sealed class PeopleFishService(
 
     public async Task SetOptedOutAsync(string userId, bool optedOut)
     {
-        var settings = await store.LoadAsync();
-        settings.OptedOut.RemoveAll(id => id == userId);
-        if (optedOut) settings.OptedOut.Add(userId);
-        await SaveSettingsAsync(settings);
+        await EditAsync(async () =>
+        {
+            var settings = await store.LoadAsync();
+            settings.OptedOut.RemoveAll(id => id == userId);
+            if (optedOut) settings.OptedOut.Add(userId);
+            await store.SaveAsync(settings);
+        });
+        await SyncAsync(refreshAvatars: false);
     }
 
     public async Task<bool> ResetAsync(Guid fishId, PersonFishOverrides fields)
@@ -167,6 +200,13 @@ public sealed class PeopleFishService(
 
     public async Task<string?> LinkAsync(Guid fishId, string userId)
     {
+        var error = await EditAsync(() => LinkCoreAsync(fishId, userId));
+        if (error == null) await SyncAsync(refreshAvatars: false);
+        return error;
+    }
+
+    private async Task<string?> LinkCoreAsync(Guid fishId, string userId)
+    {
         await using (var scope = scopeFactory.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
@@ -186,7 +226,6 @@ public sealed class PeopleFishService(
                 | PersonFishOverrides.Gold | PersonFishOverrides.Weight | PersonFishOverrides.Category;
             await db.SaveChangesAsync();
         }
-        await SyncAsync(refreshAvatars: false);
         return null;
     }
 
@@ -205,7 +244,7 @@ public sealed class PeopleFishService(
         row.PersonOverrides = PersonFishOverrides.None;
     }
 
-    private async Task<bool> UpdatePersonFishAsync(Guid fishId, Action<FishType> update)
+    private Task<bool> UpdatePersonFishAsync(Guid fishId, Action<FishType> update) => EditAsync(async () =>
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
@@ -214,7 +253,7 @@ public sealed class PeopleFishService(
         update(row);
         await db.SaveChangesAsync();
         return true;
-    }
+    });
 
     private static async Task<Dictionary<string, FishType>> LoadPeopleFishAsync(IUnitOfWork db, CancellationToken cancellationToken)
     {
@@ -336,6 +375,9 @@ public sealed class PeopleFishService(
 
         var users = await twitchService.GetUsersByIdsAsync(due.Select(row => row.PersonUserId!));
         var images = scope.ServiceProvider.GetRequiredService<IFishImageFiles>();
+        var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var imageOwners = (await db.FishTypes.Query().Where(f => f.ImageFileName != "").Select(f => new { f.Id, f.ImageFileName }).ToListAsync(cancellationToken))
+            .ToLookup(f => FishImageHelper.GetBaseName(f.ImageFileName), f => f.Id, StringComparer.OrdinalIgnoreCase);
         int updated = 0, failed = 0;
         foreach (var row in due)
         {
@@ -348,12 +390,20 @@ public sealed class PeopleFishService(
                 failed++;
                 continue;
             }
+            // Another fish can already use this file name (e.g. a fish named "person_1"); don't overwrite its picture.
+            var key = $"person_{SafeKey(row.PersonUserId!)}";
+            if (imageOwners[key].Any(id => id != row.Id)) key = $"{key}_{row.Id:N}";
             try
             {
                 await using var image = await DownloadAsync(url, cancellationToken);
-                row.ImageFileName = await images.SaveAsync(image, $"person_{SafeKey(row.PersonUserId!)}");
+                row.ImageFileName = await images.SaveAsync(image, key);
                 row.PersonImageSource = url;
                 updated++;
+            }
+            catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "The avatar download for people fish {UserId} took too long.", LogSanitizer.Clean(row.PersonUserId));
+                failed++;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -364,8 +414,12 @@ public sealed class PeopleFishService(
         return (updated, failed);
     }
 
-    private async Task<Stream> DownloadAsync(string url, CancellationToken cancellationToken)
+    private async Task<Stream> DownloadAsync(string url, CancellationToken callerToken)
     {
+        // HttpClient's timeout stops at the headers, so the body reads need their own deadline.
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(callerToken);
+        deadline.CancelAfter(AvatarDownloadTimeout);
+        var cancellationToken = deadline.Token;
         using var http = httpClientFactory.CreateClient(nameof(PeopleFishService));
         using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();

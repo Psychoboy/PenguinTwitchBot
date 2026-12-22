@@ -113,7 +113,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         {
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            return await db.FishTypes.GetByIdAsync(id);
+            // Callers save this back through UpdateFishType, which replaces the categories, so they must be loaded.
+            return await db.FishTypes.Find(f => f.Id == id).Include(f => f.Categories).FirstOrDefaultAsync();
         }
 
         public async Task AddFishType(FishType fishType)
@@ -150,7 +151,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             existing.BaseWeight = fishType.BaseWeight;
             existing.BaseGold = fishType.BaseGold;
             existing.ImageFileName = fishType.ImageFileName;
-            existing.Enabled = fishType.Enabled;
+            // The People Fish sync decides whether a people fish is on; an editor's earlier copy mustn't undo that.
+            if (existing.PersonUserId == null) existing.Enabled = fishType.Enabled;
             existing.PersonOverrides = fishType.PersonOverrides;
 
             db.FishCategories.RemoveRange(existing.Categories);
@@ -167,7 +169,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             var fishType = await db.FishTypes.GetByIdAsync(id);
-            if (fishType != null)
+            if (fishType != null && fishType.PersonUserId == null)
             {
                 db.FishTypes.Remove(fishType);
                 await db.SaveChangesAsync();
@@ -1761,7 +1763,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 throw new InvalidOperationException("Fishing settings not found");
             }
 
-            var allFish = (await db.FishTypes.GetAllAsync()).ToList();
+            // People fish take their rarity from the role settings, not from gold.
+            var allFish = (await db.FishTypes.GetAllAsync()).Where(f => f.PersonUserId == null).ToList();
             var updateCount = 0;
 
             foreach (var fish in allFish)

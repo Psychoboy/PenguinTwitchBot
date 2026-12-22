@@ -63,6 +63,27 @@ public class PeopleFishShareTests
     }
 
     [Fact]
+    public void EffectiveWeights_KeepSmallSharesAndLeaveOutZeroShareFish()
+    {
+        var normal = Normal(FishRarity.Mythical, 1)[0];
+        var subs = Enumerable.Range(0, 100).Select(_ => Person(FishRarity.Mythical, PeopleFishRoles.Subscriber)).ToList();
+        var pool = subs.Append(normal).ToList();
+
+        var small = FishingCalculations.ComputeEffectiveFishWeights(pool, new FishingSettings
+        {
+            PersonSharePercents = new Dictionary<string, int> { [PeopleFishRoles.Subscriber] = 1 },
+        }, []);
+        var subTotal = small.Where(w => w.Fish.PersonUserId != null).Sum(w => w.Weight);
+        Assert.Equal(0.01, subTotal / small.Sum(w => w.Weight), 6);
+
+        var full = FishingCalculations.ComputeEffectiveFishWeights(pool, new FishingSettings
+        {
+            PersonSharePercents = new Dictionary<string, int> { [PeopleFishRoles.Subscriber] = 100 },
+        }, []);
+        Assert.DoesNotContain(full, w => ReferenceEquals(w.Fish, normal));
+    }
+
+    [Fact]
     public void PeopleFishOfARoleWithNoShareCountAsNormalFish()
     {
         var sub = Person(FishRarity.Epic, PeopleFishRoles.Subscriber);

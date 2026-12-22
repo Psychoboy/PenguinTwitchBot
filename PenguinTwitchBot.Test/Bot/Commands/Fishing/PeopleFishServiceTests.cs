@@ -309,6 +309,49 @@ public sealed class PeopleFishServiceTests : IDisposable
         Assert.True((await PeopleFish())["1"].Enabled);
     }
 
+    [Fact]
+    public async Task SaveSettings_KeepsOptOutsMadeSinceTheFormWasOpened()
+    {
+        _settings.OptedOut.Add("1");
+
+        await _service.SaveSettingsAsync(new PeopleFishSettings { Enabled = true });
+
+        await _store.Received().SaveAsync(Arg.Is<PeopleFishSettings>(s => s.OptedOut.SequenceEqual(new[] { "1" })));
+    }
+
+    [Fact]
+    public async Task Sync_DoesNotOverwriteAnotherFishsPictureWithTheSameFileName()
+    {
+        var other = await AddFish(new FishType { Id = Guid.NewGuid(), Name = "person_1", ImageFileName = "person_1.webp" });
+        await AddViewers(Viewer("1", "vip", vip: true));
+        Avatars(("1", "https://static-cdn.jtvnw.net/a.png"));
+
+        await _service.SyncAsync(refreshAvatars: false);
+
+        var fish = (await PeopleFish())["1"];
+        Assert.StartsWith("person_1_", fish.ImageFileName);
+        Assert.Equal("person_1.webp", (await FishById(other)).ImageFileName);
+    }
+
+    [Fact]
+    public async Task Sync_CountsAStalledAvatarDownloadAsFailedAndFinishes()
+    {
+        var http = Substitute.For<IHttpClientFactory>();
+        http.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(new StallingHandler()));
+        using var service = new PeopleFishService(
+            _services.GetRequiredService<IServiceScopeFactory>(), _store, _twitch, _knownBots,
+            Substitute.For<IFishingService>(), http, NullLogger<PeopleFishService>.Instance, new FakeTimeProvider(Now))
+        {
+            AvatarDownloadTimeout = TimeSpan.FromMilliseconds(100),
+        };
+        await AddViewers(Viewer("1", "vip", vip: true));
+        Avatars(("1", "https://static-cdn.jtvnw.net/a.png"));
+
+        var result = await service.SyncAsync(refreshAvatars: false).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal((0, 1), (result.AvatarsUpdated, result.AvatarsFailed));
+    }
+
     [Theory]
     [InlineData("https://static-cdn.jtvnw.net/x.png", true)]
     [InlineData("https://STATIC-CDN.jtvnw.net/x.png", true)]
@@ -379,6 +422,21 @@ public sealed class PeopleFishServiceTests : IDisposable
         _service.Dispose();
         _services.Dispose();
         _connection.Dispose();
+    }
+
+    private sealed class StallingHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StallingStream()) });
+    }
+
+    private sealed class StallingStream : MemoryStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
     }
 
     private sealed class RecordingHandler(List<string> downloads) : HttpMessageHandler

@@ -347,36 +347,43 @@ export function FishingFishTypesTab({
   });
 
   const personMutation = useMutation({
-    mutationFn: (vars: { action: () => Promise<PeopleFishStateDto>; fishId: string; done: string; close?: boolean }) =>
-      vars.action(),
+    mutationFn: (vars: {
+      action: () => Promise<PeopleFishStateDto>;
+      fishId: string;
+      done: string;
+      close?: boolean;
+      resetFields?: number;
+      sessionId: number;
+    }) => vars.action(),
     onSuccess: (state, vars) => {
       queryClient.setQueryData(PEOPLE_FISH_QUERY_KEY, state);
       notifications.show({ color: 'ptbSuccess', message: vars.done });
       onRefresh();
       if (vars.close) {
-        closeModal();
         setLinkTarget(null);
+        if (vars.sessionId === editorSessionRef.current) closeModal();
         return;
       }
       const fish = state.people.find((p) => p.fish?.id === vars.fishId)?.fish;
-      if (fish) {
-        draftRevRef.current += 1;
-        setDraft((prev) =>
-          prev && prev.id === fish.id
-            ? {
-                ...prev,
-                name: fish.name,
-                rarity: fish.rarity,
-                baseWeight: fish.baseWeight,
-                baseGold: fish.baseGold,
-                categories: [...fish.categories],
-                imageFileName: fish.imageFileName,
-                largeImageUrl: fish.largeImageUrl,
-                personOverrides: fish.personOverrides ?? 0,
-              }
-            : prev,
-        );
-      }
+      if (!fish || vars.sessionId !== editorSessionRef.current) return;
+      // Only the reset fields take the saved values, so other unsaved edits in the form are kept.
+      const reset = (flag: number) => vars.resetFields === undefined || (vars.resetFields & flag) !== 0;
+      draftRevRef.current += 1;
+      setDraft((prev) =>
+        prev && prev.id === fish.id
+          ? {
+              ...prev,
+              ...(reset(PERSON_FISH_OVERRIDES.name) && { name: fish.name }),
+              ...(reset(PERSON_FISH_OVERRIDES.rarity) && { rarity: fish.rarity }),
+              ...(reset(PERSON_FISH_OVERRIDES.weight) && { baseWeight: fish.baseWeight }),
+              ...(reset(PERSON_FISH_OVERRIDES.gold) && { baseGold: fish.baseGold }),
+              ...(reset(PERSON_FISH_OVERRIDES.category) && { categories: [...fish.categories] }),
+              imageFileName: fish.imageFileName,
+              largeImageUrl: fish.largeImageUrl,
+              personOverrides: fish.personOverrides ?? 0,
+            }
+          : prev,
+      );
     },
     onError: (err) =>
       notifications.show({ color: 'ptbError', message: err instanceof Error ? err.message : 'Something went wrong.' }),
@@ -389,6 +396,8 @@ export function FishingFishTypesTab({
       action: () => resetPeopleFish(id, flag),
       fishId: id,
       done: flag ? 'Reset to the role default.' : `'${draft.name}' reset to defaults.`,
+      resetFields: flag,
+      sessionId: editorSessionRef.current,
     });
   };
 
@@ -881,6 +890,7 @@ export function FishingFishTypesTab({
                         fishId: id,
                         done: `'${draft.name}' is a normal fish again.`,
                         close: true,
+                        sessionId: editorSessionRef.current,
                       });
                     }}
                   >
@@ -998,6 +1008,7 @@ export function FishingFishTypesTab({
                   fishId: id,
                   done: `'${linkTarget.name}' is linked.`,
                   close: true,
+                  sessionId: -1,
                 });
               }}
             >

@@ -77,9 +77,9 @@ export function FishingPeopleFishTab({ onRefresh }: FishingPeopleFishTabProps) {
 
   const saveMutation = useMutation({
     mutationFn: savePeopleFishSettings,
-    onSuccess: (state) => {
+    onSuccess: (state, submitted) => {
       applyState(state);
-      setEdits(null);
+      setEdits((current) => (current === submitted ? null : current));
       notifications.show({ color: 'ptbSuccess', message: 'People Fish settings saved.' });
     },
     onError: showError,
@@ -126,8 +126,9 @@ export function FishingPeopleFishTab({ onRefresh }: FishingPeopleFishTabProps) {
   }
 
   const state = query.data;
-  const draft = edits ?? state.settings;
-  const dirty = edits !== null && JSON.stringify(edits) !== JSON.stringify(state.settings);
+  // Opt-outs change on their own, so the form always shows the saved list.
+  const draft = edits ? { ...edits, optedOut: state.settings.optedOut } : state.settings;
+  const dirty = edits !== null && JSON.stringify(draft) !== JSON.stringify(state.settings);
   const patch = (next: Partial<PeopleFishSettings>) => setEdits({ ...draft, ...next });
   const patchRole = (role: string, next: Partial<PeopleFishRoleSettings>) =>
     patch({ roles: { ...draft.roles, [role]: { ...draft.roles[role], ...next } } });
@@ -180,7 +181,7 @@ export function FishingPeopleFishTab({ onRefresh }: FishingPeopleFishTabProps) {
                 leftSection={<Save size={13} />}
                 loading={saveMutation.isPending}
                 disabled={!dirty}
-                onClick={() => saveMutation.mutate(draft)}
+                onClick={() => edits && saveMutation.mutate(edits)}
               >
                 Save
               </Button>
@@ -395,7 +396,7 @@ function RoleCard({
           <NumberInput
             size="xs"
             label="Base gold"
-            min={0}
+            min={1}
             allowDecimal={false}
             value={settings.baseGold}
             onChange={(v) => typeof v === 'number' && onChange({ baseGold: v })}

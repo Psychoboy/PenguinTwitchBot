@@ -178,6 +178,7 @@ function RolesCard() {
       setConfirmRemove(null);
       notifications.show({ title: 'VIP removed', message: `${viewer.displayName || viewer.username} is no longer a VIP.`, color: 'ptbSuccess' });
       void queryClient.invalidateQueries({ queryKey: ROLES_KEY });
+      void queryClient.invalidateQueries({ queryKey: ['admin-viewers-search'] });
     },
     onError: (err) =>
       notifications.show({ title: 'Remove VIP failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
