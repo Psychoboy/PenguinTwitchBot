@@ -207,6 +207,9 @@ namespace PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations
         public const string WheelSpinResult = "WheelSpin.Result";
         public const string UfoClawResult = "UfoClaw.Result";
 
+        // Emote Effects events
+        public const string EmoteCombo = "EmoteEffects.Combo";
+
         // Parachute Drop events
         public const string ParachuteStart = "Parachute.Start";
         public const string ParachuteStarted = "Parachute.Start";

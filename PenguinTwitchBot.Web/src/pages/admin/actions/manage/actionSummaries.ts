@@ -453,6 +453,13 @@ export function summarizeSubAction(
       return join([num(v, 'Count') != null && String(num(v, 'Count')), str(v, 'HazardType') && humanize(str(v, 'HazardType')).toLowerCase(), str(v, 'TargetUser') && `at ${str(v, 'TargetUser')}`], ' ') || null;
     case 'Fireworks':
       return num(v, 'Count') != null ? join([plural(num(v, 'Count')!, 'burst'), str(v, 'Shell') && humanize(str(v, 'Shell')).toLowerCase()]) : null;
+    case 'EmoteEffect':
+      return join([
+        humanize(str(v, 'Effect') || 'rain'),
+        str(v, 'Effect') === 'spell' && str(v, 'SpellText') && `"${str(v, 'SpellText')}"`,
+        str(v, 'Emotes') && str(v, 'Emotes').split(',').slice(0, 3).map((e) => e.trim()).join(' '),
+        str(v, 'Count') && `x${str(v, 'Count')}`,
+      ]);
     case 'FishingFrenzy':
       if (str(v, 'Mode') === 'Stop') return 'Stop the frenzy';
       return join([str(v, 'FrenzyName') || 'Frenzy', num(v, 'DurationMinutes') != null && `${num(v, 'DurationMinutes')} min`, str(v, 'RarityMultiplier') && `x${str(v, 'RarityMultiplier')} rarity`, str(v, 'TargetCategory')]);

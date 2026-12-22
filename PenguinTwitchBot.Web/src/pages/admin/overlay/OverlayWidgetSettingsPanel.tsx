@@ -21,11 +21,13 @@ import { Bot, Copy, ExternalLink, Play, Plus, Sliders, Sparkles, Trash2 } from '
 import { Link } from 'react-router-dom';
 import { clearWidgetFireworksPending } from '../../../api/liveToolsApi';
 import type { OverlayEditorBootstrapDto, OverlayWidgetEditorDto } from '../../../api/overlayApi';
+import { COUNTER_POSITIONS } from '../../../api/emoteEffectsApi';
 import { UfoClawWidgetSettingsPanel } from './UfoClawWidgetSettingsPanel';
 import {
   DEFAULT_CHAT_SETTINGS,
   DEFAULT_COUNTER_SETTINGS,
   DEFAULT_CREDITS_SETTINGS,
+  DEFAULT_EMOTE_WIDGET_SETTINGS,
   DEFAULT_FIREWORKS_SETTINGS,
   DEFAULT_TIMER_SETTINGS,
   parseJsonSettings,
@@ -33,6 +35,7 @@ import {
   type CounterItemConfig,
   type CounterWidgetSettings,
   type CreditsWidgetSettings,
+  type EmoteWidgetSettings,
   type FireworksWidgetSettings,
   type TimerWidgetSettings,
 } from './OverlayWidgetTilePreview';
@@ -194,7 +197,7 @@ export function OverlayWidgetSettingsPanel({
         <Select size="xs" label="Shell type" data={FIREWORKS_SHELLS} value={fw.shell} onChange={(v) => v && patch({ shell: v })} />
         <SimpleGrid cols={2} spacing="xs">
           <NumberInput size="xs" label="Shell size (0-5)" min={0} max={5} allowDecimal={false} value={fw.size} onChange={(v) => patch({ size: typeof v === 'number' ? v : 3 })} />
-          <NumberInput size="xs" label="Scale factor" min={0.5} max={2} step={0.05} value={fw.scaleFactor} onChange={(v) => patch({ scaleFactor: typeof v === 'number' ? v : 1 })} />
+          <NumberInput size="xs" label="Scale factor" min={0.5} max={2} step={0.05} value={fw.scaleFactor} onChange={(v) => typeof v === 'number' && patch({ scaleFactor: v })} />
         </SimpleGrid>
         <Switch size="xs" label="Long exposure" checked={fw.longExposure} onChange={(e) => patch({ longExposure: e.currentTarget.checked })} />
         <Switch size="xs" label="Auto launch" checked={fw.autoLaunch} onChange={(e) => patch({ autoLaunch: e.currentTarget.checked })} />
@@ -442,6 +445,39 @@ export function OverlayWidgetSettingsPanel({
             </Stack>
           </Paper>
         ))}
+      </Stack>
+    );
+  }
+
+  if (widget.widgetType === 'emotes') {
+    const em = parseJsonSettings<EmoteWidgetSettings>(widget.customSettings, DEFAULT_EMOTE_WIDGET_SETTINGS);
+    const patch = (p: Partial<EmoteWidgetSettings>) => saveObj({ ...em, ...p });
+    return (
+      <Stack gap="xs">
+        <Divider />
+        <Text fw={700} size="xs">Emote Effects Widget</Text>
+        <Text size="11px" c="dimmed">
+          Effects, limits, combos and seasonal hats are set on the Emote Effects page. These only change this widget.
+        </Text>
+        <SimpleGrid cols={2} spacing="xs">
+          <NumberInput size="xs" label="Scale" min={0.2} max={5} step={0.1} decimalScale={1} value={em.scale} onChange={(v) => typeof v === 'number' && patch({ scale: v })} />
+          <NumberInput size="xs" label="Max on screen" min={10} max={1000} value={em.maxSprites} onChange={(v) => patch({ maxSprites: typeof v === 'number' ? v : 150 })} />
+        </SimpleGrid>
+        <Switch size="xs" label="Emotes from chat" checked={em.showPassive} onChange={(e) => patch({ showPassive: e.currentTarget.checked })} />
+        <Switch size="xs" label="Commands" checked={em.showCommands} onChange={(e) => patch({ showCommands: e.currentTarget.checked })} />
+        <Switch size="xs" label="Sub-actions" checked={em.showSubActions} onChange={(e) => patch({ showSubActions: e.currentTarget.checked })} />
+        <Switch size="xs" label="Combo effects" checked={em.showCombos} onChange={(e) => patch({ showCombos: e.currentTarget.checked })} />
+        <Switch size="xs" label="Combo counter" checked={em.showComboCounter} onChange={(e) => patch({ showComboCounter: e.currentTarget.checked })} />
+        <Select
+          size="xs"
+          label="Counter position"
+          data={[{ value: '', label: 'Use Emote Effects setting' }, ...COUNTER_POSITIONS]}
+          value={em.counterPosition}
+          onChange={(v) => patch({ counterPosition: v ?? '' })}
+        />
+        <Button size="xs" variant="outline" component={Link} to="/overlay/emote-effects" leftSection={<Sliders size={13} />} fullWidth>
+          Open Emote Effects
+        </Button>
       </Stack>
     );
   }

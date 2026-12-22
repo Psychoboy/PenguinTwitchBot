@@ -15,7 +15,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222103323_AddFishingMaxUploadSize";
+    public override string LastMigrationId => "20261222112142_AddEmoteEffectSubAction";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3584,6 +3584,44 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.ToTable("subactions_delay");
+            });
+
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Actions.SubActions.Types.EmoteEffectType", b =>
+            {
+                b.HasBaseType("PenguinTwitchBot.Database.Bot.Actions.SubActions.Types.SubActionType");
+
+                b.Property<string>("Count")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("DurationMs")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Effect")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Emotes")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("IgnoreLimits")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Size")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("SpellText")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Spin")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.ToTable("subactions_emote_effect");
             });
 
         modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Actions.SubActions.Types.ExecuteActionType", b =>

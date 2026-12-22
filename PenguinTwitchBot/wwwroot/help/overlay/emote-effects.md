@@ -1,0 +1,23 @@
+# Emote Effects
+
+Puts chat emotes on stream: emotes from chat float up, commands and actions play effects, combos build up, and in season emotes wear hats.
+
+1. Turn on **Emote Effects** in **App Settings → Features**.
+2. Add the **Emote Effects** widget in the **Overlay Editor**, covering the whole canvas.
+3. On **Effects**, open an effect and click **Test**. Tests use your saved settings, so save first.
+
+## Tabs
+
+- **General & Limits**: who shows emotes from chat, which emote sources count, the limits, and the fallback and blocked emotes. **Chat commands need emotes** stops commands from using the fallback, and **Reply with how to use a command** can be turned off for silence.
+- **Effects**: count, duration, size, speed, tilt, randomness, spin, wobble, pulse, glow, rainbow and seasonal hats for each effect. Emotes from chat show one copy each, whatever the count.
+- **Combos**: when a combo starts, the counter, effects at combo levels, and the **Emote Combo** trigger. Turn off **Track emote combos** to turn it all off.
+- **Seasonal**: a hat or decoration on each emote, picked by date or chosen by you, and an optional snow or confetti layer. In Auto, **Date overrides** set your own decoration for dates you choose, every year, ahead of the built-in seasons.
+- **Commands**: the chat commands. They start for moderators only. Their cooldown, cost and rank are in **Default Commands**.
+
+## Limits
+
+**Emotes per second** is shared by chat, commands and actions. **Max emotes per effect** caps what a command asks for. Each widget has **Max on screen**. Nothing waits in line: emotes that can't show now are skipped, so reopening the OBS source never plays a backlog.
+
+## Actions
+
+The **Emote Effect** sub-action plays any effect from any trigger. Pick its emotes with the emote picker, or use `%Emote%` from the trigger. **Ignore Limits** is for your own events, not viewer redeems.

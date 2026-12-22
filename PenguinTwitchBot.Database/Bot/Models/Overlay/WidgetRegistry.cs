@@ -23,6 +23,7 @@ namespace PenguinTwitchBot.Database.Bot.Models.Overlay
             new("alerts",    "Alerts",    "/alerts.html",    1920, 1080),
             new("clips",     "Clips",     "/clips.html",     1920, 1080),
             new("fireworks", "Fireworks", "/fireworks.html", 1920, 1080),
+            new(EmoteEffectsWidget.Type, "Emote Effects", "/emotes.html", 1920, 1080),
             new("fishing",   "Fishing",   "/fishing.html",    500,  300),
             new("fishing_tournaments", "Fishing Tournaments", "/fishing-tournaments.html", 620, 380),
             new("wheel",     "Wheel",     "/wheel.html",      1920,  1080),
@@ -37,7 +38,7 @@ namespace PenguinTwitchBot.Database.Bot.Models.Overlay
             new("racing",    "Racing Minigame",        "/racing.html",  1920, 1080),
             new("platform",  "Platforms Roulette",     "/platform.html", 1920, 1080),
             new("starship-status", "Starship Expedition Status", "/starship-status.html", 520, 180),
-                new("starship-event",  "Starship Expedition Event",  "/starship-event.html", 620, 360),
+            new("starship-event",  "Starship Expedition Event",  "/starship-event.html", 620, 360),
             new("credits", "Credits", "/credits.html", 1920, 1080),
         ];
 

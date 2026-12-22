@@ -15,6 +15,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { Code, Pencil, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   fetchDefaultCommandsAdmin,
   type DefaultCommandAdminDto,
@@ -36,7 +37,8 @@ export function DefaultCommandsPage() {
 }
 
 function DefaultCommandsContent() {
-  const [search, setSearch] = useState('');
+  const [searchParams] = useSearchParams();
+  const [search, setSearch] = useState(searchParams.get('search') ?? '');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [editingCommand, setEditingCommand] = useState<DefaultCommandAdminDto | null>(null);

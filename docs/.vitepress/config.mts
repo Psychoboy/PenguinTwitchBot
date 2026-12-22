@@ -87,6 +87,7 @@ export default defineConfig({
           { text: 'Connect to OBS', link: '/features/obs' },
           { text: 'Stream timer', link: '/features/stream-timer' },
           { text: 'Stream credits', link: '/features/credits' },
+          { text: 'Emote effects', link: '/features/emote-effects' },
           { text: 'Shoutouts', link: '/features/shoutouts' },
           { text: 'Text-to-speech', link: '/features/voices' },
           { text: 'Points', link: '/features/points' },

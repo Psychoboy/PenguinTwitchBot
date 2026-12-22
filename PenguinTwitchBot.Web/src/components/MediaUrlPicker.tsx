@@ -117,7 +117,7 @@ export function MediaUrlPicker({
   });
 
   const emoteMap = useMemo(() => emotesQuery.data ?? {}, [emotesQuery.data]);
-  const emoteNames = useMemo(() => Object.keys(emoteMap).slice(0, 500), [emoteMap]);
+  const emoteNames = useMemo(() => Object.keys(emoteMap), [emoteMap]);
 
   const items = useMemo(
     () => (allowMultiple ? parseMediaTokens(value) : []),
@@ -297,7 +297,9 @@ export function MediaUrlPicker({
                             ? 'Twitch / Channel Emote'
                             : resolved.url
                               ? 'Image preview'
-                              : 'Could not resolve emote or image URL'}
+                              : token.includes('%')
+                                ? 'Variable, filled in when the action runs'
+                                : 'Could not resolve emote or image URL'}
                         </Text>
                       </div>
                       <Tooltip label="Copy Emote or URL">

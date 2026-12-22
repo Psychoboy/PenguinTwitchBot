@@ -114,7 +114,8 @@ namespace PenguinTwitchBot.Database.Bot.Actions.SubActions.UI
         Switch,
         Select,
         Float,
-        Info  // Display-only informational message (like MudAlert)
+        Info,  // Display-only informational message (like MudAlert)
+        EmoteList
     }
 
     /// <summary>

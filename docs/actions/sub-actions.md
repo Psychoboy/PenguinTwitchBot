@@ -42,6 +42,21 @@ Launches fireworks on the overlay. Your layout needs the **Fireworks** widget.
 
 For a show with several phases, add more than one Fireworks step and use **Delay Before First Burst** to space them. More than 100 bursts also needs several steps.
 
+### Emote Effect
+
+Plays an effect on the overlay, such as rain, explode or spelled text. Your layout needs the **Emote Effects** widget. See [Emote effects](/features/emote-effects).
+
+| Setting | Default | Notes |
+|---|---|---|
+| Effect | Rain | Count, duration, size and spin default to this effect's settings on the Emote Effects page |
+| Emotes |  | Pick one or more emotes or images. `%Emote%` or `%Args%` uses the ones from the trigger. Empty uses the fallback emotes |
+| Text (Spell Text only) |  | The word to draw, such as `HYPE` or `%User%` |
+| Count |  | 1-500. Supports `%variables%` and `$math(expression)$`, such as `$math(%Amount% / 10)$` |
+| Duration in ms |  | 500-60000 |
+| Size in px |  | 8-1080 |
+| Spin |  | Off, Slow, Fast or Random |
+| Ignore Limits | Off | Skips **Emotes per second** and **Max emotes per effect**. The widget's **Max on screen** still applies |
+
 ### Play Sound
 
 Plays a sound from your media library through the overlay.

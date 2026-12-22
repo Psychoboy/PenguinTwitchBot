@@ -13,6 +13,7 @@ Put your bot's address in front, such as `http://localhost:5000/alerts.html`.
 | **Unified Overlay Compositor** | `/overlay.html` | `1920×1080` (or canvas size) | Renders all widgets positioned in your **Overlay Editor** layout over a shared WebSocket connection. |
 | **Alerts** | `/alerts.html` | `1920×1080` | Displays follow, sub, raid, cheer, and custom action alerts with images, video, sounds, text animations, and emote walls. |
 | **Fireworks** | `/fireworks.html` | `1920×1080` | Launches customizable particle firework bursts over your stream when triggered by actions. |
+| **Emote Effects** | `/emotes.html` | `1920×1080` | Chat emotes, emote commands, combos and seasonal hats. See [Emote effects](/features/emote-effects). |
 | **Clips** | `/clips.html` | `1920×1080` | Plays back downloaded Twitch clips with clipper and game info. |
 | **Stream Chat** | `/chat.html` | `400×600` | Renders live Twitch chat with badges and Twitch/7TV/BTTV/FFZ emotes in vertical or horizontal ticker mode. |
 | **Stream Timer** | `/timer.html` | `420×160` | Synchronized countdown/countup timer controlled from the dashboard or timer sub-actions. |

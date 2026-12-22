@@ -50,6 +50,15 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
                 }))
                     variables.SetVariable(variable.Key, $"UFO claw result: {variable.Key}", source, category, variable.Value);
                 break;
+            case Overlay.EmoteEffects.EmoteEffectsService.ComboCommandName:
+                foreach (var variable in Overlay.EmoteEffects.EmoteEffectsService.ComboVariables(new("PogChamp", "https://static-cdn.jtvnw.net/emoticons/v2/305954156/default/dark/1.0"), 12))
+                    variables.SetVariable(variable.Key, variable.Key switch
+                    {
+                        "Emote" => "The emote in the combo",
+                        "EmoteUrl" => "Image URL of the emote",
+                        _ => "How many times in a row chat used the emote",
+                    }, source, category, variable.Value);
+                break;
             case "spinwheel":
             case "wheel":
                 ResolveWheelSpinVariables(variables, source, category);

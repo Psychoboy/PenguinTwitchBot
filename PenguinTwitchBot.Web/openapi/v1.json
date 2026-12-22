@@ -7035,6 +7035,112 @@
         }
       }
     },
+    "/api/v1/admin/overlay/emote-effects": {
+      "get": {
+        "tags": [
+          "EmoteEffectsAdmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmoteEffectsStateDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "EmoteEffectsAdmin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmoteEffectsSettings"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmoteEffectsSettings"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/EmoteEffectsSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmoteEffectsStateDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/overlay/emote-effects/test": {
+      "post": {
+        "tags": [
+          "EmoteEffectsAdmin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmoteEffectsTestRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmoteEffectsTestRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/EmoteEffectsTestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/overlay/emote-effects/clear": {
+      "post": {
+        "tags": [
+          "EmoteEffectsAdmin"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
     "/api/v1/overlay/fireworks-queue": {
       "get": {
         "tags": [
@@ -25887,6 +25993,319 @@
           }
         }
       },
+      "EmoteComboLevel": {
+        "required": [
+          "count",
+          "effect"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "effect": {
+            "type": "string"
+          }
+        }
+      },
+      "EmoteComboSettings": {
+        "required": [
+          "enabled",
+          "threshold",
+          "windowSeconds",
+          "showCounter",
+          "counterPosition",
+          "levelEffects",
+          "fireTrigger",
+          "levels"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "threshold": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "windowSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "showCounter": {
+            "type": "boolean"
+          },
+          "counterPosition": {
+            "type": "string"
+          },
+          "levelEffects": {
+            "type": "boolean"
+          },
+          "fireTrigger": {
+            "type": "boolean"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmoteComboLevel"
+            }
+          }
+        }
+      },
+      "EmoteEffectInfoDto": {
+        "required": [
+          "kind",
+          "displayName",
+          "commandName"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "commandName": {
+            "type": "string"
+          }
+        }
+      },
+      "EmoteEffectsSettings": {
+        "required": [
+          "version",
+          "passiveEnabled",
+          "passiveEffect",
+          "providers",
+          "blockedEmotes",
+          "ignoreKnownBots",
+          "passiveMinimumRank",
+          "maxEmotesPerMessage",
+          "countDuplicates",
+          "passiveUserCooldownSeconds",
+          "spawnBudgetPerSecond",
+          "maxCountPerEffect",
+          "maxSpellLength",
+          "fallbackEmotes",
+          "fallbackRandomChannelEmotes",
+          "commandsRequireEmotes",
+          "replyWithUsage",
+          "effects",
+          "combo",
+          "seasonal"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "passiveEnabled": {
+            "type": "boolean"
+          },
+          "passiveEffect": {
+            "type": "string"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "blockedEmotes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ignoreKnownBots": {
+            "type": "boolean"
+          },
+          "passiveMinimumRank": {
+            "type": "string"
+          },
+          "maxEmotesPerMessage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "countDuplicates": {
+            "type": "boolean"
+          },
+          "passiveUserCooldownSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "spawnBudgetPerSecond": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxCountPerEffect": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxSpellLength": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fallbackEmotes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fallbackRandomChannelEmotes": {
+            "type": "boolean"
+          },
+          "commandsRequireEmotes": {
+            "type": "boolean"
+          },
+          "replyWithUsage": {
+            "type": "boolean"
+          },
+          "effects": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EmoteEffectStyle"
+            }
+          },
+          "combo": {
+            "$ref": "#/components/schemas/EmoteComboSettings"
+          },
+          "seasonal": {
+            "$ref": "#/components/schemas/EmoteSeasonalSettings"
+          }
+        }
+      },
+      "EmoteEffectsStateDto": {
+        "required": [
+          "featureEnabled",
+          "hasWidget",
+          "overlayKey",
+          "currentSeason",
+          "settings",
+          "effects"
+        ],
+        "type": "object",
+        "properties": {
+          "featureEnabled": {
+            "type": "boolean"
+          },
+          "hasWidget": {
+            "type": "boolean"
+          },
+          "overlayKey": {
+            "type": "string"
+          },
+          "currentSeason": {
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/EmoteEffectsSettings"
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmoteEffectInfoDto"
+            }
+          }
+        }
+      },
+      "EmoteEffectsTestRequest": {
+        "required": [
+          "effect",
+          "emotes",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "effect": {
+            "type": "string"
+          },
+          "emotes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "EmoteEffectStyle": {
+        "required": [
+          "count",
+          "durationMs",
+          "size",
+          "sizeVariance",
+          "speed",
+          "spin",
+          "tilt",
+          "randomness",
+          "seasonal",
+          "wobble",
+          "pulse",
+          "fade",
+          "glow",
+          "rainbow"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sizeVariance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "speed": {
+            "type": "number",
+            "format": "double"
+          },
+          "spin": {
+            "type": "string"
+          },
+          "tilt": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "randomness": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "seasonal": {
+            "type": "boolean"
+          },
+          "wobble": {
+            "type": "boolean"
+          },
+          "pulse": {
+            "type": "boolean"
+          },
+          "fade": {
+            "type": "boolean"
+          },
+          "glow": {
+            "type": "boolean"
+          },
+          "rainbow": {
+            "type": "boolean"
+          }
+        }
+      },
       "EmoteRefreshResultDto": {
         "required": [
           "count"
@@ -25896,6 +26315,87 @@
           "count": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "EmoteSeasonalSettings": {
+        "required": [
+          "mode",
+          "customImage",
+          "chance",
+          "scale",
+          "offsetX",
+          "offsetY",
+          "ambient",
+          "dateOverrides"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "customImage": {
+            "type": "string"
+          },
+          "chance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scale": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "offsetX": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "offsetY": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ambient": {
+            "type": "boolean"
+          },
+          "dateOverrides": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmoteSeasonDate"
+            }
+          }
+        }
+      },
+      "EmoteSeasonDate": {
+        "required": [
+          "startMonth",
+          "startDay",
+          "endMonth",
+          "endDay",
+          "season",
+          "customImage"
+        ],
+        "type": "object",
+        "properties": {
+          "startMonth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startDay": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "endMonth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "endDay": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "season": {
+            "type": "string"
+          },
+          "customImage": {
+            "type": "string"
           }
         }
       },
@@ -45930,6 +46430,9 @@
     },
     {
       "name": "DropGamesExtendedAdmin"
+    },
+    {
+      "name": "EmoteEffectsAdmin"
     },
     {
       "name": "FireworksQueueV1"

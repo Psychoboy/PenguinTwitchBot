@@ -1383,6 +1383,16 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 Icon = "SearchOff",
                 Color = "Primary"
             },
+            new()
+            {
+                Id = "emote-combo", Type = TriggerTypes.DefaultCommand,
+                CategoryId = "chat-commands", CategoryName = "Chat & Commands",
+                DisplayName = "Emote Combo",
+                Description = "Triggers when chat starts an emote combo and again at each combo level set on the Emote Effects page",
+                Icon = "AutoAwesome", Color = "Primary", FeatureKey = FeatureKeys.EmoteEffects,
+                DefaultCommandName = Overlay.EmoteEffects.EmoteEffectsService.ComboCommandName,
+                DefaultCommandEventType = DefaultCommandEventTypes.EmoteCombo
+            },
 
             // === Counters & Utilities ===
             new()

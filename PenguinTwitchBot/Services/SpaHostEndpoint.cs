@@ -51,6 +51,7 @@ public static class SpaHostEndpoint
         "/musicplayer",
         "/overlay/editor",
         "/overlay/fireworks-queue",
+        "/overlay/emote-effects",
         "/overlay/timer",
         "/overlay/credits",
         "/giveaway/draw",

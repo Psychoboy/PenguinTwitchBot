@@ -124,6 +124,17 @@ namespace PenguinTwitchBot.Controllers
             return Ok(await _platformRouletteService.GetOverlayStateAsync());
         }
 
+        [AllowAnonymous]
+        [HttpGet("emote-effects-state")]
+        public async Task<IActionResult> GetEmoteEffectsState(
+            [FromQuery] string? key,
+            [FromServices] IOverlaySecurityService overlaySecurityService,
+            [FromServices] Bot.Overlay.EmoteEffects.IEmoteEffectsService emoteEffects)
+        {
+            if (!await overlaySecurityService.ValidateKeyAsync(key)) return Unauthorized();
+            return Ok(emoteEffects.SeasonalPayload(await emoteEffects.GetSettingsAsync()));
+        }
+
         /// <summary>Returns all layouts (names + ids) for the editor UI.</summary>
         [HttpGet("layouts")]
         public async Task<IActionResult> GetLayouts()

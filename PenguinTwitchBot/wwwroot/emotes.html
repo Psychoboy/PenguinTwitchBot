@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Emote Effects Overlay</title>
+    <style>
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: transparent;
+            user-select: none;
+            font-family: 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+        }
+        #stage, #ambient {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .sprite {
+            position: absolute;
+            left: 0;
+            top: 0;
+            will-change: transform, opacity;
+        }
+        .sprite div {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+        .sprite img.emote {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+        .sprite img.deco {
+            position: absolute;
+            pointer-events: none;
+        }
+        .glow img.emote { filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.9)) drop-shadow(0 0 14px rgba(255, 220, 120, 0.7)); }
+        .rainbow img.emote { animation: ee-hue 2s linear infinite; }
+        .ee-spin-slow { animation: ee-spin 4s linear infinite; }
+        .ee-spin-fast { animation: ee-spin 1.1s linear infinite; }
+        .ee-spin-reverse { animation-direction: reverse; }
+        .ee-wobble { animation: ee-wobble 0.7s ease-in-out infinite alternate; }
+        .ee-pulse { animation: ee-pulse 0.5s ease-in-out infinite alternate; }
+        @keyframes ee-spin { to { transform: rotate(360deg); } }
+        @keyframes ee-wobble { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+        @keyframes ee-pulse { from { transform: scale(0.88); } to { transform: scale(1.12); } }
+        @keyframes ee-hue { to { filter: hue-rotate(360deg) saturate(1.6); } }
+
+        .combo-stack {
+            position: fixed;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+        }
+        .combo-stack.top-left { top: 24px; left: 24px; align-items: flex-start; }
+        .combo-stack.top-right { top: 24px; right: 24px; align-items: flex-end; }
+        .combo-stack.top-center { top: 24px; left: 50%; transform: translateX(-50%); align-items: center; }
+        .combo-stack.bottom-left { bottom: 24px; left: 24px; align-items: flex-start; flex-direction: column-reverse; }
+        .combo-stack.bottom-right { bottom: 24px; right: 24px; align-items: flex-end; flex-direction: column-reverse; }
+        .combo-stack.bottom-center { bottom: 24px; left: 50%; transform: translateX(-50%); align-items: center; flex-direction: column-reverse; }
+        .combo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 18px 8px 10px;
+            border-radius: 999px;
+            background: rgba(14, 16, 26, 0.78);
+            border: 2px solid rgba(255, 210, 90, 0.85);
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+            color: #fff;
+            transition: opacity 0.35s ease;
+        }
+        .combo img { width: 48px; height: 48px; object-fit: contain; }
+        .combo .count { font-size: 34px; font-weight: 800; color: #ffd25a; text-shadow: 0 2px 0 #9a5b00; }
+        .combo .label { font-size: 14px; font-weight: 700; letter-spacing: 0.18em; opacity: 0.85; }
+        .combo.fading { opacity: 0; }
+
+        .ambient-piece {
+            position: absolute;
+            top: -40px;
+            will-change: transform;
+            animation-name: ee-fall;
+            animation-timing-function: linear;
+            animation-iteration-count: infinite;
+        }
+        @keyframes ee-fall {
+            from { transform: translate3d(0, 0, 0) rotate(0deg); }
+            to { transform: translate3d(var(--drift, 40px), calc(100vh + 80px), 0) rotate(var(--turn, 180deg)); }
+        }
+
+        #ws-status {
+            position: fixed;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 0.85em;
+            font-weight: bold;
+            color: #fff;
+            background: #c0392b;
+            opacity: 1;
+            transition: opacity 0.6s ease;
+            pointer-events: none;
+            z-index: 9999;
+        }
+        #ws-status.connected { background: #27ae60; }
+        #ws-status.hidden { opacity: 0; }
+    </style>
+    <script>
+        try {
+            if (((window.parent && window.parent !== window) || new URLSearchParams(window.location.search).get('shared') === '1') && !window.__overlayCompositorHub) {
+                var s = document.createElement('style');
+                s.textContent = '#ws-status { display: none !important; }';
+                document.head.appendChild(s);
+            }
+        } catch (_) {}
+    </script>
+</head>
+<body>
+    <div id="ws-status" data-overlay="Emote Effects">Disconnected</div>
+    <div id="ambient"></div>
+    <div id="stage"></div>
+    <script src="/js/reconnecting-websocket/reconnectingWS.min.js"></script>
+    <script>
+        const cacheBust = new URLSearchParams(window.location.search).get('_cb') || Date.now().toString();
+        const scripts = [
+            '/js/ws-client.js',
+            '/js/ws-status.js',
+            '/js/emote-effects.js'
+        ];
+        function loadScripts(list, index) {
+            if (index >= list.length) return;
+            const s = document.createElement('script');
+            s.src = list[index] + '?v=' + encodeURIComponent(cacheBust);
+            s.onload = s.onerror = function () {
+                loadScripts(list, index + 1);
+            };
+            document.head.appendChild(s);
+        }
+        loadScripts(scripts, 0);
+    </script>
+</body>
+</html>

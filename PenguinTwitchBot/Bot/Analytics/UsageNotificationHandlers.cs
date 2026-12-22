@@ -23,30 +23,10 @@ public sealed class UsageEmoteHandler(IUsageTracker tracker, IUsageAnalyticsSett
     {
         if (!settings.Current.Emotes) return;
         var e = notification.EventArgs;
-        Dictionary<string, string>? knownEmotes = null;
-        HashSet<string>? exactNames = null;
-
-        foreach (var fragment in e.Fragments)
+        foreach (var emote in await ChatEmoteExtractor.ExtractAsync(e.Fragments, emoteService))
         {
-            if (fragment.Type == "emote")
-            {
-                tracker.Record(UsageCategories.Emote, fragment.Text, e.UserId);
-                tracker.RecordEmoteImage(fragment.Text, fragment.EmoteUrl);
-                continue;
-            }
-            if (fragment.Type != "text" || string.IsNullOrWhiteSpace(fragment.Text)) continue;
-
-            knownEmotes ??= await emoteService.GetEmotesAsync();
-            foreach (var word in fragment.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            {
-                if (!knownEmotes.TryGetValue(word, out var url)) continue;
-                exactNames ??= new HashSet<string>(knownEmotes.Keys, StringComparer.Ordinal);
-                if (exactNames.Contains(word))
-                {
-                    tracker.Record(UsageCategories.Emote, word, e.UserId);
-                    tracker.RecordEmoteImage(word, url);
-                }
-            }
+            tracker.Record(UsageCategories.Emote, emote.Name, e.UserId);
+            tracker.RecordEmoteImage(emote.Name, emote.Url);
         }
     }
 }

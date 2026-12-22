@@ -444,6 +444,10 @@ namespace PenguinTwitchBot.CustomMiddleware
             services.AddSingleton<IDropGamesSettingsService, DropGamesSettingsService>();
             services.AddSingleton<IDropRegistry, DropRegistry>();
             services.AddSingleton<IStarshipExpeditionStateStore, StarshipExpeditionStateStore>();
+            services.AddSingleton<Bot.Overlay.EmoteEffects.IEmoteEffectsStore, Bot.Overlay.EmoteEffects.EmoteEffectsStore>();
+            services.AddRuntimeFeatureService<Bot.Overlay.EmoteEffects.IEmoteEffectsService, Bot.Overlay.EmoteEffects.EmoteEffectsService>(
+                FeatureKeys.EmoteEffects, "Emote Effects", moduleName: Bot.Overlay.EmoteEffects.EmoteEffectsService.ModuleNameValue, isCore: false,
+                description: "Chat emotes, commands, combos and sub-action effects on the Emote Effects overlay.");
             services.AddSingleton<Bot.Commands.Games.UfoClaw.IUfoClawStore, Bot.Commands.Games.UfoClaw.UfoClawStore>();
             services.AddRuntimeFeatureService<Bot.Commands.Games.UfoClaw.IUfoClawService, Bot.Commands.Games.UfoClaw.UfoClawService>(
                 FeatureKeys.DropGames, "UFO Claw", moduleName: "UfoClaw", isCore: false,
