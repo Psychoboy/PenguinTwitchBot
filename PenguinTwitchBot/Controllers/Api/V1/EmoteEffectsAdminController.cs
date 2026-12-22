@@ -57,15 +57,16 @@ public sealed class EmoteEffectsAdminController(
             Text: string.IsNullOrWhiteSpace(request.Text) ? "HYPE" : request.Text, IgnoreLimits: true));
         return spawned > 0
             ? NoContent()
-            : Problem(title: "Nothing to show", detail: "No emotes were found. Add fallback emotes or pick one to test with.", statusCode: StatusCodes.Status400BadRequest);
+            : Problem(title: "Nothing to show", detail: "No emotes were found, or no overlay is connected. Add fallback emotes or pick one to test with, and check the Emote Effects source is open in OBS.", statusCode: StatusCodes.Status400BadRequest);
     }
 
     [HttpPost("clear")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Clear()
     {
-        await emoteEffects.ClearAsync();
-        return NoContent();
+        return await emoteEffects.ClearAsync()
+            ? NoContent()
+            : Problem(title: "No overlay connected", detail: "Nothing is connected to receive the clear. Reloading the OBS source also clears it.", statusCode: StatusCodes.Status409Conflict);
     }
 
     private async Task<EmoteEffectsStateDto> BuildStateAsync()

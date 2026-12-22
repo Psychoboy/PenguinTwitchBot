@@ -630,6 +630,7 @@ export function SubActionEditorModal({
             onChange={(v) => updateFieldValue(field.propertyName, v)}
             allowEmotes
             allowMultiple
+            allowVariables
           />
         </Stack>
       );

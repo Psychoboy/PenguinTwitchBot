@@ -1,5 +1,6 @@
 import { ActionIcon, Button, Group, NumberInput, Paper, Select, Stack, Text } from '@mantine/core';
 import { Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { SEASON_OPTIONS, type EmoteSeasonDateDto } from '../../../api/emoteEffectsApi';
 import { MediaUrlPicker } from '../../../components/MediaUrlPicker';
 
@@ -20,13 +21,25 @@ function DayPicker({ label, month, day, onChange }: { label: string; month: numb
   );
 }
 
+let nextRowId = 0;
+const newRowId = () => `date-override-${nextRowId++}`;
+
 export function SeasonDateOverrides({ value, onChange }: { value: EmoteSeasonDateDto[]; onChange: (next: EmoteSeasonDateDto[]) => void }) {
-  const update = (index: number, patch: Partial<EmoteSeasonDateDto>) => onChange(value.map((row, i) => (i === index ? { ...row, ...patch } : row)));
-  const today = new Date();
+  const [ids, setIds] = useState<string[]>(() => value.map(newRowId));
+  // Rows get stable keys so removing one never hands its picker (or an upload in progress) to another row.
+  const rowIds = ids.length === value.length ? ids : value.map((_, i) => `date-override-loaded-${i}`);
+  const update = (id: string, patch: Partial<EmoteSeasonDateDto>) =>
+    onChange(value.map((row, i) => (rowIds[i] === id ? { ...row, ...patch } : row)));
   const add = () => {
+    const today = new Date();
     const month = today.getMonth() + 1;
     const day = today.getDate();
+    setIds([...rowIds, newRowId()]);
     onChange([...value, { startMonth: month, startDay: day, endMonth: month, endDay: day, season: 'birthday', customImage: '' }]);
+  };
+  const remove = (id: string) => {
+    setIds(rowIds.filter((rowId) => rowId !== id));
+    onChange(value.filter((_, i) => rowIds[i] !== id));
   };
 
   return (
@@ -37,23 +50,26 @@ export function SeasonDateOverrides({ value, onChange }: { value: EmoteSeasonDat
           Used by Auto every year on these dates, ahead of the built-in seasons. The first match wins. A range can wrap past New Year.
         </Text>
       </div>
-      {value.map((row, index) => (
-        <Paper key={index} withBorder p="xs" radius="sm">
-          <Stack gap="xs">
-            <Group gap="md" align="flex-end" wrap="wrap">
-              <DayPicker label="From" month={row.startMonth} day={row.startDay} onChange={(m, d) => update(index, { startMonth: m, startDay: d })} />
-              <DayPicker label="To" month={row.endMonth} day={row.endDay} onChange={(m, d) => update(index, { endMonth: m, endDay: d })} />
-              <Select w={220} label="Decoration" data={DECORATIONS} value={row.season} allowDeselect={false} onChange={(v) => v && update(index, { season: v })} />
-              <ActionIcon variant="subtle" color="red" aria-label="Remove date override" onClick={() => onChange(value.filter((_, i) => i !== index))}>
-                <Trash2 size={16} />
-              </ActionIcon>
-            </Group>
-            {row.season === 'custom' && (
-              <MediaUrlPicker label="Image for these dates" value={row.customImage} onChange={(v) => update(index, { customImage: v })} required />
-            )}
-          </Stack>
-        </Paper>
-      ))}
+      {value.map((row, index) => {
+        const id = rowIds[index];
+        return (
+          <Paper key={id} withBorder p="xs" radius="sm">
+            <Stack gap="xs">
+              <Group gap="md" align="flex-end" wrap="wrap">
+                <DayPicker label="From" month={row.startMonth} day={row.startDay} onChange={(m, d) => update(id, { startMonth: m, startDay: d })} />
+                <DayPicker label="To" month={row.endMonth} day={row.endDay} onChange={(m, d) => update(id, { endMonth: m, endDay: d })} />
+                <Select w={220} label="Decoration" data={DECORATIONS} value={row.season} allowDeselect={false} onChange={(v) => v && update(id, { season: v })} />
+                <ActionIcon variant="subtle" color="red" aria-label="Remove date override" onClick={() => remove(id)}>
+                  <Trash2 size={16} />
+                </ActionIcon>
+              </Group>
+              {row.season === 'custom' && (
+                <MediaUrlPicker label="Image for these dates" value={row.customImage} onChange={(v) => update(id, { customImage: v })} entityKey={id} required />
+              )}
+            </Stack>
+          </Paper>
+        );
+      })}
       <Group>
         <Button size="xs" variant="light" leftSection={<Plus size={13} />} onClick={add} disabled={value.length >= 50}>
           Add date override

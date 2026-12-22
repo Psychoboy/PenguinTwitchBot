@@ -52,18 +52,17 @@ public sealed class EmoteEffectsStore(IServiceScopeFactory scopeFactory) : IEmot
     /// <summary>Fills in effects added after the settings were saved, so older documents keep working.</summary>
     public static void Normalize(EmoteEffectsSettings settings)
     {
-        settings.Effects = new Dictionary<string, EmoteEffectStyle>(settings.Effects ?? [], StringComparer.OrdinalIgnoreCase);
-        foreach (var kind in EmoteEffectKinds.All)
-            settings.Effects.TryAdd(kind, EmoteEffectStyle.DefaultFor(kind));
-        foreach (var unknown in settings.Effects.Keys.Where(key => !EmoteEffectKinds.IsKnown(key)).ToList())
-            settings.Effects.Remove(unknown);
-        settings.Providers ??= [];
-        settings.BlockedEmotes ??= [];
-        settings.FallbackEmotes ??= [];
+        var saved = new Dictionary<string, EmoteEffectStyle>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, style) in settings.Effects ?? [])
+            if (style != null) saved.TryAdd(key, style);
+        settings.Effects = EmoteEffectKinds.All.ToDictionary(kind => kind, kind => saved.GetValueOrDefault(kind) ?? EmoteEffectStyle.DefaultFor(kind));
+        settings.Providers = [.. (settings.Providers ?? []).OfType<string>()];
+        settings.BlockedEmotes = [.. (settings.BlockedEmotes ?? []).OfType<string>()];
+        settings.FallbackEmotes = [.. (settings.FallbackEmotes ?? []).OfType<string>()];
         settings.Combo ??= new();
-        settings.Combo.Levels ??= [];
+        settings.Combo.Levels = [.. (settings.Combo.Levels ?? []).OfType<EmoteComboLevel>()];
         settings.Seasonal ??= new();
-        settings.Seasonal.DateOverrides ??= [];
+        settings.Seasonal.DateOverrides = [.. (settings.Seasonal.DateOverrides ?? []).OfType<EmoteSeasonDate>()];
     }
 
     public static void Validate(EmoteEffectsSettings settings)

@@ -132,7 +132,7 @@ namespace PenguinTwitchBot.Controllers
             [FromServices] Bot.Overlay.EmoteEffects.IEmoteEffectsService emoteEffects)
         {
             if (!await overlaySecurityService.ValidateKeyAsync(key)) return Unauthorized();
-            return Ok(emoteEffects.SeasonalPayload(await emoteEffects.GetSettingsAsync()));
+            return Ok(emoteEffects.SettingsPayload(await emoteEffects.GetSettingsAsync()));
         }
 
         /// <summary>Returns all layouts (names + ids) for the editor UI.</summary>

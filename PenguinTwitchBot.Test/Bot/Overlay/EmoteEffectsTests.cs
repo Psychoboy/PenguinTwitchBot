@@ -37,6 +37,11 @@ public class EmoteEffectsTests
         }
     }
 
+    private sealed class HarnessState
+    {
+        public bool Connected { get; set; } = true;
+    }
+
     private sealed class Harness
     {
         public required EmoteEffectsService Service { get; init; }
@@ -45,6 +50,7 @@ public class EmoteEffectsTests
         public required FakeTimeProvider Clock { get; init; }
         public required List<DefaultCommand> Registered { get; init; }
         public required Mock<IServiceBackbone> Backbone { get; init; }
+        public required HarnessState State { get; init; }
 
         public List<WsEvent> Spawns => Sent.Where(e => e.Event.Type == "Spawn").ToList();
         public List<WsEvent> Combos => Sent.Where(e => e.Event.Type == "Combo").ToList();
@@ -62,7 +68,14 @@ public class EmoteEffectsTests
 
         var sent = new List<WsEvent>();
         var messenger = new Mock<IWebSocketMessenger>();
-        messenger.Setup(m => m.AddToQueue(It.IsAny<WsEvent>())).Callback<WsEvent>(sent.Add).Returns(Task.CompletedTask);
+        var harnessState = new HarnessState();
+        messenger.Setup(m => m.TryAddToQueue(It.IsAny<WsEvent>()))
+            .ReturnsAsync((WsEvent evt) =>
+            {
+                if (!harnessState.Connected) return false;
+                sent.Add(evt);
+                return true;
+            });
 
         var emotes = new Mock<IEmoteService>();
         var known = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Kappa"] = KappaUrl, ["catJAM"] = CatJamUrl };
@@ -77,7 +90,7 @@ public class EmoteEffectsTests
             new MemoryStore(settings ?? new EmoteEffectsSettings()), messenger.Object, emotes.Object, (knownBots ?? new Mock<IKnownBots>()).Object,
             triggers.Object, NullLogger<EmoteEffectsService>.Instance, clock);
         await service.StartAsync(CancellationToken.None);
-        return new Harness { Service = service, Sent = sent, Triggers = triggers, Clock = clock, Registered = registered, Backbone = backbone };
+        return new Harness { Service = service, Sent = sent, Triggers = triggers, Clock = clock, Registered = registered, Backbone = backbone, State = harnessState };
     }
 
     private static ChatMessageEventArgs Message(string userId, params ChatOverlayFragment[] fragments) => new()
@@ -109,6 +122,9 @@ public class EmoteEffectsTests
     [InlineData("https://cdn.frankerfacez.com/emote/1/1", "ffz")]
     [InlineData("https://cdn.7tv.app/emote/1/1x.webp", "7tv")]
     [InlineData(KappaUrl, "twitch")]
+    [InlineData("https://evil.example/cdn.betterttv.net/emote/1/1x", "twitch")]
+    [InlineData("https://cdn.7tv.app.evil.example/emote/1/1x.webp", "twitch")]
+    [InlineData("not a url", "twitch")]
     public void ProviderFromUrl_ReadsTheHost(string url, string provider) =>
         Assert.Equal(provider, ChatEmoteExtractor.ProviderFromUrl(url));
 
@@ -345,7 +361,7 @@ public class EmoteEffectsTests
         ];
         var harness = await CreateAsync(settings);
 
-        var payload = harness.Service.SeasonalPayload(settings);
+        var payload = harness.Service.SettingsPayload(settings);
         Assert.Equal(EmoteSeasons.Custom, payload["season"]);
         Assert.Equal("https://example.com/cake.png", payload["customImage"]);
 
@@ -377,6 +393,57 @@ public class EmoteEffectsTests
         badRandomness.Effects[EmoteEffectKinds.Rain].Randomness = -1;
         Assert.Throws<ArgumentException>(() => EmoteEffectsStore.Validate(badRandomness));
         EmoteEffectsStore.Validate(new EmoteEffectsSettings());
+    }
+
+    [Fact]
+    public async Task Spawn_BlockListAppliesToFallbackAndPickedEmotes()
+    {
+        var settings = new EmoteEffectsSettings { BlockedEmotes = ["Kappa", CatJamUrl], FallbackEmotes = ["Kappa"] };
+        var harness = await CreateAsync(settings);
+
+        Assert.Equal(0, await harness.Service.SpawnAsync(new EmoteSpawnRequest(EmoteEffectKinds.Rain, [], EmoteEffectSources.Command)));
+        Assert.Equal(0, await harness.Service.SpawnAsync(new EmoteSpawnRequest(EmoteEffectKinds.Rain, [new("catJAM", CatJamUrl)], EmoteEffectSources.SubAction, IgnoreLimits: true)));
+        Assert.Empty(harness.Spawns);
+    }
+
+    [Fact]
+    public async Task Spawn_GiantStampChargesOne()
+    {
+        var harness = await CreateAsync();
+
+        Assert.Equal(1, await harness.Service.SpawnAsync(new EmoteSpawnRequest(EmoteEffectKinds.Stamp, [new("Kappa", KappaUrl)], EmoteEffectSources.Command, Count: 40)));
+        Assert.Equal(1, Assert.Single(harness.Spawns).Data["count"]);
+    }
+
+    [Fact]
+    public async Task Spawn_ReturnsZeroAndRefundsWhenNoOverlayIsConnected()
+    {
+        var harness = await CreateAsync(new EmoteEffectsSettings { SpawnBudgetPerSecond = 10 });
+        var emote = new EmoteImage("Kappa", KappaUrl);
+        harness.State.Connected = false;
+
+        Assert.Equal(0, await harness.Service.SpawnAsync(new EmoteSpawnRequest(EmoteEffectKinds.Rain, [emote], EmoteEffectSources.Command, Count: 20)));
+        Assert.False(await harness.Service.ClearAsync());
+
+        harness.State.Connected = true;
+        Assert.Equal(20, await harness.Service.SpawnAsync(new EmoteSpawnRequest(EmoteEffectKinds.Rain, [emote], EmoteEffectSources.Command, Count: 20)));
+    }
+
+    [Fact]
+    public void Normalize_KeepsDifferentlyCasedKeysAndDropsNulls()
+    {
+        var settings = new EmoteEffectsSettings
+        {
+            Effects = new() { ["Rain"] = new() { Count = 7 } },
+            BlockedEmotes = [null!, "Kappa"],
+        };
+        settings.Combo.Levels = [null!];
+
+        EmoteEffectsStore.Normalize(settings);
+
+        Assert.Equal(7, settings.Effects["rain"].Count);
+        Assert.Equal(["Kappa"], settings.BlockedEmotes);
+        Assert.Empty(settings.Combo.Levels);
     }
 
     [Fact]

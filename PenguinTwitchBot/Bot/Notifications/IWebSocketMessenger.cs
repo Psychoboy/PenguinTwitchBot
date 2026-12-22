@@ -31,6 +31,9 @@ namespace PenguinTwitchBot.Bot.Notifications
         /// <summary>Sends a structured event to clients subscribed to the <see cref="WsTopics.Events"/> topic.</summary>
         Task AddToQueue(WsEvent evt);
 
+        /// <summary>Like <see cref="AddToQueue(WsEvent)"/>, but reports whether the event was queued.</summary>
+        Task<bool> TryAddToQueue(WsEvent evt);
+
         Task Handle(Guid id, WebSocket webSocket, string? displayName = null, IEnumerable<string>? topics = null, bool multiplex = false);
         Task<WebSocketMessengerStatus> GetStatusAsync();
         Task ApplySettingsAsync(int maxQueueSize, int perSocketQueueCapacity);

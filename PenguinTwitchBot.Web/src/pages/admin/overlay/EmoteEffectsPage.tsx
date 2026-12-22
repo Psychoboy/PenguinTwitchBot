@@ -51,6 +51,8 @@ const toList = (value: string) =>
     .map((v) => v.trim())
     .filter(Boolean);
 
+const MAX_COMBO_LEVEL = 10000;
+
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong.');
 
 export function EmoteEffectsPage() {
@@ -62,9 +64,9 @@ export function EmoteEffectsPage() {
 
   const save = useMutation({
     mutationFn: saveEmoteEffects,
-    onSuccess: (state) => {
+    onSuccess: (state, submitted) => {
       queryClient.setQueryData(['emote-effects'], state);
-      setDraft(state.settings);
+      setDraft((current) => (current === submitted ? null : current));
       notifications.show({ title: 'Saved', message: 'Emote Effects settings saved.', color: 'ptbSuccess' });
     },
     onError: (err) => notifications.show({ title: 'Save Failed', message: errorMessage(err), color: 'ptbError' }),
@@ -77,11 +79,13 @@ export function EmoteEffectsPage() {
 
   const clear = useMutation({
     mutationFn: clearEmoteEffects,
-    onSuccess: () => notifications.show({ message: 'Cleared the overlay.', color: 'ptbInfo' }),
+    onSuccess: () => notifications.show({ message: 'Sent a clear to the overlay.', color: 'ptbInfo' }),
+    onError: (err) => notifications.show({ title: 'Clear Failed', message: errorMessage(err), color: 'ptbError' }),
   });
 
   const state = query.data;
   const s = draft ?? state?.settings ?? null;
+  const nextLevelCount = s ? Math.max(s.combo.threshold, ...s.combo.levels.map((l) => l.count)) + 10 : 0;
   const patch = (p: Partial<EmoteEffectsSettingsDto>) => s && setDraft({ ...s, ...p });
   const patchCombo = (p: Partial<EmoteEffectsSettingsDto['combo']>) => s && patch({ combo: { ...s.combo, ...p } });
   const patchSeasonal = (p: Partial<EmoteEffectsSettingsDto['seasonal']>) => s && patch({ seasonal: { ...s.seasonal, ...p } });
@@ -370,12 +374,8 @@ export function EmoteEffectsPage() {
                         size="xs"
                         variant="light"
                         leftSection={<Plus size={13} />}
-                        disabled={!s.combo.enabled || s.combo.levels.length >= 20}
-                        onClick={() =>
-                          patchCombo({
-                            levels: [...s.combo.levels, { count: Math.max(s.combo.threshold, ...s.combo.levels.map((l) => l.count)) + 10, effect: 'explode' }],
-                          })
-                        }
+                        disabled={!s.combo.enabled || s.combo.levels.length >= 20 || nextLevelCount > MAX_COMBO_LEVEL}
+                        onClick={() => patchCombo({ levels: [...s.combo.levels, { count: nextLevelCount, effect: 'explode' }] })}
                       >
                         Add Level
                       </Button>

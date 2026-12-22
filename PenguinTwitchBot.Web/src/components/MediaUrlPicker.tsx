@@ -36,6 +36,8 @@ interface MediaUrlPickerProps {
   allowMultiple?: boolean;
   showPreview?: boolean;
   entityKey?: string;
+  /** Labels `%Variable%` tokens as filled in at run time. Only for fields that replace variables. */
+  allowVariables?: boolean;
 }
 
 function normalizeTwitchUrl(url: string): string {
@@ -90,6 +92,7 @@ export function MediaUrlPicker({
   allowMultiple = false,
   showPreview = true,
   entityKey,
+  allowVariables = false,
 }: MediaUrlPickerProps) {
   const queryClient = useQueryClient();
   const [browseOpen, setBrowseOpen] = useState(false);
@@ -297,7 +300,7 @@ export function MediaUrlPicker({
                             ? 'Twitch / Channel Emote'
                             : resolved.url
                               ? 'Image preview'
-                              : token.includes('%')
+                              : allowVariables && token.includes('%')
                                 ? 'Variable, filled in when the action runs'
                                 : 'Could not resolve emote or image URL'}
                         </Text>

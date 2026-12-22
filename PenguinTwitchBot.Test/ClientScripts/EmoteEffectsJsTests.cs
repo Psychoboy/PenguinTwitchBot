@@ -11,6 +11,8 @@ public class EmoteEffectsJsTests
     [InlineData("https://cdn.frankerfacez.com/emote/1/1", 100, "https://cdn.frankerfacez.com/emote/1/4")]
     [InlineData("https://cdn.7tv.app/emote/x/1x.webp", 100, "https://cdn.7tv.app/emote/x/4x.webp")]
     [InlineData("/media/custom.png", 100, "/media/custom.png")]
+    [InlineData("https://evil.example/cdn.frankerfacez.com/emote/1/1", 100, "https://evil.example/cdn.frankerfacez.com/emote/1/1")]
+    [InlineData("https://cdn.betterttv.net.evil.example/emote/abc/1x", 100, "https://cdn.betterttv.net.evil.example/emote/abc/1x")]
     public void HiResUrl_PicksTheSizeForTheRenderSize(string url, int px, string expected)
     {
         var engine = CreateEngine();
@@ -82,6 +84,26 @@ public class EmoteEffectsJsTests
         Assert.True(engine.Evaluate("b.rot").AsNumber() > 0);
         engine.Execute("b.y = 90; b.vy = 20; window.EmoteEffectsCore.stepBall(b, 0.01, 100);");
         Assert.Equal(0, engine.Evaluate("b.vy").AsNumber());
+    }
+
+    [Fact]
+    public void Freshness_ServerTimeBaselineRejectsAStaleFirstEvent()
+    {
+        var engine = CreateEngine();
+        engine.Execute("var f = window.EmoteEffectsCore.createFreshness(); f.calibrate(100000, 100000 + 3600000);");
+
+        Assert.False(engine.Evaluate("f.isFresh(80000, 5000, 100000 + 3600000)").AsBoolean());
+        Assert.True(engine.Evaluate("f.isFresh(99000, 5000, 100000 + 3600000)").AsBoolean());
+    }
+
+    [Fact]
+    public void EvenSample_KeepsTheLimitAndSpreadsAcrossTheList()
+    {
+        var engine = CreateEngine();
+        engine.Execute("var picked = window.EmoteEffectsCore.evenSample([0,1,2,3,4,5,6,7,8,9], 5);");
+
+        Assert.Equal("0,2,4,6,8", engine.Evaluate("picked.join(',')").AsString());
+        Assert.Equal(3, engine.Evaluate("window.EmoteEffectsCore.evenSample([1,2,3], 5).length").AsNumber());
     }
 
     private static Engine CreateEngine()

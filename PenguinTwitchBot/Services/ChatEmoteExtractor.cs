@@ -40,9 +40,14 @@ public static class ChatEmoteExtractor
 
     public static string ProviderFromUrl(string url)
     {
-        if (url.Contains("betterttv.net", StringComparison.OrdinalIgnoreCase)) return Bttv;
-        if (url.Contains("frankerfacez.com", StringComparison.OrdinalIgnoreCase)) return Ffz;
-        if (url.Contains("7tv.app", StringComparison.OrdinalIgnoreCase)) return SevenTv;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return Twitch;
+        if (IsHost(uri, "betterttv.net")) return Bttv;
+        if (IsHost(uri, "frankerfacez.com")) return Ffz;
+        if (IsHost(uri, "7tv.app")) return SevenTv;
         return Twitch;
     }
+
+    private static bool IsHost(Uri uri, string domain) =>
+        uri.Host.Equals(domain, StringComparison.OrdinalIgnoreCase)
+        || uri.Host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase);
 }

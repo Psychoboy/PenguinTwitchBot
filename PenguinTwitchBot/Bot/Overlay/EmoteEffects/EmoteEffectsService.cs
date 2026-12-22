@@ -18,11 +18,11 @@ public interface IEmoteEffectsService
     Task<EmoteEffectsSettings> GetSettingsAsync();
     Task SaveSettingsAsync(EmoteEffectsSettings settings);
     Task<int> SpawnAsync(EmoteSpawnRequest request);
-    Task ClearAsync();
+    Task<bool> ClearAsync();
     Task HandleChatAsync(ChatMessageEventArgs message);
     Task<List<EmoteImage>> ResolveEmotesAsync(IEnumerable<string> namesOrUrls);
     string CurrentSeason(EmoteEffectsSettings settings);
-    Dictionary<string, object> SeasonalPayload(EmoteEffectsSettings settings);
+    Dictionary<string, object> SettingsPayload(EmoteEffectsSettings settings);
 }
 
 public sealed class EmoteEffectsService(
@@ -101,7 +101,7 @@ public sealed class EmoteEffectsService(
         }
         finally { _settingsLock.Release(); }
         if (!settings.Combo.Enabled) Combos.Reset();
-        await SendAsync("Settings", SeasonalPayload(settings));
+        await SendAsync("Settings", SettingsPayload(settings));
     }
 
     public string CurrentSeason(EmoteEffectsSettings settings) => Resolve(settings.Seasonal).Season;
@@ -114,7 +114,7 @@ public sealed class EmoteEffectsService(
         return match is null ? (EmoteSeasons.ForDate(today), seasonal.CustomImage) : (match.Season, match.CustomImage);
     }
 
-    public Dictionary<string, object> SeasonalPayload(EmoteEffectsSettings settings)
+    public Dictionary<string, object> SettingsPayload(EmoteEffectsSettings settings)
     {
         var seasonal = settings.Seasonal;
         var (season, customImage) = Resolve(seasonal);
@@ -127,6 +127,8 @@ public sealed class EmoteEffectsService(
             ["offsetX"] = seasonal.OffsetX,
             ["offsetY"] = seasonal.OffsetY,
             ["ambient"] = seasonal.Ambient,
+            ["comboCounter"] = settings.Combo.Enabled && settings.Combo.ShowCounter,
+            ["serverTime"] = _clock.GetUtcNow().ToUnixTimeMilliseconds(),
         };
     }
 
@@ -136,13 +138,15 @@ public sealed class EmoteEffectsService(
         if (!EmoteEffectKinds.IsKnown(request.Effect)) throw new ArgumentException($"Unknown emote effect '{request.Effect}'.");
         var settings = await CurrentAsync();
         var style = settings.StyleFor(request.Effect);
-        var emotes = request.Emotes.Count > 0 ? request.Emotes : await FallbackEmotesAsync(settings);
+        var blocked = settings.BlockedEmotes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var emotes = (request.Emotes.Count > 0 ? request.Emotes : await FallbackEmotesAsync(settings))
+            .Where(emote => !blocked.Contains(emote.Name) && !blocked.Contains(emote.Url)).ToList();
         if (emotes.Count == 0) return 0;
 
         var text = request.Effect == EmoteEffectKinds.Spell ? CleanSpellText(request.Text, settings.MaxSpellLength) : null;
         if (request.Effect == EmoteEffectKinds.Spell && string.IsNullOrEmpty(text)) return 0;
 
-        var count = Math.Clamp(request.Count ?? style.Count, 1, 500);
+        var count = request.Effect == EmoteEffectKinds.Stamp ? 1 : Math.Clamp(request.Count ?? style.Count, 1, 500);
         if (!request.IgnoreLimits)
         {
             count = Math.Min(count, settings.MaxCountPerEffect);
@@ -151,7 +155,7 @@ public sealed class EmoteEffectsService(
         }
 
         var now = _clock.GetUtcNow();
-        await SendAsync("Spawn", new Dictionary<string, object>
+        var sent = await SendAsync("Spawn", new Dictionary<string, object>
         {
             ["id"] = Guid.NewGuid().ToString("N"),
             ["effect"] = request.Effect,
@@ -175,10 +179,12 @@ public sealed class EmoteEffectsService(
             ["sentAt"] = now.ToUnixTimeMilliseconds(),
             ["maxAgeMs"] = MaxAgeMs,
         });
-        return count;
+        if (sent) return count;
+        if (!request.IgnoreLimits) RefundBudget(count, settings.SpawnBudgetPerSecond);
+        return 0;
     }
 
-    public Task ClearAsync()
+    public Task<bool> ClearAsync()
     {
         Combos.Reset();
         return SendAsync("Clear", new Dictionary<string, object>());
@@ -216,8 +222,7 @@ public sealed class EmoteEffectsService(
         var name = command.CommandProperties.CommandName;
         if (name == ClearCommandName)
         {
-            await ClearAsync();
-            return CommandResult.Ok();
+            return await ClearAsync() ? CommandResult.Ok() : CommandResult.SkipCooldown("No overlay connected.");
         }
 
         var kind = EmoteEffectKinds.All.FirstOrDefault(candidate => EmoteEffectKinds.CommandFor(candidate) == name);
@@ -344,6 +349,11 @@ public sealed class EmoteEffectsService(
             .Select(name => new EmoteImage(name, all[name])).ToList();
     }
 
+    private void RefundBudget(int count, int perSecond)
+    {
+        lock (_budgetLock) _tokens = Math.Min(perSecond * 2d, _tokens + count);
+    }
+
     private int TakeBudget(int requested, int perSecond)
     {
         lock (_budgetLock)
@@ -398,6 +408,6 @@ public sealed class EmoteEffectsService(
         value.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
         value.StartsWith('/');
 
-    private Task SendAsync(string type, Dictionary<string, object> data) =>
-        messenger.AddToQueue(new WsEvent { Event = new WsEventType { Source = ModuleNameValue, Type = type }, Data = data });
+    private Task<bool> SendAsync(string type, Dictionary<string, object> data) =>
+        messenger.TryAddToQueue(new WsEvent { Event = new WsEventType { Source = ModuleNameValue, Type = type }, Data = data });
 }

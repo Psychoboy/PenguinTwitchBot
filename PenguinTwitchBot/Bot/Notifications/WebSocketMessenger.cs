@@ -54,6 +54,9 @@ namespace PenguinTwitchBot.Bot.Notifications
         public Task AddToQueue(WsEvent evt)
             => Enqueue(WsTopics.Events, JsonSerializer.Serialize(evt, _serializerOptions));
 
+        public Task<bool> TryAddToQueue(WsEvent evt)
+            => Enqueue(WsTopics.Events, JsonSerializer.Serialize(evt, _serializerOptions));
+
         private async Task<bool> Enqueue(string? topic, string message)
         {
             if (Paused) return false;

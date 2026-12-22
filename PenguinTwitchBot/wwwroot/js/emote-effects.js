@@ -6,16 +6,20 @@
     function hiResUrl(url, px) {
         if (!url) return url;
         const tier = px > 72 ? 3 : px > 36 ? 2 : 1;
-        if (url.indexOf('static-cdn.jtvnw.net/emoticons/v2/') !== -1) {
+        const match = /^https:\/\/([^/?#]+)(\/[^?#]*)$/i.exec(url);
+        if (!match) return url;
+        const host = match[1].toLowerCase();
+        const path = match[2];
+        if (host === 'static-cdn.jtvnw.net' && path.indexOf('/emoticons/v2/') === 0) {
             return url.replace(/\/(1|2|3)\.0$/, '/' + tier + '.0');
         }
-        if (url.indexOf('cdn.betterttv.net/emote/') !== -1) {
+        if (host === 'cdn.betterttv.net' && path.indexOf('/emote/') === 0) {
             return url.replace(/\/[123]x$/, '/' + tier + 'x');
         }
-        if (url.indexOf('cdn.frankerfacez.com/') !== -1) {
+        if (host === 'cdn.frankerfacez.com') {
             return url.replace(/\/[124]$/, '/' + (tier === 3 ? 4 : tier));
         }
-        if (url.indexOf('cdn.7tv.app/emote/') !== -1) {
+        if (host === 'cdn.7tv.app' && path.indexOf('/emote/') === 0) {
             return url.replace(/\/[1-4]x(\.\w+)$/, '/' + (tier === 3 ? 4 : tier) + 'x$1');
         }
         return url;
@@ -26,6 +30,13 @@
     function createFreshness() {
         let offset = null;
         return {
+            // A server timestamp (from the state endpoint or a Settings event) sets the baseline,
+            // so even the first event after a reconnect can be judged stale.
+            calibrate: function (serverTime, now) {
+                if (typeof serverTime !== 'number' || !isFinite(serverTime)) return;
+                const observed = now - serverTime;
+                if (offset === null || observed < offset) offset = observed;
+            },
             isFresh: function (sentAt, maxAgeMs, now) {
                 if (typeof sentAt !== 'number' || !isFinite(sentAt)) return true;
                 const observed = now - sentAt;
@@ -33,6 +44,13 @@
                 return observed - offset <= (maxAgeMs || 5000);
             }
         };
+    }
+
+    function evenSample(list, limit) {
+        if (list.length <= limit) return list;
+        const picked = [];
+        for (let i = 0; i < limit; i++) picked.push(list[Math.floor((i * list.length) / limit)]);
+        return picked;
     }
 
     function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
@@ -150,6 +168,7 @@
         createFreshness: createFreshness,
         spriteBudget: spriteBudget,
         ballistic: ballistic,
+        evenSample: evenSample,
         stepBall: stepBall,
         spiral: spiral,
         seasonFor: seasonFor,
@@ -261,6 +280,9 @@
             if (!sprites.delete(el)) return;
             physics.delete(el);
             el.remove();
+            if (el.__body && el.__body.kind === 'pile' && !Array.from(sprites).some(function (other) { return other.__body && other.__body.kind === 'pile'; })) {
+                pileHeights = [];
+            }
         }
 
         function toTransform(frame, half) {
@@ -555,7 +577,7 @@
                     if (data[(y * w + x) * 4 + 3] > 128) list.push({ x: originX + x * scale, y: originY + y * scale });
                 }
             }
-            return { list: list.slice(0, Math.max(0, Math.min(cfg.maxSprites - sprites.size, Math.ceil(wanted * 1.3)))), cell: step * scale };
+            return { list: evenSample(list, Math.max(0, Math.min(cfg.maxSprites - sprites.size, wanted))), cell: step * scale };
         }
 
         // ---- Physics (only runs while Bounce or Pile emotes are moving) ----
@@ -699,6 +721,14 @@
 
         // ---- Seasonal ambient layer ----
 
+        let settingsVersion = 0;
+
+        function applySettings(data) {
+            freshness.calibrate(data.serverTime, Date.now());
+            if (data.comboCounter === false) Array.from(combos.keys()).forEach(removeCombo);
+            applySeason(data);
+        }
+
         function applySeason(next) {
             season = Object.assign(season, next || {});
             season.season = seasonFor(season.season, new Date());
@@ -774,7 +804,8 @@
                     clearAll();
                     break;
                 case 'Settings':
-                    applySeason(data);
+                    settingsVersion++;
+                    applySettings(data);
                     break;
             }
         }
@@ -790,9 +821,10 @@
 
         // The season follows the date, so OBS sources left open for days pick up the change.
         const loadSeason = function () {
+            const startedAt = settingsVersion;
             fetch('/api/overlay/emote-effects-state?key=' + encodeURIComponent(key), { cache: 'no-store' })
                 .then(function (response) { return response.ok ? response.json() : null; })
-                .then(function (state) { if (state) applySeason(state); })
+                .then(function (state) { if (state && startedAt === settingsVersion) applySettings(state); })
                 .catch(function () { });
         };
         loadSeason();
