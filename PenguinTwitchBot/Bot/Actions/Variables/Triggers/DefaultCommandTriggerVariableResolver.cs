@@ -59,6 +59,18 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
                         _ => "How many times in a row chat used the emote",
                     }, source, category, variable.Value);
                 break;
+            case Commands.Misc.ShoutoutSystem.TriggerCommandName:
+                foreach (var variable in Commands.Misc.ShoutoutSystem.ShoutoutVariables("penguinfan", "PenguinFan", "123456", "Just Chatting", "https://static-cdn.jtvnw.net/jtv_user_pictures/penguinfan-profile_image-300x300.png", "command"))
+                    variables.SetVariable(variable.Key, variable.Key switch
+                    {
+                        "ShoutoutUser" => "Login name of the person shouted out",
+                        "ShoutoutDisplayName" => "Display name of the person shouted out",
+                        "ShoutoutUserId" => "Twitch user ID of the person shouted out",
+                        "ShoutoutGame" => "What they last streamed",
+                        "ShoutoutAvatarUrl" => "Their Twitch profile picture, usable as an emote or image",
+                        _ => "command for !so or !shoutout, auto for an auto shoutout",
+                    }, source, category, variable.Value);
+                break;
             case "spinwheel":
             case "wheel":
                 ResolveWheelSpinVariables(variables, source, category);

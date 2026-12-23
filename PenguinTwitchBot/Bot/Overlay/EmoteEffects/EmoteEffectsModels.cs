@@ -137,7 +137,7 @@ public sealed class EmoteEffectsSettings
     public int PassiveUserCooldownSeconds { get; set; }
     public int SpawnBudgetPerSecond { get; set; } = 60;
     public int MaxCountPerEffect { get; set; } = 100;
-    public int MaxSpellLength { get; set; } = 12;
+    public int MaxSpellLength { get; set; } = 25;
     public List<string> FallbackEmotes { get; set; } = [];
     public bool FallbackRandomChannelEmotes { get; set; } = true;
     public bool CommandsRequireEmotes { get; set; }

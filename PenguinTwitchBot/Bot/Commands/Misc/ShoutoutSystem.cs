@@ -4,6 +4,7 @@ using PenguinTwitchBot.Bot.Commands.Shoutout;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.TwitchServices;
+using PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations;
 using PenguinTwitchBot.Database.Repository;
 
 namespace PenguinTwitchBot.Bot.Commands.Misc
@@ -15,6 +16,7 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
         private readonly ILogger<ShoutoutSystem> _logger;
         private readonly IClipService _clipService;
         private readonly IShoutoutSettingsService _settingsService;
+        private readonly IDefaultCommandTriggerService _triggers;
         private DateTime LastShoutOut = DateTime.UtcNow;
         private readonly Dictionary<string, DateTime> UserLastShoutout = [];
 
@@ -26,7 +28,8 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             ICommandHandler commandHandler,
             Application.Notifications.IPenguinDispatcher dispatcher,
             IClipService clipService,
-            IShoutoutSettingsService settingsService
+            IShoutoutSettingsService settingsService,
+            IDefaultCommandTriggerService triggers
             ) : base(serviceBackbone, commandHandler, "ShoutoutSystem", dispatcher)
         {
             _scopeFactory = scopeFactory;
@@ -34,7 +37,10 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             _logger = logger;
             _clipService = clipService;
             _settingsService = settingsService;
+            _triggers = triggers;
         }
+
+        public const string TriggerCommandName = "shoutout";
 
         public async Task<List<AutoShoutout>> GetAutoShoutoutsAsync()
         {
@@ -81,11 +87,20 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             }
             if (autoShoutout != null)
             {
-                await Shoutout(normalizedName, autoShoutout.AutoPlayClip, settings);
+                await Shoutout(normalizedName, autoShoutout.AutoPlayClip, settings, new CommandEventArgs
+                {
+                    Name = e.Name,
+                    DisplayName = e.DisplayName,
+                    UserId = e.UserId,
+                    IsSub = e.IsSub,
+                    IsMod = e.IsMod,
+                    IsVip = e.IsVip,
+                    IsBroadcaster = e.IsBroadcaster,
+                }, "auto");
             }
         }
 
-        private async Task Shoutout(string name, bool playClip, ShoutoutSettings settings)
+        private async Task Shoutout(string name, bool playClip, ShoutoutSettings settings, CommandEventArgs by, string source)
         {
             AutoShoutout? autoShoutout = null;
             var normalizedName = UsernameNormalizer.Normalize(name);
@@ -99,15 +114,53 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
             var userId = await _twitchService.GetUserId(name);
             if (userId == null) return;
 
-            if (settings.SendChatMessage) await SendShoutoutMessage(name, userId, autoShoutout, settings);
-            if (playClip) await _clipService.PlayRandomClipForStreamer(name);
-            if (settings.SendTwitchShoutout) await TwitchShoutOut(userId);
-        }
-
-        private async Task SendShoutoutMessage(string name, string userId, AutoShoutout? autoShoutout, ShoutoutSettings settings)
-        {
             var game = await _twitchService.GetCurrentGame(userId);
             if (string.IsNullOrWhiteSpace(game)) game = settings.UnknownGameText;
+
+            if (settings.SendChatMessage) await SendShoutoutMessage(name, userId, game, autoShoutout, settings);
+            if (playClip) await _clipService.PlayRandomClipForStreamer(name);
+            if (settings.SendTwitchShoutout) await TwitchShoutOut(userId);
+            await FireTriggerAsync(name, userId, game, by, source);
+        }
+
+        private async Task FireTriggerAsync(string name, string userId, string game, CommandEventArgs by, string source)
+        {
+            TwitchApi.Models.Users.User? user = null;
+            try
+            {
+                (await _twitchService.GetUsersByIdsAsync([userId]))?.TryGetValue(userId, out user);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Couldn't look up {Name} for the shoutout trigger.", LogSanitizer.Clean(name));
+            }
+
+            try
+            {
+                by.Command = TriggerCommandName;
+                by.SkipCost = true;
+                by.SkipLock = true;
+                await _triggers.TriggerDefaultCommandEventAsync(TriggerCommandName, DefaultCommandEventTypes.ShoutoutSent, by,
+                    ShoutoutVariables(user?.Login ?? name, user?.DisplayName ?? name, userId, game, user?.ProfileImageUrl ?? "", source));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Shoutout trigger for {Name} failed.", LogSanitizer.Clean(name));
+            }
+        }
+
+        public static Dictionary<string, string> ShoutoutVariables(string login, string displayName, string userId, string game, string avatarUrl, string source) => new()
+        {
+            ["ShoutoutUser"] = login,
+            ["ShoutoutDisplayName"] = displayName,
+            ["ShoutoutUserId"] = userId,
+            ["ShoutoutGame"] = game,
+            ["ShoutoutAvatarUrl"] = avatarUrl,
+            ["ShoutoutSource"] = source,
+        };
+
+        private async Task SendShoutoutMessage(string name, string userId, string game, AutoShoutout? autoShoutout, ShoutoutSettings settings)
+        {
 
             var message = "";
             if (autoShoutout?.UseAi ?? settings.CommandUsesAi)
@@ -217,7 +270,7 @@ namespace PenguinTwitchBot.Bot.Commands.Misc
                         return CommandResult.SkipCooldown("Missing shoutout target");
                     }
                     var settings = await _settingsService.GetAsync();
-                    await Shoutout(e.TargetUser, settings.CommandPlaysClip, settings);
+                    await Shoutout(e.TargetUser, settings.CommandPlaysClip, settings, e, "command");
                     return CommandResult.Ok();
             }
             return CommandResult.NoOp();

@@ -1393,6 +1393,16 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 DefaultCommandName = Overlay.EmoteEffects.EmoteEffectsService.ComboCommandName,
                 DefaultCommandEventType = DefaultCommandEventTypes.EmoteCombo
             },
+            new()
+            {
+                Id = "shoutout-sent", Type = TriggerTypes.DefaultCommand,
+                CategoryId = "chat-commands", CategoryName = "Chat & Commands",
+                DisplayName = "Shoutout",
+                Description = "Triggers after the bot shouts someone out, from !so, !shoutout or an auto shoutout",
+                Icon = "Campaign", Color = "Primary",
+                DefaultCommandName = Commands.Misc.ShoutoutSystem.TriggerCommandName,
+                DefaultCommandEventType = DefaultCommandEventTypes.ShoutoutSent
+            },
 
             // === Counters & Utilities ===
             new()

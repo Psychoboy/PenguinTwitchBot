@@ -210,6 +210,9 @@ namespace PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations
         // Emote Effects events
         public const string EmoteCombo = "EmoteEffects.Combo";
 
+        // Shoutout events
+        public const string ShoutoutSent = "Shoutout.Sent";
+
         // Parachute Drop events
         public const string ParachuteStart = "Parachute.Start";
         public const string ParachuteStarted = "Parachute.Start";

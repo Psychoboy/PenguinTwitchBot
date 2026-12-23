@@ -261,8 +261,11 @@ public sealed class EmoteEffectsService(
         if (kind == EmoteEffectKinds.Spell)
         {
             text = string.Join(' ', words);
-            if (string.IsNullOrEmpty(CleanSpellText(text, settings.MaxSpellLength)))
+            var cleaned = CleanSpellText(text, SpellMaxLength + 1);
+            if (string.IsNullOrEmpty(cleaned))
                 return await UsageAsync(e, settings, $"Usage: !{e.Command} <text> [emotes]. Letters, numbers and spaces, up to {settings.MaxSpellLength}.");
+            if (cleaned.Length > settings.MaxSpellLength)
+                logger.LogInformation("Spell Text from {User} cut to {Max} characters", LogSanitizer.Clean(e.Name), settings.MaxSpellLength);
         }
         else if (words.Count > 0 && int.TryParse(words[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 0)
         {

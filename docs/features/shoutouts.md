@@ -14,6 +14,20 @@ VIPs and above can type `!so name` or `!shoutout name`. The bot:
 
 `!watch` followed by a clip's address plays any clip on your overlay. `!stop` stops it.
 
+### Do more on a shoutout
+
+Add an action with the **Shoutout** trigger, under **Chat & Commands**, to do more every time the bot shouts someone out. It runs after `!so`, `!shoutout` and automatic shoutouts, even when Twitch's own shoutout is skipped. It gives you:
+
+| Variable | What it is |
+|---|---|
+| `%ShoutoutUser%` / `%ShoutoutDisplayName%` | Who was shouted out |
+| `%ShoutoutUserId%` | Their Twitch user ID |
+| `%ShoutoutGame%` | What they last streamed |
+| `%ShoutoutAvatarUrl%` | Their profile picture. Use it as an image anywhere, such as in an **Emote Effect** step to rain their face |
+| `%ShoutoutSource%` | `command` for `!so` or `!shoutout`, `auto` for an automatic shoutout |
+
+`%user%` is whoever typed `!so`, or the streamer themselves for an automatic shoutout. For example, an **Emote Effect** step with Spell Text `%ShoutoutDisplayName%` writes their name on screen.
+
 ## Automatic shoutouts
 
 Click **Add Shoutout** and enter a streamer's name. While you're live, they get a shoutout the first time they chat. After that they have to wait for the [cooldown](#settings), which is 12 hours unless you change it.

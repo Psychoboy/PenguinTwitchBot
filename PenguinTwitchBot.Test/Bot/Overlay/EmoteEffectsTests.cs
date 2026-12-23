@@ -557,6 +557,22 @@ public class EmoteEffectsTests
     }
 
     [Fact]
+    public async Task Command_SpellTooLongIsCutWithoutAReply()
+    {
+        var harness = await CreateAsync(new EmoteEffectsSettings { MaxSpellLength = 12 });
+
+        await harness.Service.OnCommand(null, new CommandEventArgs
+        {
+            Command = "emotetext",
+            Args = ["Thornberg", "Media"],
+            Fragments = [Text("!emotetext Thornberg Media")]
+        });
+
+        Assert.Equal("THORNBERG ME", Assert.Single(harness.Spawns).Data["text"]);
+        harness.Backbone.Verify(b => b.ResponseWithMessage(It.IsAny<CommandEventArgs>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Command_CanRequireEmotesInsteadOfUsingTheFallback()
     {
         var fallback = await CreateAsync();
