@@ -183,11 +183,27 @@ public class ShoutoutSettingsTests
         await fixture.Twitch.DidNotReceiveWithAnyArgs().ShoutoutStreamer(default!);
     }
 
+    [Fact]
+    public async Task AutoShoutout_FiresTheShoutoutTriggerWithWhoWasShoutedOut()
+    {
+        var entry = new AutoShoutout { Id = Guid.NewGuid(), Name = "buddy" };
+        var fixture = new SystemFixture(entry, new ShoutoutSettings(UnknownGameText: "mystery", SendChatMessage: false, SendTwitchShoutout: false));
+
+        await fixture.System.OnChatMessage(new ChatMessageEventArgs { Name = "buddy", UserId = "1" });
+
+        await fixture.Triggers.Received(1).TriggerDefaultCommandEventAsync(
+            ShoutoutSystem.TriggerCommandName,
+            PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations.DefaultCommandEventTypes.ShoutoutSent,
+            Arg.Is<CommandEventArgs>(args => args.UserId == "1"),
+            Arg.Is<Dictionary<string, string>>(vars => vars["ShoutoutUser"] == "buddy" && vars["ShoutoutGame"] == "mystery" && vars["ShoutoutSource"] == "auto"));
+    }
+
     private sealed class SystemFixture
     {
         public IShoutoutAi Ai { get; } = Substitute.For<IShoutoutAi>();
         public IServiceBackbone Backbone { get; } = Substitute.For<IServiceBackbone>();
         public ITwitchService Twitch { get; } = Substitute.For<ITwitchService>();
+        public IDefaultCommandTriggerService Triggers { get; } = Substitute.For<IDefaultCommandTriggerService>();
         public ShoutoutSystem System { get; }
 
         public SystemFixture(AutoShoutout entry, ShoutoutSettings settings)
@@ -208,7 +224,8 @@ public class ShoutoutSettingsTests
                 Substitute.For<ICommandHandler>(),
                 Substitute.For<IPenguinDispatcher>(),
                 Substitute.For<IClipService>(),
-                settingsService);
+                settingsService,
+                Triggers);
         }
     }
 }
