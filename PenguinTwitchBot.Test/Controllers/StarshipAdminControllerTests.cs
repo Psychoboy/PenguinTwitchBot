@@ -51,9 +51,28 @@ public class StarshipAdminControllerTests
 
         return (
             new StarshipAdminController(settingsStore, expeditionService, stateBuilder),
-            new StarshipEventsAdminController(settingsStore, stateBuilder),
+            new StarshipEventsAdminController(settingsStore, stateBuilder, OneMegabyteUploadLimit()),
             settingsStore,
             expeditionService);
+    }
+
+    private static PenguinTwitchBot.Services.IUploadLimitSettingsService OneMegabyteUploadLimit()
+    {
+        var limits = Substitute.For<PenguinTwitchBot.Services.IUploadLimitSettingsService>();
+        limits.GetMaxUploadSizeMbAsync().Returns(1);
+        return limits;
+    }
+
+    [Fact]
+    public async Task ImportEvents_RefusesJsonOverTheMaxUploadSize()
+    {
+        var (_, events, settingsStore, _) = CreateController();
+
+        var result = await events.ImportEvents(new StarshipImportEventsRequest(new string('x', 1024 * 1024 + 1), ReplaceAll: true), CancellationToken.None);
+
+        var problem = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(StatusCodes.Status413PayloadTooLarge, problem.StatusCode);
+        await settingsStore.DidNotReceiveWithAnyArgs().SaveAsync(default!, default);
     }
 
     [Fact]

@@ -22,9 +22,14 @@ public static class EmoteEffectKinds
     public const string Spell = "spell";
     public const string Stamp = "stamp";
     public const string Stampede = "stampede";
+    public const string Cube = "cube";
+    public const string Splosion = "splosion";
 
     public static readonly IReadOnlyList<string> All =
-        [Float, FloatDown, Rain, Fountain, Explode, Firework, Bounce, Balls, Pile, Vortex, Orbit, Wave, Spell, Stamp, Stampede];
+        [Float, FloatDown, Rain, Fountain, Explode, Firework, Bounce, Balls, Pile, Vortex, Orbit, Wave, Spell, Stamp, Stampede, Cube, Splosion];
+
+    /// <summary>Effects an Emote Splosion can pick from.</summary>
+    public static readonly IReadOnlyList<string> SplosionChoices = [.. All.Where(kind => kind is not (Spell or Stamp or Splosion))];
 
     public static readonly IReadOnlyDictionary<string, string> DisplayNames = new Dictionary<string, string>
     {
@@ -43,6 +48,8 @@ public static class EmoteEffectKinds
         [Spell] = "Spell Text",
         [Stamp] = "Giant Stamp",
         [Stampede] = "Stampede",
+        [Cube] = "Emote Cube",
+        [Splosion] = "Emote Splosion",
     };
 
     public static bool IsKnown(string? kind) => kind != null && All.Contains(kind);

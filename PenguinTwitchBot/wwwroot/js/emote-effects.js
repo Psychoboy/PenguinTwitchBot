@@ -62,6 +62,32 @@
         return frames;
     }
 
+    // Grid points on the six faces of a cube (side 2), as close to count as the grid allows.
+    function cubePoints(count) {
+        const g = Math.max(1, Math.floor(Math.sqrt(count / 6)));
+        const points = [];
+        for (let axis = 0; axis < 3; axis++) {
+            for (let side = -1; side <= 1; side += 2) {
+                for (let i = 0; i < g; i++) {
+                    for (let j = 0; j < g; j++) {
+                        const p = [0, 0, 0];
+                        p[axis] = side;
+                        p[(axis + 1) % 3] = -1 + (i + 0.5) * 2 / g;
+                        p[(axis + 2) % 3] = -1 + (j + 0.5) * 2 / g;
+                        points.push(p);
+                    }
+                }
+            }
+        }
+        return { grid: g, points: points.slice(0, count) };
+    }
+
+    function rotateXY(p, ax, ay) {
+        const x1 = p[0] * Math.cos(ay) + p[2] * Math.sin(ay);
+        const z1 = -p[0] * Math.sin(ay) + p[2] * Math.cos(ay);
+        return [x1, p[1] * Math.cos(ax) - z1 * Math.sin(ax), p[1] * Math.sin(ax) + z1 * Math.cos(ax)];
+    }
+
     function stepBall(b, dt, height) {
         b.vy += 1800 * dt;
         b.x += b.vx * dt;
@@ -161,6 +187,8 @@
         createFreshness: createFreshness,
         spriteBudget: spriteBudget,
         ballistic: ballistic,
+        cubePoints: cubePoints,
+        rotateXY: rotateXY,
         stepBall: stepBall,
         spiral: spiral,
         seasonFor: seasonFor,
@@ -290,6 +318,7 @@
                         : fade && index === 0 ? 0 : 1;
                 const k = { transform: toTransform(frame, half), opacity: opacity };
                 if (frame.offset != null) k.offset = frame.offset;
+                if (frame.z != null) k.zIndex = frame.z;
                 return k;
             });
             el.dataset.endAt = String(performance.now() + delay + duration + 500);
@@ -536,6 +565,38 @@
                         vx: 0, vy: rand(0, 120), endAt: performance.now() + d.duration
                     });
                 }
+            },
+            // A spinning cube of emotes, seen in perspective, that bursts apart at the end.
+            cube: function (d, count) {
+                const cube = cubePoints(count);
+                const size = sizeFor(d);
+                const half = Math.min(cube.grid * size * 0.55, Math.min(W(), H()) * 0.3);
+                const focal = half * 4;
+                const cx = W() / 2 + jitter(d, 0, W() * 0.25);
+                const cy = H() / 2 + jitter(d, 0, H() * 0.2);
+                const turns = (1 + d.r) * (Math.random() < 0.5 ? -1 : 1);
+                const tiltX = rand(0.3, 0.6);
+                const spinEnd = 0.7;
+                const steps = 24;
+                cube.points.forEach(function (point) {
+                    const el = createSprite(pick(d.emotes), size, d);
+                    const at = function (t) {
+                        const r = rotateXY(point, tiltX + Math.sin(t * Math.PI) * 0.4, t * Math.PI * 2 * turns);
+                        const p = focal / (focal - r[2] * half);
+                        return { x: cx + r[0] * half * p, y: cy + r[1] * half * p, s: p, z: Math.round(1000 + r[2] * 100), depth: r[2] };
+                    };
+                    const frames = [];
+                    for (let i = 0; i <= steps; i++) {
+                        const f = at(i / steps);
+                        const grow = Math.min(1, i / 3);
+                        frames.push({ x: f.x, y: f.y, s: f.s * Math.max(0.05, grow), z: f.z, o: (0.6 + 0.4 * (f.depth + 1) / 2) * (i === 0 ? 0 : 1), offset: (i / steps) * spinEnd });
+                    }
+                    const last = at(1);
+                    const angle = Math.atan2(last.y - cy, last.x - cx) + jitter(d, 0.1, 0.6);
+                    const distance = vary(d, 0.2, 0.4) * 0.6 * Math.max(W(), H());
+                    frames.push({ x: last.x + Math.cos(angle) * distance, y: last.y + Math.sin(angle) * distance, s: last.s * 1.3, z: last.z, o: d.fade ? 0 : 1, offset: 1 });
+                    run(el, frames, d.duration, 0, 'linear');
+                });
             }
         };
 

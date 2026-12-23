@@ -1,7 +1,7 @@
 import userEvent from '@testing-library/user-event';
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EmoteEffectsPage } from './EmoteEffectsPage';
@@ -46,13 +46,16 @@ const state = {
     fallbackRandomChannelEmotes: true,
     commandsRequireEmotes: false,
     replyWithUsage: true,
-    effects: { float: style, rain: style },
+    splosionStyles: ['rain'],
+    effects: { float: style, rain: style, cube: style, splosion: style },
     combo: { enabled: true, threshold: 5, windowSeconds: 10, showCounter: true, counterPosition: 'top-right', levelEffects: true, fireTrigger: true, levels: [{ count: 10, effect: 'explode' }] },
     seasonal: { mode: 'auto', customImage: '', chance: 100, scale: 100, offsetX: 0, offsetY: 0, ambient: false, dateOverrides: [] },
   },
   effects: [
-    { kind: 'float', displayName: 'Float Up', commandName: 'emotefloatup' },
-    { kind: 'rain', displayName: 'Rain', commandName: 'emoterain' },
+    { kind: 'float', displayName: 'Float Up', commandName: 'emotefloatup', splosionChoice: true },
+    { kind: 'rain', displayName: 'Rain', commandName: 'emoterain', splosionChoice: true },
+    { kind: 'cube', displayName: 'Emote Cube', commandName: 'emotecube', splosionChoice: true },
+    { kind: 'splosion', displayName: 'Emote Splosion', commandName: 'emotesplosion', splosionChoice: false },
   ],
 };
 
@@ -139,6 +142,30 @@ describe('EmoteEffectsPage', () => {
 
     await waitFor(() => expect(saved).toHaveLength(1));
     expect((saved[0] as { effects: Record<string, { speed: number }> }).effects.float.speed).toBe(2.5);
+  });
+
+  it('picks the styles an Emote Splosion can use', async () => {
+    const saved: unknown[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/v1/app/bootstrap')) return Promise.resolve(json(bootstrap));
+      if (init?.method === 'PUT') saved.push(JSON.parse(String(init.body)));
+      return Promise.resolve(json(state));
+    });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: /Effects/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Emote Splosion/ }));
+    const styles = await screen.findByLabelText('Splosion styles');
+    expect(within(styles).queryByText('Emote Splosion')).toBeNull();
+    fireEvent.click(within(styles).getByText('Emote Cube'));
+    fireEvent.click(within(styles).getByText('Rain'));
+    fireEvent.click(within(styles).getByText('Emote Cube'));
+    fireEvent.click(within(styles).getByText('Emote Cube'));
+    fireEvent.click(screen.getByRole('button', { name: /Save Settings/ }));
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect((saved[0] as { splosionStyles: string[] }).splosionStyles).toEqual(['cube']);
   });
 
   it('lists the chat commands', async () => {

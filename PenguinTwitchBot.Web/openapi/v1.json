@@ -26482,7 +26482,8 @@
         "required": [
           "kind",
           "displayName",
-          "commandName"
+          "commandName",
+          "splosionChoice"
         ],
         "type": "object",
         "properties": {
@@ -26494,6 +26495,9 @@
           },
           "commandName": {
             "type": "string"
+          },
+          "splosionChoice": {
+            "type": "boolean"
           }
         }
       },
@@ -26516,6 +26520,7 @@
           "fallbackRandomChannelEmotes",
           "commandsRequireEmotes",
           "replyWithUsage",
+          "splosionStyles",
           "effects",
           "combo",
           "seasonal"
@@ -26587,6 +26592,12 @@
           },
           "replyWithUsage": {
             "type": "boolean"
+          },
+          "splosionStyles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "effects": {
             "type": "object",
@@ -41692,6 +41703,10 @@
         "properties": {
           "json": {
             "type": "string"
+          },
+          "replaceAll": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

@@ -75,6 +75,17 @@ public class EmoteEffectsJsTests
     }
 
     [Fact]
+    public void CubePoints_FillsSixFacesWithoutGoingOverTheCount()
+    {
+        var engine = CreateEngine();
+        engine.Execute("var cube = window.EmoteEffectsCore.cubePoints(150);");
+        Assert.Equal(5, engine.Evaluate("cube.grid").AsNumber());
+        Assert.Equal(150, engine.Evaluate("cube.points.length").AsNumber());
+        Assert.True(engine.Evaluate("cube.points.every(function (p) { return p.some(function (v) { return Math.abs(v) === 1; }); })").AsBoolean());
+        Assert.Equal(3, engine.Evaluate("window.EmoteEffectsCore.cubePoints(3).points.length").AsNumber());
+    }
+
+    [Fact]
     public void StepBall_BouncesOffTheFloorLosingEnergyThenRests()
     {
         var engine = CreateEngine();

@@ -45,7 +45,7 @@ Then add `https://your-domain/redirect` to your Twitch app's redirect URLs.
 
 ### Upload limits
 
-**Max Upload Size** at the top of **Configuration → Tools → Media Library** sets the largest file you can upload anywhere in the bot: media, alerts, sounds and fish. It starts at 50 MB and goes up to 100 MB. Backups have their own, larger limit.
+**Max Upload Size** at the top of **Configuration → Tools → Media Library** sets the largest file you can upload anywhere in the bot: media, alerts, sounds, fish and Starship event imports. It starts at 50 MB and goes up to 100 MB. Backups have their own, larger limit.
 
 A proxy can refuse a file before the bot sees it. nginx allows only 1 MB unless you change it, so set it at least as high as **Max Upload Size**, or higher for backups:
 

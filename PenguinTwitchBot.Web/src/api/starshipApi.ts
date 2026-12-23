@@ -436,10 +436,10 @@ export const validatePreviewStarshipEvent = (
 export const exportStarshipCatalog = () =>
   apiFetch<{ json: string }>('/api/v1/admin/games/starship/events/export');
 
-export const importStarshipEvents = (json: string) =>
+export const importStarshipEvents = (json: string, replaceAll = false) =>
   apiFetch<{ importedCount: number; importedEventTypes: string[]; state: StarshipAdminStateDto }>(
     '/api/v1/admin/games/starship/events/import',
-    { method: 'POST', body: JSON.stringify({ json }) },
+    { method: 'POST', body: JSON.stringify({ json, replaceAll }) },
   );
 
 export const triggerStarshipLiveControl = (action: 'start' | 'advance' | 'stop') =>

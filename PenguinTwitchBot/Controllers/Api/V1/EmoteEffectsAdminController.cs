@@ -21,7 +21,7 @@ public sealed class EmoteEffectsAdminController(
     ILogger<EmoteEffectsAdminController> logger) : ControllerBase
 {
     private static readonly IReadOnlyList<EmoteEffectInfoDto> Effects = EmoteEffectKinds.All
-        .Select(kind => new EmoteEffectInfoDto(kind, EmoteEffectKinds.DisplayNames[kind], EmoteEffectKinds.CommandFor(kind)))
+        .Select(kind => new EmoteEffectInfoDto(kind, EmoteEffectKinds.DisplayNames[kind], EmoteEffectKinds.CommandFor(kind), EmoteEffectKinds.SplosionChoices.Contains(kind)))
         .ToList();
 
     [HttpGet]

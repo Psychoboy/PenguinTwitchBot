@@ -59,6 +59,8 @@ public sealed class EmoteEffectsStore(IServiceScopeFactory scopeFactory) : IEmot
         settings.Providers = [.. (settings.Providers ?? []).OfType<string>()];
         settings.BlockedEmotes = [.. (settings.BlockedEmotes ?? []).OfType<string>()];
         settings.FallbackEmotes = [.. (settings.FallbackEmotes ?? []).OfType<string>()];
+        settings.SplosionStyles = [.. (settings.SplosionStyles ?? []).OfType<string>().Distinct()];
+        if (settings.SplosionStyles.Count == 0) settings.SplosionStyles = new EmoteEffectsSettings().SplosionStyles;
         settings.Combo ??= new();
         settings.Combo.Levels = [.. (settings.Combo.Levels ?? []).OfType<EmoteComboLevel>()];
         settings.Seasonal ??= new();
@@ -77,6 +79,8 @@ public sealed class EmoteEffectsStore(IServiceScopeFactory scopeFactory) : IEmot
         Range(settings.SpawnBudgetPerSecond, 1, 500, "Emotes per second");
         Range(settings.MaxCountPerEffect, 1, 500, "Max emotes per effect");
         Range(settings.MaxSpellLength, 1, EmoteEffectsService.SpellMaxLength, "Max text length");
+        if (settings.SplosionStyles.Any(kind => !EmoteEffectKinds.SplosionChoices.Contains(kind)))
+            throw new ArgumentException("Choose valid styles for Emote Splosion.");
         if (settings.BlockedEmotes.Count > 500 || settings.FallbackEmotes.Count > 200)
             throw new ArgumentException("Too many entries in a list.");
 

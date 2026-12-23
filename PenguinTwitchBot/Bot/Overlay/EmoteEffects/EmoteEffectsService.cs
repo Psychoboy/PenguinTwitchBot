@@ -138,7 +138,9 @@ public sealed class EmoteEffectsService(
         if (!_active) return 0;
         if (!EmoteEffectKinds.IsKnown(request.Effect)) throw new ArgumentException($"Unknown emote effect '{request.Effect}'.");
         var settings = await CurrentAsync();
-        var style = settings.StyleFor(request.Effect);
+        var splosion = request.Effect == EmoteEffectKinds.Splosion;
+        var effect = splosion ? settings.SplosionStyles[Random.Shared.Next(settings.SplosionStyles.Count)] : request.Effect;
+        var style = settings.StyleFor(effect);
         var blocked = settings.BlockedEmotes.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var emotes = (request.Emotes.Count > 0 ? request.Emotes : await FallbackEmotesAsync(settings))
             .Where(emote => !blocked.Contains(emote.Name) && !blocked.Contains(emote.Url)).ToList();
@@ -151,9 +153,11 @@ public sealed class EmoteEffectsService(
         if (request.Effect == EmoteEffectKinds.Spell && string.IsNullOrEmpty(text)) return 0;
 
         // Spell Text needs one emote per dot of its letters to be readable; its length limit keeps that in check.
+        // A Splosion from its chat command skips the per-effect and per-second caps; the overlay's Max on screen still applies.
         var count = text != null ? text.Count(c => c != ' ') * SpellDotsPerLetter
-            : request.Effect == EmoteEffectKinds.Stamp ? 1 : Math.Clamp(request.Count ?? style.Count, 1, 500);
-        var budgeted = !request.IgnoreLimits && text == null;
+            : effect == EmoteEffectKinds.Stamp ? 1
+            : Math.Clamp(request.Count ?? (splosion ? settings.StyleFor(EmoteEffectKinds.Splosion).Count : style.Count), 1, 500);
+        var budgeted = !request.IgnoreLimits && text == null && !(splosion && request.Source == EmoteEffectSources.Command);
         if (budgeted)
         {
             count = Math.Min(count, settings.MaxCountPerEffect);
@@ -165,7 +169,7 @@ public sealed class EmoteEffectsService(
         var sent = await SendAsync("Spawn", new Dictionary<string, object>
         {
             ["id"] = Guid.NewGuid().ToString("N"),
-            ["effect"] = request.Effect,
+            ["effect"] = effect,
             ["source"] = request.Source,
             ["emotes"] = Interleave(emotes).Take(50).Select(emote => new Dictionary<string, string> { ["name"] = emote.Name, ["url"] = emote.Url }).ToList(),
             ["count"] = count,

@@ -29,6 +29,8 @@ Open **Stream Tools → Emote Effects**.
 | Spell Text | Draws a word out of emotes | `!emotetext HYPE` |
 | Giant Stamp | One huge emote slams in and shakes the screen | `!emotestamp` |
 | Stampede | A herd runs across the bottom | `!emotestampede` |
+| Emote Cube | A spinning cube made of emotes bursts apart | `!emotecube` |
+| Emote Splosion | A big burst in a random style, with lots of emotes | `!emotesplosion` |
 
 Each effect has its own count, duration, size, size variance and speed. Spin, Wobble, Pulse, Fade out, Glow and Rainbow can be mixed. Rainbow uses the most GPU, so it starts off.
 
@@ -37,6 +39,8 @@ Each effect has its own count, duration, size, size variance and speed. Spin, Wo
 - **Seasonal decorations** turns hats on or off for that effect. Spell Text starts with it off.
 
 **Spell Text** draws each letter like a scoreboard: a 5 by 7 grid of dots with one emote per dot, so it stays readable. A letter takes 10 to 20 emotes, and long text wraps onto up to three lines. It always uses as many emotes as its letters need, so Count, Size and the emote limits don't apply; the text length does. From chat, the text is cut at **Max Spell Text length**. Actions can use up to 30 characters, such as `%DisplayName% RAID`. It writes letters, numbers, spaces, `!` and `?`.
+
+**Emote Splosion** is the big one, for something like a `!spam` alias. Each time it plays one of the styles you tick (Explode, Firework, Fountain and Emote Cube to start) using that style's settings, but with the Splosion's count, 150 to start. One emote makes a screen full of it; several are mixed by how often each was typed, so `!emotesplosion Kappa Kappa LUL` is two thirds Kappa. From its chat command it skips **Emotes per second** and **Max emotes per effect**, so keep that command for moderators or give it a cooldown or cost. Combos, chat emotes and actions still use those limits, unless the action has **Ignore Limits** on. **Max on screen** still applies, so raise it on the widget if you raise the count.
 
 ## Commands
 
