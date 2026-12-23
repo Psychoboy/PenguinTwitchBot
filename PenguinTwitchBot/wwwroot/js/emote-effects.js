@@ -79,7 +79,7 @@
                 }
             }
         }
-        return { grid: g, points: points };
+        return { grid: g, points: points.slice(0, count) };
     }
 
     function rotateXY(p, ax, ay) {

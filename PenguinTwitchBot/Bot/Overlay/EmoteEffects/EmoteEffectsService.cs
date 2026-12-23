@@ -153,11 +153,11 @@ public sealed class EmoteEffectsService(
         if (request.Effect == EmoteEffectKinds.Spell && string.IsNullOrEmpty(text)) return 0;
 
         // Spell Text needs one emote per dot of its letters to be readable; its length limit keeps that in check.
-        // Splosion is the big one: it skips the per-effect and per-second caps, the overlay's Max on screen still applies.
+        // A Splosion from its chat command skips the per-effect and per-second caps; the overlay's Max on screen still applies.
         var count = text != null ? text.Count(c => c != ' ') * SpellDotsPerLetter
             : effect == EmoteEffectKinds.Stamp ? 1
             : Math.Clamp(request.Count ?? (splosion ? settings.StyleFor(EmoteEffectKinds.Splosion).Count : style.Count), 1, 500);
-        var budgeted = !request.IgnoreLimits && text == null && !(splosion && request.Source != EmoteEffectSources.Passive);
+        var budgeted = !request.IgnoreLimits && text == null && !(splosion && request.Source == EmoteEffectSources.Command);
         if (budgeted)
         {
             count = Math.Min(count, settings.MaxCountPerEffect);

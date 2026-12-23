@@ -117,8 +117,12 @@ public class StarshipEventEditingTests
         var builtIns = settings.EventCatalog.Where(definition => StarshipEventCatalog.IsBuiltIn(definition.EventType)).Select(definition => definition.EventType).ToList();
 
         var file = StarshipEventEditing.Copy(settings);
-        file.EventCatalog = [kept with { Title = "Rebalanced Salvage" }];
-        var catalog = StarshipEventEditing.ReplaceAll(StarshipEventEditing.ExportCatalog(file), settings);
+        var routeChoice = settings.EventCatalog.Single(definition => definition.EventType == "RouteChoice");
+        file.EventCatalog = [kept with { Title = "Rebalanced Salvage" }, routeChoice with { Title = "Renamed Route Choice" }];
+        var json = JsonSerializer.Serialize(new StarshipCatalogExportDocument(2, file.EventCatalog), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var catalog = StarshipEventEditing.ReplaceAll(json, settings);
+
+        Assert.Equal(routeChoice.Title, Assert.Single(catalog, definition => definition.EventType == "RouteChoice").Title);
 
         Assert.Equal("Rebalanced Salvage", Assert.Single(catalog, definition => definition.EventType == kept.EventType).Title);
         Assert.DoesNotContain(catalog, definition => definition.EventType == dropped.EventType);

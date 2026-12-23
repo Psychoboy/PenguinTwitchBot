@@ -272,6 +272,7 @@ public class EmoteEffectsTests
         var spawn = Assert.Single(harness.Spawns);
         Assert.Equal(EmoteEffectKinds.Cube, spawn.Data["effect"]);
         Assert.Equal(EmoteEffectStyle.DefaultFor(EmoteEffectKinds.Cube).DurationMs, spawn.Data["durationMs"]);
+        Assert.Equal(12, await harness.Service.SpawnAsync(new EmoteSpawnRequest(EmoteEffectKinds.Splosion, [new("Kappa", KappaUrl)], EmoteEffectSources.Combo)));
     }
 
     [Fact]

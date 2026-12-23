@@ -114,13 +114,15 @@ public static partial class StarshipEventEditing
         }
     }
 
-    /// <summary>Swaps the catalog for the file's events, keeping their IDs. Built-in events the file leaves out stay.</summary>
+    /// <summary>Swaps the catalog for the file's events, keeping their IDs. Built-in events the file leaves out stay,
+    /// and RouteChoice and StationStop always stay as they are, since catalog exports leave them out.</summary>
     public static List<StarshipEventDefinition> ReplaceAll(string json, StarshipExpeditionSettings settings)
     {
         try
         {
-            var definitions = StarshipEventDocument.ReadMany(json);
-            if (definitions.Any(definition => definition == null)) throw new ArgumentException("Event entry cannot be null.");
+            var read = StarshipEventDocument.ReadMany(json);
+            if (read.Any(definition => definition == null)) throw new ArgumentException("Event entry cannot be null.");
+            var definitions = read.Where(definition => !StarshipEventCatalog.IsStructural(definition.EventType)).ToList();
             var duplicate = definitions.GroupBy(definition => definition.EventType, StringComparer.OrdinalIgnoreCase).FirstOrDefault(group => group.Count() > 1);
             if (duplicate != null) throw new ArgumentException($"The file has more than one event with the ID '{duplicate.Key}'.");
 
