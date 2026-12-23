@@ -75,11 +75,12 @@ namespace PenguinTwitchBot.Controllers
 
             var globalFireworksCap = await FireworksQueueDefaults.GetGlobalMaxQueuedBurstsAsync(_unitOfWork);
             var widgets = overlayLayout.Widgets
-                .Select(w =>
+                .Select(w => (Widget: w, Definition: WidgetRegistry.Find(w.WidgetType)))
+                .Where(x => x.Definition != null)
+                .Select(x =>
                 {
-                    var def = WidgetRegistry.Find(w.WidgetType);
-                    var basePath = def?.SourcePath ?? $"/{w.WidgetType}.html";
-                    var sourcePath = BuildSourcePath(basePath, w.CustomSettings);
+                    var w = x.Widget;
+                    var sourcePath = BuildSourcePath(x.Definition!.SourcePath, w.CustomSettings);
                     if (w.WidgetType.Equals("fireworks", StringComparison.OrdinalIgnoreCase))
                     {
                         sourcePath = QueryHelpers.AddQueryString(

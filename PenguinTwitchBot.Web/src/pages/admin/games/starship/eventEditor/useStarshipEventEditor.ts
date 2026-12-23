@@ -240,15 +240,17 @@ export function useStarshipEventEditor({
   });
 
   const importMutation = useMutation({
-    mutationFn: (vars: { json: string; token: { seq: number; liveSeq: number } }) =>
-      importStarshipEvents(vars.json),
+    mutationFn: (vars: { json: string; replaceAll: boolean; token: { seq: number; liveSeq: number } }) =>
+      importStarshipEvents(vars.json, vars.replaceAll),
     onSuccess: (res, vars) => {
       onStateUpdated(res.state, vars.token);
       setImportModalOpen(false);
       setImportJson('');
       notifications.show({
         color: 'ptbSuccess',
-        message: `Imported ${res.importedCount} event(s): ${res.importedEventTypes.join(', ')}`,
+        message: vars.replaceAll
+          ? `Replaced the catalog with ${res.importedCount} event(s).`
+          : `Imported ${res.importedCount} event(s): ${res.importedEventTypes.join(', ')}`,
       });
     },
     onError: (err) =>

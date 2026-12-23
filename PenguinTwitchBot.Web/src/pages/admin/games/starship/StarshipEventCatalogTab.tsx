@@ -3,6 +3,7 @@ import {
   Alert,
   Badge,
   Button,
+  Checkbox,
   Divider,
   Group,
   Modal,
@@ -17,7 +18,7 @@ import {
   TextInput,
   Tooltip,
 } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
+import { useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
@@ -48,6 +49,7 @@ import { EventPreviewPanel } from './eventEditor/EventPreviewPanel';
 
 export function StarshipEventCatalogTab(props: StarshipEventCatalogTabProps) {
   const editor = useStarshipEventEditor(props);
+  const [replaceAll, setReplaceAll] = useState(false);
   const {
     settings,
     onBeginMutation,
@@ -478,8 +480,14 @@ export function StarshipEventCatalogTab(props: StarshipEventCatalogTabProps) {
       >
         <Stack gap="sm">
           <Text size="xs" c="dimmed">
-            Paste exported single-event JSON or a catalog JSON export (up to 256 KiB per import; split larger catalogs into batches).
+            Paste exported single-event JSON or a catalog JSON export, up to the Max Upload Size set in Media Manager.
           </Text>
+          <Checkbox
+            label="Replace all events"
+            description="Swaps your whole event list for this file, keeping its event IDs. Built-in events the file leaves out stay. Export first if you want a backup."
+            checked={replaceAll}
+            onChange={(e) => setReplaceAll(e.currentTarget.checked)}
+          />
           <Textarea
             minRows={8}
             placeholder='{ "events": [ ... ] }'
@@ -501,19 +509,11 @@ export function StarshipEventCatalogTab(props: StarshipEventCatalogTabProps) {
               disabled={!importJson.trim() || catalogBusy}
               onClick={() => {
                 if (catalogBusy) return;
-                const byteLength = new TextEncoder().encode(importJson).length;
-                if (byteLength > 262144) {
-                  notifications.show({
-                    color: 'ptbError',
-                    message: `Import payload is ${Math.ceil(byteLength / 1024)} KiB, which exceeds the 256 KiB limit. Split the catalog into smaller batches.`,
-                  });
-                  return;
-                }
                 const token = onBeginMutation();
-                importMutation.mutate({ json: importJson, token });
+                importMutation.mutate({ json: importJson, replaceAll, token });
               }}
             >
-              Import Events
+              {replaceAll ? 'Replace All Events' : 'Import Events'}
             </Button>
           </Group>
         </Stack>

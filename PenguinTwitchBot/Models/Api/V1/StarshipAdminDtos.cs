@@ -67,7 +67,7 @@ public sealed record StarshipEventPreviewChoiceDto(
     string NextStepId,
     bool IsDefault);
 
-public sealed record StarshipImportEventsRequest(string Json);
+public sealed record StarshipImportEventsRequest(string Json, bool ReplaceAll = false);
 
 public sealed record StarshipImportEventsResponse(
     int ImportedCount,

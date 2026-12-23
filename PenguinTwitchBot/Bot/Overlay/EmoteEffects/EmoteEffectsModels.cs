@@ -82,6 +82,8 @@ public sealed class EmoteEffectStyle
         EmoteEffectKinds.Spell => new() { Count = 120, DurationMs = 5000, Size = 32, SizeVariance = 0, Pulse = true, Randomness = 20, Seasonal = false },
         EmoteEffectKinds.Stamp => new() { Count = 1, DurationMs = 2500, Size = 420, SizeVariance = 0 },
         EmoteEffectKinds.Stampede => new() { Count = 30, DurationMs = 4000, Size = 72, Wobble = true },
+        EmoteEffectKinds.Cube => new() { Count = 96, DurationMs = 5000, Size = 48, SizeVariance = 0 },
+        EmoteEffectKinds.Splosion => new() { Count = 150 },
         _ => new(),
     };
 }
@@ -140,6 +142,7 @@ public sealed class EmoteEffectsSettings
     public bool FallbackRandomChannelEmotes { get; set; } = true;
     public bool CommandsRequireEmotes { get; set; }
     public bool ReplyWithUsage { get; set; } = true;
+    public List<string> SplosionStyles { get; set; } = [EmoteEffectKinds.Explode, EmoteEffectKinds.Firework, EmoteEffectKinds.Fountain, EmoteEffectKinds.Cube];
     public Dictionary<string, EmoteEffectStyle> Effects { get; set; } = EmoteEffectKinds.All.ToDictionary(kind => kind, EmoteEffectStyle.DefaultFor);
     public EmoteComboSettings Combo { get; set; } = new();
     public EmoteSeasonalSettings Seasonal { get; set; } = new();

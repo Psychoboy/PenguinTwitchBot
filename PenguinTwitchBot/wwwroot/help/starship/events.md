@@ -102,7 +102,9 @@ Earn-time eligibility uses the existing active-viewer/subscriber policy when **O
 
 ## Sharing JSON
 
-**Export JSON** downloads one validated event and fills the JSON text field. **Open JSON File** or **Import as Draft** accepts schema version 2, up to 256 KB. Imports always get a new custom ID and never replace an existing event. Version 1 documents are not imported; export or recreate them using the current editor.
+**Export JSON** downloads one validated event and fills the JSON text field. **Open JSON File** or **Import as Draft** accepts schema version 2. Imports always get a new custom ID and never replace an existing event. Version 1 documents are not imported; export or recreate them using the current editor.
+
+**Import JSON** on the catalog takes a whole catalog export, up to the **Max Upload Size** set in Media Manager, and adds its events as copies. Tick **Replace all events** to swap your event list for the file instead: events keep their IDs, events missing from the file are removed, and built-in events the file leaves out stay. If any event in the file is invalid, nothing changes. Export first if you want a backup. Use it to move a catalog you tuned on one bot to another.
 
 Reward profiles, point types and actions are not bundled in an event export. If its profile reference is absent locally, the editor opens an invalid draft so you can select or create a local profile. This placeholder validation does not create a saved profile. Remap the reference, then choose **Save Event**. A new reward profile created in the event editor is saved with that event.
 
@@ -113,4 +115,4 @@ Reward profiles, point types and actions are not bundled in an event export. If 
 - **Scan does not reveal anything:** check that the event references an enabled reward profile with a weighted tier.
 - **No points awarded:** check the profile/currency, chance, selected ending branch, earn-time eligibility, late-join sequence and explicit caps. Passing deliberately pays nothing.
 - **Changes do not affect the current voyage:** this is intentional snapshot behavior; they apply at the next departure.
-- **An import is rejected:** use a single-event schema-version-2 document, remove unknown fields, and check the size, IDs, step targets, terminal paths and story tokens.
+- **An import is rejected:** use a schema-version-2 event or catalog document, give each event a different ID, remove unknown fields, and check the size, IDs, step targets, terminal paths and story tokens.

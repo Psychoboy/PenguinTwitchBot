@@ -7,7 +7,6 @@ namespace PenguinTwitchBot.Services.Games;
 
 public static partial class StarshipEventEditing
 {
-    public const int MaximumImportBytes = 256 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -94,7 +93,6 @@ public static partial class StarshipEventEditing
 
     public static StarshipEventDefinition Import(string json, StarshipExpeditionSettings settings)
     {
-        if (System.Text.Encoding.UTF8.GetByteCount(json) > MaximumImportBytes) throw new ArgumentException("Event JSON exceeds 256 KB.");
         try
         {
             var definition = StarshipEventDocument.Read(json);
@@ -116,9 +114,41 @@ public static partial class StarshipEventEditing
         }
     }
 
+    /// <summary>Swaps the catalog for the file's events, keeping their IDs. Built-in events the file leaves out stay.</summary>
+    public static List<StarshipEventDefinition> ReplaceAll(string json, StarshipExpeditionSettings settings)
+    {
+        try
+        {
+            var definitions = StarshipEventDocument.ReadMany(json);
+            if (definitions.Any(definition => definition == null)) throw new ArgumentException("Event entry cannot be null.");
+            var duplicate = definitions.GroupBy(definition => definition.EventType, StringComparer.OrdinalIgnoreCase).FirstOrDefault(group => group.Count() > 1);
+            if (duplicate != null) throw new ArgumentException($"The file has more than one event with the ID '{duplicate.Key}'.");
+
+            var working = Copy(settings);
+            working.EventCatalog = settings.EventCatalog
+                .Where(existing => StarshipEventCatalog.IsBuiltIn(existing.EventType) &&
+                    !definitions.Any(definition => string.Equals(definition.EventType, existing.EventType, StringComparison.OrdinalIgnoreCase)))
+                .Select(Copy).ToList();
+            foreach (var definition in definitions)
+            {
+                ValidateShape(definition);
+                working.EventCatalog.Add(Copy(definition) with { SortOrder = working.EventCatalog.Count });
+            }
+            StarshipExpeditionSettings.NormalizeAndValidate(Copy(working));
+            return working.EventCatalog;
+        }
+        catch (JsonException ex)
+        {
+            throw new ArgumentException("Event JSON is malformed or contains unsupported fields.", ex);
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new ArgumentException(ex.Message, ex);
+        }
+    }
+
     public static IReadOnlyList<StarshipEventDefinition> ImportMany(string json, StarshipExpeditionSettings settings)
     {
-        if (System.Text.Encoding.UTF8.GetByteCount(json) > MaximumImportBytes) throw new ArgumentException("Event JSON exceeds 256 KB.");
         try
         {
             var definitions = StarshipEventDocument.ReadMany(json);

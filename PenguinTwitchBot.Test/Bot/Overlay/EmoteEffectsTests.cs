@@ -261,6 +261,29 @@ public class EmoteEffectsTests
     }
 
     [Fact]
+    public async Task Splosion_PicksAChosenStyleWithItsOwnCountPastTheCaps()
+    {
+        var settings = new EmoteEffectsSettings { MaxCountPerEffect = 12, SpawnBudgetPerSecond = 10, SplosionStyles = [EmoteEffectKinds.Cube] };
+        settings.Effects[EmoteEffectKinds.Splosion].Count = 180;
+        var harness = await CreateAsync(settings);
+
+        Assert.Equal(180, await harness.Service.SpawnAsync(new EmoteSpawnRequest(EmoteEffectKinds.Splosion, [new("Kappa", KappaUrl)], EmoteEffectSources.Command)));
+
+        var spawn = Assert.Single(harness.Spawns);
+        Assert.Equal(EmoteEffectKinds.Cube, spawn.Data["effect"]);
+        Assert.Equal(EmoteEffectStyle.DefaultFor(EmoteEffectKinds.Cube).DurationMs, spawn.Data["durationMs"]);
+    }
+
+    [Fact]
+    public void Validate_RejectsSplosionStylesItCannotPlay()
+    {
+        Assert.Throws<ArgumentException>(() => EmoteEffectsStore.Validate(new EmoteEffectsSettings { SplosionStyles = [EmoteEffectKinds.Spell] }));
+        var empty = new EmoteEffectsSettings { SplosionStyles = [] };
+        EmoteEffectsStore.Validate(empty);
+        Assert.Equal(new EmoteEffectsSettings().SplosionStyles, empty.SplosionStyles);
+    }
+
+    [Fact]
     public async Task Spawn_UsesRandomChannelEmotesWhenNoneGiven()
     {
         var harness = await CreateAsync();

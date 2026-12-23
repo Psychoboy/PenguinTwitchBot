@@ -107,6 +107,38 @@ public class StarshipEventEditingTests
     }
 
     [Fact]
+    public void ReplaceAll_SwapsCustomEventsKeepingIdsAndBuiltIns()
+    {
+        var settings = StarshipExpeditionSettings.NormalizeAndValidate(new());
+        var kept = StarshipEventEditing.Duplicate(settings.EventCatalog.Single(definition => definition.EventType == "SalvageSite"), settings);
+        settings.EventCatalog.Add(kept);
+        var dropped = StarshipEventEditing.Duplicate(settings.EventCatalog.Single(definition => definition.EventType == "Hazard"), settings);
+        settings.EventCatalog.Add(dropped);
+        var builtIns = settings.EventCatalog.Where(definition => StarshipEventCatalog.IsBuiltIn(definition.EventType)).Select(definition => definition.EventType).ToList();
+
+        var file = StarshipEventEditing.Copy(settings);
+        file.EventCatalog = [kept with { Title = "Rebalanced Salvage" }];
+        var catalog = StarshipEventEditing.ReplaceAll(StarshipEventEditing.ExportCatalog(file), settings);
+
+        Assert.Equal("Rebalanced Salvage", Assert.Single(catalog, definition => definition.EventType == kept.EventType).Title);
+        Assert.DoesNotContain(catalog, definition => definition.EventType == dropped.EventType);
+        Assert.All(builtIns, id => Assert.Contains(catalog, definition => definition.EventType == id));
+        Assert.Contains(settings.EventCatalog, definition => definition.EventType == dropped.EventType);
+    }
+
+    [Fact]
+    public void ReplaceAll_RejectsRepeatedEventIds()
+    {
+        var settings = StarshipExpeditionSettings.NormalizeAndValidate(new());
+        var custom = StarshipEventEditing.Duplicate(settings.EventCatalog.Single(definition => definition.EventType == "SalvageSite"), settings);
+        var file = StarshipEventEditing.Copy(settings);
+        file.EventCatalog = [custom, custom with { Title = "Again" }];
+
+        var error = Assert.Throws<ArgumentException>(() => StarshipEventEditing.ReplaceAll(StarshipEventEditing.ExportCatalog(file), settings));
+        Assert.Contains(custom.EventType, error.Message);
+    }
+
+    [Fact]
     public void Duplicate_IsIndependentAndPreservesInheritedRewardBinding()
     {
         var settings = StarshipExpeditionSettings.NormalizeAndValidate(new());
@@ -189,10 +221,9 @@ public class StarshipEventEditingTests
     }
 
     [Fact]
-    public void Import_RejectsOversizedAndUnsafeContent()
+    public void Import_RejectsUnsafeContent()
     {
         var settings = StarshipExpeditionSettings.NormalizeAndValidate(new());
-        Assert.Throws<ArgumentException>(() => StarshipEventEditing.Import(new string('x', StarshipEventEditing.MaximumImportBytes + 1), settings));
         var unsafeEvent = settings.EventCatalog[0] with { Description = "!ban viewer" };
         Assert.Throws<ArgumentException>(() => StarshipEventEditing.Import(StarshipEventEditing.Export(unsafeEvent), settings));
     }

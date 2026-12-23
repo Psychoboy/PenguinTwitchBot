@@ -281,6 +281,33 @@ export function EmoteEffectsPage() {
                             </Group>
                           </Accordion.Control>
                           <Accordion.Panel>
+                            {info.kind === 'splosion' ? (
+                              <Stack gap="sm">
+                                <Text size="sm" c="dimmed">
+                                  Each time picks one of the styles below at random, using that style's settings, with a lot more emotes.
+                                  The emotes typed are mixed by how often each was typed. It skips Max emotes per effect and Emotes per second.
+                                </Text>
+                                <NumberInput w={160} allowDecimal={false} label="Count" min={1} max={500} value={style.count} onChange={(v) => patchStyle(info.kind, { count: int(v) })} />
+                                <Chip.Group multiple value={s.splosionStyles} onChange={(v) => v.length > 0 && patch({ splosionStyles: v })}>
+                                  <Group gap="xs" aria-label="Splosion styles">
+                                    {(state?.effects ?? []).filter((e) => e.splosionChoice).map((e) => (
+                                      <Chip key={e.kind} value={e.kind} size="xs">{e.displayName}</Chip>
+                                    ))}
+                                  </Group>
+                                </Chip.Group>
+                                <Group>
+                                  <Button
+                                    size="xs"
+                                    variant="light"
+                                    leftSection={<Play size={13} />}
+                                    loading={test.isPending && test.variables === info.kind}
+                                    onClick={() => test.mutate(info.kind)}
+                                  >
+                                    Test (saved settings)
+                                  </Button>
+                                </Group>
+                              </Stack>
+                            ) : (
                             <Stack gap="sm">
                               <SimpleGrid cols={{ base: 2, sm: 4, lg: 7 }}>
                                 {info.kind !== 'spell' && (
@@ -316,6 +343,7 @@ export function EmoteEffectsPage() {
                                 </Button>
                               </Group>
                             </Stack>
+                            )}
                           </Accordion.Panel>
                         </Accordion.Item>
                       );

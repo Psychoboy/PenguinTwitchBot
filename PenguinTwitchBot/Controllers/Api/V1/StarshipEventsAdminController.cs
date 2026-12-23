@@ -2,6 +2,7 @@ using PenguinTwitchBot.Models.Api.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Commands.Games.Starship;
+using PenguinTwitchBot.Services;
 using PenguinTwitchBot.Services.Games;
 using static PenguinTwitchBot.Controllers.Api.V1.StarshipAdminHelpers;
 
@@ -13,7 +14,8 @@ namespace PenguinTwitchBot.Controllers.Api.V1;
 [Authorize(Roles = "Streamer, Editor")]
 public sealed class StarshipEventsAdminController(
     IStarshipExpeditionSettingsStore settingsStore,
-    StarshipAdminStateBuilder stateBuilder) : ControllerBase
+    StarshipAdminStateBuilder stateBuilder,
+    IUploadLimitSettingsService uploadLimits) : ControllerBase
 {
     [HttpPost("events")]
     [ProducesResponseType(typeof(StarshipAdminStateDto), StatusCodes.Status200OK)]
@@ -289,6 +291,7 @@ public sealed class StarshipEventsAdminController(
     }
 
     [HttpPost("events/import")]
+    [RequestSizeLimit(UploadLimits.MaxRequestBytes)]
     [ProducesResponseType(typeof(StarshipImportEventsResponse), StatusCodes.Status200OK)]
     public async Task<ActionResult<StarshipImportEventsResponse>> ImportEvents(
         [FromBody] StarshipImportEventsRequest request,
@@ -298,6 +301,11 @@ public sealed class StarshipEventsAdminController(
         {
             return Problem(title: "Invalid import", detail: "JSON content is required.", statusCode: StatusCodes.Status400BadRequest);
         }
+        var maxMb = await uploadLimits.GetMaxUploadSizeMbAsync();
+        if (System.Text.Encoding.UTF8.GetByteCount(request.Json) > UploadLimits.ToBytes(maxMb))
+        {
+            return Problem(title: "Import too large", detail: $"Event JSON is over the {maxMb} MB Max Upload Size set in Media Manager.", statusCode: StatusCodes.Status413PayloadTooLarge);
+        }
 
         StarshipExpeditionSettings candidate;
         IReadOnlyList<StarshipEventDefinition> imported;
@@ -305,11 +313,16 @@ public sealed class StarshipEventsAdminController(
         try
         {
             var persisted = StarshipExpeditionSettings.NormalizeAndValidate(await settingsStore.LoadAsync(cancellationToken));
-            imported = StarshipEventEditing.ImportMany(request.Json, persisted);
             candidate = StarshipEventEditing.Copy(persisted);
-            foreach (var ev in imported)
+            if (request.ReplaceAll)
             {
-                candidate.EventCatalog.Add(ev);
+                candidate.EventCatalog = StarshipEventEditing.ReplaceAll(request.Json, persisted);
+                imported = candidate.EventCatalog;
+            }
+            else
+            {
+                imported = StarshipEventEditing.ImportMany(request.Json, persisted);
+                candidate.EventCatalog.AddRange(imported);
             }
 
             candidate = StarshipExpeditionSettings.NormalizeAndValidate(candidate);
