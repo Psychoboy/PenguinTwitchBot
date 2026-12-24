@@ -16732,14 +16732,14 @@
         }
       }
     },
-    "/api/v1/admin/games/starship/live/{action}": {
+    "/api/v1/admin/games/starship/live/{command}": {
       "post": {
         "tags": [
           "StarshipAdmin"
         ],
         "parameters": [
           {
-            "name": "action",
+            "name": "command",
             "in": "path",
             "required": true,
             "schema": {

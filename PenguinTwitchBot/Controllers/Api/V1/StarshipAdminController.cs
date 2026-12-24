@@ -145,16 +145,16 @@ public sealed class StarshipAdminController(
         return Ok(await stateBuilder.BuildStateAfterCommitAsync(reset, warning, cancellationToken));
     }
 
-    [HttpPost("live/{action}")]
+    [HttpPost("live/{command}")]
     [ProducesResponseType(typeof(StarshipExpeditionSnapshot), StatusCodes.Status200OK)]
-    public async Task<ActionResult<StarshipExpeditionSnapshot?>> LiveControl(string action, CancellationToken cancellationToken)
+    public async Task<ActionResult<StarshipExpeditionSnapshot?>> LiveControl(string command, CancellationToken cancellationToken)
     {
         try
         {
             var actor = User?.FindFirst("DisplayName")?.Value ?? User?.Identity?.Name;
             var actorName = string.IsNullOrWhiteSpace(actor) ? "Streamer" : actor;
             var actorUserId = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            switch (action.Trim().ToLowerInvariant())
+            switch (command.Trim().ToLowerInvariant())
             {
                 case "start":
                     return Ok(await expeditionService.StartExpeditionAsync(actorName, cancellationToken: cancellationToken, startedByUserId: actorUserId));
@@ -168,7 +168,7 @@ public sealed class StarshipAdminController(
                     }
                     return Ok(stopped);
                 default:
-                    return Problem(title: "Unknown live action", detail: $"Unknown live action '{action}'.", statusCode: StatusCodes.Status400BadRequest);
+                    return Problem(title: "Unknown live action", detail: $"Unknown live action '{command}'.", statusCode: StatusCodes.Status400BadRequest);
             }
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
