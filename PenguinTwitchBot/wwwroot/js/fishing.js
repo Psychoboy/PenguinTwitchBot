@@ -529,13 +529,19 @@
         }
     }
 
-    // A bigger fish eats the hooked one: show the hooked fish briefly, then the bite.
-    async function playPredatorIntro(username, eatenName, eatenImage, eatenRarity) {
+    // A bigger fish eats the hooked one: hooked, shark approaches, bite, then the predator is revealed.
+    async function playPredatorIntro(username, eatenName, eatenImage, eatenRarity, batchIndex, batchTotal) {
         const eaten = normalizeRarity(eatenRarity);
         badgesRowEl.innerHTML = '';
         rewardsRowEl.classList.remove('show');
         accidentDetailsEl.classList.remove('show');
         comboFooterEl.classList.remove('show');
+        if (batchTotal > 1) {
+            comboPillEl.textContent = `COMBO ${batchIndex}/${batchTotal}`;
+            comboPillEl.classList.add('show');
+        } else {
+            comboPillEl.classList.remove('show');
+        }
         cardContentEl.className = `content rarity-${eaten.cssClass} hooked`;
         usernameEl.textContent = `${username} hooked a ${eatenName}…`;
         fishNameEl.textContent = eatenName;
@@ -550,10 +556,19 @@
         alertEl.offsetHeight;
         scheduleScaleContainer();
         alertEl.classList.add('show');
-        await sleep(1300);
-        cardContentEl.classList.remove('hooked');
-        cardContentEl.classList.add('chomp');
-        await sleep(500);
+        await sleep(1600);
+
+        cardContentEl.classList.replace('hooked', 'approach');
+        usernameEl.textContent = 'Something big is coming…';
+        await sleep(1200);
+
+        cardContentEl.classList.replace('approach', 'bite');
+        usernameEl.textContent = 'CHOMP!';
+        await sleep(900);
+
+        fishImageEl.style.display = 'none';
+        fishNameEl.textContent = `The ${eatenName} got eaten!`;
+        await sleep(600);
     }
 
     async function handleFishingAlert(data) {
@@ -638,7 +653,7 @@
         }
 
         if (!isFailure && eatenFishName) {
-            await playPredatorIntro(username, eatenFishName, eatenFishImageFileName, eatenFishRarity);
+            await playPredatorIntro(username, eatenFishName, eatenFishImageFileName, eatenFishRarity, safeBatchIndex, safeBatchTotal);
         }
 
         // Stage 2: Populate Splash Reveal Card

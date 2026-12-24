@@ -21,6 +21,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
         private readonly IFishingService _fishingService;
         private readonly IFishingHabitsService _habitsService = Substitute.For<IFishingHabitsService>();
         private readonly FishingAnalyticsService _sut;
+        private readonly FishingSettings _settings;
 
         public FishingAnalyticsServiceTests()
         {
@@ -36,7 +37,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
             _context = _serviceProvider.GetRequiredService<ApplicationDbContext>();
 
             _fishingService = Substitute.For<IFishingService>();
-            var settings = new FishingSettings
+            var settings = _settings = new FishingSettings
             {
                 Id = Guid.CreateVersion7(),
                 LineSnapChance = 0.02,
@@ -45,7 +46,9 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
                 TackleBoxLostChance = 0.005,
                 NetBreakChance = 0.01,
                 RepairCostMultiplier = 0.25,
-                BoostMode = false
+                BoostMode = false,
+                ExtraCatchChance = 0,
+                PredatorChance = 0
             };
             _fishingService.GetSettings().Returns(Task.FromResult<FishingSettings?>(settings));
 
@@ -212,6 +215,36 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
 
             Assert.Equal(plan.Sets[^1].Weeks.Select(x => x.CurrentWeeks), result.Weeks.Select(x => x.CurrentWeeks));
         }
+
+        private async Task<double> EarnedPerCastWithoutGear() => (await _sut.TryOdds(null)).Sets[0].Changed.Earned;
+
+        [Fact]
+        public async Task GoldPerCast_CountsExtraCatches()
+        {
+            var baseline = await EarnedPerCastWithoutGear();
+            _settings.ExtraCatchChance = 1;
+
+            Assert.Equal(baseline * 2, await EarnedPerCastWithoutGear(), 6);
+        }
+
+        [Fact]
+        public async Task GoldPerCast_CountsPredatorsSwappingInBiggerFish()
+        {
+            var baseline = await EarnedPerCastWithoutGear();
+            _settings.PredatorChance = 1;
+
+            Assert.True(await EarnedPerCastWithoutGear() > baseline);
+        }
+
+        [Fact]
+        public async Task Simulation_LandsTheExtraCatch()
+        {
+            _settings.LineSnapChance = _settings.RodSnapChance = _settings.ReelJamChance = _settings.TackleBoxLostChance = _settings.NetBreakChance = 0;
+            _settings.ExtraCatchChance = 1;
+
+            var result = await _sut.SimulateFishing(50, []);
+
+            Assert.Equal(100, result.SuccessfulCatches);
+        }
     }
 }
-

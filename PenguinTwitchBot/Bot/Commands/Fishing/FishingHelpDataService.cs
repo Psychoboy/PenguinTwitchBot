@@ -76,7 +76,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 PredatorPercent = Math.Clamp(settings?.PredatorChance ?? FishingSettings.DefaultPredatorChance, 0, 1) * 100,
                 Items = shopItems
                     .Where(i => i.Enabled && !i.IsAdminOnly &&
-                        (FishingValueRules.UsesBoostType(i, FishingBoostType.ExtraCatchChance) || FishingValueRules.UsesBoostType(i, FishingBoostType.PredatorChance)))
+                        (FishingValueRules.TotalBoost(i, FishingBoostType.ExtraCatchChance) > 0 || FishingValueRules.TotalBoost(i, FishingBoostType.PredatorChance) > 0))
                     .OrderBy(i => i.Cost)
                     .Take(6)
                     .Select(CreateItemExample)

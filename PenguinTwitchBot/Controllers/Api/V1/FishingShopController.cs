@@ -141,7 +141,7 @@ public sealed class FishingShopController(
         var shopById = allShopItems.ToDictionary(i => i.Id, i => i);
 
         var currentEquipped = boostsTask.Result
-            .Where(b => b.IsEquipped)
+            .Where(b => b.IsEquipped && !b.IsBroken)
             .Select(b => b.ShopItem ?? (shopById.TryGetValue(b.ShopItemId, out var found) ? found : null))
             .Where(i => i != null)
             .Cast<FishingShopItem>()

@@ -35,6 +35,11 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             }
         }
 
+        public static double TotalBoost(FishingShopItem item, FishingBoostType boostType) =>
+            (item.BoostType == boostType ? item.BoostAmount : 0) +
+            (item.BoostType2 == boostType ? item.BoostAmount2 ?? 0 : 0) +
+            (item.BoostType3 == boostType ? item.BoostAmount3 ?? 0 : 0);
+
         public static bool UsesBoostType(FishingShopItem item, FishingBoostType boostType) =>
             item.BoostType == boostType || item.BoostType2 == boostType || item.BoostType3 == boostType;
 

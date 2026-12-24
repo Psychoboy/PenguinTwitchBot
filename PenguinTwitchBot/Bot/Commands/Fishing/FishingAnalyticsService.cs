@@ -139,29 +139,43 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                     continue;
                 }
 
-                var fish = FishingCalculations.SelectRandomFish(fishTypes, simulationSettings, mockBoosts);
-                var stars = FishingCalculations.CalculateStars(fish, mockBoosts);
-                var weight = FishingCalculations.CalculateWeight(fish, stars, mockBoosts);
-                var gold = FishingCalculations.CalculateGold(fish, stars, weight);
-
-                result.SuccessfulCatches++;
-                result.RarityCounts[fish.Rarity]++;
-
-                if (!result.FishCounts.ContainsKey(fish.Name))
-                    result.FishCounts[fish.Name] = 0;
-                result.FishCounts[fish.Name]++;
-
-                result.StarCounts[stars]++;
-                totalWeight += weight;
-                totalGold += gold;
-
-                if (weight < minWeight)
-                    minWeight = weight;
-
-                if (weight > maxWeight)
+                void Land()
                 {
-                    maxWeight = weight;
-                    heaviestFishName = fish.Name;
+                    var fish = FishingCalculations.SelectRandomFish(fishTypes, simulationSettings, mockBoosts);
+                    if (FishingCalculations.RollEvent(FishingCalculations.GetEventChance(settings.PredatorChance, mockBoosts, FishingBoostType.PredatorChance)) &&
+                        FishingCalculations.TrySelectPredator(fishTypes, fish, simulationSettings, mockBoosts) is { } predator)
+                    {
+                        fish = predator;
+                    }
+                    var stars = FishingCalculations.CalculateStars(fish, mockBoosts);
+                    var weight = FishingCalculations.CalculateWeight(fish, stars, mockBoosts);
+                    var gold = FishingCalculations.CalculateGold(fish, stars, weight);
+
+                    result.SuccessfulCatches++;
+                    result.RarityCounts[fish.Rarity]++;
+
+                    if (!result.FishCounts.ContainsKey(fish.Name))
+                        result.FishCounts[fish.Name] = 0;
+                    result.FishCounts[fish.Name]++;
+
+                    result.StarCounts[stars]++;
+                    totalWeight += weight;
+                    totalGold += gold;
+
+                    if (weight < minWeight)
+                        minWeight = weight;
+
+                    if (weight > maxWeight)
+                    {
+                        maxWeight = weight;
+                        heaviestFishName = fish.Name;
+                    }
+                }
+
+                Land();
+                if (FishingCalculations.RollEvent(FishingCalculations.GetEventChance(settings.ExtraCatchChance, mockBoosts, FishingBoostType.ExtraCatchChance)))
+                {
+                    Land();
                 }
 
                 ConsumeUsesAfterCatch(mockBoosts);
@@ -320,7 +334,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
             var fishingSettings = await _fishingService.GetSettings() ?? new FishingSettings();
             var odds = FishingOdds.From(fishingSettings).Normalize();
-            var goldPerCast = BuildGoldPerCast(fishTypes, odds, bonusTimePercent / 100.0, pricingSettings.BonusLuckMultiplier, fishingSettings.ExtraCatchChance);
+            var goldPerCast = BuildGoldPerCast(fishTypes, odds, bonusTimePercent / 100.0, pricingSettings.BonusLuckMultiplier, fishingSettings.ExtraCatchChance, fishingSettings.PredatorChance);
             double NetGoldPerCast(IReadOnlyCollection<FishingShopItem> gear) => SpendableGold(goldPerCast(gear));
 
             var shopItems = await context.FishingShopItems.AsNoTracking().ToListAsync();
@@ -356,8 +370,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             if (fishTypes.Count == 0) return new FishingWhatIf(current, [], []);
             var shopItems = await context.FishingShopItems.AsNoTracking().ToListAsync();
 
-            var currentGold = BuildGoldPerCast(fishTypes, current, bonusShare, pricingSettings.BonusLuckMultiplier, fishingSettings.ExtraCatchChance);
-            var changedGold = BuildGoldPerCast(fishTypes, (odds ?? current).Normalize(), bonusShare, pricingSettings.BonusLuckMultiplier, fishingSettings.ExtraCatchChance);
+            var currentGold = BuildGoldPerCast(fishTypes, current, bonusShare, pricingSettings.BonusLuckMultiplier, fishingSettings.ExtraCatchChance, fishingSettings.PredatorChance);
+            var changedGold = BuildGoldPerCast(fishTypes, (odds ?? current).Normalize(), bonusShare, pricingSettings.BonusLuckMultiplier, fishingSettings.ExtraCatchChance, fishingSettings.PredatorChance);
 
             var setNumbers = FishingPricePlanner.Timeline(shopItems, 1, _ => 1).Select(x => x.Set).Prepend(0);
             var sets = setNumbers.Select(set =>
@@ -386,7 +400,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             FishingOdds odds,
             double bonusShare,
             double bonusLuckMultiplier,
-            double extraCatchChance)
+            double extraCatchChance,
+            double predatorChance)
         {
             return gear =>
             {
@@ -395,15 +410,13 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 {
                     AccumulateBoosts(item, ref rarityBoost, ref starBoost, ref weightBoost);
                 }
-                var catchesPerSuccess = 1 + Math.Clamp(
-                    (double.IsFinite(extraCatchChance) ? extraCatchChance : 0) +
-                    gear.Sum(i => (i.BoostType == FishingBoostType.ExtraCatchChance ? i.BoostAmount : 0) +
-                        (i.BoostType2 == FishingBoostType.ExtraCatchChance ? i.BoostAmount2 ?? 0 : 0) +
-                        (i.BoostType3 == FishingBoostType.ExtraCatchChance ? i.BoostAmount3 ?? 0 : 0)),
-                    0, 1);
+                double LuckChance(double baseChance, FishingBoostType type) => Math.Clamp(
+                    (double.IsFinite(baseChance) ? baseChance : 0) + gear.Sum(i => FishingValueRules.TotalBoost(i, type)), 0, 1);
+                var catchesPerSuccess = 1 + LuckChance(extraCatchChance, FishingBoostType.ExtraCatchChance);
+                var predator = LuckChance(predatorChance, FishingBoostType.PredatorChance);
 
-                var normalGold = CalculateExpectedGoldWithBoosts(fishTypes, rarityBoost, starBoost, weightBoost);
-                var bonusGold = CalculateExpectedGoldWithBoosts(fishTypes, rarityBoost, starBoost, weightBoost, bonusLuckMultiplier);
+                var normalGold = CalculateExpectedGoldWithBoosts(fishTypes, rarityBoost, starBoost, weightBoost, predatorChance: predator);
+                var bonusGold = CalculateExpectedGoldWithBoosts(fishTypes, rarityBoost, starBoost, weightBoost, bonusLuckMultiplier, predator);
                 return new FishingGoldPerCast(
                     (normalGold + ((bonusGold - normalGold) * bonusShare)) * odds.SuccessChance * catchesPerSuccess,
                     CalculateExpectedDurabilityUpkeep(gear, odds.RepairCostMultiplier),
@@ -496,7 +509,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             double rarityBoost,
             double starBoost,
             double weightBoost,
-            double globalRarityMultiplier = 1.0)
+            double globalRarityMultiplier = 1.0,
+            double predatorChance = 0)
         {
             var rarityWeights = FishingRarityWeightProfiles.CreateAvailableWeights(fishTypes);
 
@@ -515,48 +529,54 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
             var starProbabilities = BuildStarProbabilities(starBoost);
             var weightMultiplier = 1.0 + weightBoost;
-            double expectedGold = 0.0;
+            double FishGold(FishType fish) => starProbabilities.Sum(s => s.Value * ExpectedCatchGold(fish, s.Key, weightMultiplier));
 
-            foreach (var (rarity, rarityWeight) in rarityWeights)
+            // Fish in a rarity split its weight evenly, matching how a cast picks one.
+            Dictionary<FishType, double> Odds(IEnumerable<FishType> pool)
             {
-                var fishOfRarity = fishTypes.Where(f => f.Rarity == rarity).ToList();
-                if (!fishOfRarity.Any()) continue;
+                var byRarity = pool.Where(f => rarityWeights.GetValueOrDefault(f.Rarity) > 0).GroupBy(f => f.Rarity).ToList();
+                var total = byRarity.Sum(g => rarityWeights[g.Key]);
+                return total <= 0
+                    ? []
+                    : byRarity.SelectMany(g => g.Select(f => (f, rarityWeights[g.Key] / total / g.Count()))).ToDictionary(x => x.f, x => x.Item2);
+            }
 
-                var rarityProbability = rarityWeight / totalRarityWeight;
-                var perFishProbability = rarityProbability / fishOfRarity.Count;
-
-                foreach (var fish in fishOfRarity)
-                {
-                    foreach (var (stars, starProb) in starProbabilities)
-                    {
-                        var avgWeightMultiplier = (0.8 + 1.13) / 2.0;
-                        var starWeightMultiplier = stars switch { 3 => 1.5, 2 => 1.2, _ => 1.0 };
-                        var expectedWeight = fish.BaseWeight * avgWeightMultiplier * starWeightMultiplier * weightMultiplier;
-
-                        var (minGoldMultiplier, maxGoldMultiplier) = stars switch
-                        {
-                            3 => (1.25, 1.41),
-                            2 => (1.0, 1.25),
-                            _ => (0.75, 1.0)
-                        };
-
-                        var avgGoldMultiplier = (minGoldMultiplier + maxGoldMultiplier) / 2.0;
-                        var weightGoldMultiplier = 1.0;
-                        if (fish.BaseWeight > 0)
-                        {
-                            var weightRatio = expectedWeight / fish.BaseWeight;
-                            weightGoldMultiplier = 0.9 + ((weightRatio - 0.8) / (1.13 - 0.8) * 0.165);
-                            weightGoldMultiplier = Math.Max(0.9, Math.Min(1.065, weightGoldMultiplier));
-                        }
-
-                        var gold = fish.BaseGold * avgGoldMultiplier * weightGoldMultiplier;
-                        gold = Math.Max(1, gold);
-                        expectedGold += perFishProbability * starProb * gold;
-                    }
-                }
+            double expectedGold = 0.0;
+            foreach (var (fish, probability) in Odds(fishTypes))
+            {
+                var hookedGold = FishGold(fish);
+                var predators = predatorChance > 0 ? Odds(FishingCalculations.PredatorCandidates(fishTypes, fish)) : [];
+                expectedGold += probability * (predators.Count == 0
+                    ? hookedGold
+                    : (1 - predatorChance) * hookedGold + predatorChance * predators.Sum(p => p.Value * FishGold(p.Key)));
             }
 
             return expectedGold;
+        }
+
+        private static double ExpectedCatchGold(FishType fish, int stars, double weightMultiplier)
+        {
+            var avgWeightMultiplier = (0.8 + 1.13) / 2.0;
+            var starWeightMultiplier = stars switch { 3 => 1.5, 2 => 1.2, _ => 1.0 };
+            var expectedWeight = fish.BaseWeight * avgWeightMultiplier * starWeightMultiplier * weightMultiplier;
+
+            var (minGoldMultiplier, maxGoldMultiplier) = stars switch
+            {
+                3 => (1.25, 1.41),
+                2 => (1.0, 1.25),
+                _ => (0.75, 1.0)
+            };
+
+            var avgGoldMultiplier = (minGoldMultiplier + maxGoldMultiplier) / 2.0;
+            var weightGoldMultiplier = 1.0;
+            if (fish.BaseWeight > 0)
+            {
+                var weightRatio = expectedWeight / fish.BaseWeight;
+                weightGoldMultiplier = 0.9 + ((weightRatio - 0.8) / (1.13 - 0.8) * 0.165);
+                weightGoldMultiplier = Math.Max(0.9, Math.Min(1.065, weightGoldMultiplier));
+            }
+
+            return Math.Max(1, fish.BaseGold * avgGoldMultiplier * weightGoldMultiplier);
         }
 
         private static Dictionary<int, double> BuildStarProbabilities(double totalStarBoost)

@@ -495,12 +495,15 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             List<UserFishingBoost> boosts,
             FishingFrenzyState? activeFrenzy = null)
         {
-            var candidates = fishTypes
+            var candidates = PredatorCandidates(fishTypes, hooked);
+            return candidates.Count == 0 ? null : RollFishFromPool(candidates, settings, boosts, activeFrenzy);
+        }
+
+        public static List<FishType> PredatorCandidates(List<FishType> fishTypes, FishType hooked) =>
+            fishTypes
                 .Where(f => f.Enabled && f.Id != hooked.Id && f.PersonUserId == null && f.BaseWeight > hooked.BaseWeight)
                 .Where(f => f.Rarity == hooked.Rarity || f.Rarity == hooked.Rarity + 1)
                 .ToList();
-            return candidates.Count == 0 ? null : RollFishFromPool(candidates, settings, boosts, activeFrenzy);
-        }
 
         public static List<FishingTriggeredBoostInfo> GetEventBoostAttributions(List<UserFishingBoost> boosts, FishingBoostType boostType, string reason) =>
             boosts

@@ -309,25 +309,51 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             var extraChance = FishingCalculations.GetEventChance(settings?.ExtraCatchChance, activeBoosts, FishingBoostType.ExtraCatchChance);
             if (FishingCalculations.RollEvent(extraChance))
             {
-                FishCatch? savedExtra = null;
+                var progress = new SavedCatchProgress();
                 try
                 {
-                    var extra = await LandCatchAsync(userId, username, fishTypes, settings, activeBoosts, activeFrenzy, deferRewards, isExtra: true, c => savedExtra = c);
+                    var extra = await LandCatchAsync(userId, username, fishTypes, settings, activeBoosts, activeFrenzy, deferRewards, isExtra: true, progress);
                     extra.TriggeredBoosts.InsertRange(0, FishingCalculations.GetEventBoostAttributions(activeBoosts, FishingBoostType.ExtraCatchChance, "Extra catch"));
                     result.ExtraCatch = extra;
                 }
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "Extra catch failed for {Username}; keeping the main catch", username);
-                    // Already saved: hand it back so its deferred gold is still settled.
-                    if (savedExtra != null && deferRewards)
+                    if (progress.Saved != null)
                     {
-                        result.ExtraCatch = new FishingAttemptResult { FishCatch = savedExtra, IsExtraCatch = true };
+                        result.ExtraCatch = await RecoverSavedCatchAsync(progress, userId, username, deferRewards);
                     }
                 }
             }
 
             return result;
+        }
+
+        private async Task<FishingAttemptResult> RecoverSavedCatchAsync(SavedCatchProgress progress, string userId, string username, bool deferRewards)
+        {
+            var rewards = progress.Rewards;
+            if (!deferRewards && !progress.Paid)
+            {
+                try
+                {
+                    rewards = await AwardDeferredCatchRewardsAsync(progress.Saved!.Id, userId, username, progress.Saved.GoldEarned, rewards);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Could not pay the saved extra catch {CatchId}", progress.Saved!.Id);
+                    rewards = [];
+                }
+            }
+
+            // Deferred catches are paid by the caller once the overlay shows them.
+            return new FishingAttemptResult { FishCatch = progress.Saved, IsExtraCatch = true, PointRewardsAwarded = rewards };
+        }
+
+        private sealed class SavedCatchProgress
+        {
+            public FishCatch? Saved { get; set; }
+            public List<FishingPointRewardAwarded> Rewards { get; set; } = [];
+            public bool Paid { get; set; }
         }
 
         private async Task<FishingAttemptResult> LandCatchAsync(
@@ -339,7 +365,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             FishingFrenzyState? activeFrenzy,
             bool deferRewards,
             bool isExtra,
-            Action<FishCatch>? onPersisted = null)
+            SavedCatchProgress? progress = null)
         {
             var selection = FishingCalculations.SelectRandomFishWithDetails(fishTypes, settings, activeBoosts, activeFrenzy);
             var fishType = selection.Fish;
@@ -401,7 +427,21 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             try
             {
             fishCatch.FishType = fishType;
-            onPersisted?.Invoke(fishCatch);
+            progress?.Saved = fishCatch;
+            var fishCategoryNames = fishType.Categories.Select(c => c.Category).ToList();
+
+            // Rewards come before tournament work so a catch that fails later is never left unpaid.
+            // With deferRewards (registered overlay), gold and points wait until the overlay shows the fish.
+            var pointRewardsAwarded = await CalculatePlannedCatchPointRewardsAsync(
+                fishType.Rarity, fishCategoryNames, stars, weight, gold, isNewSpecies, isPersonalBest, settings);
+            progress?.Rewards = pointRewardsAwarded;
+            if (!deferRewards)
+            {
+                await _fishingService.AddGoldToUser(userId, username, gold);
+                pointRewardsAwarded = await CreditCatchPointRewardsAsync(userId, pointRewardsAwarded);
+                progress?.Rewards = pointRewardsAwarded;
+                progress?.Paid = true;
+            }
 
             var activeTournaments = await db.FishingTournaments.Query()
                 .AsNoTracking()
@@ -414,7 +454,6 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 .ToListAsync();
 
             var matchedTournaments = new List<FishingTournamentCatchSummary>();
-            var fishCategoryNames = fishType.Categories.Select(c => c.Category).ToList();
 
             if (activeTournaments.Count > 0)
             {
@@ -496,22 +535,6 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 }
             }
 
-            // Evaluate built-in multi-point catch rewards; when deferRewards is true (registered overlay active),
-            // gold and points are credited only when the authenticated overlay confirms the fish is displayed.
-            List<FishingPointRewardAwarded> pointRewardsAwarded;
-            if (deferRewards)
-            {
-                pointRewardsAwarded = await CalculatePlannedCatchPointRewardsAsync(
-                    fishType.Rarity, fishCategoryNames, stars, weight, gold, isNewSpecies, isPersonalBest, settings);
-            }
-            else
-            {
-                await _fishingService.AddGoldToUser(userId, username, gold);
-                var planned = await CalculatePlannedCatchPointRewardsAsync(
-                    fishType.Rarity, fishCategoryNames, stars, weight, gold, isNewSpecies, isPersonalBest, settings);
-                pointRewardsAwarded = await CreditCatchPointRewardsAsync(userId, planned);
-            }
-
             // Broadcast the new catch to all connected clients via SignalR
             try
             {
@@ -584,7 +607,16 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
             if (gold > 0)
             {
-                await _fishingService.AddGoldToUser(userId, username, gold);
+                try
+                {
+                    await _fishingService.AddGoldToUser(userId, username, gold);
+                }
+                catch
+                {
+                    // Nothing was paid, so a retry must be allowed to pay it.
+                    _settledDeferredCatchIds.TryRemove(catchId, out _);
+                    throw;
+                }
             }
 
             return await CreditCatchPointRewardsAsync(userId, plannedPointRewards);

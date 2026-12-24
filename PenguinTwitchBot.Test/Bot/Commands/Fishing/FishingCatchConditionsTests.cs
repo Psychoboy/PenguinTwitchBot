@@ -72,9 +72,11 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
             Assert.Equal(boostMode, saved.BoostModeActive);
         }
     
+        private IFishingService _lastFishingService = null!;
+
         private (FishingGameplayService Sut, IFishingInventoryService Inventory) Create(FishingSettings settings, List<FishType> fish)
         {
-            var fishingService = Substitute.For<IFishingService>();
+            var fishingService = _lastFishingService = Substitute.For<IFishingService>();
             fishingService.GetAllFishTypes().Returns(fish);
             fishingService.GetSettings().Returns(settings);
             var inventory = Substitute.For<IFishingInventoryService>();
@@ -120,6 +122,41 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
             Assert.NotNull(result.ExtraCatch?.FishCatch);
             Assert.True(result.ExtraCatch!.IsExtraCatch);
             Assert.Equal(2, await _context.FishCatches.CountAsync());
+        }
+
+        [Fact]
+        public async Task ExtraCatch_FailingAfterItIsSaved_IsStillPaidWithoutDeferredRewards()
+        {
+            var (sut, inventory) = Create(new FishingSettings { LineSnapChance = 0, RodSnapChance = 0, ExtraCatchChance = 1, PredatorChance = 0 }, [_fish]);
+            inventory.ConsumeItemDurability(Arg.Any<string>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<double>()).Returns(_ =>
+            {
+                _context.Database.ExecuteSqlRaw("DROP TABLE \"FishingTournaments\"");
+                return new List<FishingBrokenItemInfo>();
+            });
+
+            var result = await sut.PerformFishingAttempt("123", "viewer");
+
+            Assert.NotNull(result.ExtraCatch?.FishCatch);
+            var paid = _lastFishingService.ReceivedCalls()
+                .Where(c => c.GetMethodInfo().Name == nameof(IFishingService.AddGoldToUser))
+                .Select(c => (int)c.GetArguments()[2]!)
+                .Order()
+                .ToList();
+            Assert.Equal(new[] { result.FishCatch!.GoldEarned, result.ExtraCatch!.FishCatch!.GoldEarned }.Order(), paid);
+        }
+
+        [Fact]
+        public async Task DeferredSettlement_CanBeRetriedWhenTheGoldWriteFails()
+        {
+            var (sut, _) = Create(new FishingSettings(), [_fish]);
+            var catchId = Guid.NewGuid();
+            _lastFishingService.AddGoldToUser("123", "viewer", 25).Returns(Task.FromException<bool>(new InvalidOperationException("db down")), Task.FromResult(true));
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => sut.AwardDeferredCatchRewardsAsync(catchId, "123", "viewer", 25, []));
+            await sut.AwardDeferredCatchRewardsAsync(catchId, "123", "viewer", 25, []);
+            await sut.AwardDeferredCatchRewardsAsync(catchId, "123", "viewer", 25, []);
+
+            await _lastFishingService.Received(2).AddGoldToUser("123", "viewer", 25);
         }
 
         [Fact]
