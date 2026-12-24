@@ -84,6 +84,8 @@ internal static class FishingViewerHelpers
         FishingBoostType.SpecificCategoryBoost => "Category-Specific",
         FishingBoostType.WeightBoost => "Weight Boost",
         FishingBoostType.StarBoost => "Star Boost",
+        FishingBoostType.ExtraCatchChance => "Extra Catch",
+        FishingBoostType.PredatorChance => "Predator",
         _ => boostType.ToString()
     };
 }

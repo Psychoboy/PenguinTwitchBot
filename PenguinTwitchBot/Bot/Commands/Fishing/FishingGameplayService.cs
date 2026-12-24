@@ -292,13 +292,72 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
             var activeBoosts = userBoosts.Where(b => !b.IsBroken).ToList();
             var activeFrenzy = _frenzyService?.GetActiveFrenzy();
+            var result = await LandCatchAsync(userId, username, fishTypes, settings, activeBoosts, activeFrenzy, deferRewards, isExtra: false);
+
+            try
+            {
+                await _inventoryService.ConsumeItemUses(userId, userBoosts.Select(b => b.Id));
+                var repairMultiplier = settings?.RepairCostMultiplier ?? 0.0;
+                result.BrokenItems = await _inventoryService.ConsumeItemDurability(userId, userBoosts.Select(b => b.Id), repairMultiplier);
+            }
+            catch (Exception postPersistEx)
+            {
+                postPersistEx.Data[CatchPersistedErrorKey] = true;
+                throw;
+            }
+
+            var extraChance = FishingCalculations.GetEventChance(settings?.ExtraCatchChance, activeBoosts, FishingBoostType.ExtraCatchChance);
+            if (FishingCalculations.RollEvent(extraChance))
+            {
+                FishCatch? savedExtra = null;
+                try
+                {
+                    var extra = await LandCatchAsync(userId, username, fishTypes, settings, activeBoosts, activeFrenzy, deferRewards, isExtra: true, c => savedExtra = c);
+                    extra.TriggeredBoosts.InsertRange(0, FishingCalculations.GetEventBoostAttributions(activeBoosts, FishingBoostType.ExtraCatchChance, "Extra catch"));
+                    result.ExtraCatch = extra;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Extra catch failed for {Username}; keeping the main catch", username);
+                    // Already saved: hand it back so its deferred gold is still settled.
+                    if (savedExtra != null && deferRewards)
+                    {
+                        result.ExtraCatch = new FishingAttemptResult { FishCatch = savedExtra, IsExtraCatch = true };
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        private async Task<FishingAttemptResult> LandCatchAsync(
+            string userId,
+            string username,
+            List<FishType> fishTypes,
+            FishingSettings? settings,
+            List<UserFishingBoost> activeBoosts,
+            FishingFrenzyState? activeFrenzy,
+            bool deferRewards,
+            bool isExtra,
+            Action<FishCatch>? onPersisted = null)
+        {
             var selection = FishingCalculations.SelectRandomFishWithDetails(fishTypes, settings, activeBoosts, activeFrenzy);
             var fishType = selection.Fish;
+            var triggeredBoosts = selection.TriggeredBoosts;
+
+            FishType? eatenFish = null;
+            var predatorChance = FishingCalculations.GetEventChance(settings?.PredatorChance, activeBoosts, FishingBoostType.PredatorChance);
+            if (FishingCalculations.RollEvent(predatorChance) &&
+                FishingCalculations.TrySelectPredator(fishTypes, fishType, settings, activeBoosts, activeFrenzy) is { } predator)
+            {
+                eatenFish = fishType;
+                fishType = predator;
+                triggeredBoosts.AddRange(FishingCalculations.GetEventBoostAttributions(activeBoosts, FishingBoostType.PredatorChance, "Predator"));
+            }
+
             var stars = FishingCalculations.CalculateStars(fishType, activeBoosts);
             var weight = FishingCalculations.CalculateWeight(fishType, stars, activeBoosts);
             var gold = FishingCalculations.CalculateGold(fishType, stars, weight);
-
-            var triggeredBoosts = selection.TriggeredBoosts;
             triggeredBoosts.AddRange(FishingCalculations.GetWeightBoostAttributions(activeBoosts));
 
             using var scope = _scopeFactory.CreateScope();
@@ -342,6 +401,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             try
             {
             fishCatch.FishType = fishType;
+            onPersisted?.Invoke(fishCatch);
 
             var activeTournaments = await db.FishingTournaments.Query()
                 .AsNoTracking()
@@ -452,13 +512,6 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 pointRewardsAwarded = await CreditCatchPointRewardsAsync(userId, planned);
             }
 
-            // Consume uses from all equipped items in a single batched update
-            await _inventoryService.ConsumeItemUses(userId, userBoosts.Select(b => b.Id));
-
-            // Consume durability from all equipped items
-            var repairMultiplier = settings?.RepairCostMultiplier ?? 0.0;
-            var brokenItems = await _inventoryService.ConsumeItemDurability(userId, userBoosts.Select(b => b.Id), repairMultiplier);
-
             // Broadcast the new catch to all connected clients via SignalR
             try
             {
@@ -487,7 +540,6 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             {
                 Outcome = FishingAttemptOutcome.CaughtFish,
                 FishCatch = fishCatch,
-                BrokenItems = brokenItems,
                 IsNewSpecies = isNewSpecies,
                 IsPersonalBest = isPersonalBest,
                 PreviousBestWeight = previousBestWeight,
@@ -497,7 +549,9 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 ActiveFrenzyName = activeFrenzy?.Name,
                 TriggeredBoosts = triggeredBoosts,
                 MatchedTournaments = matchedTournaments,
-                PointRewardsAwarded = pointRewardsAwarded
+                PointRewardsAwarded = pointRewardsAwarded,
+                IsExtraCatch = isExtra,
+                EatenFish = eatenFish
             };
             }
             catch (Exception postPersistEx)

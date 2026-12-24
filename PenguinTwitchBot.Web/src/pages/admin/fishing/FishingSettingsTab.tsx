@@ -69,6 +69,8 @@ export function FishingSettingsTab({
         tackleBoxLostChance: submitted.tackleBoxLostChance,
         netBreakChance: submitted.netBreakChance,
         repairCostMultiplier: submitted.repairCostMultiplier,
+        extraCatchChance: submitted.extraCatchChance,
+        predatorChance: submitted.predatorChance,
         rarityUncommonThreshold: submitted.rarityUncommonThreshold,
         rarityRareThreshold: submitted.rarityRareThreshold,
         rarityEpicThreshold: submitted.rarityEpicThreshold,
@@ -314,6 +316,36 @@ export function FishingSettingsTab({
               value={draft.repairCostMultiplier}
               onChange={(v) =>
                 typeof v === 'number' && setDraft((p) => ({ ...p, repairCostMultiplier: v }))
+              }
+            />
+          </SimpleGrid>
+
+          <Divider label="Lucky Casts (0.0 - 1.0)" labelPosition="left" />
+          <SimpleGrid cols={{ base: 1, sm: 2, md: 6 }} spacing="sm">
+            <NumberInput
+              size="xs"
+              label="Extra Catch"
+              description="A second fish on the same cast"
+              min={0}
+              max={1}
+              step={0.001}
+              decimalScale={4}
+              value={draft.extraCatchChance}
+              onChange={(v) =>
+                typeof v === 'number' && setDraft((p) => ({ ...p, extraCatchChance: v }))
+              }
+            />
+            <NumberInput
+              size="xs"
+              label="Predator"
+              description="A bigger fish eats the catch"
+              min={0}
+              max={1}
+              step={0.001}
+              decimalScale={4}
+              value={draft.predatorChance}
+              onChange={(v) =>
+                typeof v === 'number' && setDraft((p) => ({ ...p, predatorChance: v }))
               }
             />
           </SimpleGrid>

@@ -21,6 +21,9 @@ namespace PenguinTwitchBot.Database.Bot.Models.Fishing
         public List<FishingTriggeredBoostInfo> TriggeredBoosts { get; set; } = new();
         public List<FishingTournamentCatchSummary> MatchedTournaments { get; set; } = new();
         public List<FishingPointRewardAwarded> PointRewardsAwarded { get; set; } = new();
+        public bool IsExtraCatch { get; set; }
+        public FishType? EatenFish { get; set; }
+        public FishingAttemptResult? ExtraCatch { get; set; }
     }
 
     public enum FishingAttemptOutcome

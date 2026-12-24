@@ -516,6 +516,46 @@
     }
 
     // --- Main Catch / Accident Handler ---
+    function showFishImage(fileName) {
+        if (fileName && fileName.length > 0) {
+            fishImageEl.src = '/fishes/' + fileName;
+            fishImageEl.style.display = 'block';
+            fishImageEl.style.animation = 'none';
+            fishImageEl.offsetHeight;
+            fishImageEl.style.animation = '';
+        } else {
+            fishImageEl.src = '';
+            fishImageEl.style.display = 'none';
+        }
+    }
+
+    // A bigger fish eats the hooked one: show the hooked fish briefly, then the bite.
+    async function playPredatorIntro(username, eatenName, eatenImage, eatenRarity) {
+        const eaten = normalizeRarity(eatenRarity);
+        badgesRowEl.innerHTML = '';
+        rewardsRowEl.classList.remove('show');
+        accidentDetailsEl.classList.remove('show');
+        comboFooterEl.classList.remove('show');
+        cardContentEl.className = `content rarity-${eaten.cssClass} hooked`;
+        usernameEl.textContent = `${username} hooked a ${eatenName}…`;
+        fishNameEl.textContent = eatenName;
+        accidentIconEl.style.display = 'none';
+        showFishImage(eatenImage);
+        rarityEl.className = `rarity ${eaten.cssClass}`;
+        rarityEl.textContent = eaten.label;
+        starsEl.style.display = 'none';
+        statsRowEl.style.display = 'none';
+
+        alertEl.style.display = 'block';
+        alertEl.offsetHeight;
+        scheduleScaleContainer();
+        alertEl.classList.add('show');
+        await sleep(1300);
+        cardContentEl.classList.remove('hooked');
+        cardContentEl.classList.add('chomp');
+        await sleep(500);
+    }
+
     async function handleFishingAlert(data) {
         const {
             username = 'Unknown',
@@ -538,6 +578,10 @@
             isPersonalBest = false,
             isServerRecord = false,
             isFrenzyBonus = false,
+            isExtraCatch = false,
+            eatenFishName = '',
+            eatenFishImageFileName = '',
+            eatenFishRarity = '',
             triggeredBoosts = [],
             tournamentMatches = [],
             pointRewards = [],
@@ -573,7 +617,7 @@
 
         // Track multi-cast combo state
         if (safeBatchTotal > 1) {
-            if (safeBatchIndex === 1 || comboState.username !== username) {
+            if ((safeBatchIndex === 1 && !isExtraCatch) || comboState.username !== username) {
                 comboState = { username, totalGold: 0, catches: 0, batchTotal: safeBatchTotal };
             }
             if (!isFailure) {
@@ -585,12 +629,16 @@
         }
 
         // Stage 1: LurkBait cast/bobber animation (slightly snappier on combo items 2..N, still respecting castAnimationMs)
-        if (enableCastAnimation) {
+        if (enableCastAnimation && !isExtraCatch) {
             const baseAnimMs = Math.max(600, toFiniteNumber(castAnimationMs, 1600));
             const animMs = safeBatchTotal > 1 && safeBatchIndex > 1
                 ? Math.max(1000, Math.floor(baseAnimMs * 0.65))
                 : baseAnimMs;
             await playCastAnimation(username, animMs, safeBatchIndex, safeBatchTotal, soundEnabled, effectiveCastVol, effectiveBiteVol, castSoundUrl, biteSoundUrl);
+        }
+
+        if (!isFailure && eatenFishName) {
+            await playPredatorIntro(username, eatenFishName, eatenFishImageFileName, eatenFishRarity);
         }
 
         // Stage 2: Populate Splash Reveal Card
@@ -641,17 +689,15 @@
             }
         } else {
             cardContentEl.classList.add(`rarity-${normalized.cssClass}`);
-            usernameEl.textContent = `${username} caught:`;
+            usernameEl.textContent = isExtraCatch
+                ? `${username} …and another one!`
+                : eatenFishName ? `${username} landed a predator:` : `${username} caught:`;
             fishNameEl.textContent = fishName;
             accidentIconEl.style.display = 'none';
+            showFishImage(imageFileName);
 
-            if (imageFileName && imageFileName.length > 0) {
-                fishImageEl.src = '/fishes/' + imageFileName;
-                fishImageEl.style.display = 'block';
-            } else {
-                fishImageEl.src = '';
-                fishImageEl.style.display = 'none';
-            }
+            if (eatenFishName) addBadge(`🦈 ATE A ${eatenFishName.toUpperCase()}!`, 'badge-predator');
+            if (isExtraCatch) addBadge('🎣 DOUBLE CATCH!', 'badge-extra');
 
             // Contextual highlight badges
             if (isNewSpecies) addBadge('✨ NEW DEX!', 'badge-dex');
@@ -734,11 +780,11 @@
             }).catch(() => {});
         }
 
-        const isHypeCatch = isFailure || isNewSpecies || isPersonalBest || isServerRecord ||
+        const isHypeCatch = isFailure || isNewSpecies || isPersonalBest || isServerRecord || isExtraCatch || !!eatenFishName ||
             normalized.cssClass === 'epic' || normalized.cssClass === 'legendary' || normalized.cssClass === 'mythical';
 
         if (!isFailure) {
-            launchParticleBurst(normalized.cssClass, isNewSpecies || isServerRecord);
+            launchParticleBurst(normalized.cssClass, isNewSpecies || isServerRecord || isExtraCatch || !!eatenFishName);
         }
 
         currentCatchAudio = playSound(

@@ -256,6 +256,26 @@ export function FishingOverlayFrenzyTab({
             <Button
               size="xs"
               variant="light"
+              color="teal"
+              leftSection={<Play size={12} />}
+              disabled={presetMutation.isPending}
+              onClick={() => presetMutation.mutate('doublecatch')}
+            >
+              Test Double Catch
+            </Button>
+            <Button
+              size="xs"
+              variant="light"
+              color="grape"
+              leftSection={<Play size={12} />}
+              disabled={presetMutation.isPending}
+              onClick={() => presetMutation.mutate('predator')}
+            >
+              Test Predator
+            </Button>
+            <Button
+              size="xs"
+              variant="light"
               color="ptbError"
               leftSection={<Play size={12} />}
               disabled={presetMutation.isPending}

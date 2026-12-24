@@ -76,6 +76,8 @@ const BOOST_OPTIONS = [
   { value: 'WeightBoost', label: 'Weight Boost' },
   { value: 'SpecificFishBoost', label: 'Fish-Specific' },
   { value: 'SpecificCategoryBoost', label: 'Category-Specific' },
+  { value: 'ExtraCatchChance', label: 'Extra Catch' },
+  { value: 'PredatorChance', label: 'Predator' },
 ];
 
 const ITEM_TYPE_OPTIONS = [

@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223163914_RemoveCurlingOverlayWidgets";
+    public override string LastMigrationId => "20261224130259_FishingBonusEvents";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1407,6 +1407,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("Enabled")
                     .HasColumnType("boolean");
 
+                b.Property<double>("ExtraCatchChance")
+                    .HasColumnType("double precision");
+
                 b.Property<string>("FrenzySoundPath")
                     .HasColumnType("text");
 
@@ -1421,6 +1424,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<bool>("OnlineOnly")
                     .HasColumnType("boolean");
+
+                b.Property<double>("PredatorChance")
+                    .HasColumnType("double precision");
 
                 b.Property<string>("QuickTournamentRewardsJson")
                     .HasColumnType("text");

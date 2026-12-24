@@ -146,6 +146,8 @@ public sealed class FishingAdminController(
         settings.ReelJamChance = Math.Clamp(settings.ReelJamChance, 0.0, 1.0);
         settings.TackleBoxLostChance = Math.Clamp(settings.TackleBoxLostChance, 0.0, 1.0);
         settings.NetBreakChance = Math.Clamp(settings.NetBreakChance, 0.0, 1.0);
+        settings.ExtraCatchChance = Math.Clamp(settings.ExtraCatchChance, 0.0, 1.0);
+        settings.PredatorChance = Math.Clamp(settings.PredatorChance, 0.0, 1.0);
         settings.RepairCostMultiplier = Math.Max(0.0, settings.RepairCostMultiplier);
 
         var overlayDisplay = await overlayDisplaySettingsService.GetAsync();

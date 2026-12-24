@@ -193,6 +193,39 @@ public sealed class FishingAdminControllerTests
     }
 
     [Fact]
+    public async Task SaveCoreSettings_ClampsBonusEventChances()
+    {
+        var f = new Fixture();
+        f.FishingService.GetSettings().Returns(new FishingSettings());
+        FishingSettings? saved = null;
+        f.FishingService.UpdateSettings(Arg.Do<FishingSettings>(s => saved = s)).Returns(Task.CompletedTask);
+
+        var req = new SaveFishingCoreSettingsRequest(
+            true, false, false, 2.0, 0, 0, false, true, true,
+            0.02, 0.0005, 0, 0, 0, 0.25,
+            35, 60, 110, 201, 300,
+            ExtraCatchChance: 1.5, PredatorChance: -0.2);
+
+        Assert.IsType<OkObjectResult>((await f.Settings().SaveCoreSettings(req, CancellationToken.None)).Result);
+        Assert.Equal(1, saved!.ExtraCatchChance);
+        Assert.Equal(0, saved.PredatorChance);
+    }
+
+    [Fact]
+    public async Task SaveCoreSettings_RejectsNonFiniteBonusEventChances()
+    {
+        var f = new Fixture();
+        var req = new SaveFishingCoreSettingsRequest(
+            true, false, false, 2.0, 0, 0, false, true, true,
+            0.02, 0.0005, 0, 0, 0, 0.25,
+            35, 60, 110, 201, 300,
+            ExtraCatchChance: double.NaN);
+
+        var obj = Assert.IsType<ObjectResult>((await f.Settings().SaveCoreSettings(req, CancellationToken.None)).Result);
+        Assert.Equal(StatusCodes.Status400BadRequest, obj.StatusCode);
+    }
+
+    [Fact]
     public async Task CreateShopItem_RejectsSpecificFishBoostWithoutTargetFish()
     {
         var f = new Fixture();

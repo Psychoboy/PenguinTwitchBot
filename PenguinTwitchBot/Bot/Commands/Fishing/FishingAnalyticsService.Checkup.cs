@@ -73,7 +73,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             var costliestAccident = snaps.GroupBy(x => x.SnapType).MaxBy(x => x.Sum(s => s.TotalGoldLost))?.Key;
 
             var bonusShare = (pricingSettings.BonusTimePercent ?? (await _habitsService.GetHabits(pricingSettings.HistoryDays)).Habits.BonusTimePercent ?? 0) / 100.0;
-            var goldPerCast = BuildGoldPerCast(fishTypes, FishingOdds.From(settings).Normalize(), bonusShare, pricingSettings.BonusLuckMultiplier);
+            var goldPerCast = BuildGoldPerCast(fishTypes, FishingOdds.From(settings).Normalize(), bonusShare, pricingSettings.BonusLuckMultiplier, settings.ExtraCatchChance);
             var forSale = shopItems.Where(FishingPricePlanner.IsPriced).ToList();
 
             var upgradesByGroup = activity.Groups.Select(group =>

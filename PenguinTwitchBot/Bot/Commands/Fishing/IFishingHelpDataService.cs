@@ -27,6 +27,14 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         public EquipmentMetaSection EquipmentMeta { get; set; } = new();
         public ConsumableRosterSection ConsumableRoster { get; set; } = new();
         public MetaBuildsSection MetaBuilds { get; set; } = new();
+        public LuckyCastsSection LuckyCasts { get; set; } = new();
+    }
+
+    public class LuckyCastsSection
+    {
+        public double ExtraCatchPercent { get; set; }
+        public double PredatorPercent { get; set; }
+        public List<HelpItemExample> Items { get; set; } = new();
     }
 
     public class RarityGuideSection

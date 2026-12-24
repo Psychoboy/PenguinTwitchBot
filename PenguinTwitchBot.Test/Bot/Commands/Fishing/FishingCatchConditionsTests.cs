@@ -20,6 +20,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
         private readonly ServiceProvider _serviceProvider;
         private readonly ApplicationDbContext _context;
         private readonly FishType _fish = new() { Id = Guid.CreateVersion7(), Name = "Minnow", Rarity = FishRarity.Common, BaseGold = 10, BaseWeight = 0.5, Enabled = true };
+        private readonly FishType _pike = new() { Id = Guid.CreateVersion7(), Name = "Pike", Rarity = FishRarity.Common, BaseGold = 20, BaseWeight = 5, Enabled = true };
 
         public FishingCatchConditionsTests()
         {
@@ -28,7 +29,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
             services.AddScoped<IUnitOfWork, UnitOfWork>();
             _serviceProvider = services.BuildServiceProvider();
             _context = _serviceProvider.GetRequiredService<ApplicationDbContext>();
-            _context.FishTypes.Add(_fish);
+            _context.FishTypes.AddRange(_fish, _pike);
             _context.SaveChanges();
         }
 
@@ -48,7 +49,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
         {
             var fishingService = Substitute.For<IFishingService>();
             fishingService.GetAllFishTypes().Returns([_fish]);
-            fishingService.GetSettings().Returns(new FishingSettings { BoostMode = boostMode, LineSnapChance = 0, RodSnapChance = 0 });
+            fishingService.GetSettings().Returns(new FishingSettings { BoostMode = boostMode, LineSnapChance = 0, RodSnapChance = 0, ExtraCatchChance = 0, PredatorChance = 0 });
 
             var inventory = Substitute.For<IFishingInventoryService>();
             inventory.GetUserEquippedItems("123").Returns([]);
@@ -69,6 +70,70 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
             var saved = await _context.FishCatches.AsNoTracking().SingleAsync();
             Assert.Equal(frenzy, saved.FrenzyActive);
             Assert.Equal(boostMode, saved.BoostModeActive);
+        }
+    
+        private (FishingGameplayService Sut, IFishingInventoryService Inventory) Create(FishingSettings settings, List<FishType> fish)
+        {
+            var fishingService = Substitute.For<IFishingService>();
+            fishingService.GetAllFishTypes().Returns(fish);
+            fishingService.GetSettings().Returns(settings);
+            var inventory = Substitute.For<IFishingInventoryService>();
+            inventory.GetUserEquippedItems("123").Returns([]);
+            inventory.ConsumeItemDurability(Arg.Any<string>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<double>()).Returns([]);
+            var sut = new FishingGameplayService(
+                _serviceProvider.GetRequiredService<IServiceScopeFactory>(),
+                Substitute.For<ILogger<FishingGameplayService>>(),
+                Substitute.For<IHubContext<MainHub>>(),
+                fishingService,
+                inventory);
+            return (sut, inventory);
+        }
+
+        [Fact]
+        public async Task ExtraCatch_SavesASecondCatchAndUsesGearOnce()
+        {
+            var (sut, inventory) = Create(new FishingSettings { LineSnapChance = 0, RodSnapChance = 0, ExtraCatchChance = 1, PredatorChance = 0 }, [_fish]);
+
+            var result = await sut.PerformFishingAttempt("123", "viewer");
+
+            Assert.False(result.IsExtraCatch);
+            Assert.NotNull(result.ExtraCatch?.FishCatch);
+            Assert.True(result.ExtraCatch!.IsExtraCatch);
+            Assert.Null(result.ExtraCatch.ExtraCatch);
+            Assert.Equal(2, await _context.FishCatches.CountAsync());
+            await inventory.Received(1).ConsumeItemUses("123", Arg.Any<IEnumerable<Guid>>());
+            await inventory.Received(1).ConsumeItemDurability("123", Arg.Any<IEnumerable<Guid>>(), Arg.Any<double>());
+        }
+
+        [Fact]
+        public async Task ExtraCatch_FailingAfterItIsSaved_IsStillReturnedForSettlement()
+        {
+            var (sut, inventory) = Create(new FishingSettings { LineSnapChance = 0, RodSnapChance = 0, ExtraCatchChance = 1, PredatorChance = 0 }, [_fish]);
+            inventory.ConsumeItemDurability(Arg.Any<string>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<double>()).Returns(_ =>
+            {
+                _context.Database.ExecuteSqlRaw("DROP TABLE \"FishingTournaments\"");
+                return new List<FishingBrokenItemInfo>();
+            });
+
+            var result = await sut.PerformFishingAttempt("123", "viewer", deferRewards: true);
+
+            Assert.NotNull(result.ExtraCatch?.FishCatch);
+            Assert.True(result.ExtraCatch!.IsExtraCatch);
+            Assert.Equal(2, await _context.FishCatches.CountAsync());
+        }
+
+        [Fact]
+        public async Task Predator_KeepsOnlyTheBiggerFish()
+        {
+            var (sut, _) = Create(new FishingSettings { LineSnapChance = 0, RodSnapChance = 0, ExtraCatchChance = 0, PredatorChance = 1 }, [_fish, _pike]);
+
+            var results = new List<FishingAttemptResult>();
+            for (var i = 0; i < 20; i++) results.Add(await sut.PerformFishingAttempt("123", "viewer"));
+
+            Assert.All(results, r => Assert.Equal(_pike.Id, r.FishCatch!.FishTypeId));
+            Assert.All(results.Where(r => r.EatenFish != null), r => Assert.Equal(_fish.Id, r.EatenFish!.Id));
+            Assert.Contains(results, r => r.EatenFish != null);
+            Assert.Equal(20, await _context.FishCatches.CountAsync());
         }
     }
 }

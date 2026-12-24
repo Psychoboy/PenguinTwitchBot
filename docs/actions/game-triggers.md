@@ -206,6 +206,8 @@ Every trigger here gives you `%TargetDisplayName%`, `%Amount%`.
 | `%fish_type%`, `%fish_type_id%`, `%fish_categories%` | What was caught |
 | `%fish_weight%`, `%fish_gold%`, `%fish_rarity%`, `%fish_stars%` | How good it is |
 | `%fish_is_pb%`, `%fish_is_new_species%`, `%fish_is_server_record%` | Whether it's a personal best, a first, or a channel record |
+| `%fish_is_extra_catch%` | `true` for the bonus fish from a [Double Catch](../features/fishing.md#how-a-catch-works) |
+| `%fish_eaten_name%`, `%fish_eaten_rarity%` | The fish a Predator ate. Empty for other catches |
 | `%fish_points_awarded%` | Points paid, such as `+50 Points` |
 | `%fish_person_user_id%`, `%fish_person_role%` | For a [people fish](../features/fishing.md#people-fish), the person's Twitch UserId and role (`moderator`, `vip` or `subscriber`). Empty for other fish |
 

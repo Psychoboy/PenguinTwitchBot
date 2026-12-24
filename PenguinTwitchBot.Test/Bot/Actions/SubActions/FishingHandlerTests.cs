@@ -226,6 +226,91 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             await webSocket.Received(1).AddToQueue(WsTopics.Fishing, Arg.Any<string>());
         }
 
+        private static FishingAttemptResult CaughtWithExtra(Guid mainId, Guid extraId) => new()
+        {
+            Outcome = FishingAttemptOutcome.CaughtFish,
+            FishCatch = new FishCatch { Id = mainId, FishType = new FishType { Name = "Pike", Rarity = FishRarity.Rare }, Stars = 2, Weight = 6, GoldEarned = 50 },
+            EatenFish = new FishType { Name = "Minnow", Rarity = FishRarity.Common },
+            ExtraCatch = new FishingAttemptResult
+            {
+                Outcome = FishingAttemptOutcome.CaughtFish,
+                IsExtraCatch = true,
+                FishCatch = new FishCatch { Id = extraId, FishType = new FishType { Name = "Trout", Rarity = FishRarity.Common }, Stars = 1, Weight = 2, GoldEarned = 10 }
+            }
+        };
+
+        [Fact]
+        public async Task ExtraCatchAndPredator_RevealBothCatchesAndSetVariables()
+        {
+            var fishingService = Substitute.For<IFishingService>();
+            var gameplayService = Substitute.For<IFishingGameplayService>();
+            var webSocket = Substitute.For<IWebSocketMessenger>();
+            var handler = CreateHandler(Substitute.For<ILogger<FishingHandler>>(), fishingService, gameplayService, webSocket);
+            fishingService.GetSettings().Returns(new FishingSettings { Enabled = true, DisplayDurationMs = 100 });
+            gameplayService.PerformFishingAttempt("123", "testuser").Returns(CaughtWithExtra(Guid.NewGuid(), Guid.NewGuid()));
+            var variables = new ConcurrentDictionary<string, string> { ["user"] = "testuser", ["userid"] = "123" };
+
+            await handler.ExecuteAsync(new FishingType { Attempts = 1 }, variables);
+
+            await webSocket.Received(1).AddToQueue(WsTopics.Fishing, Arg.Is<string>(m => m.Contains("\"fishName\":\"Pike\"") && m.Contains("\"eatenFishName\":\"Minnow\"") && m.Contains("\"isExtraCatch\":false")));
+            await webSocket.Received(1).AddToQueue(WsTopics.Fishing, Arg.Is<string>(m => m.Contains("\"fishName\":\"Trout\"") && m.Contains("\"isExtraCatch\":true")));
+            Assert.Equal("2", variables["fish_catch_count"]);
+            Assert.Equal("1", variables["fish_extra_catch_count"]);
+            Assert.Equal("60", variables["fish_total_gold"]);
+            Assert.Contains("ate a Minnow", variables["fish_summary"]);
+        }
+
+        [Fact]
+        public async Task ExtraCatch_WithRegisteredOverlay_RevealsAndSettlesEachCatch()
+        {
+            var fishingService = Substitute.For<IFishingService>();
+            var mainId = Guid.NewGuid();
+            var extraId = Guid.NewGuid();
+            var gameplayService = new DeferredGameplay(CaughtWithExtra(mainId, extraId));
+            var webSocket = Substitute.For<IWebSocketMessenger>();
+            webSocket.GetStatusAsync().Returns(new WebSocketMessengerStatus(0, 0, 0,
+                [new WebSocketClientStatus(Guid.NewGuid(), "overlay", System.Net.WebSockets.WebSocketState.Open, 0, 0, 0, [WsTopics.Fishing])]));
+            var ack = Substitute.For<IFishingOverlayAckService>();
+            ack.HasActiveRegisteredOverlay(Arg.Any<TimeSpan?>()).Returns(true);
+            ack.WaitForRevealAsync(Arg.Any<Guid>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns(true);
+            var services = new ServiceCollection();
+            var actions = Substitute.For<IActionManagementService>();
+            actions.GetActionsByTriggerTypeAndNameEnabledAsync(Arg.Any<TriggerTypes>(), Arg.Any<string>()).Returns(_ => Task.FromResult(new List<ActionType>()));
+            actions.GetActionsByTriggerTypeAndNameAsync(Arg.Any<TriggerTypes>(), Arg.Any<string>()).Returns(_ => Task.FromResult(new List<ActionType>()));
+            services.AddSingleton(actions);
+            services.AddSingleton(Substitute.For<IAction>());
+            var handler = new FishingHandler(Substitute.For<ILogger<FishingHandler>>(), fishingService, gameplayService, webSocket,
+                services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), overlayAckService: ack);
+            fishingService.GetSettings().Returns(new FishingSettings { Enabled = true, DisplayDurationMs = 100 });
+
+            await handler.ExecuteAsync(new FishingType { Attempts = 1 }, new ConcurrentDictionary<string, string> { ["user"] = "testuser", ["userid"] = "123" });
+
+            ack.Received(2).Register(Arg.Any<Guid>());
+            await ack.Received(2).WaitForRevealAsync(Arg.Any<Guid>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+            Assert.True(gameplayService.Deferred);
+            Assert.Equal([(mainId, 50), (extraId, 10)], gameplayService.Settled);
+        }
+
+        private sealed class DeferredGameplay(FishingAttemptResult result) : IFishingGameplayService
+        {
+            public bool Deferred { get; private set; }
+            public List<(Guid, int)> Settled { get; } = [];
+
+            public Task<FishingAttemptResult> PerformFishingAttempt(string userId, string username) => Task.FromResult(result);
+
+            public Task<FishingAttemptResult> PerformFishingAttempt(string userId, string username, bool deferRewards)
+            {
+                Deferred = deferRewards;
+                return Task.FromResult(result);
+            }
+
+            public Task<List<FishingPointRewardAwarded>> AwardDeferredCatchRewardsAsync(Guid catchId, string userId, string username, int gold, IReadOnlyList<FishingPointRewardAwarded> plannedPointRewards)
+            {
+                Settled.Add((catchId, gold));
+                return Task.FromResult(new List<FishingPointRewardAwarded>());
+            }
+        }
+
         [Fact]
         public async Task GameplayException_ReturnsFailureResult()
         {

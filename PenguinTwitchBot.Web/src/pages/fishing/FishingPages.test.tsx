@@ -198,6 +198,7 @@ describe('Viewer Fishing Pages', () => {
               equipmentMeta: { slotDescriptions: { Rod: 'Primary fishing rod.' } },
               consumableRoster: { consumableNote: '', consumableItems: [] },
               metaBuilds: { builds: [] },
+              luckyCasts: { extraCatchPercent: 1, predatorPercent: 1, items: [] },
             },
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }

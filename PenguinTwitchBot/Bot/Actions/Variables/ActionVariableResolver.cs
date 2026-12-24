@@ -383,8 +383,12 @@ public class ActionVariableResolver(
                 variables.SetVariable("fish_is_pb", "true if it is a personal best", source, category, "true");
                 variables.SetVariable("fish_is_new_species", "true if the viewer had never caught one", source, category, "false");
                 variables.SetVariable("fish_is_server_record", "true if it is a channel record", source, category, "false");
+                variables.SetVariable("fish_is_extra_catch", "true if it is a bonus fish from the same cast", source, category, "false");
+                variables.SetVariable("fish_eaten_name", "Fish the catch ate on the line, if a bigger fish took it", source, category, "Minnow");
+                variables.SetVariable("fish_eaten_rarity", "Rarity of the eaten fish", source, category, "Common");
                 variables.SetVariable("fish_summary", "Summary of every cast in this step", source, category, "Largemouth Bass, Trout");
                 variables.SetVariable("fish_catch_count", "Fish caught by this step", source, category, "2");
+                variables.SetVariable("fish_extra_catch_count", "Bonus fish caught by this step", source, category, "0");
                 variables.SetVariable("fish_accident_count", "Accidents during this step", source, category, "0");
                 variables.SetVariable("fish_total_gold", "Gold earned by this step", source, category, "370");
                 variables.SetVariable("fish_total_weight", "Total weight caught by this step", source, category, "9.6");

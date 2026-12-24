@@ -28311,7 +28311,8 @@
           "gold",
           "equipmentMeta",
           "consumableRoster",
-          "metaBuilds"
+          "metaBuilds",
+          "luckyCasts"
         ],
         "type": "object",
         "properties": {
@@ -28332,6 +28333,9 @@
           },
           "metaBuilds": {
             "$ref": "#/components/schemas/MetaBuildsSection"
+          },
+          "luckyCasts": {
+            "$ref": "#/components/schemas/LuckyCastsSection"
           }
         }
       },
@@ -29106,6 +29110,8 @@
           "tackleBoxLostChance",
           "netBreakChance",
           "repairCostMultiplier",
+          "extraCatchChance",
+          "predatorChance",
           "rarityUncommonThreshold",
           "rarityRareThreshold",
           "rarityEpicThreshold",
@@ -29174,6 +29180,14 @@
             "format": "double"
           },
           "repairCostMultiplier": {
+            "type": "number",
+            "format": "double"
+          },
+          "extraCatchChance": {
+            "type": "number",
+            "format": "double"
+          },
+          "predatorChance": {
             "type": "number",
             "format": "double"
           },
@@ -33282,6 +33296,30 @@
           "lastWriteUtc": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "LuckyCastsSection": {
+        "required": [
+          "extraCatchPercent",
+          "predatorPercent",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "extraCatchPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "predatorPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HelpItemExample"
+            }
           }
         }
       },
@@ -37741,6 +37779,16 @@
           "rarityMythicalThreshold": {
             "type": "integer",
             "format": "int32"
+          },
+          "extraCatchChance": {
+            "type": "number",
+            "format": "double",
+            "default": 0.01
+          },
+          "predatorChance": {
+            "type": "number",
+            "format": "double",
+            "default": 0.01
           }
         }
       },

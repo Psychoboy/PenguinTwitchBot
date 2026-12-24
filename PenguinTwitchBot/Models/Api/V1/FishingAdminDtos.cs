@@ -174,7 +174,9 @@ public sealed record SaveFishingCoreSettingsRequest(
     int RarityRareThreshold,
     int RarityEpicThreshold,
     int RarityLegendaryThreshold,
-    int RarityMythicalThreshold);
+    int RarityMythicalThreshold,
+    double ExtraCatchChance = FishingSettings.DefaultExtraCatchChance,
+    double PredatorChance = FishingSettings.DefaultPredatorChance);
 
 public sealed record SaveFishingOverlayRequest(
     int DisplayDurationMs,

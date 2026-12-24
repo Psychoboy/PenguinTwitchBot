@@ -93,6 +93,8 @@ vi.mock('../../../api/fishingAdminApi', async (importOriginal) => {
         tackleBoxLostChance: 0,
         netBreakChance: 0,
         repairCostMultiplier: 0.25,
+        extraCatchChance: 0.01,
+        predatorChance: 0.02,
         rarityUncommonThreshold: 35,
         rarityRareThreshold: 60,
         rarityEpicThreshold: 110,
@@ -214,6 +216,26 @@ describe('CP-3.6A FishingAdminPage', () => {
     const initial = await fetchFishingAdminState();
     await act(async () => finish(initial.settings));
     expect(enabled).not.toBeChecked();
+  });
+
+  it('saves the lucky cast chances', async () => {
+    const initial = await fetchFishingAdminState();
+    vi.mocked(saveFishingCoreSettings).mockResolvedValueOnce(initial.settings);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MantineProvider><MemoryRouter><FishingAdminPage /></MemoryRouter></MantineProvider>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByText('Settings'));
+    const extra = screen.getByRole('textbox', { name: /Extra Catch/ });
+    expect(extra).toHaveValue('0.01');
+    expect(screen.getByRole('textbox', { name: /Predator/ })).toHaveValue('0.02');
+    fireEvent.change(extra, { target: { value: '0.05' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+    await waitFor(() =>
+      expect(saveFishingCoreSettings).toHaveBeenLastCalledWith(expect.objectContaining({ extraCatchChance: 0.05, predatorChance: 0.02 })),
+    );
   });
 
   it('preserves message and reward edits made while saves are pending', async () => {

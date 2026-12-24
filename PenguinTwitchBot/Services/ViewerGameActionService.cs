@@ -776,7 +776,11 @@ public sealed class ViewerGameActionService(
                         var stars = variables.TryGetValue("fish_best_stars", out var st) && int.TryParse(st, out var parsedSt) ? parsedSt : 0;
                         var weight = variables.TryGetValue("fish_total_weight", out var wt) && double.TryParse(wt, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsedWt) ? parsedWt : 0;
                         var gold = variables.TryGetValue("fish_total_gold", out var gd) && int.TryParse(gd, out var parsedGd) ? parsedGd : 0;
-                        var msg = $"Caught a {stars}★ {fishName} ({weight:0.##}kg) for {gold:N0} gold!";
+                        var extraCount = variables.TryGetValue("fish_extra_catch_count", out var ec) && int.TryParse(ec, out var parsedEc) ? parsedEc : 0;
+                        var eatenName = variables.TryGetValue("fish_eaten_name", out var en) ? en : null;
+                        var msg = extraCount > 0 && variables.TryGetValue("fish_summary", out var bonusSummary) && !string.IsNullOrWhiteSpace(bonusSummary)
+                            ? $"Double catch! {bonusSummary} for {gold:N0} gold!"
+                            : DescribeCatch(stars, fishName, weight, gold, eatenName);
                         logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome} ({FishName}, {Stars}*, {Gold}g)",
                             "FishingCast", "fishing", username, userId, "Catch", fishName, stars, gold);
                         return new ViewerFishingCastResult(
@@ -813,7 +817,11 @@ public sealed class ViewerGameActionService(
                 var stars = result.FishCatch.Stars;
                 var weight = result.FishCatch.Weight;
                 var gold = result.FishCatch.GoldEarned;
-                var msg = $"Caught a {stars}★ {fishName} ({weight:0.##}kg) for {gold:N0} gold!";
+                var msg = DescribeCatch(stars, fishName, weight, gold, result.EatenFish?.Name);
+                if (result.ExtraCatch?.FishCatch is { } extra)
+                {
+                    msg += $" Bonus: also caught a {extra.Stars}★ {extra.FishType?.Name ?? "Fish"} ({extra.GoldEarned:N0}g)!";
+                }
                 logger.LogInformation("WebUI game action: {Action} ({Game}) by {User} ({UserId}) - Outcome: {Outcome} ({FishName}, {Stars}*, {Gold}g)",
                     "FishingCast", "fishing", username, userId, "Catch", fishName, stars, gold);
                 return new ViewerFishingCastResult(
@@ -1291,6 +1299,11 @@ public sealed class ViewerGameActionService(
             return (0, false, false);
         }
     }
+
+    private static string DescribeCatch(int stars, string fishName, double weight, int gold, string? eatenName) =>
+        string.IsNullOrWhiteSpace(eatenName)
+            ? $"Caught a {stars}★ {fishName} ({weight:0.##}kg) for {gold:N0} gold!"
+            : $"A {fishName} ate your {eatenName}! Landed a {stars}★ {fishName} ({weight:0.##}kg) for {gold:N0} gold!";
 
     private static double? ParseOptionalPower(string input)
     {

@@ -301,6 +301,35 @@
         .badge-frenzy { background: linear-gradient(135deg, #ff6f00, #e91e63); }
         .badge-bait { background: rgba(46, 184, 114, 0.88); border: 1px solid rgba(165, 245, 200, 0.5); text-transform: none; }
         .badge-broken { background: rgba(211, 47, 47, 0.92); }
+        .badge-predator { background: linear-gradient(135deg, #263238, #c62828); }
+        .badge-extra { background: linear-gradient(135deg, #00897b, #43a047); }
+
+        .content.hooked .fish-image { animation: hooked-wiggle 0.32s ease-in-out infinite alternate; }
+
+        @keyframes hooked-wiggle {
+            0% { transform: rotate(-6deg) translateX(-3px); }
+            100% { transform: rotate(6deg) translateX(3px); }
+        }
+
+        .content.chomp { animation: card-shake 0.4s ease-in-out 1; }
+        .content.chomp::after {
+            content: '🦈';
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 96px;
+            background: rgba(198, 40, 40, 0.45);
+            animation: chomp-bite 0.5s ease-out forwards;
+            z-index: 5;
+        }
+
+        @keyframes chomp-bite {
+            0% { opacity: 0; transform: scale(0.4) translateX(-60px); }
+            55% { opacity: 1; transform: scale(1.15) translateX(0); }
+            100% { opacity: 0; transform: scale(1.4); }
+        }
 
         .fish-visual {
             position: relative;

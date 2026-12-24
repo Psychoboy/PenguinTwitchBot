@@ -318,8 +318,9 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 return new FishingPricingPlan(pricingSettings, source, habits, bonusTimePercent, [], []);
             }
 
-            var odds = FishingOdds.From(await _fishingService.GetSettings() ?? new FishingSettings()).Normalize();
-            var goldPerCast = BuildGoldPerCast(fishTypes, odds, bonusTimePercent / 100.0, pricingSettings.BonusLuckMultiplier);
+            var fishingSettings = await _fishingService.GetSettings() ?? new FishingSettings();
+            var odds = FishingOdds.From(fishingSettings).Normalize();
+            var goldPerCast = BuildGoldPerCast(fishTypes, odds, bonusTimePercent / 100.0, pricingSettings.BonusLuckMultiplier, fishingSettings.ExtraCatchChance);
             double NetGoldPerCast(IReadOnlyCollection<FishingShopItem> gear) => SpendableGold(goldPerCast(gear));
 
             var shopItems = await context.FishingShopItems.AsNoTracking().ToListAsync();
@@ -346,7 +347,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             var pricingSettings = await _habitsService.GetPricingSettings();
             var (habits, _) = await _habitsService.GetHabits(pricingSettings.HistoryDays);
             var bonusShare = (pricingSettings.BonusTimePercent ?? habits.BonusTimePercent ?? 0) / 100.0;
-            var current = FishingOdds.From(await _fishingService.GetSettings() ?? new FishingSettings()).Normalize();
+            var fishingSettings = await _fishingService.GetSettings() ?? new FishingSettings();
+            var current = FishingOdds.From(fishingSettings).Normalize();
 
             using var scope = _scopeFactory.CreateScope();
             var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -354,8 +356,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             if (fishTypes.Count == 0) return new FishingWhatIf(current, [], []);
             var shopItems = await context.FishingShopItems.AsNoTracking().ToListAsync();
 
-            var currentGold = BuildGoldPerCast(fishTypes, current, bonusShare, pricingSettings.BonusLuckMultiplier);
-            var changedGold = BuildGoldPerCast(fishTypes, (odds ?? current).Normalize(), bonusShare, pricingSettings.BonusLuckMultiplier);
+            var currentGold = BuildGoldPerCast(fishTypes, current, bonusShare, pricingSettings.BonusLuckMultiplier, fishingSettings.ExtraCatchChance);
+            var changedGold = BuildGoldPerCast(fishTypes, (odds ?? current).Normalize(), bonusShare, pricingSettings.BonusLuckMultiplier, fishingSettings.ExtraCatchChance);
 
             var setNumbers = FishingPricePlanner.Timeline(shopItems, 1, _ => 1).Select(x => x.Set).Prepend(0);
             var sets = setNumbers.Select(set =>
@@ -383,7 +385,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             List<FishType> fishTypes,
             FishingOdds odds,
             double bonusShare,
-            double bonusLuckMultiplier)
+            double bonusLuckMultiplier,
+            double extraCatchChance)
         {
             return gear =>
             {
@@ -392,11 +395,17 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 {
                     AccumulateBoosts(item, ref rarityBoost, ref starBoost, ref weightBoost);
                 }
+                var catchesPerSuccess = 1 + Math.Clamp(
+                    (double.IsFinite(extraCatchChance) ? extraCatchChance : 0) +
+                    gear.Sum(i => (i.BoostType == FishingBoostType.ExtraCatchChance ? i.BoostAmount : 0) +
+                        (i.BoostType2 == FishingBoostType.ExtraCatchChance ? i.BoostAmount2 ?? 0 : 0) +
+                        (i.BoostType3 == FishingBoostType.ExtraCatchChance ? i.BoostAmount3 ?? 0 : 0)),
+                    0, 1);
 
                 var normalGold = CalculateExpectedGoldWithBoosts(fishTypes, rarityBoost, starBoost, weightBoost);
                 var bonusGold = CalculateExpectedGoldWithBoosts(fishTypes, rarityBoost, starBoost, weightBoost, bonusLuckMultiplier);
                 return new FishingGoldPerCast(
-                    (normalGold + ((bonusGold - normalGold) * bonusShare)) * odds.SuccessChance,
+                    (normalGold + ((bonusGold - normalGold) * bonusShare)) * odds.SuccessChance * catchesPerSuccess,
                     CalculateExpectedDurabilityUpkeep(gear, odds.RepairCostMultiplier),
                     CalculateExpectedAccidentSink(gear, odds.LineSnapChance, odds.RodSnapChance, odds.ReelJamChance, odds.TackleBoxLostChance, odds.NetBreakChance));
             };
