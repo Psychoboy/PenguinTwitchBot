@@ -159,6 +159,9 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
             if (!itemExists("Diamond Hook"))
                 items.Add(new FishingShopItem { Name = "Diamond Hook", Description = "Razor-sharp perfection (+22% star quality)", Cost = 2500, BoostType = FishingBoostType.StarBoost, BoostAmount = 0.22, EquipmentSlot = EquipmentSlot.Hook, IsConsumable = false, Enabled = true });
+
+            if (!itemExists("Twin Hook"))
+                items.Add(new FishingShopItem { Name = "Twin Hook", Description = "Two points, two chances (+5% star quality, +1% extra catch)", Cost = 700, BoostType = FishingBoostType.StarBoost, BoostAmount = 0.05, BoostType2 = FishingBoostType.ExtraCatchChance, BoostAmount2 = 0.01, EquipmentSlot = EquipmentSlot.Hook, IsConsumable = false, Enabled = true });
         }
 
         private void AddTackleBoxes(List<FishingShopItem> items, Func<string, bool> itemExists)
@@ -198,6 +201,9 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
             if (!itemExists("Golden Bait"))
                 items.Add(new FishingShopItem { Name = "Golden Bait", Description = "Legendary attractant (+50% rarity, 3 uses)", Cost = 350, BoostType = FishingBoostType.GeneralRarityBoost, BoostAmount = 0.50, EquipmentSlot = EquipmentSlot.Bait, IsConsumable = true, MaxUses = 3, Enabled = true });
+
+            if (!itemExists("Chum Bucket"))
+                items.Add(new FishingShopItem { Name = "Chum Bucket", Description = "Draws in big hungry fish (+3% predator, 5 uses)", Cost = 150, BoostType = FishingBoostType.PredatorChance, BoostAmount = 0.03, EquipmentSlot = EquipmentSlot.Bait, IsConsumable = true, MaxUses = 5, Enabled = true });
         }
 
         private void AddLures(List<FishingShopItem> items, Func<string, bool> itemExists)
@@ -216,6 +222,9 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
             if (!itemExists("Swimbait"))
                 items.Add(new FishingShopItem { Name = "Swimbait", Description = "Realistic swimming lure (+45% rarity, 5 uses)", Cost = 400, BoostType = FishingBoostType.GeneralRarityBoost, BoostAmount = 0.45, EquipmentSlot = EquipmentSlot.Lure, IsConsumable = true, MaxUses = 5, Enabled = true });
+
+            if (!itemExists("Teaser Lure"))
+                items.Add(new FishingShopItem { Name = "Teaser Lure", Description = "Schools follow it in (+2% extra catch, 6 uses)", Cost = 160, BoostType = FishingBoostType.ExtraCatchChance, BoostAmount = 0.02, EquipmentSlot = EquipmentSlot.Lure, IsConsumable = true, MaxUses = 6, Enabled = true });
         }
 
     }

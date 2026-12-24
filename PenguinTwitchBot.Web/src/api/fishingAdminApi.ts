@@ -107,6 +107,8 @@ export const FISHING_BOOST_TYPE_OPTIONS = [
   { value: '2', label: 'Weight Boost' },
   { value: '3', label: 'Star Boost' },
   { value: '4', label: 'Specific Category Boost' },
+  { value: '5', label: 'Extra Catch Chance' },
+  { value: '6', label: 'Predator Chance' },
 ] as const;
 
 export const EQUIPMENT_SLOT_OPTIONS = [
@@ -271,7 +273,7 @@ export const testCatchOnOverlay = (payload: {
     body: JSON.stringify(payload),
   });
 
-export const testOverlayPreset = (preset: 'common' | 'legendary' | 'multicast' | 'rodsnap') =>
+export const testOverlayPreset = (preset: 'common' | 'legendary' | 'multicast' | 'rodsnap' | 'predator' | 'doublecatch') =>
   apiFetch<void>(`/api/v1/admin/fishing/overlay/test-preset/${preset}`, { method: 'POST' });
 
 export const createShopItem = (payload: Omit<FishingShopItemAdminDto, 'id'>) =>
@@ -319,28 +321,7 @@ export const applyPriceMultiplier = (payload: {
     body: JSON.stringify(payload),
   });
 
-export const saveFishingCoreSettings = (payload: {
-  enabled: boolean;
-  onlineOnly: boolean;
-  boostMode: boolean;
-  boostModeRarityMultiplier: number;
-  normalCooldownSeconds: number;
-  tournamentCooldownSeconds: number;
-  announceCooldownInChat: boolean;
-  announceTournamentLeadChanges: boolean;
-  announceTournamentCountdown: boolean;
-  lineSnapChance: number;
-  rodSnapChance: number;
-  reelJamChance: number;
-  tackleBoxLostChance: number;
-  netBreakChance: number;
-  repairCostMultiplier: number;
-  rarityUncommonThreshold: number;
-  rarityRareThreshold: number;
-  rarityEpicThreshold: number;
-  rarityLegendaryThreshold: number;
-  rarityMythicalThreshold: number;
-}) =>
+export const saveFishingCoreSettings = (payload: ApiSchema<'SaveFishingCoreSettingsRequest'>) =>
   apiFetch<FishingSettingsDto>('/api/v1/admin/fishing/settings', {
     method: 'PUT',
     body: JSON.stringify(payload),

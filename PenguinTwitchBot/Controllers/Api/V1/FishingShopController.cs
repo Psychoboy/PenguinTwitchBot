@@ -141,7 +141,7 @@ public sealed class FishingShopController(
         var shopById = allShopItems.ToDictionary(i => i.Id, i => i);
 
         var currentEquipped = boostsTask.Result
-            .Where(b => b.IsEquipped)
+            .Where(b => b.IsEquipped && !b.IsBroken)
             .Select(b => b.ShopItem ?? (shopById.TryGetValue(b.ShopItemId, out var found) ? found : null))
             .Where(i => i != null)
             .Cast<FishingShopItem>()
@@ -176,7 +176,8 @@ public sealed class FishingShopController(
             newRarityTask.Result,
             currentFishTask.Result,
             newFishTask.Result,
-            fishTypesTask.Result);
+            fishTypesTask.Result,
+            settingsTask.Result);
 
         return Ok(new FishingItemPreviewDto(MapShopItem(shopItem, tierMap, fishLookup), rows));
     }
@@ -218,7 +219,8 @@ public sealed class FishingShopController(
         RarityProbability? newRarity,
         Dictionary<Guid, FishProbability>? currentFish,
         Dictionary<Guid, FishProbability>? newFish,
-        List<FishType> allFishTypes)
+        List<FishType> allFishTypes,
+        FishingSettings? settings)
     {
         var rows = new List<FishingComparisonRowDto>();
         static void AddPercentRow(List<FishingComparisonRowDto> target, string metric, double currentVal, double newVal)
@@ -274,6 +276,17 @@ public sealed class FishingShopController(
             var nextBoost = SumBoost(projectedEquipped, FishingBoostType.WeightBoost);
             AddPercentRow(rows, "Avg weight multiplier", (1.0 + curBoost) * 100.0, (1.0 + nextBoost) * 100.0);
         }
+
+        void AddEventRow(FishingBoostType type, string metric, double baseChance)
+        {
+            if (!HasBoost(shopItem, type) && !HasBoost(equippedInSlot, type)) return;
+            var cur = Math.Clamp(baseChance + SumBoost(currentEquipped, type), 0, 1);
+            var next = Math.Clamp(baseChance + SumBoost(projectedEquipped, type), 0, 1);
+            AddPercentRow(rows, metric, cur * 100.0, next * 100.0);
+        }
+
+        AddEventRow(FishingBoostType.ExtraCatchChance, "Extra catch chance", settings?.ExtraCatchChance ?? FishingSettings.DefaultExtraCatchChance);
+        AddEventRow(FishingBoostType.PredatorChance, "Predator chance", settings?.PredatorChance ?? FishingSettings.DefaultPredatorChance);
 
         if (HasBoost(shopItem, FishingBoostType.SpecificFishBoost) && shopItem.TargetFishTypeId.HasValue &&
             currentFish != null && newFish != null &&

@@ -52,7 +52,9 @@ namespace PenguinTwitchBot.Database.Bot.Models.Fishing
         SpecificFishBoost,
         WeightBoost,
         StarBoost,
-        SpecificCategoryBoost
+        SpecificCategoryBoost,
+        ExtraCatchChance,
+        PredatorChance
     }
 
     public enum EquipmentSlot

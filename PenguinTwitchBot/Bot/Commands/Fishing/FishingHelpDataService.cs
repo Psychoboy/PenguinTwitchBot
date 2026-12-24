@@ -70,6 +70,18 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             data.EquipmentMeta = BuildEquipmentMetaSection(shopItems, fishTypes);
             data.ConsumableRoster = BuildConsumableRosterSection(shopItems);
             data.MetaBuilds = BuildMetaBuildsSection(shopItems);
+            data.LuckyCasts = new LuckyCastsSection
+            {
+                ExtraCatchPercent = Math.Clamp(settings?.ExtraCatchChance ?? FishingSettings.DefaultExtraCatchChance, 0, 1) * 100,
+                PredatorPercent = Math.Clamp(settings?.PredatorChance ?? FishingSettings.DefaultPredatorChance, 0, 1) * 100,
+                Items = shopItems
+                    .Where(i => i.Enabled && !i.IsAdminOnly &&
+                        (FishingValueRules.TotalBoost(i, FishingBoostType.ExtraCatchChance) > 0 || FishingValueRules.TotalBoost(i, FishingBoostType.PredatorChance) > 0))
+                    .OrderBy(i => i.Cost)
+                    .Take(6)
+                    .Select(CreateItemExample)
+                    .ToList()
+            };
 
             return data;
         }
@@ -312,6 +324,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 FishingBoostType.SpecificCategoryBoost => $"+{(amount * 100):F0}% category",
                 FishingBoostType.WeightBoost => $"+{(amount * 100):F0}% weight",
                 FishingBoostType.StarBoost => $"+{(amount * 100):F0}% stars",
+                FishingBoostType.ExtraCatchChance => $"+{(amount * 100):0.#}% extra catch",
+                FishingBoostType.PredatorChance => $"+{(amount * 100):0.#}% predator",
                 _ => string.Empty
             };
         }

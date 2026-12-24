@@ -139,6 +139,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             var totalGold = 0;
             var totalWeight = 0.0;
             var catchCount = 0;
+            var extraCatchCount = 0;
             var accidentCount = 0;
             FishCatch? bestCatch = null;
             var summaryParts = new List<string>();
@@ -166,13 +167,19 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                 }
 
                 FishingAttemptResult? attemptResult = null;
-                var deferredRewardsSettled = false;
+                var pendingDeferred = new List<FishingAttemptResult>();
 
                 try
                 {
                     attemptResult = useRegisteredOverlay
                         ? await _fishingGameplayService.PerformFishingAttempt(userId, login, deferRewards: true)
                         : await _fishingGameplayService.PerformFishingAttempt(userId, login);
+
+                    if (useRegisteredOverlay && attemptResult.Outcome == FishingAttemptOutcome.CaughtFish)
+                    {
+                        if (attemptResult.FishCatch != null) pendingDeferred.Add(attemptResult);
+                        if (attemptResult.ExtraCatch?.FishCatch != null) pendingDeferred.Add(attemptResult.ExtraCatch);
+                    }
 
                     if (attemptResult.Outcome != FishingAttemptOutcome.CaughtFish)
                     {
@@ -256,6 +263,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                         variables["fish_is_new_species"] = "false";
                         variables["fish_is_pb"] = "false";
                         variables["fish_is_server_record"] = "false";
+                        variables["fish_is_extra_catch"] = "false";
+                        variables["fish_eaten_name"] = string.Empty;
+                        variables["fish_eaten_rarity"] = string.Empty;
                         summaryParts.Add(failText);
 
                         var accidentVariables = new ConcurrentDictionary<string, string>(variables);
@@ -276,149 +286,177 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                         throw new InvalidOperationException("Fishing attempt completed without catch data.");
                     }
 
-                    catchCount++;
-                    totalGold += fishCatch.GoldEarned;
-                    totalWeight += fishCatch.Weight;
-                    if (bestCatch == null || fishCatch.GoldEarned > bestCatch.GoldEarned)
+                    async Task RevealCatchAsync(FishingAttemptResult catchResult, Guid revealId)
                     {
-                        bestCatch = fishCatch;
-                    }
-
-                    var rarity = fishCatch.FishType?.Rarity ?? FishRarity.Common;
-                    var audioUrls = _audioResolver is FishingAudioResolver concreteAudioResolver
-                        ? concreteAudioResolver.ResolveForCatch(settings, rarity, fishCatch.FishType?.ImageFileName, fishCatch.FishType?.Name)
-                        : _audioResolver?.ResolveForCatch(settings, rarity, fishCatch.FishType?.ImageFileName);
-
-                    var pointRewardsPayload = attemptResult.PointRewardsAwarded.Select(r => new
-                    {
-                        pointTypeName = r.PointTypeName,
-                        amount = r.Amount,
-                        formatted = $"+{FishingFormatHelper.FormatCompactNumber(r.Amount)} {r.PointTypeName}"
-                    }).ToList();
-
-                    var message = new
-                    {
-                        fishing = new
+                        var fishCatch = catchResult.FishCatch!;
+                        catchCount++;
+                        if (catchResult.IsExtraCatch) extraCatchCount++;
+                        totalGold += fishCatch.GoldEarned;
+                        totalWeight += fishCatch.Weight;
+                        if (bestCatch == null || fishCatch.GoldEarned > bestCatch.GoldEarned)
                         {
-                            username = username,
-                            fishName = fishCatch.FishType?.Name ?? "Unknown",
-                            rarity = rarity.ToString(),
-                            stars = fishCatch.Stars,
-                            weight = fishCatch.Weight,
-                            gold = fishCatch.GoldEarned,
-                            imageFileName = fishCatch.FishType?.ImageFileName ?? "",
-                            isNewSpecies = attemptResult.IsNewSpecies,
-                            isPersonalBest = attemptResult.IsPersonalBest,
-                            previousBestWeight = attemptResult.PreviousBestWeight,
-                            isServerRecord = attemptResult.IsServerRecord,
-                            isFrenzyBonus = attemptResult.IsFrenzyBonus,
-                            frenzyName = attemptResult.ActiveFrenzyName ?? "",
-                            triggeredBoosts = attemptResult.TriggeredBoosts.Select(b => new
-                            {
-                                itemName = b.ItemName,
-                                reason = b.Reason,
-                                remainingUses = b.RemainingUses,
-                                maxUses = b.MaxUses
-                            }).ToList(),
-                            tournamentMatches = attemptResult.MatchedTournaments.Select(t => new
-                            {
-                                tournamentName = t.TournamentName,
-                                rank = t.NewRank,
-                                isLeader = t.IsLeader,
-                                tookLead = t.TookLead
-                            }).ToList(),
-                            pointRewards = pointRewardsPayload,
-                            brokenItems = attemptResult.BrokenItems.Select(b => b.ItemName).ToList(),
-                            batchIndex = i + 1,
-                            batchTotal = attempts,
-                            revealId = attemptRevealId != Guid.Empty ? attemptRevealId.ToString() : "",
-                            enableCastAnimation = settings.EnableCastAnimation,
-                            castAnimationMs = settings.CastAnimationMs,
-                            soundEnabled = audioUrls?.SoundEnabled ?? settings.SoundEnabled,
-                            soundVolume = audioUrls?.SoundVolume ?? settings.SoundVolume,
-                            castSoundUrl = audioUrls?.CastSoundUrl ?? FishingAudioResolver.DefaultCastSoundUrl,
-                            castSoundVolume = audioUrls?.CastSoundVolume ?? audioUrls?.SoundVolume ?? settings.SoundVolume,
-                            biteSoundUrl = audioUrls?.BiteSoundUrl ?? FishingAudioResolver.DefaultBiteSoundUrl,
-                            biteSoundVolume = audioUrls?.BiteSoundVolume ?? audioUrls?.SoundVolume ?? settings.SoundVolume,
-                            catchSoundUrl = audioUrls?.CatchSoundUrl ?? FishingAudioResolver.DefaultCatchCommonSoundUrl,
-                            catchSoundVolume = audioUrls?.CatchSoundVolume ?? audioUrls?.SoundVolume ?? settings.SoundVolume,
-                            accidentSoundUrl = audioUrls?.AccidentSoundUrl ?? FishingAudioResolver.DefaultAccidentSoundUrl,
-                            accidentSoundVolume = audioUrls?.AccidentSoundVolume ?? audioUrls?.SoundVolume ?? settings.SoundVolume,
-                            duration = settings.DisplayDurationMs
+                            bestCatch = fishCatch;
                         }
-                    };
 
-                    await _webSocketMessenger.AddToQueue(WsTopics.Fishing, JsonSerializer.Serialize(message));
+                        var rarity = fishCatch.FishType?.Rarity ?? FishRarity.Common;
+                        var audioUrls = _audioResolver is FishingAudioResolver concreteAudioResolver
+                            ? concreteAudioResolver.ResolveForCatch(settings, rarity, fishCatch.FishType?.ImageFileName, fishCatch.FishType?.Name)
+                            : _audioResolver?.ResolveForCatch(settings, rarity, fishCatch.FishType?.ImageFileName);
 
-                    // Wait for the FIRST authenticated overlay with the valid secure key to display this fish
-                    // BEFORE crediting gold/points or firing any specific-fish / any-catch / tournament triggers.
-                    if (attemptRevealId != Guid.Empty)
-                    {
-                        var revealed = await WaitForAttemptRevealAsync(attemptRevealId, context);
-                        if (!revealed)
+                        var pointRewardsPayload = catchResult.PointRewardsAwarded.Select(r => new
                         {
-                            overlayTimedOut = true;
-                            _overlayAckService?.ClearRegisteredOverlay();
+                            pointTypeName = r.PointTypeName,
+                            amount = r.Amount,
+                            formatted = $"+{FishingFormatHelper.FormatCompactNumber(r.Amount)} {r.PointTypeName}"
+                        }).ToList();
+
+                        var message = new
+                        {
+                            fishing = new
+                            {
+                                username = username,
+                                fishName = fishCatch.FishType?.Name ?? "Unknown",
+                                rarity = rarity.ToString(),
+                                stars = fishCatch.Stars,
+                                weight = fishCatch.Weight,
+                                gold = fishCatch.GoldEarned,
+                                imageFileName = fishCatch.FishType?.ImageFileName ?? "",
+                                isNewSpecies = catchResult.IsNewSpecies,
+                                isPersonalBest = catchResult.IsPersonalBest,
+                                previousBestWeight = catchResult.PreviousBestWeight,
+                                isServerRecord = catchResult.IsServerRecord,
+                                isExtraCatch = catchResult.IsExtraCatch,
+                                eatenFishName = catchResult.EatenFish?.Name ?? "",
+                                eatenFishImageFileName = catchResult.EatenFish?.ImageFileName ?? "",
+                                eatenFishRarity = catchResult.EatenFish?.Rarity.ToString() ?? "",
+                                isFrenzyBonus = catchResult.IsFrenzyBonus,
+                                frenzyName = catchResult.ActiveFrenzyName ?? "",
+                                triggeredBoosts = catchResult.TriggeredBoosts.Select(b => new
+                                {
+                                    itemName = b.ItemName,
+                                    reason = b.Reason,
+                                    remainingUses = b.RemainingUses,
+                                    maxUses = b.MaxUses
+                                }).ToList(),
+                                tournamentMatches = catchResult.MatchedTournaments.Select(t => new
+                                {
+                                    tournamentName = t.TournamentName,
+                                    rank = t.NewRank,
+                                    isLeader = t.IsLeader,
+                                    tookLead = t.TookLead
+                                }).ToList(),
+                                pointRewards = pointRewardsPayload,
+                                brokenItems = catchResult.BrokenItems.Select(b => b.ItemName).ToList(),
+                                batchIndex = i + 1,
+                                batchTotal = attempts,
+                                revealId = revealId != Guid.Empty ? revealId.ToString() : "",
+                                enableCastAnimation = settings.EnableCastAnimation,
+                                castAnimationMs = settings.CastAnimationMs,
+                                soundEnabled = audioUrls?.SoundEnabled ?? settings.SoundEnabled,
+                                soundVolume = audioUrls?.SoundVolume ?? settings.SoundVolume,
+                                castSoundUrl = audioUrls?.CastSoundUrl ?? FishingAudioResolver.DefaultCastSoundUrl,
+                                castSoundVolume = audioUrls?.CastSoundVolume ?? audioUrls?.SoundVolume ?? settings.SoundVolume,
+                                biteSoundUrl = audioUrls?.BiteSoundUrl ?? FishingAudioResolver.DefaultBiteSoundUrl,
+                                biteSoundVolume = audioUrls?.BiteSoundVolume ?? audioUrls?.SoundVolume ?? settings.SoundVolume,
+                                catchSoundUrl = audioUrls?.CatchSoundUrl ?? FishingAudioResolver.DefaultCatchCommonSoundUrl,
+                                catchSoundVolume = audioUrls?.CatchSoundVolume ?? audioUrls?.SoundVolume ?? settings.SoundVolume,
+                                accidentSoundUrl = audioUrls?.AccidentSoundUrl ?? FishingAudioResolver.DefaultAccidentSoundUrl,
+                                accidentSoundVolume = audioUrls?.AccidentSoundVolume ?? audioUrls?.SoundVolume ?? settings.SoundVolume,
+                                duration = settings.DisplayDurationMs
+                            }
+                        };
+
+                        await _webSocketMessenger.AddToQueue(WsTopics.Fishing, JsonSerializer.Serialize(message));
+
+                        // Wait for the FIRST authenticated overlay with the valid secure key to display this fish
+                        // BEFORE crediting gold/points or firing any specific-fish / any-catch / tournament triggers.
+                        if (revealId != Guid.Empty)
+                        {
+                            var revealed = await WaitForAttemptRevealAsync(revealId, context);
+                            if (!revealed)
+                            {
+                                overlayTimedOut = true;
+                                _overlayAckService?.ClearRegisteredOverlay();
+                            }
+                        }
+
+                        var awardedPoints = useRegisteredOverlay
+                            ? await _fishingGameplayService.AwardDeferredCatchRewardsAsync(fishCatch.Id, userId, login, fishCatch.GoldEarned, catchResult.PointRewardsAwarded)
+                            : catchResult.PointRewardsAwarded;
+                        pendingDeferred.Remove(catchResult);
+
+                        foreach (var r in awardedPoints)
+                        {
+                            aggregatePoints[r.PointTypeName] = aggregatePoints.GetValueOrDefault(r.PointTypeName) + r.Amount;
+                        }
+
+                        _logger.LogInformation("User {Username} caught a {Stars} star {FishName} weighing {Weight}kg for {Gold} gold",
+                            username, fishCatch.Stars, fishCatch.FishType?.Name, fishCatch.Weight, fishCatch.GoldEarned);
+                        variables["fish_type"] = fishCatch.FishType?.Name ?? "Unknown";
+                        variables["fish_type_id"] = fishCatch.FishTypeId.ToString();
+                        variables["fish_rarity"] = rarity.ToString();
+                        variables["fish_stars"] = fishCatch.Stars.ToString();
+                        variables["fish_person_user_id"] = fishCatch.FishType?.PersonUserId ?? string.Empty;
+                        variables["fish_person_role"] = fishCatch.FishType?.PersonRole ?? string.Empty;
+                        variables["fish_weight"] = fishCatch.Weight.ToString();
+                        variables["fish_gold"] = fishCatch.GoldEarned.ToString();
+                        variables["fish_is_new_species"] = catchResult.IsNewSpecies ? "true" : "false";
+                        variables["fish_is_pb"] = catchResult.IsPersonalBest ? "true" : "false";
+                        variables["fish_is_server_record"] = catchResult.IsServerRecord ? "true" : "false";
+                        variables["fish_is_extra_catch"] = catchResult.IsExtraCatch ? "true" : "false";
+                        variables["fish_eaten_name"] = catchResult.EatenFish?.Name ?? string.Empty;
+                        variables["fish_eaten_rarity"] = catchResult.EatenFish?.Rarity.ToString() ?? string.Empty;
+                        variables["fish_points_awarded"] = string.Join(", ", awardedPoints.Select(p => $"+{FishingFormatHelper.FormatCompactNumber(p.Amount)} {p.PointTypeName}"));
+                        summaryParts.Add(catchResult.EatenFish == null
+                            ? $"{fishCatch.Stars}★ {fishCatch.FishType?.Name} ({fishCatch.GoldEarned}g)"
+                            : $"{fishCatch.Stars}★ {fishCatch.FishType?.Name} ({fishCatch.GoldEarned}g, ate a {catchResult.EatenFish.Name})");
+
+                        var fishCategoryNames = fishCatch.FishType?.Categories?.Select(c => c.Category).ToList() ?? [];
+                        variables["fish_categories"] = string.Join(", ", fishCategoryNames);
+                        var catchTimeTournamentIds = catchResult.MatchedTournaments.Select(t => t.TournamentId).ToHashSet();
+                        await TriggerFishingTournamentCatchActionsAsync(variables, fishCatch.FishTypeId, fishCategoryNames, catchTimeTournamentIds);
+                        await TriggerFishCatchActionsAsync(variables, fishCatch, fishCategoryNames);
+
+                        if (catchResult.BrokenItems.Count > 0)
+                        {
+                            await TriggerFishingItemBrokenActionsAsync(variables, catchResult.BrokenItems);
                         }
                     }
 
-                    var awardedPoints = useRegisteredOverlay
-                        ? await _fishingGameplayService.AwardDeferredCatchRewardsAsync(fishCatch.Id, userId, login, fishCatch.GoldEarned, attemptResult.PointRewardsAwarded)
-                        : attemptResult.PointRewardsAwarded;
-                    deferredRewardsSettled = true;
+                    await RevealCatchAsync(attemptResult, attemptRevealId);
 
-                    foreach (var r in awardedPoints)
+                    if (attemptResult.ExtraCatch is { FishCatch: not null } extraCatch)
                     {
-                        aggregatePoints[r.PointTypeName] = aggregatePoints.GetValueOrDefault(r.PointTypeName) + r.Amount;
+                        var extraRevealId = useRegisteredOverlay && !overlayTimedOut ? Guid.CreateVersion7() : Guid.Empty;
+                        if (extraRevealId != Guid.Empty) _overlayAckService!.Register(extraRevealId);
+                        try
+                        {
+                            await RevealCatchAsync(extraCatch, extraRevealId);
+                        }
+                        finally
+                        {
+                            if (extraRevealId != Guid.Empty) _overlayAckService!.Unregister(extraRevealId);
+                        }
                     }
-
-                    _logger.LogInformation("User {Username} caught a {Stars} star {FishName} weighing {Weight}kg for {Gold} gold",
-                        username, fishCatch.Stars, fishCatch.FishType?.Name, fishCatch.Weight, fishCatch.GoldEarned);
-                    variables["fish_type"] = fishCatch.FishType?.Name ?? "Unknown";
-                    variables["fish_type_id"] = fishCatch.FishTypeId.ToString();
-                    variables["fish_rarity"] = rarity.ToString();
-                    variables["fish_stars"] = fishCatch.Stars.ToString();
-                    variables["fish_person_user_id"] = fishCatch.FishType?.PersonUserId ?? string.Empty;
-                    variables["fish_person_role"] = fishCatch.FishType?.PersonRole ?? string.Empty;
-                    variables["fish_weight"] = fishCatch.Weight.ToString();
-                    variables["fish_gold"] = fishCatch.GoldEarned.ToString();
-                    variables["fish_is_new_species"] = attemptResult.IsNewSpecies ? "true" : "false";
-                    variables["fish_is_pb"] = attemptResult.IsPersonalBest ? "true" : "false";
-                    variables["fish_is_server_record"] = attemptResult.IsServerRecord ? "true" : "false";
-                    variables["fish_points_awarded"] = string.Join(", ", awardedPoints.Select(p => $"+{FishingFormatHelper.FormatCompactNumber(p.Amount)} {p.PointTypeName}"));
-                    summaryParts.Add($"{fishCatch.Stars}★ {fishCatch.FishType?.Name} ({fishCatch.GoldEarned}g)");
-
-                    var fishCategoryNames = fishCatch.FishType?.Categories?.Select(c => c.Category).ToList() ?? [];
-                    variables["fish_categories"] = string.Join(", ", fishCategoryNames);
-                    var catchTimeTournamentIds = attemptResult.MatchedTournaments.Select(t => t.TournamentId).ToHashSet();
-                    await TriggerFishingTournamentCatchActionsAsync(variables, fishCatch.FishTypeId, fishCategoryNames, catchTimeTournamentIds);
-                    await TriggerFishCatchActionsAsync(variables, fishCatch, fishCategoryNames);
-
-                    if (attemptResult.BrokenItems.Count > 0)
-                    {
-                        await TriggerFishingItemBrokenActionsAsync(variables, attemptResult.BrokenItems);
-                    }
-
                 }
                 catch (Exception ex)
                 {
                     // Delivery-failure fallback: if a catch was already persisted with deferred rewards,
                     // settle those rewards idempotently so the player never loses earned gold/points.
-                    if (useRegisteredOverlay && !deferredRewardsSettled && attemptResult?.Outcome == FishingAttemptOutcome.CaughtFish && attemptResult.FishCatch != null)
+                    foreach (var pending in pendingDeferred)
                     {
                         try
                         {
                             await _fishingGameplayService.AwardDeferredCatchRewardsAsync(
-                                attemptResult.FishCatch.Id,
+                                pending.FishCatch!.Id,
                                 userId,
                                 login,
-                                attemptResult.FishCatch.GoldEarned,
-                                attemptResult.PointRewardsAwarded);
-                            deferredRewardsSettled = true;
+                                pending.FishCatch.GoldEarned,
+                                pending.PointRewardsAwarded);
                         }
                         catch (Exception rewardEx)
                         {
-                            _logger.LogError(rewardEx, "Failed fallback settlement of deferred rewards for catch {CatchId}", attemptResult.FishCatch.Id);
+                            _logger.LogError(rewardEx, "Failed fallback settlement of deferred rewards for catch {CatchId}", pending.FishCatch!.Id);
                         }
                     }
 
@@ -438,6 +476,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             variables["fish_total_gold"] = totalGold.ToString();
             variables["fish_total_weight"] = Math.Round(totalWeight, 2).ToString("0.##");
             variables["fish_catch_count"] = catchCount.ToString();
+            variables["fish_extra_catch_count"] = extraCatchCount.ToString();
             variables["fish_accident_count"] = accidentCount.ToString();
             variables["fish_best_name"] = bestCatch?.FishType?.Name ?? string.Empty;
             variables["fish_best_rarity"] = bestCatch?.FishType?.Rarity.ToString() ?? string.Empty;

@@ -96,7 +96,7 @@ A step can create variables for the steps **below** it:
 
 ### Fishing step
 
-The **Fishing** step gives you the [catch variables](/actions/game-triggers#fishing) for the last catch, plus totals for all its casts: `%fish_summary%`, `%fish_catch_count%`, `%fish_accident_count%`, `%fish_total_gold%`, `%fish_total_weight%`, `%fish_total_points_awarded%`, `%fish_best_name%`, `%fish_best_rarity%`, `%fish_best_stars%` and `%fish_best_gold%`.
+The **Fishing** step gives you the [catch variables](/actions/game-triggers#fishing) for the last catch, plus totals for all its casts: `%fish_summary%`, `%fish_catch_count%`, `%fish_extra_catch_count%`, `%fish_accident_count%`, `%fish_total_gold%`, `%fish_total_weight%`, `%fish_total_points_awarded%`, `%fish_best_name%`, `%fish_best_rarity%`, `%fish_best_stars%` and `%fish_best_gold%`.
 
 ## Sums
 

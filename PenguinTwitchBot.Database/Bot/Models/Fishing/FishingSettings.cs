@@ -12,6 +12,8 @@ namespace PenguinTwitchBot.Database.Bot.Models.Fishing
         public const double DefaultTackleBoxLostChance = 0.0;
         public const double DefaultNetBreakChance = 0.0;
         public const double DefaultRepairCostMultiplier = 0.0;
+        public const double DefaultExtraCatchChance = 0.01;
+        public const double DefaultPredatorChance = 0.01;
 
         [Key]
         public Guid Id { get; set; }
@@ -26,6 +28,8 @@ namespace PenguinTwitchBot.Database.Bot.Models.Fishing
         public double TackleBoxLostChance { get; set; } = DefaultTackleBoxLostChance;
         public double NetBreakChance { get; set; } = DefaultNetBreakChance;
         public double RepairCostMultiplier { get; set; } = DefaultRepairCostMultiplier;
+        public double ExtraCatchChance { get; set; } = DefaultExtraCatchChance;
+        public double PredatorChance { get; set; } = DefaultPredatorChance;
 
         // Rarity thresholds based on BaseGold values
         public int RarityUncommonThreshold { get; set; } = 35;

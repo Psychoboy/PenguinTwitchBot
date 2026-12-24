@@ -53,7 +53,9 @@ public sealed class FishingSettingsAdminController(
             !double.IsFinite(request.ReelJamChance) ||
             !double.IsFinite(request.TackleBoxLostChance) ||
             !double.IsFinite(request.NetBreakChance) ||
-            !double.IsFinite(request.RepairCostMultiplier))
+            !double.IsFinite(request.RepairCostMultiplier) ||
+            !double.IsFinite(request.ExtraCatchChance) ||
+            !double.IsFinite(request.PredatorChance))
         {
             return Problem(title: "Invalid settings", detail: "Numeric settings must be finite numbers.", statusCode: StatusCodes.Status400BadRequest);
         }
@@ -78,6 +80,8 @@ public sealed class FishingSettingsAdminController(
             current.TackleBoxLostChance = Math.Clamp(request.TackleBoxLostChance, 0.0, 1.0);
             current.NetBreakChance = Math.Clamp(request.NetBreakChance, 0.0, 1.0);
             current.RepairCostMultiplier = Math.Clamp(request.RepairCostMultiplier, 0.0, 10.0);
+            current.ExtraCatchChance = Math.Clamp(request.ExtraCatchChance, 0.0, 1.0);
+            current.PredatorChance = Math.Clamp(request.PredatorChance, 0.0, 1.0);
             current.RarityUncommonThreshold = request.RarityUncommonThreshold;
             current.RarityRareThreshold = request.RarityRareThreshold;
             current.RarityEpicThreshold = request.RarityEpicThreshold;
@@ -300,6 +304,54 @@ public sealed class FishingSettingsAdminController(
                     }
                 }
                 return queuedCount == 3 ? NoContent() : PreviewNotQueued();
+            }
+            case "predator":
+            {
+                var enabledFish = allFish.Where(f => f.Enabled && f.PersonUserId == null).OrderBy(f => f.BaseWeight).ToList();
+                var prey = enabledFish.FirstOrDefault() ?? sampleFish;
+                var predator = enabledFish.LastOrDefault() ?? sampleFish;
+                var rarity = predator?.Rarity ?? FishRarity.Rare;
+                var audio = audioResolver.ResolveForCatch(currentSettings, rarity, predator?.ImageFileName);
+                var queued = await QueueOverlayCatchAsync(currentSettings, audio, new
+                {
+                    username = "TestAngler",
+                    fishName = predator?.Name ?? "Great Pike",
+                    rarity = rarity.ToString(),
+                    stars = 2,
+                    weight = predator?.BaseWeight ?? 8.5,
+                    gold = predator?.BaseGold ?? 90,
+                    imageFileName = predator?.ImageFileName ?? string.Empty,
+                    eatenFishName = prey?.Name ?? "Minnow",
+                    eatenFishImageFileName = prey?.ImageFileName ?? string.Empty,
+                    eatenFishRarity = (prey?.Rarity ?? FishRarity.Common).ToString(),
+                });
+                return queued ? NoContent() : PreviewNotQueued();
+            }
+            case "doublecatch":
+            {
+                var picks = allFish.Where(f => f.Enabled).Take(2).ToList();
+                var queuedCount = 0;
+                for (var i = 0; i < 2; i++)
+                {
+                    var pick = i < picks.Count ? picks[i] : sampleFish;
+                    var rarity = pick?.Rarity ?? FishRarity.Common;
+                    var audio = audioResolver.ResolveForCatch(currentSettings, rarity, pick?.ImageFileName);
+                    if (await QueueOverlayCatchAsync(currentSettings, audio, new
+                    {
+                        username = "TestAngler",
+                        fishName = pick?.Name ?? (i == 0 ? "Bluegill" : "Trout"),
+                        rarity = rarity.ToString(),
+                        stars = i + 1,
+                        weight = pick?.BaseWeight ?? (1.5 + i),
+                        gold = pick?.BaseGold ?? (20 + i * 15),
+                        imageFileName = pick?.ImageFileName ?? string.Empty,
+                        isExtraCatch = i == 1,
+                    }))
+                    {
+                        queuedCount++;
+                    }
+                }
+                return queuedCount == 2 ? NoContent() : PreviewNotQueued();
             }
             case "rodsnap":
             {

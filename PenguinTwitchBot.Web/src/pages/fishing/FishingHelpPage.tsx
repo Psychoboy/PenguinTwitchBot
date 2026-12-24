@@ -22,6 +22,7 @@ import {
   Flame,
   HelpCircle,
   Lightbulb,
+  Sparkles,
   Star,
   TrendingUp,
   Trophy,
@@ -270,6 +271,32 @@ export function FishingHelpPage() {
                       </Paper>
                     ))}
                 </SimpleGrid>
+              </Stack>
+            </Card>
+
+            <Card withBorder className="ptb-surface" padding="md">
+              <Stack gap="sm">
+                <Group gap="xs">
+                  <Sparkles size={22} color="var(--ptb-info)" />
+                  <Title order={4} style={{ color: 'var(--ptb-info)' }}>
+                    Lucky Casts
+                  </Title>
+                </Group>
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                  <Paper withBorder className="ptb-surface" p="sm" radius="sm">
+                    <Text fw={600} size="sm">🎣 Double Catch · {help.luckyCasts.extraCatchPercent.toFixed(1)}%</Text>
+                    <Text size="xs" c="dimmed">You land a second fish on the same cast. It counts as a full catch and doesn&apos;t use up any bait or durability.</Text>
+                  </Paper>
+                  <Paper withBorder className="ptb-surface" p="sm" radius="sm">
+                    <Text fw={600} size="sm">🦈 Predator · {help.luckyCasts.predatorPercent.toFixed(1)}%</Text>
+                    <Text size="xs" c="dimmed">A bigger fish eats the one on your line, and you reel in the bigger fish instead.</Text>
+                  </Paper>
+                </SimpleGrid>
+                {help.luckyCasts.items.length > 0 && (
+                  <Text size="xs" c="dimmed">
+                    Gear that raises these chances: {help.luckyCasts.items.map((i) => `${i.name} (${i.boosts})`).join(', ')}
+                  </Text>
+                )}
               </Stack>
             </Card>
 

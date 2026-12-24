@@ -480,6 +480,37 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             return results;
         }
 
+        public static double GetEventChance(double? settingsChance, List<UserFishingBoost> boosts, FishingBoostType boostType)
+        {
+            var baseChance = settingsChance is { } c && double.IsFinite(c) ? c : 0;
+            return Math.Clamp(baseChance + GetTotalBoostAmount(boosts.Where(b => !b.IsBroken).ToList(), boostType), 0.0, 1.0);
+        }
+
+        public static bool RollEvent(double chance) => chance > 0 && (chance >= 1 || NextUnitDouble() < chance);
+
+        public static FishType? TrySelectPredator(
+            List<FishType> fishTypes,
+            FishType hooked,
+            FishingSettings? settings,
+            List<UserFishingBoost> boosts,
+            FishingFrenzyState? activeFrenzy = null)
+        {
+            var candidates = PredatorCandidates(fishTypes, hooked);
+            return candidates.Count == 0 ? null : RollFishFromPool(candidates, settings, boosts, activeFrenzy);
+        }
+
+        public static List<FishType> PredatorCandidates(List<FishType> fishTypes, FishType hooked) =>
+            fishTypes
+                .Where(f => f.Enabled && f.Id != hooked.Id && f.PersonUserId == null && f.BaseWeight > hooked.BaseWeight)
+                .Where(f => f.Rarity == hooked.Rarity || f.Rarity == hooked.Rarity + 1)
+                .ToList();
+
+        public static List<FishingTriggeredBoostInfo> GetEventBoostAttributions(List<UserFishingBoost> boosts, FishingBoostType boostType, string reason) =>
+            boosts
+                .Where(b => !b.IsBroken && b.ShopItem != null && GetTotalBoostAmount([b], boostType) > 0)
+                .Select(b => CreateTriggeredInfo(b, reason))
+                .ToList();
+
         private static double GetTotalBoostAmount(List<UserFishingBoost> boosts, FishingBoostType targetType)
         {
             var amount = 0.0;

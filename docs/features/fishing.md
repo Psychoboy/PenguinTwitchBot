@@ -36,6 +36,7 @@ On the website, viewers can also cast, shop, change gear and see leaderboards. T
 - Each catch gets 1 to 3 **stars** and a random weight. Better stars and more weight mean more gold.
 - **Gear** improves the odds. There's one slot each for rod, reel, line, hook, bait, lure, tackle box, net and special.
 - Things can go wrong: lines snap, reels jam and gear gets lost. You set [how often](#settings).
+- Sometimes a cast gets lucky. A **Double Catch** lands a second fish on the same cast, and it counts as a full catch. A **Predator** is a bigger fish that eats the one on the line, so the player reels in the bigger fish instead. Both are 1% by default, and some gear raises the chance.
 
 ## Manage it
 
@@ -63,7 +64,7 @@ Your moderators, VIPs and subscribers can be fish too, with their Twitch picture
 
 | Setting | What it does |
 |---|---|
-| Boost types | Rarity, stars, weight, one fish or one category. An item can have up to three |
+| Boost types | Rarity, stars, weight, one fish, one category, extra catch or predator. An item can have up to three |
 | Boost Amount | `0.05` is +5% |
 | Limited Uses | Runs out after that many casts, like bait |
 | Durability | Wears out and breaks, and can be repaired |
@@ -103,6 +104,7 @@ The three wizards here make actions for channel points or bits: several casts at
 | Tournament Cooldown | 0 | Used during a tournament instead |
 | Boost Mode | Off | Makes rare fish more likely for everyone |
 | Accident chances | 2% line, 0.05% rod | `1` means always |
+| Lucky Casts | 1% each | Chance of a Double Catch or a Predator. Gear boosts are added on top, so `0.01` on an item is +1% |
 | Repair Cost Multiplier | 0 | 0 means no repairs, so broken gear is gone |
 | Rarity Gold Thresholds | | How much gold makes a fish Uncommon, Rare and so on |
 
@@ -137,6 +139,8 @@ Prices are based on how often your viewers really fish, and on your current fish
 ## Use it in actions
 
 Use the [Fishing step](/actions/game-sub-actions) for a channel point reward that casts five times at once. Other steps start a frenzy or tournament, or give a player an item. The [fishing triggers](/actions/game-triggers) run an action for a Legendary catch, a snapped line or a tournament win.
+
+A Double Catch runs the catch triggers a second time, with `%fish_is_extra_catch%` set to `true`. After a Predator, `%fish_eaten_name%` names the fish that got eaten.
 
 If you made your own `!fish` action before this was built in, turn one of them off so each cast doesn't count twice.
 
