@@ -2,6 +2,8 @@
 
 Puts chat emotes on your stream. Emotes from chat float up, commands and actions make them rain, explode or spell words, a counter shows combos, and in season they wear hats.
 
+Emotes in other chat commands count too, such as `!hug Kappa`. Only the Emote Effects commands themselves, and aliases to them, don't also float.
+
 Open **Stream Tools → Emote Effects**.
 
 ## Set it up
