@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using PenguinTwitchBot.Bot.Commands;
+using PenguinTwitchBot.Bot.Commands.Alias.Requests;
 using PenguinTwitchBot.Bot.Commands.Moderation;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Events.Chat;
@@ -212,8 +213,9 @@ public sealed class EmoteEffectsService(
 
     public async Task HandleChatAsync(ChatMessageEventArgs message)
     {
-        if (!_active || message.Message.StartsWith('!')) return;
+        if (!_active) return;
         if (!message.IsBroadcaster && knownBots.IsStreamerOrBot(message.Name)) return;
+        if (await IsOwnCommandAsync(message.Message)) return;
         var settings = await CurrentAsync();
         if (!settings.PassiveEnabled && !settings.Combo.Enabled) return;
         if (settings.IgnoreKnownBots && knownBots.IsKnownBot(message.Name)) return;
@@ -274,6 +276,15 @@ public sealed class EmoteEffectsService(
 
         var spawned = await SpawnAsync(new EmoteSpawnRequest(kind, emotes, EmoteEffectSources.Command, Count: count, Text: text));
         return spawned > 0 ? CommandResult.Ok() : CommandResult.SkipCooldown("No emotes to show.");
+    }
+
+    private async Task<bool> IsOwnCommandAsync(string message)
+    {
+        if (!message.StartsWith('!')) return false;
+        var name = message[1..].Split(' ', 2)[0].ToLowerInvariant();
+        if (name.Length == 0) return false;
+        var alias = await base.dispatcher.Send(new GetAliasByName(name));
+        return CommandHandler.GetCommand(alias?.CommandName ?? name)?.CommandService == this;
     }
 
     private async Task<CommandResult> UsageAsync(CommandEventArgs e, EmoteEffectsSettings settings, string usage)

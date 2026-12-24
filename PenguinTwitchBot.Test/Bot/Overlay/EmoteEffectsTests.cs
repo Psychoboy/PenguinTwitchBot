@@ -5,6 +5,7 @@ using Moq;
 using PenguinTwitchBot.Application.Notifications;
 using PenguinTwitchBot.Bot.Actions.SubActions.Handlers;
 using PenguinTwitchBot.Bot.Commands;
+using PenguinTwitchBot.Bot.Commands.Alias.Requests;
 using PenguinTwitchBot.Bot.Commands.Moderation;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Events.Chat;
@@ -15,6 +16,7 @@ using PenguinTwitchBot.Bot.Overlay.EmoteEffects;
 using PenguinTwitchBot.Bot.WebSocketEvents;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
 using PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations;
+using PenguinTwitchBot.Database.Bot.Models;
 using PenguinTwitchBot.Database.Bot.Models.Commands;
 using PenguinTwitchBot.Database.Bot.Models.Overlay;
 using PenguinTwitchBot.Services;
@@ -63,8 +65,14 @@ public class EmoteEffectsTests
         commands.Setup(handler => handler.GetDefaultCommandFromDb(It.IsAny<string>())).ReturnsAsync((DefaultCommand?)null);
         commands.Setup(handler => handler.AddDefaultCommand(It.IsAny<DefaultCommand>()))
             .Callback<DefaultCommand>(registered.Add).ReturnsAsync((DefaultCommand command) => command);
+        EmoteEffectsService? owner = null;
+        var otherCommands = Mock.Of<IBaseCommandService>();
         commands.Setup(handler => handler.GetCommand(It.IsAny<string>()))
-            .Returns((string name) => new Command(new DefaultCommand { CommandName = name }, Mock.Of<IBaseCommandService>()));
+            .Returns((string name) => new Command(new DefaultCommand { CommandName = name },
+                name.StartsWith("emote", StringComparison.Ordinal) ? owner! : otherCommands));
+        var dispatcher = new Mock<IPenguinDispatcher>();
+        dispatcher.Setup(d => d.Send(It.Is<GetAliasByName>(request => request.Name == "spam"), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AliasModel { AliasName = "spam", CommandName = "emotesplosion" });
 
         var sent = new List<WsEvent>();
         var messenger = new Mock<IWebSocketMessenger>();
@@ -86,7 +94,7 @@ public class EmoteEffectsTests
         var triggers = new Mock<IDefaultCommandTriggerService>();
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 7, 1, 12, 0, 0, TimeSpan.Zero));
         var backbone = new Mock<IServiceBackbone>();
-        var service = new EmoteEffectsService(backbone.Object, commands.Object, Mock.Of<IPenguinDispatcher>(),
+        var service = owner = new EmoteEffectsService(backbone.Object, commands.Object, dispatcher.Object,
             new MemoryStore(settings ?? new EmoteEffectsSettings()), messenger.Object, emotes.Object, (knownBots ?? new Mock<IKnownBots>()).Object,
             triggers.Object, NullLogger<EmoteEffectsService>.Instance, clock);
         await service.StartAsync(CancellationToken.None);
@@ -192,6 +200,19 @@ public class EmoteEffectsTests
         await harness.Service.HandleChatAsync(Message("2", Text("!emoterain "), Kappa()));
 
         Assert.Empty(harness.Spawns);
+    }
+
+    [Fact]
+    public async Task Chat_FloatsEmotesInOtherCommandsButNotEmoteEffectCommands()
+    {
+        var harness = await CreateAsync();
+
+        await harness.Service.HandleChatAsync(Message("1", Text("!emoterain "), Kappa()));
+        await harness.Service.HandleChatAsync(Message("2", Text("!spam "), Kappa()));
+        await harness.Service.HandleChatAsync(Message("3", Text("!hug someone "), Kappa()));
+
+        var spawn = Assert.Single(harness.Spawns);
+        Assert.Equal(EmoteEffectSources.Passive, spawn.Data["source"]);
     }
 
     [Fact]
