@@ -1,5 +1,6 @@
 import {
   ActionIcon,
+  Box,
   Button,
   FileButton,
   Group,
@@ -119,55 +120,55 @@ export function PlaySoundSubActionEditor({
   return (
     <Stack gap="md">
       <Stack gap={4}>
-        <Group align="flex-end" gap="xs" wrap="nowrap">
-          <Select
-            style={{ flex: 1 }}
-            label="Sound File"
-            placeholder="Search or select a sound file..."
-            required
-            searchable
-            clearable
-            data={selectOptions}
-            value={file || null}
-            onChange={(v) => {
-              stopPreview();
-              onFileChange(v ?? '');
-            }}
-          />
-          <Tooltip label={isPlaying ? 'Stop Preview' : 'Play Preview'}>
-            <ActionIcon
-              variant="filled"
-              color={isPlaying ? 'ptbError' : 'ptbPrimary'}
-              size="lg"
-              disabled={!file || !previewUrl}
-              onClick={handleTogglePlay}
-              aria-label={isPlaying ? 'Stop sound preview' : 'Play sound preview'}
-            >
-              {isPlaying ? <Square size={16} /> : <Play size={16} />}
-            </ActionIcon>
-          </Tooltip>
-          <FileButton
-            accept=".mp3,.wav,.ogg,.aac,.webm,.opus,.m4a"
-            onChange={(uploaded) => {
-              if (uploaded) uploadMutation.mutate(uploaded);
-            }}
-          >
-            {(props) => (
-              <Button
-                {...props}
-                variant="outline"
-                size="sm"
-                leftSection={<Upload size={14} />}
-                loading={uploadMutation.isPending}
+        <Select
+          label="Sound File"
+          description="Pick a sound from the media library, or upload a new one."
+          placeholder="Search or select a sound file..."
+          required
+          searchable
+          clearable
+          data={selectOptions}
+          value={file || null}
+          onChange={(v) => {
+            stopPreview();
+            onFileChange(v ?? '');
+          }}
+          inputContainer={(input) => (
+            <Group gap="xs" wrap="nowrap">
+              <Box flex={1}>{input}</Box>
+              <Tooltip label={isPlaying ? 'Stop Preview' : 'Play Preview'}>
+                <ActionIcon
+                  variant="filled"
+                  color={isPlaying ? 'ptbError' : 'ptbPrimary'}
+                  size="lg"
+                  disabled={!file || !previewUrl}
+                  onClick={handleTogglePlay}
+                  aria-label={isPlaying ? 'Stop sound preview' : 'Play sound preview'}
+                >
+                  {isPlaying ? <Square size={16} /> : <Play size={16} />}
+                </ActionIcon>
+              </Tooltip>
+              <FileButton
+                accept=".mp3,.wav,.ogg,.aac,.webm,.opus,.m4a"
+                onChange={(uploaded) => {
+                  if (uploaded) uploadMutation.mutate(uploaded);
+                }}
               >
-                Upload Sound
-              </Button>
-            )}
-          </FileButton>
-        </Group>
-        <Text size="xs" c="dimmed">
-          Pick a sound from the media library, or upload a new one.
-        </Text>
+                {(props) => (
+                  <Button
+                    {...props}
+                    variant="outline"
+                    size="sm"
+                    leftSection={<Upload size={14} />}
+                    loading={uploadMutation.isPending}
+                  >
+                    Upload Sound
+                  </Button>
+                )}
+              </FileButton>
+            </Group>
+          )}
+        />
         {mediaQuery.isError && (
           <Group gap="xs">
             <Text size="xs" c="ptbError">

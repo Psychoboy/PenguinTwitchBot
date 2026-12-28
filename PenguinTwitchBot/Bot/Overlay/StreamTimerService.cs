@@ -408,29 +408,29 @@ namespace PenguinTwitchBot.Bot.Overlay
 
         private async Task PersistAsync(bool force = false)
         {
-            List<(TimerEntry Entry, double Seconds, string Direction, PersistedTimerState State)> snapshots;
-            lock (_lock)
-            {
-                snapshots = _timers.Values.Select(t =>
-                {
-                    var seconds = t.CurrentSeconds();
-                    return (t, seconds, t.Direction,
-                        new PersistedTimerState(t.Direction, seconds, t.IsHidden, t.TargetUtc, t.IsRunning));
-                }).ToList();
-            }
-
-            if (!force)
-            {
-                var anyChanged = snapshots.Any(s =>
-                    s.Direction != s.Entry.LastPersistedDirection ||
-                    Math.Abs(s.Seconds - s.Entry.LastPersistedSeconds) >= 0.5);
-
-                if (!anyChanged) return;
-            }
-
             await _persistLock.WaitAsync();
             try
             {
+                List<(TimerEntry Entry, double Seconds, string Direction, PersistedTimerState State)> snapshots;
+                lock (_lock)
+                {
+                    snapshots = _timers.Values.Select(t =>
+                    {
+                        var seconds = t.CurrentSeconds();
+                        return (t, seconds, t.Direction,
+                            new PersistedTimerState(t.Direction, seconds, t.IsHidden, t.TargetUtc, t.IsRunning));
+                    }).ToList();
+                }
+
+                if (!force)
+                {
+                    var anyChanged = snapshots.Any(s =>
+                        s.Direction != s.Entry.LastPersistedDirection ||
+                        Math.Abs(s.Seconds - s.Entry.LastPersistedSeconds) >= 0.5);
+
+                    if (!anyChanged) return;
+                }
+
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
@@ -564,14 +564,15 @@ namespace PenguinTwitchBot.Bot.Overlay
 
         private void RestoreTarget(TimerEntry entry, DateTime target, bool wasRunning)
         {
+            entry.TargetUtc = target;
+
             if (target <= DateTime.UtcNow)
             {
-                if (wasRunning) entry.AnchorSeconds = 0;
-                logger.LogInformation("Timer {Timer} reached its target time while the bot was not running", entry.Name);
+                entry.AnchorSeconds = 0;
+                logger.LogInformation("Timer {Timer} is past its target time, so it stays stopped", entry.Name);
                 return;
             }
 
-            entry.TargetUtc = target;
             if (!wasRunning) return;
 
             entry.AnchorToTarget(target);

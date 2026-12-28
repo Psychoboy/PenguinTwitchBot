@@ -21,7 +21,7 @@ function renderTimerPanel(settings: object) {
       </MemoryRouter>
     </MantineProvider>
   );
-  return () => JSON.parse(onUpdateSettings.mock.lastCall?.[0] ?? '{}');
+  return () => onUpdateSettings.mock.lastCall && JSON.parse(onUpdateSettings.mock.lastCall[0]);
 }
 
 describe('timer widget settings', () => {
@@ -41,10 +41,11 @@ describe('timer widget settings', () => {
   });
 
   it('keeps a transparent background when the field loses focus', () => {
-    renderTimerPanel({ bgColor: 'transparent' });
+    const saved = renderTimerPanel({ bgColor: 'transparent' });
     const input = screen.getByLabelText('Background color');
     fireEvent.focus(input);
     fireEvent.blur(input);
     expect(input).toHaveValue('transparent');
+    expect(saved()).toBeUndefined();
   });
 });

@@ -111,12 +111,15 @@ namespace PenguinTwitchBot.Test.Bot.Overlay
             await AssertZeroTriggerLookups(1);
         }
 
-        [Fact]
-        public async Task CountDownTo_MissedWhileBotWasOff_RestoresStoppedAtZeroWithoutFiring()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task CountDownTo_MissedWhileBotWasOff_NeverFiresLate(bool stoppedBeforeShutdown)
         {
             var original = CreateService();
             await original.StartAsync(CancellationToken.None);
             await original.CountDownToAsync("Default", DateTime.UtcNow.AddMilliseconds(500));
+            if (stoppedBeforeShutdown) await original.StopAsync(reset: false);
             await original.StopAsync(CancellationToken.None);
             _actions.ClearReceivedCalls();
             await Task.Delay(700);
@@ -125,10 +128,14 @@ namespace PenguinTwitchBot.Test.Bot.Overlay
             await restarted.StartAsync(CancellationToken.None);
             await Task.Delay(600);
 
-            var state = restarted.GetState();
-            Assert.False(state.IsRunning);
-            Assert.Equal(0, state.Seconds);
-            Assert.Null(state.TargetUtc);
+            Assert.False(restarted.GetState().IsRunning);
+            Assert.Equal(0, restarted.GetCurrentSeconds());
+            await AssertZeroTriggerLookups(0);
+
+            await restarted.StartAsync("down");
+            await Task.Delay(600);
+
+            Assert.Equal(0, restarted.GetCurrentSeconds());
             await AssertZeroTriggerLookups(0);
 
             await restarted.StopAsync(CancellationToken.None);

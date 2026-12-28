@@ -250,7 +250,7 @@ function StreamTimerContent() {
             </Group>
             {selected?.targetUtc && (
               <Text size="sm" c="dimmed">
-                Ends {formatTarget(selected.targetUtc)}
+                {new Date(selected.targetUtc).getTime() <= nowMs ? 'Ended' : 'Ends'} {formatTarget(selected.targetUtc)}
               </Text>
             )}
           </Stack>

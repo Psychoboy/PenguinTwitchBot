@@ -10,6 +10,8 @@ namespace PenguinTwitchBot.Bot.Overlay
         /// <summary>Well inside TimeSpan's range, so conversions can never overflow after rounding.</summary>
         private const double MaxSeconds = 100d * 24 * 60 * 60;
 
+        private const double MaxFormattableSeconds = 5e11;
+
         public static bool TryParse(string? value, out double seconds)
         {
             seconds = 0;
@@ -29,7 +31,7 @@ namespace PenguinTwitchBot.Bot.Overlay
         /// <summary>Formats a value as hh:mm:ss, using total hours so durations past a day stay accurate.</summary>
         public static string Format(double seconds)
         {
-            var clamped = double.IsFinite(seconds) && seconds > 0 ? Math.Min(seconds, MaxSeconds) : 0;
+            var clamped = double.IsFinite(seconds) && seconds > 0 ? Math.Min(seconds, MaxFormattableSeconds) : 0;
             var span = TimeSpan.FromSeconds(clamped);
 
             return string.Create(CultureInfo.InvariantCulture,

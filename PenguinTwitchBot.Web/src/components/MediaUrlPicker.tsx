@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Autocomplete,
+  Box,
   FileButton,
   Group,
   Image,
@@ -12,7 +13,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, FolderOpen, ImageOff, Plus, Upload, X } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchMediaEmotes, uploadMediaFile } from '../api/liveToolsApi';
 import { MediaBrowserModal } from './MediaBrowserModal';
 import {
@@ -97,7 +98,6 @@ export function MediaUrlPicker({
   const queryClient = useQueryClient();
   const [browseOpen, setBrowseOpen] = useState(false);
   const [newItemInput, setNewItemInput] = useState('');
-  const helperTextId = useId();
   const resetFileRef = useRef<() => void>(null);
   const entityKeyRef = useRef(entityKey);
   const mountedRef = useRef(true);
@@ -215,75 +215,72 @@ export function MediaUrlPicker({
     <Stack gap={6}>
       {allowMultiple ? (
         <>
-          <Group align="flex-end" gap="xs" wrap="nowrap">
-            <Autocomplete
-              style={{ flex: 1 }}
-              label={label}
-              aria-describedby={helperText ? helperTextId : undefined}
-              placeholder={placeholder ?? 'Enter emote name or image URL...'}
-              data={allowEmotes ? emoteNames : []}
-              limit={50}
-              renderOption={allowEmotes ? renderEmoteOption : undefined}
-              value={newItemInput}
-              onChange={setNewItemInput}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && newItemInput.trim()) {
-                  e.preventDefault();
-                  addTokens(newItemInput);
-                  setNewItemInput('');
-                }
-              }}
-            />
-            <Tooltip label="Add to list (or press Enter)">
-              <ActionIcon
-                variant="filled"
-                color="ptbPrimary"
-                size="lg"
-                disabled={!newItemInput.trim()}
-                onClick={() => {
-                  addTokens(newItemInput);
-                  setNewItemInput('');
-                }}
-                aria-label="Add media item"
-              >
-                <Plus size={16} />
-              </ActionIcon>
-            </Tooltip>
-            {allowBrowse && (
-              <Tooltip label="Browse Media Library">
-                <ActionIcon variant="outline" size="lg" onClick={() => setBrowseOpen(true)} aria-label="Browse media library">
-                  <FolderOpen size={16} />
-                </ActionIcon>
-              </Tooltip>
-            )}
-            <FileButton
-              resetRef={resetFileRef}
-              accept={accept}
-              onChange={(file) => {
-                if (file) uploadMutation.mutate({ file, targetEntityKey: entityKey });
-              }}
-            >
-              {(props) => (
-                <Tooltip label="Upload File">
+          <Autocomplete
+            label={label}
+            description={helperText}
+            placeholder={placeholder ?? 'Enter emote name or image URL...'}
+            data={allowEmotes ? emoteNames : []}
+            limit={50}
+            renderOption={allowEmotes ? renderEmoteOption : undefined}
+            value={newItemInput}
+            onChange={setNewItemInput}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && newItemInput.trim()) {
+                e.preventDefault();
+                addTokens(newItemInput);
+                setNewItemInput('');
+              }
+            }}
+            inputContainer={(input) => (
+              <Group gap="xs" wrap="nowrap">
+                <Box flex={1}>{input}</Box>
+                <Tooltip label="Add to list (or press Enter)">
                   <ActionIcon
-                    {...props}
-                    variant="outline"
+                    variant="filled"
                     color="ptbPrimary"
                     size="lg"
-                    loading={uploadMutation.isPending}
-                    aria-label="Upload media file"
+                    disabled={!newItemInput.trim()}
+                    onClick={() => {
+                      addTokens(newItemInput);
+                      setNewItemInput('');
+                    }}
+                    aria-label="Add media item"
                   >
-                    <Upload size={16} />
+                    <Plus size={16} />
                   </ActionIcon>
                 </Tooltip>
-              )}
-            </FileButton>
-          </Group>
-          {helperText && (
-            <Text id={helperTextId} size="xs" c="dimmed">
-              {helperText}
-            </Text>
-          )}
+                {allowBrowse && (
+                  <Tooltip label="Browse Media Library">
+                    <ActionIcon variant="outline" size="lg" onClick={() => setBrowseOpen(true)} aria-label="Browse media library">
+                      <FolderOpen size={16} />
+                    </ActionIcon>
+                  </Tooltip>
+                )}
+                <FileButton
+                  resetRef={resetFileRef}
+                  accept={accept}
+                  onChange={(file) => {
+                    if (file) uploadMutation.mutate({ file, targetEntityKey: entityKey });
+                  }}
+                >
+                  {(props) => (
+                    <Tooltip label="Upload File">
+                      <ActionIcon
+                        {...props}
+                        variant="outline"
+                        color="ptbPrimary"
+                        size="lg"
+                        loading={uploadMutation.isPending}
+                        aria-label="Upload media file"
+                      >
+                        <Upload size={16} />
+                      </ActionIcon>
+                    </Tooltip>
+                  )}
+                </FileButton>
+              </Group>
+            )}
+          />
 
           {items.length > 0 ? (
             <Stack gap="xs">
@@ -334,54 +331,51 @@ export function MediaUrlPicker({
         </>
       ) : (
         <>
-          <Group align="flex-end" gap="xs" wrap="nowrap">
-            <Autocomplete
-              style={{ flex: 1 }}
-              label={label}
-              aria-describedby={helperText ? helperTextId : undefined}
-              required={required}
-              placeholder={placeholder ?? 'https://... or /media/...'}
-              data={allowEmotes ? emoteNames : []}
-              limit={50}
-              renderOption={allowEmotes ? renderEmoteOption : undefined}
-              value={value}
-              onChange={onChange}
-            />
-            {allowBrowse && (
-              <Tooltip label="Browse Media Library">
-                <ActionIcon variant="outline" size="lg" onClick={() => setBrowseOpen(true)} aria-label="Browse media">
-                  <FolderOpen size={16} />
-                </ActionIcon>
-              </Tooltip>
+          <Autocomplete
+            label={label}
+            description={helperText}
+            required={required}
+            placeholder={placeholder ?? 'https://... or /media/...'}
+            data={allowEmotes ? emoteNames : []}
+            limit={50}
+            renderOption={allowEmotes ? renderEmoteOption : undefined}
+            value={value}
+            onChange={onChange}
+            inputContainer={(input) => (
+              <Group gap="xs" wrap="nowrap">
+                <Box flex={1}>{input}</Box>
+                {allowBrowse && (
+                  <Tooltip label="Browse Media Library">
+                    <ActionIcon variant="outline" size="lg" onClick={() => setBrowseOpen(true)} aria-label="Browse media">
+                      <FolderOpen size={16} />
+                    </ActionIcon>
+                  </Tooltip>
+                )}
+                <FileButton
+                  resetRef={resetFileRef}
+                  accept={accept}
+                  onChange={(file) => {
+                    if (file) uploadMutation.mutate({ file, targetEntityKey: entityKey });
+                  }}
+                >
+                  {(props) => (
+                    <Tooltip label="Upload file">
+                      <ActionIcon
+                        {...props}
+                        variant="outline"
+                        color="ptbPrimary"
+                        size="lg"
+                        loading={uploadMutation.isPending}
+                        aria-label={`Upload ${kind}`}
+                      >
+                        <Upload size={16} />
+                      </ActionIcon>
+                    </Tooltip>
+                  )}
+                </FileButton>
+              </Group>
             )}
-            <FileButton
-              resetRef={resetFileRef}
-              accept={accept}
-              onChange={(file) => {
-                if (file) uploadMutation.mutate({ file, targetEntityKey: entityKey });
-              }}
-            >
-              {(props) => (
-                <Tooltip label="Upload file">
-                  <ActionIcon
-                    {...props}
-                    variant="outline"
-                    color="ptbPrimary"
-                    size="lg"
-                    loading={uploadMutation.isPending}
-                    aria-label={`Upload ${kind}`}
-                  >
-                    <Upload size={16} />
-                  </ActionIcon>
-                </Tooltip>
-              )}
-            </FileButton>
-          </Group>
-          {helperText && (
-            <Text id={helperTextId} size="xs" c="dimmed">
-              {helperText}
-            </Text>
-          )}
+          />
 
           {showPreview && value.trim() && kind !== 'audio' && (
             <Paper withBorder p="xs" radius="sm">
