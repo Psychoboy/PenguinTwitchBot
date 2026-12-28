@@ -63,7 +63,7 @@ public class TwitchEventTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("Bits", "Total bits spent (alias for Amount)", source, category, "500");
             variables.SetVariable("Message", "Chat message sent with the bits", source, category, "Cheer500 Great play!");
             variables.SetVariable("rawInput", "Sanitized chat message content", source, category, "Cheer500 Great play!");
-            variables.SetVariable("EmoteUrl", "Image URL of the first emote in the message; empty if there is none", source, category, "https://static-cdn.jtvnw.net/emoticons/v2/305954156/default/dark/1.0");
+            variables.SetVariable("EmoteUrl", "Image URL of the first emote in the message, or of the power-up's emote; empty if there is neither", source, category, "https://static-cdn.jtvnw.net/emoticons/v2/305954156/default/dark/1.0");
             variables.SetVariable("Type", "Bits use type (cheer, power_up)", source, category, "cheer");
             variables.SetVariable("IsPowerUp", "True if bits were spent on a power-up", source, category, "false");
             variables.SetVariable("PowerUpType", "Type of power-up used", source, category, "message_effect");

@@ -364,7 +364,7 @@ Runs a points command, such as adding points, as if the viewer who started the a
 | Run with Elevated Rank | Off | If enabled, the command will run with elevated rank, allowing it to bypass cooldowns and user level requirements. Use with caution. |
 | Rank Level to Run At |  | If elevated rank is enabled, execute the command at the selected level. |
 
-**Gives you:** `%TotalPoints%`, the balance afterwards, and `%AmountAdded%` when the command adds points.
+**Gives you:** only with **Respond in Chat** off, `%TotalPoints%` (the balance afterwards) for commands that add, get or set points, and `%AmountAdded%` for commands that add them.
 
 To run a command the viewer isn't allowed to use, turn on **Run with Elevated Rank** and choose the rank.
 

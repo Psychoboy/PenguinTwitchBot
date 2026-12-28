@@ -71,7 +71,7 @@ public class FishingTriggerVariableResolver : ITriggerVariableResolver
                 variables.SetVariable("fishing_tournament_eligible", "True if catch satisfies tournament conditions", source, category, "true");
                 variables.SetVariable("fishing_tournament_id", "ID of tournament", source, category, "1");
                 variables.SetVariable("fishing_tournament_qualifying_names", "Names of qualifying tournaments matched by the catch", source, category, "Weekend Derby");
-                variables.SetVariable("fishing_tournament_reward_qualifying", "True if user qualifies for a reward placement", source, category, "true");
+                variables.SetVariable("fishing_tournament_reward_qualifying", "True if the viewer is in a prize place, or within Qualifying Max Place Override if the trigger sets one", source, category, "true");
                 variables.SetVariable("fishing_tournament_status", "Status of the first matching tournament", source, category, "Active");
                 variables.SetVariable("fishing_tournament_enabled", "Whether the first matching tournament is enabled", source, category, "true");
                 variables.SetVariable("fishing_tournament_primary_score_category", "How the first matching tournament is scored", source, category, "Largest");
@@ -83,10 +83,10 @@ public class FishingTriggerVariableResolver : ITriggerVariableResolver
                 variables.SetVariable("fishing_tournament_qualifying_rank", "The viewer's place in the first tournament they're ranked in", source, category, "2");
                 variables.SetVariable("fishing_tournament_qualifying_match_count", "Number of matching tournaments the viewer is ranked in", source, category, "1");
                 variables.SetVariable("fishing_tournament_qualifying_ids", "IDs of the matching tournaments the viewer is ranked in", source, category, "1");
-                variables.SetVariable("fishing_tournament_reward_qualifying_match_count", "Number of tournaments the viewer is in a prize place in", source, category, "1");
-                variables.SetVariable("fishing_tournament_reward_qualifying_ids", "IDs of the tournaments the viewer is in a prize place in", source, category, "1");
-                variables.SetVariable("fishing_tournament_reward_qualifying_names", "Names of the tournaments the viewer is in a prize place in", source, category, "Weekend Derby");
-                variables.SetVariable("fishing_tournament_reward_qualifying_max_place", "Lowest place that still wins a prize", source, category, "3");
+                variables.SetVariable("fishing_tournament_reward_qualifying_match_count", "Number of tournaments where reward_qualifying is true", source, category, "1");
+                variables.SetVariable("fishing_tournament_reward_qualifying_ids", "IDs of the tournaments where reward_qualifying is true", source, category, "1");
+                variables.SetVariable("fishing_tournament_reward_qualifying_names", "Names of the tournaments where reward_qualifying is true", source, category, "Weekend Derby");
+                variables.SetVariable("fishing_tournament_reward_qualifying_max_place", "Lowest place that counts: the last prize place, or Qualifying Max Place Override if the trigger sets one", source, category, "3");
                 break;
             }
 

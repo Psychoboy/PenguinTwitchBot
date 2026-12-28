@@ -471,8 +471,8 @@ public class ActionVariableResolver(
                 break;
 
             case PointCommandType:
-                variables.SetVariable("TotalPoints", "The viewer's points after this step", source, category, "1500");
-                variables.SetVariable("AmountAdded", "Points added (only for commands that add points)", source, category, "100");
+                variables.SetVariable("TotalPoints", "The viewer's points after an add, get or set command. Only set when Respond in Chat is off", source, category, "1500");
+                variables.SetVariable("AmountAdded", "Points given by an add command. Only set when Respond in Chat is off", source, category, "100");
                 break;
 
             case RaffleStartType or RaffleEnterType or RaffleGetEntryCountType or RaffleSetTotalAwardType or RaffleSetWinnerCountType or RaffleEndType:
