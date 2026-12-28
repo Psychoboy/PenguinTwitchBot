@@ -24,6 +24,9 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         public int Total => WeightRecords + ValuableCatches + GoldMoves;
     }
 
+    /// <param name="Casts">Casts that landed a fish since lucky casts were recorded.</param>
+    public sealed record FishingLuckyCasts(int Casts, int DoubleCatches, int Predators, double ExtraCatchChance, double PredatorChance);
+
     public sealed record FishingCheckup(
         int HistoryDays,
         int Streams,
@@ -33,5 +36,6 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         FishingCheckupAnswer Upgrades,
         List<FishingGroupUpgrade> UpgradesByGroup,
         FishingCheckupAnswer Boards,
-        List<FishingBoardWeek> BoardWeeks);
+        List<FishingBoardWeek> BoardWeeks,
+        FishingLuckyCasts LuckyCasts);
 }

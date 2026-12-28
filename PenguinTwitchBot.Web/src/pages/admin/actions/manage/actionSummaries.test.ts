@@ -29,6 +29,9 @@ describe('summarizeTrigger', () => {
     expect(summarizeTrigger({ type: 'FishCatch', name: 'Fishing.FishCaught', configuration: '{"Rarities":["Legendary"],"MinStars":3}' })).toBe(
       'Catch: Legendary, 3+ stars',
     );
+    expect(summarizeTrigger({ type: 'FishCatch', name: 'Fishing.FishCaught', configuration: '{"LuckyCasts":["DoubleCatch","Predator"]}' })).toBe(
+      'Catch: Double Catch or Predator',
+    );
     expect(summarizeTrigger({ type: 'FishCatch', name: 'Fishing.FishCaught', configuration: '{}' })).toBe('Any fish caught');
     expect(summarizeTrigger({ type: 'FishingAccident', name: 'Fishing.Accident', configuration: '{"AccidentTypes":[1,3]}' })).toBe(
       'Accident: line snapped or reel jammed',

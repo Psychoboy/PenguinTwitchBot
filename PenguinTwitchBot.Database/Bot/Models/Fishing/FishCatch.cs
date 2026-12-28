@@ -21,5 +21,9 @@ namespace PenguinTwitchBot.Database.Bot.Models.Fishing
         // Null means the catch predates this being recorded.
         public bool? FrenzyActive { get; set; }
         public bool? BoostModeActive { get; set; }
+        public bool? IsExtraCatch { get; set; }
+
+        // Null when nothing was eaten, or when IsExtraCatch is null too.
+        public Guid? EatenFishTypeId { get; set; }
     }
 }

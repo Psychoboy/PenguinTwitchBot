@@ -99,6 +99,17 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
         }
 
         [Fact]
+        public async Task GetCheckup_CountsLuckyCastsOnlyWhereTheyWereRecorded()
+        {
+            AddPlayer("1", 10, 0);
+            FishCatch Recorded(bool extra, Guid? eaten = null) => new() { UserId = "1", FishTypeId = _fish.Id, CaughtAt = DateTime.UtcNow.AddDays(-1), IsExtraCatch = extra, EatenFishTypeId = eaten };
+            _context.FishCatches.AddRange(Recorded(false), Recorded(false, Guid.CreateVersion7()), Recorded(false), Recorded(true));
+            await _context.SaveChangesAsync();
+
+            Assert.Equal(new FishingLuckyCasts(3, 1, 1, 0.01, 0.01), (await _sut.GetCheckup()).LuckyCasts);
+        }
+
+        [Fact]
         public async Task GetCheckup_WithRepairsOff_CountsWornOutGear()
         {
             _settings.RepairCostMultiplier = 0;

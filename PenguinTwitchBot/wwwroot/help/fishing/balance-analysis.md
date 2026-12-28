@@ -4,7 +4,7 @@ This page shows whether fishing is balanced in your channel, and helps you chang
 
 ## Checkup
 
-Three questions, each with an answer. If something needs changing, it suggests one thing to try.
+Three questions, each with an answer, and a count of lucky casts. If something needs changing, it suggests one thing to try.
 
 Your viewers are split into three equal groups by how much they fish: **Casual**, **Regular** and **Heavy**. Viewers who fished in only one stream are left out when there are others to go on. To look further back, change **Days of History** under **Dynamic Pricing** and calculate once.
 
@@ -40,6 +40,12 @@ For each of the last 8 weeks with catches, this counts:
 - **Moves Up the Gold Board:** players who climbed or entered the top 10 for gold earned
 
 The first entries on an empty board don't count. It's slowing down when the last 4 weeks average under 5 changes, and less than half of the weeks before. That's normal late in a season, and a good time for a tournament or a reset.
+
+### How often do casts get lucky?
+
+This counts **Double Catches** and **Predators** in the chosen days, next to the chances in your settings. Gear with extra catch or predator boosts pushes the actual number up. A Predator only happens when there's a bigger fish to eat the first one, which pulls it down a little.
+
+Catches from before the bot recorded this aren't counted. With only a few hundred casts, the numbers jump around a lot.
 
 ## Dynamic Pricing
 

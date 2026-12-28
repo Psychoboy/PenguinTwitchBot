@@ -418,7 +418,9 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 GoldEarned = gold,
                 CaughtAt = DateTime.UtcNow,
                 FrenzyActive = activeFrenzy != null,
-                BoostModeActive = settings?.BoostMode == true
+                BoostModeActive = settings?.BoostMode == true,
+                IsExtraCatch = isExtra,
+                EatenFishTypeId = eatenFish?.Id
             };
 
             db.FishCatches.Add(fishCatch);

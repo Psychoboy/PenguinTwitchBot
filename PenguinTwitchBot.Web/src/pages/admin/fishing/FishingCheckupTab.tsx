@@ -1,7 +1,7 @@
 import { Alert, Badge, Group, Paper, Skeleton, Stack, Table, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { fetchFishingCheckup, type FishingCheckupAnswerDto } from '../../../api/fishingToolsApi';
+import { fetchFishingCheckup, type FishingCheckupAnswerDto, type FishingCheckupDto } from '../../../api/fishingToolsApi';
 
 export const CHECKUP_KEY = ['fishing-checkup'];
 
@@ -13,6 +13,7 @@ const STATUS: Record<string, { label: string; color: string }> = {
 };
 
 const gold = (value: number) => `${Math.round(value).toLocaleString()}g`;
+const percent = (value: number) => `${(value * 100).toFixed(2)}%`;
 
 export function FishingCheckupTab() {
   const query = useQuery({
@@ -90,7 +91,40 @@ export function FishingCheckupTab() {
           </CheckupTable>
         )}
       </Question>
+
+      <LuckyCasts lucky={checkup.luckyCasts} />
     </Stack>
+  );
+}
+
+function LuckyCasts({ lucky }: { lucky: FishingCheckupDto['luckyCasts'] }) {
+  const rows = [
+    { name: 'Double Catch', count: lucky.doubleCatches, rolls: lucky.casts, chance: lucky.extraCatchChance },
+    { name: 'Predator', count: lucky.predators, rolls: lucky.casts + lucky.doubleCatches, chance: lucky.predatorChance },
+  ];
+  return (
+    <Paper withBorder p="md" radius="sm" className="ptb-surface">
+      <Stack gap="xs">
+        <Text fw={700}>How often do casts get lucky?</Text>
+        {lucky.casts === 0 ? (
+          <Text size="sm">Nothing recorded yet. New catches are counted from now on.</Text>
+        ) : (
+          <>
+            <Text size="sm">From {lucky.casts.toLocaleString()} casts that landed a fish.</Text>
+            <CheckupTable head={['Lucky Cast', 'Times', 'Actual', 'Chance in Settings']}>
+              {rows.map((row) => (
+                <Table.Tr key={row.name}>
+                  <Table.Td>{row.name}</Table.Td>
+                  <Table.Td>{row.count.toLocaleString()}</Table.Td>
+                  <Table.Td>{percent(row.count / row.rolls)}</Table.Td>
+                  <Table.Td>{percent(row.chance)}</Table.Td>
+                </Table.Tr>
+              ))}
+            </CheckupTable>
+          </>
+        )}
+      </Stack>
+    </Paper>
   );
 }
 

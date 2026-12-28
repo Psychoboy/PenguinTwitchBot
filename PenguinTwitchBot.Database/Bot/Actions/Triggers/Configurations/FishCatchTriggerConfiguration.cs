@@ -19,6 +19,11 @@ namespace PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations
         public List<string> Rarities { get; set; } = [];
 
         /// <summary>
+        /// Lucky casts to match: "DoubleCatch" (the bonus fish) or "Predator". Empty = any catch.
+        /// </summary>
+        public List<string> LuckyCasts { get; set; } = [];
+
+        /// <summary>
         /// Minimum star rating required. 0 = any.
         /// </summary>
         public int MinStars { get; set; } = 0;

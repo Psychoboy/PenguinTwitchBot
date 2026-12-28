@@ -192,7 +192,7 @@ Every trigger here gives you `%TargetDisplayName%`, `%Amount%`.
 
 | Trigger | Runs |
 |---|---|
-| Fish Caught | When anyone catches a fish. You can limit it by fish, category, rarity, stars, weight or tournament eligibility |
+| Fish Caught | When anyone catches a fish. You can limit it by fish, category, rarity, [lucky cast](../features/fishing.md#use-it-in-actions), stars, weight or tournament eligibility |
 | Tournament Eligible Catch | When a catch counts towards the current tournament, or reaches a qualifying place |
 | Tournament Start | When a tournament starts |
 | Tournament End | When a tournament ends and the winners are settled |

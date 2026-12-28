@@ -59,6 +59,7 @@ vi.mock('../../../api/fishingToolsApi', () => ({
     upgradesByGroup: [{ group: 'Regular', players: 10, canBuyNow: 2, saving: 8, cannotEarn: 0, ownsEverything: 0, weeksToNext: 3 }],
     boards: { status: 'Unknown', answer: 'Not enough history yet.', suggestion: null },
     boardWeeks: [],
+    luckyCasts: { casts: 400, doubleCatches: 5, predators: 3, extraCatchChance: 0.01, predatorChance: 0.01 },
   })),
   tryFishingOdds: vi.fn(async (odds: { lineSnapChance: number } | null) => ({
     current: {

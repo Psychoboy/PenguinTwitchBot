@@ -2,7 +2,7 @@ import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ActionsWorkspaceBootstrapDto } from '../../../../api/actionsAdminApi';
+import type { ActionTriggerDto, ActionsWorkspaceBootstrapDto } from '../../../../api/actionsAdminApi';
 import { TriggerEditorModal } from './TriggerEditorModal';
 
 const item = (id: string, defaultCommandName: string, defaultCommandEventType: string, displayName: string, minigameGroupId: string) => ({
@@ -69,7 +69,7 @@ const bootstrap: ActionsWorkspaceBootstrapDto = {
   featureDisabledTriggerTypes: [],
 };
 
-function renderModal(onSave = vi.fn()) {
+function renderModal(onSave = vi.fn(), initial?: ActionTriggerDto) {
   vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
     const body = init?.method === 'POST' ? { ...JSON.parse(String(init.body)), id: 'created-id' } : metadata;
     return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
@@ -78,7 +78,7 @@ function renderModal(onSave = vi.fn()) {
   render(
     <QueryClientProvider client={queryClient}>
       <MantineProvider>
-        <TriggerEditorModal opened bootstrap={bootstrap} saving={false} onClose={() => {}} onSave={onSave} />
+        <TriggerEditorModal opened initial={initial} bootstrap={bootstrap} saving={false} onClose={() => {}} onSave={onSave} />
       </MantineProvider>
     </QueryClientProvider>,
   );
@@ -167,5 +167,21 @@ describe('TriggerEditorModal', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Add Trigger' }));
     expect(JSON.parse(onSave.mock.calls[0][0].configuration)).toMatchObject({ EventType: 'WheelSpin.Result', PrizeLabel: 'jackpot' });
+  });
+
+  it('keeps the saved lucky cast filter and adds to it', async () => {
+    const onSave = renderModal(vi.fn(), {
+      id: 't1',
+      type: 'FishCatch',
+      name: 'Fishing.FishCaught',
+      enabled: true,
+      configuration: '{"LuckyCasts":["Predator"]}',
+    } as ActionTriggerDto);
+
+    fireEvent.click((await screen.findAllByLabelText('Lucky Cast Filter')).find((el) => el.tagName === 'INPUT')!);
+    fireEvent.click(await screen.findByText(/Double Catch/));
+    fireEvent.click(screen.getByRole('button', { name: 'Update Trigger' }));
+
+    expect(JSON.parse(onSave.mock.calls[0][0].configuration).LuckyCasts).toEqual(['Predator', 'DoubleCatch']);
   });
 });

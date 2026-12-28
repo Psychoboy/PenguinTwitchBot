@@ -801,6 +801,13 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                             continue;
                         }
 
+                        if (config.LuckyCasts.Count > 0 &&
+                            !(fishCatch.IsExtraCatch == true && config.LuckyCasts.Contains("DoubleCatch")) &&
+                            !(fishCatch.EatenFishTypeId.HasValue && config.LuckyCasts.Contains("Predator")))
+                        {
+                            continue;
+                        }
+
                         if (config.MinStars > 0 && fishCatch.Stars < config.MinStars)
                         {
                             continue;

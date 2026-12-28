@@ -261,6 +261,7 @@ export function TriggerEditorModal({
   const [fishTypeIds, setFishTypeIds] = useState<string[]>(asStringArray(initRaw.FishTypeIds));
   const [fishCategories, setFishCategories] = useState<string[]>(asStringArray(initRaw.Categories));
   const [fishRarities, setFishRarities] = useState<string[]>(asStringArray(initRaw.Rarities));
+  const [fishLuckyCasts, setFishLuckyCasts] = useState<string[]>(asStringArray(initRaw.LuckyCasts));
   const [fishMinStars, setFishMinStars] = useState<number>(asNullableNumber(initRaw.MinStars) ?? 0);
   const [fishMinWeight, setFishMinWeight] = useState<number>(asNullableNumber(initRaw.MinWeight) ?? 0);
   const [fishMinGold, setFishMinGold] = useState<number>(asNullableNumber(initRaw.MinGold) ?? 0);
@@ -463,6 +464,7 @@ export function TriggerEditorModal({
         FishTypeIds: fishTypeIds,
         Categories: fishCategories,
         Rarities: fishRarities,
+        LuckyCasts: fishLuckyCasts,
         MinStars: fishMinStars,
         MinWeight: fishMinWeight,
         MinGold: fishMinGold,
@@ -890,6 +892,16 @@ export function TriggerEditorModal({
                       <MultiSelect label="Category Filter" placeholder="Any category" data={allFishCategories} value={fishCategories} onChange={setFishCategories} />
                     )}
                     <MultiSelect label="Rarity Filter" placeholder="Any rarity" data={meta.fishRarities} value={fishRarities} onChange={setFishRarities} />
+                    <MultiSelect
+                      label="Lucky Cast Filter"
+                      placeholder="Any catch"
+                      data={[
+                        { value: 'DoubleCatch', label: 'Double Catch (the bonus fish)' },
+                        { value: 'Predator', label: 'Predator (ate the first fish)' },
+                      ]}
+                      value={fishLuckyCasts}
+                      onChange={setFishLuckyCasts}
+                    />
                     <SimpleGrid cols={3} spacing="xs">
                       <NumberInput label="Min Stars" min={0} max={3} allowDecimal={false} value={fishMinStars} onChange={(v) => setFishMinStars(typeof v === 'number' ? v : 0)} />
                       <NumberInput label="Min Weight (kg)" min={0} value={fishMinWeight} onChange={(v) => setFishMinWeight(typeof v === 'number' ? v : 0)} />
