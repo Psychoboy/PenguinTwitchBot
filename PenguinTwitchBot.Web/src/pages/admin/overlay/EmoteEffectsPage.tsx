@@ -323,7 +323,7 @@ export function EmoteEffectsPage() {
                                 <Switch label="Pulse" checked={style.pulse} onChange={(e) => patchStyle(info.kind, { pulse: e.currentTarget.checked })} />
                                 <Switch label="Fade out" checked={style.fade} onChange={(e) => patchStyle(info.kind, { fade: e.currentTarget.checked })} />
                                 <Switch label="Glow" checked={style.glow} onChange={(e) => patchStyle(info.kind, { glow: e.currentTarget.checked })} />
-                                <Switch label="Rainbow" description="Uses more GPU" checked={style.rainbow} onChange={(e) => patchStyle(info.kind, { rainbow: e.currentTarget.checked })} />
+                                <Switch label="Rainbow (uses more GPU)" checked={style.rainbow} onChange={(e) => patchStyle(info.kind, { rainbow: e.currentTarget.checked })} />
                                 <Switch label="Seasonal decorations" checked={style.seasonal} onChange={(e) => patchStyle(info.kind, { seasonal: e.currentTarget.checked })} />
                                 <Button
                                   size="xs"

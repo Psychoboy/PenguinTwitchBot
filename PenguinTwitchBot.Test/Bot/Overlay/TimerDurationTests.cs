@@ -57,6 +57,12 @@ namespace PenguinTwitchBot.Test.Bot.Overlay
         }
 
         [Fact]
+        public void Format_RendersDurationsBeyondTheInputLimit()
+        {
+            Assert.Equal("4800:00:00", TimerDuration.Format(200 * 24 * 3600));
+        }
+
+        [Fact]
         public void Format_DoesNotThrowForOutOfRangeValues()
         {
             var exception = Record.Exception(() => TimerDuration.Format(double.MaxValue));

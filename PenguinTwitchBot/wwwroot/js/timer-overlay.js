@@ -62,7 +62,8 @@
         prefix: param("prefix", ""),
         suffix: param("suffix", ""),
         hideWhenStopped: param("hideWhenStopped", "false") === "true",
-        hideWhenZero: param("hideWhenZero", "false") === "true"
+        hideWhenZero: param("hideWhenZero", "false") === "true",
+        zeroText: param("zeroText", "")
     };
 
     function applyStyles() {
@@ -146,7 +147,10 @@
         const tenths = Math.floor((totalSeconds % 1) * 10);
 
         let text;
-        if (settings.format === "hh:mm:ss" || (settings.format === "auto" && hours > 0)) {
+        if (settings.format === "days") {
+            const days = Math.floor(hours / 24);
+            text = `${days > 0 ? `${days}d ` : ""}${pad(hours % 24, 2)}:${pad(minutes, 2)}:${pad(seconds, 2)}`;
+        } else if (settings.format === "hh:mm:ss" || (settings.format === "auto" && hours > 0)) {
             text = `${pad(hours, 2)}:${pad(minutes, 2)}:${pad(seconds, 2)}`;
         } else if (settings.format === "ss") {
             text = pad(totalSeconds, 2);
@@ -166,7 +170,9 @@
             || (settings.hideWhenZero && value < 1 && !state.isRunning);
 
         containerEl.classList.toggle("hidden", shouldHide);
-        textEl.textContent = format(value);
+        const showZeroText = settings.zeroText !== "" && state.isRunning && state.direction === "down" && value <= 0;
+        textEl.classList.toggle("message", showZeroText);
+        textEl.textContent = showZeroText ? settings.zeroText : format(value);
     }
 
     async function loadInitialState() {

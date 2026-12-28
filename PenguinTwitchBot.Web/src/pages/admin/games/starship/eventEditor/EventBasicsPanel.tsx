@@ -134,6 +134,7 @@ export function EventBasicsPanel({ editor }: { editor: StarshipEventEditor }) {
               size="xs"
               label="Selection Weight (1-10)"
               description="Higher weight appears more often"
+              inputWrapperOrder={['label', 'description', 'input', 'error']}
               min={1}
               max={10}
               allowDecimal={false}

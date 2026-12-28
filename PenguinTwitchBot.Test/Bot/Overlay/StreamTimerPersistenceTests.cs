@@ -4,9 +4,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Hubs;
 using PenguinTwitchBot.Bot.Overlay;
 using PenguinTwitchBot.Database.Bot.Core.Database;
+using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
 using PenguinTwitchBot.Database.Repository;
 using PenguinTwitchBot.Test.Helpers;
 
@@ -16,6 +18,7 @@ namespace PenguinTwitchBot.Test.Bot.Overlay
     {
         private readonly SqliteConnection _connection;
         private readonly ServiceProvider _provider;
+        private readonly IActionManagementService _actions = Substitute.For<IActionManagementService>();
 
         public StreamTimerPersistenceTests()
         {
@@ -24,6 +27,9 @@ namespace PenguinTwitchBot.Test.Bot.Overlay
             var services = new ServiceCollection();
             services.AddDbContext<ApplicationDbContext>(o => o.UseSqlite(_connection), ServiceLifetime.Scoped);
             services.AddScoped<IUnitOfWork, UnitOfWork>();
+            _actions.GetActionsByTriggerTypeAndNameEnabledAsync(default, default!).ReturnsForAnyArgs([]);
+            services.AddSingleton(_actions);
+            services.AddSingleton(Substitute.For<IAction>());
             _provider = services.BuildServiceProvider();
         }
 
@@ -78,6 +84,77 @@ namespace PenguinTwitchBot.Test.Bot.Overlay
 
             await original.StopAsync(CancellationToken.None);
             await restarted.StopAsync(CancellationToken.None);
+        }
+
+        private Task AssertZeroTriggerLookups(int count) =>
+            _actions.Received(count).GetActionsByTriggerTypeAndNameEnabledAsync(TriggerTypes.StreamTimerZero, "StreamTimer.Zero.Default");
+
+        [Fact]
+        public async Task CountDownTo_ResumesAfterRestart_AndFiresOnceAtTheTarget()
+        {
+            var original = CreateService();
+            await original.StartAsync(CancellationToken.None);
+            var target = DateTime.UtcNow.AddSeconds(2);
+            await original.CountDownToAsync("Default", target);
+            await original.StopAsync(CancellationToken.None);
+
+            var restarted = CreateService();
+            await restarted.StartAsync(CancellationToken.None);
+
+            Assert.True(restarted.GetState().IsRunning);
+            Assert.Equal(target, restarted.GetState().TargetUtc);
+            await AssertZeroTriggerLookups(0);
+
+            await Task.Delay(3000);
+            await restarted.StopAsync(CancellationToken.None);
+
+            await AssertZeroTriggerLookups(1);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task CountDownTo_MissedWhileBotWasOff_NeverFiresLate(bool stoppedBeforeShutdown)
+        {
+            var original = CreateService();
+            await original.StartAsync(CancellationToken.None);
+            await original.CountDownToAsync("Default", DateTime.UtcNow.AddMilliseconds(500));
+            if (stoppedBeforeShutdown) await original.StopAsync(reset: false);
+            await original.StopAsync(CancellationToken.None);
+            _actions.ClearReceivedCalls();
+            await Task.Delay(700);
+
+            var restarted = CreateService();
+            await restarted.StartAsync(CancellationToken.None);
+            await Task.Delay(600);
+
+            Assert.False(restarted.GetState().IsRunning);
+            Assert.Equal(0, restarted.GetCurrentSeconds());
+            await AssertZeroTriggerLookups(0);
+
+            await restarted.StartAsync("down");
+            await Task.Delay(600);
+
+            Assert.Equal(0, restarted.GetCurrentSeconds());
+            await AssertZeroTriggerLookups(0);
+
+            await restarted.StopAsync(CancellationToken.None);
+        }
+
+        [Fact]
+        public async Task CountDownTo_StartedAgainAfterTheTargetPassed_DoesNotFireLate()
+        {
+            var service = CreateService();
+            await service.StartAsync(CancellationToken.None);
+            await service.CountDownToAsync("Default", DateTime.UtcNow.AddMilliseconds(700));
+            await service.StopAsync(reset: false);
+            await Task.Delay(900);
+
+            await service.StartAsync("down");
+            await Task.Delay(600);
+
+            await AssertZeroTriggerLookups(0);
+            await service.StopAsync(CancellationToken.None);
         }
 
         [Fact]

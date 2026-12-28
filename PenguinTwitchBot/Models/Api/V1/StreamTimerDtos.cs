@@ -5,7 +5,8 @@ public sealed record StreamTimerItemDto(
     bool IsRunning,
     string Direction,
     double CurrentSeconds,
-    string FormattedTime);
+    string FormattedTime,
+    DateTime? TargetUtc);
 
 public sealed record StreamTimersStateDto(
     IReadOnlyList<string> TimerNames,
@@ -16,5 +17,7 @@ public sealed record CreateStreamTimerRequest(string Name);
 public sealed record ConfigureStreamTimerRequest(string Direction, string StartingTime);
 
 public sealed record StartStreamTimerRequest(string Direction);
+
+public sealed record CountDownToRequest(DateTimeOffset Target);
 
 public sealed record AdjustStreamTimerRequest(string? Amount = null, double? Seconds = null);

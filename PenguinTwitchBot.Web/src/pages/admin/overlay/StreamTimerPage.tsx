@@ -16,6 +16,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  CalendarClock,
   Info,
   Minus,
   Pencil,
@@ -31,6 +32,7 @@ import { useEffect, useState } from 'react';
 import {
   adjustStreamTimer,
   configureStreamTimer,
+  countDownStreamTimerTo,
   createStreamTimer,
   deleteStreamTimer,
   fetchStreamTimersState,
@@ -60,6 +62,10 @@ function formatSeconds(totalSeconds: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function formatTarget(target: string | Date): string {
+  return new Date(target).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' });
+}
+
 export function StreamTimerPage() {
   return (
     <AdminAccessGuard>
@@ -73,6 +79,7 @@ function StreamTimerContent() {
   const [selectedName, setSelectedName] = useState('Default');
   const [directionOverride, setDirectionOverride] = useState<string | null>(null);
   const [startingTime, setStartingTime] = useState('00:05:00');
+  const [targetTime, setTargetTime] = useState('');
   const [amount, setAmount] = useState('60');
   const [newTimerOpen, setNewTimerOpen] = useState(false);
   const [newTimerName, setNewTimerName] = useState('');
@@ -145,6 +152,22 @@ function StreamTimerContent() {
     },
     onError: (err) => {
       notifications.show({ title: 'Configure Failed', message: err instanceof Error ? err.message : 'Invalid time.', color: 'ptbError' });
+    },
+  });
+
+  const countDownToMutation = useMutation({
+    mutationFn: (target: Date) => countDownStreamTimerTo(activeTimerName, target),
+    onSuccess: (res, target) => {
+      setDirectionOverride(null);
+      notifications.show({
+        title: 'Countdown Started',
+        message: `Timer '${res.name}' is counting down to ${formatTarget(target)}.`,
+        color: 'ptbSuccess',
+      });
+      invalidate();
+    },
+    onError: (err) => {
+      notifications.show({ title: 'Countdown Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' });
     },
   });
 
@@ -225,6 +248,11 @@ function StreamTimerContent() {
                 {selected?.name ?? selectedName}
               </Badge>
             </Group>
+            {selected?.targetUtc && (
+              <Text size="sm" c="dimmed">
+                {new Date(selected.targetUtc).getTime() <= nowMs ? 'Ended' : 'Ends'} {formatTarget(selected.targetUtc)}
+              </Text>
+            )}
           </Stack>
         </Card>
 
@@ -232,7 +260,7 @@ function StreamTimerContent() {
           <Stack gap="sm">
             <Title order={5}>Setup</Title>
             <Text size="xs" c="dimmed">
-              Choose the direction and starting value, then apply it to the overlay without starting the countdown.
+              Choose the direction and starting value, then apply it to the overlay without starting the countdown. Enter seconds (90) or hh:mm:ss (00:01:30).
             </Text>
             <Group align="flex-end" wrap="wrap" gap="sm">
               <Select
@@ -247,7 +275,6 @@ function StreamTimerContent() {
               />
               <TextInput
                 label="Starting time"
-                description="Seconds or hh:mm:ss"
                 value={startingTime}
                 onChange={(e) => setStartingTime(e.currentTarget.value)}
                 w={{ base: '100%', sm: 200 }}
@@ -259,6 +286,33 @@ function StreamTimerContent() {
                 onClick={() => configureMutation.mutate()}
               >
                 Apply (don&apos;t start)
+              </Button>
+            </Group>
+          </Stack>
+        </Card>
+
+        <Card withBorder className="ptb-surface" padding="md">
+          <Stack gap="sm">
+            <Title order={5}>Count down to a date and time</Title>
+            <Text size="xs" c="dimmed">
+              Starts right away and reaches zero at the time you choose, in this device&apos;s time zone. It keeps going if the bot restarts.
+            </Text>
+            <Group align="flex-end" wrap="wrap" gap="sm">
+              <TextInput
+                label="Date and time"
+                type="datetime-local"
+                value={targetTime}
+                onChange={(e) => setTargetTime(e.currentTarget.value)}
+                w={{ base: '100%', sm: 240 }}
+              />
+              <Button
+                color="ptbSuccess"
+                leftSection={<CalendarClock size={14} />}
+                disabled={!targetTime}
+                loading={countDownToMutation.isPending}
+                onClick={() => countDownToMutation.mutate(new Date(targetTime))}
+              >
+                Start countdown
               </Button>
             </Group>
           </Stack>

@@ -85,6 +85,19 @@ public sealed class StreamTimerController(IStreamTimerService timerService) : Co
         return Ok(MapTimer(name));
     }
 
+    [HttpPost("{name}/count-down-to")]
+    [ProducesResponseType(typeof(StreamTimerItemDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<StreamTimerItemDto>> CountDownTo(string name, [FromBody] CountDownToRequest request)
+    {
+        if (request.Target <= DateTimeOffset.UtcNow)
+        {
+            return Problem(title: "Invalid time", detail: "Choose a date and time in the future.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        await timerService.CountDownToAsync(name, request.Target.UtcDateTime);
+        return Ok(MapTimer(name));
+    }
+
     [HttpPost("{name}/stop")]
     [ProducesResponseType(typeof(StreamTimerItemDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<StreamTimerItemDto>> Stop(string name)
@@ -166,6 +179,7 @@ public sealed class StreamTimerController(IStreamTimerService timerService) : Co
             state.IsRunning,
             state.Direction,
             currentSeconds,
-            TimerDuration.Format(currentSeconds));
+            TimerDuration.Format(currentSeconds),
+            state.TargetUtc);
     }
 }

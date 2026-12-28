@@ -56,6 +56,18 @@ public class LiveToolsControllersTests
     }
 
     [Fact]
+    public async Task StreamTimerController_CountDownToRejectsPastTime()
+    {
+        var timerService = Substitute.For<IStreamTimerService>();
+        var controller = new StreamTimerController(timerService);
+
+        var result = await controller.CountDownTo("Default", new CountDownToRequest(DateTimeOffset.UtcNow.AddMinutes(-1)));
+
+        Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsType<ObjectResult>(result.Result).StatusCode);
+        await timerService.DidNotReceiveWithAnyArgs().CountDownToAsync(default!, default);
+    }
+
+    [Fact]
     public async Task GiveawayAdminController_SavePrizeRejectsBlankPrize()
     {
         var controller = new GiveawayAdminController(
