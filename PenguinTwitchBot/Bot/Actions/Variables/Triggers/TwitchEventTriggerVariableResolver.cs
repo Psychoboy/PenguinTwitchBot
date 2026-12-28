@@ -63,6 +63,7 @@ public class TwitchEventTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("Bits", "Total bits spent (alias for Amount)", source, category, "500");
             variables.SetVariable("Message", "Chat message sent with the bits", source, category, "Cheer500 Great play!");
             variables.SetVariable("rawInput", "Sanitized chat message content", source, category, "Cheer500 Great play!");
+            variables.SetVariable("EmoteUrl", "Image URL of the first emote in the message, or of the power-up's emote; empty if there is neither", source, category, "https://static-cdn.jtvnw.net/emoticons/v2/305954156/default/dark/1.0");
             variables.SetVariable("Type", "Bits use type (cheer, power_up)", source, category, "cheer");
             variables.SetVariable("IsPowerUp", "True if bits were spent on a power-up", source, category, "false");
             variables.SetVariable("PowerUpType", "Type of power-up used", source, category, "message_effect");
@@ -177,6 +178,7 @@ public class TwitchEventTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("UserInput", "Viewer text entered when redeeming the reward", source, category, "Take a sip!");
             variables.SetVariable("Message", "Viewer text entered when redeeming the reward", source, category, "Take a sip!");
             variables.SetVariable("rawInput", "Sanitized user input", source, category, "Take a sip!");
+            variables.SetVariable("EmoteUrl", "Image URL of the first emote in the message; empty if there is none", source, category, "https://static-cdn.jtvnw.net/emoticons/v2/305954156/default/dark/1.0");
         }
         else if (triggerName.Contains("Unban", StringComparison.OrdinalIgnoreCase))
         {
@@ -221,6 +223,7 @@ public class TwitchEventTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("SystemMessage", "Twitch system notification message displayed in chat", source, category, "Penguin_Fan subscribed at Tier 1.");
             variables.SetVariable("Message", "User chat message text attached to the notification", source, category, "Loving the stream!");
             variables.SetVariable("rawInput", "Sanitized chat message text", source, category, "Loving the stream!");
+            variables.SetVariable("EmoteUrl", "Image URL of the first emote in the message; empty if there is none", source, category, "https://static-cdn.jtvnw.net/emoticons/v2/305954156/default/dark/1.0");
 
             bool shouldInclude(string noticeType) =>
                 config?.NoticeTypes == null || config.NoticeTypes.Count == 0 ||

@@ -23,18 +23,8 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
         var source = sourcePrefix != null ? $"{sourcePrefix} (Default Command: {triggerName})" : $"Trigger: Default Command ({triggerName})";
 
         // Standard command variables always forwarded on default command executions
-        variables.SetVariable("User", "The username of the chatter executing the command", source, category, "penguin_fan");
+        CommandTriggerVariableResolver.AddCommandVariables(variables, source, category);
         variables.SetVariable("UserId", "Twitch user ID when available from the chat event or saved voyage starter; empty for service-generated triggers without an ID", source, category, "12345678");
-        variables.SetVariable("Name", "The username of the chatter", source, category, "penguin_fan");
-        variables.SetVariable("DisplayName", "The display name of the chatter", source, category, "Penguin_Fan");
-        variables.SetVariable("Command", "The name of the default command", source, category, "spinwheel");
-        variables.SetVariable("Arg", "Arguments passed after the command or event payload", source, category, "arg1");
-        variables.SetVariable("Args", "The arguments passed after the command", source, category, "arg1 arg2");
-        variables.SetVariable("TargetUser", "The targeted user (either 1st argument or command invoker)", source, category, "target_viewer");
-        variables.SetVariable("IsMod", "True if the chatter is a channel moderator", source, category, "true");
-        variables.SetVariable("IsVip", "True if the chatter is a channel VIP", source, category, "false");
-        variables.SetVariable("IsSub", "True if the chatter is a channel subscriber", source, category, "true");
-        variables.SetVariable("IsBroadcaster", "True if the chatter is the broadcaster", source, category, "false");
 
         // Parse or infer command name and event type
         var (commandName, eventType) = ExtractCommandAndEventType(trigger, triggerName);
@@ -483,6 +473,8 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
                                        eventType.Equals(DefaultCommandEventTypes.ParachuteEnded, StringComparison.OrdinalIgnoreCase)))
         {
             variables.SetVariable("TotalDrops", "Total number of parachutists who dropped during the round", source, category, "42");
+            variables.SetVariable("WinnerCount", "Number of winners this round", source, category, "3");
+            variables.SetVariable("WinnersSummary", "Winners and their scores, ready for chat", source, category, "Penguin_Fan (98), Kat (75)");
             variables.SetVariable("Duration", "Total duration of the parachute session in seconds", source, category, "100");
             variables.SetVariable("TriggeredBy", "Username or system that started or stopped the session", source, category, "Broadcaster");
             variables.SetVariable("Theme", "Active theme name of the parachute session", source, category, "Spring (Cherry Blossoms)");
@@ -504,6 +496,10 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("IsWin", "True if the parachute drop landed in a winning target zone", source, category, "true");
             variables.SetVariable("IsBullseye", "True if the parachute drop landed dead-center on the bullseye", source, category, "true");
             variables.SetVariable("DropletHits", "Number of interactive droplets that collided with the parachutist mid-air", source, category, "2");
+            variables.SetVariable("RocketHits", "Number of rockets that hit the parachutist", source, category, "0");
+            variables.SetVariable("ParachuteDestroyed", "True if the canopy was destroyed by a rocket", source, category, "false");
+            variables.SetVariable("CrashLanded", "True if the parachutist crashed after losing the canopy", source, category, "false");
+            variables.SetVariable("Game", "Game name", source, category, "ParachuteDrop");
             variables.SetVariable("DistanceFromCenter", "Distance from the target center in percentage points", source, category, "1.2");
             variables.SetVariable("Theme", "Active seasonal or custom theme name", source, category, "Spring (Cherry Blossoms)");
         }
@@ -523,6 +519,8 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
                                        eventType.Equals(DefaultCommandEventTypes.PlinkoEnded, StringComparison.OrdinalIgnoreCase)))
         {
             variables.SetVariable("TotalDrops", "Total number of plinko tokens dropped during the round", source, category, "35");
+            variables.SetVariable("WinnerCount", "Number of winners this round", source, category, "3");
+            variables.SetVariable("WinnersSummary", "Winners and their scores, ready for chat", source, category, "Penguin_Fan (98), Kat (75)");
             variables.SetVariable("TotalTokens", "Total number of plinko tokens dropped during the round", source, category, "35");
             variables.SetVariable("Duration", "Total duration of the plinko session in seconds", source, category, "100");
             variables.SetVariable("TriggeredBy", "Username or system that started or stopped the session", source, category, "Broadcaster");
@@ -534,6 +532,7 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("Score", "Points/multiplier value of the Plinko bucket landed in (0 for winner-only mode)", source, category, "0");
             variables.SetVariable("BucketLabel", "Display label of the Plinko bucket landed in", source, category, "WINNER");
             variables.SetVariable("BucketIndex", "Zero-based index of the Plinko bucket landed in", source, category, "2");
+            variables.SetVariable("Game", "Game name", source, category, "PlinkoBounce");
             variables.SetVariable("IsWin", "True if the Plinko bucket is marked as a winning bucket", source, category, "true");
             variables.SetVariable("Theme", "Active seasonal or custom theme name", source, category, "Spring (Cherry Blossoms)");
         }
@@ -553,6 +552,8 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
                                        eventType.Equals(DefaultCommandEventTypes.BalloonEnded, StringComparison.OrdinalIgnoreCase)))
         {
             variables.SetVariable("TotalDrops", "Total number of balloons launched during the round", source, category, "28");
+            variables.SetVariable("WinnerCount", "Number of winners this round", source, category, "3");
+            variables.SetVariable("WinnersSummary", "Winners and their scores, ready for chat", source, category, "Penguin_Fan (98), Kat (75)");
             variables.SetVariable("Duration", "Total duration of the balloon session in seconds", source, category, "100");
             variables.SetVariable("TriggeredBy", "Username or system that started or stopped the session", source, category, "Broadcaster");
             variables.SetVariable("Theme", "Active theme name of the balloon session", source, category, "Spring (Cherry Blossoms)");
@@ -565,6 +566,8 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("IsBullseye", "True if the balloon hit the center bullseye of the sky arch", source, category, "true");
             variables.SetVariable("BalloonPopped", "True if the balloon was popped mid-air by falling hazards", source, category, "false");
             variables.SetVariable("DistanceFromCenter", "Distance from the sky arch center in percentage points", source, category, "1.5");
+            variables.SetVariable("IsHit", "True if the balloon reached the target zone, even if it was popped", source, category, "true");
+            variables.SetVariable("LandingX", "Where the balloon landed across the screen, from 0 to 1", source, category, "0.5120");
             variables.SetVariable("Theme", "Active seasonal or custom theme name", source, category, "Spring (Cherry Blossoms)");
             variables.SetVariable("Game", "Game name", source, category, "BalloonAscent");
         }
@@ -586,6 +589,8 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
                                        eventType.Equals(DefaultCommandEventTypes.GolfEnded, StringComparison.OrdinalIgnoreCase)))
         {
             variables.SetVariable("TotalDrops", "Total number of golf shots taken during the round", source, category, "24");
+            variables.SetVariable("WinnerCount", "Number of winners this round", source, category, "3");
+            variables.SetVariable("WinnersSummary", "Winners and their scores, ready for chat", source, category, "Penguin_Fan (98), Kat (75)");
             variables.SetVariable("Duration", "Total duration of the golf session in seconds", source, category, "100");
             variables.SetVariable("TriggeredBy", "Username or system that started or stopped the session", source, category, "Broadcaster");
             variables.SetVariable("Theme", "Active theme name of the golf session", source, category, "Summer (Beach Party)");
@@ -596,13 +601,14 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("Score", "Final golf score after multi-stroke penalty (0 - 100)", source, category, "100");
             variables.SetVariable("BaseScore", "Closest-to-the-pin base score before stroke penalty (0 - 100)", source, category, "100");
             variables.SetVariable("StrokeNumber", "Stroke number used by the player on this hole", source, category, "1");
+            variables.SetVariable("Strokes", "Same as StrokeNumber", source, category, "1");
             variables.SetVariable("StrokePenalty", "Points deducted for additional strokes", source, category, "0");
             variables.SetVariable("Power", "Swing power used for the golf shot (1 - 100)", source, category, "84");
             variables.SetVariable("IsWin", "True if the ball rested on the putting green or was sunk in the cup", source, category, "true");
             variables.SetVariable("IsBullseye", "True if the ball was sunk in the cup", source, category, "true");
             variables.SetVariable("IsHoleInOne", "True if the ball was sunk in the cup on stroke 1", source, category, "true");
             variables.SetVariable("IsLipOut", "True if the ball hit the cup rim too fast and lipped out", source, category, "false");
-            variables.SetVariable("DistanceFromCenter", "Distance from the pin in percentage points", source, category, "0.4");
+            variables.SetVariable("LandingX", "Horizontal position where the ball came to rest, from 0 to 1", source, category, "0.5120");
             variables.SetVariable("Condition", "Green condition used for this golf shot", source, category, "Fast Links");
             variables.SetVariable("GreenCondition", "Green condition used for this golf shot", source, category, "Fast Links");
             variables.SetVariable("TargetDistance", "Pin distance used for this golf shot", source, category, "84.0");
@@ -628,6 +634,7 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
                                        eventType.Equals(DefaultCommandEventTypes.RacingStarted, StringComparison.OrdinalIgnoreCase)))
         {
             variables.SetVariable("RacerCount", "Total number of racers lined up on the grid", source, category, "8");
+            variables.SetVariable("HeatTitle", "Name of the heat or race that is starting", source, category, "Heat 1 of 3");
             variables.SetVariable("GameMode", "Active racing game mode", source, category, "GrandPrix");
             variables.SetVariable("TrackType", "Track circuit type", source, category, "Perimeter");
             variables.SetVariable("Laps", "Total laps scheduled for the race", source, category, "2");
@@ -638,6 +645,11 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("Attacker", "Driver who delivered the total knockout", source, category, "SpeedyPenguin");
             variables.SetVariable("Victim", "Driver whose kart was totaled", source, category, "DriftKing");
             variables.SetVariable("KnockoutCount", "Total knockouts achieved by this driver in the match", source, category, "1");
+            variables.SetVariable("Placement", "Finishing place of this driver", source, category, "1");
+            variables.SetVariable("LapTime", "Finish time of this driver in seconds", source, category, "42.18");
+            variables.SetVariable("WreckCount", "Times this driver wrecked", source, category, "0");
+            variables.SetVariable("IsTotaled", "True if this driver was totaled too", source, category, "False");
+            variables.SetVariable("HeatEliminated", "True if the driver finished outside the qualifying places of a tournament heat", source, category, "False");
             variables.SetVariable("Score", "Knockout bonus score", source, category, "20");
             variables.SetVariable("PointsAwarded", "Older name for Score", source, category, "20");
             variables.SetVariable("RacingMode", "Racing game mode", source, category, "DestructionDerby");
@@ -752,6 +764,8 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
         variables.SetVariable("PendingSuccessBonusPercent", "Next-event success bonus in percentage points", source, category, "10");
         variables.SetVariable("ActiveSuccessBonusPercent", "Currently active success bonus in percentage points", source, category, "0");
         variables.SetVariable("ReturnReason", "HullDepleted for an emergency return; otherwise empty", source, category, "HullDepleted");
+        variables.SetVariable("VoyageOutcome", "How the voyage ended, such as LimpingHome, HullDepleted or Aborted; empty until it ends", source, category, "LimpingHome");
+        variables.SetVariable("ActiveUpgrades", "Names of the ship upgrades in use (empty when there are none)", source, category, "Reinforced Hull");
         if (eventType is DefaultCommandEventTypes.StarshipEventResolved or DefaultCommandEventTypes.StarshipEventSucceeded or DefaultCommandEventTypes.StarshipEventFailed)
         {
             variables.SetVariable("ChoiceId", "Winning/default choice ID", source, category, "salvage");
@@ -776,6 +790,9 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("SuppliesChange", "Net supplies change across the whole event (excluding travel)", source, category, "-5");
             variables.SetVariable("EventBaseSuccessChancePercent", "Frozen base chance before resource and choice modifiers", source, category, "80");
             variables.SetVariable("EventSuccessModifierPercent", "Frozen shortage and Continue modifier in percentage points", source, category, "-15");
+            variables.SetVariable("GrantedUpgrade", "Ship upgrade this event awarded; empty if none", source, category, "Reinforced Hull");
+            variables.SetVariable("TransitionedToRoute", "Route the ship moved to because of this event; empty if unchanged", source, category, "Frontier Route");
+            variables.SetVariable("CompletedVoyageEarly", "true if this event ended the voyage early", source, category, "false");
         }
 
         if (eventType is DefaultCommandEventTypes.StarshipEventOpened or DefaultCommandEventTypes.StarshipEventStepAdvanced or
@@ -808,6 +825,9 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("EventTitle", "Title of the opened crew event", source, category, "Unidentified Signal");
             variables.SetVariable("EventType", "Kind of the opened crew event", source, category, "SignalDetected");
             variables.SetVariable("Subject", "Generated name of the ship, signal or hazard", source, category, "the Kestrel-7 beacon");
+            variables.SetVariable("Path", "Choices the crew made so far, in order (empty until the first choice)", source, category, "");
+            variables.SetVariable("RevealedRarity", "Rarity revealed by a scan (empty until scanned)", source, category, "");
+            variables.SetVariable("StepNote", "What the last choice did (empty until the first choice)", source, category, "");
             variables.SetVariable("Choices", "Labels of the available event choices", source, category, "Scan the signal | Trace its origin | Continue on course");
             variables.SetVariable("Duration", "Crew vote window in seconds", source, category, "60");
         }
@@ -862,6 +882,10 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("Summary", "Ready-made voyage summary for chat", source, category, "Voyage completed: 5 events, 3 successful, 1 failed, 4 crew. Earned 120 Salvage Credits.");
             variables.SetVariable("EventsSucceeded", "Events whose outcome roll succeeded", source, category, "3");
             variables.SetVariable("EventsFailed", "Events whose outcome roll failed", source, category, "1");
+            variables.SetVariable("EventsCriticalSuccess", "Events that ended in a critical success", source, category, "1");
+            variables.SetVariable("EventsPartialSuccess", "Events that ended in a partial success", source, category, "1");
+            variables.SetVariable("EventsNeutral", "Events with a neutral outcome", source, category, "0");
+            variables.SetVariable("EventsCriticalFailure", "Events that ended in a critical failure", source, category, "0");
         }
         else if (eventType == DefaultCommandEventTypes.StarshipCrewRewardBanked)
         {

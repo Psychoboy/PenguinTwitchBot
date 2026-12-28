@@ -405,6 +405,74 @@ public class ActionVariableResolver(
                 variables.SetVariable("fishing_tournament_name", "Matching tournament name", source, category, "Derby");
                 variables.SetVariable("fishing_tournament_qualifying", "True if catch placed in qualifying rank", source, category, "true");
                 variables.SetVariable("fishing_tournament_match_count", "Number of matching tournaments", source, category, "1");
+                variables.SetVariable("fishing_tournament_status", "Status of the first matching tournament", source, category, "Active");
+                variables.SetVariable("fishing_tournament_enabled", "Whether the first matching tournament is enabled", source, category, "true");
+                variables.SetVariable("fishing_tournament_primary_score_category", "How the first matching tournament is scored", source, category, "Largest");
+                variables.SetVariable("fishing_tournament_ids", "IDs of every tournament the catch counts towards", source, category, "1,2");
+                variables.SetVariable("fishing_tournament_names", "Names of every tournament the catch counts towards", source, category, "Weekend Derby, Trout Cup");
+                variables.SetVariable("fishing_tournament_primary_score_categories", "How each matching tournament is scored", source, category, "Largest, MostGold");
+                variables.SetVariable("fishing_tournament_qualifying_rank", "The viewer's place in the first tournament they qualify in", source, category, "2");
+                variables.SetVariable("fishing_tournament_qualifying_match_count", "Number of tournaments the viewer has a qualifying place in", source, category, "1");
+                variables.SetVariable("fishing_tournament_qualifying_ids", "IDs of the tournaments the viewer has a qualifying place in", source, category, "1");
+                variables.SetVariable("fishing_tournament_qualifying_names", "Names of the tournaments the viewer has a qualifying place in", source, category, "Weekend Derby");
+                variables.SetVariable("fishing_tournament_qualifying_max_place", "Lowest place that still counts as qualifying", source, category, "3");
+                break;
+
+            case FishingTournamentStartType or FishingTournamentEndType:
+                variables.SetVariable("fishing_tournament_success", "true if the step worked", source, category, "true");
+                variables.SetVariable("fishing_tournament_found", "true if the tournament exists", source, category, "true");
+                variables.SetVariable("fishing_tournament_id", "Tournament ID", source, category, "1");
+                variables.SetVariable("fishing_tournament_name", "Tournament name", source, category, "Weekend Derby");
+                variables.SetVariable("fishing_tournament_status", "Tournament status after this step", source, category, "Active");
+                variables.SetVariable("fishing_tournament_enabled", "Whether the tournament is enabled", source, category, "true");
+                variables.SetVariable("fishing_tournament_primary_score_category", "How the tournament is scored", source, category, "Largest");
+                if (subAction is FishingTournamentStartType)
+                {
+                    variables.SetVariable("fishing_tournament_started_from_template", "true if a copy of the tournament was started", source, category, "false");
+                }
+                break;
+
+            case FishingQuickTournamentType:
+                variables.SetVariable("fishing_tournament_id", "Tournament ID", source, category, "1");
+                variables.SetVariable("fishing_tournament_name", "Tournament name", source, category, "Quick Tournament");
+                variables.SetVariable("fishing_tournament_duration", "How long the tournament runs, in minutes", source, category, "15");
+                break;
+
+            case FishingFrenzyType:
+                variables.SetVariable("fishing_frenzy_active", "true after starting a frenzy, false after stopping one", source, category, "true");
+                variables.SetVariable("fishing_frenzy_name", "Name of the frenzy (set when starting one)", source, category, "Fishing Frenzy");
+                variables.SetVariable("fishing_frenzy_ends_utc", "When the frenzy ends, in UTC (set when starting one)", source, category, "2026-10-23T12:30:00.0000000Z");
+                break;
+
+            case FishingModifyType:
+                variables.SetVariable("modified_target_type", "Fish or ShopItem", source, category, "Fish");
+                variables.SetVariable("modified_fish_id", "ID of the changed fish (fish only)", source, category, "1");
+                variables.SetVariable("modified_fish_name", "Name of the changed fish (fish only)", source, category, "Rainbow Trout");
+                variables.SetVariable("modified_fish_gold", "Base gold value after the change (fish only)", source, category, "150");
+                variables.SetVariable("modified_fish_rarity", "Rarity after the change (fish only)", source, category, "Rare");
+                variables.SetVariable("modified_fish_enabled", "true if the fish is enabled (fish only)", source, category, "true");
+                variables.SetVariable("modified_shop_item_id", "ID of the changed item (shop items only)", source, category, "1");
+                variables.SetVariable("modified_shop_item_name", "Name of the changed item (shop items only)", source, category, "Reinforced Rod");
+                variables.SetVariable("modified_shop_item_cost", "Cost after the change (shop items only)", source, category, "250");
+                variables.SetVariable("modified_shop_item_boost_type", "First boost (shop items only)", source, category, "GeneralRarityBoost");
+                variables.SetVariable("modified_shop_item_boost_amount", "Amount of the first boost (shop items only)", source, category, "0.25");
+                variables.SetVariable("modified_shop_item_boost_type2", "Second boost, or None (shop items only)", source, category, "None");
+                variables.SetVariable("modified_shop_item_boost_amount2", "Amount of the second boost (shop items only)", source, category, "0");
+                variables.SetVariable("modified_shop_item_boost_type3", "Third boost, or None (shop items only)", source, category, "None");
+                variables.SetVariable("modified_shop_item_boost_amount3", "Amount of the third boost (shop items only)", source, category, "0");
+                variables.SetVariable("modified_shop_item_equipment_slot", "Equipment slot, or None (shop items only)", source, category, "Rod");
+                variables.SetVariable("modified_shop_item_max_uses", "Number of uses, or Unlimited (shop items only)", source, category, "50");
+                variables.SetVariable("modified_shop_item_admin_only", "true if only admins can give it (shop items only)", source, category, "false");
+                variables.SetVariable("modified_shop_item_enabled", "true if the item is enabled (shop items only)", source, category, "true");
+                break;
+
+            case CreditsMarkStartType:
+                variables.SetVariable("creditsCheckpointUtc", "Time the credits start point was marked, in UTC", source, category, "2026-10-23T12:00:00.0000000Z");
+                break;
+
+            case PointCommandType:
+                variables.SetVariable("TotalPoints", "The viewer's points after an add, get or set command. Only set when Respond in Chat is off", source, category, "1500");
+                variables.SetVariable("AmountAdded", "Points given by an add command. Only set when Respond in Chat is off", source, category, "100");
                 break;
 
             case RaffleStartType or RaffleEnterType or RaffleGetEntryCountType or RaffleSetTotalAwardType or RaffleSetWinnerCountType or RaffleEndType:

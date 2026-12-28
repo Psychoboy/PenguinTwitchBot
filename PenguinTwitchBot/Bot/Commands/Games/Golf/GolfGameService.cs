@@ -520,6 +520,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                     ["TotalDrops"] = dto.TotalDrops.ToString(CultureInfo.InvariantCulture),
                     ["total_drops"] = dto.TotalDrops.ToString(CultureInfo.InvariantCulture),
                     ["Duration"] = dto.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture),
+                    ["Theme"] = theme.Name,
+                    ["TriggeredBy"] = triggeredBy ?? "System",
                     ["Game"] = "Golf",
                     ["WinnersSummary"] = winnersSummary,
                     ["winners_summary"] = winnersSummary,

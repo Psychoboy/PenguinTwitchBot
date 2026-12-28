@@ -287,6 +287,8 @@ Modify a fish or fishing shop item's attributes, gold/cost, modifiers, enabled s
 | Rarity Setting | Keep Current (Do not change rarity) | **Choices:** Keep Current (Do not change rarity), Auto (Calculate from Gold based on threshold rules), Manual (Set explicit rarity) |
 | Fish Enabled State | Keep Current (No change) | Control whether the fish is enabled, disabled, or kept unchanged. **Choices:** Keep Current (No change), Enable Fish, Disable Fish, Toggle Enabled State |
 
+**Gives you:** `%modified_target_type%`. For a fish, `%modified_fish_id%`, `%modified_fish_name%`, `%modified_fish_gold%`, `%modified_fish_rarity%` and `%modified_fish_enabled%`. For a shop item, `%modified_shop_item_name%`, `%modified_shop_item_cost%` and others that the editor lists.
+
 ### Fishing Frenzy / Hotspot
 
 Start or stop a timed stream-wide Fishing Frenzy or Category Hotspot.
@@ -300,6 +302,8 @@ Start or stop a timed stream-wide Fishing Frenzy or Category Hotspot.
 | Target Category |  | Leave blank for all fish, or enter a category like Salt Water, Fresh Water, Junk, Mythical. |
 | Category Attraction (0.0 - 0.85) | `0.5` | When Target Category is set, chance to attract fish from that category (0.5 = 50%). |
 | Announce in Chat | On |  |
+
+**Gives you:** `%fishing_frenzy_active%`. When starting one, also `%fishing_frenzy_name%` and `%fishing_frenzy_ends_utc%`.
 
 ### Fishing Give Item To Player
 
@@ -324,6 +328,8 @@ Launch a Quick / Blitz downtime fishing tournament using your multi-point payout
 | Frenzy Rarity Multiplier | `1.75` |  |
 | Announce in Chat | On |  |
 
+**Gives you:** `%fishing_tournament_id%`, `%fishing_tournament_name%` and `%fishing_tournament_duration%` (in minutes).
+
 ### Fishing Tournament Eligible Catch
 
 Checks whether the current fish catch matches any active tournament eligible fish and exposes match variables.
@@ -332,5 +338,7 @@ Checks whether the current fish catch matches any active tournament eligible fis
 |---|---|---|
 | Require Qualifying Position | Off | When enabled, only tournaments where the current user is in a reward-qualifying rank will match. |
 | Qualifying Max Place Override | `0` | 0 = use tournament reward rule placements. Values above 0 override qualifying cutoff (e.g. 3 means top 3). |
+
+**Gives you:** the same `%fishing_tournament_…%` variables as the [Tournament Eligible Catch trigger](/actions/game-triggers#fishing), except the `reward_qualifying` ones. Here, `%fishing_tournament_qualifying%` means the viewer is in a qualifying place, and `%fishing_tournament_qualifying_max_place%` is the lowest place that counts.
 
 **Fishing Tournament Start** and **Fishing Tournament End** are being removed. Use **Fishing Quick Tournament** instead.
