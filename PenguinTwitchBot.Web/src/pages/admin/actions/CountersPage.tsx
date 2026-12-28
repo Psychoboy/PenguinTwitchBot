@@ -16,7 +16,6 @@ import {
   Text,
   Textarea,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -36,9 +35,9 @@ import {
   type CounterAdminDto,
   type CounterCommandOptionsDto,
 } from '../../../api/commandsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { useHubEvent } from '../../../realtime/SignalRProvider';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
@@ -108,6 +107,7 @@ function CountersContent() {
   const [editing, setEditing] = useState<CounterDraft | null>(null);
   const [command, setCommand] = useState<CommandDraft>(() => newCommandDraft(true));
   const [confirmDelete, setConfirmDelete] = useState<CounterAdminDto | null>(null);
+  const [confirmReset, setConfirmReset] = useState<CounterAdminDto | null>(null);
 
   const query = useQuery({ queryKey: ['admin-counters'], queryFn: ({ signal }) => fetchCountersAdmin(signal) });
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['admin-counters'] });
@@ -167,8 +167,10 @@ function CountersContent() {
     mutationFn: (c: CounterAdminDto) => updateCounter(c.id, { ...c, amount: c.initialValue }),
     onSuccess: () => {
       notifications.show({ title: 'Reset', message: 'Counter reset to initial value.', color: 'ptbInfo' });
+      setConfirmReset(null);
       invalidate();
     },
+    onError: (err) => notifications.show({ title: 'Reset Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
   const deleteMutation = useMutation({
@@ -180,25 +182,25 @@ function CountersContent() {
     },
   });
 
-  if (query.isLoading) return <Container fluid py="md"><Skeleton height={240} /></Container>;
-  if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load counters" error={query.error} onRetry={() => void query.refetch()} /></Container>;
+  if (query.isLoading) return <Container fluid py="sm"><Skeleton height={240} /></Container>;
+  if (query.isError) return <Container fluid py="sm"><QueryErrorAlert title="Failed to load counters" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   const counters = query.data ?? [];
 
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" wrap="wrap">
-          <Group gap="xs">
-            <Hash size={24} color="var(--ptb-primary)" />
-            <Title order={2}>Counters</Title>
-            <HelpButton topic="counters" />
-            <Badge color="ptbInfo" variant="light">{counters.length}</Badge>
-          </Group>
-          <Button size="xs" leftSection={<Plus size={14} />} onClick={() => openEditor({ ...EMPTY_COUNTER })}>
-            New Counter
-          </Button>
-        </Group>
+        <PageHeader
+          icon={Hash}
+          title="Counters"
+          helpTopic="counters"
+          badge={<Badge color="ptbInfo" variant="light">{counters.length}</Badge>}
+          actions={
+            <Button size="sm" leftSection={<Plus size={14} />} onClick={() => openEditor({ ...EMPTY_COUNTER })}>
+              New Counter
+            </Button>
+          }
+        />
 
         <Card withBorder className="ptb-surface" padding="md">
           {counters.length === 0 ? (
@@ -236,7 +238,7 @@ function CountersContent() {
                           <ActionIcon size="sm" variant="light" color="ptbWarning" onClick={() => adjustMutation.mutate({ id: c.id, delta: -c.step })} aria-label={`Decrement ${c.counterName}`}><Minus size={14} /></ActionIcon>
                           <ActionIcon size="sm" variant="light" color="ptbSuccess" onClick={() => adjustMutation.mutate({ id: c.id, delta: c.step })} aria-label={`Increment ${c.counterName}`}><Plus size={14} /></ActionIcon>
                           <Tooltip label={`Reset to ${c.initialValue}`}>
-                            <ActionIcon size="sm" variant="subtle" onClick={() => resetMutation.mutate(c)} aria-label={`Reset ${c.counterName}`}><RotateCcw size={14} /></ActionIcon>
+                            <ActionIcon size="sm" variant="subtle" onClick={() => setConfirmReset(c)} aria-label={`Reset ${c.counterName}`}><RotateCcw size={14} /></ActionIcon>
                           </Tooltip>
                         </Group>
                       </Table.Td>
@@ -329,6 +331,16 @@ function CountersContent() {
         pending={deleteMutation.isPending}
         onConfirm={() => confirmDelete && deleteMutation.mutate(confirmDelete.id)}
         onClose={() => setConfirmDelete(null)}
+      />
+
+      <ConfirmDialog
+        opened={confirmReset !== null}
+        title="Reset Counter?"
+        message={<>Set <strong>{confirmReset?.counterName}</strong> from {confirmReset?.amount} back to {confirmReset?.initialValue}?</>}
+        confirmLabel="Reset"
+        pending={resetMutation.isPending}
+        onConfirm={() => confirmReset && resetMutation.mutate(confirmReset)}
+        onClose={() => setConfirmReset(null)}
       />
     </Container>
   );

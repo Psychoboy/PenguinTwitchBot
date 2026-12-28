@@ -2,7 +2,7 @@
 
 The [action](/actions/) steps that run the [minigames](/guides/games) and fishing. For everything else, see [Steps](/actions/sub-actions).
 
-Minigame steps need **Drop Games** turned on, and the game's widget in your overlay. Fishing steps need **Fishing**. Both are under **Configuration → Bot Settings**.
+Minigame steps need **Drop Games** turned on, and the game's widget in your overlay. Fishing steps need **Fishing**. Both are under **Settings → Bot Settings**.
 
 You don't need these to let viewers play: the games have their own commands. Use them to start a round from a channel point reward, a raid or a [Stream Deck button](/guides/stream-deck).
 

@@ -12,7 +12,6 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -26,10 +25,11 @@ import {
   updateExternalCommand,
   type ExternalCommandAdminDto,
 } from '../../../api/commandsAdminApi';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { RankBadge } from '../../../components/RankBadge';
 import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { useDeepLink } from '../../../hooks/useDeepLink';
@@ -50,6 +50,7 @@ export function ExternalCommandsPage() {
 function ExternalCommandsContent() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState<ExternalCommandAdminDto | null>(null);
   const [editing, setEditing] = useState<(Omit<ExternalCommandAdminDto, 'id'> & { id?: string; sessionId: number }) | null>(null);
   const sessionSeqRef = useRef(0);
   const openEditor = (draft: Omit<ExternalCommandAdminDto, 'id'> & { id?: string }) => {
@@ -78,9 +79,11 @@ function ExternalCommandsContent() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteExternalCommand(id),
     onSuccess: () => {
+      setConfirmDelete(null);
       notifications.show({ title: 'Deleted', message: 'External command removed.', color: 'ptbInfo' });
       invalidate();
     },
+    onError: (err) => notifications.show({ title: 'Delete Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
   const raw = query.data;
@@ -94,24 +97,24 @@ function ExternalCommandsContent() {
     return (raw ?? []).filter((c) => !term || c.commandName.toLowerCase().includes(term) || c.description.toLowerCase().includes(term));
   }, [raw, search]);
 
-  if (query.isLoading) return <Container fluid py="md"><Skeleton height={240} /></Container>;
-  if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load external commands" error={query.error} onRetry={() => void query.refetch()} /></Container>;
+  if (query.isLoading) return <Container fluid py="sm"><Skeleton height={240} /></Container>;
+  if (query.isError) return <Container fluid py="sm"><QueryErrorAlert title="Failed to load external commands" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" wrap="wrap">
-          <Group gap="xs">
-            <Globe size={24} color="var(--ptb-primary)" />
-            <Title order={2}>External Commands</Title>
-            <HelpButton topic="external-commands" />
-            <Badge color="ptbInfo" variant="light">{filtered.length}</Badge>
-          </Group>
-          <Group gap="xs">
-            <TextInput size="xs" placeholder="Search..." leftSection={<Search size={14} />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} />
-            <Button size="xs" leftSection={<Plus size={14} />} onClick={() => openEditor({ ...EMPTY_EXT })}>Add External Command</Button>
-          </Group>
-        </Group>
+        <PageHeader
+          icon={Globe}
+          title="External Commands"
+          helpTopic="external-commands"
+          badge={<Badge color="ptbInfo" variant="light">{filtered.length}</Badge>}
+          actions={
+            <>
+              <TextInput size="sm" placeholder="Search..." leftSection={<Search size={14} />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} />
+              <Button size="sm" leftSection={<Plus size={14} />} onClick={() => openEditor({ ...EMPTY_EXT })}>Add External Command</Button>
+            </>
+          }
+        />
 
         <Card withBorder className="ptb-surface" padding="md">
           <Table.ScrollContainer minWidth={560}>
@@ -138,7 +141,7 @@ function ExternalCommandsContent() {
                     <Table.Td ta="right">
                       <Group gap={4} justify="flex-end">
                         <ActionIcon size="sm" variant="subtle" onClick={() => openEditor({ ...c })} aria-label={`Edit ${c.commandName}`}><Pencil size={14} /></ActionIcon>
-                        <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => deleteMutation.mutate(c.id)} aria-label={`Delete ${c.commandName}`}><Trash2 size={14} /></ActionIcon>
+                        <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => setConfirmDelete(c)} aria-label={`Delete ${c.commandName}`}><Trash2 size={14} /></ActionIcon>
                       </Group>
                     </Table.Td>
                   </Table.Tr>
@@ -201,6 +204,16 @@ function ExternalCommandsContent() {
           </Stack>
         )}
       </EditorModal>
+
+      <ConfirmDialog
+        opened={confirmDelete !== null}
+        title="Delete External Command?"
+        message={<>Delete <strong>!{confirmDelete?.commandName}</strong>? It disappears from the commands page viewers see.</>}
+        confirmLabel="Delete"
+        pending={deleteMutation.isPending}
+        onConfirm={() => confirmDelete && deleteMutation.mutate(confirmDelete.id)}
+        onClose={() => setConfirmDelete(null)}
+      />
     </Container>
   );
 }

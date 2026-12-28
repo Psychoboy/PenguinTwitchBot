@@ -2,7 +2,7 @@
 
 Arrange everything the bot shows on stream in one place, and add it to OBS as one browser source. To get your first layout on screen, follow [Alerts and overlays in OBS](/guides/alerts).
 
-Open **Stream Tools → Overlay Editor**.
+Open **Overlays & OBS → Overlay Editor**.
 
 ## Layouts
 
@@ -59,7 +59,7 @@ Shows your chat with badges and emotes, including 7TV, BetterTTV and FrankerFace
 
 ### Clips
 
-Plays Twitch clips for [shoutouts](/features/shoutouts) and for `!watch`. `!stop` stops one. Change how it looks in **Community → Auto Shoutouts → Settings & Clip Theme**.
+Plays Twitch clips for [shoutouts](/features/shoutouts) and for `!watch`. `!stop` stops one. Change how it looks in **Viewers → Auto Shoutouts → Settings & Clip Theme**.
 
 ### Counters
 
@@ -83,7 +83,13 @@ Launches fireworks from [Fireworks](/actions/sub-actions#fireworks) steps. **Tes
 | Override global queue cap | Its own limit on how many bursts can wait |
 | Min launch gap (ms) | The shortest time between bursts, for old-style fireworks actions |
 
-**Stream Tools → Fireworks Queue** shows what's waiting, and lets you cancel one show or clear them all. A burst that's already in the air finishes. The limit there, 250 at first, protects OBS when someone triggers hundreds. Extra bursts are dropped and counted as rejected.
+#### Fireworks Queue
+
+**Overlays & OBS → Fireworks Queue** shows what's waiting on each overlay.
+
+- Click a show to cancel it, or clear one widget or all of them. A burst that's already in the air finishes.
+- **Default per-widget pending-burst cap**, 250 at first, protects OBS when someone triggers hundreds. Extra bursts are dropped and counted as **Rejected**.
+- **Offline** means that overlay isn't open in OBS or a browser.
 
 ### Fishing and Fishing Tournaments
 

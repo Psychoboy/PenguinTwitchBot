@@ -13,7 +13,6 @@ import {
   Stack,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -37,10 +36,10 @@ import {
   type BotAuthActionResultDto,
   type BotAuthStatusDto,
 } from '../../../api/accountsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { savedSecretPlaceholder } from '../../../utils/secrets';
-import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-bot-auth'];
 
@@ -128,31 +127,27 @@ function BotAuthContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <ShieldCheck size={26} color="var(--ptb-primary)" />
-              <Title order={2}>Bot &amp; Streamer Authentication</Title>
-              <HelpButton topic="bot-auth" />
-            </Group>
-            <Text size="xs" c="dimmed">
-              Manage Twitch OAuth connections, view active status, configure developer credentials, and refresh access tokens.
-            </Text>
-          </Stack>
-          <Button
-            variant="outline"
-            color="gray"
-            leftSection={<RefreshCw size={15} />}
-            loading={query.isFetching && !query.isLoading}
-            onClick={() =>
-              void query.refetch().then((r) => {
-                if (r.isSuccess) notifications.show({ title: 'Status Updated', message: 'Authentication status updated.', color: 'ptbInfo' });
-              })
-            }
-          >
-            Refresh Status
-          </Button>
-        </Group>
+        <PageHeader
+          icon={ShieldCheck}
+          title="Bot Authentication"
+          description="Manage Twitch OAuth connections, view active status, configure developer credentials, and refresh access tokens."
+          helpTopic="bot-auth"
+          actions={
+            <Button
+              variant="outline"
+              color="gray"
+              leftSection={<RefreshCw size={15} />}
+              loading={query.isFetching && !query.isLoading}
+              onClick={() =>
+                void query.refetch().then((r) => {
+                  if (r.isSuccess) notifications.show({ title: 'Status Updated', message: 'Authentication status updated.', color: 'ptbInfo' });
+                })
+              }
+            >
+              Refresh Status
+            </Button>
+          }
+        />
 
         {wrongBotAccount && (
           <Alert color="ptbWarning" title="Wrong Twitch account">

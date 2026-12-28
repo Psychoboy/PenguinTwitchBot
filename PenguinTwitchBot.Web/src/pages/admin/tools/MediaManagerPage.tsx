@@ -1,9 +1,10 @@
-import { Button, Container, FileButton, Group, NumberInput, Paper, Stack, Text, Title } from '@mantine/core';
+import { Button, Container, FileButton, Group, NumberInput, Paper, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Images, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { fetchMediaSettings, saveMediaSettings, uploadMediaFile } from '../../../api/liveToolsApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { MEDIA_ACCEPT_ALL, MediaLibraryView } from '../../../components/MediaLibraryView';
 
@@ -34,37 +35,33 @@ export function MediaManagerPage() {
 
   return (
     <AdminAccessGuard>
-      <Container fluid px="md" py="md">
+      <Container fluid py="sm">
         <Stack gap="md">
-          <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
-            <Stack gap={2}>
-              <Group gap="xs">
-                <Images size={28} color="var(--ptb-primary)" />
-                <Title order={2}>Media Library</Title>
-              </Group>
-              <Text size="sm" c="dimmed">
-                Manage uploaded images, gifs, videos, and sounds. Copy relative URLs for use across giveaways, markdown notes, alerts, and overlays.
-              </Text>
-            </Stack>
-
-            <FileButton
-              resetRef={resetFileRef}
-              accept={MEDIA_ACCEPT_ALL}
-              onChange={(file) => {
-                if (file) uploadMutation.mutate(file);
-              }}
-            >
-              {(props) => (
-                <Button
-                  {...props}
-                  leftSection={<Upload size={16} />}
-                  loading={uploadMutation.isPending}
-                >
-                  Upload Media
-                </Button>
-              )}
-            </FileButton>
-          </Group>
+          <PageHeader
+            icon={Images}
+            title="Media Library"
+            description="Manage uploaded images, gifs, videos, and sounds. Copy relative URLs for use across giveaways, markdown notes, alerts, and overlays."
+            helpTopic="media-library"
+            actions={
+              <FileButton
+                resetRef={resetFileRef}
+                accept={MEDIA_ACCEPT_ALL}
+                onChange={(file) => {
+                  if (file) uploadMutation.mutate(file);
+                }}
+              >
+                {(props) => (
+                  <Button
+                    {...props}
+                    leftSection={<Upload size={16} />}
+                    loading={uploadMutation.isPending}
+                  >
+                    Upload Media
+                  </Button>
+                )}
+              </FileButton>
+            }
+          />
 
           <UploadLimitSetting />
 

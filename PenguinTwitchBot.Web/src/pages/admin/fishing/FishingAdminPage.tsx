@@ -1,12 +1,12 @@
 import {
   Alert,
   Button,
+  Container,
   Group,
   Skeleton,
   Stack,
   Tabs,
   Text,
-  Title,
 } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -33,13 +33,16 @@ import { FishingSettingsTab } from './FishingSettingsTab';
 import { FishingShopItemsTab } from './FishingShopItemsTab';
 import { FishingSimulatorTab } from './FishingSimulatorTab';
 import { FishingTournamentsTab } from './FishingTournamentsTab';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
-import { HelpButton } from '../../../components/help/HelpButton';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 export function FishingAdminPage() {
   return (
     <AdminAccessGuard>
-      <FishingAdminContent />
+      <Container fluid py="sm">
+        <FishingAdminContent />
+      </Container>
     </AdminAccessGuard>
   );
 }
@@ -72,20 +75,7 @@ function FishingAdminContent() {
 
   if (!query.data) {
     return (
-      <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Failed to load Fishing Admin">
-        <Stack gap="xs">
-          <Text size="sm">
-            {query.error instanceof Error
-              ? query.error.message
-              : 'Could not load fishing administration settings.'}
-          </Text>
-          <Group>
-            <Button size="xs" variant="light" onClick={() => void query.refetch()}>
-              Retry
-            </Button>
-          </Group>
-        </Stack>
-      </Alert>
+      <QueryErrorAlert title="Could not load Fishing Admin" error={query.error} onRetry={() => void query.refetch()} />
     );
   }
 
@@ -93,27 +83,23 @@ function FishingAdminContent() {
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-        <Group gap="sm">
-          <Fish size={26} color="var(--ptb-primary)" />
-          <div>
-            <Title order={3}>Manage Fish &amp; Shop</Title>
-            <Text size="xs" c="dimmed">
-              Configure fish species, tournaments, shop items, overlay &amp; frenzy, catch rewards, chat messages, and players.
-            </Text>
-          </div>
-          <HelpButton topic="fishing-admin" />
-        </Group>
-        <Button
-          size="xs"
-          variant="outline"
-          leftSection={<RefreshCw size={13} />}
-          loading={query.isFetching}
-          onClick={refreshAll}
-        >
-          Refresh
-        </Button>
-      </Group>
+      <PageHeader
+        icon={Fish}
+        title="Manage Fish &amp; Shop"
+        description="Configure fish species, tournaments, shop items, overlay &amp; frenzy, catch rewards, chat messages, and players."
+        helpTopic="fishing-admin"
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            leftSection={<RefreshCw size={13} />}
+            loading={query.isFetching}
+            onClick={refreshAll}
+          >
+            Refresh
+          </Button>
+        }
+      />
 
       {query.isError && (
         <Alert color="ptbWarning" icon={<AlertCircle size={16} />} title="Refresh failed">

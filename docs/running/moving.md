@@ -1,6 +1,6 @@
 # Move to another computer
 
-1. **On the old computer,** open **Configuration → Tools → Backups**, click **Create Backup**, then **Download** it.
+1. **On the old computer,** open **Maintenance → Backups**, click **Create Backup**, then **Download** it.
 2. Copy `appsettings.secrets.json` from the bot's folder as well. If you use Google text-to-speech, copy `gtts.json` too.
 3. **Stop the old bot.** Two bots on one channel both answer every command.
 4. **Install the bot on the new computer:** [Windows](/start/windows), [Linux](/start/linux), [macOS](/start/macos) or [Docker](/start/docker).

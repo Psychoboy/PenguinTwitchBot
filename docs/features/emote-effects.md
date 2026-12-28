@@ -4,11 +4,11 @@ Puts chat emotes on your stream. Emotes from chat float up, commands and actions
 
 Emotes in other chat commands count too, such as `!hug Kappa`. Only the Emote Effects commands themselves, and aliases to them, don't also float.
 
-Open **Stream Tools → Emote Effects**.
+Open **Overlays & OBS → Emote Effects**.
 
 ## Set it up
 
-1. Turn on **Emote Effects** under **Configuration → App Settings → Features**.
+1. Turn on **Emote Effects** under **Settings → Bot Settings → Features**.
 2. Add the **Emote Effects** widget in the [Overlay Editor](/features/overlay-editor), covering the whole canvas.
 3. On the **Effects** tab, open an effect and click **Test**.
 

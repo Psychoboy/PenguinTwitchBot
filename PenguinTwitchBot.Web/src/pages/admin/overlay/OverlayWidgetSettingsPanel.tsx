@@ -207,7 +207,7 @@ export function OverlayWidgetSettingsPanel({
           <NumberInput size="xs" label="High particle limit" min={100} max={10000} allowDecimal={false} value={fw.highParticleCount} onChange={(v) => patch({ highParticleCount: typeof v === 'number' ? v : 2500 })} />
           <NumberInput size="xs" label="Critical particle limit" min={200} max={15000} allowDecimal={false} value={fw.criticalParticleCount} onChange={(v) => patch({ criticalParticleCount: typeof v === 'number' ? v : 5000 })} />
         </SimpleGrid>
-        <Switch size="xs" color="yellow" label="Force low-end runtime mode" checked={fw.forceLowEnd} onChange={(e) => patch({ forceLowEnd: e.currentTarget.checked })} />
+        <Switch size="xs" color="ptbWarning" label="Force low-end runtime mode" checked={fw.forceLowEnd} onChange={(e) => patch({ forceLowEnd: e.currentTarget.checked })} />
       </Stack>
     );
   }

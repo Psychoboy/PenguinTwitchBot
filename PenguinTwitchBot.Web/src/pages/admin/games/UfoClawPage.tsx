@@ -7,7 +7,6 @@ import {
   Divider,
   Grid,
   Group,
-  Modal,
   NumberInput,
   Paper,
   Select,
@@ -49,6 +48,7 @@ import {
   type UfoClawPrizeSetDto,
   type UfoClawSettingsDto,
 } from '../../../api/ufoClawApi';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { MediaUrlPicker } from '../../../components/MediaUrlPicker';
 import { useDragReorder } from '../../../hooks/useDragReorder';
 import { dbToGain, gainToDb } from './shared/audioDecibels';
@@ -264,16 +264,10 @@ export function UfoClawPage() {
       helpTopic="ufoclaw"
       title="UFO Claw"
       description="Interactive UFO claw machine overlay supporting weighted prize sets, live viewer draws, suspense drops, custom artwork, and automated win actions."
-      icon={<Sparkles size={26} color="var(--ptb-primary)" />}
+      icon={Sparkles}
       featureEnabled={data?.dropGamesEnabled ?? true}
       isLoading={query.isLoading}
-      error={
-        query.isError
-          ? query.error instanceof Error
-            ? query.error.message
-            : 'Failed to load UFO Claw settings.'
-          : null
-      }
+      error={!query.data && query.error}
       onRetry={() => void query.refetch()}
       overlayUrl={overlayUrl}
       onSave={handleSave}
@@ -909,95 +903,37 @@ export function UfoClawPage() {
       )}
 
       {/* Confirmation Modals */}
-      <Modal
+      <ConfirmDialog
         opened={confirmDeleteSetOpen}
-        onClose={() => setConfirmDeleteSetOpen(false)}
         title="Delete Prize Set"
-        centered
-        size="sm"
-      >
-        <Stack gap="md">
-          <Text size="sm">
-            Delete <b>{selectedSet?.name}</b>? Save settings to apply.
-          </Text>
-          <Group justify="flex-end" gap="xs">
-            <Button variant="default" onClick={() => setConfirmDeleteSetOpen(false)}>
-              Cancel
-            </Button>
-            <Button color="ptbError" onClick={handleConfirmDeleteSet}>
-              Delete
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        message={<>Delete <b>{selectedSet?.name}</b>? Save settings to apply.</>}
+        confirmLabel="Delete"
+        pending={false}
+        onConfirm={handleConfirmDeleteSet}
+        onClose={() => setConfirmDeleteSetOpen(false)}
+      />
 
-      <Modal
+      <ConfirmDialog
         opened={confirmOpenEntriesOpen}
-        onClose={() => {
-          if (!controlMutation.isPending) setConfirmOpenEntriesOpen(false);
-        }}
-        closeOnClickOutside={!controlMutation.isPending}
-        closeOnEscape={!controlMutation.isPending}
-        withCloseButton={!controlMutation.isPending}
         title="Open Fresh Entries"
-        centered
-        size="sm"
-      >
-        <Stack gap="md">
-          <Text size="sm">Clear the current viewer roster and removed winners?</Text>
-          <Group justify="flex-end" gap="xs">
-            <Button
-              variant="default"
-              disabled={controlMutation.isPending}
-              onClick={() => setConfirmOpenEntriesOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              color="ptbPrimary"
-              loading={controlMutation.isPending}
-              onClick={() =>
-                controlMutation.mutate({ operation: 'open', mode: 'viewers', prizeSetId: selectedSetId })
-              }
-            >
-              Open Fresh
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        message="Clear the current viewer roster and removed winners?"
+        confirmLabel="Open Fresh"
+        confirmColor="ptbPrimary"
+        pending={controlMutation.isPending}
+        onConfirm={() => controlMutation.mutate({ operation: 'open', mode: 'viewers', prizeSetId: selectedSetId })}
+        onClose={() => setConfirmOpenEntriesOpen(false)}
+      />
 
-      <Modal
+      <ConfirmDialog
         opened={confirmResetWinnersOpen}
-        onClose={() => {
-          if (!controlMutation.isPending) setConfirmResetWinnersOpen(false);
-        }}
-        closeOnClickOutside={!controlMutation.isPending}
-        closeOnEscape={!controlMutation.isPending}
-        withCloseButton={!controlMutation.isPending}
         title="Reset Winners"
-        centered
-        size="sm"
-      >
-        <Stack gap="md">
-          <Text size="sm">Restore all removed entries in the current pool?</Text>
-          <Group justify="flex-end" gap="xs">
-            <Button
-              variant="default"
-              disabled={controlMutation.isPending}
-              onClick={() => setConfirmResetWinnersOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              color="ptbWarning"
-              loading={controlMutation.isPending}
-              onClick={() => controlMutation.mutate({ operation: 'reset' })}
-            >
-              Reset
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        message="Restore all removed entries in the current pool?"
+        confirmLabel="Reset"
+        confirmColor="ptbWarning"
+        pending={controlMutation.isPending}
+        onConfirm={() => controlMutation.mutate({ operation: 'reset' })}
+        onClose={() => setConfirmResetWinnersOpen(false)}
+      />
     </OverlayGameLayout>
   );
 }

@@ -14,7 +14,6 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
@@ -36,6 +35,7 @@ import {
   type SubscriberSortKey,
   type SubscriberSyncStatusDto,
 } from '../../../api/communityAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
@@ -165,32 +165,29 @@ function SubscribersContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <BadgeCheck size={26} color="var(--ptb-primary)" />
-              <Title order={2}>Subscribers</Title>
-            </Group>
-            <Text size="xs" c="dimmed">
-              View all current channel subscribers, known past subscribers, and tracked subscription months.
-            </Text>
-          </Stack>
-          <Group gap="xs">
-            {syncing && sync?.canCancel && (
-              <Button variant="default" leftSection={<X size={14} />} onClick={() => cancelMutation.mutate()} loading={cancelMutation.isPending}>
-                Cancel
+        <PageHeader
+          icon={BadgeCheck}
+          title="Subscribers"
+          description="View all current channel subscribers, known past subscribers, and tracked subscription months."
+          helpTopic="subscribers"
+          actions={
+            <>
+              {syncing && sync?.canCancel && (
+                <Button variant="default" leftSection={<X size={14} />} onClick={() => cancelMutation.mutate()} loading={cancelMutation.isPending}>
+                  Cancel
+                </Button>
+              )}
+              <Button
+                leftSection={<RefreshCw size={14} />}
+                onClick={() => startMutation.mutate()}
+                loading={syncing || startMutation.isPending}
+                disabled={syncing}
+              >
+                Sync from Twitch
               </Button>
-            )}
-            <Button
-              leftSection={<RefreshCw size={14} />}
-              onClick={() => startMutation.mutate()}
-              loading={syncing || startMutation.isPending}
-              disabled={syncing}
-            >
-              Sync from Twitch
-            </Button>
-          </Group>
-        </Group>
+            </>
+          }
+        />
 
         <Alert color="ptbInfo" variant="light">
           <Text size="sm">

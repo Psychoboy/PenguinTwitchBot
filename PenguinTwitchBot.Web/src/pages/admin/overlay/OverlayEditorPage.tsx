@@ -892,7 +892,7 @@ function OverlayEditorContent() {
                   </ActionIcon>
                 </Tooltip>
                 <Tooltip label="Duplicate widget">
-                  <ActionIcon size="sm" variant="outline" color="cyan" onClick={duplicateSelectedWidget} aria-label="Duplicate widget">
+                  <ActionIcon size="sm" variant="outline" color="ptbInfo" onClick={duplicateSelectedWidget} aria-label="Duplicate widget">
                     <Copy size={14} />
                   </ActionIcon>
                 </Tooltip>

@@ -113,7 +113,7 @@ export function ActionHeaderPanel({ editor }: { editor: ManageActionsEditor }) {
               </Menu.Item>
               <Menu.Divider />
               <Menu.Item
-                color="red"
+                color="ptbError"
                 leftSection={<Trash2 size={14} />}
                 onClick={() => setConfirmDelete(activeAction)}
               >

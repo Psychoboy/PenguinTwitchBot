@@ -18,7 +18,6 @@ import {
   Text,
   Textarea,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -36,6 +35,7 @@ import {
   type SaveAutoShoutoutRequest,
   type StreamTeamMemberDto,
 } from '../../../api/communityAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
@@ -43,7 +43,6 @@ import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
 import { StatTile } from '../../../components/StatTile';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { ShoutoutSettingsTab } from './ShoutoutSettingsTab';
 
 const QUERY_KEY = ['admin-auto-shoutouts'];
@@ -177,33 +176,29 @@ function AutoShoutoutsContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <Megaphone size={26} color="var(--ptb-primary)" />
-              <Title order={2}>Auto Shoutouts</Title>
-              <HelpButton topic="auto-shoutouts" />
-            </Group>
-            <Text size="xs" c="dimmed">
-              Automatically shout out fellow streamers when they chat, with optional clip playback and AI-generated messages.
-            </Text>
-          </Stack>
-          <Group gap="xs">
-            {unconfiguredTeam.length > 0 && (
-              <Button
-                variant="light"
-                leftSection={<Users size={14} />}
-                rightSection={<Badge size="xs" variant="filled" circle>{unconfiguredTeam.length}</Badge>}
-                onClick={() => setTeamDialogOpen(true)}
-              >
-                Add Team Members
+        <PageHeader
+          icon={Megaphone}
+          title="Auto Shoutouts"
+          description="Automatically shout out fellow streamers when they chat, with optional clip playback and AI-generated messages."
+          helpTopic="auto-shoutouts"
+          actions={
+            <>
+              {unconfiguredTeam.length > 0 && (
+                <Button
+                  variant="light"
+                  leftSection={<Users size={14} />}
+                  rightSection={<Badge size="xs" variant="filled" circle>{unconfiguredTeam.length}</Badge>}
+                  onClick={() => setTeamDialogOpen(true)}
+                >
+                  Add Team Members
+                </Button>
+              )}
+              <Button leftSection={<Plus size={14} />} onClick={() => setEditing({ ...EMPTY_DRAFT })}>
+                Add Shoutout
               </Button>
-            )}
-            <Button leftSection={<Plus size={14} />} onClick={() => setEditing({ ...EMPTY_DRAFT })}>
-              Add Shoutout
-            </Button>
-          </Group>
-        </Group>
+            </>
+          }
+        />
 
         <Tabs defaultValue="streamers" onChange={(tab) => tab === 'settings' && setSettingsVisited(true)}>
           <Tabs.List mb="md">

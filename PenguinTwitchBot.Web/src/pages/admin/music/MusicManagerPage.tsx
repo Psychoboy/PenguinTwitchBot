@@ -1,8 +1,8 @@
-import { Alert, Card, Container, Group, Skeleton, Stack, Tabs, Title } from '@mantine/core';
-import { Ban, Clock, ListMusic, Lock, Music } from 'lucide-react';
+import { Card, Container, Stack, Tabs } from '@mantine/core';
+import { Ban, Clock, ListMusic, Music } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { HelpButton } from '../../../components/help/HelpButton';
-import { useAppBootstrap } from '../../../hooks/useAppBootstrap';
+import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { PageHeader } from '../../../components/PageHeader';
 import { BannedSongsPanel } from './BannedSongsPanel';
 import { MusicQueueWorkspace } from './MusicQueueWorkspace';
 import { SongCooldownsPanel } from './SongCooldownsPanel';
@@ -17,38 +17,23 @@ function resolveTabFromPath(pathname: string): string {
 const HELP_TOPICS: Record<string, string> = { queue: 'playlists', banned: 'banned-songs', cooldowns: 'song-cooldowns' };
 
 export function MusicManagerPage() {
+  return (
+    <AdminAccessGuard>
+      <MusicManagerContent />
+    </AdminAccessGuard>
+  );
+}
+
+function MusicManagerContent() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isEditorOrStreamer, isLoading } = useAppBootstrap();
   const activeTab = resolveTabFromPath(location.pathname);
   const helpTopic = HELP_TOPICS[activeTab];
-
-  if (isLoading) {
-    return (
-      <Container fluid py="sm">
-        <Skeleton height={320} />
-      </Container>
-    );
-  }
-
-  if (!isEditorOrStreamer) {
-    return (
-      <Container size="sm" py="xl">
-        <Alert color="ptbWarning" icon={<Lock size={16} />} title="Access Restricted">
-          Only Streamers and Editors can access the Music Manager.
-        </Alert>
-      </Container>
-    );
-  }
 
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group gap="xs">
-          <Music size={26} color="var(--ptb-primary)" />
-          <Title order={2}>Music Manager</Title>
-          <HelpButton topic={helpTopic} />
-        </Group>
+        <PageHeader icon={Music} title="Music Manager" helpTopic={helpTopic} />
 
         <Card withBorder className="ptb-surface" padding="md">
           <Tabs

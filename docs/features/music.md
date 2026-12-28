@@ -2,7 +2,7 @@
 
 Song requests and background music from YouTube. To set it up the first time, follow [Song requests](/guides/song-requests).
 
-Only the streamer can open **Stream Tools → Music Player**, which plays the music. Editors can manage songs in **Stream Tools → Music Manager** while it plays.
+Only the streamer can open **Music → Music Player**, which plays the music. Editors can manage songs in **Music → Music Manager** while it plays.
 
 ## What plays next
 

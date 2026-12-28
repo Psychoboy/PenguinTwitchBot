@@ -39,13 +39,13 @@ import {
   type WordFilterDto,
 } from '../../../api/communityAdminApi';
 import { ApiError } from '../../../api/client';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
 import { formatDuration } from '../../../utils/format';
-import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-blacklist'];
 const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
@@ -104,7 +104,7 @@ function BlacklistEditLoader({ id }: { id: string }) {
 
   if (query.isLoading) {
     return (
-      <Container fluid py="md">
+      <Container fluid py="sm">
         <Skeleton height={320} />
       </Container>
     );
@@ -112,7 +112,7 @@ function BlacklistEditLoader({ id }: { id: string }) {
 
   if (query.isError) {
     return (
-      <Container fluid py="md">
+      <Container fluid py="sm">
         {query.error instanceof ApiError && query.error.status === 404 ? (
           <Alert color="ptbWarning" title="Word filter not found">
             Return to the <Anchor component={Link} to="/blacklist">Blacklist</Anchor>.
@@ -210,22 +210,18 @@ function BlacklistContent({ initialEditing, fromEditRoute }: BlacklistContentPro
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <Ban size={26} color="var(--ptb-primary)" />
-              <Title order={2}>Blacklist</Title>
-              <HelpButton topic="blacklist" />
-              {query.data && <Badge variant="light" color="ptbError">{wordFilters.length}</Badge>}
-            </Group>
-            <Text size="xs" c="dimmed">
-              Filter banned words and phrases from Twitch chat, automatically applying timeouts or bans.
-            </Text>
-          </Stack>
-          <Button leftSection={<Plus size={14} />} onClick={() => setEditing({ ...EMPTY_DRAFT })}>
-            Add Filter
-          </Button>
-        </Group>
+        <PageHeader
+          icon={Ban}
+          title="Blacklist"
+          description="Filter banned words and phrases from Twitch chat, automatically applying timeouts or bans."
+          helpTopic="blacklist"
+          badge={query.data && <Badge variant="light" color="ptbError">{wordFilters.length}</Badge>}
+          actions={
+            <Button leftSection={<Plus size={14} />} onClick={() => setEditing({ ...EMPTY_DRAFT })}>
+              Add Filter
+            </Button>
+          }
+        />
 
         <AllRulesTester dataVersion={query.dataUpdatedAt} />
 

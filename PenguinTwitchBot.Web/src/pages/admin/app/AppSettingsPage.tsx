@@ -1,12 +1,12 @@
-import { Container, Group, Stack, Tabs, Text, Title } from '@mantine/core';
+import { Container, Stack, Tabs } from '@mantine/core';
 import { CalendarClock, Database, Palette, Server, SlidersHorizontal } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { FeatureServicesTab } from './FeatureServicesTab';
 import { GeneralSettingsTab } from './GeneralSettingsTab';
 import { RetentionTab } from './RetentionTab';
 import { ScheduledJobsTab } from './ScheduledJobsTab';
-import { HelpButton } from '../../../components/help/HelpButton';
 
 const TABS = ['general', 'retention', 'features', 'jobs'] as const;
 type TabId = (typeof TABS)[number];
@@ -36,16 +36,12 @@ function AppSettingsContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Stack gap={2}>
-          <Group gap="xs">
-            <SlidersHorizontal size={26} color="var(--ptb-primary)" />
-            <Title order={2}>Bot Settings</Title>
-            <HelpButton topic="app-settings" />
-          </Group>
-          <Text size="xs" c="dimmed">
-            Configure bot-wide branding, data retention policies, feature services, and scheduled tasks.
-          </Text>
-        </Stack>
+        <PageHeader
+          icon={SlidersHorizontal}
+          title="Bot Settings"
+          description="Configure bot-wide branding, data retention policies, feature services, and scheduled tasks."
+          helpTopic="app-settings"
+        />
 
         <Tabs value={tab} onChange={selectTab}>
           <Tabs.List mb="md">

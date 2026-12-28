@@ -1,9 +1,7 @@
 import {
   ActionIcon,
-  Alert,
   Anchor,
   Badge,
-  Button,
   Card,
   Container,
   Group,
@@ -12,25 +10,32 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ListMusic, Lock, Search, Trash2 } from 'lucide-react';
+import { ListMusic, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { fetchMusicPlaylist, removePlaylistSong, type SongItemDto } from '../../../api/musicApi';
+import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { PageHeader } from '../../../components/PageHeader';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
-import { useAppBootstrap } from '../../../hooks/useAppBootstrap';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 export function ViewPlaylistPage() {
+  return (
+    <AdminAccessGuard>
+      <ViewPlaylistContent />
+    </AdminAccessGuard>
+  );
+}
+
+function ViewPlaylistContent() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
-  const { isEditorOrStreamer, isLoading: authLoading } = useAppBootstrap();
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebouncedValue(search, 250);
   const [page, setPage] = useState(1);
@@ -40,7 +45,7 @@ export function ViewPlaylistPage() {
   const query = useQuery({
     queryKey: ['music-playlist', id],
     queryFn: ({ signal }) => fetchMusicPlaylist(id!, signal),
-    enabled: Boolean(id && isEditorOrStreamer),
+    enabled: Boolean(id),
   });
 
   const removeMutation = useMutation({
@@ -77,33 +82,20 @@ export function ViewPlaylistPage() {
     return filteredSongs.slice(start, start + pageSize);
   }, [filteredSongs, safePage, pageSize]);
 
-  if (!authLoading && !isEditorOrStreamer) {
-    return (
-      <Container size="sm" py="xl">
-        <Alert color="ptbWarning" icon={<Lock size={16} />} title="Access Restricted">
-          Only Streamers and Editors can view and edit playlists.
-        </Alert>
-      </Container>
-    );
-  }
-
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="center" wrap="wrap">
-          <Group gap="xs">
-            <ListMusic size={24} color="var(--ptb-primary)" />
-            <Title order={2}>{query.data ? query.data.name : 'View Playlist'}</Title>
-            {query.data && (
+        <PageHeader
+          icon={ListMusic}
+          title={query.data ? query.data.name : 'View Playlist'}
+          helpTopic="playlists"
+          back={{ to: '/music', label: 'Music Manager' }}
+          badge={query.data && (
               <Badge size="sm" variant="light" color="ptbInfo">
                 {filteredSongs.length} {filteredSongs.length === 1 ? 'song' : 'songs'}
               </Badge>
             )}
-          </Group>
-          <Button component={Link} to="/music" size="xs" variant="outline" leftSection={<ArrowLeft size={14} />}>
-            Back to Music Manager
-          </Button>
-        </Group>
+        />
 
         <Card withBorder className="ptb-surface" padding="md">
           {query.isLoading ? (

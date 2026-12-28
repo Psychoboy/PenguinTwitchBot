@@ -14,7 +14,6 @@ import {
   Stack,
   Text,
   ThemeIcon,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -32,6 +31,7 @@ import {
   setGettingStartedDismissed,
   type GettingStartedDto,
 } from '../../../api/gettingStartedApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { StarterPackForm } from '../actions/manage/StarterPackForm';
@@ -91,10 +91,7 @@ function GettingStartedContent() {
   return (
     <Container size="md" py="sm">
       <Stack gap="md">
-        <Group gap="xs">
-          <Rocket size={26} color="var(--ptb-primary)" />
-          <Title order={2}>Getting Started</Title>
-        </Group>
+        <PageHeader icon={Rocket} title="Getting Started" />
         <Stack gap={6}>
           <Text size="sm" c="dimmed">
             {allDone ? 'Everything is set up. The links below help you go further.' : `${done} of ${REQUIRED_STEPS} steps done. This page updates by itself.`}

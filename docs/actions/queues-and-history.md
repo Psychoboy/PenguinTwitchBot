@@ -41,7 +41,7 @@ While a queue is paused, new actions aren't saved for later. They're dropped, an
 
 ## History
 
-**Actions → History** shows what ran, when, and what went wrong. Look here first when an action doesn't do what you expect.
+**Actions → Action History** shows what ran, when, and what went wrong. Look here first when an action doesn't do what you expect.
 
 Search by name, or filter by result. To read it while your stream is busy, pause the live updates.
 

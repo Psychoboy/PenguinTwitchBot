@@ -2,7 +2,7 @@
 
 Send your viewers to another streamer, with a chat message, Twitch's own shoutout and one of their clips on your overlay.
 
-Find everything under **Community → Auto Shoutouts**.
+Find everything under **Viewers → Auto Shoutouts**.
 
 ## Shout someone out
 

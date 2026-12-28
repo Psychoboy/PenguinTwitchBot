@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Card, Container, Group, NumberInput, SimpleGrid, Skeleton, Stack, Table, Text, Title } from '@mantine/core';
+import { Alert, Badge, Button, Card, Container, Group, NumberInput, SimpleGrid, Skeleton, Stack, Table, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ListX, Network, RefreshCw, Save } from 'lucide-react';
@@ -12,11 +12,11 @@ import {
   type WebSocketClientDto,
   type WebSocketStatusDto,
 } from '../../../api/operationsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { StatTile } from '../../../components/StatTile';
-import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-websockets'];
 const POLL_MS = 5000;
@@ -118,16 +118,12 @@ function WebSocketSettingsContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Stack gap={2}>
-          <Group gap="xs">
-            <Network size={26} color="var(--ptb-primary)" />
-            <Title order={2}>Websocket Queue Management</Title>
-            <HelpButton topic="websocket-settings" />
-          </Group>
-          <Text size="xs" c="dimmed">
-            Monitor connected overlays and control the event queues used by websocket clients.
-          </Text>
-        </Stack>
+        <PageHeader
+          icon={Network}
+          title="Websocket Queues"
+          description="Monitor connected overlays and control the event queues used by websocket clients."
+          helpTopic="websocket-settings"
+        />
 
         <Alert color="ptbWarning" variant="light" icon={<AlertTriangle size={16} />}>
           Changing queue capacities disconnects all websocket clients. Clients with automatic reconnect enabled should reconnect

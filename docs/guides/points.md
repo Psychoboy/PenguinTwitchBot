@@ -4,7 +4,7 @@ Viewers earn points for watching and taking part, then spend them on games, raff
 
 ## Name your points
 
-Open **Configuration → Points & Rewards → Point Settings**. One type, **Points**, already exists. Click its pencil to rename it.
+Open **Points & Rewards → Point Settings**. One type, **Points**, already exists. Click its pencil to rename it.
 
 You can add more types. A second one, such as "Tickets", is handy for giveaways, because people can't gamble their entries away.
 
@@ -24,7 +24,7 @@ As a starting point, every 5 minutes try 5 for all viewers, 5 more for active on
 
 ## Reward bigger moments
 
-Under **Configuration → Points & Rewards → Loyalty Bonuses**:
+Under **Points & Rewards → Loyalty Bonuses**:
 
 - **Twitch events** pay for subs, gifted subs and cheers.
 - **Bonus Tickets** gives viewers a bonus once per stream. They claim it with a button on your bot's website while you're live.

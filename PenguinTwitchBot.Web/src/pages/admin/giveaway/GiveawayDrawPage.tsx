@@ -38,8 +38,8 @@ import {
   resetGiveaway,
   type GiveawayWinnerAdminDto,
 } from '../../../api/liveToolsApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { useHubEvent } from '../../../realtime/SignalRProvider';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
@@ -158,7 +158,7 @@ function GiveawayDrawContent() {
 
   if (query.isLoading) {
     return (
-      <Container fluid py="md">
+      <Container fluid py="sm">
         <Skeleton height={300} />
       </Container>
     );
@@ -166,7 +166,7 @@ function GiveawayDrawContent() {
 
   if (!query.data) {
     return (
-      <Container fluid py="md">
+      <Container fluid py="sm">
         <QueryErrorAlert title="Could not load giveaway draw state" error={query.error} onRetry={() => void query.refetch()} />
       </Container>
     );
@@ -179,11 +179,7 @@ function GiveawayDrawContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group gap="xs">
-          <Gift size={26} color="var(--ptb-primary)" />
-          <Title order={2}>Draw Giveaway</Title>
-          <HelpButton topic="giveaway-draw" />
-        </Group>
+        <PageHeader icon={Gift} title="Draw Giveaway" helpTopic="giveaway-draw" />
 
         <Card withBorder className="ptb-surface" padding="md">
           <Group justify="center" gap="sm" wrap="wrap">

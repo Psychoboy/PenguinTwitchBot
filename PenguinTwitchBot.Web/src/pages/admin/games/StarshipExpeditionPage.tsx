@@ -6,7 +6,6 @@ import {
   Divider,
   Grid,
   Group,
-  Modal,
   NumberInput,
   Paper,
   Progress,
@@ -39,6 +38,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import {
   assignStarshipCrewRole,
   clearStarshipCrewRole,
@@ -54,7 +54,6 @@ import {
   type StarshipSectionKey,
   type StarshipShipUpgradeDto,
 } from '../../../api/starshipApi';
-import { ConfirmResetDefaultsModal } from './shared/ConfirmResetDefaultsModal';
 import { OverlayGameLayout } from './shared/OverlayGameLayout';
 import { StarshipAppearanceAudioTab } from './starship/StarshipAppearanceAudioTab';
 import { StarshipCrewRolesTab } from './starship/StarshipCrewRolesTab';
@@ -439,16 +438,10 @@ export function StarshipExpeditionPage() {
       helpTopic="starship-game"
       title="Starship Expedition"
       description="Cooperative multi-leg space voyage with crew voting, ship hull & supplies, branching events, reward profiles, and live overlays."
-      icon={<Rocket size={26} color="var(--ptb-primary)" />}
+      icon={Rocket}
       featureEnabled={data?.dropGamesEnabled ?? true}
       isLoading={query.isLoading}
-      error={
-        query.isError
-          ? query.error instanceof Error
-            ? query.error.message
-            : 'Could not load Starship Expedition settings.'
-          : null
-      }
+      error={!query.data && query.error}
       onRetry={() => void query.refetch()}
       overlayUrl={overlayUrl}
       onSave={() => saveSection('expedition', 'Expedition configuration')}
@@ -878,53 +871,30 @@ export function StarshipExpeditionPage() {
         </Stack>
       )}
 
-      <ConfirmResetDefaultsModal
+      <ConfirmDialog
         opened={resetOpen}
         title="Reset Starship Settings"
         message="This permanently deletes all custom events and reward profiles and resets every Starship setting to its default. An active voyage and its unbanked rewards are not changed."
-        loading={resetMutation.isPending}
-        onCancel={() => setResetOpen(false)}
+        pending={resetMutation.isPending}
+        onClose={() => setResetOpen(false)}
         onConfirm={() => {
           if (busy) return;
           mutationSeqRef.current += 1;
           resetMutation.mutate({ seq: mutationSeqRef.current, liveSeq: liveSeqRef.current });
         }}
+        confirmLabel="Reset to Defaults"
+        confirmColor="ptbWarning"
       />
 
-      <Modal
+      <ConfirmDialog
         opened={stopConfirmOpen}
-        onClose={() => {
-          if (!liveControlMutation.isPending) setStopConfirmOpen(false);
-        }}
-        closeOnClickOutside={!liveControlMutation.isPending}
-        closeOnEscape={!liveControlMutation.isPending}
-        withCloseButton={!liveControlMutation.isPending}
         title="Stop Starship Expedition"
-        centered
-        size="sm"
-      >
-        <Stack gap="md">
-          <Alert color="ptbWarning" variant="light">
-            Stop the active Starship Expedition? It will be marked aborted.
-          </Alert>
-          <Group justify="flex-end" gap="xs">
-            <Button
-              variant="default"
-              disabled={liveControlMutation.isPending}
-              onClick={() => setStopConfirmOpen(false)}
-            >
-              Keep Running
-            </Button>
-            <Button
-              color="ptbError"
-              loading={liveControlMutation.isPending}
-              onClick={() => liveControlMutation.mutate('stop')}
-            >
-              Stop Expedition
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        message="Stop the active Starship Expedition? It will be marked aborted."
+        confirmLabel="Stop Expedition"
+        pending={liveControlMutation.isPending}
+        onConfirm={() => liveControlMutation.mutate('stop')}
+        onClose={() => setStopConfirmOpen(false)}
+      />
     </OverlayGameLayout>
   );
 }

@@ -15,7 +15,7 @@
 | Linux script | `~/.local/bin/penguintwitchbot logs` |
 | Docker | `docker compose logs` |
 
-You can also watch it in the dashboard under **Configuration → Tools → Updates & Logs**.
+You can also watch it in the dashboard under **Maintenance → Updates & Logs**.
 
 ::: danger Check before you post
 Logs can contain viewer names and web addresses. Remove anything private, and never post `appsettings.secrets.json`. It holds your passwords.

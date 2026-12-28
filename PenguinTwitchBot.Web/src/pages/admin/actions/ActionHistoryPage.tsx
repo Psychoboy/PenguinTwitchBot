@@ -31,11 +31,12 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { clearActionHistory, fetchActionHistory } from '../../../api/commandsAdminApi';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
 import { useHubEvent } from '../../../realtime/SignalRProvider';
 import { ActionExecutionDetailsModal } from './ActionExecutionDetailsModal';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { formatMilliseconds } from '../../../utils/format';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
@@ -79,6 +80,7 @@ function ActionHistoryContent() {
   const [searchParams] = useSearchParams();
   const actionIdFilter = searchParams.get('actionId');
   const [paused, setPaused] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [pendingWhilePaused, setPendingWhilePaused] = useState(0);
   const [search, setSearch] = useState('');
   const [stateFilter, setStateFilter] = useState<string | null>(null);
@@ -133,9 +135,11 @@ function ActionHistoryContent() {
   const clearMutation = useMutation({
     mutationFn: clearActionHistory,
     onSuccess: () => {
+      setConfirmClear(false);
       notifications.show({ title: 'Cleared', message: 'Action history cleared.', color: 'ptbInfo' });
       void queryClient.invalidateQueries({ queryKey: ['admin-action-history'] });
     },
+    onError: (err) => notifications.show({ title: 'Clear Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
   const rawItems = query.data?.items;
@@ -156,8 +160,8 @@ function ActionHistoryContent() {
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
-  if (query.isLoading) return <Container fluid py="md"><Skeleton height={280} /></Container>;
-  if (!query.data) return <Container fluid py="md"><QueryErrorAlert title="Failed to load action history" error={query.error} onRetry={() => void query.refetch()} /></Container>;
+  if (query.isLoading) return <Container fluid py="sm"><Skeleton height={280} /></Container>;
+  if (!query.data) return <Container fluid py="sm"><QueryErrorAlert title="Failed to load action history" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   const totalCount = query.data.totalCount;
   const maxLogs = query.data.maxLogs;
@@ -166,28 +170,23 @@ function ActionHistoryContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-          <Group gap="xs">
-            <History size={24} color="var(--ptb-primary)" />
-            <Stack gap={0}>
-              <Title order={2}>Action History</Title>
-              <Text size="xs" c="dimmed">View history of executed actions and their results.</Text>
-            </Stack>
-            <HelpButton topic="action-history" />
-          </Group>
-          <Group gap="xs" wrap="wrap">
+        <PageHeader
+          icon={History}
+          title="Action History"
+          description="View history of executed actions and their results."
+          helpTopic="action-history"
+          actions={
             <Button
-              size="xs"
+              size="sm"
               variant="outline"
               color="ptbError"
               leftSection={<Trash2 size={14} />}
-              loading={clearMutation.isPending}
-              onClick={() => clearMutation.mutate()}
+              onClick={() => setConfirmClear(true)}
             >
               Clear History
             </Button>
-          </Group>
-        </Group>
+          }
+        />
 
         {paused && pendingWhilePaused > 0 ? (
           <Alert color="ptbInfo" variant="light" py="xs">
@@ -368,6 +367,16 @@ function ActionHistoryContent() {
         logId={selectedLogId}
         onClose={() => setSelectedLogId(null)}
         onSelectLog={(id) => setSelectedLogId(id)}
+      />
+
+      <ConfirmDialog
+        opened={confirmClear}
+        title="Clear Action History?"
+        message="This removes every entry, including errors you may still want to look at."
+        confirmLabel="Clear All"
+        pending={clearMutation.isPending}
+        onConfirm={() => clearMutation.mutate()}
+        onClose={() => setConfirmClear(false)}
       />
     </Container>
   );

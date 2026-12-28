@@ -1,4 +1,4 @@
-import { ActionIcon, Anchor, Badge, Button, Card, Container, Group, Skeleton, Stack, Table, Text, TextInput, Title, Tooltip } from '@mantine/core';
+import { ActionIcon, Anchor, Badge, Button, Card, Container, Group, Skeleton, Stack, Table, Text, TextInput, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, Plus, Search, Trash2, UserRound } from 'lucide-react';
@@ -6,11 +6,11 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../../api/client';
 import { addKnownBot, fetchKnownBots, removeKnownBot, type KnownBotDto } from '../../../api/communityAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
-import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-known-bots'];
 const USERNAME_PATTERN = /^[a-z0-9_]{1,25}$/;
@@ -94,17 +94,13 @@ function KnownBotsContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Stack gap={2}>
-          <Group gap="xs">
-            <Bot size={26} color="var(--ptb-primary)" />
-            <Title order={2}>Known Bots</Title>
-            <HelpButton topic="known-bots" />
-            {query.data && <Badge variant="light">{bots.length}</Badge>}
-          </Group>
-          <Text size="xs" c="dimmed">
-            Accounts listed here are treated as bots and stop accruing viewer activity such as watch time and points.
-          </Text>
-        </Stack>
+        <PageHeader
+          icon={Bot}
+          title="Known Bots"
+          description="Accounts listed here are treated as bots and stop accruing viewer activity such as watch time and points."
+          helpTopic="known-bots"
+          badge={query.data && <Badge variant="light">{bots.length}</Badge>}
+        />
 
         <Card withBorder className="ptb-surface" padding="md">
           <form onSubmit={submit}>

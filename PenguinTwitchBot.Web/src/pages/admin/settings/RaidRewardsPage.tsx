@@ -14,7 +14,6 @@ import {
   Text,
   Textarea,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
@@ -33,9 +32,9 @@ import {
   type PointTypeOptionDto,
   type RaidRewardSettingsDto,
 } from '../../../api/settingsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
-import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-raid-rewards'];
 const PREVIEW_TARGET = 'SomeStreamer';
@@ -94,18 +93,12 @@ function RaidRewardsContent() {
   });
 
   const header = (
-    <Stack gap={2}>
-      <Group gap="xs">
-        <Swords size={26} color="var(--ptb-primary)" />
-        <Title order={2}>Raid Rewards</Title>
-        <HelpButton topic="raid-rewards" />
-      </Group>
-      <Text size="xs" c="dimmed">
-        When you raid out to another channel, viewers who were in your chat before the raid can post the configured message in the
-        raided channel's chat within the time window to earn points. Points are awarded once per raid. Subscribers may use the
-        optional subscriber message instead.
-      </Text>
-    </Stack>
+    <PageHeader
+      icon={Swords}
+      title="Raid Rewards"
+      description="When you raid out to another channel, viewers who were in your chat before the raid can post the configured message in the raided channel's chat within the time window to earn points. Points are awarded once per raid. Subscribers may use the optional subscriber message instead."
+      helpTopic="raid-rewards"
+    />
   );
 
   if (query.isLoading) {

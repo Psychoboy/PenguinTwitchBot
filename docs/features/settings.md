@@ -1,6 +1,6 @@
 # Settings and upkeep
 
-The pages under **Configuration** that keep the bot running, and what each setting does.
+The pages under **Settings** and **Maintenance** that keep the bot running, and what each setting does.
 
 ## Bot Authentication
 
@@ -73,7 +73,31 @@ Times are in your computer's time zone. To change one, use the **Cron Builder**,
 
 ## Announcements
 
-Shows a banner at the top of the bot's website for everyone who visits, such as "No stream this week". Choose a color with **Severity**, and a start and end date if you like. It isn't posted in chat. For that, use a [timer](/actions/timers).
+Shows a banner at the top of the bot's website for everyone who visits, signed in or not, such as "No stream this week". It isn't posted in chat. For that, use a [timer](/actions/timers).
+
+1. Open **Settings → Announcements** and click **Add Announcement**.
+2. Write the message. Markdown works, for links and bold text.
+3. Choose a color with **Severity**.
+4. Set a start and end date if you like, in the bot computer's time. Without them it shows until you delete it.
+
+The list shows which ones are active, scheduled or expired. Visitors can close a banner.
+
+## Media Library
+
+**Overlays & OBS → Media Library** holds the images, GIFs, videos and sounds you use in alerts, games, giveaways and overlays. Most pages that need a file let you pick one from here or upload it on the spot.
+
+| Kind | Files that work |
+|---|---|
+| Images | GIF, PNG, JPG, WebP |
+| Videos | WebM, MP4, OGG |
+| Sounds | MP3, WAV, OGG, AAC, Opus, WebM, M4A |
+
+- The copy button copies a file's address, for places that ask for a URL.
+- **Max Upload Size** is the limit for every upload in the bot. See [Open it from other devices](/running/network) if you use a reverse proxy.
+
+::: warning Check before you delete
+The bot doesn't check whether an alert or game still uses a file.
+:::
 
 ## Themes
 
@@ -90,13 +114,17 @@ Changes the colors of the dashboard and the bot's website. For the look of games
 
 ## Usage Analytics
 
-**Configuration → Tools → Usage Analytics** shows what viewers really use: commands, rewards, games, actions, emotes, fishing and website pages. The list of what nobody touched is handy before tidying up. Select a viewer to see what they used.
+**Maintenance → Usage Analytics** shows what viewers really use: commands, rewards, games, actions, emotes, fishing and website pages. The list of what nobody touched is handy before tidying up.
 
-The numbers stay on your computer. Turn off areas you don't want counted in its **Settings** tab.
+- Each tab is one area. Choose 7, 30 or 90 days, or a year, at the top right.
+- Select someone under **Most Active Viewers** to see what they used. Website pages are only counted as totals.
+- In its **Settings** tab, turn off areas you don't want counted, and set **Days To Keep**. Turning an area off keeps what was already counted.
+
+The numbers stay on your computer.
 
 ## Validation Status
 
-**Configuration → Tools → Validation Status** looks for things that can't work: a step that runs a deleted action, two commands with one name, an OBS step without a connection, a feature that's turned off, or a fish picture that's missing or out of date. It never changes anything.
+**Maintenance → Validation Status** looks for things that can't work: a step that runs a deleted action, two commands with one name, an OBS step without a connection, a feature that's turned off, or a fish picture that's missing or out of date. It never changes anything.
 
 - **Error:** won't work.
 - **Warning:** probably not what you want.

@@ -1,6 +1,6 @@
 # Loyalty bonuses and raid rewards
 
-Give viewers the bot's points for subscribing, cheering, turning up and joining your raids. These are under **Configuration → Points & Rewards**.
+Give viewers the bot's points for subscribing, cheering, turning up and joining your raids. These are under **Points & Rewards**.
 
 ## Subs and cheers
 

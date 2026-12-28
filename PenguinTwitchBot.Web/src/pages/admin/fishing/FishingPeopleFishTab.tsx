@@ -21,7 +21,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ArrowDown, ArrowUp, Fish, ImageDown, Link2, RefreshCw, RotateCcw, Save } from 'lucide-react';
+import { ArrowDown, ArrowUp, Fish, ImageDown, Link2, RefreshCw, RotateCcw, Save } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   fetchPeopleFishState,
@@ -41,6 +41,7 @@ import {
   type PeopleFishStateDto,
 } from '../../../api/fishingAdminApi';
 import { formatRelativeTime } from '../../../utils/format';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 export const PEOPLE_FISH_QUERY_KEY = ['admin-fishing-people'];
 
@@ -117,9 +118,7 @@ export function FishingPeopleFishTab({ onRefresh }: FishingPeopleFishTabProps) {
   if (!query.data) {
     if (query.isError) {
       return (
-        <Alert color="ptbError" icon={<AlertCircle size={16} />} title="Failed to load People Fish">
-          {query.error instanceof Error ? query.error.message : 'Could not load People Fish.'}
-        </Alert>
+        <QueryErrorAlert title="Could not load People Fish" error={query.error} onRetry={() => void query.refetch()} />
       );
     }
     return <Skeleton height={360} />;

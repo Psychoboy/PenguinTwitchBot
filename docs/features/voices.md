@@ -2,7 +2,7 @@
 
 The bot reads messages aloud through your overlay. Most voices run on your own computer and need no account.
 
-Find it under **Configuration → Settings → Voices**.
+Find it under **Settings → Voices**.
 
 ## Try it
 

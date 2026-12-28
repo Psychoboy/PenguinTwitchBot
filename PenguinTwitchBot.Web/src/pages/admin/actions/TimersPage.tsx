@@ -17,7 +17,6 @@ import {
   Switch,
   Text,
   TextInput,
-  Title,
   Tooltip,
   UnstyledButton,
 } from '@mantine/core';
@@ -38,8 +37,9 @@ import {
   updateTimerGroup,
   type TimerGroupAdminDto,
 } from '../../../api/commandsAdminApi';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { useDeepLink } from '../../../hooks/useDeepLink';
@@ -89,6 +89,7 @@ function TimersContent() {
   const [isNew, setIsNew] = useState(false);
   const [draft, setDraft] = useState<TimerDraft | null>(null);
   const [addActionOpen, setAddActionOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
   const [selectedActionToAdd, setSelectedActionToAdd] = useState<string | null>(null);
 
   const timersQuery = useQuery({
@@ -188,6 +189,7 @@ function TimersContent() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteTimerGroup(id),
     onSuccess: () => {
+      setConfirmDelete(null);
       notifications.show({ title: 'Deleted', message: 'Timer group deleted.', color: 'ptbInfo' });
       cancelEdit();
       invalidateTimers();
@@ -249,29 +251,25 @@ function TimersContent() {
     setDraft({ ...currentDraft, ...patch });
   };
 
-  if (timersQuery.isLoading) return <Container fluid py="md"><Skeleton height={360} /></Container>;
+  if (timersQuery.isLoading) return <Container fluid py="sm"><Skeleton height={360} /></Container>;
   if (timersQuery.isError) {
     return (
-      <Container fluid py="md">
+      <Container fluid py="sm">
         <QueryErrorAlert title="Error loading timers" error={timersQuery.error} onRetry={() => void timersQuery.refetch()} />
       </Container>
     );
   }
 
   return (
-    <Container fluid px="md" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" wrap="wrap">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <Clock size={24} color="var(--ptb-primary)" />
-              <Title order={2}>Timers</Title>
-              <HelpButton topic="manage-timers" />
-              <Badge color="ptbInfo" variant="light">{timers.length}</Badge>
-            </Group>
-            <Text size="xs" c="dimmed">Manage automated timers and their associated actions.</Text>
-          </Stack>
-        </Group>
+        <PageHeader
+          icon={Clock}
+          title="Timers"
+          description="Manage automated timers and their associated actions."
+          helpTopic="manage-timers"
+          badge={<Badge color="ptbInfo" variant="light">{timers.length}</Badge>}
+        />
 
         <Grid gap="md">
           {/* Left Panel - Timers List */}
@@ -281,7 +279,7 @@ function TimersContent() {
                 <Group justify="space-between">
                   <Text fw={600} size="sm">Timers ({timers.length})</Text>
                   <Tooltip label="New Timer Group">
-                    <ActionIcon color="cyan" variant="light" onClick={startNewTimer} aria-label="New Timer Group">
+                    <ActionIcon color="ptbInfo" variant="light" onClick={startNewTimer} aria-label="New Timer Group">
                       <Plus size={16} />
                     </ActionIcon>
                   </Tooltip>
@@ -446,8 +444,7 @@ function TimersContent() {
                             size="xs"
                             color="ptbError"
                             leftSection={<Trash2 size={14} />}
-                            loading={deleteMutation.isPending}
-                            onClick={() => deleteMutation.mutate(selectedTimer.id)}
+                            onClick={() => setConfirmDelete(selectedTimer)}
                           >
                             Delete
                           </Button>
@@ -516,7 +513,7 @@ function TimersContent() {
                     <Stack gap="xs">
                       <Text fw={600} size="sm">Settings</Text>
                       <Group wrap="wrap" gap="lg">
-                        <Switch label="Active" color="green" checked={currentDraft.active} onChange={(e) => patchDraft({ active: e.currentTarget.checked })} />
+                        <Switch label="Active" color="ptbSuccess" checked={currentDraft.active} onChange={(e) => patchDraft({ active: e.currentTarget.checked })} />
                         <Tooltip label="If disabled, timer will run once and then deactivate">
                           <div>
                             <Switch label="Repeat" checked={currentDraft.repeat} onChange={(e) => patchDraft({ repeat: e.currentTarget.checked })} />
@@ -529,7 +526,7 @@ function TimersContent() {
                         </Tooltip>
                         <Tooltip label="If enabled, timer only runs when stream is online">
                           <div>
-                            <Switch label="Online Only" color="yellow" checked={currentDraft.onlineOnly} onChange={(e) => patchDraft({ onlineOnly: e.currentTarget.checked })} />
+                            <Switch label="Online Only" color="ptbWarning" checked={currentDraft.onlineOnly} onChange={(e) => patchDraft({ onlineOnly: e.currentTarget.checked })} />
                           </div>
                         </Tooltip>
                       </Group>
@@ -569,6 +566,16 @@ function TimersContent() {
           )}
         </Stack>
       </EditorModal>
+
+      <ConfirmDialog
+        opened={confirmDelete !== null}
+        title="Delete Timer Group?"
+        message={<>Delete <strong>{confirmDelete?.name}</strong>? Its actions stay, but this timer stops running them.</>}
+        confirmLabel="Delete"
+        pending={deleteMutation.isPending}
+        onConfirm={() => confirmDelete && deleteMutation.mutate(confirmDelete.id)}
+        onClose={() => setConfirmDelete(null)}
+      />
     </Container>
   );
 }

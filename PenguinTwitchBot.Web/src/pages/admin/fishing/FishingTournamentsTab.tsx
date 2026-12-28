@@ -4,7 +4,6 @@ import {
   Badge,
   Button,
   Group,
-  Modal,
   NumberInput,
   Paper,
   Select,
@@ -32,6 +31,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import {
   cleanOrphanedTournamentCategories,
   cloneAndStartTournament,
@@ -636,49 +636,22 @@ export function FishingTournamentsTab({
       </Paper>
 
       {/* Confirm Action Modal */}
-      <Modal
+      <ConfirmDialog
         opened={Boolean(confirmAction)}
-        onClose={() => {
-          if (!confirmMutation.isPending) setConfirmAction(null);
-        }}
-        closeOnClickOutside={!confirmMutation.isPending}
-        closeOnEscape={!confirmMutation.isPending}
-        withCloseButton={!confirmMutation.isPending}
         title="Confirm Tournament Action"
-        size="sm"
-        centered
-      >
-        <Stack gap="md">
-          <Text size="sm">
-            {confirmAction?.kind === 'duplicate'
-              ? `Create a draft copy of '${confirmAction.tournament.name}'?`
-              : confirmAction?.kind === 'end'
-                ? `End tournament '${confirmAction.tournament.name}' now and settle rewards?`
-                : confirmAction?.kind === 'reopen'
-                  ? `Reopen tournament '${confirmAction.tournament.name}'? This resets it to Scheduled and clears linked catches from the prior run.`
-                  : `Delete tournament '${confirmAction?.tournament.name}'? This cannot be undone.`}
-          </Text>
-          <Group justify="flex-end" gap="xs">
-            <Button
-              size="xs"
-              variant="default"
-              disabled={confirmMutation.isPending}
-              onClick={() => setConfirmAction(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              size="xs"
-              color={confirmAction?.kind === 'delete' ? 'ptbError' : 'ptbPrimary'}
-              loading={confirmMutation.isPending}
-              disabled={confirmMutation.isPending}
-              onClick={() => confirmAction && confirmMutation.mutate(confirmAction)}
-            >
-              Confirm
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        message={confirmAction?.kind === 'duplicate'
+          ? `Create a draft copy of '${confirmAction.tournament.name}'?`
+          : confirmAction?.kind === 'end'
+            ? `End tournament '${confirmAction.tournament.name}' now and settle rewards?`
+            : confirmAction?.kind === 'reopen'
+              ? `Reopen tournament '${confirmAction.tournament.name}'? This resets it to Scheduled and clears linked catches from the prior run.`
+              : `Delete tournament '${confirmAction?.tournament.name}'? This cannot be undone.`}
+        confirmLabel="Confirm"
+        confirmColor={confirmAction?.kind === 'delete' ? 'ptbError' : 'ptbPrimary'}
+        pending={confirmMutation.isPending}
+        onConfirm={() => confirmAction && confirmMutation.mutate(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+      />
     </Stack>
   );
 }

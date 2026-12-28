@@ -17,7 +17,6 @@ import {
   Text,
   Textarea,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -63,6 +62,8 @@ import {
   saveCreditTheme,
   setCreditEventHidden,
 } from '../../../api/overlayApi';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { CreditsProfileEditor } from './credits/CreditsProfileEditor';
 import { CreditsThemeEditor } from './credits/CreditsThemeEditor';
@@ -73,7 +74,6 @@ import {
   type CreditsProfileConfig,
   type CreditsThemeConfig,
 } from './credits/creditsTypes';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
@@ -88,6 +88,12 @@ const MANUAL_EVENT_TYPES = [
   'ChannelPointRedeem',
   'CharityDonation',
 ];
+
+interface CreditsDeleteTarget {
+  kind: 'profile' | 'theme' | 'event';
+  id: string;
+  name: string;
+}
 
 export function CreditsPage() {
   return (
@@ -112,6 +118,8 @@ function CreditsContent() {
   const [newThemeOpen, setNewThemeOpen] = useState(false);
   const [newThemeName, setNewThemeName] = useState('');
   const [manualOpen, setManualOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<CreditsDeleteTarget | null>(null);
+  const [confirmResetTheme, setConfirmResetTheme] = useState<{ id: string; name: string } | null>(null);
   const [manualEventType, setManualEventType] = useState('Manual');
   const [manualUser, setManualUser] = useState('');
   const [manualDisplayName, setManualDisplayName] = useState('');
@@ -227,16 +235,6 @@ function CreditsContent() {
     },
   });
 
-  const deleteProfileMutation = useMutation({
-    mutationFn: (id: string) => deleteCreditProfile(id),
-    onSuccess: () => {
-      setProfileConfigDraft(null);
-      setSelectedProfileId(null);
-      notifications.show({ title: 'Deleted', message: 'Credits profile deleted.', color: 'ptbInfo' });
-      invalidateState();
-    },
-  });
-
   const saveThemeMutation = useMutation({
     mutationFn: (args: { id: string; rev: number | null; name: string; description?: string | null; config: Record<string, unknown> }) =>
       saveCreditTheme(args.id, { name: args.name, description: args.description, config: args.config }),
@@ -315,16 +313,6 @@ function CreditsContent() {
     },
   });
 
-  const deleteThemeMutation = useMutation({
-    mutationFn: (id: string) => deleteCreditTheme(id),
-    onSuccess: () => {
-      setThemeConfigDraft(null);
-      setSelectedThemeId(null);
-      notifications.show({ title: 'Theme Deleted', message: 'Theme removed.', color: 'ptbInfo' });
-      invalidateState();
-    },
-  });
-
   const controlMutation = useMutation({
     mutationFn: ({ action, sampleMode }: { action: 'play' | 'toggle-pause' | 'stop' | 'restart'; sampleMode?: string }) =>
       controlCreditsRoll(action, { profileName: activeProfile?.name, sampleMode }),
@@ -360,9 +348,26 @@ function CreditsContent() {
     onSuccess: () => invalidateEvents(),
   });
 
-  const deleteEventMutation = useMutation({
-    mutationFn: (id: string) => deleteCreditEvent(id),
-    onSuccess: () => invalidateEvents(),
+  const deleteMutation = useMutation({
+    mutationFn: ({ kind, id }: CreditsDeleteTarget) =>
+      kind === 'profile' ? deleteCreditProfile(id) : kind === 'theme' ? deleteCreditTheme(id) : deleteCreditEvent(id),
+    onSuccess: (_d, { kind }) => {
+      setConfirmDelete(null);
+      notifications.show({ title: 'Deleted', message: `Credits ${kind} deleted.`, color: 'ptbInfo' });
+      if (kind === 'event') {
+        invalidateEvents();
+        return;
+      }
+      if (kind === 'profile') {
+        setProfileConfigDraft(null);
+        setSelectedProfileId(null);
+      } else {
+        setThemeConfigDraft(null);
+        setSelectedThemeId(null);
+      }
+      invalidateState();
+    },
+    onError: (err) => notifications.show({ title: 'Delete Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
   const checkpointMutation = useMutation({
@@ -387,6 +392,7 @@ function CreditsContent() {
   const resetThemeMutation = useMutation({
     mutationFn: (id: string) => resetCreditTheme(id),
     onSuccess: () => {
+      setConfirmResetTheme(null);
       setThemeConfigDraft(null);
       setPreviewNonce((n) => n + 1);
       notifications.show({ title: 'Reset', message: 'Built-in theme restored to defaults.', color: 'ptbInfo' });
@@ -426,14 +432,14 @@ function CreditsContent() {
 
   if (stateQuery.isLoading) {
     return (
-      <Container fluid py="md">
+      <Container fluid py="sm">
         <Skeleton height={360} />
       </Container>
     );
   }
   if (!stateQuery.data) {
     return (
-      <Container fluid py="md">
+      <Container fluid py="sm">
         <QueryErrorAlert title="Unable to load Stream Credits" error={stateQuery.error} onRetry={() => void stateQuery.refetch()} />
       </Container>
     );
@@ -454,34 +460,32 @@ function CreditsContent() {
     : '';
 
   return (
-    <Container fluid px="md" py="sm">
+    <Container fluid py="sm">
       <Stack gap="sm">
         {/* Top Title + OBS URL */}
-        <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-          <Group gap="xs">
-            <Film size={24} color="var(--ptb-primary)" />
-            <Title order={2}>Stream Credits Designer</Title>
-            <HelpButton topic="credits" />
-          </Group>
-          {creditsUrl && (
-            <Group gap="xs" wrap="wrap">
-              <Button
-                size="xs"
-                variant="outline"
-                leftSection={<Copy size={13} />}
-                onClick={() => {
-                  void navigator.clipboard.writeText(creditsUrl);
-                  notifications.show({ title: 'Copied', message: 'Credits OBS URL copied.', color: 'ptbInfo' });
-                }}
-              >
-                Copy OBS URL
-              </Button>
-              <Button size="xs" variant="outline" component="a" href={creditsUrl} target="_blank" rightSection={<ExternalLink size={13} />}>
-                Open Standalone
-              </Button>
-            </Group>
-          )}
-        </Group>
+        <PageHeader
+          icon={Film}
+          title="Stream Credits"
+          helpTopic="credits"
+          actions={creditsUrl && (
+              <Group gap="xs" wrap="wrap">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  leftSection={<Copy size={13} />}
+                  onClick={() => {
+                    void navigator.clipboard.writeText(creditsUrl);
+                    notifications.show({ title: 'Copied', message: 'Credits OBS URL copied.', color: 'ptbInfo' });
+                  }}
+                >
+                  Copy OBS URL
+                </Button>
+                <Button size="sm" variant="outline" component="a" href={creditsUrl} target="_blank" rightSection={<ExternalLink size={13} />}>
+                  Open Standalone
+                </Button>
+              </Group>
+            )}
+        />
 
         {/* Profile Selector + Live OBS Controls Bar (matching Blazor) */}
         <Card withBorder className="ptb-surface" padding="sm">
@@ -562,7 +566,7 @@ function CreditsContent() {
                     color="ptbError"
                     leftSection={<Trash2 size={13} />}
                     disabled={activeProfile.isDefault}
-                    onClick={() => deleteProfileMutation.mutate(activeProfile.id)}
+                    onClick={() => setConfirmDelete({ kind: 'profile', id: activeProfile.id, name: activeProfile.name })}
                   >
                     Delete
                   </Button>
@@ -718,7 +722,7 @@ function CreditsContent() {
                             >
                               Save Theme
                             </Button>
-                            <Button size="xs" variant="subtle" color="ptbError" leftSection={<Trash2 size={13} />} onClick={() => deleteThemeMutation.mutate(activeTheme.id)}>
+                            <Button size="xs" variant="subtle" color="ptbError" leftSection={<Trash2 size={13} />} onClick={() => setConfirmDelete({ kind: 'theme', id: activeTheme.id, name: activeTheme.name })}>
                               Delete
                             </Button>
                           </>
@@ -729,8 +733,7 @@ function CreditsContent() {
                               size="xs"
                               variant="outline"
                               leftSection={<RotateCcw size={13} />}
-                              loading={resetThemeMutation.isPending}
-                              onClick={() => resetThemeMutation.mutate(activeTheme.id)}
+                              onClick={() => setConfirmResetTheme({ id: activeTheme.id, name: activeTheme.name })}
                             >
                               Reset Default
                             </Button>
@@ -858,7 +861,7 @@ function CreditsContent() {
                                       <ActionIcon size="sm" variant="subtle" onClick={() => toggleHideMutation.mutate({ id: ev.id, hidden: !ev.isHidden })} aria-label={ev.isHidden ? 'Show event' : 'Hide event'}>
                                         {ev.isHidden ? <Eye size={14} /> : <EyeOff size={14} />}
                                       </ActionIcon>
-                                      <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => deleteEventMutation.mutate(ev.id)} aria-label="Delete event">
+                                      <ActionIcon size="sm" variant="subtle" color="ptbError" onClick={() => setConfirmDelete({ kind: 'event', id: ev.id, name: `${ev.eventType} from ${ev.displayName || ev.username}` })} aria-label="Delete event">
                                         <Trash2 size={14} />
                                       </ActionIcon>
                                     </Group>
@@ -1045,6 +1048,26 @@ function CreditsContent() {
           <NumberInput label="Amount" value={manualAmount} onChange={(v) => setManualAmount(typeof v === 'number' ? v : 1)} />
         </Stack>
       </EditorModal>
+
+      <ConfirmDialog
+        opened={confirmDelete !== null}
+        title="Delete from Credits?"
+        message={<>Delete the {confirmDelete?.kind} <strong>{confirmDelete?.name}</strong>? This cannot be undone.</>}
+        confirmLabel="Delete"
+        pending={deleteMutation.isPending}
+        onConfirm={() => confirmDelete && deleteMutation.mutate(confirmDelete)}
+        onClose={() => setConfirmDelete(null)}
+      />
+
+      <ConfirmDialog
+        opened={confirmResetTheme !== null}
+        title="Reset Theme?"
+        message={<>Put <strong>{confirmResetTheme?.name}</strong> back to how it came with the bot? Your changes to it are lost.</>}
+        confirmLabel="Reset"
+        pending={resetThemeMutation.isPending}
+        onConfirm={() => confirmResetTheme && resetThemeMutation.mutate(confirmResetTheme.id)}
+        onClose={() => setConfirmResetTheme(null)}
+      />
     </Container>
   );
 }

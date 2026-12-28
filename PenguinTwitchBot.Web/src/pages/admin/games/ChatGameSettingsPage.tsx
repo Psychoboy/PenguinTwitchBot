@@ -20,12 +20,11 @@ import {
   Tabs,
   Text,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, Coins, Pencil, Save, Settings, Zap } from 'lucide-react';
+import { AlertCircle, Coins, Gamepad2, Pencil, Save, Settings, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -40,10 +39,10 @@ import {
   setGameFeatureEnabled,
   type ChatGameSettingFieldDto,
 } from '../../../api/gamesAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { DefaultCommandEditorModal } from '../commands/DefaultCommandEditorModal';
 import { GameOutcomeAutomationPanel } from './shared/GameOutcomeAutomationPanel';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 const MAX_BET_OVERRIDE_KEY = 'MaxBetOverride';
@@ -259,24 +258,15 @@ export function ChatGameSettingsPage() {
     const chatGames = hubQuery.data?.games.filter((g) => g.kind === 'Chat') ?? [];
     return (
       <AdminAccessGuard>
-        <Container fluid px="md" py="sm">
+        <Container fluid py="sm">
           <Stack gap="md">
-            <Paper withBorder p="md" radius="sm" className="ptb-surface">
-              <Group justify="space-between" align="center">
-                <Group gap="xs" align="center">
-                  <div>
-                    <Title order={2}>Game Settings</Title>
-                    <Text size="xs" c="dimmed">
-                      Choose a chat game to configure its settings, commands, and outcome automations.
-                    </Text>
-                  </div>
-                  <HelpButton topic="game-settings" />
-                </Group>
-                <Button component={Link} to="/games" variant="subtle" size="xs" leftSection={<ArrowLeft size={14} />}>
-                  All Games
-                </Button>
-              </Group>
-            </Paper>
+            <PageHeader
+              icon={Gamepad2}
+              title="Chat Games"
+              description="Choose a chat game to configure its settings, commands, and outcome automations."
+              helpTopic="game-settings"
+              back={{ to: '/games', label: 'All Games' }}
+            />
 
             {hubQuery.isLoading ? (
               <Skeleton height={220} />
@@ -321,7 +311,7 @@ export function ChatGameSettingsPage() {
 
   return (
     <AdminAccessGuard>
-      <Container fluid px="md" py="sm">
+      <Container fluid py="sm">
         <Stack gap="md">
           {gameQuery.isLoading ? (
             <Stack gap="sm">
@@ -332,35 +322,31 @@ export function ChatGameSettingsPage() {
             <QueryErrorAlert title="Could not load game settings" error={gameQuery.error} onRetry={() => void gameQuery.refetch()} />
           ) : (
             <>
-              <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-                <Group gap="sm" align="center" wrap="wrap">
-                  <Button component={Link} to="/games" variant="subtle" size="xs" leftSection={<ArrowLeft size={14} />}>
-                    All Games
-                  </Button>
-                  <div>
-                    <Group gap="xs" align="center">
-                      <Title order={2}>{data.title}</Title>
-                      <Badge variant="outline" color={data.enabled ? 'ptbSuccess' : 'gray'}>
-                        {data.enabled ? 'Enabled' : 'Disabled'}
-                      </Badge>
-                      <HelpButton topic={data.helpTopic ?? 'game-settings'} />
-                    </Group>
-                    <Text size="xs" c="dimmed">{data.description}</Text>
-                  </div>
-                </Group>
-
-                <Switch
-                  label="Game enabled"
-                  checked={data.enabled}
-                  disabled={!data.hasFeature || toggleFeatureMutation.isPending}
-                  onChange={(e) =>
-                    toggleFeatureMutation.mutate({
-                      featureKey: data.featureKey,
-                      enabled: e.currentTarget.checked,
-                    })
-                  }
-                />
-              </Group>
+              <PageHeader
+                icon={Gamepad2}
+                title={data.title}
+                description={data.description}
+                helpTopic={data.helpTopic ?? 'game-settings'}
+                back={{ to: '/games', label: 'All Games' }}
+                badge={
+                  <Badge variant="outline" color={data.enabled ? 'ptbSuccess' : 'gray'}>
+                    {data.enabled ? 'Enabled' : 'Disabled'}
+                  </Badge>
+                }
+                actions={
+                  <Switch
+                    label="Game enabled"
+                    checked={data.enabled}
+                    disabled={!data.hasFeature || toggleFeatureMutation.isPending}
+                    onChange={(e) =>
+                      toggleFeatureMutation.mutate({
+                        featureKey: data.featureKey,
+                        enabled: e.currentTarget.checked,
+                      })
+                    }
+                  />
+                }
+              />
 
               {data.commands.length > 0 ? (
                 <Paper withBorder p="md" radius="sm" className="ptb-surface">

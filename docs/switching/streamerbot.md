@@ -19,9 +19,9 @@ Many people run both. This bot can handle chat, points and games while Streamer.
 | Commands | **Commands → Action Commands** |
 | Timed actions | **Actions → Timers** |
 | Global variables | **Actions → Global Variables** |
-| Action history | **Actions → History** |
+| Action history | **Actions → Action History** |
 | If/else | **Logic: If/Else** step |
-| OBS connections | **Configuration → OBS Connections** |
+| OBS connections | **Overlays & OBS → OBS Connections** |
 | Import and export | **Import** and **Export** on Manage Actions. The formats differ, so actions can't be copied between the bots |
 | Speaker.bot | Text-to-speech is [built in](/features/voices) |
 | C# code | Not supported. Use the steps provided, or call a web address |

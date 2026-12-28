@@ -5,7 +5,6 @@ import {
   Button,
   Card,
   Container,
-  Group,
   Menu,
   NumberInput,
   Skeleton,
@@ -14,7 +13,6 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -41,11 +39,11 @@ import {
   updateQueue,
   type QueueAdminDto,
 } from '../../../api/commandsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
 import { useHubEvent } from '../../../realtime/SignalRProvider';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 interface QueueDraft {
@@ -161,8 +159,8 @@ function QueuesContent() {
     onError: (err) => notifications.show({ title: 'Update Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
-  if (query.isLoading) return <Container fluid py="md"><Skeleton height={240} /></Container>;
-  if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load queues" error={query.error} onRetry={() => void query.refetch()} /></Container>;
+  if (query.isLoading) return <Container fluid py="sm"><Skeleton height={240} /></Container>;
+  if (query.isError) return <Container fluid py="sm"><QueryErrorAlert title="Failed to load queues" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   const queues = query.data ?? [];
   const nameError = editing ? validateQueueName(editing.name, editing.isEdit) : null;
@@ -170,33 +168,29 @@ function QueuesContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" wrap="wrap">
-          <Group gap="xs">
-            <Layers size={24} color="var(--ptb-primary)" />
-            <Stack gap={0}>
-              <Group gap="xs">
-                <Title order={2}>Queues</Title>
-                <HelpButton topic="action-queues" />
-                <Badge color="ptbInfo" variant="light">{queues.length}</Badge>
-              </Group>
-              <Text size="xs" c="dimmed">Manage action execution queues.</Text>
-            </Stack>
-          </Group>
-          <Group gap="xs">
-            <Tooltip label="Refresh queues">
-              <ActionIcon variant="subtle" onClick={() => void query.refetch()} aria-label="Refresh queues">
-                <RefreshCw size={15} />
-              </ActionIcon>
-            </Tooltip>
-            <Button
-              size="xs"
-              leftSection={<Plus size={14} />}
-              onClick={() => openEditor({ isEdit: false, name: '', isBlocking: true, enabled: true, maxConcurrentActions: 1 })}
-            >
-              Add New Queue
-            </Button>
-          </Group>
-        </Group>
+        <PageHeader
+          icon={Layers}
+          title="Queues"
+          description="Manage action execution queues."
+          helpTopic="action-queues"
+          badge={<Badge color="ptbInfo" variant="light">{queues.length}</Badge>}
+          actions={
+            <>
+              <Tooltip label="Refresh queues">
+                <ActionIcon variant="subtle" onClick={() => void query.refetch()} aria-label="Refresh queues">
+                  <RefreshCw size={15} />
+                </ActionIcon>
+              </Tooltip>
+              <Button
+                size="sm"
+                leftSection={<Plus size={14} />}
+                onClick={() => openEditor({ isEdit: false, name: '', isBlocking: true, enabled: true, maxConcurrentActions: 1 })}
+              >
+                Add New Queue
+              </Button>
+            </>
+          }
+        />
 
         <Card withBorder className="ptb-surface" padding="md">
           {queues.length === 0 ? (
@@ -293,7 +287,7 @@ function QueuesContent() {
                               </Menu.Item>
                               <Menu.Divider />
                               <Menu.Item
-                                color="red"
+                                color="ptbError"
                                 leftSection={<Trash2 size={14} />}
                                 disabled={isDefault}
                                 onClick={() => setConfirmDelete(q.name)}
@@ -343,7 +337,7 @@ function QueuesContent() {
             />
             <Switch
               label="Enabled"
-              color="green"
+              color="ptbSuccess"
               description={editing.enabled ? 'Queue is active and processing actions' : 'Queue is paused'}
               checked={editing.enabled}
               onChange={(e) => setEditing({ ...editing, enabled: e.currentTarget.checked })}

@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Two pages in the dashboard find many problems for you: **Getting Started** shows what isn't connected, and **Configuration → Tools → Validation Status** lists broken actions and settings.
+Two pages in the dashboard find many problems for you: **Getting Started** shows what isn't connected, and **Maintenance → Validation Status** lists broken actions and settings.
 
 ## The bot won't start
 
@@ -16,21 +16,21 @@ Two pages in the dashboard find many problems for you: **Getting Started** shows
 
 ## The bot doesn't talk
 
-1. Open **Configuration → Settings → Bot Authentication** and click **Test Ping**.
+1. Open **Settings → Bot Authentication** and click **Test Ping**.
 2. Check that the bot's account isn't banned or timed out in your channel, and that it has a verified email address and phone if your chat requires them.
 3. Type `/mod your_bot_name` in chat.
 4. Still nothing? [Run setup again](/running/setup-again) and sign in to the bot's account. Twitch needs that once for every Twitch app.
 
 ## The bot talks but doesn't answer commands
 
-- Open **Configuration → Settings → Bot Authentication** and check that the streamer account is connected.
+- Open **Settings → Bot Authentication** and check that the streamer account is connected.
 - Check under **Commands** that the command is enabled, isn't on cooldown, and that you have the rank it needs.
 - Some actions are set to run only while you're live.
-- Look under **Actions → History** to see whether the action ran, and why it failed.
+- Look under **Actions → Action History** to see whether the action ran, and why it failed.
 
 ## Alerts don't appear in OBS
 
-1. Open **Stream Tools → Overlay Editor** and check that the layout has an **Alerts** widget that isn't hidden. Click **Save**.
+1. Open **Overlays & OBS → Overlay Editor** and check that the layout has an **Alerts** widget that isn't hidden. Click **Save**.
 2. Copy the address again and paste it into the browser source in OBS. If you made a new key, the old address no longer works.
 3. Right-click the source in OBS, choose **Interact** or **Properties**, and click **Refresh cache of current page**.
 4. Click **Test** on the alert's action. If that works but real events don't, check that the action has a trigger for that event.
@@ -53,7 +53,7 @@ YouTube or the video's owner doesn't allow that song to play outside YouTube. If
 
 ## Song requests find nothing
 
-Check the YouTube key with **Test Connection** under **Configuration → Settings → Integrations**. If it worked earlier today, you may have used up the free daily limit; it resets at midnight Pacific time.
+Check the YouTube key with **Test Connection** under **Settings → Integrations**. If it worked earlier today, you may have used up the free daily limit; it resets at midnight Pacific time.
 
 ## Still stuck?
 

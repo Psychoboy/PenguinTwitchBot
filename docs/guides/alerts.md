@@ -6,7 +6,7 @@ Everything the bot shows on stream fits in one browser source. You arrange it in
 
 On **Getting Started**, **Create a starter overlay** does this for you. To do it yourself:
 
-1. Open **Stream Tools → Overlay Editor** and click **+** next to **Layouts**. Give it a name.
+1. Open **Overlays & OBS → Overlay Editor** and click **+** next to **Layouts**. Give it a name.
 2. Click **Add Widget → Alerts**. Add others if you like, such as **Chat** or **Timer**.
 3. Drag them where you want them and click **Save**.
 
@@ -34,14 +34,14 @@ The **Stream alerts** starter pack on **Getting Started** makes follow, sub, rai
 3. Click **Add Twitch event trigger** and choose the event, such as a raid. You can limit it, for example to raids of 10 or more viewers.
 4. Create it, then click **Test** on the action to see it in OBS.
 
-Upload images, videos and sounds under **Configuration → Tools → Media Library**.
+Upload images, videos and sounds under **Overlays & OBS → Media Library**.
 
 ## Let the bot control OBS
 
 To switch scenes, show sources or mute audio from an action, connect the bot to OBS:
 
 1. In OBS, open **Tools → WebSocket Server Settings**, tick **Enable WebSocket server** and copy the password.
-2. In the dashboard, open **Configuration → OBS Connections** and add a connection. The address is `ws://localhost:4455` if OBS is on the same computer.
+2. In the dashboard, open **Overlays & OBS → OBS Connections** and add a connection. The address is `ws://localhost:4455` if OBS is on the same computer.
 3. Use the OBS steps in any action, or start with the **Show OBS source** recipe.
 
 ## Nothing shows up?

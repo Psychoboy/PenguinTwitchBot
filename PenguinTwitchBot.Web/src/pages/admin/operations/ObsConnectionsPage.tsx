@@ -13,7 +13,6 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -33,13 +32,13 @@ import {
   updateObsConnection,
   type ObsConnectionDto,
 } from '../../../api/operationsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
 import { savedSecretPlaceholder } from '../../../utils/secrets';
-import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-obs-connections'];
 
@@ -189,28 +188,24 @@ function ObsConnectionsContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <MonitorPlay size={26} color="var(--ptb-primary)" />
-              <Title order={2}>OBS WebSocket Connections</Title>
-              <HelpButton topic="obs-connections" />
-            </Group>
-            <Text size="xs" c="dimmed">
-              Manage multiple OBS WebSocket connections. These connections are used by SubActions to control OBS.
-            </Text>
-          </Stack>
-          <Group gap="xs">
-            <Tooltip label="Refresh">
-              <ActionIcon variant="default" size="lg" onClick={() => void query.refetch()} loading={query.isFetching} aria-label="Refresh connections">
-                <RefreshCw size={15} />
-              </ActionIcon>
-            </Tooltip>
-            <Button leftSection={<Plus size={14} />} onClick={() => openEditor(null)}>
-              Add Connection
-            </Button>
-          </Group>
-        </Group>
+        <PageHeader
+          icon={MonitorPlay}
+          title="OBS Connections"
+          description="Manage multiple OBS WebSocket connections. These connections are used by SubActions to control OBS."
+          helpTopic="obs-connections"
+          actions={
+            <>
+              <Tooltip label="Refresh">
+                <ActionIcon variant="default" size="lg" onClick={() => void query.refetch()} loading={query.isFetching} aria-label="Refresh connections">
+                  <RefreshCw size={15} />
+                </ActionIcon>
+              </Tooltip>
+              <Button leftSection={<Plus size={14} />} onClick={() => openEditor(null)}>
+                Add Connection
+              </Button>
+            </>
+          }
+        />
 
         <Card withBorder className="ptb-surface" padding="md">
           {query.isLoading ? (

@@ -2,7 +2,6 @@ import {
   Badge,
   Button,
   Group,
-  Modal,
   NumberInput,
   Paper,
   Select,
@@ -14,6 +13,7 @@ import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
 import { Coins, Gift, Minus, Plus, SlidersHorizontal } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import {
   getBoostTypeLabel,
   getEquipmentSlotLabel,
@@ -236,49 +236,27 @@ export function FishingPlayersTab({
         </SimpleGrid>
       )}
 
-      <Modal
+      <ConfirmDialog
         opened={Boolean(pendingGoldAction)}
-        onClose={() => {
-          if (!goldMutation.isPending) setPendingGoldAction(null);
-        }}
-        closeOnClickOutside={!goldMutation.isPending}
-        closeOnEscape={!goldMutation.isPending}
-        withCloseButton={!goldMutation.isPending}
         title="Confirm Gold Operation"
-        size="sm"
-        centered
-      >
-        <Stack gap="md">
-          <Text size="sm">
+        message={
+          <>
             {pendingGoldAction === 'add'
               ? `Add ${parsedAmount.toLocaleString()}g to ${selectedPlayer ? playerName(selectedPlayer) : 'player'}?`
               : pendingGoldAction === 'remove'
                 ? `Remove ${parsedAmount.toLocaleString()}g from ${selectedPlayer ? playerName(selectedPlayer) : 'player'}?`
                 : `Set ${selectedPlayer ? playerName(selectedPlayer) : 'player'}'s gold to ${parsedAmount.toLocaleString()}g?`}
-          </Text>
           <Text size="xs" c="dimmed">
             Current: {selectedPlayer?.totalGold.toLocaleString()}g -&gt; Projected: {projectedGold().toLocaleString()}g
           </Text>
-          <Group justify="flex-end" gap="xs">
-            <Button
-              size="xs"
-              variant="default"
-              disabled={goldMutation.isPending}
-              onClick={() => setPendingGoldAction(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              size="xs"
-              loading={goldMutation.isPending}
-              disabled={goldMutation.isPending}
-              onClick={() => pendingGoldAction && goldMutation.mutate(pendingGoldAction)}
-            >
-              Confirm
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+          </>
+        }
+        confirmLabel="Confirm"
+        confirmColor="ptbPrimary"
+        pending={goldMutation.isPending}
+        onConfirm={() => pendingGoldAction && goldMutation.mutate(pendingGoldAction)}
+        onClose={() => setPendingGoldAction(null)}
+      />
     </Stack>
   );
 }

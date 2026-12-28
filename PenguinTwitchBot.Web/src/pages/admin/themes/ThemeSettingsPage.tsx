@@ -1,4 +1,4 @@
-import { ActionIcon, Badge, Box, Button, Card, Container, Group, Skeleton, Stack, Switch, Table, Text, Title, Tooltip } from '@mantine/core';
+import { ActionIcon, Badge, Box, Button, Card, Container, Group, Skeleton, Stack, Switch, Table, Text, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Download, FileUp, Palette, Pencil, Plus, RotateCcw, Shirt, Star, Trash2 } from 'lucide-react';
@@ -15,6 +15,7 @@ import {
   themeExportUrl,
   type AdminThemeDto,
 } from '../../../api/themesAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
@@ -22,7 +23,6 @@ import { usePtbTheme } from '../../../theme/ThemeProvider';
 import { ImportThemesModal } from './ImportThemesModal';
 import { ThemeEditor } from './ThemeEditor';
 import { ADMIN_THEMES_KEY, errorMessage, PUBLIC_THEMES_KEY } from './themeEditorShared';
-import { HelpButton } from '../../../components/help/HelpButton';
 
 type ThemeAction =
   | { type: 'enabled'; theme: AdminThemeDto; enabled: boolean }
@@ -114,34 +114,28 @@ function ThemeSettingsContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <Palette size={26} color="var(--ptb-primary)" />
-              <Title order={2}>Theme Settings</Title>
-              <HelpButton topic="themes" />
-            </Group>
-            <Text size="xs" c="dimmed">
-              Create, edit, and manage color themes. Enabled themes are available to every user; the default applies to new visitors.
-            </Text>
-          </Stack>
-          {!editing && (
-            <Group gap="sm">
-              <Button variant="outline" leftSection={<FileUp size={15} />} onClick={() => setImportOpen(true)}>
-                Import
-              </Button>
-              <Button variant="outline" component="a" href={EXPORT_ALL_THEMES_URL} download leftSection={<Download size={15} />}>
-                Export All
-              </Button>
-              <Button variant="outline" color="ptbWarning" leftSection={<RotateCcw size={15} />} disabled={busy} onClick={() => setConfirmReset(true)}>
-                Reset to Presets
-              </Button>
-              <Button leftSection={<Plus size={15} />} loading={templateMutation.isPending} onClick={() => templateMutation.mutate()}>
-                New Theme
-              </Button>
-            </Group>
-          )}
-        </Group>
+        <PageHeader
+          icon={Palette}
+          title="Themes"
+          description="Create, edit, and manage color themes. Enabled themes are available to every user; the default applies to new visitors."
+          helpTopic="themes"
+          actions={!editing && (
+              <Group gap="sm">
+                <Button variant="outline" leftSection={<FileUp size={15} />} onClick={() => setImportOpen(true)}>
+                  Import
+                </Button>
+                <Button variant="outline" component="a" href={EXPORT_ALL_THEMES_URL} download leftSection={<Download size={15} />}>
+                  Export All
+                </Button>
+                <Button variant="outline" color="ptbWarning" leftSection={<RotateCcw size={15} />} disabled={busy} onClick={() => setConfirmReset(true)}>
+                  Reset to Presets
+                </Button>
+                <Button leftSection={<Plus size={15} />} loading={templateMutation.isPending} onClick={() => templateMutation.mutate()}>
+                  New Theme
+                </Button>
+              </Group>
+            )}
+        />
 
         {editing ? (
           <ThemeEditor key={editing.id || 'new'} initial={editing} onClose={() => setEditing(null)} />

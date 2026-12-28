@@ -10,7 +10,7 @@ Let's use Parachute Drop, where viewers try to land on a target:
 
 1. Open **Games → Overlay Games → Parachute Drop**.
 2. Turn on **Enable Parachute Drop** and click **Save All Settings**. Overlay games are off until you do this.
-3. Open **Stream Tools → Overlay Editor**, click **Add Widget → Parachute Drop**, and **Save**. If your overlay isn't in OBS yet, [add it](/guides/alerts#_2-add-it-to-obs).
+3. Open **Overlays & OBS → Overlay Editor**, click **Add Widget → Parachute Drop**, and **Save**. If your overlay isn't in OBS yet, [add it](/guides/alerts#_2-add-it-to-obs).
 4. Back on the game's page, click **Launch Test Parachute Drop**. Someone should fall across your stream.
 5. Viewers can now type `!drop`, or `!drop` followed by an emote.
 

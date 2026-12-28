@@ -13,7 +13,6 @@ import {
   Text,
   Textarea,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -31,6 +30,7 @@ import {
   updateQuote,
   type ManagedQuoteDto,
 } from '../../../api/communityAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
@@ -176,29 +176,26 @@ function ManageQuotesContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <Quote size={26} color="var(--ptb-primary)" />
-              <Title order={2}>Manage Quotes</Title>
-            </Group>
-            <Text size="xs" c="dimmed">
-              Add, edit, and remove the quotes viewers can pull up in chat.
-            </Text>
-          </Stack>
-          <Group gap="xs">
-            <Button variant="light" component={Link} to="/quotes" leftSection={<ExternalLink size={14} />}>
-              View Public Page
-            </Button>
-            <Button
-              leftSection={<Plus size={14} />}
-              disabled={!featureEnabled || !query.data}
-              onClick={() => setEditing({ id: null, number: null, quote: '', game: '', createdBy: user?.username ?? '' })}
-            >
-              Add Quote
-            </Button>
-          </Group>
-        </Group>
+        <PageHeader
+          icon={Quote}
+          title="Manage Quotes"
+          description="Add, edit, and remove the quotes viewers can pull up in chat."
+          helpTopic="manage-quotes"
+          actions={
+            <>
+              <Button variant="light" component={Link} to="/quotes" leftSection={<ExternalLink size={14} />}>
+                View Public Page
+              </Button>
+              <Button
+                leftSection={<Plus size={14} />}
+                disabled={!featureEnabled || !query.data}
+                onClick={() => setEditing({ id: null, number: null, quote: '', game: '', createdBy: user?.username ?? '' })}
+              >
+                Add Quote
+              </Button>
+            </>
+          }
+        />
 
         {query.isLoading ? (
           <Skeleton height={320} />

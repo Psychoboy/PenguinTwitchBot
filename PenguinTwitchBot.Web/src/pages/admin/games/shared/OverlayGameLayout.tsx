@@ -1,19 +1,19 @@
-import { Alert, Badge, Button, Container, Group, Paper, Skeleton, Stack, Text, Title } from '@mantine/core';
-import { AlertCircle, ArrowLeft, ExternalLink, Save } from 'lucide-react';
+import { Alert, Badge, Button, Container, Paper, Skeleton, Stack } from '@mantine/core';
+import { AlertCircle, ExternalLink, Save, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { AdminAccessGuard } from '../../../../components/AdminAccessGuard';
-import { HelpButton } from '../../../../components/help/HelpButton';
+import { PageHeader } from '../../../../components/PageHeader';
+import { QueryErrorAlert } from '../../../../components/QueryErrorAlert';
 
 interface OverlayGameLayoutProps {
   title: string;
   description: string;
-  icon: ReactNode;
+  icon: LucideIcon;
   featureEnabled?: boolean;
   disabledMessage?: string;
   isLoading?: boolean;
-  error?: string | null;
-  onRetry?: () => void;
+  error?: unknown;
+  onRetry: () => void;
   overlayUrl?: string;
   onSave?: () => void;
   saving?: boolean;
@@ -25,10 +25,6 @@ interface OverlayGameLayoutProps {
   children: ReactNode;
 }
 
-/**
- * Unified shell for all drop/physics overlay games (Parachute, Plinko, Balloon, Golf, Racing)
- * so headers, back navigation, overlay links, live control bars, and save actions stay consistent.
- */
 export function OverlayGameLayout({
   title,
   description,
@@ -50,54 +46,49 @@ export function OverlayGameLayout({
 }: OverlayGameLayoutProps) {
   return (
     <AdminAccessGuard>
-      <Container fluid px="md" py="sm">
+      <Container fluid py="sm">
         <Stack gap="md">
-          <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-            <Group gap="sm" align="center" wrap="wrap">
-              <Button component={Link} to="/games" variant="subtle" size="xs" leftSection={<ArrowLeft size={14} />}>
-                All Games
-              </Button>
-              {icon}
-              <div>
-                <Group gap="xs" align="center">
-                  <Title order={2}>{title}</Title>
-                  <Badge size="sm" variant="outline" color={featureEnabled ? 'ptbSuccess' : 'gray'}>
-                    {featureEnabled ? 'Enabled' : 'Disabled'}
-                  </Badge>
-                  {helpTopic && <HelpButton topic={helpTopic} />}
-                </Group>
-                <Text size="xs" c="dimmed">{description}</Text>
-              </div>
-            </Group>
-
-            <Group gap="xs" wrap="wrap">
-              {headerActions}
-              {overlayUrl && (
-                <Button
-                  component="a"
-                  href={overlayUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  variant="outline"
-                  size="sm"
-                  rightSection={<ExternalLink size={14} />}
-                >
-                  Open Overlay
-                </Button>
-              )}
-              {onSave && (
-                <Button
-                  size="sm"
-                  leftSection={<Save size={15} />}
-                  loading={saving}
-                  disabled={saveDisabled || isLoading}
-                  onClick={onSave}
-                >
-                  {saveLabel}
-                </Button>
-              )}
-            </Group>
-          </Group>
+          <PageHeader
+            icon={icon}
+            title={title}
+            description={description}
+            helpTopic={helpTopic}
+            back={{ to: '/games', label: 'All Games' }}
+            badge={
+              <Badge size="sm" variant="outline" color={featureEnabled ? 'ptbSuccess' : 'gray'}>
+                {featureEnabled ? 'Enabled' : 'Disabled'}
+              </Badge>
+            }
+            actions={
+              <>
+                {headerActions}
+                {overlayUrl && (
+                  <Button
+                    component="a"
+                    href={overlayUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    variant="outline"
+                    size="sm"
+                    rightSection={<ExternalLink size={14} />}
+                  >
+                    Open Overlay
+                  </Button>
+                )}
+                {onSave && (
+                  <Button
+                    size="sm"
+                    leftSection={<Save size={15} />}
+                    loading={saving}
+                    disabled={saveDisabled || isLoading}
+                    onClick={onSave}
+                  >
+                    {saveLabel}
+                  </Button>
+                )}
+              </>
+            }
+          />
 
           {!featureEnabled ? (
             <Alert color="ptbWarning" icon={<AlertCircle size={16} />}>
@@ -109,16 +100,7 @@ export function OverlayGameLayout({
               <Skeleton height={360} />
             </Stack>
           ) : error ? (
-            <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-              <Group justify="space-between" gap="xs">
-                <Text size="sm">{error}</Text>
-                {onRetry && (
-                  <Button size="xs" variant="light" color="ptbError" onClick={onRetry}>
-                    Retry
-                  </Button>
-                )}
-              </Group>
-            </Alert>
+            <QueryErrorAlert title={`Could not load ${title}`} error={error} onRetry={onRetry} />
           ) : (
             <>
               {statusBar && (

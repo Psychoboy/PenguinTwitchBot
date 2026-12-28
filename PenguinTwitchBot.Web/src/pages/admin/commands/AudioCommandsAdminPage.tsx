@@ -46,9 +46,9 @@ import {
   uploadAudioCommandFile,
   type AudioCommandAdminDto,
 } from '../../../api/commandsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { useDeepLink } from '../../../hooks/useDeepLink';
@@ -339,8 +339,8 @@ function AudioCommandsAdminContent() {
           ? 'Point type is required when cost is greater than 0.'
           : '';
 
-  if (query.isLoading) return <Container fluid py="md"><Skeleton height={360} /></Container>;
-  if (!query.data) return <Container fluid py="md"><QueryErrorAlert title="Failed to load audio commands" error={query.error} onRetry={() => void query.refetch()} /></Container>;
+  if (query.isLoading) return <Container fluid py="sm"><Skeleton height={360} /></Container>;
+  if (!query.data) return <Container fluid py="sm"><QueryErrorAlert title="Failed to load audio commands" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   const audioFileOptions = Array.from(
     new Set([
@@ -352,16 +352,7 @@ function AudioCommandsAdminContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" wrap="wrap">
-          <Group gap="xs">
-            <Volume2 size={24} color="var(--ptb-primary)" />
-            <Stack gap={0}>
-              <Title order={2}>Audio Commands</Title>
-              <Text size="xs" c="dimmed">Manage audio commands for the bot.</Text>
-            </Stack>
-            <HelpButton topic="audio-commands" />
-          </Group>
-        </Group>
+        <PageHeader icon={Volume2} title="Audio Commands" description="Manage audio commands for the bot." helpTopic="audio-commands" />
 
         <Grid gap="md" align="stretch">
           {/* Left Panel: Grouped Audio Commands List */}

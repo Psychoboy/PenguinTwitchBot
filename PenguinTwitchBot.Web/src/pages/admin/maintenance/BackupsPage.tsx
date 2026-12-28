@@ -12,7 +12,6 @@ import {
   Stack,
   Table,
   Text,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -34,11 +33,11 @@ import {
   type BackupFileDto,
   type BackupRetentionDto,
 } from '../../../api/maintenanceAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
-import { HelpButton } from '../../../components/help/HelpButton';
 
 const LIST_KEY = ['admin-backups'];
 const RETENTION_KEY = ['admin-backups', 'retention'];
@@ -158,30 +157,26 @@ function BackupsContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <DatabaseBackup size={26} color="var(--ptb-primary)" />
-              <Title order={2}>Backup Management</Title>
-              <HelpButton topic="backups" />
-            </Group>
-            <Text size="xs" c="dimmed">
-              Create, download, and restore compressed database backups with automated retention.
-            </Text>
-          </Stack>
-          <Group gap="sm">
-            <FileButton onChange={onFileChosen} accept=".zip,application/zip" disabled={uploadMutation.isPending}>
-              {(props) => (
-                <Button {...props} variant="light" color="ptbSecondary" leftSection={<Upload size={15} />} loading={uploadMutation.isPending}>
-                  Upload Backup (.zip)
-                </Button>
-              )}
-            </FileButton>
-            <Button leftSection={<DatabaseBackup size={15} />} loading={createMutation.isPending} disabled={busy} onClick={() => createMutation.mutate()}>
-              Create Backup
-            </Button>
-          </Group>
-        </Group>
+        <PageHeader
+          icon={DatabaseBackup}
+          title="Backups"
+          description="Create, download, and restore compressed database backups with automated retention."
+          helpTopic="backups"
+          actions={
+            <>
+              <FileButton onChange={onFileChosen} accept=".zip,application/zip" disabled={uploadMutation.isPending}>
+                {(props) => (
+                  <Button {...props} variant="light" color="ptbSecondary" leftSection={<Upload size={15} />} loading={uploadMutation.isPending}>
+                    Upload Backup (.zip)
+                  </Button>
+                )}
+              </FileButton>
+              <Button leftSection={<DatabaseBackup size={15} />} loading={createMutation.isPending} disabled={busy} onClick={() => createMutation.mutate()}>
+                Create Backup
+              </Button>
+            </>
+          }
+        />
 
         <RetentionCard />
 

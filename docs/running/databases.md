@@ -16,7 +16,7 @@ Either way, the bot creates and updates its own tables when it starts.
 
 Changing the database doesn't copy your data, so take it with you in a backup:
 
-1. Open **Configuration → Tools → Backups**, then **Create Backup** and **Download** it.
+1. Open **Maintenance → Backups**, then **Create Backup** and **Download** it.
 2. [Run setup again](/running/setup-again) and choose the other database under **Advanced** on the last step.
 3. When the bot is back, open **Backups**, upload the file and click **Restore**.
 
