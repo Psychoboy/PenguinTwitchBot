@@ -216,6 +216,7 @@ export function summarizeTrigger(trigger: { type: string; name: string; configur
         fishCount > 0 && plural(fishCount, 'fish type'),
         list(c, 'Categories').join(' or '),
         list(c, 'Rarities').join(' or '),
+        list(c, 'LuckyCasts').map(humanize).join(' or '),
         minStars != null && minStars > 0 && `${minStars}+ stars`,
         minWeight != null && minWeight > 0 && `weight ${minWeight}+`,
         minGold != null && minGold > 0 && `${minGold}+ gold`,

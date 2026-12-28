@@ -70,6 +70,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
             var saved = await _context.FishCatches.AsNoTracking().SingleAsync();
             Assert.Equal(frenzy, saved.FrenzyActive);
             Assert.Equal(boostMode, saved.BoostModeActive);
+            Assert.False(saved.IsExtraCatch);
+            Assert.Null(saved.EatenFishTypeId);
         }
     
         private IFishingService _lastFishingService = null!;
@@ -103,6 +105,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
             Assert.True(result.ExtraCatch!.IsExtraCatch);
             Assert.Null(result.ExtraCatch.ExtraCatch);
             Assert.Equal(2, await _context.FishCatches.CountAsync());
+            Assert.Equal(result.ExtraCatch.FishCatch!.Id, (await _context.FishCatches.AsNoTracking().SingleAsync(x => x.IsExtraCatch == true)).Id);
             await inventory.Received(1).ConsumeItemUses("123", Arg.Any<IEnumerable<Guid>>());
             await inventory.Received(1).ConsumeItemDurability("123", Arg.Any<IEnumerable<Guid>>(), Arg.Any<double>());
         }
@@ -122,6 +125,30 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
             Assert.NotNull(result.ExtraCatch?.FishCatch);
             Assert.True(result.ExtraCatch!.IsExtraCatch);
             Assert.Equal(2, await _context.FishCatches.CountAsync());
+        }
+
+        [Fact]
+        public async Task ExtraCatch_FailingAfterItIsSaved_KeepsTheFishItAte()
+        {
+            void RenameTable(string from, string to) => _context.Database.ExecuteSqlRaw($"ALTER TABLE \"{from}\" RENAME TO \"{to}\"");
+            var (sut, inventory) = Create(new FishingSettings { LineSnapChance = 0, RodSnapChance = 0, ExtraCatchChance = 1, PredatorChance = 1 }, [_fish, _pike]);
+            inventory.ConsumeItemDurability(Arg.Any<string>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<double>()).Returns(_ =>
+            {
+                RenameTable("FishingTournaments", "Hidden");
+                return new List<FishingBrokenItemInfo>();
+            });
+
+            // Nothing eats a Pike, so cast until the extra catch hooks a Minnow.
+            FishingAttemptResult extra;
+            var casts = 0;
+            do
+            {
+                extra = (await sut.PerformFishingAttempt("123", "viewer")).ExtraCatch!;
+                RenameTable("Hidden", "FishingTournaments");
+            } while (extra.FishCatch!.EatenFishTypeId == null && ++casts < 50);
+
+            Assert.Equal(_fish.Id, extra.FishCatch.EatenFishTypeId);
+            Assert.Equal(_fish.Id, extra.EatenFish?.Id);
         }
 
         [Fact]
@@ -171,6 +198,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
             Assert.All(results.Where(r => r.EatenFish != null), r => Assert.Equal(_fish.Id, r.EatenFish!.Id));
             Assert.Contains(results, r => r.EatenFish != null);
             Assert.Equal(20, await _context.FishCatches.CountAsync());
+            var saved = await _context.FishCatches.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.EatenFishTypeId);
+            Assert.All(results, r => Assert.Equal(r.EatenFish?.Id, saved[r.FishCatch!.Id]));
         }
     }
 }

@@ -27724,7 +27724,8 @@
           "upgrades",
           "upgradesByGroup",
           "boards",
-          "boardWeeks"
+          "boardWeeks",
+          "luckyCasts"
         ],
         "type": "object",
         "properties": {
@@ -27766,6 +27767,9 @@
             "items": {
               "$ref": "#/components/schemas/FishingBoardWeek"
             }
+          },
+          "luckyCasts": {
+            "$ref": "#/components/schemas/FishingLuckyCasts"
           }
         }
       },
@@ -28550,6 +28554,38 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "FishingLuckyCasts": {
+        "required": [
+          "casts",
+          "doubleCatches",
+          "predators",
+          "extraCatchChance",
+          "predatorChance"
+        ],
+        "type": "object",
+        "properties": {
+          "casts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "doubleCatches": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "predators": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "extraCatchChance": {
+            "type": "number",
+            "format": "double"
+          },
+          "predatorChance": {
+            "type": "number",
+            "format": "double"
           }
         }
       },

@@ -801,6 +801,13 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                             continue;
                         }
 
+                        if (config.LuckyCasts.Count > 0 &&
+                            !(fishCatch.IsExtraCatch == true && config.LuckyCasts.Contains("DoubleCatch")) &&
+                            !(fishCatch.EatenFishTypeId.HasValue && config.LuckyCasts.Contains("Predator")))
+                        {
+                            continue;
+                        }
+
                         if (config.MinStars > 0 && fishCatch.Stars < config.MinStars)
                         {
                             continue;
@@ -856,8 +863,13 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             try
             {
-                return JsonSerializer.Deserialize<FishCatchTriggerConfiguration>(configuration)
+                var config = JsonSerializer.Deserialize<FishCatchTriggerConfiguration>(configuration)
                     ?? new FishCatchTriggerConfiguration();
+                config.FishTypeIds ??= [];
+                config.Categories ??= [];
+                config.Rarities ??= [];
+                config.LuckyCasts ??= [];
+                return config;
             }
             catch
             {

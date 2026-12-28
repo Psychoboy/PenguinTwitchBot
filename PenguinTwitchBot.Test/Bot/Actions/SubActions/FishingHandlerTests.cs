@@ -260,6 +260,62 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
             Assert.Contains("ate a Minnow", variables["fish_summary"]);
         }
 
+        [Theory]
+        [InlineData("", "Pike,Trout")]
+        [InlineData("DoubleCatch", "Trout")]
+        [InlineData("Predator", "Pike")]
+        [InlineData("DoubleCatch,Predator", "Pike,Trout")]
+        public async Task FishCaughtTrigger_LuckyCastFilter_RunsOnlyForThoseCatches(string filter, string expectedFish)
+        {
+            var fishingService = Substitute.For<IFishingService>();
+            var gameplayService = Substitute.For<IFishingGameplayService>();
+            var (handler, actionManagement, actionService) = CreateHandlerWithActionMocks(Substitute.For<ILogger<FishingHandler>>(), fishingService, gameplayService, Substitute.For<IWebSocketMessenger>());
+            fishingService.GetSettings().Returns(new FishingSettings { Enabled = true, DisplayDurationMs = 100 });
+            var result = CaughtWithExtra(Guid.NewGuid(), Guid.NewGuid());
+            result.FishCatch!.IsExtraCatch = false;
+            result.FishCatch.EatenFishTypeId = Guid.NewGuid();
+            result.ExtraCatch!.FishCatch!.IsExtraCatch = true;
+            gameplayService.PerformFishingAttempt("123", "testuser").Returns(result);
+            var config = new FishCatchTriggerConfiguration { LuckyCasts = [.. filter.Split(',', StringSplitOptions.RemoveEmptyEntries)] };
+            var action = new ActionType
+            {
+                Name = "Lucky",
+                Triggers = [new() { Name = FishingHandler.FishCatchTriggerName, Type = TriggerTypes.FishCatch, Enabled = true, Configuration = JsonSerializer.Serialize(config) }]
+            };
+            actionManagement
+                .GetActionsByTriggerTypeAndNameEnabledAsync(TriggerTypes.FishCatch, FishingHandler.FishCatchTriggerName)
+                .Returns(Task.FromResult(new List<ActionType> { action }));
+
+            await handler.ExecuteAsync(new FishingType { Attempts = 1 }, new ConcurrentDictionary<string, string> { ["user"] = "testuser", ["userid"] = "123" });
+
+            var caught = actionService.ReceivedCalls()
+                .Where(c => c.GetMethodInfo().Name == nameof(IAction.EnqueueAction))
+                .Select(c => ((ConcurrentDictionary<string, string>)c.GetArguments()[0]!)["fish_type"]);
+            Assert.Equal(expectedFish, string.Join(",", caught));
+        }
+
+        [Fact]
+        public async Task FishCaughtTrigger_NullFilterLists_MatchAnyCatch()
+        {
+            var fishingService = Substitute.For<IFishingService>();
+            var gameplayService = Substitute.For<IFishingGameplayService>();
+            var (handler, actionManagement, actionService) = CreateHandlerWithActionMocks(Substitute.For<ILogger<FishingHandler>>(), fishingService, gameplayService, Substitute.For<IWebSocketMessenger>());
+            fishingService.GetSettings().Returns(new FishingSettings { Enabled = true, DisplayDurationMs = 100 });
+            gameplayService.PerformFishingAttempt("123", "testuser").Returns(CaughtWithExtra(Guid.NewGuid(), Guid.NewGuid()));
+            var action = new ActionType
+            {
+                Name = "Any",
+                Triggers = [new() { Name = FishingHandler.FishCatchTriggerName, Type = TriggerTypes.FishCatch, Enabled = true, Configuration = """{"FishTypeIds":null,"Categories":null,"Rarities":null,"LuckyCasts":null}""" }]
+            };
+            actionManagement
+                .GetActionsByTriggerTypeAndNameEnabledAsync(TriggerTypes.FishCatch, FishingHandler.FishCatchTriggerName)
+                .Returns(Task.FromResult(new List<ActionType> { action }));
+
+            await handler.ExecuteAsync(new FishingType { Attempts = 1 }, new ConcurrentDictionary<string, string> { ["user"] = "testuser", ["userid"] = "123" });
+
+            await actionService.Received(2).EnqueueAction(Arg.Any<ConcurrentDictionary<string, string>>(), action);
+        }
+
         [Fact]
         public async Task ExtraCatch_WithRegisteredOverlay_RevealsAndSettlesEachCatch()
         {

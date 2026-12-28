@@ -128,6 +128,8 @@ The bot saves how often your viewers fish before it deletes anything, so it can 
 - How long until their next upgrade?
 - Are the boards still moving?
 
+It also counts how often Double Catches and Predators really happen.
+
 If something needs changing, it suggests one thing to try. To see what other accident chances or repair costs would do first, use the **What If** tab. [How it decides](/reference/features/fishing/balance-analysis).
 
 ### Set prices
@@ -140,7 +142,7 @@ Prices are based on how often your viewers really fish, and on your current fish
 
 Use the [Fishing step](/actions/game-sub-actions) for a channel point reward that casts five times at once. Other steps start a frenzy or tournament, or give a player an item. The [fishing triggers](/actions/game-triggers) run an action for a Legendary catch, a snapped line or a tournament win.
 
-A Double Catch runs the catch triggers a second time, with `%fish_is_extra_catch%` set to `true`. After a Predator, `%fish_eaten_name%` names the fish that got eaten.
+A Double Catch runs the catch triggers a second time, with `%fish_is_extra_catch%` set to `true`. After a Predator, `%fish_eaten_name%` names the fish that got eaten. To celebrate only those catches, choose them under **Lucky Cast Filter** on the **Fish Caught** trigger.
 
 If you made your own `!fish` action before this was built in, turn one of them off so each cast doesn't count twice.
 

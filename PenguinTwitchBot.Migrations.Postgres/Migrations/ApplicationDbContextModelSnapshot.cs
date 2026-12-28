@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224130259_FishingBonusEvents";
+    public override string LastMigrationId => "20261228132843_FishCatchLuckyCasts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1143,6 +1143,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("CaughtAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<Guid?>("EatenFishTypeId")
+                    .HasColumnType("uuid");
+
                 b.Property<Guid>("FishTypeId")
                     .HasColumnType("uuid");
 
@@ -1151,6 +1154,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("GoldEarned")
                     .HasColumnType("integer");
+
+                b.Property<bool?>("IsExtraCatch")
+                    .HasColumnType("boolean");
 
                 b.Property<int>("Stars")
                     .HasColumnType("integer");

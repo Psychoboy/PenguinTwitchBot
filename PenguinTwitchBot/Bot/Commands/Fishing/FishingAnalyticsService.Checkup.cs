@@ -19,7 +19,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
             var catches = await context.FishCatches.AsNoTracking()
-                .Select(x => new { x.UserId, x.FishTypeId, x.Weight, x.GoldEarned, x.CaughtAt })
+                .Select(x => new { x.UserId, x.FishTypeId, x.Weight, x.GoldEarned, x.CaughtAt, x.IsExtraCatch, x.EatenFishTypeId })
                 .ToListAsync();
             var snaps = await context.FishingSnapEvents.AsNoTracking()
                 .Where(x => x.SnappedAt >= from)
@@ -29,12 +29,20 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             var boards = FishingBoardActivity.Evaluate(boardWeeks);
 
             var recentCatches = catches.Where(x => x.CaughtAt >= from).ToList();
+            var recorded = recentCatches.Where(x => x.IsExtraCatch.HasValue).ToList();
+            var doubleCatches = recorded.Count(x => x.IsExtraCatch == true);
+            var luckyCasts = new FishingLuckyCasts(
+                recorded.Count - doubleCatches,
+                doubleCatches,
+                recorded.Count(x => x.EatenFishTypeId.HasValue),
+                settings.ExtraCatchChance,
+                settings.PredatorChance);
             var activity = FishingActivity.Create(
                 recentCatches.Select(x => (x.UserId, x.CaughtAt)).Concat(snaps.Select(x => (x.UserId, x.SnappedAt))), now);
             if (activity == null)
             {
                 var unknown = FishingCheckupAnswer.Create(FishingCheckupStatus.Unknown, $"Nobody has fished in the last {pricingSettings.HistoryDays} days.");
-                return new FishingCheckup(pricingSettings.HistoryDays, 0, 0, unknown, [], unknown, [], boards, boardWeeks);
+                return new FishingCheckup(pricingSettings.HistoryDays, 0, 0, unknown, [], unknown, [], boards, boardWeeks, luckyCasts);
             }
 
             var firstCast = activity.From;
@@ -112,7 +120,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 EvaluateUpgrades(upgradesByGroup, forSale.Count, pricingSettings),
                 upgradesByGroup,
                 boards,
-                boardWeeks);
+                boardWeeks,
+                luckyCasts);
         }
 
         public static FishingCheckupAnswer EvaluateGold(IReadOnlyCollection<FishingGroupGold> groups, FishingSettings settings, string? costliestAccident)

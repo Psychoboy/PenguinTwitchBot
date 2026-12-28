@@ -1294,7 +1294,7 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 CategoryId = "fishing",
                 CategoryName = "Fishing",
                 DisplayName = "Fish Caught",
-                Description = "Triggers whenever a fish is caught, with optional filters for fish, category, rarity, stars, weight, or tournament eligibility",
+                Description = "Triggers whenever a fish is caught, with optional filters for fish, category, rarity, lucky casts, stars, weight, or tournament eligibility",
                 Icon = "Phishing",
                 Color = "Info",
                 FeatureKey = FeatureKeys.Fishing
