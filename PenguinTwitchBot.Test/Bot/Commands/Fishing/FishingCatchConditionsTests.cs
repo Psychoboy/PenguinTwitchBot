@@ -128,6 +128,30 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
         }
 
         [Fact]
+        public async Task ExtraCatch_FailingAfterItIsSaved_KeepsTheFishItAte()
+        {
+            void RenameTable(string from, string to) => _context.Database.ExecuteSqlRaw($"ALTER TABLE \"{from}\" RENAME TO \"{to}\"");
+            var (sut, inventory) = Create(new FishingSettings { LineSnapChance = 0, RodSnapChance = 0, ExtraCatchChance = 1, PredatorChance = 1 }, [_fish, _pike]);
+            inventory.ConsumeItemDurability(Arg.Any<string>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<double>()).Returns(_ =>
+            {
+                RenameTable("FishingTournaments", "Hidden");
+                return new List<FishingBrokenItemInfo>();
+            });
+
+            // Nothing eats a Pike, so cast until the extra catch hooks a Minnow.
+            FishingAttemptResult extra;
+            var casts = 0;
+            do
+            {
+                extra = (await sut.PerformFishingAttempt("123", "viewer")).ExtraCatch!;
+                RenameTable("Hidden", "FishingTournaments");
+            } while (extra.FishCatch!.EatenFishTypeId == null && ++casts < 50);
+
+            Assert.Equal(_fish.Id, extra.FishCatch.EatenFishTypeId);
+            Assert.Equal(_fish.Id, extra.EatenFish?.Id);
+        }
+
+        [Fact]
         public async Task ExtraCatch_FailingAfterItIsSaved_IsStillPaidWithoutDeferredRewards()
         {
             var (sut, inventory) = Create(new FishingSettings { LineSnapChance = 0, RodSnapChance = 0, ExtraCatchChance = 1, PredatorChance = 0 }, [_fish]);

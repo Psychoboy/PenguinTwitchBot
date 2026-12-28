@@ -863,8 +863,13 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
 
             try
             {
-                return JsonSerializer.Deserialize<FishCatchTriggerConfiguration>(configuration)
+                var config = JsonSerializer.Deserialize<FishCatchTriggerConfiguration>(configuration)
                     ?? new FishCatchTriggerConfiguration();
+                config.FishTypeIds ??= [];
+                config.Categories ??= [];
+                config.Rarities ??= [];
+                config.LuckyCasts ??= [];
+                return config;
             }
             catch
             {

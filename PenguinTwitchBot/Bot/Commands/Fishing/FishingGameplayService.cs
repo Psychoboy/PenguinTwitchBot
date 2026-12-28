@@ -346,12 +346,13 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             }
 
             // Deferred catches are paid by the caller once the overlay shows them.
-            return new FishingAttemptResult { FishCatch = progress.Saved, IsExtraCatch = true, PointRewardsAwarded = rewards };
+            return new FishingAttemptResult { FishCatch = progress.Saved, IsExtraCatch = true, EatenFish = progress.EatenFish, PointRewardsAwarded = rewards };
         }
 
         private sealed class SavedCatchProgress
         {
             public FishCatch? Saved { get; set; }
+            public FishType? EatenFish { get; set; }
             public List<FishingPointRewardAwarded> Rewards { get; set; } = [];
             public bool Paid { get; set; }
         }
@@ -430,6 +431,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             {
             fishCatch.FishType = fishType;
             progress?.Saved = fishCatch;
+            progress?.EatenFish = eatenFish;
             var fishCategoryNames = fishType.Categories.Select(c => c.Category).ToList();
 
             // Rewards come before tournament work so a catch that fails later is never left unpaid.

@@ -295,6 +295,28 @@ namespace PenguinTwitchBot.Test.Bot.Actions.SubActions
         }
 
         [Fact]
+        public async Task FishCaughtTrigger_NullFilterLists_MatchAnyCatch()
+        {
+            var fishingService = Substitute.For<IFishingService>();
+            var gameplayService = Substitute.For<IFishingGameplayService>();
+            var (handler, actionManagement, actionService) = CreateHandlerWithActionMocks(Substitute.For<ILogger<FishingHandler>>(), fishingService, gameplayService, Substitute.For<IWebSocketMessenger>());
+            fishingService.GetSettings().Returns(new FishingSettings { Enabled = true, DisplayDurationMs = 100 });
+            gameplayService.PerformFishingAttempt("123", "testuser").Returns(CaughtWithExtra(Guid.NewGuid(), Guid.NewGuid()));
+            var action = new ActionType
+            {
+                Name = "Any",
+                Triggers = [new() { Name = FishingHandler.FishCatchTriggerName, Type = TriggerTypes.FishCatch, Enabled = true, Configuration = """{"FishTypeIds":null,"Categories":null,"Rarities":null,"LuckyCasts":null}""" }]
+            };
+            actionManagement
+                .GetActionsByTriggerTypeAndNameEnabledAsync(TriggerTypes.FishCatch, FishingHandler.FishCatchTriggerName)
+                .Returns(Task.FromResult(new List<ActionType> { action }));
+
+            await handler.ExecuteAsync(new FishingType { Attempts = 1 }, new ConcurrentDictionary<string, string> { ["user"] = "testuser", ["userid"] = "123" });
+
+            await actionService.Received(2).EnqueueAction(Arg.Any<ConcurrentDictionary<string, string>>(), action);
+        }
+
+        [Fact]
         public async Task ExtraCatch_WithRegisteredOverlay_RevealsAndSettlesEachCatch()
         {
             var fishingService = Substitute.For<IFishingService>();
