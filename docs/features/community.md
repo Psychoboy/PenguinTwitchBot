@@ -1,10 +1,10 @@
 # Viewers and moderation
 
-Everything under **Community**: who your viewers are, quotes, raids and banned words.
+Everything under **Viewers** in the menu: who your viewers are, quotes, raids and banned words.
 
 ## Viewers
 
-Open **Community → Viewers** and type at least 3 letters of a name. Click **View Profile** to see:
+Open **Viewers → Viewers** and type at least 3 letters of a name. Click **View Profile** to see:
 
 - Messages, watch time and points, with their rank
 - When they followed, subscribed and were last seen
@@ -29,24 +29,28 @@ IP addresses are personal data, and only the streamer and moderators can see the
 
 ## Subscribers
 
-**Community → Subscribers** lists current and past subscribers, with their months and streak. The list updates by itself, and **Sync from Twitch** checks everyone again. Twitch doesn't always say how many months someone has, so you can correct it with the edit button.
+**Viewers → Subscribers** lists current and past subscribers, with their months and streak. The list updates by itself, and **Sync from Twitch** checks everyone again. Twitch doesn't always say how many months someone has, so you can correct the total and the streak with the edit button.
+
+**Current** and **Past** choose who is listed. Someone whose subscription ended stays under **Past**, with their months, until they subscribe again. Gifted subscriptions show who gave them.
 
 ## Followers
 
-**Configuration → Tools → Follower Sync** keeps a list of your followers. With it, someone who unfollows and follows again doesn't trigger your follow alert twice.
+**Viewers → Follower Sync** keeps a list of your followers. With it, someone who unfollows and follows again doesn't trigger your follow alert twice.
 
 - **Sync New Followers** adds new ones.
 - **Full Resync** also removes people who unfollowed, so they can trigger the alert again.
 
-You can run either on a schedule.
+**Scheduled Follower Sync** runs either one every week, two weeks, month or three months. It's off at first.
+
+**Check persisted followers first** makes follower-only commands, giveaways and follow age use this list before asking Twitch. That's faster, but someone who unfollowed still counts as a follower until the next full resync. Turn it off to always ask Twitch.
 
 ## Connected viewers
 
-**Community → Connected Viewers** shows who has your bot's website or Twitch extension open now, and on which page. Use the button next to someone to sign them out.
+**Viewers → Connected Viewers** shows who has your bot's website or Twitch extension open now, and on which page. Use the button next to someone to sign them out.
 
 ## Known bots
 
-Add other bots, such as Nightbot or StreamElements, under **Community → Known Bots**. They then:
+Add other bots, such as Nightbot or StreamElements, under **Viewers → Known Bots**. They then:
 
 - don't earn points, watch time or message counts
 - can't be picked by [Select Random Viewers](/actions/sub-actions#select-random-viewers) or [For Each Viewer](/actions/sub-actions#for-each-viewer) steps
@@ -65,11 +69,19 @@ Your bot's own account always counts as a known bot.
 | `!addquote text` | Moderators | Adds one, with the game you're playing |
 | `!delquote 12` | Moderators | Deletes number 12 |
 
-Edit, search and filter them under **Community → Manage Quotes**. Viewers can read them all on your bot's website.
+Under **Viewers → Manage Quotes** you can:
+
+- **Add Quote** without using chat, and say who added it
+- correct the text or the game, or delete one
+- search by text, game, who added it or number, or show one game only
+
+Viewers can read them all on your bot's website. **View Public Page** opens that list.
+
+Quotes need the **QuoteSystem** feature under **Settings → Bot Settings → Feature Services**.
 
 ## Raid history
 
-**Stream Tools → Raid History** lists everyone who raided you or was raided by you, with how often, how many viewers, and whether they're live now.
+**Viewers → Raid History** lists everyone who raided you or was raided by you, with how often, how many viewers, and whether they're live now.
 
 To find someone to raid at the end of your stream:
 
@@ -85,7 +97,7 @@ To find someone to raid at the end of your stream:
 
 ## Banned words
 
-**Community → Blacklist** times out or bans people for what they write. Twitch has its own AutoMod and blocked terms, which stop a message before anyone sees it. Use this for an automatic timeout or a reply.
+**Viewers → Blacklist** times out or bans people for what they write. Twitch has its own AutoMod and blocked terms, which stop a message before anyone sees it. Use this for an automatic timeout or a reply.
 
 1. Click **Add Filter** and type a word or phrase.
 2. Choose how long the timeout is, or **Permanent ban**.

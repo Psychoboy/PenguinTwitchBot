@@ -5,7 +5,7 @@ A timer on your overlay that counts up or down: a break, a subathon, a speedrun 
 ## Set it up
 
 1. In the [Overlay Editor](/features/overlay-editor), click **Add Widget → Timer**, place it and save.
-2. Open **Stream Tools → Stream Timer**.
+2. Open **Overlays & OBS → Stream Timer**.
 3. Choose **Count down** or **Count up**, and type a **Starting time**. `90` is 90 seconds and `00:05:00` is five minutes.
 4. Apply it. The time appears on the overlay without starting.
 5. Click **Start** when you're ready.

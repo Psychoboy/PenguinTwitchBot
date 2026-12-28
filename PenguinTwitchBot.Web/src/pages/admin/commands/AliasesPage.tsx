@@ -24,8 +24,8 @@ import {
   updateAlias,
   type AliasAdminDto,
 } from '../../../api/commandsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { useDeepLink } from '../../../hooks/useDeepLink';
@@ -93,8 +93,8 @@ function AliasesContent() {
     setCommandName(match.commandName);
   });
 
-  if (query.isLoading) return <Container fluid py="md"><Skeleton height={240} /></Container>;
-  if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load aliases" error={query.error} onRetry={() => void query.refetch()} /></Container>;
+  if (query.isLoading) return <Container fluid py="sm"><Skeleton height={240} /></Container>;
+  if (query.isError) return <Container fluid py="sm"><QueryErrorAlert title="Failed to load aliases" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   const aliases = query.data ?? [];
 
@@ -108,15 +108,15 @@ function AliasesContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" wrap="wrap">
-          <Group gap="xs">
-            <ArrowRight size={24} color="var(--ptb-primary)" />
-            <Title order={2}>Command Aliases</Title>
-            <HelpButton topic="aliases" />
-            <Badge color="ptbInfo" variant="light">{aliases.length}</Badge>
-          </Group>
-          <TextInput size="xs" placeholder="Search aliases..." leftSection={<Search size={14} />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} w={{ base: '100%', sm: 240 }} />
-        </Group>
+        <PageHeader
+          icon={ArrowRight}
+          title="Aliases"
+          helpTopic="aliases"
+          badge={<Badge color="ptbInfo" variant="light">{aliases.length}</Badge>}
+          actions={
+            <TextInput size="sm" placeholder="Search aliases..." leftSection={<Search size={14} />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} w={{ base: '100%', sm: 240 }} />
+          }
+        />
 
         <Grid gap="md">
           <Grid.Col span={{ base: 12, md: 7 }}>

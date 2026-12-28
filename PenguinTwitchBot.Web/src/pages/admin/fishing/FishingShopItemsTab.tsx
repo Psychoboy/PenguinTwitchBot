@@ -24,6 +24,7 @@ import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
 import { Coins, DollarSign, Edit, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import {
   applyPriceMultiplier,
   applyRecommendedPrices,
@@ -914,43 +915,15 @@ export function FishingShopItemsTab({
       </Modal>
 
       {/* Delete Shop Item Modal */}
-      <Modal
+      <ConfirmDialog
         opened={Boolean(deleteTarget)}
-        onClose={() => {
-          if (!deleteMutation.isPending) setDeleteTarget(null);
-        }}
-        closeOnClickOutside={!deleteMutation.isPending}
-        closeOnEscape={!deleteMutation.isPending}
-        withCloseButton={!deleteMutation.isPending}
         title="Delete Shop Item"
-        size="sm"
-        centered
-      >
-        <Stack gap="md">
-          <Text size="sm">
-            Delete shop item <b>{deleteTarget?.name}</b>? This cannot be undone.
-          </Text>
-          <Group justify="flex-end" gap="xs">
-            <Button
-              size="xs"
-              variant="default"
-              disabled={deleteMutation.isPending}
-              onClick={() => setDeleteTarget(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              size="xs"
-              color="ptbError"
-              loading={deleteMutation.isPending}
-              disabled={deleteMutation.isPending}
-              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget)}
-            >
-              Delete Item
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        message={<>Delete shop item <b>{deleteTarget?.name}</b>? This cannot be undone.</>}
+        confirmLabel="Delete Item"
+        pending={deleteMutation.isPending}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+      />
     </Stack>
   );
 }

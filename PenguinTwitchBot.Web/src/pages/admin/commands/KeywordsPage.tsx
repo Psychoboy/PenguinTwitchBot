@@ -36,9 +36,9 @@ import {
   updateKeyword,
   type KeywordAdminDto,
 } from '../../../api/commandsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { useDeepLink } from '../../../hooks/useDeepLink';
@@ -253,22 +253,13 @@ function KeywordsContent() {
         ? 'Point type is required when cost is greater than 0.'
         : '';
 
-  if (query.isLoading) return <Container fluid py="md"><Skeleton height={360} /></Container>;
-  if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load keywords" error={query.error} onRetry={() => void query.refetch()} /></Container>;
+  if (query.isLoading) return <Container fluid py="sm"><Skeleton height={360} /></Container>;
+  if (query.isError) return <Container fluid py="sm"><QueryErrorAlert title="Failed to load keywords" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" wrap="wrap">
-          <Group gap="xs">
-            <KeyRound size={24} color="var(--ptb-primary)" />
-            <Stack gap={0}>
-              <Title order={2}>Keywords</Title>
-              <Text size="xs" c="dimmed">Manage keywords for the bot.</Text>
-            </Stack>
-            <HelpButton topic="action-keywords" />
-          </Group>
-        </Group>
+        <PageHeader icon={KeyRound} title="Keywords" description="Manage keywords for the bot." helpTopic="action-keywords" />
 
         <Grid gap="md" align="stretch">
           {/* Left Panel: Grouped Keywords List */}
@@ -512,13 +503,13 @@ function KeywordsContent() {
                         <Group gap="lg" wrap="wrap">
                           <Switch
                             label="Is Regex"
-                            color="cyan"
+                            color="ptbInfo"
                             checked={currentDraft.isRegex}
                             onChange={(e) => updateDraft({ isRegex: e.currentTarget.checked })}
                           />
                           <Switch
                             label="Case Sensitive"
-                            color="cyan"
+                            color="ptbInfo"
                             checked={currentDraft.isCaseSensitive}
                             onChange={(e) => updateDraft({ isCaseSensitive: e.currentTarget.checked })}
                           />
@@ -549,7 +540,7 @@ function KeywordsContent() {
                             <Group justify="space-between" wrap="wrap">
                               <Button
                                 size="xs"
-                                color="cyan"
+                                color="ptbInfo"
                                 leftSection={<Play size={14} />}
                                 disabled={!currentDraft.commandName.trim() || !testMessage.trim()}
                                 onClick={runTestMatch}

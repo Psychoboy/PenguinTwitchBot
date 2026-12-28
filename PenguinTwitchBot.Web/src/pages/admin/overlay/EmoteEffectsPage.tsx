@@ -18,7 +18,6 @@ import {
   Tabs,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -40,8 +39,8 @@ import {
   type EmoteEffectsSettingsDto,
   type EmoteEffectStyleDto,
 } from '../../../api/emoteEffectsApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { MediaUrlPicker } from '../../../components/MediaUrlPicker';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
@@ -97,40 +96,34 @@ export function EmoteEffectsPage() {
 
   return (
     <AdminAccessGuard>
-      <Container fluid px="md" py="sm">
+      <Container fluid py="sm">
         <Stack gap="md">
-          <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-            <Group gap="sm" align="center">
-              <Sparkles size={26} color="var(--ptb-primary)" />
-              <div>
-                <Group gap="xs" align="center">
-                  <Title order={2}>Emote Effects</Title>
-                  {state && (
+          <PageHeader
+            icon={Sparkles}
+            title="Emote Effects"
+            description="Emotes from chat float up, commands and actions rain, explode or spell words, and combos build on screen."
+            helpTopic="emote-effects"
+            badge={state && (
                     <Badge size="sm" variant="outline" color={state.featureEnabled ? 'ptbSuccess' : 'gray'}>
                       {state.featureEnabled ? 'Enabled' : 'Disabled'}
                     </Badge>
                   )}
-                  <HelpButton topic="emote-effects" />
-                </Group>
-                <Text size="xs" c="dimmed">
-                  Emotes from chat float up, commands and actions rain, explode or spell words, and combos build on screen.
-                </Text>
-              </div>
-            </Group>
-            <Group gap="xs">
-              <Button size="sm" variant="outline" color="ptbWarning" leftSection={<Eraser size={14} />} loading={clear.isPending} onClick={() => clear.mutate()}>
-                Clear Overlay
-              </Button>
-              {overlayUrl && (
-                <Button component="a" href={overlayUrl} target="_blank" rel="noopener noreferrer" variant="outline" size="sm" rightSection={<ExternalLink size={14} />}>
-                  Open Overlay
+            actions={
+              <>
+                <Button size="sm" variant="outline" color="ptbWarning" leftSection={<Eraser size={14} />} loading={clear.isPending} onClick={() => clear.mutate()}>
+                  Clear Overlay
                 </Button>
-              )}
-              <Button size="sm" leftSection={<Save size={15} />} loading={save.isPending} disabled={!s} onClick={() => s && save.mutate(s)}>
-                Save Settings
-              </Button>
-            </Group>
-          </Group>
+                {overlayUrl && (
+                  <Button component="a" href={overlayUrl} target="_blank" rel="noopener noreferrer" variant="outline" size="sm" rightSection={<ExternalLink size={14} />}>
+                    Open Overlay
+                  </Button>
+                )}
+                <Button size="sm" leftSection={<Save size={15} />} loading={save.isPending} disabled={!s} onClick={() => s && save.mutate(s)}>
+                  Save Settings
+                </Button>
+              </>
+            }
+          />
 
           {query.isError && !state && <QueryErrorAlert title="Failed to load Emote Effects" error={query.error} onRetry={() => void query.refetch()} />}
           {state && !state.featureEnabled && (

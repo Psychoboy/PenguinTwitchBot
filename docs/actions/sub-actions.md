@@ -4,7 +4,7 @@ Every step you can add to an [action](/actions/), and what each setting does. In
 
 - Text settings take [variables](/actions/variables) unless noted, and sums such as `$math(%args_0% * 2)$`.
 - Every step also has an **Enabled** switch, so you can turn one off without deleting it.
-- A step is skipped if its feature is turned off under **Configuration → Bot Settings**.
+- A step is skipped if its feature is turned off under **Settings → Bot Settings**.
 - **Gives you** lists the variables a step creates for the steps after it.
 
 Steps for the minigames and fishing are on [their own page](/actions/game-sub-actions).
@@ -25,7 +25,7 @@ Shows text, an image or a video on the **Alerts** widget of your [overlay](/guid
 | Custom CSS |  |  |
 | Alert channel |  | Optional channel name to route this alert to a specific overlay; leave blank for default |
 
-Upload files first under **Configuration → Tools → Media Library**, up to its **Max Upload Size**. Leave **Alert channel** empty unless you have more than one Alerts widget and want to choose which one shows it.
+Upload files first under **Overlays & OBS → Media Library**, up to its **Max Upload Size**. Leave **Alert channel** empty unless you have more than one Alerts widget and want to choose which one shows it.
 
 ### Fireworks
 
@@ -63,7 +63,7 @@ Plays a sound from your media library through the overlay.
 
 | Setting | Default | Notes |
 |---|---|---|
-| Sound File | Required | Upload sounds under **Configuration → Tools → Media Library**. |
+| Sound File | Required | Upload sounds under **Overlays & OBS → Media Library**. |
 
 ### Reply to Message
 
@@ -756,7 +756,7 @@ Stops and hides the Stream Credits overlay.
 
 ### OpenAI Prompt
 
-Asks OpenAI a question and stores the answer. It needs an OpenAI key under **Configuration → Integrations**.
+Asks OpenAI a question and stores the answer. It needs an OpenAI key under **Settings → Integrations**.
 
 | Setting | Default | Notes |
 |---|---|---|

@@ -8,19 +8,19 @@ It's free, and takes a few minutes:
 
 1. Open the [YouTube Data API page](https://console.cloud.google.com/apis/library/youtube.googleapis.com) in Google Cloud, create a project, and click **Enable**.
 2. Go to **APIs & Services → Credentials → Create Credentials → API key** and copy the key.
-3. In the dashboard, open **Configuration → Settings → Integrations → YouTube**, paste it, save, and click **Test Connection**.
+3. In the dashboard, open **Settings → Integrations → YouTube**, paste it, save, and click **Test Connection**.
 
 YouTube limits how much a free key can do each day. Searching by name uses far more of it than a link does.
 
 ## 2. Open the player
 
-Open **Stream Tools → Music Player** and leave it open while you stream. The music plays from that window, so capture its sound in OBS however you capture your browser's.
+Open **Music → Music Player** and leave it open while you stream. The music plays from that window, so capture its sound in OBS however you capture your browser's.
 
 If nothing starts, click inside the video once. Browsers block sound until you do.
 
 ## 3. Add background music
 
-When nobody has requested anything, the bot plays from a playlist. Open **Stream Tools → Music Manager**, import a public or unlisted YouTube playlist, and make it the default.
+When nobody has requested anything, the bot plays from a playlist. Open **Music → Music Manager**, import a public or unlisted YouTube playlist, and make it the default.
 
 ## Commands
 

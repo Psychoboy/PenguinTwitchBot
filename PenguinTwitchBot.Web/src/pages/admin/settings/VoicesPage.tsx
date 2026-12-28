@@ -11,7 +11,6 @@ import {
   Tabs,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,10 +24,10 @@ import {
   VOICE_PREVIEW_TEXT_MAX,
   type VoiceDto,
 } from '../../../api/settingsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { STATE_KEY, voiceKey, EngineBadge, buildUsage, useVoicePreview, type PreviewState, type VoiceActions, type RemoveTarget } from './voices/voiceShared';
 import { InUseTab } from './voices/VoicesInUseTab';
 import { EnginesTab } from './voices/VoiceEnginesTab';
@@ -92,21 +91,17 @@ function VoicesContent() {
   return (
     <Container fluid py="sm" pb={140}>
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <Mic size={26} color="var(--ptb-primary)" />
-              <Title order={2}>Text-to-Speech Voices</Title>
-              <HelpButton topic="voices" />
-            </Group>
-            <Text size="xs" c="dimmed">
-              Choose the voices used for TTS, give viewers their own voice, and manage the engines that produce them.
-            </Text>
-          </Stack>
-          <Button leftSection={<UserPlus size={14} />} disabled={!state} onClick={() => setAssignTarget({ voice: null })}>
-            Assign Viewer Voice
-          </Button>
-        </Group>
+        <PageHeader
+          icon={Mic}
+          title="Voices"
+          description="Choose the voices used for TTS, give viewers their own voice, and manage the engines that produce them."
+          helpTopic="voices"
+          actions={
+            <Button leftSection={<UserPlus size={14} />} disabled={!state} onClick={() => setAssignTarget({ voice: null })}>
+              Assign Viewer Voice
+            </Button>
+          }
+        />
 
         {state && !state.ttsEnabled && (
           <Alert color="ptbWarning" title="Text-to-Speech is disabled">

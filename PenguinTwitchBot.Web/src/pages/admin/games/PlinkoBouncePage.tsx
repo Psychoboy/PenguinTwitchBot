@@ -37,7 +37,7 @@ import {
   type PlinkoGameSettingsDto,
 } from '../../../api/dropGamesApi';
 import type { DropGameSoundConfigDto } from '../../../api/gamesAdminApi';
-import { ConfirmResetDefaultsModal } from './shared/ConfirmResetDefaultsModal';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { DropGameAudioPanel, type DropGameSoundItemSpec } from './shared/DropGameAudioPanel';
 import { DropGameLiveTesterCard } from './shared/DropGameLiveTesterCard';
 import { DropGameSessionDisplayPanel } from './shared/DropGameSessionDisplayPanel';
@@ -148,10 +148,10 @@ export function PlinkoBouncePage() {
       helpTopic="plinko-game"
       title="Plinko Bounce"
       description="Peg board drop game with dynamic physics, customizable prize buckets, sound effects, and win actions."
-      icon={<Grid3x3 size={26} color="var(--ptb-primary)" />}
+      icon={Grid3x3}
       featureEnabled={editor.data?.dropGamesEnabled ?? true}
       isLoading={editor.query.isLoading}
-      error={editor.query.isError && !editor.query.data ? (editor.query.error instanceof Error ? editor.query.error.message : 'Failed to load Plinko settings.') : null}
+      error={!editor.query.data && editor.query.error}
       onRetry={() => void editor.query.refetch()}
       overlayUrl={overlayUrl}
       onSave={editor.saveNow}
@@ -429,13 +429,15 @@ export function PlinkoBouncePage() {
         </Tabs>
       )}
 
-      <ConfirmResetDefaultsModal
+      <ConfirmDialog
         opened={editor.resetConfirmOpen}
         title="Reset Plinko Settings to Defaults"
         message="Are you sure you want to reset all Plinko settings to defaults? Your custom bucket configurations will be reset."
-        loading={editor.resetting}
-        onCancel={() => editor.setResetConfirmOpen(false)}
+        pending={editor.resetting}
+        onClose={() => editor.setResetConfirmOpen(false)}
         onConfirm={editor.resetNow}
+        confirmLabel="Reset to Defaults"
+        confirmColor="ptbWarning"
       />
     </OverlayGameLayout>
   );

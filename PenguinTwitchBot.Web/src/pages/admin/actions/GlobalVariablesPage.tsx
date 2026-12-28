@@ -12,7 +12,6 @@ import {
   Text,
   Textarea,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,8 +24,8 @@ import {
   updateGlobalVariable,
   type GlobalVariableDto,
 } from '../../../api/commandsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
@@ -105,30 +104,26 @@ function GlobalVariablesContent() {
     return Boolean(match);
   });
 
-  if (query.isLoading) return <Container fluid py="md"><Skeleton height={240} /></Container>;
-  if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load global variables" error={query.error} onRetry={() => void query.refetch()} /></Container>;
+  if (query.isLoading) return <Container fluid py="sm"><Skeleton height={240} /></Container>;
+  if (query.isError) return <Container fluid py="sm"><QueryErrorAlert title="Failed to load global variables" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   const vars = query.data ?? [];
 
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-start" wrap="wrap">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <Variable size={24} color="var(--ptb-primary)" />
-              <Title order={2}>Global Variables</Title>
-              <HelpButton topic="global-variables" />
-              <Badge color="ptbInfo" variant="light">{vars.length}</Badge>
-            </Group>
-            <Text size="sm" c="dimmed">
-              Persist values that can be read and written by action subactions.
-            </Text>
-          </Stack>
-          <Button variant="outline" leftSection={<Plus size={16} />} onClick={openAdd}>
-            Add Variable
-          </Button>
-        </Group>
+        <PageHeader
+          icon={Variable}
+          title="Global Variables"
+          description="Persist values that can be read and written by action subactions."
+          helpTopic="global-variables"
+          badge={<Badge color="ptbInfo" variant="light">{vars.length}</Badge>}
+          actions={
+            <Button variant="outline" leftSection={<Plus size={16} />} onClick={openAdd}>
+              Add Variable
+            </Button>
+          }
+        />
 
         <Card withBorder className="ptb-surface" padding="md">
           <Stack gap="sm">

@@ -5,7 +5,6 @@ import {
   Button,
   Divider,
   Group,
-  Modal,
   NumberInput,
   Paper,
   Select,
@@ -50,6 +49,7 @@ import {
   type WheelDto,
   type WheelsStateDto,
 } from '../../../api/liveToolsApi';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { useDragReorder } from '../../../hooks/useDragReorder';
 import { GameOutcomeAutomationPanel } from '../games/shared/GameOutcomeAutomationPanel';
 import { OverlayGameLayout } from '../games/shared/OverlayGameLayout';
@@ -321,17 +321,11 @@ export function WheelSpinPage() {
       helpTopic="wheelspin"
       title="Wheel Spins"
       description="Manage interactive weighted prize wheels and live viewer name wheels displayed on your stream overlay."
-      icon={<Disc3 size={26} color="var(--ptb-primary)" />}
+      icon={Disc3}
       featureEnabled={enabled}
       disabledMessage="Wheel Spin is currently disabled. Controls are inactive until the feature is enabled in Bot Settings."
       isLoading={query.isLoading}
-      error={
-        query.isError
-          ? query.error instanceof Error
-            ? query.error.message
-            : 'Could not load Wheel Spins.'
-          : null
-      }
+      error={!query.data && query.error}
       onRetry={() => void query.refetch()}
       overlayUrl={data?.overlayUrl}
       onSave={() => {
@@ -876,42 +870,15 @@ export function WheelSpinPage() {
         </Stack>
       )}
 
-      <Modal
+      <ConfirmDialog
         opened={Boolean(confirmDelete)}
-        onClose={() => {
-          if (!deleteMutation.isPending) setConfirmDelete(null);
-        }}
-        closeOnClickOutside={!deleteMutation.isPending}
-        closeOnEscape={!deleteMutation.isPending}
-        withCloseButton={!deleteMutation.isPending}
         title="Delete Wheel"
-        centered
-        size="sm"
-      >
-        {confirmDelete && (
-          <Stack gap="md">
-            <Text size="sm">
-              Delete <strong>{confirmDelete.name}</strong>? Deleting cannot be undone.
-            </Text>
-            <Group justify="flex-end" gap="xs">
-              <Button
-                variant="default"
-                disabled={deleteMutation.isPending}
-                onClick={() => setConfirmDelete(null)}
-              >
-                Cancel
-              </Button>
-              <Button
-                color="ptbError"
-                loading={deleteMutation.isPending}
-                onClick={() => deleteMutation.mutate(confirmDelete.id)}
-              >
-                Delete
-              </Button>
-            </Group>
-          </Stack>
-        )}
-      </Modal>
+        message={<>Delete <strong>{confirmDelete?.name}</strong>? This cannot be undone.</>}
+        confirmLabel="Delete"
+        pending={deleteMutation.isPending}
+        onConfirm={() => confirmDelete && deleteMutation.mutate(confirmDelete.id)}
+        onClose={() => setConfirmDelete(null)}
+      />
     </OverlayGameLayout>
   );
 }

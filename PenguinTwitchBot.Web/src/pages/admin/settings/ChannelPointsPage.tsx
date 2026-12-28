@@ -21,7 +21,6 @@ import {
   Text,
   Textarea,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { useLocalStorage } from '@mantine/hooks';
@@ -40,12 +39,12 @@ import {
   type ChannelPointRewardDto,
   type SaveChannelPointRewardRequest,
 } from '../../../api/settingsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { formatDuration } from '../../../utils/format';
-import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-channel-points'];
 const DEFAULT_COLOR = '#9146FF';
@@ -204,21 +203,17 @@ function ChannelPointsContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <Coins size={26} color="var(--ptb-primary)" />
-              <Title order={2}>Channel Points</Title>
-              <HelpButton topic="channel-points" />
-            </Group>
-            <Text size="xs" c="dimmed">
-              Create and manage rewards available in your channel. Rewards created outside the bot are shown read-only.
-            </Text>
-          </Stack>
-          <Button leftSection={<Plus size={14} />} onClick={() => setEditor({ id: null, draft: { ...EMPTY_REWARD } })}>
-            Create Reward
-          </Button>
-        </Group>
+        <PageHeader
+          icon={Coins}
+          title="Channel Points"
+          description="Create and manage rewards available in your channel. Rewards created outside the bot are shown read-only."
+          helpTopic="channel-points"
+          actions={
+            <Button leftSection={<Plus size={14} />} onClick={() => setEditor({ id: null, draft: { ...EMPTY_REWARD } })}>
+              Create Reward
+            </Button>
+          }
+        />
 
         <Card withBorder className="ptb-surface" padding="md">
           <Stack gap="md">

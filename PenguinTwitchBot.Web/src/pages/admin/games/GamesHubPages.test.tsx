@@ -231,7 +231,7 @@ describe('CP-3.5A Games Hub, Chat Games, Raffles, & Themes', () => {
   it('renders GameThemesPage with stock theme editor', async () => {
     renderPage(<GameThemesPage />, '/games/themes');
     await waitFor(() => {
-      expect(screen.getByText('Minigame Themes & Assets')).toBeInTheDocument();
+      expect(screen.getByText('Themes & Assets')).toBeInTheDocument();
       expect(screen.getByText(/Editing Theme: Spring/)).toBeInTheDocument();
     });
   });

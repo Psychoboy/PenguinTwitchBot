@@ -86,7 +86,7 @@ describe('CP-3.1 Commands & Action Resources Pages', () => {
 
     renderWithProviders(<AliasesPage />);
     await waitFor(() => {
-      expect(screen.getByText('Command Aliases')).toBeInTheDocument();
+      expect(screen.getByText('Aliases')).toBeInTheDocument();
       expect(screen.getByText('!sr')).toBeInTheDocument();
     });
   });

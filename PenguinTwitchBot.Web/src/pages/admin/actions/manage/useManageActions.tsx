@@ -409,6 +409,7 @@ export function useManageActions() {
       notifications.show({ title: 'Trigger Removed', message: 'Trigger deleted.', color: 'ptbInfo' });
       invalidate();
     },
+    onError: (err) => notifications.show({ title: 'Delete Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
   const boot = query.data;

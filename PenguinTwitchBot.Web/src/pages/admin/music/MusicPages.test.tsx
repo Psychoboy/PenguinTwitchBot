@@ -99,7 +99,7 @@ describe('Admin Music Pages', () => {
 
     renderPage(<MusicPlayerPage />, '/musicplayer');
     await waitFor(() => {
-      expect(screen.getByText('Streamer Access Only')).toBeInTheDocument();
+      expect(screen.getByText('Access Restricted')).toBeInTheDocument();
     });
   });
 

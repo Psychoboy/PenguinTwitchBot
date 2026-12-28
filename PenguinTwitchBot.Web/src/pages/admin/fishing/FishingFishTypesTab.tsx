@@ -39,6 +39,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import {
   calculateRarityFromGold,
   createFishType,
@@ -1019,43 +1020,15 @@ export function FishingFishTypesTab({
       </Modal>
 
       {/* Delete Fish Confirmation Modal */}
-      <Modal
+      <ConfirmDialog
         opened={Boolean(deleteTarget)}
-        onClose={() => {
-          if (!deleteMutation.isPending) setDeleteTarget(null);
-        }}
-        closeOnClickOutside={!deleteMutation.isPending}
-        closeOnEscape={!deleteMutation.isPending}
-        withCloseButton={!deleteMutation.isPending}
         title="Delete Fish Type"
-        size="sm"
-        centered
-      >
-        <Stack gap="md">
-          <Text size="sm">
-            Delete fish type <b>{deleteTarget?.name}</b>? This cannot be undone.
-          </Text>
-          <Group justify="flex-end" gap="xs">
-            <Button
-              size="xs"
-              variant="default"
-              disabled={deleteMutation.isPending}
-              onClick={() => setDeleteTarget(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              size="xs"
-              color="ptbError"
-              loading={deleteMutation.isPending}
-              disabled={deleteMutation.isPending}
-              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget)}
-            >
-              Delete Fish
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        message={<>Delete fish type <b>{deleteTarget?.name}</b>? This cannot be undone.</>}
+        confirmLabel="Delete Fish"
+        pending={deleteMutation.isPending}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+      />
     </Stack>
   );
 }

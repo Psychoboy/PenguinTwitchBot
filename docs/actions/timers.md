@@ -43,6 +43,6 @@ Add a **Toggle Timer Group Enabled** step to an action. For example, make `!quie
 - Is it **Active**, and does it have at least one action that's **Enabled**?
 - Are you live? If not, turn **Online Only** off, on both the timer and the action.
 - Has chat sent enough messages?
-- Is there a **Timers** page in the menu? If not, turn on the **AutoTimer** feature under **Configuration → Bot Settings**.
+- Is there a **Timers** page in the menu? If not, turn on the **AutoTimer** feature under **Settings → Bot Settings**.
 
 For a countdown that viewers can see, use the [stream timer](/features/stream-timer).

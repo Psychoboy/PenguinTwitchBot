@@ -57,6 +57,7 @@ import {
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
+import { HelpButton } from '../../../components/help/HelpButton';
 import { RelativeTime } from '../../../components/RelativeTime';
 import { StatTile } from '../../../components/StatTile';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
@@ -103,7 +104,10 @@ function ViewerProfileContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <BackLink />
+        <Group justify="space-between">
+          <BackLink />
+          <HelpButton topic="viewers" />
+        </Group>
         {!lookup ? (
           <Alert color="ptbWarning" title="No viewer selected">
             Search for a viewer from the Viewers page to open their profile.

@@ -9,7 +9,6 @@ import {
   Modal,
   Stack,
   Text,
-  Title,
 } from '@mantine/core';
 import {
   Bug,
@@ -19,6 +18,7 @@ import {
   Upload,
   Zap,
 } from 'lucide-react';
+import { PageHeader } from '../../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../../components/AdminAccessGuard';
 import { ActionExecutionDetailsModal } from '../ActionExecutionDetailsModal';
 import { ActionApiInfoModal } from './ActionApiInfoModal';
@@ -29,7 +29,6 @@ import { LogicIfElseEditorModal } from './LogicIfElseEditorModal';
 import { SubActionEditorModal } from './SubActionEditorModal';
 import { TriggerEditorModal } from './TriggerEditorModal';
 import { ValidationResultsModal } from './ValidationResultsModal';
-import { HelpButton } from '../../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../../components/QueryErrorAlert';
 import { useManageActions } from './useManageActions';
@@ -101,10 +100,10 @@ function ManageActionsContent() {
     handleSaveSubAction,
   } = editor;
 
-  if (query.isLoading) return <Container fluid py="md"><Skeleton height={360} /></Container>;
+  if (query.isLoading) return <Container fluid py="sm"><Skeleton height={360} /></Container>;
   if (!editorBoot) {
     return (
-      <Container fluid py="md">
+      <Container fluid py="sm">
         <QueryErrorAlert title="Failed to load actions" error={query.error} onRetry={() => void query.refetch()} />
       </Container>
     );
@@ -112,43 +111,39 @@ function ManageActionsContent() {
   const boot = editorBoot;
 
   return (
-    <Container fluid px="md" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
-          <Group gap="xs">
-            <Zap size={24} color="var(--ptb-primary)" />
-            <Stack gap={0}>
-              <Title order={2}>Manage Actions</Title>
-              <Text size="xs" c="dimmed">
-                Create, edit, and manage actions with their triggers and subactions.
-              </Text>
-            </Stack>
-            <HelpButton topic="manage-actions" />
-          </Group>
-          <Group gap="xs" wrap="wrap">
-            <Button size="xs" variant="outline" leftSection={<Bug size={14} />} onClick={() => setValidationOpen(true)}>
-              Validate
-            </Button>
-            <Button size="xs" variant="outline" leftSection={<Upload size={14} />} onClick={() => setImportOpen(true)}>
-              Import
-            </Button>
-            <Button size="xs" variant="outline" leftSection={<Download size={14} />} onClick={() => setExportOpen(true)}>
-              Export
-            </Button>
-            <Button
-              size="xs"
-              variant="outline"
-              color="cyan"
-              leftSection={<Database size={14} />}
-              onClick={() => navigate('/actions/globalvariables')}
-            >
-              Global Variables
-            </Button>
-            <Button size="xs" variant="light" leftSection={<Sparkles size={14} />} onClick={() => setWizardOpen(true)}>
-              Create from Recipe
-            </Button>
-          </Group>
-        </Group>
+        <PageHeader
+          icon={Zap}
+          title="Manage Actions"
+          description="Create, edit, and manage actions with their triggers and subactions."
+          helpTopic="manage-actions"
+          actions={
+            <>
+              <Button size="xs" variant="outline" leftSection={<Bug size={14} />} onClick={() => setValidationOpen(true)}>
+                Validate
+              </Button>
+              <Button size="xs" variant="outline" leftSection={<Upload size={14} />} onClick={() => setImportOpen(true)}>
+                Import
+              </Button>
+              <Button size="xs" variant="outline" leftSection={<Download size={14} />} onClick={() => setExportOpen(true)}>
+                Export
+              </Button>
+              <Button
+                size="xs"
+                variant="outline"
+                color="ptbInfo"
+                leftSection={<Database size={14} />}
+                onClick={() => navigate('/actions/globalvariables')}
+              >
+                Global Variables
+              </Button>
+              <Button size="xs" variant="light" leftSection={<Sparkles size={14} />} onClick={() => setWizardOpen(true)}>
+                Create from Recipe
+              </Button>
+            </>
+          }
+        />
 
         <Grid gap="md" align="stretch">
           {/* Left Panel: Grouped Actions List */}

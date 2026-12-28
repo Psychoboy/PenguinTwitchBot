@@ -10,7 +10,6 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
   Tooltip,
   UnstyledButton,
 } from '@mantine/core';
@@ -23,8 +22,8 @@ import {
   updateGiveawayWinner,
   type GiveawayWinnerAdminDto,
 } from '../../../api/liveToolsApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { UnmatchedBadge } from '../../../components/UnmatchedBadge';
 
@@ -104,7 +103,7 @@ function GiveawayHistoryContent() {
 
   if (query.isLoading) {
     return (
-      <Container fluid py="md">
+      <Container fluid py="sm">
         <Skeleton height={280} />
       </Container>
     );
@@ -112,7 +111,7 @@ function GiveawayHistoryContent() {
 
   if (query.isError) {
     return (
-      <Container fluid py="md">
+      <Container fluid py="sm">
         <QueryErrorAlert title="Could not load giveaway history" error={query.error} onRetry={() => void query.refetch()} />
       </Container>
     );
@@ -121,35 +120,31 @@ function GiveawayHistoryContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <History size={26} color="var(--ptb-primary)" />
-              <Title order={2}>Giveaway History</Title>
-              <HelpButton topic="giveaway-history" />
-            </Group>
-            <Text size="xs" c="dimmed">
-              Review past giveaway winners, prizes, claiming status, and contact information.
-            </Text>
-          </Stack>
-          <Group gap="xs">
-            <TextInput
-              size="xs"
-              placeholder="Filter winners or prizes..."
-              leftSection={<Search size={14} />}
-              value={search}
-              onChange={(e) => setSearch(e.currentTarget.value)}
-            />
-            <Button
-              size="xs"
-              variant="outline"
-              leftSection={revealSensitive ? <EyeOff size={14} /> : <Eye size={14} />}
-              onClick={() => setRevealSensitive((v) => !v)}
-            >
-              {revealSensitive ? 'Hide Contact Info' : 'Show Contact Info'}
-            </Button>
-          </Group>
-        </Group>
+        <PageHeader
+          icon={History}
+          title="Giveaway History"
+          description="Review past giveaway winners, prizes, claiming status, and contact information."
+          helpTopic="giveaway-history"
+          actions={
+            <>
+              <TextInput
+                size="sm"
+                placeholder="Filter winners or prizes..."
+                leftSection={<Search size={14} />}
+                value={search}
+                onChange={(e) => setSearch(e.currentTarget.value)}
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                leftSection={revealSensitive ? <EyeOff size={14} /> : <Eye size={14} />}
+                onClick={() => setRevealSensitive((v) => !v)}
+              >
+                {revealSensitive ? 'Hide Contact Info' : 'Show Contact Info'}
+              </Button>
+            </>
+          }
+        />
 
         <Card withBorder className="ptb-surface" padding="md">
           {filtered.length === 0 ? (

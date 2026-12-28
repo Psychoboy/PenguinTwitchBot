@@ -16,7 +16,6 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -34,13 +33,13 @@ import {
   type RaidHistoryRowDto,
   type RaidHistoryStateDto,
 } from '../../../api/communityAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
 import { SortableTh, type SortState as SortStateOf } from '../../../components/SortableTh';
 import { StatTile } from '../../../components/StatTile';
-import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-raid-history'];
 const SHOUTOUTS_KEY = ['admin-auto-shoutouts'];
@@ -229,16 +228,12 @@ function RaidHistoryContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Stack gap={2}>
-          <Group gap="xs">
-            <History size={26} color="var(--ptb-primary)" />
-            <Title order={2}>Raid History</Title>
-            <HelpButton topic="raid-history" />
-          </Group>
-          <Text size="xs" c="dimmed">
-            Incoming and outgoing raid statistics for creators you have raided or been raided by.
-          </Text>
-        </Stack>
+        <PageHeader
+          icon={History}
+          title="Raid History"
+          description="Incoming and outgoing raid statistics for creators you have raided or been raided by."
+          helpTopic="raid-history"
+        />
 
         {query.isLoading ? (
           <Skeleton height={360} />

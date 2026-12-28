@@ -18,16 +18,15 @@ import {
   Text,
   Textarea,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, Plus, Save, Sparkles, Ticket } from 'lucide-react';
+import { AlertCircle, Plus, Save, Sparkles, Ticket } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { createActionFromRecipe } from '../../../api/actionsAdminApi';
 import { fetchQueuesAdmin } from '../../../api/commandsAdminApi';
 import { fetchRaffleDefaults, saveRaffleDefault } from '../../../api/gamesAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
@@ -225,26 +224,20 @@ export function RaffleDefaultsPage() {
 
   return (
     <AdminAccessGuard>
-      <Container fluid px="md" py="sm">
+      <Container fluid py="sm">
         <Stack gap="md">
-          <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-            <Group gap="sm" align="center" wrap="wrap">
-              <Button component={Link} to="/games" variant="subtle" size="xs" leftSection={<ArrowLeft size={14} />}>
-                All Games
+          <PageHeader
+            icon={Ticket}
+            title="Raffle Defaults"
+            description="Choose the default point type used by each saved raffle start action, or create a new timed raffle."
+            helpTopic="raffle-defaults"
+            back={{ to: '/games', label: 'All Games' }}
+            actions={
+              <Button size="sm" leftSection={<Plus size={15} />} onClick={openWizard}>
+                Create Timed Raffle
               </Button>
-              <Ticket size={24} color="var(--ptb-primary)" />
-              <div>
-                <Title order={2}>Raffle Defaults</Title>
-                <Text size="xs" c="dimmed">
-                  Choose the default point type used by each saved raffle start action, or create a new timed raffle.
-                </Text>
-              </div>
-            </Group>
-
-            <Button size="sm" leftSection={<Plus size={15} />} onClick={openWizard}>
-              Create Timed Raffle
-            </Button>
-          </Group>
+            }
+          />
 
           <Alert color="ptbInfo" variant="light">
             A point-type override saved on a Raffle Start action takes precedence. Changing a default here does not edit actions or affect raffles that are already running.

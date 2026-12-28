@@ -17,7 +17,7 @@ An **action** is something the bot does for you. **Triggers** decide when it run
 
 ### When a Step Fails
 
-The action stops. **Catch SubActions** run only for mistakes a viewer can make, such as not having enough points or naming someone who doesn't exist. They can use `%ActionErrorMessage%`. For anything else, look in **Actions > History**.
+The action stops. **Catch SubActions** run only for mistakes a viewer can make, such as not having enough points or naming someone who doesn't exist. They can use `%ActionErrorMessage%`. For anything else, look in **Actions > Action History**.
 
 ### Good to Know
 

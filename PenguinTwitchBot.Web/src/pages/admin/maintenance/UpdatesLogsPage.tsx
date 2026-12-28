@@ -38,12 +38,12 @@ import {
   type UpdateStatusDto,
   type UpdaterRunDto,
 } from '../../../api/maintenanceAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { MarkdownContent } from '../../../components/MarkdownContent';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
-import { HelpButton } from '../../../components/help/HelpButton';
 
 const STATUS_KEY = ['admin-updates'];
 const PROGRESS_KEY = ['admin-updates', 'progress'];
@@ -152,16 +152,12 @@ function UpdatesLogsContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Stack gap={2}>
-          <Group gap="xs">
-            <ArrowUpCircle size={26} color="var(--ptb-primary)" />
-            <Title order={2}>Updates &amp; Logs</Title>
-            <HelpButton topic="updates-logs" />
-          </Group>
-          <Text size="xs" c="dimmed">
-            Check for application releases, manage the release channel, and download diagnostic logs.
-          </Text>
-        </Stack>
+        <PageHeader
+          icon={ArrowUpCircle}
+          title="Updates &amp; Logs"
+          description="Check for application releases, manage the release channel, and download diagnostic logs."
+          helpTopic="updates-logs"
+        />
 
         {statusQuery.isLoading ? (
           <Skeleton height={360} />

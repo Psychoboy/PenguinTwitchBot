@@ -1,6 +1,6 @@
 # Counters on Stream
 
-**On your overlay:** in **Stream Tools > Overlay Editor**, click **Add Widget**, choose **Counter** and pick your counters.
+**On your overlay:** in **Overlays & OBS > Overlay Editor**, click **Add Widget**, choose **Counter** and pick your counters.
 
 **As its own browser source:** use `http://localhost:5000/counter.html?counters=wins` in OBS. Separate several with commas.
 

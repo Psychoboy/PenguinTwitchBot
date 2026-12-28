@@ -6,7 +6,7 @@ Let actions switch scenes, show sources, mute audio and more. You don't need thi
 
 1. In OBS 28 or later, open **Tools → WebSocket Server Settings** and tick **Enable WebSocket server**.
 2. Click **Show Connect Info** and copy the password.
-3. In the bot, open **Configuration → OBS Connections** and click **Add Connection**.
+3. In the bot, open **Overlays & OBS → OBS Connections** and click **Add Connection**.
 4. Enter a name, the address and the password, and save. On the same computer, the address is `ws://localhost:4455`.
 5. Click the **test** button next to it.
 

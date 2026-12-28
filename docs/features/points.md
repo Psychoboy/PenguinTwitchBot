@@ -2,7 +2,7 @@
 
 Everything about the bot's own points: types, commands, earning, limits and tax. For a quick start, see [Points and loyalty](/guides/points).
 
-All of this is under **Configuration → Points & Rewards → Point Settings**.
+All of this is under **Points & Rewards → Point Settings**.
 
 ## Point types
 
@@ -96,7 +96,7 @@ A game or reward uses one point type for what it takes and what it pays. Choose 
 |---|---|
 | Chat games | **Games → Chat Games** |
 | Overlay games | Each game's page |
-| Raffles | **Games → Raffle Defaults** |
+| Raffles | **Games → Chat Games → Raffle Defaults** |
 | Giveaways | **Giveaways → Giveaway Settings** |
 | Subs, cheers and the stream bonus | **Loyalty Bonuses** |
 | Raids you send | **Raid Rewards** |

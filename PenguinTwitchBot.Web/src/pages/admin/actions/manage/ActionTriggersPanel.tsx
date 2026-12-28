@@ -13,11 +13,14 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ConfirmDialog } from '../../../../components/ConfirmDialog';
 import type { ManageActionsEditor } from './useManageActions';
 import { summarizeTrigger, triggerDisplayName, triggerTypeLabel } from './actionSummaries';
 
 export function ActionTriggersPanel({ editor }: { editor: ManageActionsEditor }) {
+  const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
   const {
     isNewAction,
     newTriggers,
@@ -89,7 +92,7 @@ export function ActionTriggersPanel({ editor }: { editor: ManageActionsEditor })
                       if (isNewAction) {
                         setNewTriggers((prev) => prev.filter((x) => x.id !== t.id));
                       } else {
-                        deleteTriggerMutation.mutate(t.id);
+                        setConfirmDelete({ id: t.id, name: displayName });
                       }
                     }}
                     aria-label={`Delete trigger ${displayName}`}
@@ -103,6 +106,16 @@ export function ActionTriggersPanel({ editor }: { editor: ManageActionsEditor })
           })
         )}
       </Stack>
+
+      <ConfirmDialog
+        opened={confirmDelete !== null}
+        title="Delete Trigger?"
+        message={<>Delete <strong>{confirmDelete?.name}</strong>? It stops starting this action right away.</>}
+        confirmLabel="Delete"
+        pending={deleteTriggerMutation.isPending}
+        onConfirm={() => confirmDelete && deleteTriggerMutation.mutate(confirmDelete.id, { onSuccess: () => setConfirmDelete(null) })}
+        onClose={() => setConfirmDelete(null)}
+      />
     </Paper>
   );
 }

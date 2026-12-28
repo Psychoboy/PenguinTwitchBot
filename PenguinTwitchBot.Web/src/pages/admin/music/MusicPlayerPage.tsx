@@ -1,11 +1,11 @@
-import { Alert, Card, Container, Group, Skeleton, Stack, Title } from '@mantine/core';
+import { Card, Container, Stack } from '@mantine/core';
 import * as signalR from '@microsoft/signalr';
-import { Lock, Music } from 'lucide-react';
+import { Music } from 'lucide-react';
 import { useEffect } from 'react';
+import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
+import { PageHeader } from '../../../components/PageHeader';
 import { fetchMusicManagerState, requestNextSongForPlayer } from '../../../api/musicApi';
-import { useAppBootstrap } from '../../../hooks/useAppBootstrap';
 import { MusicQueueWorkspace } from './MusicQueueWorkspace';
-import { HelpButton } from '../../../components/help/HelpButton';
 
 declare global {
   interface Window {
@@ -40,11 +40,15 @@ function ensureYtPlayerScript(): Promise<void> {
 }
 
 export function MusicPlayerPage() {
-  const { isStreamer, isLoading } = useAppBootstrap();
+  return (
+    <AdminAccessGuard role="streamer">
+      <MusicPlayerContent />
+    </AdminAccessGuard>
+  );
+}
 
+function MusicPlayerContent() {
   useEffect(() => {
-    if (!isStreamer) return;
-
     let cancelled = false;
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     let playerCreated = false;
@@ -106,34 +110,12 @@ export function MusicPlayerPage() {
         // Ignore teardown error
       }
     };
-  }, [isStreamer]);
-
-  if (isLoading) {
-    return (
-      <Container fluid py="md">
-        <Skeleton height={320} />
-      </Container>
-    );
-  }
-
-  if (!isStreamer) {
-    return (
-      <Container size="sm" py="xl">
-        <Alert color="ptbWarning" icon={<Lock size={16} />} title="Streamer Access Only">
-          Only the Streamer can open the YouTube Music Player.
-        </Alert>
-      </Container>
-    );
-  }
+  }, []);
 
   return (
-    <Container fluid py="md">
+    <Container fluid py="sm">
       <Stack gap="md">
-        <Group gap="xs">
-          <Music size={26} color="var(--ptb-primary)" />
-          <Title order={2}>Music Player</Title>
-          <HelpButton topic="music-player" />
-        </Group>
+        <PageHeader icon={Music} title="Music Player" helpTopic="music-player" />
 
         <MusicQueueWorkspace
           allowPlaylistManagement={false}

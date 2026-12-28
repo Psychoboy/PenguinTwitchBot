@@ -37,6 +37,7 @@ import {
   Undo2,
   Upload,
 } from 'lucide-react';
+import { ConfirmDialog } from '../../../../components/ConfirmDialog';
 import {
   STARSHIP_EVENT_TEMPLATES,
 } from './StarshipEventTemplates';
@@ -520,45 +521,19 @@ export function StarshipEventCatalogTab(props: StarshipEventCatalogTabProps) {
       </Modal>
 
       {/* Delete Event Confirm Modal */}
-      <Modal
+      <ConfirmDialog
         opened={Boolean(deleteTarget)}
-        onClose={() => {
-          if (!deleteMutation.isPending) setDeleteTarget(null);
-        }}
-        closeOnClickOutside={!deleteMutation.isPending}
-        closeOnEscape={!deleteMutation.isPending}
-        withCloseButton={!deleteMutation.isPending}
         title="Delete Custom Event"
-        centered
-        size="sm"
-      >
-        <Stack gap="md">
-          <Text size="sm">
-            Delete custom event <b>{deleteTarget}</b>? This cannot be undone.
-          </Text>
-          <Group justify="flex-end" gap="xs">
-            <Button
-              variant="default"
-              disabled={deleteMutation.isPending}
-              onClick={() => setDeleteTarget(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              color="ptbError"
-              loading={deleteMutation.isPending}
-              disabled={catalogBusy}
-              onClick={() => {
-                if (!deleteTarget || catalogBusy) return;
-                const token = onBeginMutation();
-                deleteMutation.mutate({ eventType: deleteTarget, token });
-              }}
-            >
-              Delete Event
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        message={<>Delete custom event <b>{deleteTarget}</b>? This cannot be undone.</>}
+        confirmLabel="Delete Event"
+        pending={deleteMutation.isPending}
+        onConfirm={() => {
+          if (!deleteTarget || catalogBusy) return;
+          const token = onBeginMutation();
+          deleteMutation.mutate({ eventType: deleteTarget, token });
+        }}
+        onClose={() => setDeleteTarget(null)}
+      />
     </Stack>
   );
 }

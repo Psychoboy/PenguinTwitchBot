@@ -18,13 +18,11 @@ import {
   Switch,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, Palette, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import { AlertCircle, Palette, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   fetchGameThemes,
   restoreStockGameThemes,
@@ -32,10 +30,10 @@ import {
   type DropGameSoundOverrideDto,
   type DropGameThemeDto,
 } from '../../../api/gamesAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { MediaUrlPicker } from '../../../components/MediaUrlPicker';
 import { DropGameSoundEditor } from './shared/DropGameSoundEditor';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 const SEASON_PRESETS = [
@@ -304,45 +302,38 @@ export function GameThemesPage() {
 
   return (
     <AdminAccessGuard>
-      <Container fluid px="md" py="sm">
+      <Container fluid py="sm">
         <Stack gap="md">
-          <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-            <Group gap="sm" align="center" wrap="wrap">
-              <Button component={Link} to="/games" variant="subtle" size="xs" leftSection={<ArrowLeft size={14} />}>
-                All Games
-              </Button>
-              <Palette size={26} color="var(--ptb-primary)" />
-              <div>
-                <Title order={2}>Minigame Themes &amp; Assets</Title>
-                <Text size="xs" c="dimmed">
-                  Customize seasonal visuals, custom sprites, particle systems, and audio overrides for Balloon Ascent, Golf, Parachute Drop, Plinko, and Racing.
-                </Text>
-              </div>
-              <HelpButton topic="game-themes" />
-            </Group>
-
-            <Group gap="xs" wrap="wrap">
-              <Button
-                size="sm"
-                variant="outline"
-                color="ptbWarning"
-                leftSection={<RotateCcw size={15} />}
-                loading={restoreMutation.isPending}
-                onClick={() => restoreMutation.mutate()}
-              >
-                Restore Stock Themes
-              </Button>
-              <Button
-                size="sm"
-                leftSection={<Save size={15} />}
-                loading={saveMutation.isPending}
-                disabled={themes.length === 0}
-                onClick={() => saveMutation.mutate({ themes, rev: draftState?.rev ?? null })}
-              >
-                Save All Themes
-              </Button>
-            </Group>
-          </Group>
+          <PageHeader
+            icon={Palette}
+            title="Themes &amp; Assets"
+            description="Customize seasonal visuals, custom sprites, particle systems, and audio overrides for Balloon Ascent, Golf, Parachute Drop, Plinko, and Racing."
+            helpTopic="game-themes"
+            back={{ to: '/games', label: 'All Games' }}
+            actions={
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  color="ptbWarning"
+                  leftSection={<RotateCcw size={15} />}
+                  loading={restoreMutation.isPending}
+                  onClick={() => restoreMutation.mutate()}
+                >
+                  Restore Stock Themes
+                </Button>
+                <Button
+                  size="sm"
+                  leftSection={<Save size={15} />}
+                  loading={saveMutation.isPending}
+                  disabled={themes.length === 0}
+                  onClick={() => saveMutation.mutate({ themes, rev: draftState?.rev ?? null })}
+                >
+                  Save All Themes
+                </Button>
+              </>
+            }
+          />
 
           {query.isLoading ? (
             <Skeleton height={360} />

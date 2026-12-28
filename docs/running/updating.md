@@ -4,7 +4,7 @@ The dashboard shows a notice when a new version is out. The bot backs up its dat
 
 ## From the dashboard
 
-On Windows, Linux and macOS, open **Configuration → Tools → Updates & Logs** and click **Update Now**. The bot downloads the update, checks it, restarts and comes back by itself. Don't close it meanwhile.
+On Windows, Linux and macOS, open **Maintenance → Updates & Logs** and click **Update Now**. The bot downloads the update, checks it, restarts and comes back by itself. Don't close it meanwhile.
 
 ::: warning Linux and macOS, coming from v0.4.4 or a v0.5.0 preview
 Those versions had a fault that stops the bot starting after it updates itself. [Install the new version by hand](#linux-and-macos-from-v0-4-4-or-a-preview) once instead. Later updates work from the dashboard.

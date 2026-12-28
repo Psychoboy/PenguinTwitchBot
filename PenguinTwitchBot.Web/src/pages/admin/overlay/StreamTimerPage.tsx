@@ -38,8 +38,8 @@ import {
   startStreamTimer,
   stopStreamTimer,
 } from '../../../api/liveToolsApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
@@ -158,7 +158,7 @@ function StreamTimerContent() {
 
   if (query.isLoading) {
     return (
-      <Container size="md" py="md">
+      <Container size="md" py="sm">
         <Skeleton height={340} />
       </Container>
     );
@@ -166,7 +166,7 @@ function StreamTimerContent() {
 
   if (!query.data) {
     return (
-      <Container size="md" py="md">
+      <Container size="md" py="sm">
         <QueryErrorAlert title="Could not load stream timers" error={query.error} onRetry={() => void query.refetch()} />
       </Container>
     );
@@ -178,11 +178,7 @@ function StreamTimerContent() {
   return (
     <Container size="md" py="sm">
       <Stack gap="md">
-        <Group gap="xs">
-          <Timer size={26} color="var(--ptb-primary)" />
-          <Title order={2}>Stream Timer</Title>
-          <HelpButton topic="stream-timer" />
-        </Group>
+        <PageHeader icon={Timer} title="Stream Timer" helpTopic="stream-timer" />
 
         <Alert color="ptbInfo" icon={<Info size={16} />}>
           Controls on-stream timer overlay widgets. Add a <strong>Timer</strong> widget to a layout in the Overlay Editor to show it on stream.

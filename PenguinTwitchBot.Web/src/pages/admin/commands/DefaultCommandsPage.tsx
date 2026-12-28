@@ -3,13 +3,11 @@ import {
   Badge,
   Card,
   Container,
-  Group,
   Skeleton,
   Stack,
   Table,
   Text,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
@@ -20,11 +18,11 @@ import {
   fetchDefaultCommandsAdmin,
   type DefaultCommandAdminDto,
 } from '../../../api/commandsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { RankBadge } from '../../../components/RankBadge';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
 import { DefaultCommandEditorModal } from './DefaultCommandEditorModal';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { useDeepLink } from '../../../hooks/useDeepLink';
 
@@ -70,28 +68,28 @@ function DefaultCommandsContent({ initialSearch }: { initialSearch: string }) {
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
-  if (query.isLoading) return <Container fluid py="md"><Skeleton height={300} /></Container>;
-  if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load default commands" error={query.error} onRetry={() => void query.refetch()} /></Container>;
+  if (query.isLoading) return <Container fluid py="sm"><Skeleton height={300} /></Container>;
+  if (query.isError) return <Container fluid py="sm"><QueryErrorAlert title="Failed to load default commands" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="center" wrap="wrap">
-          <Group gap="xs">
-            <Code size={24} color="var(--ptb-primary)" />
-            <Title order={2}>Default Commands</Title>
-            <HelpButton topic="default-commands" />
-            <Badge color="ptbInfo" variant="light">{filtered.length}</Badge>
-          </Group>
-          <TextInput
-            size="xs"
-            placeholder="Search default commands..."
-            leftSection={<Search size={14} />}
-            value={search}
-            onChange={(e) => { setSearch(e.currentTarget.value); setPage(1); }}
-            w={{ base: '100%', sm: 260 }}
-          />
-        </Group>
+        <PageHeader
+          icon={Code}
+          title="Default Commands"
+          helpTopic="default-commands"
+          badge={<Badge color="ptbInfo" variant="light">{filtered.length}</Badge>}
+          actions={
+            <TextInput
+              size="sm"
+              placeholder="Search default commands..."
+              leftSection={<Search size={14} />}
+              value={search}
+              onChange={(e) => { setSearch(e.currentTarget.value); setPage(1); }}
+              w={{ base: '100%', sm: 260 }}
+            />
+          }
+        />
 
         <Card withBorder className="ptb-surface" padding="md">
           <Table.ScrollContainer minWidth={680}>

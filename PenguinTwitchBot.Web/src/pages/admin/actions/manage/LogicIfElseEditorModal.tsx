@@ -247,7 +247,7 @@ export function LogicIfElseEditorModal({
                 <Button
                   size="xs"
                   variant="outline"
-                  color="cyan"
+                  color="ptbInfo"
                   leftSection={<Braces size={14} />}
                   onClick={() => onOpenVariables(parentPreviousSubActions)}
                 >

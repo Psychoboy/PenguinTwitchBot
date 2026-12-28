@@ -46,7 +46,7 @@ export function ActionSubActionsPanel({ editor }: { editor: ManageActionsEditor 
             <Button
               size="xs"
               variant="outline"
-              color="cyan"
+              color="ptbInfo"
               leftSection={<Braces size={14} />}
               onClick={() => setVariablesModal({ open: true, isCatch: false })}
             >

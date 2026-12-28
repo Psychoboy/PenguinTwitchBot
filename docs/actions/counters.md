@@ -41,7 +41,7 @@ Everyone can look. Who can change it is up to you, with the ranks below. Followe
 
 ## Show it on stream
 
-**On your overlay:** in **Stream Tools → Overlay Editor**, click **Add Widget → Counter** and choose the counter. You can show several in one widget, with your own labels, colors and fonts. It updates by itself.
+**On your overlay:** in **Overlays & OBS → Overlay Editor**, click **Add Widget → Counter** and choose the counter. You can show several in one widget, with your own labels, colors and fonts. It updates by itself.
 
 **As its own browser source:** add `http://localhost:5000/counter.html?counters=wins` to OBS. List more with commas, and style it with the settings below.
 

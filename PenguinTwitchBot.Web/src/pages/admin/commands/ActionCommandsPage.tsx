@@ -16,7 +16,6 @@ import {
   Stack,
   Text,
   TextInput,
-  Title,
   Tooltip,
   UnstyledButton,
 } from '@mantine/core';
@@ -34,9 +33,9 @@ import {
   updateActionCommand,
   type ActionCommandAdminDto,
 } from '../../../api/commandsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { BaseCommandFields, DEFAULT_BASE_COMMAND_FIELDS } from './BaseCommandFields';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { useDeepLink } from '../../../hooks/useDeepLink';
@@ -204,21 +203,19 @@ function ActionCommandsContent() {
     currentDraft.commandName.trim().length > 0 &&
     !(currentDraft.cost > 0 && !currentDraft.pointTypeId);
 
-  if (query.isLoading) return <Container fluid py="md"><Skeleton height={360} /></Container>;
-  if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load commands" error={query.error} onRetry={() => void query.refetch()} /></Container>;
+  if (query.isLoading) return <Container fluid py="sm"><Skeleton height={360} /></Container>;
+  if (query.isError) return <Container fluid py="sm"><QueryErrorAlert title="Failed to load commands" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   return (
-    <Container fluid px="md" py="sm">
+    <Container fluid py="sm">
       <Stack gap="md">
-        <Stack gap={2}>
-          <Group gap="xs">
-            <Terminal size={24} color="var(--ptb-primary)" />
-            <Title order={2}>Action Commands</Title>
-            <HelpButton topic="action-commands" />
-            <Badge color="ptbInfo" variant="light">{commands.length}</Badge>
-          </Group>
-          <Text size="sm" c="dimmed">Manage action commands for the bot.</Text>
-        </Stack>
+        <PageHeader
+          icon={Terminal}
+          title="Action Commands"
+          description="Manage action commands for the bot."
+          helpTopic="action-commands"
+          badge={<Badge color="ptbInfo" variant="light">{commands.length}</Badge>}
+        />
 
         <Grid gap="md" align="stretch">
           {/* Left Panel - Commands List */}
@@ -228,7 +225,7 @@ function ActionCommandsContent() {
                 <Group justify="space-between">
                   <Text fw={600}>Commands ({commands.length})</Text>
                   <Tooltip label="New Action Command">
-                    <ActionIcon color="cyan" variant="light" onClick={startNew} aria-label="New Action Command">
+                    <ActionIcon color="ptbInfo" variant="light" onClick={startNew} aria-label="New Action Command">
                       <Plus size={16} />
                     </ActionIcon>
                   </Tooltip>

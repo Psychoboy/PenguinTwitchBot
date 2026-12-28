@@ -28,6 +28,7 @@ import {
   previewAutomationAmount,
   type GameOutcomeItemDto,
 } from '../../../../api/gamesAdminApi';
+import { QueryErrorAlert } from '../../../../components/QueryErrorAlert';
 
 interface GameOutcomeAutomationPanelProps {
   defaultCommandName: string;
@@ -219,18 +220,7 @@ export function GameOutcomeAutomationPanel({
           <Skeleton height={34} />
         </Stack>
       ) : automationsQuery.isError && !automationsQuery.data ? (
-        <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-          <Group justify="space-between" gap="xs">
-            <Text size="xs">
-              {automationsQuery.error instanceof Error
-                ? automationsQuery.error.message
-                : 'Failed to load automations.'}
-            </Text>
-            <Button size="compact-xs" variant="light" color="ptbError" onClick={() => void automationsQuery.refetch()}>
-              Retry
-            </Button>
-          </Group>
-        </Alert>
+        <QueryErrorAlert title="Could not load automations" error={automationsQuery.error} onRetry={() => void automationsQuery.refetch()} />
       ) : !data || data.outcomes.length === 0 ? (
         <Text size="xs" c="dimmed">No outcome triggers are registered for this game.</Text>
       ) : (

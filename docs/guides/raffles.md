@@ -37,7 +37,9 @@ A running raffle isn't saved, so it ends if the bot restarts.
 
 ## Choose the points
 
-**Games → Raffle Defaults** lists each raffle and the point type it pays. A point type set on the raffle's own **Raffle Start** step is used instead. Changing it doesn't affect a raffle that's already running.
+**Games → Chat Games → Raffle Defaults** lists each raffle and the point type it pays. Choose one and click **Save** next to it.
+
+A point type set on the raffle's own **Raffle Start** step is used instead. The **Action Override** column shows when that's the case. Changing the default doesn't affect a raffle that's already running.
 
 You can also click **Create Timed Raffle** there. It's the same form as the recipe, and can pay a random total between two amounts.
 

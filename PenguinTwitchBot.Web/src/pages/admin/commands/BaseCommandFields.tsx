@@ -192,7 +192,7 @@ export function BaseCommandFields({
             rightSection={
               <ActionIcon
                 variant="subtle"
-                color="cyan"
+                color="ptbInfo"
                 aria-label="Add allowed user"
                 onClick={addAllowedUser}
                 disabled={!newAllowedUser.trim()}
@@ -235,19 +235,19 @@ export function BaseCommandFields({
         <Group gap="lg" wrap="wrap">
           <Switch
             label="Disabled"
-            color="red"
+            color="ptbError"
             checked={value.disabled}
             onChange={(e) => onChange({ disabled: e.currentTarget.checked })}
           />
           <Switch
             label="Say Cooldown"
-            color="cyan"
+            color="ptbInfo"
             checked={value.sayCooldown}
             onChange={(e) => onChange({ sayCooldown: e.currentTarget.checked })}
           />
           <Switch
             label="Say Rank Requirement"
-            color="cyan"
+            color="ptbInfo"
             checked={value.sayRankRequirement}
             onChange={(e) => onChange({ sayRankRequirement: e.currentTarget.checked })}
           />
@@ -255,7 +255,7 @@ export function BaseCommandFields({
         <Group gap="lg" wrap="wrap">
           <Switch
             label="Exclude from UI"
-            color="yellow"
+            color="ptbWarning"
             checked={value.excludeFromUi}
             onChange={(e) => onChange({ excludeFromUi: e.currentTarget.checked })}
           />
@@ -267,7 +267,7 @@ export function BaseCommandFields({
             <div>
               <Switch
                 label="Source Only (Own Channel / Stream Together)"
-                color="yellow"
+                color="ptbWarning"
                 checked={value.sourceOnly}
                 onChange={(e) => onChange({ sourceOnly: e.currentTarget.checked })}
               />

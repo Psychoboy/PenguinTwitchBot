@@ -26,6 +26,7 @@ import {
   fetchFireworksQueueState,
   updateFireworksGlobalCap,
 } from '../../../api/liveToolsApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
@@ -100,7 +101,7 @@ function FireworksQueueContent() {
 
   if (query.isLoading) {
     return (
-      <Container fluid py="md">
+      <Container fluid py="sm">
         <Skeleton height={280} />
       </Container>
     );
@@ -108,7 +109,7 @@ function FireworksQueueContent() {
 
   if (!query.data) {
     return (
-      <Container fluid py="md">
+      <Container fluid py="sm">
         <QueryErrorAlert title="Could not load Fireworks Queue" error={query.error} onRetry={() => void query.refetch()} />
       </Container>
     );
@@ -125,46 +126,43 @@ function FireworksQueueContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <Sparkles size={24} color="var(--ptb-primary)" />
-              <Title order={2}>Fireworks Queue</Title>
-            </Group>
-            <Text size="xs" c="dimmed">
-              New sub-actions use their requested delay; legacy name-triggered launches use the per-widget legacy gap.
-            </Text>
-          </Stack>
-          <Group gap="xs" wrap="wrap">
-            {data.standaloneUrl && (
-              <Button
-                component="a"
-                href={data.standaloneUrl}
-                target="_blank"
-                rel="noreferrer"
-                size="xs"
-                variant="outline"
-                leftSection={<ExternalLink size={14} />}
-              >
-                Open Standalone Fireworks
+        <PageHeader
+          icon={Sparkles}
+          title="Fireworks Queue"
+          description="New sub-actions use their requested delay; legacy name-triggered launches use the per-widget legacy gap."
+          helpTopic="fireworks-queue"
+          actions={
+            <>
+              {data.standaloneUrl && (
+                <Button
+                  component="a"
+                  href={data.standaloneUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  size="sm"
+                  variant="outline"
+                  leftSection={<ExternalLink size={14} />}
+                >
+                  Open Standalone Fireworks
+                </Button>
+              )}
+              <Button size="sm" variant="outline" leftSection={<RefreshCw size={14} />} onClick={() => void query.refetch()}>
+                Refresh
               </Button>
-            )}
-            <Button size="xs" variant="outline" leftSection={<RefreshCw size={14} />} onClick={() => void query.refetch()}>
-              Refresh
-            </Button>
-            <Button
-              size="xs"
-              variant="outline"
-              color="ptbError"
-              leftSection={<Trash2 size={14} />}
-              disabled={totalPending === 0}
-              loading={clearAllMutation.isPending}
-              onClick={() => clearAllMutation.mutate()}
-            >
-              Clear All Pending
-            </Button>
-          </Group>
-        </Group>
+              <Button
+                size="sm"
+                variant="outline"
+                color="ptbError"
+                leftSection={<Trash2 size={14} />}
+                disabled={totalPending === 0}
+                loading={clearAllMutation.isPending}
+                onClick={() => clearAllMutation.mutate()}
+              >
+                Clear All Pending
+              </Button>
+            </>
+          }
+        />
 
         <Card withBorder className="ptb-surface" padding="md">
           <Group align="flex-end" wrap="wrap" gap="sm">

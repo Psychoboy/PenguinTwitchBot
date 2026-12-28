@@ -59,7 +59,7 @@ export function SeasonDateOverrides({ value, onChange }: { value: EmoteSeasonDat
                 <DayPicker label="From" month={row.startMonth} day={row.startDay} onChange={(m, d) => update(id, { startMonth: m, startDay: d })} />
                 <DayPicker label="To" month={row.endMonth} day={row.endDay} onChange={(m, d) => update(id, { endMonth: m, endDay: d })} />
                 <Select w={220} label="Decoration" data={DECORATIONS} value={row.season} allowDeselect={false} onChange={(v) => v && update(id, { season: v })} />
-                <ActionIcon variant="subtle" color="red" aria-label="Remove date override" onClick={() => remove(id)}>
+                <ActionIcon variant="subtle" color="ptbError" aria-label="Remove date override" onClick={() => remove(id)}>
                   <Trash2 size={16} />
                 </ActionIcon>
               </Group>

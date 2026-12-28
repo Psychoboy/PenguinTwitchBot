@@ -33,7 +33,7 @@ import {
   type GolfGameSettingsDto,
 } from '../../../api/dropGamesApi';
 import type { DropGameSoundConfigDto } from '../../../api/gamesAdminApi';
-import { ConfirmResetDefaultsModal } from './shared/ConfirmResetDefaultsModal';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { DropGameAudioPanel, type DropGameSoundItemSpec } from './shared/DropGameAudioPanel';
 import { DropGameLiveTesterCard } from './shared/DropGameLiveTesterCard';
 import { DropGameSessionDisplayPanel } from './shared/DropGameSessionDisplayPanel';
@@ -124,10 +124,10 @@ export function GolfGamePage() {
       helpTopic="golf-game"
       title="Golf (Chip & Putt)"
       description="Non-intrusive edge strip golf minigame featuring an invisible fairway, parabolic chip flight arcs, compact putting green with cup capture, and single or multi-stroke play."
-      icon={<Flag size={26} color="var(--ptb-primary)" />}
+      icon={Flag}
       featureEnabled={editor.data?.dropGamesEnabled ?? true}
       isLoading={editor.query.isLoading}
-      error={editor.query.isError && !editor.query.data ? (editor.query.error instanceof Error ? editor.query.error.message : 'Failed to load Golf settings.') : null}
+      error={!editor.query.data && editor.query.error}
       onRetry={() => void editor.query.refetch()}
       overlayUrl={overlayUrl}
       onSave={editor.saveNow}
@@ -477,13 +477,15 @@ export function GolfGamePage() {
         </Tabs>
       )}
 
-      <ConfirmResetDefaultsModal
+      <ConfirmDialog
         opened={editor.resetConfirmOpen}
         title="Reset Golf Settings to Defaults"
         message="Are you sure you want to reset all Golf (Chip & Putt) settings to defaults?"
-        loading={editor.resetting}
-        onCancel={() => editor.setResetConfirmOpen(false)}
+        pending={editor.resetting}
+        onClose={() => editor.setResetConfirmOpen(false)}
         onConfirm={editor.resetNow}
+        confirmLabel="Reset to Defaults"
+        confirmColor="ptbWarning"
       />
     </OverlayGameLayout>
   );

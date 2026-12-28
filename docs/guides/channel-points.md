@@ -10,7 +10,7 @@ Make something happen when a viewer redeems a reward with Twitch's channel point
 
 ## Read messages aloud
 
-Use the **TTS reader** recipe with a reward that asks for text. Pick the voices under **Configuration → Settings → Voices**. Several run on your own computer and need no account.
+Use the **TTS reader** recipe with a reward that asks for text. Pick the voices under **Settings → Voices**. Several run on your own computer and need no account.
 
 ::: tip
 Anything a viewer types gets read out. Make the reward expensive enough that people think first, and leave **Skip Queue** off if you'd like redemptions to wait in your Twitch queue, where you can refund them.
@@ -18,7 +18,7 @@ Anything a viewer types gets read out. Make the reward expensive enough that peo
 
 ## Manage your rewards
 
-**Configuration → Points & Rewards → Channel Points** lists every reward on your channel. Click **Create Reward** to add one.
+**Points & Rewards → Channel Points** lists every reward on your channel. Click **Create Reward** to add one.
 
 | Setting | What it does |
 |---|---|

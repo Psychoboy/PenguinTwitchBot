@@ -1,12 +1,12 @@
-import { Card, Container, Group, Stack, Tabs, Text, Title } from '@mantine/core';
+import { Card, Container, Stack, Tabs, Text } from '@mantine/core';
 import { CalendarClock, Coins, HandCoins, Receipt, SlidersHorizontal, Trophy, UsersRound, Wallet } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { PageHeader } from '../../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../../components/AdminAccessGuard';
 import { ProviderSettingsBrowser } from '../ProviderSettingsBrowser';
 import { PointTypesTab } from './PointTypesTab';
 import { MaxBetTab, MiscAssignmentsTab, PassivePointsTab, TaxTab, TopTab } from './PointValueTabs';
-import { HelpButton } from '../../../../components/help/HelpButton';
 
 const TABS = ['types', 'misc', 'max-bet', 'tax', 'top', 'passive', 'activities'] as const;
 type TabId = (typeof TABS)[number];
@@ -41,17 +41,12 @@ function PointSettingsContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Stack gap={2}>
-          <Group gap="xs">
-            <Coins size={26} color="var(--ptb-primary)" />
-            <Title order={2}>Point Settings</Title>
-            <HelpButton topic="point-settings" />
-          </Group>
-          <Text size="xs" c="dimmed">
-            Manage point types and the remaining miscellaneous point mappings. Dedicated games and reward settings have their own
-            point-type controls.
-          </Text>
-        </Stack>
+        <PageHeader
+          icon={Coins}
+          title="Point Settings"
+          description="Manage point types and the remaining miscellaneous point mappings. Dedicated games and reward settings have their own point-type controls."
+          helpTopic="point-settings"
+        />
 
         <Card withBorder className="ptb-surface" padding="md">
           <Tabs value={tab} onChange={selectTab}>

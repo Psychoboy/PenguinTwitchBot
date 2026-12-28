@@ -3,7 +3,6 @@ import {
   Button,
   Divider,
   Group,
-  Modal,
   NumberInput,
   Paper,
   SimpleGrid,
@@ -15,6 +14,7 @@ import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
 import { AlertTriangle, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import {
   resetAllFishingUserData,
   saveFishingCoreSettings,
@@ -445,43 +445,15 @@ export function FishingSettingsTab({
         </Group>
       </Paper>
 
-      <Modal
+      <ConfirmDialog
         opened={resetOpen}
-        onClose={() => {
-          if (!resetMutation.isPending) setResetOpen(false);
-        }}
-        closeOnClickOutside={!resetMutation.isPending}
-        closeOnEscape={!resetMutation.isPending}
-        withCloseButton={!resetMutation.isPending}
-        title="Confirm Reset All User Data"
-        size="sm"
-        centered
-      >
-        <Stack gap="md">
-          <Text size="sm">
-            Are you sure you want to permanently wipe all player catches, gold balances, and inventories? This cannot be undone.
-          </Text>
-          <Group justify="flex-end" gap="xs">
-            <Button
-              size="xs"
-              variant="default"
-              disabled={resetMutation.isPending}
-              onClick={() => setResetOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              size="xs"
-              color="ptbError"
-              loading={resetMutation.isPending}
-              disabled={resetMutation.isPending}
-              onClick={() => resetMutation.mutate()}
-            >
-              Yes, Reset Everything
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        title="Reset All User Data"
+        message="Permanently wipe all player catches, gold balances, and inventories? This cannot be undone."
+        confirmLabel="Yes, Reset Everything"
+        pending={resetMutation.isPending}
+        onConfirm={() => resetMutation.mutate()}
+        onClose={() => setResetOpen(false)}
+      />
     </Stack>
   );
 }

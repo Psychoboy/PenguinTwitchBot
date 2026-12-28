@@ -4,19 +4,17 @@ import {
   Button,
   Card,
   Container,
-  Group,
   Skeleton,
   Stack,
   Table,
   Text,
-  Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clock, RefreshCw, RotateCcw } from 'lucide-react';
 import { fetchActiveCooldowns, resetActiveCooldown } from '../../../api/commandsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 export function CommandCooldownsPage() {
@@ -44,34 +42,30 @@ function CommandCooldownsContent() {
     onError: (err) => notifications.show({ title: 'Reset Failed', message: err instanceof Error ? err.message : 'Error', color: 'ptbError' }),
   });
 
-  if (query.isLoading) return <Container fluid py="md"><Skeleton height={220} /></Container>;
-  if (query.isError) return <Container fluid py="md"><QueryErrorAlert title="Failed to load cooldowns" error={query.error} onRetry={() => void query.refetch()} /></Container>;
+  if (query.isLoading) return <Container fluid py="sm"><Skeleton height={220} /></Container>;
+  if (query.isError) return <Container fluid py="sm"><QueryErrorAlert title="Failed to load cooldowns" error={query.error} onRetry={() => void query.refetch()} /></Container>;
 
   const items = query.data ?? [];
 
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" wrap="wrap">
-          <Group gap="xs">
-            <Clock size={24} color="var(--ptb-primary)" />
-            <Stack gap={0}>
-              <Title order={2}>Active Command Cooldowns</Title>
-              <Text size="xs" c="dimmed">
-                Inspect active user and global command cooldown timers, with the ability to reset timers on demand.
-              </Text>
-            </Stack>
-            <HelpButton topic="command-cooldowns" />
-          </Group>
-          <Group gap="xs">
-            <Badge color="ptbInfo" variant="light" size="md">
-              {items.length} Active {items.length === 1 ? 'Cooldown' : 'Cooldowns'}
-            </Badge>
-            <Button size="xs" variant="outline" leftSection={<RefreshCw size={14} />} onClick={() => void query.refetch()}>
-              Refresh
-            </Button>
-          </Group>
-        </Group>
+        <PageHeader
+          icon={Clock}
+          title="Command Cooldowns"
+          description="Inspect active user and global command cooldown timers, with the ability to reset timers on demand."
+          helpTopic="command-cooldowns"
+          actions={
+            <>
+              <Badge color="ptbInfo" variant="light" size="md">
+                {items.length} Active {items.length === 1 ? 'Cooldown' : 'Cooldowns'}
+              </Badge>
+              <Button size="sm" variant="outline" leftSection={<RefreshCw size={14} />} onClick={() => void query.refetch()}>
+                Refresh
+              </Button>
+            </>
+          }
+        />
 
         <Card withBorder className="ptb-surface" padding="md">
           {items.length === 0 ? (

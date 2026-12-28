@@ -4,7 +4,7 @@ Rolling credits for the end of your stream, filled in with that stream's followe
 
 ## Set it up
 
-1. Open **Stream Tools → Stream Credits**. The preview on the right shows how it looks with made-up names.
+1. Open **Overlays & OBS → Stream Credits**. The preview on the right shows how it looks with made-up names.
 2. Choose a theme and check the sections. Click **Save Profile**.
 3. Add it to OBS in one of two ways:
    - Click **Copy OBS URL** and add it as a **Browser** source, `1920` × `1080`

@@ -32,10 +32,10 @@ import {
   saveGiveawayPrize,
   type GiveawayFairnessReportDto,
 } from '../../../api/liveToolsApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { MarkdownEditor } from '../../../components/MarkdownEditor';
 import { MediaUrlPicker } from '../../../components/MediaUrlPicker';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
@@ -184,7 +184,7 @@ function GiveawaySettingsContent() {
 
   if (query.isLoading) {
     return (
-      <Container fluid py="md">
+      <Container fluid py="sm">
         <Skeleton height={360} />
       </Container>
     );
@@ -192,7 +192,7 @@ function GiveawaySettingsContent() {
 
   if (!query.data) {
     return (
-      <Container fluid py="md">
+      <Container fluid py="sm">
         <QueryErrorAlert title="Could not load giveaway settings" error={query.error} onRetry={() => void query.refetch()} />
       </Container>
     );
@@ -214,16 +214,12 @@ function GiveawaySettingsContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Stack gap={2}>
-          <Group gap="xs">
-            <Gift size={26} color="var(--ptb-primary)" />
-            <Title order={2}>Giveaway Settings</Title>
-            <HelpButton topic="giveaway-settings" />
-          </Group>
-          <Text size="xs" c="dimmed">
-            Configure current prize details, entry ticket costs, point currency, rules, and fairness diagnostics.
-          </Text>
-        </Stack>
+        <PageHeader
+          icon={Gift}
+          title="Giveaway Settings"
+          description="Configure current prize details, entry ticket costs, point currency, rules, and fairness diagnostics."
+          helpTopic="giveaway-settings"
+        />
 
         <Card withBorder className="ptb-surface" padding="md">
           <Stack gap="sm">

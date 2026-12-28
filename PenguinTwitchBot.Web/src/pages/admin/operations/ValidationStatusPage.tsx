@@ -15,7 +15,6 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
   Tooltip,
   UnstyledButton,
 } from '@mantine/core';
@@ -33,11 +32,11 @@ import {
   type ValidationStatusIssueDto,
   type ValidationStatusResultDto,
 } from '../../../api/operationsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
-import { HelpButton } from '../../../components/help/HelpButton';
 
 const QUERY_KEY = ['admin-validation'];
 const RUNNING_POLL_MS = 2000;
@@ -150,29 +149,24 @@ function ValidationStatusContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <Bug size={26} color="var(--ptb-primary)" />
-              <Title order={2}>Validation Status</Title>
-              <HelpButton topic="validation-status" />
-            </Group>
-            <Text size="xs" c="dimmed">
-              Checks your actions, triggers, commands, timers, OBS connections and point settings for things that will not work as
-              intended.
-            </Text>
-          </Stack>
-          <Group gap="sm">
-            {result && (
-              <Text size="xs" c="dimmed">
-                Last run <RelativeTime span size="xs" value={result.validationDateUtc} />
-              </Text>
-            )}
-            <Button leftSection={<Play size={14} />} loading={running} onClick={() => runMutation.mutate(false)}>
-              {result ? 'Run Again' : 'Run Validation'}
-            </Button>
-          </Group>
-        </Group>
+        <PageHeader
+          icon={Bug}
+          title="Validation Status"
+          description="Checks your actions, triggers, commands, timers, OBS connections and point settings for things that will not work as intended."
+          helpTopic="validation-status"
+          actions={
+            <>
+              {result && (
+                <Text size="xs" c="dimmed">
+                  Last run <RelativeTime span size="xs" value={result.validationDateUtc} />
+                </Text>
+              )}
+              <Button leftSection={<Play size={14} />} loading={running} onClick={() => runMutation.mutate(false)}>
+                {result ? 'Run Again' : 'Run Validation'}
+              </Button>
+            </>
+          }
+        />
 
         {query.isLoading ? (
           <Skeleton height={240} />

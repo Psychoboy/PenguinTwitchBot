@@ -10,11 +10,11 @@ The bot makes a backup each time it starts and once a day, and deletes old ones.
 
 ## Keep a copy elsewhere
 
-A backup on the same disk doesn't help if the disk fails. Open **Configuration → Tools → Backups** and click **Download** now and then. Do it before big changes too.
+A backup on the same disk doesn't help if the disk fails. Open **Maintenance → Backups** and click **Download** now and then. Do it before big changes too.
 
 ## Restore
 
-1. Open **Configuration → Tools → Backups**.
+1. Open **Maintenance → Backups**.
 2. If the backup isn't in the list, click **Upload Backup (.zip)**. If it's larger than 2 GB, copy it into `Data/backups` instead.
 3. Click **Restore** next to it and confirm.
 

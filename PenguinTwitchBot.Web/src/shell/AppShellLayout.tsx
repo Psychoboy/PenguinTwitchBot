@@ -8,8 +8,6 @@ import {
   Button,
   Group,
   Menu,
-  NavLink,
-  ScrollArea,
   Stack,
   Text,
   Tooltip,
@@ -17,32 +15,19 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import {
   AlertTriangle,
-  ChartColumn,
   Check,
-  CircleHelp,
   CloudOff,
   BookOpen,
   Code2,
-  Fish,
-  Gamepad2,
-  Gift,
-  Home,
   LogIn,
   LogOut,
   Menu as MenuIcon,
   Moon,
-  Music,
-  Package,
   Palette,
-  Quote,
   Radio,
   Rocket,
-  ShoppingCart,
   Sun,
-  Terminal,
-  Trophy,
   User,
-  Volume2,
 } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
@@ -50,8 +35,8 @@ import { DOCS_URL } from '../api/docs';
 import { useAppBootstrap } from '../hooks/useAppBootstrap';
 import { useSignalR } from '../realtime/SignalRProvider';
 import { usePtbTheme } from '../theme/ThemeProvider';
-import { AdminNavSection } from './AdminNavSection';
 import { AnnouncementBanners } from './AnnouncementBanners';
+import { AppNavigation } from './AppNavigation';
 import { AppUpdateBanner } from './AppUpdateBanner';
 
 export function AppShellLayout() {
@@ -61,7 +46,7 @@ export function AppShellLayout() {
   const { themes, activeThemeId, isDarkMode, selectTheme, toggleDarkMode } = usePtbTheme();
   const { status: signalRStatus, streamOnlineOverride, twitchServiceStatusOverride } = useSignalR();
 
-  const { bootstrap, user, isStreamer, isEditorOrStreamer, isModeratorOrStreamer, isStaff } = useAppBootstrap();
+  const { bootstrap, user, isAuthenticated, isStreamer, isEditorOrStreamer, isModeratorOrStreamer, isStaff } = useAppBootstrap();
 
   useEffect(() => {
     closeMobile();
@@ -265,146 +250,9 @@ export function AppShellLayout() {
       </AppShell.Header>
 
       <AppShell.Navbar className="ptb-navbar" p="xs">
-        <AppShell.Section grow component={ScrollArea}>
-          <NavLink
-            component={Link}
-            to="/"
-            label="Home"
-            leftSection={<Home size={16} />}
-            active={location.pathname === '/'}
-            className="ptb-nav-link"
-          />
-
-          <NavLink
-            component={Link}
-            to="/play"
-            label="Live Games"
-            leftSection={<Gamepad2 size={16} />}
-            active={location.pathname === '/play'}
-            className="ptb-nav-link"
-          />
-
-          <NavLink
-            component={Link}
-            to="/commands"
-            label="Commands"
-            leftSection={<Terminal size={16} />}
-            active={location.pathname === '/commands'}
-            className="ptb-nav-link"
-          />
-
-          <NavLink
-            component={Link}
-            to="/acommands"
-            label="Audio Commands"
-            leftSection={<Volume2 size={16} />}
-            active={location.pathname === '/acommands'}
-            className="ptb-nav-link"
-          />
-
-          {isFeatureEnabled('GiveawayFeature', true) && (
-            <NavLink
-              component={Link}
-              to="/giveaway"
-              label="Giveaway"
-              leftSection={<Gift size={16} />}
-              active={location.pathname === '/giveaway'}
-              className="ptb-nav-link"
-            />
-          )}
-
-          {isFeatureEnabled('QuoteSystem', true) && (
-            <NavLink
-              component={Link}
-              to="/quotes"
-              label="Quotes"
-              leftSection={<Quote size={16} />}
-              active={location.pathname === '/quotes'}
-              className="ptb-nav-link"
-            />
-          )}
-
-          <NavLink
-            component={Link}
-            to="/songrequests"
-            label="Song Requests"
-            leftSection={<Music size={16} />}
-            active={location.pathname === '/songrequests'}
-            className="ptb-nav-link"
-          />
-
-          <NavLink
-            component={Link}
-            to="/leaderboards"
-            label="Leaderboards"
-            leftSection={<Trophy size={16} />}
-            active={location.pathname === '/leaderboards'}
-            className="ptb-nav-link"
-          />
-
-          {isFeatureEnabled('Fishing', false) && (
-            <NavLink
-              component="button"
-              type="button"
-              label="Fishing"
-              leftSection={<Fish size={16} />}
-              defaultOpened={location.pathname.startsWith('/fishing/')}
-              className="ptb-nav-link"
-            >
-              <NavLink
-                component={Link}
-                to="/fishing/leaderboard"
-                leftSection={<ChartColumn size={16} />}
-                label="Leaderboard"
-                active={location.pathname === '/fishing/leaderboard'}
-                className="ptb-nav-link"
-              />
-              <NavLink
-                component={Link}
-                to="/fishing/tournaments"
-                leftSection={<Trophy size={16} />}
-                label="Tournaments"
-                active={location.pathname === '/fishing/tournaments'}
-                className="ptb-nav-link"
-              />
-              {user?.isAuthenticated && (
-                <>
-                  <NavLink
-                    component={Link}
-                    to="/fishing/shop"
-                leftSection={<ShoppingCart size={16} />}
-                    label="Shop"
-                    active={location.pathname === '/fishing/shop'}
-                    className="ptb-nav-link"
-                  />
-                  <NavLink
-                    component={Link}
-                    to="/fishing/inventory"
-                leftSection={<Package size={16} />}
-                    label="My Inventory"
-                    active={location.pathname === '/fishing/inventory'}
-                    className="ptb-nav-link"
-                  />
-                </>
-              )}
-              <NavLink
-                component={Link}
-                to="/fishing/help"
-                leftSection={<CircleHelp size={16} />}
-                label="Help Guide"
-                active={location.pathname === '/fishing/help'}
-                className="ptb-nav-link"
-              />
-            </NavLink>
-          )}
-
-          <AdminNavSection
-            isStreamer={isStreamer}
-            isEditorOrStreamer={isEditorOrStreamer}
-            isModeratorOrStreamer={isModeratorOrStreamer}
-            isFeatureEnabled={isFeatureEnabled}
-          />
-        </AppShell.Section>
+        <AppNavigation
+          ctx={{ isAuthenticated, isStreamer, isEditorOrStreamer, isModeratorOrStreamer, isFeatureEnabled }}
+        />
 
         <AppShell.Section pt="xs" style={{ borderTop: '1px solid var(--ptb-divider)' }}>
           <Stack gap={4} px="xs">

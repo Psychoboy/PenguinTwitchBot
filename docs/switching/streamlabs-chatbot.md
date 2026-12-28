@@ -15,7 +15,7 @@ Like Streamlabs Chatbot, this bot runs on your own computer and keeps your data 
 | Minigames | **Games → Chat Games** |
 | Giveaway | **Giveaways** |
 | Song request | [Song requests](/guides/song-requests) |
-| Quotes | **Community → Manage Quotes**, or `!addquote` in chat |
+| Quotes | **Viewers → Manage Quotes**, or `!addquote` in chat |
 | Counters | **Actions → Counters** |
 | Notifications | [Alerts](/guides/alerts) |
 | Python scripts | Actions, including steps that call web addresses |

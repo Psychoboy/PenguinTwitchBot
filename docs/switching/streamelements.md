@@ -13,13 +13,13 @@ This bot has no tipping page or merch store. If you use those, keep StreamElemen
 | Command level, cooldown | **Commands → Action Commands** |
 | Timers | **Create from Recipe → Timed announcements** |
 | Chat alerts, AlertBox | [Alerts](/guides/alerts) |
-| Overlay editor | **Stream Tools → Overlay Editor** |
+| Overlay editor | **Overlays & OBS → Overlay Editor** |
 | Loyalty points | [Points](/guides/points) |
 | Stream store | Commands or channel point rewards that cost points |
 | Raffle, roulette, slots, duel | [Games](/guides/games) and [raffles](/guides/raffles) |
 | Giveaways | **Giveaways** |
-| Spam filters | **Community → Blacklist**, and Twitch's AutoMod |
-| Quotes, counters | **Community → Manage Quotes**, **Actions → Counters** |
+| Spam filters | **Viewers → Blacklist**, and Twitch's AutoMod |
+| Quotes, counters | **Viewers → Manage Quotes**, **Actions → Counters** |
 | Custom widgets | Not supported. Add them to OBS as their own browser source |
 
 ## Variables

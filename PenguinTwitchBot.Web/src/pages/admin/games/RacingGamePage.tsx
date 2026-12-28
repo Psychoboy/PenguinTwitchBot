@@ -43,7 +43,7 @@ import {
   type RacingGameStateDto,
 } from '../../../api/dropGamesApi';
 import type { DropGameSoundConfigDto } from '../../../api/gamesAdminApi';
-import { ConfirmResetDefaultsModal } from './shared/ConfirmResetDefaultsModal';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { DropGameAudioPanel, type DropGameSoundItemSpec } from './shared/DropGameAudioPanel';
 import { GameOutcomeAutomationPanel } from './shared/GameOutcomeAutomationPanel';
 import { OverlayGameLayout } from './shared/OverlayGameLayout';
@@ -253,16 +253,10 @@ export function RacingGamePage() {
       helpTopic="racing-game"
       title="Racing Minigame"
       description="Non-intrusive stream overlay racing minigame featuring perimeter & edge tracks, mass-start Grand Prix, solo time trials, drafting boosts, and vehicle bumping collisions."
-      icon={<Car size={26} color="var(--ptb-primary)" />}
+      icon={Car}
       featureEnabled={editor.data?.dropGamesEnabled ?? true}
       isLoading={editor.query.isLoading}
-      error={
-        editor.query.isError
-          ? editor.query.error instanceof Error
-            ? editor.query.error.message
-            : 'Failed to load Racing Minigame settings.'
-          : null
-      }
+      error={!editor.query.data && editor.query.error}
       onRetry={() => void editor.query.refetch()}
       overlayUrl={overlayUrl}
       onSave={editor.saveNow}
@@ -821,13 +815,15 @@ export function RacingGamePage() {
         </Tabs>
       )}
 
-      <ConfirmResetDefaultsModal
+      <ConfirmDialog
         opened={editor.resetConfirmOpen}
-        onCancel={() => editor.setResetConfirmOpen(false)}
+        onClose={() => editor.setResetConfirmOpen(false)}
         title="Reset Racing Settings"
         message="Reset all Racing Minigame settings to default values?"
         onConfirm={editor.resetNow}
-        loading={editor.resetting}
+        pending={editor.resetting}
+        confirmLabel="Reset to Defaults"
+        confirmColor="ptbWarning"
       />
     </OverlayGameLayout>
   );

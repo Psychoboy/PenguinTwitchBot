@@ -121,13 +121,13 @@ An alias is a second name. In **Commands → Aliases**, enter the new name and t
 
 Anything typed after the alias is passed on: with `p` for `getpoints`, `!p ninja` works like `!getpoints ninja`. Ranks and cooldowns come from the real command.
 
-Aliases need the **Alias** feature turned on under **Configuration → Bot Settings**.
+Aliases need the **Alias** feature turned on under **Settings → Bot Settings**.
 
 ## Audio commands
 
 The quick way to give a sound its own command.
 
-1. Upload the sound under **Configuration → Tools → Media Library**.
+1. Upload the sound under **Overlays & OBS → Media Library**.
 2. In **Commands → Audio Commands**, click **New Audio Command**, name it and choose the sound.
 
 It plays through your [overlay](/guides/alerts). To do anything more, such as showing a picture, make an action with **Play Sound** instead.
@@ -144,7 +144,7 @@ Viewers can see your commands on the bot's **Commands** page, if you've [made th
 
 ## A command doesn't work
 
-1. Open **Actions → History**. If the action is there, the command worked and a step went wrong.
+1. Open **Actions → Action History**. If the action is there, the command worked and a step went wrong.
 2. If it isn't there, check that the command isn't **Disabled**, that your rank is high enough, and that it isn't cooling down.
 3. Check the action is **Enabled**, and that **Online Only** is off if you're testing offline.
 4. Check the action has a **Chat Command** trigger for this command.

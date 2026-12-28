@@ -3,6 +3,7 @@ import {
   Badge,
   Button,
   Code,
+  Container,
   Group,
   List,
   Paper,
@@ -10,7 +11,6 @@ import {
   Stack,
   Table,
   Text,
-  Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -21,13 +21,16 @@ import {
   processAllFishingImages,
   type BatchImageProcessResponseDto,
 } from '../../../api/fishingToolsApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
-import { HelpButton } from '../../../components/help/HelpButton';
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 export function ImageProcessingPage() {
   return (
     <AdminAccessGuard>
-      <ImageProcessingContent />
+      <Container fluid py="sm">
+        <ImageProcessingContent />
+      </Container>
     </AdminAccessGuard>
   );
 }
@@ -63,16 +66,12 @@ function ImageProcessingContent() {
 
   return (
     <Stack gap="md">
-      <Group gap="sm">
-        <ImageIcon size={26} color="var(--ptb-primary)" />
-        <div>
-          <Title order={3}>Manage Images</Title>
-          <Text size="xs" c="dimmed">
-            Batch-generate optimized WebP fish image variants for overlays, leaderboards, and the Fish Dex.
-          </Text>
-        </div>
-        <HelpButton topic="image-processing" />
-      </Group>
+      <PageHeader
+        icon={ImageIcon}
+        title="Manage Images"
+        description="Batch-generate optimized WebP fish image variants for overlays, leaderboards, and the Fish Dex."
+        helpTopic="image-processing"
+      />
 
       {/* Card 1: Batch Process Existing Images */}
       <Paper withBorder p="md" radius="sm" className="ptb-surface">
@@ -186,18 +185,7 @@ function ImageProcessingContent() {
           {statsQuery.isLoading ? (
             <Skeleton height={90} />
           ) : statsQuery.isError && !statsQuery.data ? (
-            <Alert color="ptbError" icon={<AlertCircle size={15} />}>
-              <Group justify="space-between">
-                <Text size="xs">
-                  {statsQuery.error instanceof Error
-                    ? statsQuery.error.message
-                    : 'Failed to load image stats.'}
-                </Text>
-                <Button size="compact-xs" variant="light" onClick={() => void statsQuery.refetch()}>
-                  Retry
-                </Button>
-              </Group>
-            </Alert>
+            <QueryErrorAlert title="Could not load image stats" error={statsQuery.error} onRetry={() => void statsQuery.refetch()} />
           ) : statsQuery.data ? (
             <Table verticalSpacing="xs" className="ptb-table">
               <Table.Tbody>

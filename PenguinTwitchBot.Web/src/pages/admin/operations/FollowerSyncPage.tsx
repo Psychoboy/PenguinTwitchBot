@@ -15,7 +15,6 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
@@ -36,6 +35,7 @@ import {
   type FollowerSortKey,
   type FollowerSyncStatusDto,
 } from '../../../api/operationsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
@@ -181,43 +181,40 @@ function FollowerSyncContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <UserCheck size={26} color="var(--ptb-primary)" />
-              <Title order={2}>Follower Sync</Title>
-            </Group>
-            <Text size="xs" c="dimmed">
-              Persists channel followers so viewers who unfollow and re-follow do not re-trigger follow events or actions.
-            </Text>
-          </Stack>
-          <Group gap="xs">
-            {sync?.canCancel && (
+        <PageHeader
+          icon={UserCheck}
+          title="Follower Sync"
+          description="Persists channel followers so viewers who unfollow and re-follow do not re-trigger follow events or actions."
+          helpTopic="follower-sync"
+          actions={
+            <>
+              {sync?.canCancel && (
+                <Button
+                  variant="outline"
+                  color="ptbError"
+                  leftSection={<Ban size={14} />}
+                  loading={cancelMutation.isPending}
+                  onClick={() => cancelMutation.mutate()}
+                  aria-label="Cancel follower sync"
+                >
+                  Cancel
+                </Button>
+              )}
               <Button
                 variant="outline"
-                color="ptbError"
-                leftSection={<Ban size={14} />}
-                loading={cancelMutation.isPending}
-                onClick={() => cancelMutation.mutate()}
-                aria-label="Cancel follower sync"
+                color="ptbWarning"
+                leftSection={<BrushCleaning size={14} />}
+                disabled={busy}
+                onClick={() => setConfirmFull(true)}
               >
-                Cancel
+                Full Resync
               </Button>
-            )}
-            <Button
-              variant="outline"
-              color="ptbWarning"
-              leftSection={<BrushCleaning size={14} />}
-              disabled={busy}
-              onClick={() => setConfirmFull(true)}
-            >
-              Full Resync
-            </Button>
-            <Button leftSection={<RefreshCw size={14} />} loading={busy} onClick={() => startMutation.mutate(false)}>
-              Sync New Followers
-            </Button>
-          </Group>
-        </Group>
+              <Button leftSection={<RefreshCw size={14} />} loading={busy} onClick={() => startMutation.mutate(false)}>
+                Sync New Followers
+              </Button>
+            </>
+          }
+        />
 
         <Alert color="ptbInfo" variant="light">
           <Text size="sm">

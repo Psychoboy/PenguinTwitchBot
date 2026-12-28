@@ -38,7 +38,7 @@ import {
   type ParachuteGameSettingsDto,
 } from '../../../api/dropGamesApi';
 import type { DropGameSoundConfigDto } from '../../../api/gamesAdminApi';
-import { ConfirmResetDefaultsModal } from './shared/ConfirmResetDefaultsModal';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { DropGameAudioPanel, type DropGameSoundItemSpec } from './shared/DropGameAudioPanel';
 import { DropGameLiveTesterCard } from './shared/DropGameLiveTesterCard';
 import { DropGameSessionDisplayPanel } from './shared/DropGameSessionDisplayPanel';
@@ -148,10 +148,10 @@ export function ParachuteDropPage() {
       helpTopic="parachute-game"
       title="Parachute Drop"
       description="Customizable stream overlay minigame with seasonal themes, interactive droplets, rocket sabotage, and landing bullseye scoring."
-      icon={<Wind size={26} color="var(--ptb-primary)" />}
+      icon={Wind}
       featureEnabled={editor.data?.dropGamesEnabled ?? true}
       isLoading={editor.query.isLoading}
-      error={editor.query.isError && !editor.query.data ? (editor.query.error instanceof Error ? editor.query.error.message : 'Failed to load Parachute settings.') : null}
+      error={!editor.query.data && editor.query.error}
       onRetry={() => void editor.query.refetch()}
       overlayUrl={overlayUrl}
       onSave={editor.saveNow}
@@ -496,13 +496,15 @@ export function ParachuteDropPage() {
         </Tabs>
       )}
 
-      <ConfirmResetDefaultsModal
+      <ConfirmDialog
         opened={editor.resetConfirmOpen}
         title="Reset Parachute Settings to Defaults"
         message="Are you sure you want to reset all Parachute Drop settings to defaults?"
-        loading={editor.resetting}
-        onCancel={() => editor.setResetConfirmOpen(false)}
+        pending={editor.resetting}
+        onClose={() => editor.setResetConfirmOpen(false)}
         onConfirm={editor.resetNow}
+        confirmLabel="Reset to Defaults"
+        confirmColor="ptbWarning"
       />
     </OverlayGameLayout>
   );

@@ -1,5 +1,4 @@
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -19,7 +18,6 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
   ChevronRight,
   Gamepad2,
   Palette,
@@ -39,29 +37,9 @@ import {
   type GameHubItemDto,
   type GamePacingDto,
 } from '../../../api/gamesAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
-import { HelpButton } from '../../../components/help/HelpButton';
-
-const SPA_GAME_ROUTES = new Set([
-  '/games',
-  '/games/chat-settings',
-  '/games/raffles',
-  '/games/themes',
-  '/games/parachute',
-  '/games/plinko',
-  '/games/balloon',
-  '/games/golf',
-  '/games/racing',
-  '/games/platform',
-  '/games/ufoclaw',
-  '/games/starship',
-  '/wheelspin',
-]);
-
-function isSpaRoute(route: string): boolean {
-  const path = route.split('?')[0].toLowerCase();
-  return SPA_GAME_ROUTES.has(path);
-}
+import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 
 export function GamesHubPage() {
   const queryClient = useQueryClient();
@@ -184,7 +162,6 @@ export function GamesHubPage() {
   };
 
   const renderGameCard = (game: GameHubItemDto, buttonLabel: string) => {
-    const spa = isSpaRoute(game.route);
     return (
       <Card
         key={game.id}
@@ -209,29 +186,9 @@ export function GamesHubPage() {
           <Text size="xs">
             Command: <Code>{game.commandLabel}</Code>
           </Text>
-          {spa ? (
-            <Button
-              component={Link}
-              to={game.route}
-              variant="outline"
-              size="xs"
-              leftSection={<Settings size={13} />}
-              fullWidth
-            >
-              {buttonLabel}
-            </Button>
-          ) : (
-            <Button
-              component="a"
-              href={game.route}
-              variant="outline"
-              size="xs"
-              leftSection={<Settings size={13} />}
-              fullWidth
-            >
-              {buttonLabel}
-            </Button>
-          )}
+          <Button component={Link} to={game.route} variant="outline" size="xs" leftSection={<Settings size={13} />} fullWidth>
+            {buttonLabel}
+          </Button>
         </Stack>
       </Card>
     );
@@ -242,18 +199,14 @@ export function GamesHubPage() {
 
   return (
     <AdminAccessGuard>
-      <Container fluid px="md" py="sm">
+      <Container fluid py="sm">
         <Stack gap="lg">
-          <Group gap="sm" align="center">
-            <Gamepad2 size={28} color="var(--ptb-primary)" />
-            <div>
-              <Title order={2}>Games</Title>
-              <Text size="xs" c="dimmed">
-                Manage overlay games, chat games, and stream chat pacing.
-              </Text>
-            </div>
-            <HelpButton topic="games-hub" />
-          </Group>
+          <PageHeader
+            icon={Gamepad2}
+            title="All Games"
+            description="Manage overlay games, chat games, and stream chat pacing."
+            helpTopic="games-hub"
+          />
 
           {hubQuery.isLoading ? (
             <Stack gap="sm">
@@ -261,18 +214,7 @@ export function GamesHubPage() {
               <Skeleton height={240} />
             </Stack>
           ) : !data ? (
-            <Alert color="ptbError" icon={<AlertCircle size={16} />}>
-              <Group justify="space-between" gap="xs">
-                <Text size="sm">
-                  {hubQuery.error instanceof Error
-                    ? hubQuery.error.message
-                    : 'Failed to load Games Hub.'}
-                </Text>
-                <Button size="xs" variant="light" color="ptbError" onClick={() => void hubQuery.refetch()}>
-                  Retry
-                </Button>
-              </Group>
-            </Alert>
+            <QueryErrorAlert title="Could not load games" error={hubQuery.error} onRetry={() => void hubQuery.refetch()} />
           ) : (
             <>
               <Paper withBorder p="md" radius="sm" className="ptb-surface">

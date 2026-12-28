@@ -637,5 +637,77 @@
       { "title": "Themes & Customization", "icon": "Palette", "file": "drop-games/themes.md" },
       { "title": "Overlays & Media", "icon": "Tv", "file": "drop-games/overview.md" }
     ]
+  },
+  {
+    "id": "subscribers",
+    "section": "Community",
+    "title": "Subscribers Guide",
+    "icon": "Stars",
+    "tabs": [
+      { "title": "Overview", "icon": "ListAlt", "file": "subscribers/overview.md", "docs": "features/community#subscribers" }
+    ]
+  },
+  {
+    "id": "manage-quotes",
+    "section": "Community",
+    "title": "Manage Quotes Guide",
+    "icon": "Message",
+    "tabs": [
+      { "title": "Overview", "icon": "ListAlt", "file": "quotes/manage.md", "docs": "features/community#quotes" }
+    ]
+  },
+  {
+    "id": "follower-sync",
+    "section": "Community",
+    "title": "Follower Sync Guide",
+    "icon": "Update",
+    "tabs": [
+      { "title": "Overview", "icon": "ListAlt", "file": "followers/sync.md", "docs": "features/community#followers" }
+    ]
+  },
+  {
+    "id": "media-library",
+    "section": "Stream tools",
+    "title": "Media Library Guide",
+    "icon": "Collections",
+    "tabs": [
+      { "title": "Overview", "icon": "ListAlt", "file": "media/library.md", "docs": "features/settings#media-library" }
+    ]
+  },
+  {
+    "id": "announcements",
+    "section": "Settings and tools",
+    "title": "Announcements Guide",
+    "icon": "Campaign",
+    "tabs": [
+      { "title": "Overview", "icon": "ListAlt", "file": "announcements/overview.md", "docs": "features/settings#announcements" }
+    ]
+  },
+  {
+    "id": "fireworks-queue",
+    "section": "Stream tools",
+    "title": "Fireworks Queue Guide",
+    "icon": "Celebration",
+    "tabs": [
+      { "title": "Overview", "icon": "ListAlt", "file": "fireworks/queue.md", "docs": "features/overlay-editor#fireworks-queue" }
+    ]
+  },
+  {
+    "id": "raffle-defaults",
+    "section": "Games",
+    "title": "Raffle Defaults Guide",
+    "icon": "ConfirmationNumber",
+    "tabs": [
+      { "title": "Overview", "icon": "ListAlt", "file": "raffles/defaults.md", "docs": "guides/raffles#choose-the-points" }
+    ]
+  },
+  {
+    "id": "usage-analytics",
+    "section": "Settings and tools",
+    "title": "Usage Analytics Guide",
+    "icon": "Analytics",
+    "tabs": [
+      { "title": "Overview", "icon": "ListAlt", "file": "analytics/overview.md", "docs": "features/settings#usage-analytics" }
+    ]
   }
 ]

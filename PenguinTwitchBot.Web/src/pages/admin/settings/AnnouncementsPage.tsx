@@ -13,7 +13,6 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -31,6 +30,7 @@ import {
   type AnnouncementSeverity,
   type AnnouncementStatus,
 } from '../../../api/settingsAdminApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
@@ -188,20 +188,17 @@ function AnnouncementsContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Stack gap={2}>
-            <Group gap="xs">
-              <Megaphone size={26} color="var(--ptb-primary)" />
-              <Title order={2}>Announcements</Title>
-            </Group>
-            <Text size="xs" c="dimmed">
-              Show a banner to signed-in users of this site. Dates use the bot's local time; leave them blank to show the announcement indefinitely.
-            </Text>
-          </Stack>
-          <Button leftSection={<Plus size={14} />} onClick={() => openEditor(null)}>
-            Add Announcement
-          </Button>
-        </Group>
+        <PageHeader
+          icon={Megaphone}
+          title="Announcements"
+          description="Show a banner to everyone who visits this site. Dates use the bot's local time; leave them blank to show the announcement indefinitely."
+          helpTopic="announcements"
+          actions={
+            <Button leftSection={<Plus size={14} />} onClick={() => openEditor(null)}>
+              Add Announcement
+            </Button>
+          }
+        />
 
         <Card withBorder className="ptb-surface" padding="md">
           {query.isLoading ? (

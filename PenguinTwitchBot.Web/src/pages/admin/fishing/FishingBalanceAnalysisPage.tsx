@@ -1,8 +1,8 @@
-import { Group, Stack, Tabs, Text, Title } from '@mantine/core';
+import { Container, Stack, Tabs } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { BarChart3, FlaskConical, Stethoscope, Trophy } from 'lucide-react';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { CHECKUP_KEY, FishingCheckupTab } from './FishingCheckupTab';
 import { FishingPricingTab } from './FishingPricingTab';
 import { FishingWhatIfTab, WHAT_IF_KEY } from './FishingWhatIfTab';
@@ -10,7 +10,9 @@ import { FishingWhatIfTab, WHAT_IF_KEY } from './FishingWhatIfTab';
 export function FishingBalanceAnalysisPage() {
   return (
     <AdminAccessGuard>
-      <FishingBalanceAnalysisContent />
+      <Container fluid py="sm">
+        <FishingBalanceAnalysisContent />
+      </Container>
     </AdminAccessGuard>
   );
 }
@@ -24,16 +26,12 @@ function FishingBalanceAnalysisContent() {
 
   return (
     <Stack gap="md">
-      <Group gap="sm">
-        <BarChart3 size={26} color="var(--ptb-primary)" />
-        <div>
-          <Title order={3}>Fishing Balance &amp; Economy</Title>
-          <Text size="xs" c="dimmed">
-            See whether fishing is balanced, and change prices or odds if it isn't.
-          </Text>
-        </div>
-        <HelpButton topic="fishing-balance" />
-      </Group>
+      <PageHeader
+        icon={BarChart3}
+        title="Balance Analysis"
+        description="See whether fishing is balanced, and change prices or odds if it isn't."
+        helpTopic="fishing-balance"
+      />
 
       <Tabs defaultValue="checkup" keepMounted={false}>
         <Tabs.List mb="md">

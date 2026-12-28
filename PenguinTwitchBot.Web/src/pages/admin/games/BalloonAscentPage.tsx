@@ -34,7 +34,7 @@ import {
 } from '../../../api/dropGamesApi';
 import type { DropGameSoundConfigDto } from '../../../api/gamesAdminApi';
 import { MediaUrlPicker } from '../../../components/MediaUrlPicker';
-import { ConfirmResetDefaultsModal } from './shared/ConfirmResetDefaultsModal';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { DropGameAudioPanel, type DropGameSoundItemSpec } from './shared/DropGameAudioPanel';
 import { DropGameLiveTesterCard } from './shared/DropGameLiveTesterCard';
 import { DropGameSessionDisplayPanel } from './shared/DropGameSessionDisplayPanel';
@@ -104,10 +104,10 @@ export function BalloonAscentPage() {
       helpTopic="balloon-game"
       title="Balloon Ascent"
       description="Vertical ascent minigame with rising balloons, dynamic mid-air hazards, cloud landing platform, and secure client scoring."
-      icon={<Cloud size={26} color="var(--ptb-primary)" />}
+      icon={Cloud}
       featureEnabled={editor.data?.dropGamesEnabled ?? true}
       isLoading={editor.query.isLoading}
-      error={editor.query.isError && !editor.query.data ? (editor.query.error instanceof Error ? editor.query.error.message : 'Failed to load Balloon settings.') : null}
+      error={!editor.query.data && editor.query.error}
       onRetry={() => void editor.query.refetch()}
       overlayUrl={overlayUrl}
       onSave={editor.saveNow}
@@ -463,13 +463,15 @@ export function BalloonAscentPage() {
         </Tabs>
       )}
 
-      <ConfirmResetDefaultsModal
+      <ConfirmDialog
         opened={editor.resetConfirmOpen}
         title="Reset Balloon Settings to Defaults"
         message="Are you sure you want to reset all Balloon Ascent settings to defaults?"
-        loading={editor.resetting}
-        onCancel={() => editor.setResetConfirmOpen(false)}
+        pending={editor.resetting}
+        onClose={() => editor.setResetConfirmOpen(false)}
         onConfirm={editor.resetNow}
+        confirmLabel="Reset to Defaults"
+        confirmColor="ptbWarning"
       />
     </OverlayGameLayout>
   );

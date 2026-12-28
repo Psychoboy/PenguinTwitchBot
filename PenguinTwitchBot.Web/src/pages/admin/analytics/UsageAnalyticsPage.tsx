@@ -17,12 +17,11 @@ import {
   Table,
   Tabs,
   Text,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Save } from 'lucide-react';
+import { Save, ChartColumn } from 'lucide-react';
 import { useState } from 'react';
 import {
   ANALYTICS_RETENTION_LIMITS,
@@ -36,6 +35,7 @@ import {
   type AnalyticsSummaryDto,
 } from '../../../api/analyticsAdminApi';
 import { ApiError } from '../../../api/client';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { StatTile } from '../../../components/StatTile';
@@ -101,17 +101,15 @@ function UsageAnalyticsContent() {
   const [days, setDays] = useState('30');
 
   return (
-    <Container size="xl" py="md">
+    <Container fluid py="sm">
       <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Stack gap={2}>
-            <Title order={2}>Usage Analytics</Title>
-            <Text size="sm" c="dimmed">
-              See what viewers actually use and what nobody touches, to decide where to spend time next.
-            </Text>
-          </Stack>
-          {tab !== 'settings' && <SegmentedControl aria-label="Date range" data={RANGES} value={days} onChange={setDays} />}
-        </Group>
+        <PageHeader
+          icon={ChartColumn}
+          title="Usage Analytics"
+          description="See what viewers actually use and what nobody touches, to decide where to spend time next."
+          helpTopic="usage-analytics"
+          actions={tab !== 'settings' && <SegmentedControl aria-label="Date range" data={RANGES} value={days} onChange={setDays} />}
+        />
         <Tabs value={tab} onChange={(value) => setTab(value ?? 'Commands')} keepMounted={false}>
           <Tabs.List>
             {AREAS.map((area) => (

@@ -26,8 +26,8 @@ import {
   fetchGiveawayExclusions,
   type GiveawayExclusionDto,
 } from '../../../api/liveToolsApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
-import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { UnmatchedBadge } from '../../../components/UnmatchedBadge';
@@ -83,7 +83,7 @@ function GiveawayExclusionsContent() {
 
   if (query.isLoading) {
     return (
-      <Container fluid py="md">
+      <Container fluid py="sm">
         <Skeleton height={260} />
       </Container>
     );
@@ -91,7 +91,7 @@ function GiveawayExclusionsContent() {
 
   if (query.isError) {
     return (
-      <Container fluid py="md">
+      <Container fluid py="sm">
         <QueryErrorAlert title="Could not load exclusions" error={query.error} onRetry={() => void query.refetch()} />
       </Container>
     );
@@ -103,16 +103,12 @@ function GiveawayExclusionsContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Stack gap={2}>
-          <Group gap="xs">
-            <UserX size={26} color="var(--ptb-primary)" />
-            <Title order={2}>Giveaway Exclusions</Title>
-            <HelpButton topic="giveaway-exclusions" />
-          </Group>
-          <Text size="xs" c="dimmed">
-            Excluded viewers can still enter, but they are never picked. The bot doesn't tell them.
-          </Text>
-        </Stack>
+        <PageHeader
+          icon={UserX}
+          title="Giveaway Exclusions"
+          description="Excluded viewers can still enter, but they are never picked. The bot doesn't tell them."
+          helpTopic="giveaway-exclusions"
+        />
 
         {unmatched.length > 0 && (
           <Alert color="ptbWarning" icon={<AlertTriangle size={16} />} title="Some exclusions have no effect">

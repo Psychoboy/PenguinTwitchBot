@@ -15,7 +15,6 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -35,13 +34,13 @@ import {
   type ViewerSummaryDto,
 } from '../../../api/communityAdminApi';
 import { addGiveawayExclusion } from '../../../api/liveToolsApi';
+import { PageHeader } from '../../../components/PageHeader';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { QueryErrorAlert } from '../../../components/QueryErrorAlert';
 import { RelativeTime } from '../../../components/RelativeTime';
 import { TablePaginationFooter } from '../../../components/TablePaginationFooter';
 import { useAppBootstrap } from '../../../hooks/useAppBootstrap';
-import { HelpButton } from '../../../components/help/HelpButton';
 
 const SHARED_IPS_KEY = ['admin-viewers-shared-ips'];
 const ROLES_KEY = ['admin-viewers-roles'];
@@ -74,16 +73,12 @@ function ViewersContent() {
   return (
     <Container fluid py="sm">
       <Stack gap="md">
-        <Stack gap={2}>
-          <Group gap="xs">
-            <Users size={26} color="var(--ptb-primary)" />
-            <Title order={2}>Viewers</Title>
-            <HelpButton topic="viewers" />
-          </Group>
-          <Text size="xs" c="dimmed">
-            Look up viewers to see their profile, chat history, and activity.
-          </Text>
-        </Stack>
+        <PageHeader
+          icon={Users}
+          title="Viewers"
+          description="Look up viewers to see their profile, chat history, and activity."
+          helpTopic="viewers"
+        />
         <ViewerSearchCard />
         <RolesCard />
         {canViewIpData && <SharedIpCard />}

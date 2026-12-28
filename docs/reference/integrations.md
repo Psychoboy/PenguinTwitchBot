@@ -1,6 +1,6 @@
 # Integrations
 
-All of these are optional. Add them in the dashboard under **Configuration → Settings → Integrations**, except Google text-to-speech, which uses a file.
+All of these are optional. Add them in the dashboard under **Settings → Integrations**, except Google text-to-speech, which uses a file.
 
 ## YouTube
 
