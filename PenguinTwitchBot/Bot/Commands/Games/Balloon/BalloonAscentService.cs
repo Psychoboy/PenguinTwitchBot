@@ -323,6 +323,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
                     ["total_drops"] = dto.TotalDrops.ToString(CultureInfo.InvariantCulture),
                     ["Duration"] = dto.TotalDurationSeconds.ToString(CultureInfo.InvariantCulture),
                     ["TriggeredBy"] = triggeredBy ?? "System",
+                    ["Theme"] = theme.Name,
                     ["Game"] = "BalloonAscent",
                     ["WinnersSummary"] = winnersSummary,
                     ["winners_summary"] = winnersSummary,
@@ -693,7 +694,9 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
                 ["IsHit"] = record.IsHit.ToString().ToLowerInvariant(),
                 ["BalloonPopped"] = record.BalloonPopped.ToString().ToLowerInvariant(),
                 ["DistanceFromCenter"] = (Math.Abs(record.LandingX - record.TargetCenterX) * 100.0).ToString("F1", CultureInfo.InvariantCulture),
-                ["LandingX"] = record.LandingX.ToString("F4")
+                ["LandingX"] = record.LandingX.ToString("F4"),
+                ["Theme"] = record.Theme.Name,
+                ["Game"] = "BalloonAscent"
             };
 
             // Trigger DefaultCommand events

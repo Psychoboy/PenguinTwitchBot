@@ -30,15 +30,7 @@ public class FishingTriggerVariableResolver : ITriggerVariableResolver
             {
                 var source = sourcePrefix != null ? $"{sourcePrefix} (Fishing Catch: {triggerName})" : $"Trigger: Fish Catch ({triggerName})";
                 variables.SetVariable("User", "Chatter who caught the fish", source, category, "angler123");
-                variables.SetVariable("fish_type", "Name of the caught fish species", source, category, "Rainbow Trout");
-                variables.SetVariable("fish_type_id", "Database ID of the fish species", source, category, "1");
-                variables.SetVariable("fish_weight", "Weight of the caught fish in lbs/kg", source, category, "4.2");
-                variables.SetVariable("fish_gold", "Gold value awarded for the catch", source, category, "150");
-                variables.SetVariable("fish_rarity", "Rarity tier of the catch", source, category, "Rare");
-                variables.SetVariable("fish_stars", "Star quality rating of the catch", source, category, "2");
-                variables.SetVariable("fish_categories", "Categories assigned to the caught fish", source, category, "River, Freshwater");
-                variables.SetVariable("fish_person_user_id", "Twitch UserId of the person, if the fish is a moderator, VIP or subscriber; empty otherwise", source, category, "12345678");
-                variables.SetVariable("fish_person_role", "moderator, vip or subscriber if the fish is a person; empty otherwise", source, category, "vip");
+                AddFish(variables, source, category);
                 break;
             }
 
@@ -52,6 +44,8 @@ public class FishingTriggerVariableResolver : ITriggerVariableResolver
                 variables.SetVariable("broken_item_cost", "Gold purchase cost of the broken item", source, category, "250");
                 variables.SetVariable("broken_item_replaced", "True if the item was automatically replaced", source, category, "true");
                 variables.SetVariable("broken_items_count", "Total count of items broken during the attempt", source, category, "1");
+                variables.SetVariable("broken_item_boost_id", "ID of the viewer's copy of the broken item", source, category, "1");
+                AddFish(variables, source, category);
                 break;
             }
 
@@ -72,18 +66,27 @@ public class FishingTriggerVariableResolver : ITriggerVariableResolver
             {
                 var source = sourcePrefix != null ? $"{sourcePrefix} (Tournament Catch: {triggerName})" : $"Trigger: Fishing Tournament Catch ({triggerName})";
                 variables.SetVariable("User", "Chatter participating in the tournament", source, category, "angler123");
-                variables.SetVariable("fish_type", "Fish species caught", source, category, "Golden Bass");
-                variables.SetVariable("fish_weight", "Fish weight in lbs/kg", source, category, "6.8");
-                variables.SetVariable("fish_rarity", "Rarity tier of the catch", source, category, "Rare");
-                variables.SetVariable("fish_stars", "Star quality rating of the catch", source, category, "3");
-                variables.SetVariable("fish_gold", "Gold awarded for the catch", source, category, "250");
-                variables.SetVariable("fish_person_user_id", "Twitch UserId of the person, if the fish is a moderator, VIP or subscriber; empty otherwise", source, category, "12345678");
-                variables.SetVariable("fish_person_role", "moderator, vip or subscriber if the fish is a person; empty otherwise", source, category, "vip");
+                AddFish(variables, source, category);
                 variables.SetVariable("fishing_tournament_name", "Name of the active tournament", source, category, "Weekend Derby");
                 variables.SetVariable("fishing_tournament_eligible", "True if catch satisfies tournament conditions", source, category, "true");
                 variables.SetVariable("fishing_tournament_id", "ID of tournament", source, category, "1");
                 variables.SetVariable("fishing_tournament_qualifying_names", "Names of qualifying tournaments matched by the catch", source, category, "Weekend Derby");
                 variables.SetVariable("fishing_tournament_reward_qualifying", "True if user qualifies for a reward placement", source, category, "true");
+                variables.SetVariable("fishing_tournament_status", "Status of the first matching tournament", source, category, "Active");
+                variables.SetVariable("fishing_tournament_enabled", "Whether the first matching tournament is enabled", source, category, "true");
+                variables.SetVariable("fishing_tournament_primary_score_category", "How the first matching tournament is scored", source, category, "Largest");
+                variables.SetVariable("fishing_tournament_match_count", "Number of tournaments the catch counts towards", source, category, "1");
+                variables.SetVariable("fishing_tournament_ids", "IDs of every tournament the catch counts towards", source, category, "1,2");
+                variables.SetVariable("fishing_tournament_names", "Names of every tournament the catch counts towards", source, category, "Weekend Derby, Trout Cup");
+                variables.SetVariable("fishing_tournament_primary_score_categories", "How each matching tournament is scored", source, category, "Largest, MostGold");
+                variables.SetVariable("fishing_tournament_qualifying", "true if the viewer has a place in any matching tournament", source, category, "true");
+                variables.SetVariable("fishing_tournament_qualifying_rank", "The viewer's place in the first tournament they're ranked in", source, category, "2");
+                variables.SetVariable("fishing_tournament_qualifying_match_count", "Number of matching tournaments the viewer is ranked in", source, category, "1");
+                variables.SetVariable("fishing_tournament_qualifying_ids", "IDs of the matching tournaments the viewer is ranked in", source, category, "1");
+                variables.SetVariable("fishing_tournament_reward_qualifying_match_count", "Number of tournaments the viewer is in a prize place in", source, category, "1");
+                variables.SetVariable("fishing_tournament_reward_qualifying_ids", "IDs of the tournaments the viewer is in a prize place in", source, category, "1");
+                variables.SetVariable("fishing_tournament_reward_qualifying_names", "Names of the tournaments the viewer is in a prize place in", source, category, "Weekend Derby");
+                variables.SetVariable("fishing_tournament_reward_qualifying_max_place", "Lowest place that still wins a prize", source, category, "3");
                 break;
             }
 
@@ -131,5 +134,24 @@ public class FishingTriggerVariableResolver : ITriggerVariableResolver
             }
         }
     }
-}
 
+    private static void AddFish(Dictionary<string, ActionVariableInfo> variables, string source, string category)
+    {
+        variables.SetVariable("fish_type", "Name of the caught fish species", source, category, "Rainbow Trout");
+        variables.SetVariable("fish_type_id", "Database ID of the fish species", source, category, "1");
+        variables.SetVariable("fish_weight", "Weight of the caught fish in lbs/kg", source, category, "4.2");
+        variables.SetVariable("fish_gold", "Gold value awarded for the catch", source, category, "150");
+        variables.SetVariable("fish_rarity", "Rarity tier of the catch", source, category, "Rare");
+        variables.SetVariable("fish_stars", "Star quality rating of the catch", source, category, "2");
+        variables.SetVariable("fish_categories", "Categories assigned to the caught fish", source, category, "River, Freshwater");
+        variables.SetVariable("fish_person_user_id", "Twitch UserId of the person, if the fish is a moderator, VIP or subscriber; empty otherwise", source, category, "12345678");
+        variables.SetVariable("fish_person_role", "moderator, vip or subscriber if the fish is a person; empty otherwise", source, category, "vip");
+        variables.SetVariable("fish_is_pb", "true if it is a personal best", source, category, "true");
+        variables.SetVariable("fish_is_new_species", "true if the viewer had never caught one", source, category, "false");
+        variables.SetVariable("fish_is_server_record", "true if it is a channel record", source, category, "false");
+        variables.SetVariable("fish_is_extra_catch", "true if it is the bonus fish from a Double Catch", source, category, "false");
+        variables.SetVariable("fish_eaten_name", "Fish a Predator ate; empty for other catches", source, category, "Minnow");
+        variables.SetVariable("fish_eaten_rarity", "Rarity of the fish a Predator ate; empty for other catches", source, category, "Common");
+        variables.SetVariable("fish_points_awarded", "Points awarded for the catch", source, category, "+50 Points");
+    }
+}

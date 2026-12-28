@@ -432,6 +432,23 @@ namespace PenguinTwitchBot.Test.Bot.Actions
             Assert.True(tournamentVars.ContainsKey("fishing_tournament_name"));
         }
 
+        [Theory]
+        [InlineData(TriggerTypes.FishCatch)]
+        [InlineData(TriggerTypes.FishingTournamentCatch)]
+        public void FishingTriggerVariableResolver_ListsEveryCatchVariable(TriggerTypes triggerType)
+        {
+            var variables = new Dictionary<string, ActionVariableInfo>();
+            new FishingTriggerVariableResolver().ResolveVariables(new TriggerType { Type = triggerType, Name = "Catch" }, variables);
+
+            string[] expected =
+            [
+                "fish_type", "fish_type_id", "fish_categories", "fish_weight", "fish_gold", "fish_rarity", "fish_stars",
+                "fish_person_user_id", "fish_person_role", "fish_is_pb", "fish_is_new_species", "fish_is_server_record",
+                "fish_is_extra_catch", "fish_eaten_name", "fish_eaten_rarity", "fish_points_awarded"
+            ];
+            Assert.Empty(expected.Except(variables.Keys));
+        }
+
         [Fact]
         public void TimerTriggerVariableResolver_ResolvesTimerVariables()
         {

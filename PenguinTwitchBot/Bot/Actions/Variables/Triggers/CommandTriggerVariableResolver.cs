@@ -27,6 +27,11 @@ public class CommandTriggerVariableResolver : ITriggerVariableResolver
         };
         var source = sourcePrefix != null ? $"{sourcePrefix} ({label}: {triggerName})" : $"Trigger: {label} ({triggerName})";
 
+        AddCommandVariables(variables, source, category);
+    }
+
+    internal static void AddCommandVariables(Dictionary<string, ActionVariableInfo> variables, string source, string category)
+    {
         variables.SetVariable("User", "The username of the chatter executing the command", source, category, "penguin_fan");
         variables.SetVariable("Name", "The username of the chatter", source, category, "penguin_fan");
         variables.SetVariable("DisplayName", "The display name of the chatter", source, category, "Penguin_Fan");
@@ -40,6 +45,14 @@ public class CommandTriggerVariableResolver : ITriggerVariableResolver
         variables.SetVariable("Args_0", "The first word after the command. Also Args_1 and so on", source, category, "arg1");
         variables.SetVariable("target", "The first word after the command, without @", source, category, "target_viewer");
         variables.SetVariable("targetorself", "The first word after the command, or the chatter if there is none", source, category, "target_viewer");
+        variables.SetVariable("Command", "The command that was used, without the prefix", source, category, "spinwheel");
+        variables.SetVariable("Arg", "Same as Args", source, category, "arg1 arg2");
+        variables.SetVariable("Message", "Same as Args", source, category, "arg1 arg2");
+        variables.SetVariable("rawInput", "Same as Args", source, category, "arg1 arg2");
+        variables.SetVariable("IsSubOrHigher", "True if the chatter is a subscriber, VIP, moderator or the broadcaster", source, category, "true");
+        variables.SetVariable("IsVipOrHigher", "True if the chatter is a VIP, moderator or the broadcaster", source, category, "true");
+        variables.SetVariable("IsModOrHigher", "True if the chatter is a moderator or the broadcaster", source, category, "true");
+        variables.SetVariable("EmoteUrl", "Image URL of the first emote in the message; empty if there is none", source, category, "https://static-cdn.jtvnw.net/emoticons/v2/305954156/default/dark/1.0");
     }
 }
 

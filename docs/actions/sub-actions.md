@@ -364,6 +364,8 @@ Runs a points command, such as adding points, as if the viewer who started the a
 | Run with Elevated Rank | Off | If enabled, the command will run with elevated rank, allowing it to bypass cooldowns and user level requirements. Use with caution. |
 | Rank Level to Run At |  | If elevated rank is enabled, execute the command at the selected level. |
 
+**Gives you:** `%TotalPoints%`, the balance afterwards, and `%AmountAdded%` when the command adds points.
+
 To run a command the viewer isn't allowed to use, turn on **Run with Elevated Rank** and choose the rank.
 
 ### Set Channel Point Enabled State
@@ -723,6 +725,8 @@ Marks a manual start checkpoint timestamp for credits time windows.
 |---|---|---|
 | Credits Profile |  | Leave blank to set a global checkpoint and update all checkpoint profiles, or specify a profile name. |
 | Checkpoint Label |  | Optional label (e.g., 'Subathon Day 2'). Supports `%variables%`. |
+
+**Gives you:** `%creditsCheckpointUtc%`, the time that was marked.
 
 ### Credits - Pause / Resume
 
