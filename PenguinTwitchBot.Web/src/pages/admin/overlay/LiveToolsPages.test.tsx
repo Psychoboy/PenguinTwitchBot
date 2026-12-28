@@ -65,6 +65,25 @@ describe('CP-2.2 Overlays & Live Tools Pages', () => {
     });
   });
 
+  it('sends the chosen local time as a UTC countdown target', async () => {
+    const timer = { name: 'Default', isRunning: false, direction: 'up', currentSeconds: 0, formattedTime: '00:00:00', targetUtc: null };
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/v1/app/bootstrap')) return Promise.resolve(bootstrapJson());
+      const body = url.includes('/count-down-to') ? timer : { timerNames: ['Default'], selected: timer };
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    });
+
+    renderWithProviders(<StreamTimerPage />);
+    fireEvent.change(await screen.findByLabelText('Date and time'), { target: { value: '2027-01-01T00:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start countdown' }));
+
+    await waitFor(() => {
+      const call = fetchSpy.mock.calls.find(([input]) => String(input).includes('/timers/Default/count-down-to'));
+      expect(JSON.parse(call?.[1]?.body as string)).toEqual({ target: new Date(2027, 0, 1).toISOString() });
+    });
+  });
+
   it('renders FireworksQueuePage', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = typeof input === 'string' ? input : input.toString();

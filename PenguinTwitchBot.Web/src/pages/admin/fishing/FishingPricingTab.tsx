@@ -144,6 +144,7 @@ function PricingForm({
               size="xs"
               label="Weeks to Earn Every Set"
               description="Starting from zero"
+              inputWrapperOrder={['label', 'description', 'input', 'error']}
               min={1}
               max={260}
               allowDecimal={false}
@@ -158,6 +159,7 @@ function PricingForm({
               size="xs"
               label="Price For"
               description="Whose weeks to aim for"
+              inputWrapperOrder={['label', 'description', 'input', 'error']}
               allowDeselect={false}
               data={Object.entries(GROUP_LABELS).map(([value, label]) => ({ value, label }))}
               value={group}
@@ -172,6 +174,7 @@ function PricingForm({
               size="xs"
               label="Days of History"
               description="How far back to look"
+              inputWrapperOrder={['label', 'description', 'input', 'error']}
               min={14}
               max={730}
               allowDecimal={false}
@@ -186,6 +189,7 @@ function PricingForm({
               size="xs"
               label="Bonus Time"
               description="Casts in a frenzy or Boost Mode"
+              inputWrapperOrder={['label', 'description', 'input', 'error']}
               placeholder="Automatic"
               min={0}
               max={100}
@@ -201,6 +205,7 @@ function PricingForm({
               size="xs"
               label="Bonus Luck"
               description="Usual multiplier"
+              inputWrapperOrder={['label', 'description', 'input', 'error']}
               min={1}
               max={10}
               step={0.5}

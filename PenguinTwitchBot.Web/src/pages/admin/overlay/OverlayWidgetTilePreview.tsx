@@ -34,6 +34,7 @@ export interface TimerWidgetSettings {
   showTenths: boolean;
   hideWhenStopped: boolean;
   hideWhenZero: boolean;
+  zeroText: string;
 }
 
 export interface CounterItemConfig {
@@ -118,6 +119,7 @@ export const DEFAULT_TIMER_SETTINGS: TimerWidgetSettings = {
   showTenths: false,
   hideWhenStopped: false,
   hideWhenZero: false,
+  zeroText: '',
 };
 
 export const DEFAULT_COUNTER_SETTINGS: CounterWidgetSettings = {

@@ -123,7 +123,6 @@ export function PlaySoundSubActionEditor({
           <Select
             style={{ flex: 1 }}
             label="Sound File"
-            description="Pick a sound from the media library, or upload a new one."
             placeholder="Search or select a sound file..."
             required
             searchable
@@ -166,6 +165,9 @@ export function PlaySoundSubActionEditor({
             )}
           </FileButton>
         </Group>
+        <Text size="xs" c="dimmed">
+          Pick a sound from the media library, or upload a new one.
+        </Text>
         {mediaQuery.isError && (
           <Group gap="xs">
             <Text size="xs" c="ptbError">

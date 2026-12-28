@@ -134,6 +134,13 @@ export function startStreamTimer(name: string, direction: string): Promise<Strea
   });
 }
 
+export function countDownStreamTimerTo(name: string, target: Date): Promise<StreamTimerItemDto> {
+  return apiFetch<StreamTimerItemDto>(`/api/v1/overlay/timers/${encodeURIComponent(name)}/count-down-to`, {
+    method: 'POST',
+    body: JSON.stringify({ target: target.toISOString() }),
+  });
+}
+
 export function stopStreamTimer(name: string): Promise<StreamTimerItemDto> {
   return apiFetch<StreamTimerItemDto>(`/api/v1/overlay/timers/${encodeURIComponent(name)}/stop`, { method: 'POST' });
 }

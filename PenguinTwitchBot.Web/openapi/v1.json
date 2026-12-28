@@ -17374,6 +17374,55 @@
         }
       }
     },
+    "/api/v1/overlay/timers/{name}/count-down-to": {
+      "post": {
+        "tags": [
+          "StreamTimer"
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountDownToRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountDownToRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CountDownToRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamTimerItemDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/overlay/timers/{name}/stop": {
       "post": {
         "tags": [
@@ -24138,6 +24187,18 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CountDownToRequest": {
+        "required": [
+          "target"
+        ],
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -43214,7 +43275,8 @@
           "isRunning",
           "direction",
           "currentSeconds",
-          "formattedTime"
+          "formattedTime",
+          "targetUtc"
         ],
         "type": "object",
         "properties": {
@@ -43233,6 +43295,13 @@
           },
           "formattedTime": {
             "type": "string"
+          },
+          "targetUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },

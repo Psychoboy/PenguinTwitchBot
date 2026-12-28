@@ -10,6 +10,19 @@ A timer on your overlay that counts up or down: a break, a subathon, a speedrun 
 4. Apply it. The time appears on the overlay without starting.
 5. Click **Start** when you're ready.
 
+## Count down to a date and time
+
+For New Year, a birthday or an event that starts at a set time.
+
+1. Under **Count down to a date and time**, choose when it should reach zero. This uses the time zone of the device you're on.
+2. Click **Start countdown**. It starts right away.
+
+For an event more than a day away, set the widget's **Format** to **Days**. To show a message at the end, such as `Happy New Year!`, fill in **Text at zero** in the widget's settings.
+
+It keeps going if the bot restarts. If you stop it, starting it again still ends at the time you chose. Changing the time or direction, or resetting it, turns it back into a normal timer.
+
+To make something happen at zero, use the [Stream Timer Reached Zero](/actions/triggers#timers-and-schedules) trigger. The bot has to be running at that moment: a countdown that ends while it's off doesn't run its actions later.
+
 ## Control it
 
 | Button | What it does |

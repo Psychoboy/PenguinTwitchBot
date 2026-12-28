@@ -296,6 +296,7 @@ export function KokoroPanel({
             <NumberInput
               label="Threads"
               description={`1 to ${max}, 2 to 4 recommended`}
+              inputWrapperOrder={['label', 'description', 'input', 'error']}
               min={1}
               max={max}
               allowDecimal={false}

@@ -12,7 +12,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, FolderOpen, ImageOff, Plus, Upload, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fetchMediaEmotes, uploadMediaFile } from '../api/liveToolsApi';
 import { MediaBrowserModal } from './MediaBrowserModal';
 import {
@@ -97,6 +97,7 @@ export function MediaUrlPicker({
   const queryClient = useQueryClient();
   const [browseOpen, setBrowseOpen] = useState(false);
   const [newItemInput, setNewItemInput] = useState('');
+  const helperTextId = useId();
   const resetFileRef = useRef<() => void>(null);
   const entityKeyRef = useRef(entityKey);
   const mountedRef = useRef(true);
@@ -218,7 +219,7 @@ export function MediaUrlPicker({
             <Autocomplete
               style={{ flex: 1 }}
               label={label}
-              description={helperText}
+              aria-describedby={helperText ? helperTextId : undefined}
               placeholder={placeholder ?? 'Enter emote name or image URL...'}
               data={allowEmotes ? emoteNames : []}
               limit={50}
@@ -278,6 +279,11 @@ export function MediaUrlPicker({
               )}
             </FileButton>
           </Group>
+          {helperText && (
+            <Text id={helperTextId} size="xs" c="dimmed">
+              {helperText}
+            </Text>
+          )}
 
           {items.length > 0 ? (
             <Stack gap="xs">
@@ -332,7 +338,7 @@ export function MediaUrlPicker({
             <Autocomplete
               style={{ flex: 1 }}
               label={label}
-              description={helperText}
+              aria-describedby={helperText ? helperTextId : undefined}
               required={required}
               placeholder={placeholder ?? 'https://... or /media/...'}
               data={allowEmotes ? emoteNames : []}
@@ -371,6 +377,11 @@ export function MediaUrlPicker({
               )}
             </FileButton>
           </Group>
+          {helperText && (
+            <Text id={helperTextId} size="xs" c="dimmed">
+              {helperText}
+            </Text>
+          )}
 
           {showPreview && value.trim() && kind !== 'audio' && (
             <Paper withBorder p="xs" radius="sm">

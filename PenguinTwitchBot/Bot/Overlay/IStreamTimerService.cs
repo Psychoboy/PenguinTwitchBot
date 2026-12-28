@@ -7,7 +7,8 @@ namespace PenguinTwitchBot.Bot.Overlay
         DateTime UpdatedAtUtc,
         DateTime ServerNowUtc,
         string Name = "Default",
-        bool IsHidden = false);
+        bool IsHidden = false,
+        DateTime? TargetUtc = null);
 
     public interface IStreamTimerService
     {
@@ -26,6 +27,12 @@ namespace PenguinTwitchBot.Bot.Overlay
 
         /// <summary>Starts (or resumes) the specified timer. Direction is "up" or "down".</summary>
         Task StartTimerAsync(string timerName, string? direction = null, double? startSeconds = null, bool reset = false);
+
+        /// <summary>
+        /// Starts a countdown that ends at a fixed moment. Unlike other timers it resumes after a restart.
+        /// Changing its value or direction afterwards turns it back into a normal timer.
+        /// </summary>
+        Task CountDownToAsync(string timerName, DateTime targetUtc);
 
         /// <summary>Shows or hides the timer on overlays.</summary>
         Task SetHiddenAsync(string timerName, bool hidden);

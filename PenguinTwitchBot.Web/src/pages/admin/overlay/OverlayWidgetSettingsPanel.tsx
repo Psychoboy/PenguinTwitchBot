@@ -4,6 +4,7 @@ import {
   Autocomplete,
   Button,
   Checkbox,
+  ColorInput,
   Divider,
   Group,
   NumberInput,
@@ -77,6 +78,19 @@ const GAME_ROUTES: Record<string, { label: string; route: string }> = {
   racing: { label: 'Racing Minigame', route: '/games/racing' },
   platform: { label: 'Platforms Roulette', route: '/games/platform' },
 };
+
+interface WidgetColorInputProps {
+  label: string;
+  description?: string;
+  value: string;
+  onChange: (color: string) => void;
+  translucent?: boolean;
+}
+
+function WidgetColorInput({ translucent = false, ...props }: WidgetColorInputProps) {
+  // fixOnBlur would erase CSS values the picker can't parse, such as "transparent".
+  return <ColorInput size="xs" format={translucent ? 'rgba' : 'hex'} fixOnBlur={false} {...props} />;
+}
 
 interface OverlayWidgetSettingsPanelProps {
   widget: OverlayWidgetEditorDto;
@@ -246,17 +260,9 @@ export function OverlayWidgetSettingsPanel({
             onChange={(v) => v && patch({ valign: v as 'bottom' | 'top' })}
           />
         )}
-        <Group gap="xs" align="flex-end">
-          <input
-            type="color"
-            value={chat.msgColor.startsWith('#') ? chat.msgColor : '#ffffff'}
-            onChange={(e) => patch({ msgColor: e.target.value })}
-            style={{ width: 32, height: 32, border: '1px solid var(--mantine-color-default-border)', borderRadius: 4, background: 'none', cursor: 'pointer' }}
-          />
-          <TextInput size="xs" label="Message color" style={{ flex: 1 }} value={chat.msgColor} onChange={(e) => patch({ msgColor: e.currentTarget.value })} />
-        </Group>
-        <TextInput size="xs" label="Background color" description="Use 'transparent' or rgba(...)" value={chat.bgColor} onChange={(e) => patch({ bgColor: e.currentTarget.value })} />
-        <TextInput size="xs" label="Row background" description="Per-message row bg" value={chat.rowBg} onChange={(e) => patch({ rowBg: e.currentTarget.value })} />
+        <WidgetColorInput label="Message color" value={chat.msgColor} onChange={(msgColor) => patch({ msgColor })} />
+        <WidgetColorInput label="Background color" translucent value={chat.bgColor} onChange={(bgColor) => patch({ bgColor })} />
+        <WidgetColorInput label="Row background" description="Behind each message" translucent value={chat.rowBg} onChange={(rowBg) => patch({ rowBg })} />
         <Autocomplete size="xs" label="Font family" data={FONT_FAMILIES} value={chat.fontFamily} onChange={(v) => patch({ fontFamily: v })} />
         <SimpleGrid cols={2} spacing="xs">
           <NumberInput size="xs" label="Font size (px)" min={8} max={72} allowDecimal={false} value={chat.fontSize} onChange={(v) => patch({ fontSize: typeof v === 'number' ? v : 18 })} />
@@ -291,11 +297,8 @@ export function OverlayWidgetSettingsPanel({
           <NumberInput size="xs" label="Font size (px)" min={8} max={400} allowDecimal={false} value={t.fontSize} onChange={(v) => patch({ fontSize: typeof v === 'number' ? v : 48 })} />
           <NumberInput size="xs" label="Font weight" min={100} max={900} step={100} allowDecimal={false} value={t.fontWeight} onChange={(v) => patch({ fontWeight: typeof v === 'number' ? v : 700 })} />
         </SimpleGrid>
-        <Group gap="xs" align="flex-end">
-          <input type="color" value={t.color.startsWith('#') ? t.color : '#ffffff'} onChange={(e) => patch({ color: e.target.value })} style={{ width: 32, height: 32, border: '1px solid var(--mantine-color-default-border)', borderRadius: 4, background: 'none', cursor: 'pointer' }} />
-          <TextInput size="xs" label="Font color" style={{ flex: 1 }} value={t.color} onChange={(e) => patch({ color: e.currentTarget.value })} />
-        </Group>
-        <TextInput size="xs" label="Background color" value={t.bgColor} onChange={(e) => patch({ bgColor: e.currentTarget.value })} />
+        <WidgetColorInput label="Font color" value={t.color} onChange={(color) => patch({ color })} />
+        <WidgetColorInput label="Background color" translucent value={t.bgColor} onChange={(bgColor) => patch({ bgColor })} />
         <TextInput size="xs" label="Text shadow" value={t.textShadow} onChange={(e) => patch({ textShadow: e.currentTarget.value })} />
         <SimpleGrid cols={3} spacing="xs">
           <NumberInput size="xs" label="Spacing" min={-10} max={40} allowDecimal={false} value={t.letterSpacing} onChange={(v) => patch({ letterSpacing: typeof v === 'number' ? v : 0 })} />
@@ -309,6 +312,7 @@ export function OverlayWidgetSettingsPanel({
             { value: 'auto', label: 'Auto (adds hours when needed)' },
             { value: 'mm:ss', label: 'mm:ss' },
             { value: 'hh:mm:ss', label: 'hh:mm:ss' },
+            { value: 'days', label: 'Days (3d 04:05:06)' },
             { value: 'ss', label: 'Seconds only' },
           ]}
           value={t.format}
@@ -318,6 +322,14 @@ export function OverlayWidgetSettingsPanel({
           <TextInput size="xs" label="Prefix" value={t.prefix} onChange={(e) => patch({ prefix: e.currentTarget.value })} />
           <TextInput size="xs" label="Suffix" value={t.suffix} onChange={(e) => patch({ suffix: e.currentTarget.value })} />
         </SimpleGrid>
+        <TextInput
+          size="xs"
+          label="Text at zero"
+          description="Replaces the time when a countdown ends. Leave empty to keep showing the time."
+          placeholder="Happy New Year!"
+          value={t.zeroText}
+          onChange={(e) => patch({ zeroText: e.currentTarget.value })}
+        />
         <Switch size="xs" label="Show tenths of a second" checked={t.showTenths} onChange={(e) => patch({ showTenths: e.currentTarget.checked })} />
         <Switch size="xs" label="Hide when stopped" checked={t.hideWhenStopped} onChange={(e) => patch({ hideWhenStopped: e.currentTarget.checked })} />
         <Switch size="xs" label="Hide when stopped at zero" checked={t.hideWhenZero} onChange={(e) => patch({ hideWhenZero: e.currentTarget.checked })} />
@@ -386,16 +398,10 @@ export function OverlayWidgetSettingsPanel({
           <NumberInput size="xs" label="Font size (px)" min={8} max={400} allowDecimal={false} value={ct.fontSize} onChange={(v) => patch({ fontSize: typeof v === 'number' ? v : 28 })} />
           <NumberInput size="xs" label="Font weight" min={100} max={900} step={100} allowDecimal={false} value={ct.fontWeight} onChange={(v) => patch({ fontWeight: typeof v === 'number' ? v : 700 })} />
         </SimpleGrid>
-        <Group gap="xs" align="flex-end">
-          <input type="color" value={ct.color.startsWith('#') ? ct.color : '#ffffff'} onChange={(e) => patch({ color: e.target.value })} style={{ width: 32, height: 32, border: '1px solid var(--mantine-color-default-border)', borderRadius: 4, background: 'none', cursor: 'pointer' }} />
-          <TextInput size="xs" label="Value color" style={{ flex: 1 }} value={ct.color} onChange={(e) => patch({ color: e.currentTarget.value })} />
-        </Group>
-        <Group gap="xs" align="flex-end">
-          <input type="color" value={ct.labelColor.startsWith('#') ? ct.labelColor : '#ffb74d'} onChange={(e) => patch({ labelColor: e.target.value })} style={{ width: 32, height: 32, border: '1px solid var(--mantine-color-default-border)', borderRadius: 4, background: 'none', cursor: 'pointer' }} />
-          <TextInput size="xs" label="Label color" style={{ flex: 1 }} value={ct.labelColor} onChange={(e) => patch({ labelColor: e.currentTarget.value })} />
-        </Group>
-        <TextInput size="xs" label="Badge background" value={ct.itemBgColor} onChange={(e) => patch({ itemBgColor: e.currentTarget.value })} />
-        <TextInput size="xs" label="Container background" value={ct.bgColor} onChange={(e) => patch({ bgColor: e.currentTarget.value })} />
+        <WidgetColorInput label="Value color" value={ct.color} onChange={(color) => patch({ color })} />
+        <WidgetColorInput label="Label color" value={ct.labelColor} onChange={(labelColor) => patch({ labelColor })} />
+        <WidgetColorInput label="Badge background" translucent value={ct.itemBgColor} onChange={(itemBgColor) => patch({ itemBgColor })} />
+        <WidgetColorInput label="Container background" translucent value={ct.bgColor} onChange={(bgColor) => patch({ bgColor })} />
         <TextInput size="xs" label="Text shadow" value={ct.textShadow} onChange={(e) => patch({ textShadow: e.currentTarget.value })} />
         <SimpleGrid cols={3} spacing="xs">
           <NumberInput size="xs" label="Padding" min={0} max={100} allowDecimal={false} value={ct.padding} onChange={(v) => patch({ padding: typeof v === 'number' ? v : 8 })} />

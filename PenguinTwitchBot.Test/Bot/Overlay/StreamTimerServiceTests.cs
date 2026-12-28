@@ -116,6 +116,49 @@ namespace PenguinTwitchBot.Test.Bot.Overlay
         }
 
         [Fact]
+        public async Task CountDownTo_RunsDownToTheTarget()
+        {
+            var service = CreateService();
+            var target = DateTime.UtcNow.AddHours(2);
+
+            await service.CountDownToAsync("Default", target);
+
+            var state = service.GetState();
+            Assert.True(state.IsRunning);
+            Assert.Equal("down", state.Direction);
+            Assert.Equal(target, state.TargetUtc);
+            Assert.InRange(service.GetCurrentSeconds(), 7195, 7200);
+        }
+
+        [Fact]
+        public async Task CountDownTo_StopAndStart_StillEndsAtTheTarget()
+        {
+            var service = CreateService();
+            var target = DateTime.UtcNow.AddSeconds(60);
+            await service.CountDownToAsync("Default", target);
+
+            await service.StopAsync();
+            await Task.Delay(300);
+            await service.StartAsync("down");
+
+            Assert.Equal((target - DateTime.UtcNow).TotalSeconds, service.GetCurrentSeconds(), 0.1);
+        }
+
+        [Fact]
+        public async Task CountDownTo_ChangingTheTime_MakesItANormalTimer()
+        {
+            var service = CreateService();
+            await service.CountDownToAsync("Default", DateTime.UtcNow.AddHours(1));
+
+            await service.AddTimeAsync(60);
+
+            var state = service.GetState();
+            Assert.Null(state.TargetUtc);
+            Assert.True(state.IsRunning);
+            Assert.InRange(state.Seconds, 3655, 3660);
+        }
+
+        [Fact]
         public void GetTimerNames_StartsWithDefault()
         {
             var service = CreateService();

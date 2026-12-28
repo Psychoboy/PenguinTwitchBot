@@ -106,8 +106,9 @@ Shows a [stream timer](/features/stream-timer).
 | Setting | What it does |
 |---|---|
 | Timer | Which timer to show |
-| Format | `mm:ss`, `hh:mm:ss`, seconds only, or automatic |
+| Format | `mm:ss`, `hh:mm:ss`, days (`3d 04:05:06`), seconds only, or automatic. Days are left out during the last 24 hours |
 | Prefix, Suffix | Text around it, such as `Back in ` |
+| Text at zero | Shown instead of the time when a countdown ends, such as `Happy New Year!`. It stays until you stop, reset or restart the timer. Prefix and suffix aren't added |
 | Show tenths of a second | For speedruns |
 | Hide when stopped, Hide when stopped at zero | Hides it when it isn't needed |
 | Font, colors, shadow, spacing, padding, radius | How it looks |

@@ -11,6 +11,7 @@ namespace PenguinTwitchBot.Bot.Overlay
     /// <summary>
     /// Holds the state of on-stream timer overlays. Timers are never started automatically —
     /// they only run once a sub-action (or the UI) explicitly starts them, including after a restart.
+    /// The exception is a running countdown to a fixed moment, which resumes after a restart.
     /// Supports multiple timers; the primary/backwards-compatible timer is named "Default".
     /// </summary>
     public class StreamTimerService(
@@ -171,13 +172,41 @@ namespace PenguinTwitchBot.Bot.Overlay
 
                 if (startSeconds.HasValue)
                 {
+                    entry.TargetUtc = null;
                     entry.AnchorSeconds = Math.Max(0, startSeconds.Value);
                 }
                 else if (reset)
                 {
+                    entry.TargetUtc = null;
                     entry.AnchorSeconds = 0;
                 }
+                else if (entry.Direction == DirectionUp)
+                {
+                    entry.TargetUtc = null;
+                }
+                else if (!entry.IsRunning && entry.TargetUtc is { } target)
+                {
+                    entry.AnchorToTarget(target);
+                    // The moment passed while the timer was stopped, so its actions must not run late.
+                    entry.ZeroFired = entry.AnchorSeconds <= 0;
+                }
 
+                entry.IsRunning = true;
+            }
+
+            return PublishAsync(entry);
+        }
+
+        public Task CountDownToAsync(string timerName, DateTime targetUtc)
+        {
+            TimerEntry entry;
+            lock (_lock)
+            {
+                entry = GetOrCreateTimerLocked(timerName);
+                entry.Direction = DirectionDown;
+                entry.TargetUtc = targetUtc;
+                entry.AnchorToTarget(targetUtc);
+                entry.ZeroFired = false;
                 entry.IsRunning = true;
             }
 
@@ -192,7 +221,11 @@ namespace PenguinTwitchBot.Bot.Overlay
                 entry = GetOrCreateTimerLocked(timerName);
                 entry.Anchor();
                 entry.IsRunning = false;
-                if (reset) entry.AnchorSeconds = 0;
+                if (reset)
+                {
+                    entry.TargetUtc = null;
+                    entry.AnchorSeconds = 0;
+                }
             }
 
             return PublishAsync(entry);
@@ -205,6 +238,7 @@ namespace PenguinTwitchBot.Bot.Overlay
             {
                 entry = GetOrCreateTimerLocked(timerName);
                 entry.Anchor();
+                entry.TargetUtc = null;
                 entry.ApplyDirection(direction);
 
                 if (seconds.HasValue)
@@ -239,6 +273,7 @@ namespace PenguinTwitchBot.Bot.Overlay
             {
                 entry = GetOrCreateTimerLocked(timerName);
                 entry.Anchor();
+                entry.TargetUtc = null;
                 entry.AnchorSeconds = Math.Max(0, seconds);
             }
 
@@ -268,6 +303,7 @@ namespace PenguinTwitchBot.Bot.Overlay
             {
                 entry = GetOrCreateTimerLocked(timerName);
                 entry.Anchor();
+                entry.TargetUtc = null;
                 entry.AnchorSeconds = Math.Max(0, entry.AnchorSeconds + delta);
             }
 
@@ -372,10 +408,15 @@ namespace PenguinTwitchBot.Bot.Overlay
 
         private async Task PersistAsync(bool force = false)
         {
-            List<(TimerEntry Entry, double Seconds, string Direction, bool Hidden)> snapshots;
+            List<(TimerEntry Entry, double Seconds, string Direction, PersistedTimerState State)> snapshots;
             lock (_lock)
             {
-                snapshots = _timers.Values.Select(t => (t, t.CurrentSeconds(), t.Direction, t.IsHidden)).ToList();
+                snapshots = _timers.Values.Select(t =>
+                {
+                    var seconds = t.CurrentSeconds();
+                    return (t, seconds, t.Direction,
+                        new PersistedTimerState(t.Direction, seconds, t.IsHidden, t.TargetUtc, t.IsRunning));
+                }).ToList();
             }
 
             if (!force)
@@ -397,9 +438,8 @@ namespace PenguinTwitchBot.Bot.Overlay
                 var dict = new Dictionary<string, PersistedTimerState>(StringComparer.OrdinalIgnoreCase);
                 PersistedTimerState? defaultState = null;
 
-                foreach (var (entry, seconds, direction, hidden) in snapshots)
+                foreach (var (entry, seconds, direction, persisted) in snapshots)
                 {
-                    var persisted = new PersistedTimerState(direction, seconds, hidden);
                     dict[entry.Name] = persisted;
                     if (entry.Name.Equals(DefaultTimerName, StringComparison.OrdinalIgnoreCase))
                     {
@@ -489,6 +529,10 @@ namespace PenguinTwitchBot.Bot.Overlay
                                 AnchorSeconds = double.IsFinite(kvp.Value.Seconds) && kvp.Value.Seconds > 0 ? kvp.Value.Seconds : 0,
                                 AnchorUtc = DateTime.UtcNow
                             };
+                            if (kvp.Value.TargetUtc is { } target)
+                            {
+                                RestoreTarget(entry, target, kvp.Value.Running);
+                            }
                             entry.LastPersistedDirection = entry.Direction;
                             entry.LastPersistedSeconds = entry.AnchorSeconds;
                             _timers[kvp.Key] = entry;
@@ -518,6 +562,22 @@ namespace PenguinTwitchBot.Bot.Overlay
             }
         }
 
+        private void RestoreTarget(TimerEntry entry, DateTime target, bool wasRunning)
+        {
+            if (target <= DateTime.UtcNow)
+            {
+                if (wasRunning) entry.AnchorSeconds = 0;
+                logger.LogInformation("Timer {Timer} reached its target time while the bot was not running", entry.Name);
+                return;
+            }
+
+            entry.TargetUtc = target;
+            if (!wasRunning) return;
+
+            entry.AnchorToTarget(target);
+            entry.IsRunning = true;
+        }
+
         private sealed class TimerEntry(string name)
         {
             public string Name { get; } = name;
@@ -527,6 +587,7 @@ namespace PenguinTwitchBot.Bot.Overlay
             public DateTime AnchorUtc { get; set; } = DateTime.UtcNow;
             public bool IsHidden { get; set; }
             public bool ZeroFired { get; set; }
+            public DateTime? TargetUtc { get; set; }
 
             public double LastPersistedSeconds { get; set; } = -1;
             public string LastPersistedDirection { get; set; } = "";
@@ -545,6 +606,12 @@ namespace PenguinTwitchBot.Bot.Overlay
                 AnchorUtc = DateTime.UtcNow;
             }
 
+            public void AnchorToTarget(DateTime targetUtc)
+            {
+                AnchorUtc = DateTime.UtcNow;
+                AnchorSeconds = Math.Max(0, (targetUtc - AnchorUtc).TotalSeconds);
+            }
+
             public double CurrentSeconds()
             {
                 if (!IsRunning) return AnchorSeconds;
@@ -556,9 +623,14 @@ namespace PenguinTwitchBot.Bot.Overlay
             }
 
             public StreamTimerState BuildState()
-                => new(IsRunning, Direction, AnchorSeconds, AnchorUtc, DateTime.UtcNow, Name, IsHidden);
+                => new(IsRunning, Direction, AnchorSeconds, AnchorUtc, DateTime.UtcNow, Name, IsHidden, TargetUtc);
         }
 
-        private sealed record PersistedTimerState(string Direction, double Seconds, bool Hidden = false);
+        private sealed record PersistedTimerState(
+            string Direction,
+            double Seconds,
+            bool Hidden = false,
+            DateTime? TargetUtc = null,
+            bool Running = false);
     }
 }
