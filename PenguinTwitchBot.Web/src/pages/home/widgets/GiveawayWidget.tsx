@@ -33,7 +33,7 @@ function GiveawayPreviewCard({ data }: { data: GiveawayStateDto }) {
               {prize}
             </Text>
             {data.imageUrl ? (
-              <Image src={data.imageUrl} alt={prize} radius="md" />
+              <Image src={data.imageUrl} alt={prize} radius="md" mah={340} fit="contain" />
             ) : (
               <Alert color="ptbInfo" icon={<ImageOff size={16} />} w="100%">
                 No image for this prize.

@@ -567,7 +567,7 @@ namespace PenguinTwitchBot.Bot.Validation
             var allFish = fishTypes.ToList();
             var issues = new List<ValidationIssue>();
             var files = Directory.Exists(fishesDirectory)
-                ? Directory.EnumerateFiles(fishesDirectory).ToDictionary(Path.GetFileName, File.GetLastWriteTimeUtc, StringComparer.Ordinal)
+                ? Directory.EnumerateFiles(fishesDirectory).ToDictionary(path => Path.GetFileName(path), File.GetLastWriteTimeUtc, StringComparer.Ordinal)
                 : new Dictionary<string, DateTime>(StringComparer.Ordinal);
 
             ValidationIssue ForFish(FishType fish, ValidationIssueType type, ValidationSeverity severity, string message, string suggestion, string link) => new()
