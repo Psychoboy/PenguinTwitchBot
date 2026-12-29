@@ -337,7 +337,7 @@ public sealed class ViewerGameActionService(
                 : Task.FromResult<(bool Enabled, bool CanCast, string? Reason)>((false, false, null));
 
             var starshipTask = dropGamesEnabled && starshipExpeditionService != null
-                ? FetchRawStarshipSnapshotAsync(ct)
+                ? FetchRawStarshipSnapshotAsync()
                 : Task.FromResult<StarshipExpeditionSnapshot?>(null);
 
             await Task.WhenAll(fishingTask, starshipTask);
@@ -372,7 +372,7 @@ public sealed class ViewerGameActionService(
         return (true, canCast, reason);
     }
 
-    private async Task<StarshipExpeditionSnapshot?> FetchRawStarshipSnapshotAsync(CancellationToken ct)
+    private async Task<StarshipExpeditionSnapshot?> FetchRawStarshipSnapshotAsync()
     {
         if (starshipExpeditionService == null)
         {
@@ -381,7 +381,8 @@ public sealed class ViewerGameActionService(
 
         try
         {
-            var snap = await starshipExpeditionService.GetSnapshotAsync(ct);
+            // The result is cached for every viewer, so one viewer's aborted request must not cancel it.
+            var snap = await starshipExpeditionService.GetSnapshotAsync(CancellationToken.None);
             if (snap == null)
             {
                 return null;
