@@ -492,20 +492,20 @@ export function LiveGamesPanel({ compact = false, title }: { compact?: boolean; 
                         </Badge>
                       )}
                     </Group>
+                    <Button
+                      fullWidth
+                      leftSection={<Fish size={16} />}
+                      disabled={!isAuthenticated || !snapshot.fishingCanCast || fishingCooldown > 0}
+                      loading={castMutation.isPending}
+                      onClick={() => castMutation.mutate()}
+                    >
+                      {!snapshot.fishingCanCast
+                        ? 'Offline / Disabled'
+                        : fishingCooldown > 0
+                          ? `Cooldown (${formatSeconds(fishingCooldown)})`
+                          : 'Cast Line'}
+                    </Button>
                     <Group gap="xs" wrap="wrap">
-                      <Button
-                        flex={1}
-                        leftSection={<Fish size={16} />}
-                        disabled={!isAuthenticated || !snapshot.fishingCanCast || fishingCooldown > 0}
-                        loading={castMutation.isPending}
-                        onClick={() => castMutation.mutate()}
-                      >
-                        {!snapshot.fishingCanCast
-                          ? 'Offline / Disabled'
-                          : fishingCooldown > 0
-                            ? `Cooldown (${formatSeconds(fishingCooldown)})`
-                            : 'Cast Line'}
-                      </Button>
                       <Button component={Link} to="/fishing/tournaments" variant="subtle" size="xs">
                         Tournaments
                       </Button>
