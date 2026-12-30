@@ -33087,12 +33087,6 @@
           "voteCount": {
             "type": "integer",
             "format": "int32"
-          },
-          "shipEffectSummary": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },

@@ -6,23 +6,7 @@ public sealed record StarshipOverlayShipState(int Hull, int MaximumHull, int Sup
 public sealed record StarshipShipChoiceDisclosure(string ChoiceId, string Label, int? Number, bool Available,
     int SuppliesCost, int HullDelta, int SuppliesDelta, int? SuccessChancePercent,
     int SuccessHullDelta, int SuccessSuppliesDelta, int FailureHullDelta, int FailureSuppliesDelta,
-    int NextEventSuccessBonusPercent, bool ContinuesEvent)
-{
-    public string Describe()
-    {
-        if (!Available) return $"Unavailable: requires {SuppliesCost} supplies.";
-        var parts = new List<string>();
-        if (HullDelta != 0) parts.Add($"Hull {HullDelta:+0;-0;0}");
-        if (SuppliesDelta != 0) parts.Add($"Supplies net {SuppliesDelta:+0;-0;0}");
-        if (SuppliesCost != 0) parts.Add($"Cost {SuppliesCost} supplies");
-        if (SuccessChancePercent != null) parts.Add($"{SuccessChancePercent}% success");
-        if (NextEventSuccessBonusPercent != 0) parts.Add($"Next event +{NextEventSuccessBonusPercent} percentage points success");
-        if (ContinuesEvent) parts.Add("Next step");
-        if (SuccessHullDelta != 0 || SuccessSuppliesDelta != 0) parts.Add($"Success: hull {SuccessHullDelta:+0;-0;0}, supplies {SuccessSuppliesDelta:+0;-0;0}");
-        if (FailureHullDelta != 0 || FailureSuppliesDelta != 0) parts.Add($"Failure: hull {FailureHullDelta:+0;-0;0}, supplies {FailureSuppliesDelta:+0;-0;0}");
-        return parts.Count > 0 ? string.Join("; ", parts) : "No shared resource effect";
-    }
-}
+    int NextEventSuccessBonusPercent, bool ContinuesEvent);
 
 public sealed record StarshipShipEventDisclosure(int Hull, int MaximumHull, int Supplies, int ResourceSuccessModifierPercent,
     IReadOnlyList<StarshipShipChoiceDisclosure> Choices)

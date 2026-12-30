@@ -54,8 +54,7 @@ public sealed record LiveStarshipChoiceItem(
     string Label,
     bool IsRisky,
     string Hint,
-    int VoteCount,
-    string? ShipEffectSummary = null);
+    int VoteCount);
 
 public sealed record LiveStarshipCrewRole(
     string RoleId,
@@ -443,32 +442,13 @@ public sealed class ViewerGameActionService(
         var profile = ev != null
             ? StarshipRewardProfile.FindForEvent(snap.RewardProfiles, snap.EventRewardProfileIds, ev.EventType)
             : null;
-        var shipDisclosure = hasActiveVote && ev != null
-            ? StarshipShipEventDisclosure.From(snap, ev, profile)
-            : null;
-
         var choices = hasActiveVote && ev != null
-            ? ev.Choices.Select(c =>
-            {
-                var effectHint = StarshipExpeditionNarrative.DescribeEffects(c);
-                var choiceDisclosure = shipDisclosure?.Choices.FirstOrDefault(d =>
-                    string.Equals(d.ChoiceId, c.ChoiceId, StringComparison.OrdinalIgnoreCase));
-                var shipEffectText = choiceDisclosure != null
-                    ? choiceDisclosure.Describe()
-                    : null;
-                if (string.Equals(shipEffectText, "No shared resource effect", StringComparison.OrdinalIgnoreCase))
-                {
-                    shipEffectText = null;
-                }
-
-                return new LiveStarshipChoiceItem(
-                    c.ChoiceId,
-                    c.Label,
-                    c.IsRisky,
-                    effectHint,
-                    ev.Votes.Count(v => string.Equals(v.ChoiceId, c.ChoiceId, StringComparison.OrdinalIgnoreCase)),
-                    shipEffectText);
-            }).ToList()
+            ? ev.Choices.Select(c => new LiveStarshipChoiceItem(
+                c.ChoiceId,
+                c.Label,
+                c.IsRisky,
+                StarshipExpeditionNarrative.DescribeForVoters(ev, c),
+                ev.Votes.Count(v => string.Equals(v.ChoiceId, c.ChoiceId, StringComparison.OrdinalIgnoreCase)))).ToList()
             : new List<LiveStarshipChoiceItem>();
 
         var shipSystems = snap.ShipSystems is { IntegrationEnabled: true } s ? s : null;

@@ -294,7 +294,7 @@ export function StarshipAppearanceAudioTab({
                     />
                     <Switch
                       size="xs"
-                      label="Effect chips on choices"
+                      label="Bonus notes on choices"
                       checked={settings.appearance.showEffectChips}
                       onChange={(e) =>
                         patchAppearance({ showEffectChips: e.currentTarget.checked })

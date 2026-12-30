@@ -1726,7 +1726,7 @@ public class StarshipExpeditionServiceTests
     }
 
     [Fact]
-    public async Task OverlayProjection_ExposesStructuredEffectsTimelineAndStoryWithoutDuplicatingIt()
+    public async Task OverlayProjection_ExposesBonusTimingTimelineAndStoryWithoutDuplicatingIt()
     {
         var fixture = CreateSalvageFixture();
         fixture.RewardProfiles[0].SuccessChancePercent = 100;
@@ -1736,11 +1736,9 @@ public class StarshipExpeditionServiceTests
 
         var open = StarshipExpeditionOverlaySnapshot.From((await service.GetSnapshotAsync())!);
         var secure = open.CurrentEvent!.Choices.Single(choice => choice.ChoiceId == "secure");
-        Assert.Equal(20, secure.SuccessModifierPercent);
-        Assert.Equal(80, secure.RewardMultiplierPercent);
-        Assert.Equal(50, secure.RiskMultiplierPercent);
-        Assert.True(secure.ContinuesEvent);
-        Assert.True(open.CurrentEvent.Choices.Single(choice => choice.ChoiceId == "scan").RevealsRarity);
+        Assert.Equal(StarshipExpeditionNarrative.PotentialBonusLater, secure.Hint);
+        Assert.Equal(StarshipExpeditionNarrative.ImmediateBonus, open.CurrentEvent.Choices.Single(choice => choice.ChoiceId == "salvage").Hint);
+        Assert.Equal(StarshipExpeditionNarrative.NoBonus, open.CurrentEvent.Choices.Single(choice => choice.ChoiceId == "pass").Hint);
         Assert.Equal("the ISV Quiet Meridian", open.CurrentEvent.Subject);
 
         await service.VoteAsync(CreateArgs("pilot-id", "Pilot"), "pass");
@@ -2739,7 +2737,8 @@ public class StarshipExpeditionServiceTests
         var paid = StarshipShipEventDisclosure.From(snapshot, snapshot.CurrentEvent, null)!.Choices[0];
         Assert.Equal(-5, paid.SuppliesDelta);
         Assert.Equal(5, paid.SuppliesCost);
-        Assert.Equal("Supplies net -5; Cost 5 supplies; 90% success; Failure: hull 0, supplies -5", paid.Describe());
+        Assert.Equal(90, paid.SuccessChancePercent);
+        Assert.Equal(-5, paid.FailureSuppliesDelta);
     }
 
     [Fact]

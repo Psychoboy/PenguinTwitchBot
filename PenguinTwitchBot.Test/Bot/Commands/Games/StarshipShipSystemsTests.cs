@@ -56,25 +56,43 @@ public class StarshipShipSystemsTests
     }
 
     [Fact]
-    public void StationVoteChoices_ExplainResourceChangesAndContinueBonusInPercentagePoints()
+    public void StationVoteChoices_ShowOnlyBonusTiming()
     {
         var choices = StarshipEventCatalog.CreateDefaults().Single(item => item.EventType == "StationStop").Choices;
         var stationEvent = new StarshipExpeditionEventSnapshot
         {
             EventType = "StationStop", Choices = choices, ChoicePool = choices
         };
-        var snapshot = new StarshipExpeditionSnapshot
+
+        Assert.All(choices, choice => Assert.Equal(
+            choice.ChoiceId == "continue" ? "Potential bonus later" : "Immediate bonus",
+            StarshipExpeditionNarrative.DescribeBonusTiming(stationEvent, choice)));
+        var message = StarshipExpeditionNarrative.FormatChoices(stationEvent);
+        Assert.DoesNotContain("supplies", message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("percentage", message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void GraphChoices_PayLaterOnlyWhenAnotherVoteFollows()
+    {
+        var graphEvent = new StarshipExpeditionEventSnapshot
         {
-            ShipSystems = StarshipShipSystems.Create(new() { ContinueSuccessBonusPercent = 100 })
+            EventType = "Custom",
+            StepDefinitions =
+            [
+                new() { StepId = "beat", Type = StarshipEventStepType.Automatic, NextStepId = "vote" },
+                new() { StepId = "vote", Type = StarshipEventStepType.Vote },
+                new() { StepId = "end", Type = StarshipEventStepType.End },
+                new() { StepId = "neutral-end", Type = StarshipEventStepType.End, FixedOutcome = StarshipExpeditionNarrative.OutcomeNeutral }
+            ]
         };
 
-        var disclosure = StarshipShipEventDisclosure.From(snapshot, stationEvent, null)!;
-        var messageChoices = StarshipExpeditionNarrative.FormatStationChoices(disclosure.Choices);
+        string Timing(string target) => StarshipExpeditionNarrative.DescribeBonusTiming(graphEvent, new() { ChoiceId = "go", NextStepId = target });
 
-        Assert.Contains("+40 supplies", messageChoices, StringComparison.Ordinal);
-        Assert.Contains("costs 10 supplies", messageChoices, StringComparison.Ordinal);
-        Assert.Contains("+100 percentage points to next event success", messageChoices, StringComparison.Ordinal);
-        Assert.DoesNotContain("No shared resource effect", messageChoices, StringComparison.Ordinal);
+        Assert.Equal("Potential bonus later", Timing("beat"));
+        Assert.Equal("Potential bonus later", Timing("vote"));
+        Assert.Equal("Immediate bonus", Timing("end"));
+        Assert.Equal("No bonus", Timing("neutral-end"));
     }
 
     [Fact]

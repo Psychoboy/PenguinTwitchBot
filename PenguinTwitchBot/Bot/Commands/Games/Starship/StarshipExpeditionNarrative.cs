@@ -15,6 +15,10 @@ public static class StarshipExpeditionNarrative
     public const string OutcomeCriticalFailure = "CriticalFailure";
     public const string OutcomePassed = "Passed";
 
+    public const string ImmediateBonus = "Immediate bonus";
+    public const string PotentialBonusLater = "Potential bonus later";
+    public const string NoBonus = "No bonus";
+
     public static IReadOnlyList<string> AllOutcomes { get; } =
     [
         OutcomeCriticalSuccess,
@@ -60,31 +64,42 @@ public static class StarshipExpeditionNarrative
         return string.Join(", ", parts);
     }
 
-    public static string FormatChoices(
-        IReadOnlyList<StarshipEventChoiceSnapshot> choices,
-        IReadOnlyList<StarshipShipChoiceDisclosure>? shipChoices = null) =>
-        string.Join(" ", choices.Select((choice, index) =>
-        {
-            var effects = DescribeEffects(choice);
-            var shipEffect = shipChoices?.FirstOrDefault(item => item.ChoiceId == choice.ChoiceId)?.Describe();
-            var descriptions = new[] { effects, shipEffect }.Where(description => !string.IsNullOrWhiteSpace(description));
-            var suffix = string.Join("; ", descriptions);
-            return $"{index + 1}) {choice.Label}{(suffix.Length == 0 ? string.Empty : $" [{suffix}]")}";
-        }));
+    public static string DescribeBonusTiming(StarshipExpeditionEventSnapshot expeditionEvent, StarshipEventChoiceSnapshot choice)
+    {
+        if (choice.ShipEffect is { } effect && (effect.HullDelta > 0 || effect.SuppliesDelta > 0)) return ImmediateBonus;
+        if (expeditionEvent.EventType == "RouteChoice") return PotentialBonusLater;
+        if (expeditionEvent.EventType == "StationStop") return choice.ChoiceId == "continue" ? PotentialBonusLater : ImmediateBonus;
 
-    public static string FormatStationChoices(IReadOnlyList<StarshipShipChoiceDisclosure> choices) =>
-        string.Join(" ", choices.Where(choice => choice.Number != null).Select(choice =>
+        var nextStep = FindNextVoteOrEnd(expeditionEvent, choice);
+        if (choice.ContinuesEvent || nextStep?.Type == StarshipEventStepType.Vote) return PotentialBonusLater;
+        if (!string.IsNullOrEmpty(nextStep?.FixedOutcome)) return IsPositiveOutcome(nextStep.FixedOutcome) ? ImmediateBonus : NoBonus;
+        var passes = choice.EndsWithoutReward ||
+            !choice.IsRisky && StarshipRewardResolver.AllChoices(expeditionEvent).Any(item => item.IsRisky);
+        return passes ? NoBonus : ImmediateBonus;
+    }
+
+    /// <summary>The bonus timing plus any hint the streamer wrote for the choice.</summary>
+    public static string DescribeForVoters(StarshipExpeditionEventSnapshot expeditionEvent, StarshipEventChoiceSnapshot choice)
+    {
+        var timing = DescribeBonusTiming(expeditionEvent, choice);
+        return string.IsNullOrWhiteSpace(choice.Hint) ? timing : $"{timing}, {choice.Hint}";
+    }
+
+    private static StarshipEventStepDefinition? FindNextVoteOrEnd(StarshipExpeditionEventSnapshot expeditionEvent, StarshipEventChoiceSnapshot choice)
+    {
+        var nextStepId = choice.NextStepId;
+        for (var visited = 0; visited < expeditionEvent.StepDefinitions.Count; visited++)
         {
-            var effect = choice.ChoiceId switch
-            {
-                "resupply" when choice.SuppliesDelta > 0 => $"+{choice.SuppliesDelta} supplies",
-                "repair" => $"+{choice.HullDelta} hull; costs {choice.SuppliesCost} supplies",
-                "continue" when choice.NextEventSuccessBonusPercent != 0 =>
-                    $"+{choice.NextEventSuccessBonusPercent} percentage points to next event success",
-                _ => choice.Describe()
-            };
-            return $"{choice.Number}) {choice.Label} ({effect})";
-        }));
+            var step = expeditionEvent.StepDefinitions.FirstOrDefault(item => item.StepId == nextStepId);
+            if (step?.Type != StarshipEventStepType.Automatic) return step;
+            nextStepId = step.NextStepId;
+        }
+        return null;
+    }
+
+    public static string FormatChoices(StarshipExpeditionEventSnapshot expeditionEvent) =>
+        string.Join(" ", expeditionEvent.Choices.Select((choice, index) =>
+            $"{index + 1}) {choice.Label} [{DescribeForVoters(expeditionEvent, choice)}]"));
 
     public static string FormatPath(StarshipExpeditionEventSnapshot expeditionEvent) =>
         string.Join(" > ", expeditionEvent.Path.Select(step => step.Label));
