@@ -267,11 +267,6 @@ export function LiveStarshipCard({
                         {choice.hint}
                       </Text>
                     )}
-                    {choice.shipEffectSummary && (
-                      <Text size="xs" c="dimmed" fw={400}>
-                        {choice.shipEffectSummary}
-                      </Text>
-                    )}
                   </Stack>
                   <Badge size="xs" variant="light" ml="xs" style={{ flexShrink: 0 }}>
                     {choice.voteCount}

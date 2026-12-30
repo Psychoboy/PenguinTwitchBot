@@ -1168,11 +1168,11 @@ public sealed class StarshipExpeditionService(
             StarshipShipEventDisclosure.From(snapshot, currentEvent, null) is { } stationDisclosure)
         {
             var stationMessage = $"Station stop at {currentEvent.Sector}. Hull {stationDisclosure.Hull}/{stationDisclosure.MaximumHull}, supplies {stationDisclosure.Supplies}/100. " +
-                $"{StarshipExpeditionNarrative.FormatStationChoices(stationDisclosure.Choices)} Vote with !sv <number> within {snapshot.EventVoteDurationSeconds}s.";
+                $"{StarshipExpeditionNarrative.FormatChoices(currentEvent)} Vote with !sv <number> within {snapshot.EventVoteDurationSeconds}s.";
             return stationMessage;
         }
 
-        var choices = StarshipExpeditionNarrative.FormatChoices(currentEvent.Choices);
+        var choices = StarshipExpeditionNarrative.FormatChoices(currentEvent);
         return StarshipMessageSettings.Format(snapshot.Messages?.EventOpened, StarshipMessageSettings.DefaultEventOpened, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["title"] = currentEvent.Title,
@@ -1187,7 +1187,7 @@ public sealed class StarshipExpeditionService(
 
     private static string BuildEventStepMessage(StarshipExpeditionSnapshot snapshot, StarshipExpeditionEventSnapshot currentEvent)
     {
-        var choices = StarshipExpeditionNarrative.FormatChoices(currentEvent.Choices);
+        var choices = StarshipExpeditionNarrative.FormatChoices(currentEvent);
         var rarity = string.IsNullOrEmpty(currentEvent.RevealedRarity) ? string.Empty : $" Known rarity: {currentEvent.RevealedRarity}.";
         return StarshipMessageSettings.Format(snapshot.Messages?.EventStepAdvanced, StarshipMessageSettings.DefaultEventStepAdvanced, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {

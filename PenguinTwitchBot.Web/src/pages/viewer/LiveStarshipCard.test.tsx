@@ -38,7 +38,7 @@ const baseShip = {
   persistentModifiers: ['Shield upgrade'],
   revealedRarity: 'Rare',
   activeEventModifiers: ['Double loot'],
-  choices: [{ choiceId: 'A', label: 'Dodge', isRisky: false, hint: null, shipEffectSummary: null, voteCount: 1 }],
+  choices: [{ choiceId: 'A', label: 'Dodge', isRisky: false, hint: null, voteCount: 1 }],
 } as unknown as LiveStarshipSnapshotDto;
 
 function renderCard(ship: LiveStarshipSnapshotDto, onVote = vi.fn()) {

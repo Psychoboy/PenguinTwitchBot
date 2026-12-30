@@ -468,9 +468,8 @@ public sealed record StarshipOverlayEventSnapshot(
         expeditionEvent.Sector,
         expeditionEvent.ClosesAtUtc,
         expeditionEvent.Choices.Select((choice, index) => new StarshipOverlayChoice(
-            choice.ChoiceId, choice.Label, choice.IsRisky, index + 1, StarshipExpeditionNarrative.DescribeEffects(choice),
-            choice.SuccessChanceModifierPercent, choice.RewardMultiplierPercent, choice.RiskMultiplierPercent,
-            choice.ContinuesEvent, choice.RevealsRarity, choice.EndsWithoutReward)).ToList(),
+            choice.ChoiceId, choice.Label, choice.IsRisky, index + 1, 
+            StarshipExpeditionNarrative.DescribeBonusTiming(expeditionEvent, choice))).ToList(),
         expeditionEvent.DefaultChoiceId,
         expeditionEvent.Votes
             .GroupBy(vote => vote.ChoiceId, StringComparer.OrdinalIgnoreCase)
@@ -507,13 +506,7 @@ public sealed record StarshipOverlayChoice(
     string Label,
     bool IsRisky,
     int Number,
-    string Hint,
-    int SuccessModifierPercent = 0,
-    int RewardMultiplierPercent = 100,
-    int RiskMultiplierPercent = 100,
-    bool ContinuesEvent = false,
-    bool RevealsRarity = false,
-    bool EndsWithoutReward = false);
+    string Hint);
 
 public sealed record StarshipOverlayCrewRole(string RoleId, string Name, string ShortTag, string? HolderDisplayName);
 

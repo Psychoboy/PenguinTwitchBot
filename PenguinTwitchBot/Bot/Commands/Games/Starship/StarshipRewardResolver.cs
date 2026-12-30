@@ -157,7 +157,7 @@ internal static class StarshipRewardResolver
 
     internal static int CombinePercent(int first, int second) => Math.Clamp((int)((long)first * second / 100), 0, 1000);
 
-    private static IEnumerable<StarshipEventChoiceSnapshot> AllChoices(StarshipExpeditionEventSnapshot expeditionEvent) =>
+    internal static IEnumerable<StarshipEventChoiceSnapshot> AllChoices(StarshipExpeditionEventSnapshot expeditionEvent) =>
         expeditionEvent.StepDefinitions.Count > 0
             ? expeditionEvent.StepDefinitions.SelectMany(step => step.Choices)
             : expeditionEvent.ChoicePool.Concat(expeditionEvent.Choices);

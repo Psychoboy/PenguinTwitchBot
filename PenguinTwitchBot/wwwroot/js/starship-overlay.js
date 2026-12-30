@@ -396,46 +396,16 @@
             votes.textContent = count + (count === 1 ? ' vote' : ' votes');
             row.append(label, command, votes);
 
-            const chips = document.createElement('span');
-            chips.className = 'chip-row';
-            for (const chip of choiceChips(choice)) {
-                const element = document.createElement('span');
-                element.className = 'chip';
-                element.dataset.tone = chip[1];
-                element.textContent = chip[0];
-                chips.appendChild(element);
-            }
-            row.appendChild(chips);
-
             const bar = document.createElement('span');
             bar.className = 'vote-bar';
             const fill = document.createElement('span');
             fill.style.width = (totalVotes > 0 ? count / totalVotes * 100 : 0) + '%';
             bar.appendChild(fill);
             row.appendChild(bar);
-            if (details) {
-                const effects = document.createElement('span');
-                effects.className = 'ship-choice-effects';
-                effects.textContent = shipChoiceText(details);
-                row.appendChild(effects);
-                const note = document.createElement('span');
-                note.className = 'choice-note';
-                const parts = [];
-                if (unavailable) parts.push('Requires ' + details.suppliesCost + ' supplies');
-                else {
-                    if (choice.endsWithoutReward) parts.push('No reward, no loss');
-                    else if (choice.revealsRarity) parts.push('Reveals the find');
-                    if (details.suppliesCost) parts.push('Cost ' + details.suppliesCost + ' supplies');
-                    if (details.hullDelta) parts.push('Hull ' + signed(details.hullDelta));
-                    if (details.suppliesDelta) parts.push('Supplies ' + signed(details.suppliesDelta));
-                    if (!choice.endsWithoutReward && details.successChancePercent != null) parts.push(details.successChancePercent + '% success');
-                    if (choice.rewardMultiplierPercent != null && choice.rewardMultiplierPercent !== 100) parts.push('x' + choice.rewardMultiplierPercent / 100 + ' reward');
-                    if (choice.riskMultiplierPercent != null && choice.riskMultiplierPercent !== 100) parts.push('x' + choice.riskMultiplierPercent / 100 + ' loss');
-                    if (details.nextEventSuccessBonusPercent) parts.push('Next event +' + details.nextEventSuccessBonusPercent + 'pp success');
-                }
-                note.textContent = parts.join(' · ');
-                row.appendChild(note);
-            }
+            const note = document.createElement('span');
+            note.className = 'choice-note';
+            note.textContent = unavailable ? 'Requires ' + details.suppliesCost + ' supplies' : choice.hint || '';
+            row.appendChild(note);
             list.appendChild(row);
         }
     }
@@ -451,28 +421,6 @@
             choicesScrollDirection *= -1;
             choicesScrollAfter = Date.now() + 4000;
         }
-    }
-
-    function signed(value) { return value > 0 ? '+' + value : String(value); }
-
-    function shipChoiceText(details) {
-        if (details.available === false) return 'Requires ' + details.suppliesCost + ' supplies';
-        const parts = [];
-        if (details.hullDelta) parts.push('Hull ' + signed(details.hullDelta));
-        if (details.suppliesDelta) parts.push('Supplies net ' + signed(details.suppliesDelta));
-        if (details.suppliesCost) parts.push('cost ' + details.suppliesCost + ' supplies');
-        if (details.successChancePercent != null) parts.push(details.successChancePercent + '% success');
-        if (details.nextEventSuccessBonusPercent) parts.push('Next event +' + details.nextEventSuccessBonusPercent + 'pp success');
-        if (details.continuesEvent) parts.push('Next step');
-        const success = [];
-        if (details.successHullDelta) success.push('hull ' + signed(details.successHullDelta));
-        if (details.successSuppliesDelta) success.push('supplies ' + signed(details.successSuppliesDelta));
-        if (success.length) parts.push('Success: ' + success.join(', '));
-        const failure = [];
-        if (details.failureHullDelta) failure.push('hull ' + signed(details.failureHullDelta));
-        if (details.failureSuppliesDelta) failure.push('supplies ' + signed(details.failureSuppliesDelta));
-        if (failure.length) parts.push('Failure: ' + failure.join(', '));
-        return parts.join(' | ') || 'No shared resource effect';
     }
 
     function renderShipResources() {
@@ -499,19 +447,6 @@
         if (Array.isArray(ship.activeUpgrades) && ship.activeUpgrades.length) bonus.push('Upgrades: ' + ship.activeUpgrades.map(u => u.name).join(', '));
         if (supplies === 0) bonus.push('Empty supplies');
         setText('ship-bonus', bonus.join(' | '));
-    }
-
-    function choiceChips(choice) {
-        const chips = [];
-        const success = choice.successModifierPercent ?? 0;
-        const reward = choice.rewardMultiplierPercent ?? 100;
-        const risk = choice.riskMultiplierPercent ?? 100;
-        if (success) chips.push([(success > 0 ? '+' : '') + success + '% success', success > 0 ? 'good' : 'bad']);
-        if (reward !== 100) chips.push(['x' + reward / 100 + ' reward', reward > 100 ? 'good' : 'bad']);
-        if (risk !== 100) chips.push(['x' + risk / 100 + ' loss', risk < 100 ? 'good' : 'bad']);
-        if (choice.revealsRarity) chips.push(['reveals rarity', 'info']);
-        if (choice.endsWithoutReward) chips.push(['no reward', 'neutral']);
-        return chips;
     }
 
     // Each text change restarts a CSS reveal by alternating between two identical animations.

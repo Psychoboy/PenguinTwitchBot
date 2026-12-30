@@ -833,7 +833,7 @@ namespace PenguinTwitchBot.Test.ClientScripts
                 {
                     sequence = 3, eventType = "StationStop", title = "Station", sector = "Kepler Reach", description = "A station.",
                     closesAtUtc = now.AddMinutes(1).ToString("O"), openedAtUtc = now.ToString("O"), stepNumber = 1, path = Array.Empty<string>(),
-                    choices = new[] { new { choiceId = "resupply", label = "Resupply", number = 1 }, new { choiceId = "continue", label = "Continue", number = 2 } },
+                    choices = new[] { new { choiceId = "resupply", label = "Resupply", number = 1, hint = "Immediate bonus" }, new { choiceId = "continue", label = "Continue", number = 2, hint = "Potential bonus later" } },
                     defaultChoiceId = "resupply", voteCounts = new Dictionary<string, int>(),
                     shipDisclosure = new
                     {
@@ -856,11 +856,9 @@ namespace PenguinTwitchBot.Test.ClientScripts
                 Assert.Equal(3, (int)engine.Evaluate("document.getElementById('choices').children.length").AsNumber());
                 Assert.Equal("!sv 2", engine.Evaluate("document.getElementById('choices').children[1].children[1].textContent").AsString());
                 Assert.Equal("Unavailable", engine.Evaluate("document.getElementById('choices').children[2].children[1].textContent").AsString());
-                Assert.Contains("Requires 15 supplies", engine.Evaluate("document.getElementById('choices').children[2].children[5].textContent").AsString());
-                Assert.Contains("Supplies net +40", engine.Evaluate("document.getElementById('choices').children[0].children[5].textContent").AsString());
-                Assert.Equal("Supplies +40", engine.Evaluate("document.getElementById('choices').children[0].children[6].textContent").AsString());
-                Assert.Contains("Next event +10pp success", engine.Evaluate("document.getElementById('choices').children[1].children[6].textContent").AsString());
-                Assert.Equal("Requires 15 supplies", engine.Evaluate("document.getElementById('choices').children[2].children[6].textContent").AsString());
+                Assert.Equal("Immediate bonus", engine.Evaluate("document.getElementById('choices').children[0].children[4].textContent").AsString());
+                Assert.Equal("Potential bonus later", engine.Evaluate("document.getElementById('choices').children[1].children[4].textContent").AsString());
+                Assert.Equal("Requires 15 supplies", engine.Evaluate("document.getElementById('choices').children[2].children[4].textContent").AsString());
             }
         }
 
@@ -1124,7 +1122,7 @@ namespace PenguinTwitchBot.Test.ClientScripts
                     choices = new object[]
                     {
                         new { choiceId = "direct", label = "Take the direct route", isRisky = false, number = 1, hint = "" },
-                        new { choiceId = "detour", label = "Take the survey detour", isRisky = true, number = 2, hint = "rewards x0.8", successModifierPercent = 20, rewardMultiplierPercent = 80, riskMultiplierPercent = 100, continuesEvent = true, revealsRarity = true }
+                        new { choiceId = "detour", label = "Take the survey detour", isRisky = true, number = 2, hint = "Potential bonus later" }
                     },
                     stepNumber = 2,
                     path = new[] { "Scan the wreck" },
@@ -1157,9 +1155,9 @@ namespace PenguinTwitchBot.Test.ClientScripts
             Assert.Equal("Choose a Route", engine.Evaluate("document.getElementById('event-title').textContent").AsString());
             Assert.Equal(2, (int)engine.Evaluate("document.getElementById('choices').children.length").AsNumber());
             Assert.Contains("!sv 1", engine.Evaluate("document.getElementById('choices').children[0].children[1].textContent").AsString());
-            Assert.Equal("+20% success,x0.8 reward,reveals rarity", engine.Evaluate("document.getElementById('choices').children[1].children[3].children.map(function (chip) { return chip.textContent; }).join(',')").AsString());
-            Assert.Equal("100%", engine.Evaluate("document.getElementById('choices').children[0].children[4].children[0].style.width").AsString());
-            Assert.Equal("0%", engine.Evaluate("document.getElementById('choices').children[1].children[4].children[0].style.width").AsString());
+            Assert.Equal("Potential bonus later", engine.Evaluate("document.getElementById('choices').children[1].children[4].textContent").AsString());
+            Assert.Equal("100%", engine.Evaluate("document.getElementById('choices').children[0].children[3].children[0].style.width").AsString());
+            Assert.Equal("0%", engine.Evaluate("document.getElementById('choices').children[1].children[3].children[0].style.width").AsString());
             Assert.Equal("Rare find", engine.Evaluate("document.getElementById('rarity-badge').textContent").AsString());
             Assert.Equal("Rare", engine.Evaluate("document.getElementById('rarity-badge').dataset.rarity").AsString());
             Assert.Equal("the ISV Quiet Meridian", engine.Evaluate("document.getElementById('scene-subject').textContent").AsString());

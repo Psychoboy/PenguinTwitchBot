@@ -60,7 +60,7 @@ internal static class StarshipEventVariables
         ["StepNote"] = expeditionEvent.StepNote,
         ["Path"] = StarshipExpeditionNarrative.FormatPath(expeditionEvent),
         ["RevealedRarity"] = expeditionEvent.RevealedRarity ?? string.Empty,
-        ["Choices"] = StarshipExpeditionNarrative.FormatChoices(expeditionEvent.Choices),
+        ["Choices"] = StarshipExpeditionNarrative.FormatChoices(expeditionEvent),
         ["DefaultChoiceId"] = expeditionEvent.DefaultChoiceId,
         ["VoteCount"] = expeditionEvent.Votes.Count.ToString(CultureInfo.InvariantCulture),
         ["EventClosesAtUtc"] = expeditionEvent.ClosesAtUtc.ToString("O", CultureInfo.InvariantCulture)
