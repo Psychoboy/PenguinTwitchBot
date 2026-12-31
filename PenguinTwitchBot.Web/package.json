@@ -20,7 +20,7 @@
     "@mantine/colors-generator": "^9.9.1",
     "@mantine/core": "^9.9.1",
     "@mantine/hooks": "^9.9.1",
-    "@mantine/notifications": "^9.9.1",
+    "@mantine/notifications": "^9.9.2",
     "@microsoft/signalr": "^11.0.0",
     "@tanstack/react-query": "^5.108.9",
     "lucide-react": "^1.94.0",
