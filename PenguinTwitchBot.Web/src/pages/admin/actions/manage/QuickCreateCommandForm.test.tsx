@@ -48,6 +48,22 @@ describe('QuickCreateCommandForm', () => {
     expect(posts[0].body.commandName).toBe('newcmd');
   });
 
+  it('keeps the category and description as they are typed', async () => {
+    const posts = mockApi();
+    const onCreated = renderForm('command');
+
+    fireEvent.change(screen.getByLabelText(/Command Name/), { target: { value: 'newcmd' } });
+    for (const label of ['Category', 'Description']) {
+      for (const value of ['F', 'Fu', 'Fun']) {
+        fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      }
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalled());
+    expect(posts[0].body).toMatchObject({ category: 'Fun', description: 'Fun' });
+  });
+
   it('creates a keyword with its matching options', async () => {
     const posts = mockApi();
     const onCreated = renderForm('keyword');
