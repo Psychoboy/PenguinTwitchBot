@@ -535,9 +535,10 @@ function TeamMembersDialog({ opened, members, onClose, onAdded }: TeamMembersDia
               <Checkbox
                 key={m.login}
                 checked={selected.includes(m.login)}
-                onChange={(e) =>
-                  setSelected((prev) => (e.currentTarget.checked ? [...prev, m.login] : prev.filter((x) => x !== m.login)))
-                }
+                onChange={(e) => {
+                  const { checked } = e.currentTarget;
+                  setSelected((prev) => (checked ? [...prev, m.login] : prev.filter((x) => x !== m.login)));
+                }}
                 label={
                   <Group gap={6}>
                     <Text size="sm" fw={600}>{m.displayName}</Text>

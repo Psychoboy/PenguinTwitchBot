@@ -24,6 +24,7 @@ export function QuickCreateCommandForm({ kind, existingNames, onCreated, onCance
   const [isRegex, setIsRegex] = useState(false);
   const [isCaseSensitive, setIsCaseSensitive] = useState(false);
   const [base, setBase] = useState<BaseCommandAdminFields>({ ...DEFAULT_BASE_COMMAND_FIELDS });
+  const patchBase = (patch: Partial<BaseCommandAdminFields>) => setBase((b) => ({ ...b, ...patch }));
 
   const pointTypesQuery = useQuery({
     queryKey: ['admin-command-point-types'],
@@ -65,8 +66,8 @@ export function QuickCreateCommandForm({ kind, existingNames, onCreated, onCance
           error={nameError}
           onChange={(e) => setCommandName(e.currentTarget.value)}
         />
-        <TextInput label="Category" value={base.category} onChange={(e) => setBase((b) => ({ ...b, category: e.currentTarget.value }))} />
-        <TextInput label="Description" value={base.description} onChange={(e) => setBase((b) => ({ ...b, description: e.currentTarget.value }))} />
+        <TextInput label="Category" value={base.category} onChange={(e) => patchBase({ category: e.currentTarget.value })} />
+        <TextInput label="Description" value={base.description} onChange={(e) => patchBase({ description: e.currentTarget.value })} />
         {isKeyword && (
           <Group gap="lg">
             <Switch label="Is Regex" checked={isRegex} onChange={(e) => setIsRegex(e.currentTarget.checked)} />
@@ -79,7 +80,7 @@ export function QuickCreateCommandForm({ kind, existingNames, onCreated, onCance
         )}
         <BaseCommandFields
           value={base}
-          onChange={(p) => setBase((b) => ({ ...b, ...p }))}
+          onChange={patchBase}
           pointTypes={pointTypesQuery.data ?? []}
           requirePointTypeWhenCostPositive
         />
