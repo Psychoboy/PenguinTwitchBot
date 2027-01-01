@@ -144,7 +144,7 @@ public class LiveToolsControllersTests
     }
 
     [Fact]
-    public void WheelSpinController_SpinReturnsConflictWhenFeatureDisabled()
+    public async Task WheelSpinController_SpinReturnsConflictWhenFeatureDisabled()
     {
         var features = Substitute.For<IFeatureRuntimeCoordinator>();
         features.IsEnabled(FeatureKeys.WheeledGame).Returns(false);
@@ -153,7 +153,7 @@ public class LiveToolsControllersTests
             features,
             Substitute.For<IOverlaySecurityService>());
 
-        var result = controller.Spin();
+        var result = await controller.Spin();
 
         var obj = Assert.IsType<ObjectResult>(result);
         Assert.Equal(StatusCodes.Status409Conflict, obj.StatusCode);
@@ -180,5 +180,86 @@ public class LiveToolsControllersTests
         Assert.Equal("Prize Wheel", dto.Name);
         Assert.Equal(2, dto.Properties.Count);
         await wheelService.Received(1).AddWheel(Arg.Is<Wheel>(w => w.Name == "Prize Wheel" && w.Properties.Count == 2));
+    }
+
+    private static WheelSpinController CreateWheelController(IWheelService wheelService)
+    {
+        var features = Substitute.For<IFeatureRuntimeCoordinator>();
+        features.IsEnabled(FeatureKeys.WheeledGame).Returns(true);
+        return new WheelSpinController(wheelService, features, Substitute.For<IOverlaySecurityService>());
+    }
+
+    [Fact]
+    public async Task WheelSpinController_UpdateSavesSliceOptionsAndKeepsWinners()
+    {
+        var wheelService = Substitute.For<IWheelService>();
+        var kept = new WheelProperty { Id = Guid.CreateVersion7(), Label = "Old", Won = true };
+        var removed = new WheelProperty { Id = Guid.CreateVersion7(), Label = "Gone" };
+        var wheel = new Wheel { Id = Guid.CreateVersion7(), Name = "Old", Properties = [kept, removed] };
+        wheelService.GetWheels().Returns([wheel]);
+
+        var result = await CreateWheelController(wheelService).Update(wheel.Id, new SaveWheelRequest(
+            "New", "Won", [new SaveWheelSliceRequest(kept.Id, "Kept", 2, false, "#2ec4b6")], RemoveWinners: true));
+
+        var dto = Assert.IsType<WheelDto>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.True(dto.RemoveWinners);
+        Assert.Equal(new WheelSliceDto(kept.Id, "Kept", 2, false, "#2ec4b6", true), Assert.Single(dto.Properties));
+        await wheelService.Received(1).DeleteProperties(Arg.Is<List<WheelProperty>>(p => p.Single() == removed));
+    }
+
+    [Theory]
+    [InlineData("red")]
+    [InlineData("#fff")]
+    [InlineData("#2ec4b6\n")]
+    public async Task WheelSpinController_RejectsInvalidColors(string color)
+    {
+        var wheelService = Substitute.For<IWheelService>();
+
+        var result = await CreateWheelController(wheelService).Create(new SaveWheelRequest(
+            "Wheel", "Won", [new SaveWheelSliceRequest(null, "A", 1, true, color)]));
+
+        Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsType<ObjectResult>(result.Result).StatusCode);
+        await wheelService.DidNotReceiveWithAnyArgs().AddWheel(default!);
+    }
+
+    [Theory]
+    [InlineData(2, 1, 5)]
+    [InlineData(61, 1, 5)]
+    [InlineData(10, 1.1, 5)]
+    [InlineData(10, 1, 0)]
+    [InlineData(double.NaN, 1, 5)]
+    public async Task WheelSpinController_RejectsInvalidSettings(double spinSeconds, double volume, double autoHideSeconds)
+    {
+        var wheelService = Substitute.For<IWheelService>();
+
+        var result = await CreateWheelController(wheelService).SaveSettings(new WheelSpinSettingsDto(spinSeconds, true, volume, true, autoHideSeconds));
+
+        Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsType<ObjectResult>(result.Result).StatusCode);
+        await wheelService.DidNotReceiveWithAnyArgs().SaveSettings(default!);
+    }
+
+    [Fact]
+    public async Task WheelSpinController_PreviewUsesDraftRemoveWinners()
+    {
+        var wheelService = Substitute.For<IWheelService>();
+        wheelService.ShowWheel(Arg.Any<Wheel>()).Returns(true);
+
+        await CreateWheelController(wheelService).ShowPreview(new SaveWheelRequest(
+            "Wheel", "Won", [new SaveWheelSliceRequest(null, "A", 1)], RemoveWinners: true));
+
+        await wheelService.Received(1).ShowWheel(Arg.Is<Wheel>(w => w.RemoveWinners));
+    }
+
+    [Fact]
+    public async Task WheelSpinController_ReturnsConflictWhenNothingCanWin()
+    {
+        var wheel = new Wheel { Id = Guid.CreateVersion7(), Name = "Empty" };
+        var wheelService = Substitute.For<IWheelService>();
+        wheelService.GetWheels().Returns([wheel]);
+        var controller = CreateWheelController(wheelService);
+
+        IActionResult[] results = [await controller.Show(wheel.Id), await controller.Spin(), await controller.ShowPreview(new SaveWheelRequest("", "", []))];
+
+        Assert.All(results, r => Assert.Equal(StatusCodes.Status409Conflict, Assert.IsType<ObjectResult>(r).StatusCode));
     }
 }

@@ -21,16 +21,23 @@ public sealed class QuickSearchController(IQuickSearchService quickSearchService
             return Ok(new QuickSearchResponseDto([]));
         }
 
-        var results = await quickSearchService.SearchAsync(q.Trim(), cancellationToken);
-        var items = results
-            .Select(r => new QuickSearchItemDto(
-                Title: r.Title,
-                Href: r.Href,
-                Category: r.Category,
-                ResultType: r.ResultType.ToString(),
-                Subtitle: r.Subtitle))
-            .ToList();
+        try
+        {
+            var results = await quickSearchService.SearchAsync(q.Trim(), cancellationToken);
+            var items = results
+                .Select(r => new QuickSearchItemDto(
+                    Title: r.Title,
+                    Href: r.Href,
+                    Category: r.Category,
+                    ResultType: r.ResultType.ToString(),
+                    Subtitle: r.Subtitle))
+                .ToList();
 
-        return Ok(new QuickSearchResponseDto(items));
+            return Ok(new QuickSearchResponseDto(items));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return StatusCode(499);
+        }
     }
 }

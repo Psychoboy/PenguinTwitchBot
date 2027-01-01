@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228132843_FishCatchLuckyCasts";
+    public override string LastMigrationId => "20270101135206_WheelSliceOptions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3275,6 +3275,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text");
 
+                b.Property<bool>("RemoveWinners")
+                    .HasColumnType("boolean");
+
                 b.Property<string>("WinningMessage")
                     .IsRequired()
                     .HasColumnType("text");
@@ -3293,6 +3296,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("BackgroundColor")
                     .HasColumnType("text");
 
+                b.Property<bool>("Enabled")
+                    .HasColumnType("boolean");
+
                 b.Property<string>("Label")
                     .IsRequired()
                     .HasColumnType("text");
@@ -3308,6 +3314,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid>("WheelId")
                     .HasColumnType("uuid");
+
+                b.Property<bool>("Won")
+                    .HasColumnType("boolean");
 
                 b.HasKey("Id");
 

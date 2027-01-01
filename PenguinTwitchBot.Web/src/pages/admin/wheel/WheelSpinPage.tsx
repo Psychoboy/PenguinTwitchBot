@@ -3,12 +3,14 @@ import {
   ActionIcon,
   Badge,
   Button,
+  Checkbox,
   Divider,
   Group,
   NumberInput,
   Paper,
   Select,
   Stack,
+  Switch,
   Table,
   Tabs,
   Text,
@@ -29,10 +31,13 @@ import {
   Lock,
   Play,
   Plus,
+  RotateCcw,
   RotateCw,
+  Settings,
   Shuffle,
   Trash2,
   Users,
+  X,
   Zap,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -41,16 +46,22 @@ import {
   deleteWheel,
   fetchWheelsState,
   hideOverlayWheel,
+  resetWheelWinners,
+  saveWheelSpinSettings,
   showPreviewWheel,
   showSavedWheel,
   spinOverlayWheel,
   triggerViewerWheelAction,
   updateWheel,
+  type SaveWheelPayload,
   type WheelDto,
+  type WheelSpinSettingsDto,
   type WheelsStateDto,
 } from '../../../api/liveToolsApi';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { useDragReorder } from '../../../hooks/useDragReorder';
+import { dbToGain, gainToDb } from '../games/shared/audioDecibels';
+import { DecibelVolumeSlider } from '../games/shared/DecibelVolumeSlider';
 import { GameOutcomeAutomationPanel } from '../games/shared/GameOutcomeAutomationPanel';
 import { OverlayGameLayout } from '../games/shared/OverlayGameLayout';
 
@@ -59,12 +70,15 @@ interface EditableSlice {
   id?: string;
   label: string;
   weight: number | string;
+  enabled: boolean;
+  backgroundColor: string | null;
 }
 
 interface WheelDraft {
   id: string | null;
   name: string;
   winningMessage: string;
+  removeWinners: boolean;
   slices: EditableSlice[];
 }
 
@@ -77,11 +91,14 @@ function wheelToDraft(w: WheelDto): WheelDraft {
     id: w.id,
     name: w.name,
     winningMessage: w.winningMessage,
+    removeWinners: w.removeWinners,
     slices: w.properties.map((p) => ({
       _key: p.id || makeSliceKey(),
       id: p.id,
       label: p.label,
       weight: p.weight,
+      enabled: p.enabled,
+      backgroundColor: p.backgroundColor ?? null,
     })),
   };
 }
@@ -91,14 +108,29 @@ function parseWeight(val: number | string): number {
   return Number.isFinite(num) ? Math.max(0.1, num) : 1;
 }
 
-function formatSliceChance(slices: EditableSlice[], weight: number | string): string {
-  const numericWeight = typeof weight === 'number' ? weight : Number.parseFloat(weight);
-  const w = Number.isFinite(numericWeight) ? Math.max(0, numericWeight) : 0;
-  const total = slices.reduce((sum, s) => {
-    const sw = typeof s.weight === 'number' ? s.weight : Number.parseFloat(s.weight);
-    return sum + (Number.isFinite(sw) ? Math.max(0, sw) : 0);
-  }, 0);
-  const pct = total > 0 ? (w / total) * 100 : 0;
+function newSlice(label: string, weight = 1): EditableSlice {
+  return { _key: makeSliceKey(), label, weight, enabled: true, backgroundColor: null };
+}
+
+function draftToPayload(draft: WheelDraft): SaveWheelPayload {
+  return {
+    name: draft.name.trim(),
+    winningMessage: draft.winningMessage.trim(),
+    removeWinners: draft.removeWinners,
+    properties: draft.slices.map(({ id, label, weight, enabled, backgroundColor }) => ({
+      id,
+      label,
+      weight: parseWeight(weight),
+      enabled,
+      backgroundColor,
+    })),
+  };
+}
+
+function formatSliceChance(available: EditableSlice[], slice: EditableSlice): string {
+  const weightOf = (s: EditableSlice) => (s.enabled && available.includes(s) ? parseWeight(s.weight) : 0);
+  const total = available.reduce((sum, s) => sum + weightOf(s), 0);
+  const pct = total > 0 ? (weightOf(slice) / total) * 100 : 0;
   return `${pct.toFixed(1)}%`;
 }
 
@@ -112,6 +144,8 @@ export function WheelSpinPage() {
   const [sliceLabel, setSliceLabel] = useState('');
   const [sliceWeight, setSliceWeight] = useState<number | string>(1);
   const [bulkText, setBulkText] = useState('');
+  const [settingsDraft, setSettingsDraft] = useState<WheelSpinSettingsDto | null>(null);
+  const [confirmReset, setConfirmReset] = useState<WheelDto | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<WheelDto | null>(null);
 
   const nextRevRef = useRef(0);
@@ -121,6 +155,8 @@ export function WheelSpinPage() {
   const query = useQuery({
     queryKey: ['wheels-state'],
     queryFn: ({ signal }) => fetchWheelsState(signal),
+    // Winners are recorded when the overlay stops, after the Spin request has returned.
+    refetchInterval: (q) => (q.state.data?.wheels.some((w) => w.removeWinners) ? 2000 : false),
   });
 
   const data = query.data;
@@ -133,7 +169,12 @@ export function WheelSpinPage() {
     draftState?.draft ??
     (effectiveSelectedWheel
       ? wheelToDraft(effectiveSelectedWheel)
-      : { id: null, name: '', winningMessage: '', slices: [] });
+      : { id: null, name: '', winningMessage: '', removeWinners: false, slices: [] });
+
+  const wonIds = new Set(effectiveSelectedWheel?.properties.filter((p) => p.won).map((p) => p.id));
+  const availableSlices = currentDraft.slices.filter(
+    (s) => !(currentDraft.removeWinners && s.id && wonIds.has(s.id)),
+  );
 
   const patchDraft = (updater: (cur: WheelDraft) => WheelDraft) => {
     setDraftState((prev) => {
@@ -163,7 +204,7 @@ export function WheelSpinPage() {
     setCreatingNew(true);
     setSelectedWheelId(null);
     setDraftState({
-      draft: { id: null, name: '', winningMessage: '', slices: [] },
+      draft: { id: null, name: '', winningMessage: '', removeWinners: false, slices: [] },
       rev: nextRevRef.current,
       session: sessionRef.current,
     });
@@ -176,15 +217,7 @@ export function WheelSpinPage() {
 
   const saveMutation = useMutation({
     mutationFn: (vars: { toSave: WheelDraft; rev: number | null; session: number; seq: number }) => {
-      const payload = {
-        name: vars.toSave.name.trim(),
-        winningMessage: vars.toSave.winningMessage.trim(),
-        properties: vars.toSave.slices.map(({ id, label, weight }) => ({
-          id,
-          label,
-          weight: parseWeight(weight),
-        })),
-      };
+      const payload = draftToPayload(vars.toSave);
       return vars.toSave.id ? updateWheel(vars.toSave.id, payload) : createWheel(payload);
     },
     onSuccess: (saved, vars) => {
@@ -229,6 +262,42 @@ export function WheelSpinPage() {
     },
   });
 
+  const settingsMutation = useMutation({
+    mutationFn: (settings: WheelSpinSettingsDto) => saveWheelSpinSettings(settings),
+    onSuccess: (saved, sent) => {
+      queryClient.setQueryData<WheelsStateDto>(['wheels-state'], (prev) => prev && { ...prev, settings: saved });
+      setSettingsDraft((cur) => (cur === sent ? null : cur));
+      notifications.show({ message: 'Wheel settings saved.', color: 'ptbSuccess' });
+    },
+    onError: (err) => {
+      notifications.show({
+        title: 'Save Failed',
+        message: err instanceof Error ? err.message : 'Error saving wheel settings.',
+        color: 'ptbError',
+      });
+    },
+  });
+
+  const resetMutation = useMutation({
+    mutationFn: (id: string) => resetWheelWinners(id),
+    onSuccess: () => {
+      setConfirmReset(null);
+      notifications.show({
+        title: 'Winners Reset',
+        message: 'If the wheel is on screen, click Show to put the slices back.',
+        color: 'ptbSuccess',
+      });
+      invalidate();
+    },
+    onError: (err) => {
+      notifications.show({
+        title: 'Reset Failed',
+        message: err instanceof Error ? err.message : 'Error resetting winners.',
+        color: 'ptbError',
+      });
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteWheel(id),
     onSuccess: (_, deletedId) => {
@@ -268,11 +337,7 @@ export function WheelSpinPage() {
 
   const addSingleSlice = () => {
     if (!sliceLabel.trim()) return;
-    const nextSlice: EditableSlice = {
-      _key: makeSliceKey(),
-      label: sliceLabel.trim(),
-      weight: parseWeight(sliceWeight),
-    };
+    const nextSlice = newSlice(sliceLabel.trim(), parseWeight(sliceWeight));
     patchDraft((cur) => ({ ...cur, slices: [...cur.slices, nextSlice] }));
     setSliceLabel('');
     setSliceWeight(1);
@@ -283,7 +348,7 @@ export function WheelSpinPage() {
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean)
-      .map((label) => ({ _key: makeSliceKey(), label, weight: 1 }));
+      .map((label) => newSlice(label));
     if (added.length > 0) {
       patchDraft((cur) => ({ ...cur, slices: [...cur.slices, ...added] }));
       setBulkText('');
@@ -301,6 +366,13 @@ export function WheelSpinPage() {
     });
   };
 
+  const updateSlice = (key: string, patch: Partial<EditableSlice>) => {
+    patchDraft((cur) => ({
+      ...cur,
+      slices: cur.slices.map((item) => (item._key === key ? { ...item, ...patch } : item)),
+    }));
+  };
+
   const moveSlice = (index: number, direction: -1 | 1) => {
     patchDraft((cur) => {
       const dest = index + direction;
@@ -314,6 +386,11 @@ export function WheelSpinPage() {
 
   const enabled = data?.featureEnabled ?? true;
   const fullOverlayUrl = data ? `${window.location.origin}${data.overlayUrl}` : '';
+  const settings = settingsDraft ?? data?.settings;
+  const onSettingsTab = activeTab === 'settings';
+  const patchSettings = (patch: Partial<WheelSpinSettingsDto>) => {
+    if (settings) setSettingsDraft({ ...settings, ...patch });
+  };
   const canSave = Boolean(currentDraft.name.trim() && currentDraft.winningMessage.trim());
 
   return (
@@ -329,6 +406,10 @@ export function WheelSpinPage() {
       onRetry={() => void query.refetch()}
       overlayUrl={data?.overlayUrl}
       onSave={() => {
+        if (onSettingsTab) {
+          if (settings) settingsMutation.mutate(settings);
+          return;
+        }
         if (!canSave || saveMutation.isPending) return;
         saveSeqRef.current += 1;
         saveMutation.mutate({
@@ -338,9 +419,9 @@ export function WheelSpinPage() {
           seq: saveSeqRef.current,
         });
       }}
-      saving={saveMutation.isPending}
-      saveDisabled={!canSave || saveMutation.isPending}
-      saveLabel="Save Wheel"
+      saving={onSettingsTab ? settingsMutation.isPending : saveMutation.isPending}
+      saveDisabled={onSettingsTab ? !settings || settingsMutation.isPending : !canSave || saveMutation.isPending}
+      saveLabel={onSettingsTab ? 'Save Settings' : 'Save Wheel'}
       headerActions={
         data && (
           <Button
@@ -523,6 +604,9 @@ export function WheelSpinPage() {
               <Tabs.Tab value="viewers" leftSection={<Users size={14} />}>
                 Viewer Name Wheel
               </Tabs.Tab>
+              <Tabs.Tab value="settings" leftSection={<Settings size={14} />}>
+                Settings
+              </Tabs.Tab>
               <Tabs.Tab value="automation" leftSection={<Zap size={14} />}>
                 Automation
               </Tabs.Tab>
@@ -555,20 +639,8 @@ export function WheelSpinPage() {
                         size="xs"
                         variant="outline"
                         leftSection={<Eye size={13} />}
-                        disabled={!enabled || currentDraft.slices.length === 0}
-                        onClick={() =>
-                          overlayMutation.mutate(() =>
-                            showPreviewWheel({
-                              name: currentDraft.name,
-                              winningMessage: currentDraft.winningMessage,
-                              properties: currentDraft.slices.map(({ id, label, weight }) => ({
-                                id,
-                                label,
-                                weight: parseWeight(weight),
-                              })),
-                            }),
-                          )
-                        }
+                        disabled={!enabled || !availableSlices.some((s) => s.enabled)}
+                        onClick={() => overlayMutation.mutate(() => showPreviewWheel(draftToPayload({ ...currentDraft, slices: availableSlices })))}
                       >
                         Preview Draft
                       </Button>
@@ -608,6 +680,27 @@ export function WheelSpinPage() {
                     />
                   </Group>
 
+                  <Group gap="md" align="center" wrap="wrap">
+                    <Switch
+                      label="Remove winners until reset"
+                      checked={currentDraft.removeWinners}
+                      onChange={(e) => {
+                        const removeWinners = e.currentTarget.checked;
+                        patchDraft((cur) => ({ ...cur, removeWinners }));
+                      }}
+                    />
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      color="ptbWarning"
+                      leftSection={<RotateCcw size={14} />}
+                      disabled={wonIds.size === 0}
+                      onClick={() => setConfirmReset(effectiveSelectedWheel)}
+                    >
+                      Reset Winners
+                    </Button>
+                  </Group>
+
                   {currentDraft.id && (
                     <Text size="xs" c="dimmed" ff="monospace">
                       Wheel ID: {currentDraft.id}
@@ -645,14 +738,16 @@ export function WheelSpinPage() {
                   </Group>
 
                   {currentDraft.slices.length > 0 ? (
-                    <Table.ScrollContainer minWidth={560}>
+                    <Table.ScrollContainer minWidth={720}>
                       <Table striped highlightOnHover verticalSpacing="xs" className="ptb-table">
                         <Table.Thead>
                           <Table.Tr>
                             <Table.Th w={32} />
+                            <Table.Th w={70}>Enabled</Table.Th>
                             <Table.Th>Label</Table.Th>
                             <Table.Th w={110}>Weight</Table.Th>
                             <Table.Th w={80}>Chance</Table.Th>
+                            <Table.Th w={90}>Color</Table.Th>
                             <Table.Th w={110} />
                           </Table.Tr>
                         </Table.Thead>
@@ -669,20 +764,27 @@ export function WheelSpinPage() {
                                 </span>
                               </Table.Td>
                               <Table.Td>
-                                <TextInput
-                                  size="xs"
-                                  aria-label="Slice label"
-                                  value={slice.label}
-                                  onChange={(e) => {
-                                    const label = e.currentTarget.value;
-                                    patchDraft((cur) => ({
-                                      ...cur,
-                                      slices: cur.slices.map((item, i) =>
-                                        i === idx ? { ...item, label } : item,
-                                      ),
-                                    }));
-                                  }}
+                                <Checkbox
+                                  aria-label="Enable slice"
+                                  checked={slice.enabled}
+                                  onChange={(e) => updateSlice(slice._key, { enabled: e.currentTarget.checked })}
                                 />
+                              </Table.Td>
+                              <Table.Td>
+                                <Group gap="xs" wrap="nowrap">
+                                  <TextInput
+                                    size="xs"
+                                    aria-label="Slice label"
+                                    value={slice.label}
+                                    onChange={(e) => updateSlice(slice._key, { label: e.currentTarget.value })}
+                                    style={{ flex: 1 }}
+                                  />
+                                  {!availableSlices.includes(slice) && (
+                                    <Badge size="xs" color="gray" variant="light">
+                                      Won
+                                    </Badge>
+                                  )}
+                                </Group>
                               </Table.Td>
                               <Table.Td>
                                 <NumberInput
@@ -691,20 +793,45 @@ export function WheelSpinPage() {
                                   min={0.1}
                                   step={0.25}
                                   value={slice.weight}
-                                  onChange={(v) => {
-                                    patchDraft((cur) => ({
-                                      ...cur,
-                                      slices: cur.slices.map((item, i) =>
-                                        i === idx ? { ...item, weight: v } : item,
-                                      ),
-                                    }));
-                                  }}
+                                  onChange={(weight) => updateSlice(slice._key, { weight })}
                                 />
                               </Table.Td>
                               <Table.Td>
                                 <Text size="xs" fw={600}>
-                                  {formatSliceChance(currentDraft.slices, slice.weight)}
+                                  {formatSliceChance(availableSlices, slice)}
                                 </Text>
+                              </Table.Td>
+                              <Table.Td>
+                                <Group gap={4} wrap="nowrap" align="center">
+                                  <Tooltip label={slice.backgroundColor ?? 'Automatic color'}>
+                                    <input
+                                      type="color"
+                                      aria-label="Slice color"
+                                      value={slice.backgroundColor ?? '#808080'}
+                                      onChange={(e) => updateSlice(slice._key, { backgroundColor: e.currentTarget.value })}
+                                      style={{
+                                        width: 38,
+                                        height: 30,
+                                        border: 'none',
+                                        background: 'transparent',
+                                        cursor: 'pointer',
+                                        opacity: slice.backgroundColor ? 1 : 0.35,
+                                      }}
+                                    />
+                                  </Tooltip>
+                                  {slice.backgroundColor && (
+                                    <Tooltip label="Use automatic color">
+                                      <ActionIcon
+                                        size="sm"
+                                        variant="subtle"
+                                        aria-label="Clear slice color"
+                                        onClick={() => updateSlice(slice._key, { backgroundColor: null })}
+                                      >
+                                        <X size={14} />
+                                      </ActionIcon>
+                                    </Tooltip>
+                                  )}
+                                </Group>
                               </Table.Td>
                               <Table.Td>
                                 <Group gap={4} wrap="nowrap">
@@ -856,7 +983,53 @@ export function WheelSpinPage() {
               </Paper>
             </Tabs.Panel>
 
-            {/* TAB 3: AUTOMATION */}
+            {/* TAB 3: SETTINGS */}
+            <Tabs.Panel value="settings">
+              {settings && (
+                <Paper withBorder p="md" radius="sm" className="ptb-surface">
+                  <Stack gap="md" maw={480}>
+                    <Text size="sm" c="dimmed">
+                      These settings apply to every wheel, including the viewer name wheel, from the next spin.
+                    </Text>
+                    <NumberInput
+                      label="Spin Duration (Seconds)"
+                      min={3}
+                      max={60}
+                      value={settings.spinSeconds}
+                      onChange={(v) => typeof v === 'number' && patchSettings({ spinSeconds: v })}
+                    />
+                    <Divider />
+                    <Switch
+                      label="Tick sound"
+                      checked={settings.soundEnabled}
+                      onChange={(e) => patchSettings({ soundEnabled: e.currentTarget.checked })}
+                    />
+                    <DecibelVolumeSlider
+                      label="Volume"
+                      valueDb={gainToDb(settings.volume)}
+                      onChange={(db) => patchSettings({ volume: dbToGain(db) })}
+                      disabled={!settings.soundEnabled}
+                    />
+                    <Divider />
+                    <Switch
+                      label="Auto-hide after result"
+                      checked={settings.autoHide}
+                      onChange={(e) => patchSettings({ autoHide: e.currentTarget.checked })}
+                    />
+                    <NumberInput
+                      label="Auto-hide Delay (Seconds)"
+                      min={1}
+                      max={60}
+                      disabled={!settings.autoHide}
+                      value={settings.autoHideSeconds}
+                      onChange={(v) => typeof v === 'number' && patchSettings({ autoHideSeconds: v })}
+                    />
+                  </Stack>
+                </Paper>
+              )}
+            </Tabs.Panel>
+
+            {/* TAB 4: AUTOMATION */}
             <Tabs.Panel value="automation">
               <Paper withBorder p="md" radius="sm" className="ptb-surface">
                 <GameOutcomeAutomationPanel
@@ -870,6 +1043,15 @@ export function WheelSpinPage() {
         </Stack>
       )}
 
+      <ConfirmDialog
+        opened={Boolean(confirmReset)}
+        title="Reset Winners"
+        message={<>Put every winning slice back on <strong>{confirmReset?.name}</strong>?</>}
+        confirmLabel="Reset Winners"
+        pending={resetMutation.isPending}
+        onConfirm={() => confirmReset && resetMutation.mutate(confirmReset.id)}
+        onClose={() => setConfirmReset(null)}
+      />
       <ConfirmDialog
         opened={Boolean(confirmDelete)}
         title="Delete Wheel"

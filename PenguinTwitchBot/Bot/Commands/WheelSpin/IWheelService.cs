@@ -11,11 +11,14 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
         void HideWheel();
         Task SaveWheel(Wheel wheel);
         Task OpenNameWheel();
-        void ShowNameWheel();
-        void ShowWheel(Wheel wheel);
-        void SpinWheel();
+        Task ShowNameWheel();
+        Task<bool> ShowWheel(Wheel wheel);
+        Task<bool> SpinWheel();
         Task ValidateAndProcessWinner(int index);
-        void SpinNameWheel();
+        Task SpinNameWheel();
         void CloseNameWheel();
+        Task ResetWinners(Guid wheelId);
+        Task<WheelSpinSettings> GetSettings();
+        Task SaveSettings(WheelSpinSettings settings);
     }
 }

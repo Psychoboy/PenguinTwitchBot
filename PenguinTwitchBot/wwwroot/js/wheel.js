@@ -40,7 +40,7 @@ function showWheel(event) {
     const i = new Image();
     i.src = './img/wheel.svg'
     const props = {
-        items: event.items,
+        items: event.items.map(toWheelItem),
         itemLabelColors: ['#fff'],
         itemLabelBaselineOffset: -0.07,
         radius: 0.84,
@@ -59,10 +59,14 @@ function showWheel(event) {
         console.log('Wheel stopped at item: ' + item.currentIndex);
         socket.send(JSON.stringify({ wheel: 'stop', item: item.currentIndex }));
     }
-    //window.wheel.onCurrentIndexChange = function (event) {
-    //    audio.play();
-    //}
     window.wheel.onCurrentIndexChange = playtick;
+}
+
+function toWheelItem(item) {
+    if (!item.backgroundColor) return item;
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(item.backgroundColor.slice(i, i + 2), 16));
+    const isLight = (r * 299 + g * 587 + b * 114) / 1000 > 160;
+    return { ...item, labelColor: isLight ? '#222' : '#fff' };
 }
 
 function hideWheel(event) {
@@ -73,7 +77,9 @@ function hideWheel(event) {
 }
 
 function wheelSpin(event) {
-    window.wheel.spinToItem(event.spinTo, 10000, false, 5);
+    tickVolume = event.soundEnabled ? event.volume : 0;
+    const revolutions = Math.max(2, Math.round(event.durationMs / 2000));
+    window.wheel.spinToItem(event.spinTo, event.durationMs, false, revolutions);
 }
 
 function getWebSocket() {
@@ -111,11 +117,12 @@ socket.onmessage = function (event) {
         console.log('Failed to parse socket message [' + event.data + ']: ' + event.stack)
     }
 };
-let audio = new Audio("./sfx/wheel.ogg")
+let tickVolume = 1;
 let createJs = window.createjs;
 createJs.Sound.registerSound({ src: "./sfx/wheel.ogg", id: "wheel" });
 var playtick = function () {
-    createjs.Sound.volume = 1.0;
+    if (tickVolume <= 0) return;
+    createjs.Sound.volume = tickVolume;
     createjs.Sound.play("wheel");
 };
 setInterval(handleQueue, 500);

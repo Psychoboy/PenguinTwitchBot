@@ -11,6 +11,8 @@ namespace PenguinTwitchBot.Database.Bot.Models.Wheel
         public int Value { get; set; }
         public float Weight { get; set; } = 1;
         public float Order { get; set; } = 1;
+        public bool Enabled { get; set; } = true;
+        public bool Won { get; set; }
 
         public Guid WheelId { get; set; }
         [JsonIgnore]

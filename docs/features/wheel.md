@@ -9,13 +9,20 @@ Open **Games → Overlay Games → Wheel Spins**.
 1. Click **New Wheel**, and give it a name.
 2. Add slices one at a time, or open **Bulk Add Slices** and paste a list with one on each line.
 3. Change the **Weight** of slices that should be rarer or more common. The **Chance** column shows the result. A slice with weight 2 is twice as likely as one with weight 1.
-4. **Shuffle Slices** mixes the order. Click **Save Wheel**.
+4. Clear **Enabled** to take a slice off the wheel without deleting it. Pick a **Color**, or leave it for an automatic one.
+5. **Shuffle Slices** mixes the order. Click **Save Wheel**.
+
+### Win each prize once
+
+Turn on **Remove winners until reset**. The winning slice stays up after its spin and is gone from the next one. **Reset Winners** puts them all back; click **Show** again if the wheel is on screen.
 
 ## Show it on stream
 
 Add the **Wheel** widget in the [Overlay Editor](/features/overlay-editor), as large as you like. Or click **Copy OBS URL** for a browser source of its own.
 
-Then, at the top of the page, choose the wheel and click **Show**, **Spin** and, when you're done, **Hide**.
+Then, at the top of the page, choose the wheel and click **Show**, **Spin** and, when you're done, **Hide**. Click **Show** again after changing a wheel that's on screen.
+
+On the **Settings** tab, change how long a spin takes, the tick sound and its volume, or have the wheel hide itself after the result. These apply to every wheel, including the viewer wheel.
 
 ## Say the winner, or give the prize
 
@@ -43,7 +50,7 @@ All of these are for the streamer, except `!join`:
 
 | Command | What it does |
 |---|---|
-| `!showwheel 1` | Shows a wheel by its number, which is on its page |
+| `!showwheel <wheel ID>` | Shows a wheel. Its **Wheel ID** is on the **Prize Wheels** tab |
 | `!spinwheel`, `!hidewheel` | Spins or hides it |
 | `!opennamewheel`, `!closenamewheel` | Opens or closes entries |
 | `!shownamewheel`, `!spinnamewheel` | Shows or spins the viewer wheel |
