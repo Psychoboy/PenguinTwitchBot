@@ -17,6 +17,7 @@ In the [Overlay Editor](/features/overlay-editor), add the **Fishing** widget. A
 | `!fishgear` | What you're using |
 | `!fishrepair` | Repairs your gear |
 | `!fishdex` | Your collection. Add a fish's name to look it up. [People fish](#people-fish) are counted on their own lines |
+| `!fishgoals` | Your [goals](#goals) and streak |
 | `!fishfrenzy` | Shows the frenzy that's running |
 | `!fishtourney` or `!blitz` | Shows the tournament that's running |
 
@@ -87,6 +88,16 @@ Add prizes in points, and extra gold if you like. **Save Default Template** keep
 With no prize rows, a tournament pays nothing.
 :::
 
+### Goals
+
+Goals give viewers a reason to keep fishing. Open the **Goals** tab and click **Add Starter Goals**, or add your own, such as "Catch 5 Rare fish". Each goal renews every stream, every week, or once a season, and can pay gold, your normal [points](/features/points) or both. Use **Add Points Reward** once for each point type you want it to pay. Viewers see their progress on the leaderboard page or with `!fishgoals`, and the **Fishing** widget shows when someone finishes one.
+
+- **Streaks** count how many streams in a row someone fished in. Missing a stream starts it over, and so does ending the season.
+- **Channel goal** is one bar that everyone's catches fill together. When it's full it can stop, start again or raise the target, and it can start a frenzy. If a frenzy is already running, the new one waits for it. Turn it on here, then add the **Fishing Goal** widget in the [Overlay Editor](/features/overlay-editor).
+- **Stream restarts:** if your stream drops and you're live again within 4 hours, it's still the same stream, so nothing renews and no streak breaks. You can change the hours.
+
+Gold from goals isn't counted in [Balance Analysis](#check-the-balance), so keep the amounts small next to what fish are worth.
+
 ### Rewards & Automation
 
 **Catch Reward Rules** give your normal [points](/features/points) for catches, separately from gold. For example, a flat bonus for Mythical fish only, or more for a first catch.
@@ -110,10 +121,14 @@ The three wizards here make actions for channel points or bits: several casts at
 
 At 0, the cooldown set for `!fish` under **Default Commands** is used instead.
 
-::: danger Reset All User Data
-This deletes everyone's catches, gold, gear and repair history for good. Fish and shop items stay. [Make a backup](/running/backups) first.
+### End a season
 
-The bot saves how often your viewers fish before it deletes anything, so it can still [suggest prices](#set-prices).
+To give everyone a fresh start, open **Settings** and click **End Season & Reset**. You see the standings and name the season first. The top players stay on the leaderboard page under **Past Seasons**, where viewers can also see how they did themselves.
+
+::: danger This resets everyone
+It deletes everyone's catches, gold, gear and repair history for good. Fish and shop items stay. [Make a backup](/running/backups) first.
+
+Nothing is deleted unless the standings were saved. The bot saves how often your viewers fish before it deletes anything, so it can still [suggest prices](#set-prices).
 :::
 
 ### Players and Simulator
@@ -140,7 +155,7 @@ Prices are based on how often your viewers really fish, and on your current fish
 
 ## Use it in actions
 
-Use the [Fishing step](/actions/game-sub-actions) for a channel point reward that casts five times at once. Other steps start a frenzy or tournament, or give a player an item. The [fishing triggers](/actions/game-triggers) run an action for a Legendary catch, a snapped line or a tournament win.
+Use the [Fishing step](/actions/game-sub-actions) for a channel point reward that casts five times at once. Other steps start a frenzy or tournament, or give a player an item. The [fishing triggers](/actions/game-triggers) run an action for a Legendary catch, a snapped line, a finished goal, the channel goal or a tournament win.
 
 A Double Catch runs the catch triggers a second time, with `%fish_is_extra_catch%` set to `true`. After a Predator, `%fish_eaten_name%` names the fish that got eaten. To celebrate only those catches, choose them under **Lucky Cast Filter** on the **Fish Caught** trigger.
 

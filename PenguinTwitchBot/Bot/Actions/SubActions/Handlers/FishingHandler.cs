@@ -27,6 +27,8 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
         private readonly IFishingCooldownService? _fishingCooldownService;
         private readonly IChatNoiseSettingsService? _chatNoiseSettingsService;
         private readonly IServiceBackbone? _serviceBackbone;
+        private readonly IFishingGoalService? _goalService;
+        private readonly IFishingChannelGoalService? _channelGoalService;
         public const string FishingTournamentCatchTriggerName = "FishingTournament.EligibleCatch";
         public const string FishCatchTriggerName = "Fishing.FishCaught";
         public const string FishingItemBrokenTriggerName = "Fishing.ItemBroken";
@@ -46,7 +48,9 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             IFishingOverlayDisplaySettingsService? overlayDisplaySettingsService = null,
             IFishingCooldownService? fishingCooldownService = null,
             IChatNoiseSettingsService? chatNoiseSettingsService = null,
-            IServiceBackbone? serviceBackbone = null)
+            IServiceBackbone? serviceBackbone = null,
+            IFishingGoalService? goalService = null,
+            IFishingChannelGoalService? channelGoalService = null)
         {
             _logger = logger;
             _fishingService = fishingService;
@@ -59,6 +63,8 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
             _fishingCooldownService = fishingCooldownService;
             _chatNoiseSettingsService = chatNoiseSettingsService;
             _serviceBackbone = serviceBackbone;
+            _goalService = goalService;
+            _channelGoalService = channelGoalService;
         }
 
         protected override async Task<SubActionResult> ExecuteTypedAsync(FishingType fishingAction, ConcurrentDictionary<string, string> variables, ActionExecutionContext? context, int subActionIndex)
@@ -298,6 +304,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                             bestCatch = fishCatch;
                         }
 
+                        var completedGoals = _goalService == null ? [] : await _goalService.CompleteGoalsAsync(userId, login);
                         var rarity = fishCatch.FishType?.Rarity ?? FishRarity.Common;
                         var audioUrls = _audioResolver is FishingAudioResolver concreteAudioResolver
                             ? concreteAudioResolver.ResolveForCatch(settings, rarity, fishCatch.FishType?.ImageFileName, fishCatch.FishType?.Name)
@@ -345,6 +352,7 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                                     isLeader = t.IsLeader,
                                     tookLead = t.TookLead
                                 }).ToList(),
+                                completedGoals = completedGoals.Select(g => g.Name).ToList(),
                                 pointRewards = pointRewardsPayload,
                                 brokenItems = catchResult.BrokenItems.Select(b => b.ItemName).ToList(),
                                 batchIndex = i + 1,
@@ -416,6 +424,15 @@ namespace PenguinTwitchBot.Bot.Actions.SubActions.Handlers
                         var catchTimeTournamentIds = catchResult.MatchedTournaments.Select(t => t.TournamentId).ToHashSet();
                         await TriggerFishingTournamentCatchActionsAsync(variables, fishCatch.FishTypeId, fishCategoryNames, catchTimeTournamentIds);
                         await TriggerFishCatchActionsAsync(variables, fishCatch, fishCategoryNames);
+
+                        foreach (var goal in completedGoals)
+                        {
+                            await _goalService!.TriggerCompletedAsync(userId, login, username, goal);
+                        }
+                        if (_channelGoalService != null)
+                        {
+                            await _channelGoalService.OnCatchAsync(userId, login, username);
+                        }
 
                         if (catchResult.BrokenItems.Count > 0)
                         {

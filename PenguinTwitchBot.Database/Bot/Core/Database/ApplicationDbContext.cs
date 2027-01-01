@@ -64,6 +64,16 @@ namespace PenguinTwitchBot.Database.Bot.Core.Database
         public DbSet<Models.Games.StarshipEventRow> StarshipEvents { get; set; } = null!;
         public DbSet<Models.Games.StarshipRewardProfileRow> StarshipRewardProfiles { get; set; } = null!;
         public DbSet<Models.Games.StarshipExpeditionHistoryRow> StarshipExpeditionHistory { get; set; } = null!;
+        public DbSet<Models.Games.GameScore> GameScores { get; set; } = null!;
+        public DbSet<Models.Games.PrizeWinner> PrizeWinners { get; set; } = null!;
+        public DbSet<Models.Games.GameNight> GameNights { get; set; } = null!;
+        public DbSet<Models.Games.GameNightStanding> GameNightStandings { get; set; } = null!;
+        public DbSet<Models.ChannelStream> ChannelStreams { get; set; } = null!;
+        public DbSet<Models.Fishing.FishingSeason> FishingSeasons { get; set; } = null!;
+        public DbSet<Models.Fishing.FishingSeasonStanding> FishingSeasonStandings { get; set; } = null!;
+        public DbSet<Models.Fishing.FishingSeasonPlayer> FishingSeasonPlayers { get; set; } = null!;
+        public DbSet<Models.Fishing.FishingGoal> FishingGoals { get; set; } = null!;
+        public DbSet<Models.Fishing.FishingGoalCompletion> FishingGoalCompletions { get; set; } = null!;
         public DbSet<Models.Points.PointType> PointTypes { get; set; }
         public DbSet<Models.Points.UserPoints> UserPoints { get; set; }
         public DbSet<Models.Points.PointCommand> PointCommands { get; set; }

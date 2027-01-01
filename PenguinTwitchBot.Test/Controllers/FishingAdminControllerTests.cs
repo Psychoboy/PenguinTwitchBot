@@ -26,7 +26,7 @@ public sealed class FishingAdminControllerTests
         public IFishingShopService ShopService { get; } = Substitute.For<IFishingShopService>();
         public IFishingInventoryService InventoryService { get; } = Substitute.For<IFishingInventoryService>();
         public IFishingAnalyticsService AnalyticsService { get; } = Substitute.For<IFishingAnalyticsService>();
-        public IFishingHabitsService HabitsService { get; } = Substitute.For<IFishingHabitsService>();
+        public IFishingSeasonService SeasonService { get; } = Substitute.For<IFishingSeasonService>();
         public IFishingHelpDataService HelpDataService { get; } = Substitute.For<IFishingHelpDataService>();
         public IFishingOverlayDisplaySettingsService OverlayDisplayService { get; } = Substitute.For<IFishingOverlayDisplaySettingsService>();
         public IFishingAudioResolver AudioResolver { get; } = Substitute.For<IFishingAudioResolver>();
@@ -59,7 +59,7 @@ public sealed class FishingAdminControllerTests
         }
 
         public FishingAdminController Admin() => new(
-            FishingService, ShopService, AnalyticsService, HabitsService, OverlayDisplayService, AudioResolver, FrenzyService,
+            FishingService, ShopService, AnalyticsService, SeasonService, OverlayDisplayService, AudioResolver, FrenzyService,
             MessageSettingsService, PointsSystem, OverlaySecurity, CommandHandler, ActionCommandService,
             NullLogger<FishingAdminController>.Instance);
 
@@ -82,17 +82,14 @@ public sealed class FishingAdminControllerTests
     }
 
     [Fact]
-    public async Task ResetAllUserData_SavesHabitsFirst()
+    public async Task EndSeason_NeedsAName()
     {
         var fixture = new Fixture();
 
-        await fixture.Admin().ResetAllUserData();
+        var result = await fixture.Admin().EndSeason(new EndFishingSeasonRequest("  "));
 
-        Received.InOrder(() =>
-        {
-            fixture.HabitsService.SaveHabitsBeforeReset();
-            fixture.FishingService.ResetAllUserData();
-        });
+        Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsType<ObjectResult>(result.Result).StatusCode);
+        await fixture.SeasonService.DidNotReceiveWithAnyArgs().EndSeasonAsync(default!);
     }
 
     [Fact]

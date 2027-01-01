@@ -20,6 +20,28 @@ The other overlay games work the same way.
 
 On a game's **Automation & Messages** tab, click **Set Up** next to a result, such as a win or a bullseye. The wizard makes an ordinary action that gives points or posts a message. Open that action later to add a sound, an alert or anything else.
 
+## Scores and records
+
+The bot remembers how everyone did in Parachute, Plinko, Balloon, Golf, Racing and Platforms. Viewers find it on your website under **Leaderboards → Games**, or in chat:
+
+| Command | What it does |
+|---|---|
+| `!gamestats` | Your wins, plays and best scores. Add a game for just that one |
+| `!gametop golf` | The best players of a game |
+
+To celebrate a new best, make an action with the [New Personal Best or New Channel Record trigger](/actions/game-triggers#game-records-and-game-night). If you change the track, clear the time trial records, because old times no longer compare. The wheel and UFO claw keep past results on their **History** tab.
+
+## Run a game night
+
+A game night adds up points over several rounds and crowns a winner.
+
+1. Open **Games → Game Night**. Choose which games count and what each place is worth, then click **Start Game Night**. Moderators can type `!gamenight start` and a name instead.
+2. Add the **Game Night** widget in the **Overlay Editor** to show the standings.
+3. Play rounds as usual. Single drops and time trials don't count, only rounds and races.
+4. Click **End Game Night** or type `!gamenight end`.
+
+Anyone can check the standings with `!gamenight`.
+
 ## Chat games
 
 Open **Games → Chat Games** and choose one. Pick its point type and adjust the odds and messages.

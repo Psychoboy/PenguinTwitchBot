@@ -294,6 +294,25 @@ namespace PenguinTwitchBot.Controllers
             return Ok(_streamTimerService.GetAllStates());
         }
 
+        [AllowAnonymous]
+        [HttpGet("fishing-goal")]
+        public async Task<IActionResult> GetFishingGoal([FromServices] IFishingChannelGoalService channelGoal) =>
+            Ok(await channelGoal.GetStatusAsync());
+
+        [AllowAnonymous]
+        [HttpGet("game-night")]
+        public async Task<IActionResult> GetGameNight([FromServices] Bot.Commands.Games.Records.IGameNightService gameNights)
+        {
+            var night = await gameNights.GetCurrentAsync();
+            return Ok(new
+            {
+                active = night != null,
+                name = night?.Name,
+                rounds = night?.Rounds ?? 0,
+                standings = (night?.Standings ?? []).Take(10).Select(x => new { x.Place, x.Name, x.Points })
+            });
+        }
+
         /// <summary>
         /// Returns current active fishing tournaments and their standings for overlay widgets.
         /// </summary>

@@ -16,6 +16,9 @@ namespace PenguinTwitchBot.Bot.Events.Chat
         public bool IsFromAction { get; set; } = false;
         public bool SkipLock { get; set; } = false;
         public bool SkipCost { get; set; } = false;
+
+        // An admin page test, so nothing about it is recorded.
+        public bool IsTest { get; set; }
         public string? EmoteUrl { get; set; }
     }
 }

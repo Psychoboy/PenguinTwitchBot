@@ -28,7 +28,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
         ILogger<RacingGameService> logger,
         IChatColorService? chatColorService = null,
         MediaUploadService? mediaUploadService = null,
-        IGamePacingService? gamePacingService = null)
+        IGamePacingService? gamePacingService = null,
+        Records.IGameScoreService? gameScoreService = null)
         : BaseCommandService(serviceBackbone, commandHandler, "Racing", dispatcher), IHostedService, IRacingGameService, IDisposable
     {
         private readonly IChatColorService _chatColorService = chatColorService ?? new ChatColorService();
@@ -46,6 +47,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
         private RacingTrackType _currentSessionTrackType = RacingTrackType.Perimeter;
         private int _currentSessionLaps = 2;
         private bool _isRaceRunning = false;
+        private string? _raceRoundId;
         private RacingTournamentState? _activeTournament;
         private readonly HashSet<string> _singleRaceRemainingTokens = [];
         private readonly List<RacerFinalResult> _singleRaceResults = [];
@@ -694,6 +696,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                 if (shouldLaunch)
                 {
                     _isRaceRunning = true;
+                    _raceRoundId = Guid.NewGuid().ToString("N");
                     allRacers = [.. _lobbyRacers];
                     _lobbyRacers.Clear();
                 }
@@ -838,7 +841,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                         Command = "race",
                         Name = botName.ToLowerInvariant(),
                         DisplayName = botName,
-                        UserId = $"test_{Guid.NewGuid():N}"
+                        UserId = $"test_{Guid.NewGuid():N}",
+                        IsTest = true
                     };
 
                     var record = new PendingDropRecord
@@ -1429,7 +1433,15 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
             {
                 logger.LogError(ex, "Failed to fire Racing DefaultCommandEvent for {User}", record.DisplayName);
             }
+
+            await RecordRaceAsync(record, placement);
         }
+
+        private Task RecordRaceAsync(PendingDropRecord record, int? placement) =>
+            gameScoreService == null
+                ? Task.CompletedTask
+                : gameScoreService.RecordAsync(new(Records.ScoredGames.ForRacingMode(_currentSessionGameMode), record.EventArgs, record.Score,
+                    placement == 1, Placement: placement, TimeSeconds: record.LapTimeSeconds, RoundId: _raceRoundId));
 
         public async Task ProcessCompletionAsync(PendingDropRecord record)
         {
@@ -1485,6 +1497,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                 catch (Exception ex)
                 {
                     logger.LogError(ex, "Failed to fire RacingTimeTrialComplete trigger for {User}", record.DisplayName);
+                }
+
+                if (gameScoreService != null)
+                {
+                    await gameScoreService.RecordAsync(new(Records.ScoredGames.TimeTrial, record.EventArgs, 0, IsWin: false, TimeSeconds: lapTime));
                 }
                 return;
             }
@@ -1573,6 +1590,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Racing
                     {
                         logger.LogError(ex, "Failed to fire RacingEnd trigger for {User}", record.DisplayName);
                     }
+
+                    await RecordRaceAsync(record, placement: null);
                 }
 
                 if (heatFinished)

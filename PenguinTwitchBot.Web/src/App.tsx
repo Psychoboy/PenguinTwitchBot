@@ -170,6 +170,9 @@ const GolfGamePage = lazy(() =>
 const RacingGamePage = lazy(() =>
   import('./pages/admin/games/RacingGamePage').then((m) => ({ default: m.RacingGamePage }))
 );
+const GameNightPage = lazy(() =>
+  import('./pages/admin/games/GameNightPage').then((m) => ({ default: m.GameNightPage }))
+);
 const UfoClawPage = lazy(() =>
   import('./pages/admin/games/UfoClawPage').then((m) => ({ default: m.UfoClawPage }))
 );
@@ -366,6 +369,7 @@ const router = createBrowserRouter(
         <Route path="/games/golf" element={<GolfGamePage />} />
         <Route path="/games/racing" element={<RacingGamePage />} />
         <Route path="/games/platform" element={<PlatformRoulettePage />} />
+        <Route path="/games/game-night" element={<GameNightPage />} />
         <Route path="/games/ufoclaw" element={<UfoClawPage />} />
         <Route path="/games/starship" element={<StarshipExpeditionPage />} />
         <Route path="/fishing/admin" element={<FishingAdminPage />} />

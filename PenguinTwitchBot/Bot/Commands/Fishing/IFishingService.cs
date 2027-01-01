@@ -65,7 +65,6 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         Task UpdateSettings(FishingSettings settings);
 
         // Admin Operations
-        Task ResetAllUserData();
         Task<int> SyncAllFishRarities();
         Task<int> CleanOrphanedTournamentCategories();
     }

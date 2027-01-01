@@ -19,7 +19,7 @@ public sealed class FishingAdminController(
     IFishingService fishingService,
     IFishingShopService shopService,
     IFishingAnalyticsService analyticsService,
-    IFishingHabitsService habitsService,
+    IFishingSeasonService seasonService,
     IFishingOverlayDisplaySettingsService overlayDisplaySettingsService,
     IFishingAudioResolver audioResolver,
     IFishingFrenzyService frenzyService,
@@ -38,13 +38,22 @@ public sealed class FishingAdminController(
         return Ok(await BuildStateAsync());
     }
 
-    [HttpPost("reset-user-data")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> ResetAllUserData()
+    [HttpGet("season-preview")]
+    [ProducesResponseType(typeof(FishingSeasonDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<FishingSeasonDetailDto>> PreviewSeason() =>
+        Ok(FishingSeasonDetailDto.From(await seasonService.PreviewAsync(3)));
+
+    [HttpPost("end-season")]
+    [ProducesResponseType(typeof(FishingSeasonDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<FishingSeasonDto>> EndSeason([FromBody] EndFishingSeasonRequest request)
     {
-        await habitsService.SaveHabitsBeforeReset();
-        await fishingService.ResetAllUserData();
-        return NoContent();
+        var name = request.Name?.Trim() ?? string.Empty;
+        if (name.Length is 0 or > 100)
+        {
+            return Problem(title: "Season name needed", detail: "Name the season, using up to 100 characters.", statusCode: StatusCodes.Status400BadRequest);
+        }
+        return Ok(FishingSeasonDto.From(await seasonService.EndSeasonAsync(name)));
     }
 
     [HttpPost("simulate")]

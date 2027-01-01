@@ -28,7 +28,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
         ILogger<BalloonAscentService> logger,
         IChatColorService? chatColorService = null,
         MediaUploadService? mediaUploadService = null,
-        IGamePacingService? gamePacingService = null)
+        IGamePacingService? gamePacingService = null,
+        Records.IGameScoreService? gameScoreService = null)
         : BaseCommandService(serviceBackbone, commandHandler, "BalloonAscent", dispatcher), IHostedService, IBalloonAscentService
     {
         private readonly IChatColorService _chatColorService = chatColorService ?? new ChatColorService();
@@ -725,6 +726,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Balloon
                 logger.LogError(ex, "Failed to fire Balloon DefaultCommandEvent for {User}", record.DisplayName);
             }
 
+            if (gameScoreService != null)
+            {
+                await gameScoreService.RecordAsync(new(Records.ScoredGames.Balloon, record.EventArgs, record.Score, record.IsWin || record.IsBullseye,
+                    record.IsBullseye, RoundId: record.OriginatingSession?.RoundId));
+            }
         }
 
         public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)

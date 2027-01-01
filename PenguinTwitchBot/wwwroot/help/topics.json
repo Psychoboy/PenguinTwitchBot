@@ -504,6 +504,7 @@
     "icon": "Phishing",
     "tabs": [
       { "title": "Fish & Shop Management", "icon": "Store", "file": "fishing/management.md", "docs": "features/fishing#manage-it" },
+      { "title": "Goals", "icon": "EmojiEvents", "file": "fishing/goals.md", "docs": "features/fishing#goals" },
       { "title": "Sub-Actions & Setup", "icon": "AccountTree", "file": "fishing/subactions-setup.md", "docs": "features/fishing#use-it-in-actions" },
       { "title": "Tournaments & Simulator", "icon": "EmojiEvents", "file": "fishing/tournaments-simulator.md", "docs": "features/fishing#tournaments" }
     ]
@@ -541,6 +542,16 @@
       { "title": "Platforms Roulette", "icon": "ViewColumn", "file": "drop-games/platform.md" },
       { "title": "Themes & Emotes", "icon": "Palette", "file": "drop-games/themes.md" },
       { "title": "Triggers & Sub-Actions", "icon": "Bolt", "file": "drop-games/subactions.md", "docs": "actions/game-triggers" }
+    ]
+  },
+  {
+    "id": "game-records",
+    "section": "Games",
+    "title": "Game Records & Game Night Guide",
+    "icon": "EmojiEvents",
+    "tabs": [
+      { "title": "Game Night", "icon": "EmojiEvents", "file": "game-records/game-night.md" },
+      { "title": "Scores & Records", "icon": "QueryStats", "file": "game-records/records.md" }
     ]
   },
   {

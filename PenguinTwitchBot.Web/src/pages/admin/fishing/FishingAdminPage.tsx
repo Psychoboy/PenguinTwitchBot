@@ -18,6 +18,7 @@ import {
   RefreshCw,
   Settings,
   ShoppingBag,
+  Target,
   Trophy,
   UserRound,
   Users,
@@ -25,6 +26,7 @@ import {
 import { useState } from 'react';
 import { fetchFishingAdminState } from '../../../api/fishingAdminApi';
 import { FishingFishTypesTab } from './FishingFishTypesTab';
+import { FishingGoalsTab } from './FishingGoalsTab';
 import { FishingOverlayFrenzyTab } from './FishingOverlayFrenzyTab';
 import { FishingPeopleFishTab, PEOPLE_FISH_QUERY_KEY } from './FishingPeopleFishTab';
 import { FishingPlayersTab } from './FishingPlayersTab';
@@ -126,6 +128,9 @@ function FishingAdminContent() {
           <Tabs.Tab value="tournaments" leftSection={<Trophy size={14} />}>
             Tournaments ({data.tournaments.length})
           </Tabs.Tab>
+          <Tabs.Tab value="goals" leftSection={<Target size={14} />}>
+            Goals
+          </Tabs.Tab>
           <Tabs.Tab value="shop" leftSection={<ShoppingBag size={14} />}>
             Shop Items ({data.shopItems.length})
           </Tabs.Tab>
@@ -166,6 +171,10 @@ function FishingAdminContent() {
             pointTypes={data.pointTypes}
             onRefresh={refresh}
           />
+        </Tabs.Panel>
+
+        <Tabs.Panel value="goals">
+          <FishingGoalsTab />
         </Tabs.Panel>
 
         <Tabs.Panel value="shop">

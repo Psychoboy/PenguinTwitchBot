@@ -1286,7 +1286,92 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 DefaultCommandEventType = DefaultCommandEventTypes.StealToPoor
             },
 
+            new()
+            {
+                Id = "game-personal-best",
+                Type = TriggerTypes.DefaultCommand,
+                CategoryId = "minigames",
+                CategoryName = "Minigames",
+                DisplayName = "Overlay Games - New Personal Best",
+                Description = "Triggers when a player beats their own best in an overlay game. Their first play is not a best to beat",
+                Icon = "Star",
+                Color = "Success",
+                FeatureKey = FeatureKeys.DropGames,
+                DefaultCommandName = "gamestats",
+                DefaultCommandEventType = DefaultCommandEventTypes.GamePersonalBest
+            },
+            new()
+            {
+                Id = "game-channel-record",
+                Type = TriggerTypes.DefaultCommand,
+                CategoryId = "minigames",
+                CategoryName = "Minigames",
+                DisplayName = "Overlay Games - New Channel Record",
+                Description = "Triggers when a player beats the best result anyone has had in an overlay game",
+                Icon = "WorkspacePremium",
+                Color = "Success",
+                FeatureKey = FeatureKeys.DropGames,
+                DefaultCommandName = "gamestats",
+                DefaultCommandEventType = DefaultCommandEventTypes.GameChannelRecord
+            },
+            new()
+            {
+                Id = "game-night-ended",
+                Type = TriggerTypes.DefaultCommand,
+                CategoryId = "minigames",
+                CategoryName = "Minigames",
+                DisplayName = "Game Night - Ended",
+                Description = "Triggers when a game night ends, with the winners and final standings",
+                Icon = "FlagCircle",
+                Color = "Success",
+                FeatureKey = FeatureKeys.DropGames,
+                DefaultCommandName = "gamenight",
+                DefaultCommandEventType = DefaultCommandEventTypes.GameNightEnded
+            },
+
             // === Fishing ===
+            new()
+            {
+                Id = "fishing-goal-completed",
+                Type = TriggerTypes.DefaultCommand,
+                CategoryId = "fishing",
+                CategoryName = "Fishing",
+                DisplayName = "Fishing Goal Completed",
+                Description = "Triggers when a player finishes one of the fishing goals",
+                Icon = "CheckCircle",
+                Color = "Info",
+                FeatureKey = FeatureKeys.Fishing,
+                DefaultCommandName = "fishgoals",
+                DefaultCommandEventType = DefaultCommandEventTypes.FishingGoalCompleted
+            },
+            new()
+            {
+                Id = "fishing-channel-goal",
+                Type = TriggerTypes.DefaultCommand,
+                CategoryId = "fishing",
+                CategoryName = "Fishing",
+                DisplayName = "Channel Goal Reached",
+                Description = "Triggers when everyone together fills the channel fishing goal",
+                Icon = "Flag",
+                Color = "Info",
+                FeatureKey = FeatureKeys.Fishing,
+                DefaultCommandName = "fishgoals",
+                DefaultCommandEventType = DefaultCommandEventTypes.FishingChannelGoalReached
+            },
+            new()
+            {
+                Id = "fishing-season-ended",
+                Type = TriggerTypes.DefaultCommand,
+                CategoryId = "fishing",
+                CategoryName = "Fishing",
+                DisplayName = "Fishing Season Ended",
+                Description = "Triggers when a fishing season is ended, with the top three players",
+                Icon = "EmojiEvents",
+                Color = "Info",
+                FeatureKey = FeatureKeys.Fishing,
+                DefaultCommandName = "fishstats",
+                DefaultCommandEventType = DefaultCommandEventTypes.FishingSeasonEnded
+            },
             new()
             {
                 Id = "fishing-fishcatch",

@@ -135,6 +135,7 @@ public sealed class DropGamesExtendedAdminController(
         Arg = input,
         Args = [.. input.Split(' ', StringSplitOptions.RemoveEmptyEntries)],
         IsBroadcaster = true,
+        IsTest = true,
         FromOwnChannel = true
     };
 
@@ -404,6 +405,7 @@ public sealed class DropGamesExtendedAdminController(
         Args = [power.ToString()],
         Arg = power.ToString(),
         IsBroadcaster = true,
+        IsTest = true,
         FromOwnChannel = true
     };
 
@@ -418,6 +420,7 @@ public sealed class DropGamesExtendedAdminController(
             Args = [emote],
             Arg = emote,
             IsBroadcaster = true,
+            IsTest = true,
             FromOwnChannel = true
         };
     }

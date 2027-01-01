@@ -4,4 +4,6 @@
 
 **Viewers:** click **Open Fresh Entries**, and viewers type `!joinclaw`. Everyone gets one equal entry.
 
+**History** lists every past grab.
+
 Every grab wins something. **Remove winners until reset** stops the same one winning twice.

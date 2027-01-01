@@ -51,6 +51,7 @@ export function FishingNavBar({ activeTab, onDataChanged }: FishingNavBarProps) 
   const invalidateFishing = () => {
     void queryClient.invalidateQueries({ queryKey: ['fishing-status'] });
     void queryClient.invalidateQueries({ queryKey: ['fishing-leaderboard'] });
+    void queryClient.invalidateQueries({ queryKey: ['fishing-goals'] });
     void queryClient.invalidateQueries({ queryKey: ['fishing-fish-top'] });
     void queryClient.invalidateQueries({ queryKey: ['fishing-tournaments'] });
     void queryClient.invalidateQueries({ queryKey: ['fishing-shop'] });

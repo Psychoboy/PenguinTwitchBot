@@ -58,9 +58,43 @@ function mockBootstrapAndStatus(isAuthenticated = true) {
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     }
+    if (url.includes('/api/v1/fishing/goals')) {
+      return Response.json({
+        hasGoals: true,
+        streak: 3,
+        goals: [{ id: 'g1', name: 'Catch 5 fish', period: 'Stream', current: 2, target: 5, goldReward: 50, pointRewards: ['500 Tickets'], completed: false }],
+        channelGoal: { enabled: true, name: 'Big Catch', current: 40, target: 100, reached: false, timesReached: 0, frenzyWaiting: false },
+      });
+    }
+    if (url.includes('/api/v1/fishing/seasons/')) {
+      return Response.json({
+        season,
+        boards: [
+          { board: 'Gold', standings: [{ rank: 1, name: 'OldChamp', value: '9,000g', fishName: null, stars: null }] },
+          { board: 'Heaviest', standings: [] },
+        ],
+      });
+    }
+    if (url.includes('/api/v1/fishing/seasons')) {
+      return Response.json({
+        seasons: [season],
+        mine: [{ seasonId: 's1', name: 'Season One', goldRank: 4, gold: 100, catches: 7, species: 3, heaviestWeight: 2.5, heaviestFishName: 'Carp' }],
+      });
+    }
     return null;
   };
 }
+
+const season = {
+  id: 's1',
+  name: 'Season One',
+  startedAtUtc: '2026-01-01T00:00:00Z',
+  endedAtUtc: '2026-12-31T00:00:00Z',
+  playerCount: 12,
+  totalCatches: 300,
+  totalGold: 50000,
+  champions: [{ rank: 1, name: 'OldChamp', value: '9,000g', fishName: null, stars: null }],
+};
 
 describe('Viewer Fishing Pages', () => {
   afterEach(() => {
@@ -116,6 +150,13 @@ describe('Viewer Fishing Pages', () => {
     });
 
     renderWithProviders(<FishingLeaderboardPage />, '/fishing/leaderboard');
+    expect(await screen.findByText('Catch 5 fish')).toBeInTheDocument();
+    expect(screen.getByText('This stream · 50g · 500 Tickets')).toBeInTheDocument();
+    expect(screen.getByText('3 streams in a row')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Past Seasons' }));
+    expect(await screen.findByText('Most Gold')).toBeInTheDocument();
+    expect(screen.getByText('#4')).toBeInTheDocument();
+    expect(screen.queryByText('Heaviest Catch')).not.toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText('Fishing Leaderboard')).toBeInTheDocument();
       expect(screen.getAllByText('Golden Trout').length).toBeGreaterThan(0);

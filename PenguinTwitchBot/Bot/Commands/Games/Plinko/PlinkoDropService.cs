@@ -27,7 +27,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Plinko
         ILogger<PlinkoDropService> logger,
         IChatColorService? chatColorService = null,
         MediaUploadService? mediaUploadService = null,
-        IGamePacingService? gamePacingService = null)
+        IGamePacingService? gamePacingService = null,
+        Records.IGameScoreService? gameScoreService = null)
         : BaseCommandService(serviceBackbone, commandHandler, "PlinkoDrop", dispatcher), IHostedService, IPlinkoDropService
     {
         private readonly IChatColorService _chatColorService = chatColorService ?? new ChatColorService();
@@ -633,6 +634,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Plinko
                 record.DefaultCommandTriggerExecuted = true;
             }
 
+            if (gameScoreService != null)
+            {
+                await gameScoreService.RecordAsync(new(Records.ScoredGames.Plinko, record.EventArgs, record.Score, record.IsWin || record.IsBullseye,
+                    record.IsBullseye, RoundId: record.OriginatingSession?.RoundId));
+            }
         }
 
         private async Task QueueWsMessageAsync(string topic, string json, string description)

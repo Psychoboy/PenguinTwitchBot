@@ -93,11 +93,11 @@ Launches fireworks from [Fireworks](/actions/sub-actions#fireworks) steps. **Tes
 
 ### Fishing and Fishing Tournaments
 
-**Fishing** shows each catch with the fish, its weight and stars. **Fishing Tournaments** shows the standings and time left. See [Fishing](/features/fishing).
+**Fishing** shows each catch with the fish, its weight and stars. **Fishing Tournaments** shows the standings and time left. **Fishing Goal** shows the channel goal. See [Fishing](/features/fishing).
 
 ### Games
 
-**Parachute Drop, Plinko Bounce, Balloon Ascent, Golf, Racing, Platforms Roulette, UFO Claw, Wheel** and the two **Starship Expedition** widgets show those [games](/guides/games). Their settings are on each game's page.
+**Parachute Drop, Plinko Bounce, Balloon Ascent, Golf, Racing, Platforms Roulette, UFO Claw, Wheel** and the two **Starship Expedition** widgets show those [games](/guides/games). Their settings are on each game's page. **Game Night** shows the standings of a [game night](/guides/games#run-a-game-night).
 
 ### Timer
 

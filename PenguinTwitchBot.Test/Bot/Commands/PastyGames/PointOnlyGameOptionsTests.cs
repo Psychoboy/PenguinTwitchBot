@@ -175,6 +175,8 @@ public class PointOnlyGameOptionsTests
         Assert.NotNull(new SlotsSettingsProvider().Validate(new Dictionary<string, object?>
         {
             [Slots.GAMESETTING_EMOTES] = "a,b,c",
+            [Slots.GAMESETTING_WIN_MESSAGES] = "",
+            [Slots.GAMESETTING_LOSE_MESSAGES] = "",
             [Slots.GAMESETTING_3_OF_A_KIND] = 3.5d,
             [Slots.GAMESETTING_2_OF_A_KIND] = 0.3d,
             [Slots.GAMESETTING_FIRST_2_MULTIPLIER] = 2.5d,

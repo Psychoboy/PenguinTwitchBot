@@ -32,6 +32,9 @@ public sealed class ActionsToolsController(
     IStreamTimerService streamTimerService,
     IConfiguration configuration) : ControllerBase
 {
+    private static readonly MinigameTriggerGroupDto GameRecordsGroup =
+        new("records", "Game Records & Game Night", "New personal bests and channel records in any overlay game, and game night results");
+
     [HttpGet("trigger-metadata")]
     [ProducesResponseType(typeof(TriggerMetadataResponse), StatusCodes.Status200OK)]
     public async Task<ActionResult<TriggerMetadataResponse>> GetTriggerMetadata()
@@ -56,7 +59,7 @@ public sealed class ActionsToolsController(
                     item.DefaultCommandName,
                     item.DefaultCommandEventType,
                     item.TwitchEventName,
-                    item.CategoryId == "minigames" ? GameDescriptorRegistry.FindByCommandName(item.DefaultCommandName)?.Id : null));
+                    item.CategoryId == "minigames" ? GameDescriptorRegistry.FindByCommandName(item.DefaultCommandName)?.Id ?? GameRecordsGroup.Id : null));
             }
         }
 
@@ -164,6 +167,7 @@ public sealed class ActionsToolsController(
             GameDescriptorRegistry.All
                 .Where(game => game.OutcomeEventTypes.Count > 0)
                 .Select(game => new MinigameTriggerGroupDto(game.Id, $"{game.TriggerGroupTitle ?? game.Title} ({game.CommandLabel})", game.Description))
+                .Append(GameRecordsGroup)
                 .ToList(),
             await GetPrizeLabelsAsync()));
     }

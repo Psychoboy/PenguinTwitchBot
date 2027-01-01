@@ -284,5 +284,15 @@ namespace PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations
         public const string StarshipEventSucceeded = "Starship.EventSucceeded";
         public const string StarshipEventFailed = "Starship.EventFailed";
         public const string StarshipCrewRolesChanged = "Starship.CrewRolesChanged";
+
+        // Game record events
+        public const string GamePersonalBest = "GameScore.PersonalBest";
+        public const string GameChannelRecord = "GameScore.ChannelRecord";
+        public const string GameNightEnded = "GameNight.Ended";
+
+        // Fishing season and goal events
+        public const string FishingSeasonEnded = "FishingSeason.Ended";
+        public const string FishingGoalCompleted = "FishingGoal.Completed";
+        public const string FishingChannelGoalReached = "FishingGoal.ChannelReached";
     }
 }

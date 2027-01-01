@@ -14,13 +14,12 @@ import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
 import { AlertTriangle, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import {
-  resetAllFishingUserData,
   saveFishingCoreSettings,
   syncFishRarities,
   type FishingSettingsDto,
 } from '../../../api/fishingAdminApi';
+import { EndSeasonDialog } from './EndSeasonDialog';
 
 interface FishingSettingsTabProps {
   settings: FishingSettingsDto;
@@ -42,7 +41,7 @@ export function FishingSettingsTab({
     setBaseline(settings);
     if (draft === baseline) setDraft(settings);
   }
-  const [resetOpen, setResetOpen] = useState(false);
+  const [endSeasonOpen, setEndSeasonOpen] = useState(false);
 
   const thresholdsValid =
     draft.rarityUncommonThreshold >= 1 &&
@@ -102,23 +101,6 @@ export function FishingSettingsTab({
       notifications.show({
         color: 'ptbError',
         message: err instanceof Error ? err.message : 'Failed to sync fish rarities.',
-      }),
-  });
-
-  const resetMutation = useMutation({
-    mutationFn: resetAllFishingUserData,
-    onSuccess: () => {
-      setResetOpen(false);
-      notifications.show({
-        color: 'ptbWarning',
-        message: 'All fishing user data (catches, gold, inventory) has been reset.',
-      });
-      onRefresh();
-    },
-    onError: (err) =>
-      notifications.show({
-        color: 'ptbError',
-        message: err instanceof Error ? err.message : 'Failed to reset user data.',
       }),
   });
 
@@ -430,7 +412,7 @@ export function FishingSettingsTab({
           <div>
             <Text fw={700} size="sm" c="ptbError">Danger Zone</Text>
             <Text size="xs" c="dimmed">
-              Permanently deletes all player catches, gold balances, purchased items, and accident and repair history. Fish types, shop items, tournament history, and saved loadout slots remain intact. How often viewers fish is saved first, so prices can still be worked out.
+              Saves the season standings, then permanently deletes all player catches, gold balances, purchased items, and accident and repair history. Fish types, shop items, tournament history, and saved loadout slots remain intact. How often viewers fish is saved first, so prices can still be worked out.
             </Text>
           </div>
           <Button
@@ -438,22 +420,14 @@ export function FishingSettingsTab({
             color="ptbError"
             variant="outline"
             leftSection={<Trash2 size={13} />}
-            onClick={() => setResetOpen(true)}
+            onClick={() => setEndSeasonOpen(true)}
           >
-            Reset All User Data
+            End Season &amp; Reset
           </Button>
         </Group>
       </Paper>
 
-      <ConfirmDialog
-        opened={resetOpen}
-        title="Reset All User Data"
-        message="Permanently wipe all player catches, gold balances, and inventories? This cannot be undone."
-        confirmLabel="Yes, Reset Everything"
-        pending={resetMutation.isPending}
-        onConfirm={() => resetMutation.mutate()}
-        onClose={() => setResetOpen(false)}
-      />
+      {endSeasonOpen && <EndSeasonDialog onClose={() => setEndSeasonOpen(false)} onEnded={onRefresh} />}
     </Stack>
   );
 }

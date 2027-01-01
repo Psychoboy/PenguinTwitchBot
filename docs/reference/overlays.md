@@ -20,6 +20,8 @@ Put your bot's address in front, such as `http://localhost:5000/alerts.html`.
 | **Counters** | `/counter.html` | `400×160` | Live on-screen display for death counters and custom named counters. |
 | **Fishing** | `/fishing.html` | `500×300` (or `1920×1080`) | Real-time fishing catch notifications, fish artwork, rarity badges, and XP progress. |
 | **Fishing Tournaments** | `/fishing-tournaments.html` | `620×380` | Live tournament leaderboard and countdown timer during active fishing tournaments. |
+| **Fishing Goal** | `/fishing-goal.html` | `480×110` | The channel fishing goal and its progress. Hidden while the goal is off. |
+| **Game Night** | `/game-night.html` | `420×360` | Standings of the running game night. Hidden when there isn't one. |
 | **Wheel Spin** | `/wheel.html` | `1920×1080` | Interactive spinning prize wheel and viewer name wheel. |
 | **UFO Claw Machine** | `/ufo.html` | `1920×1080` | Arcade mechanical claw machine for prize set draws and viewer draws (`!joinclaw`). |
 | **Parachute Drop** | `/parachute.html` | `1920×1080` | Parachute Drop minigame (`!drop`, `!droplets`). |

@@ -208,6 +208,13 @@ namespace PenguinTwitchBot.Database.Bot.Models.Credits
         public string? DetailFilter { get; set; }
         public bool IncludeAllChannelRoleMembers { get; set; }
         public string FishingRankBy { get; set; } = "Gold";
+
+        // ScoredGames keys; empty means every game.
+        public List<string> Games { get; set; } = [];
+
+        // Top players of each chosen game, rather than only its leader.
+        public bool ShowTopPlayers { get; set; }
+        public string SeasonBoard { get; set; } = "Gold";
         public string? CustomCssClass { get; set; }
         public List<CreditsStaticEntry> StaticEntries { get; set; } = [];
     }

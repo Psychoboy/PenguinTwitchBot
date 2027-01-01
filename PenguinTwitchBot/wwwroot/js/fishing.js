@@ -607,6 +607,7 @@
             tournamentMatches = [],
             pointRewards = [],
             brokenItems = [],
+            completedGoals = [],
             batchIndex = 1,
             batchTotal = 1,
             revealId = '',
@@ -722,6 +723,7 @@
             if (isExtraCatch) addBadge('🎣 DOUBLE CATCH!', 'badge-extra');
 
             // Contextual highlight badges
+            for (const goal of completedGoals) addBadge(`🎯 GOAL: ${goal}`, 'badge-goal');
             if (isNewSpecies) addBadge('✨ NEW DEX!', 'badge-dex');
             if (isServerRecord) addBadge('👑 SERVER RECORD!', 'badge-record');
             else if (isPersonalBest) addBadge('🏆 NEW PB!', 'badge-pb');

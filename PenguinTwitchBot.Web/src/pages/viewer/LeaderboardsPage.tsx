@@ -11,6 +11,7 @@ import {
   Skeleton,
   Stack,
   Table,
+  Tabs,
   Text,
   TextInput,
   Title,
@@ -24,6 +25,7 @@ import {
   ArrowUp,
   Clock,
   Flame,
+  Gamepad2,
   GripVertical,
   Medal,
   Plus,
@@ -47,6 +49,7 @@ import {
 } from '../../api/viewerApi';
 import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 import { useDragReorder } from '../../hooks/useDragReorder';
+import { GameLeadersPanel } from './GameLeadersPanel';
 
 const PAGE_SIZE_OPTIONS = ['10', '25', '50', '100'];
 
@@ -329,6 +332,7 @@ function StandardLeaderboardCard({
 export function LeaderboardsPage() {
   const queryClient = useQueryClient();
   const [isEditing, setIsEditing] = useState(false);
+  const [view, setView] = useState<string | null>('community');
   const [draftWidgets, setDraftWidgets] = useState<LeaderboardWidgetDto[]>([]);
   const [newWidgetType, setNewWidgetType] = useState<string>('point-leaderboard');
 
@@ -420,13 +424,21 @@ export function LeaderboardsPage() {
             <Trophy size={24} />
             <Title order={2}>Leaderboards</Title>
           </Group>
-          {isStreamer && !isEditing && (
+          {isStreamer && !isEditing && view === 'community' && (
             <Button variant="outline" onClick={enterEditMode}>
               Edit Leaderboards
             </Button>
           )}
         </Group>
 
+        <Tabs value={view} onChange={setView}>
+          <Tabs.List>
+            <Tabs.Tab value="community" leftSection={<Trophy size={14} />}>Community</Tabs.Tab>
+            <Tabs.Tab value="games" leftSection={<Gamepad2 size={14} />}>Games</Tabs.Tab>
+          </Tabs.List>
+        </Tabs>
+
+        {view === 'games' ? <GameLeadersPanel canClear={isStreamer} /> : <>
         {isStreamer && isEditing && layout && (
           <Card withBorder className="ptb-surface" padding="md">
             <Stack gap="md">
@@ -614,6 +626,7 @@ export function LeaderboardsPage() {
             })}
           </SimpleGrid>
         )}
+        </>}
       </Stack>
     </Container>
   );

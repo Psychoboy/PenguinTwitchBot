@@ -27,7 +27,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Parachute
         ILogger<ParachuteDropService> logger,
         IChatColorService? chatColorService = null,
         MediaUploadService? mediaUploadService = null,
-        IGamePacingService? gamePacingService = null)
+        IGamePacingService? gamePacingService = null,
+        Records.IGameScoreService? gameScoreService = null)
         : BaseCommandService(serviceBackbone, commandHandler, "ParachuteDrop", dispatcher), IHostedService, IParachuteDropService
     {
         private readonly IChatColorService _chatColorService = chatColorService ?? new ChatColorService();
@@ -889,6 +890,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Parachute
                 record.DefaultCommandTriggerExecuted = true;
             }
 
+            if (gameScoreService != null)
+            {
+                await gameScoreService.RecordAsync(new(Records.ScoredGames.Parachute, record.EventArgs, record.Score, record.IsWin || record.IsBullseye,
+                    record.IsBullseye, RoundId: record.OriginatingSession?.RoundId));
+            }
         }
 
         private async Task QueueWsMessageAsync(string topic, string json, string description)

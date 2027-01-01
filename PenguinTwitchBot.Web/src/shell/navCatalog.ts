@@ -144,14 +144,14 @@ export const VIEWER_GROUP: NavGroup = {
     { label: 'Giveaway', href: '/giveaway', icon: Gift, feature: 'GiveawayFeature' },
     { label: 'Quotes', href: '/quotes', icon: Quote, feature: 'QuoteSystem' },
     { label: 'Song Requests', href: '/songrequests', icon: Music, terms: 'music queue' },
-    { label: 'Leaderboards', href: '/leaderboards', icon: Trophy, terms: 'points top' },
+    { label: 'Leaderboards', href: '/leaderboards', icon: Trophy, terms: 'points top games records best scores' },
     {
       label: 'Fishing',
       icon: Fish,
       feature: 'Fishing',
       featureDefault: false,
       items: [
-        { label: 'Leaderboard', href: '/fishing/leaderboard', icon: ChartColumn, terms: 'top dex' },
+        { label: 'Leaderboard', href: '/fishing/leaderboard', icon: ChartColumn, terms: 'top dex seasons goals' },
         { label: 'Tournaments', href: '/fishing/tournaments', icon: Trophy },
         { label: 'Shop', href: '/fishing/shop', icon: ShoppingCart, role: 'signedIn', terms: 'store' },
         { label: 'My Inventory', href: '/fishing/inventory', icon: Package, role: 'signedIn', terms: 'items loadouts' },
@@ -240,6 +240,7 @@ export const ADMIN_SECTIONS: NavSection[] = [
               { label: 'Raffle Defaults', href: '/games/raffles', icon: Ticket, terms: 'raffle points' },
             ],
           },
+          { label: 'Game Night', href: '/games/game-night', icon: Trophy, feature: 'DropGames', terms: 'standings winners competition' },
           { label: 'Themes & Assets', href: '/games/themes', icon: Palette, feature: 'DropGames', terms: 'skins' },
         ],
       },
@@ -249,7 +250,7 @@ export const ADMIN_SECTIONS: NavSection[] = [
         feature: 'Fishing',
         featureDefault: false,
         items: [
-          { label: 'Manage Fish & Shop', href: '/fishing/admin', icon: List, terms: 'tournaments players' },
+          { label: 'Manage Fish & Shop', href: '/fishing/admin', icon: List, terms: 'tournaments players goals season reset' },
           { label: 'Manage Images', href: '/fishing/imageprocessing', icon: Image },
           { label: 'Balance Analysis', href: '/fishing/balance-analysis', icon: ChartLine },
         ],

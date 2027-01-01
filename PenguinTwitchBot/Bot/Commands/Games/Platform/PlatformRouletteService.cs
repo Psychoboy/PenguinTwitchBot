@@ -48,7 +48,9 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
         IChatColorService? chatColorService = null,
         MediaUploadService? mediaUploadService = null,
         IGamePacingService? gamePacingService = null,
-        ILiveGamesNotifier? liveGamesNotifier = null)
+        ILiveGamesNotifier? liveGamesNotifier = null,
+        Records.IGameScoreService? gameScoreService = null,
+        Overlay.Credits.ICreditsEventCollector? creditsCollector = null)
         : BaseCommandService(serviceBackbone, commandHandler, ModuleNameValue, dispatcher), IHostedService, IPlatformRouletteService, IDisposable
     {
         public const string ModuleNameValue = "PlatformRoulette";
@@ -359,9 +361,30 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Platform
                     ["IsWin"] = result.Won ? "True" : "False"
                 };
                 await FireTriggerAsync(result.Won ? DefaultCommandEventTypes.PlatformWin : DefaultCommandEventTypes.PlatformLose, result.Player.EventArgs, vars);
+                await RecordResultAsync(result, roundId);
             }
 
             await EndRoundAsync(roundId, "result", results);
+        }
+
+        private async Task RecordResultAsync(PlatformPlayerResult result, string roundId)
+        {
+            var player = result.Player.EventArgs;
+            if (player.IsTest) return;
+            if (gameScoreService != null)
+            {
+                await gameScoreService.RecordAsync(new(Records.ScoredGames.Platforms, player, result.Score, result.Won, RoundId: roundId));
+            }
+            if (result.Won && creditsCollector != null)
+            {
+                await creditsCollector.RecordCustomEventAsync(
+                    Database.Bot.Models.Credits.CreditEventTypes.DropGameWin,
+                    player.UserId,
+                    player.Name,
+                    player.DisplayName,
+                    amount: Math.Max(1, result.Score),
+                    detail: "Platforms");
+            }
         }
 
         private async Task<Dictionary<string, string>> RoundVariablesAsync(DropGamesSettings all)

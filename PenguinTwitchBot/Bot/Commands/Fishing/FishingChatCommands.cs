@@ -21,7 +21,8 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         IFishingInventoryService inventoryService,
         IFishingFrenzyService frenzyService,
         IFishingMessageSettingsService? messageSettingsService = null,
-        IServiceScopeFactory? serviceScopeFactory = null)
+        IServiceScopeFactory? serviceScopeFactory = null,
+        IFishingGoalService? goalService = null)
         : BaseCommandService(serviceBackbone, commandHandler, "FishingChatCommands", dispatcher), IHostedService
     {
         public async Task StartAsync(CancellationToken cancellationToken)
@@ -42,6 +43,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             await RegisterDefaultCommand("fishfrenzy", this, moduleName);
             await RegisterDefaultCommand("fishtourney", this, moduleName);
             await RegisterDefaultCommand("blitz", this, moduleName);
+            await RegisterDefaultCommand(FishingGoalService.CommandName, this, moduleName);
             logger.LogInformation("Registered Fishing default chat commands");
         }
 
@@ -68,6 +70,9 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                     break;
                 case "fishfrenzy":
                     await HandleFishFrenzyAsync(e);
+                    break;
+                case FishingGoalService.CommandName:
+                    await HandleFishGoalsAsync(e);
                     break;
                 case "fishtourney":
                 case "blitz":
@@ -119,6 +124,25 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
         private Task<FishingMessageSettings> GetMessagesAsync() =>
             messageSettingsService != null ? messageSettingsService.GetAsync() : Task.FromResult(new FishingMessageSettings());
+
+        private async Task HandleFishGoalsAsync(CommandEventArgs e)
+        {
+            if (goalService == null) return;
+            var goals = await goalService.GetProgressAsync(e.UserId);
+            var streak = await goalService.GetStreakAsync(e.UserId);
+            var streakText = streak > 1 ? $" You've fished {streak} streams in a row." : string.Empty;
+            if (goals.Count == 0)
+            {
+                await ServiceBackbone.ResponseWithMessage(e, $"there are no fishing goals right now.{streakText}");
+                return;
+            }
+
+            var open = goals.Where(x => !x.Completed).ToList();
+            var summary = open.Count == 0
+                ? "every goal is done!"
+                : string.Join(" | ", open.Take(5).Select(x => $"{x.Goal.Name} ({x.Current:0.##}/{x.Goal.Target:0.##})"));
+            await ServiceBackbone.ResponseWithMessage(e, $"Goals done: {goals.Count - open.Count}/{goals.Count}. {summary}{streakText}");
+        }
 
         private async Task HandleFishStatsAsync(CommandEventArgs e)
         {
