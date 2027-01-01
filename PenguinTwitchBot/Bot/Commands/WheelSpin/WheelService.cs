@@ -127,10 +127,11 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
             nameWheel = null;
         }
 
-        private Task HideOverlay()
+        private Task HideOverlay(CancellationToken cancellationToken = default)
         {
             lock (spinResultLock)
             {
+                if (cancellationToken.IsCancellationRequested) return Task.CompletedTask;
                 awaitingSpinResult = false;
                 wheelVisible = false;
             }
@@ -160,7 +161,7 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
             try
             {
                 await Task.Delay(delay, clock, cancellationToken);
-                await HideOverlay();
+                await HideOverlay(cancellationToken);
             }
             catch (OperationCanceledException)
             {
@@ -169,7 +170,6 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
 
         public async Task<bool> SpinWheel()
         {
-            CancelAutoHide();
             var settings = await GetSettings();
             autoHideDelay = settings.AutoHide ? TimeSpan.FromSeconds(settings.AutoHideSeconds) : null;
 
@@ -179,6 +179,8 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
                 logger.LogWarning("Cannot spin wheel: no eligible slices.");
                 return false;
             }
+
+            CancelAutoHide();
 
             if (!wheelVisible || wheel.Properties.Any(p => !IsEligible(wheel, p)))
             {
@@ -367,9 +369,14 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
             }
             await db.SaveChangesAsync();
 
-            if (CurrentWheel is { } current && current.Id == wheelId)
+            if (CurrentWheel?.Id != wheelId) return;
+            var fullWheel = (await GetWheels()).FirstOrDefault(w => w.Id == wheelId);
+            lock (spinResultLock)
             {
-                current.Properties.ForEach(p => p.Won = false);
+                if (CurrentWheel?.Id != wheelId) return;
+                CurrentWheel.Properties.ForEach(p => p.Won = false);
+                // A wheel on screen must keep matching the slices it drew until it is shown again.
+                if (!wheelVisible && fullWheel != null) CurrentWheel = fullWheel;
             }
         }
 

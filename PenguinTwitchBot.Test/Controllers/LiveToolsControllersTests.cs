@@ -239,6 +239,18 @@ public class LiveToolsControllersTests
     }
 
     [Fact]
+    public async Task WheelSpinController_PreviewUsesDraftRemoveWinners()
+    {
+        var wheelService = Substitute.For<IWheelService>();
+        wheelService.ShowWheel(Arg.Any<Wheel>()).Returns(true);
+
+        await CreateWheelController(wheelService).ShowPreview(new SaveWheelRequest(
+            "Wheel", "Won", [new SaveWheelSliceRequest(null, "A", 1)], RemoveWinners: true));
+
+        await wheelService.Received(1).ShowWheel(Arg.Is<Wheel>(w => w.RemoveWinners));
+    }
+
+    [Fact]
     public async Task WheelSpinController_ReturnsConflictWhenNothingCanWin()
     {
         var wheel = new Wheel { Id = Guid.CreateVersion7(), Name = "Empty" };

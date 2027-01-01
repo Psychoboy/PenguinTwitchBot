@@ -72,7 +72,6 @@ interface EditableSlice {
   weight: number | string;
   enabled: boolean;
   backgroundColor: string | null;
-  won: boolean;
 }
 
 interface WheelDraft {
@@ -100,7 +99,6 @@ function wheelToDraft(w: WheelDto): WheelDraft {
       weight: p.weight,
       enabled: p.enabled,
       backgroundColor: p.backgroundColor ?? null,
-      won: p.won,
     })),
   };
 }
@@ -111,7 +109,7 @@ function parseWeight(val: number | string): number {
 }
 
 function newSlice(label: string, weight = 1): EditableSlice {
-  return { _key: makeSliceKey(), label, weight, enabled: true, backgroundColor: null, won: false };
+  return { _key: makeSliceKey(), label, weight, enabled: true, backgroundColor: null };
 }
 
 function draftToPayload(draft: WheelDraft): SaveWheelPayload {
@@ -129,13 +127,9 @@ function draftToPayload(draft: WheelDraft): SaveWheelPayload {
   };
 }
 
-function isRemoved(draft: WheelDraft, slice: EditableSlice): boolean {
-  return draft.removeWinners && slice.won;
-}
-
-function formatSliceChance(draft: WheelDraft, slice: EditableSlice): string {
-  const weightOf = (s: EditableSlice) => (s.enabled && !isRemoved(draft, s) ? parseWeight(s.weight) : 0);
-  const total = draft.slices.reduce((sum, s) => sum + weightOf(s), 0);
+function formatSliceChance(available: EditableSlice[], slice: EditableSlice): string {
+  const weightOf = (s: EditableSlice) => (s.enabled && available.includes(s) ? parseWeight(s.weight) : 0);
+  const total = available.reduce((sum, s) => sum + weightOf(s), 0);
   const pct = total > 0 ? (weightOf(slice) / total) * 100 : 0;
   return `${pct.toFixed(1)}%`;
 }
@@ -161,6 +155,8 @@ export function WheelSpinPage() {
   const query = useQuery({
     queryKey: ['wheels-state'],
     queryFn: ({ signal }) => fetchWheelsState(signal),
+    // Winners are recorded when the overlay stops, after the Spin request has returned.
+    refetchInterval: (q) => (q.state.data?.wheels.some((w) => w.removeWinners) ? 2000 : false),
   });
 
   const data = query.data;
@@ -174,6 +170,11 @@ export function WheelSpinPage() {
     (effectiveSelectedWheel
       ? wheelToDraft(effectiveSelectedWheel)
       : { id: null, name: '', winningMessage: '', removeWinners: false, slices: [] });
+
+  const wonIds = new Set(effectiveSelectedWheel?.properties.filter((p) => p.won).map((p) => p.id));
+  const availableSlices = currentDraft.slices.filter(
+    (s) => !(currentDraft.removeWinners && s.id && wonIds.has(s.id)),
+  );
 
   const patchDraft = (updater: (cur: WheelDraft) => WheelDraft) => {
     setDraftState((prev) => {
@@ -279,13 +280,8 @@ export function WheelSpinPage() {
 
   const resetMutation = useMutation({
     mutationFn: (id: string) => resetWheelWinners(id),
-    onSuccess: (_, id) => {
+    onSuccess: () => {
       setConfirmReset(null);
-      setDraftState((prev) =>
-        prev && prev.draft.id === id
-          ? { ...prev, draft: { ...prev.draft, slices: prev.draft.slices.map((s) => ({ ...s, won: false })) } }
-          : prev,
-      );
       notifications.show({
         title: 'Winners Reset',
         message: 'If the wheel is on screen, click Show to put the slices back.',
@@ -643,8 +639,8 @@ export function WheelSpinPage() {
                         size="xs"
                         variant="outline"
                         leftSection={<Eye size={13} />}
-                        disabled={!enabled || !currentDraft.slices.some((s) => s.enabled)}
-                        onClick={() => overlayMutation.mutate(() => showPreviewWheel(draftToPayload(currentDraft)))}
+                        disabled={!enabled || !availableSlices.some((s) => s.enabled)}
+                        onClick={() => overlayMutation.mutate(() => showPreviewWheel(draftToPayload({ ...currentDraft, slices: availableSlices })))}
                       >
                         Preview Draft
                       </Button>
@@ -698,7 +694,7 @@ export function WheelSpinPage() {
                       variant="outline"
                       color="ptbWarning"
                       leftSection={<RotateCcw size={14} />}
-                      disabled={!effectiveSelectedWheel?.properties.some((p) => p.won)}
+                      disabled={wonIds.size === 0}
                       onClick={() => setConfirmReset(effectiveSelectedWheel)}
                     >
                       Reset Winners
@@ -783,7 +779,7 @@ export function WheelSpinPage() {
                                     onChange={(e) => updateSlice(slice._key, { label: e.currentTarget.value })}
                                     style={{ flex: 1 }}
                                   />
-                                  {isRemoved(currentDraft, slice) && (
+                                  {!availableSlices.includes(slice) && (
                                     <Badge size="xs" color="gray" variant="light">
                                       Won
                                     </Badge>
@@ -802,7 +798,7 @@ export function WheelSpinPage() {
                               </Table.Td>
                               <Table.Td>
                                 <Text size="xs" fw={600}>
-                                  {formatSliceChance(currentDraft, slice)}
+                                  {formatSliceChance(availableSlices, slice)}
                                 </Text>
                               </Table.Td>
                               <Table.Td>

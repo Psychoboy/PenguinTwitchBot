@@ -171,6 +171,7 @@ public sealed partial class WheelSpinController(
         {
             Name = request.Name?.Trim() ?? string.Empty,
             WinningMessage = request.WinningMessage?.Trim() ?? string.Empty,
+            RemoveWinners = request.RemoveWinners,
             Properties = MapSlices(request)
         };
 

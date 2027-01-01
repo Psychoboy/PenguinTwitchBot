@@ -265,6 +265,37 @@ namespace PenguinTwitchBot.Test.Bot.Commands.WheelSpin
         }
 
         [Fact]
+        public async Task RejectedSpinKeepsThePendingAutoHide()
+        {
+            await using var harness = new Harness();
+            harness.EnableAutoHide();
+            await harness.Service.ShowWheel(await harness.SaveAsync(true, new WheelProperty { Label = "A" }));
+            await harness.SpinAndLandAsync();
+
+            Assert.False(await harness.Service.SpinWheel());
+            harness.Clock.Advance(TimeSpan.FromSeconds(5));
+
+            Assert.True(SpinWait.SpinUntil(() => harness.Sent.Count == 3, TimeSpan.FromSeconds(5)));
+            Assert.Equal("hide", harness.Kinds[^1]);
+        }
+
+        [Fact]
+        public async Task ResettingAHiddenWheelRestoresEverySliceOnTheNextSpin()
+        {
+            await using var harness = new Harness();
+            var wheel = await harness.SaveAsync(true, new() { Label = "A" }, new() { Label = "B" });
+            await harness.Service.ShowWheel(wheel);
+            await harness.SpinAndLandAsync();
+            await harness.SpinAndLandAsync();
+            harness.Service.HideWheel();
+
+            await harness.Service.ResetWinners(wheel.Id);
+            Assert.True(await harness.Service.SpinWheel());
+
+            Assert.Equal(["A", "B"], harness.ShownLabels);
+        }
+
+        [Fact]
         public async Task SpinningAgainCancelsAutoHide()
         {
             await using var harness = new Harness();

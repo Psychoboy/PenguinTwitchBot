@@ -213,4 +213,48 @@ describe('CP-2.2 Overlays & Live Tools Pages', () => {
     await waitFor(() => expect(puts).toHaveLength(2));
     expect(puts[1].body).toEqual({ ...settings, autoHide: true });
   });
+
+  it('picks up a winner after a spin and leaves it out of the preview', async () => {
+    const slice = { weight: 1, enabled: true, backgroundColor: null };
+    let won = false;
+    let preview: { properties: { label: string }[] } | null = null;
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/v1/app/bootstrap')) return Promise.resolve(bootstrapJson());
+      if (url.endsWith('/show-preview')) {
+        preview = JSON.parse(String(init?.body));
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      const state = {
+        featureEnabled: true,
+        overlayUrl: '/wheel.html?key=abc',
+        settings: { spinSeconds: 10, soundEnabled: true, volume: 1, autoHide: false, autoHideSeconds: 5 },
+        wheels: [
+          {
+            id: 'w1',
+            name: 'Prize Wheel',
+            winningMessage: 'Won',
+            removeWinners: true,
+            properties: [
+              { ...slice, id: 's1', label: 'A', won },
+              { ...slice, id: 's2', label: 'B', won: false },
+            ],
+          },
+        ],
+      };
+      return Promise.resolve(
+        new Response(JSON.stringify(state), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      );
+    });
+
+    renderWithProviders(<WheelSpinPage />);
+    const reset = await screen.findByRole('button', { name: 'Reset Winners' });
+    expect(reset).toBeDisabled();
+
+    won = true;
+    await waitFor(() => expect(reset).toBeEnabled(), { timeout: 4000 });
+    expect(screen.getByText('0.0%')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Draft' }));
+    await waitFor(() => expect(preview?.properties.map((p) => p.label)).toEqual(['B']));
+  });
 });
