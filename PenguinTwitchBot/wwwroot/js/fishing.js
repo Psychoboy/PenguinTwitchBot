@@ -48,7 +48,7 @@
     const comboPillEl = document.getElementById('combo-pill');
     const badgesRowEl = document.getElementById('badges-row');
     const accidentIconEl = document.getElementById('accident-icon');
-    const fishImageEl = document.getElementById('fish-image');
+    let fishImageEl = document.getElementById('fish-image');
     const fishNameEl = document.getElementById('fish-name');
     const rarityEl = document.getElementById('rarity');
     const starsEl = document.getElementById('stars');
@@ -525,17 +525,16 @@
     }
 
     function showFishImage(image) {
-        // An <img> keeps painting its old picture until a new src has loaded, so drop the old one first.
-        fishImageEl.removeAttribute('src');
-        if (image) {
-            fishImageEl.src = image.src;
-            fishImageEl.style.display = 'block';
-            fishImageEl.style.animation = 'none';
-            fishImageEl.offsetHeight;
-            fishImageEl.style.animation = '';
-        } else {
+        if (!image) {
             fishImageEl.style.display = 'none';
+            return;
         }
+        // Swap the element, not its src: an <img> can keep painting its old picture until the new one loads.
+        image.id = fishImageEl.id;
+        image.className = fishImageEl.className;
+        image.alt = fishImageEl.alt;
+        fishImageEl.replaceWith(image);
+        fishImageEl = image;
     }
 
     // A bigger fish eats the hooked one: hooked, shark approaches, bite, then the predator is revealed.
