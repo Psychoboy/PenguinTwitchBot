@@ -25,12 +25,13 @@ public class UfoClawOverlayTests
     }
 
     [Fact]
-    public void SideGapsConstrainBallsAndRepeatedColorsVaryDeterministically()
+    public void SideGapsConstrainBallsAndAutomaticColorsVaryDeterministically()
     {
-        var engine = CreateEngine().Execute("var pool = UfoClawScene.layout(Array.from({length:8}, (_, index) => ({id:String(index),color:'#2ec4b6'})), 1920, 240, 320);");
+        var engine = CreateEngine().Execute("var pool = UfoClawScene.layout(Array.from({length:8}, (_, index) => ({id:String(index),color:null})), 1920, 240, 320);");
         Assert.True(engine.Evaluate("pool.every(prize => prize.x - 200 >= 240 && prize.x + 200 <= 1600)").AsBoolean());
         Assert.True(engine.Evaluate("new Set(pool.map(prize => prize.color)).size > 1").AsBoolean());
-        Assert.Equal(engine.Evaluate("pool[1].color").AsString(), engine.Evaluate("UfoClawScene.layout([{id:'1',color:'#2ec4b6'},{id:'2',color:'#2ec4b6'}])[1].color").AsString());
+        Assert.Equal(engine.Evaluate("pool[1].color").AsString(), engine.Evaluate("UfoClawScene.layout([{id:'1'},{id:'2'}])[1].color").AsString());
+        Assert.Equal("#123456", engine.Evaluate("UfoClawScene.layout([{id:'1'},{id:'2',color:'#123456'}])[1].color").AsString());
     }
 
     [Fact]

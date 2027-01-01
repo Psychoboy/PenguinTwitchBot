@@ -25,8 +25,20 @@ public sealed partial class UfoClawStore(IServiceScopeFactory scopeFactory) : IU
         var row = (await database.Settings.GetAsync(setting => setting.Name == SettingKey)).FirstOrDefault();
         var document = row == null ? new UfoClawDocument() : JsonSerializer.Deserialize<UfoClawDocument>(row.StringSetting, JsonOptions)
             ?? throw new InvalidDataException("The saved UFO claw state is empty.");
+        if (document.Version == 1) UseAutomaticColors(document);
         Validate(document);
         return document;
+    }
+
+    // Version 1 had no automatic color: entries nobody had colored were saved with this default.
+    private static void UseAutomaticColors(UfoClawDocument document)
+    {
+        var entries = document.Settings.PrizeSets.SelectMany(set => set.Entries)
+            .Concat(document.Viewers)
+            .Concat(document.Grab?.Entries ?? [])
+            .Concat(document.Grab?.Rules.PrizeSets.SelectMany(set => set.Entries) ?? []);
+        foreach (var entry in entries.Where(entry => entry.Color == "#2ec4b6")) entry.Color = null;
+        document.Version = 2;
     }
 
     public async Task SaveAsync(UfoClawDocument document)
@@ -50,7 +62,7 @@ public sealed partial class UfoClawStore(IServiceScopeFactory scopeFactory) : IU
 
     public static void Validate(UfoClawDocument document)
     {
-        if (document.Version != 1 || document.Revision < 0 || document.Mode is not ("prizes" or "viewers"))
+        if (document.Version != 2 || document.Revision < 0 || document.Mode is not ("prizes" or "viewers"))
             throw new ArgumentException("Unsupported UFO claw state.");
         ValidateSettings(document.Settings);
         ValidateEntries(document.Viewers);
@@ -100,8 +112,8 @@ public sealed partial class UfoClawStore(IServiceScopeFactory scopeFactory) : IU
         foreach (var entry in entries)
         {
             if (string.IsNullOrWhiteSpace(entry.Id) || string.IsNullOrWhiteSpace(entry.Label) || entry.Label.Length > 300 || entry.Value.Length > 2000 ||
-                entry.Weight is < 0 or > 1_000_000 || !HexColorRegex().IsMatch(entry.Color))
-                throw new ArgumentException("Entries need a label, a valid weight, and a six-digit hex color.");
+                entry.Weight is < 0 or > 1_000_000 || (entry.Color != null && !HexColorRegex().IsMatch(entry.Color)))
+                throw new ArgumentException("Entries need a label, a valid weight, and a six-digit hex color or none.");
             ValidateMedia(entry.ImageUrl);
         }
     }

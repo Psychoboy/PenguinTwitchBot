@@ -87,31 +87,10 @@
         return baseDuration * animationEnd / 15;
     }
 
-    function variedColor(color, index) {
-        const match = /^#([0-9a-f]{6})$/i.exec(String(color));
-        if (!match || index % 8 === 0) return color;
-        const hex = match[1];
-        const red = parseInt(hex.slice(0, 2), 16) / 255;
-        const green = parseInt(hex.slice(2, 4), 16) / 255;
-        const blue = parseInt(hex.slice(4, 6), 16) / 255;
-        const maximum = Math.max(red, green, blue);
-        const minimum = Math.min(red, green, blue);
-        const lightness = (maximum + minimum) / 2;
-        const delta = maximum - minimum;
-        let hue = 0;
-        let saturation = 0;
-        if (delta) {
-            saturation = delta / (1 - Math.abs(2 * lightness - 1));
-            if (maximum === red) hue = ((green - blue) / delta) % 6;
-            else if (maximum === green) hue = (blue - red) / delta + 2;
-            else hue = (red - green) / delta + 4;
-            hue *= 60;
-        }
-        const offsets = [0, 38, -31, 70, -61, 112, -103, 180];
-        const variedHue = (hue + offsets[index % offsets.length] + 360) % 360;
-        const variedSaturation = Math.max(62, saturation * 100);
-        const variedLightness = clamp(lightness * 100 + (index % 3 - 1) * 6, 34, 72);
-        return `hsl(${variedHue} ${variedSaturation}% ${variedLightness}%)`;
+    function autoColor(index) {
+        const hueOffsets = [0, 38, -31, 70, -61, 112, -103, 180];
+        const hue = (174 + hueOffsets[index % hueOffsets.length]) % 360;
+        return `hsl(${hue} 62% ${48 + (index % 3 - 1) * 6}%)`;
     }
 
     function layout(entries, width = 1920, leftGap = 0, rightGap = 0) {
@@ -122,7 +101,7 @@
         const usableWidth = Math.max(1, contentRight - contentLeft);
         return entries.map((entry, index) => ({ ...entry,
             radius: count < 10 ? 89 : 68,
-            color: variedColor(entry.color, index),
+            color: entry.color || autoColor(index),
             x: count === 1 ? (contentLeft + contentRight) / 2 : contentLeft + ((index * 263) % usableWidth),
             y: Math.min(count < 10 ? 905 : 926, 914 - Math.floor(index / Math.max(8, Math.ceil(count / 4))) * 67 + Math.sin(index * 4.1) * 18)
         }));
@@ -314,7 +293,7 @@
         return lines;
     }
 
-    global.UfoClawScene = { layout, frameAt, safeBounds, variedColor, shouldSlip, suspenseSequence, animationEndFor, effectiveDurationFor, wrapLabel };
+    global.UfoClawScene = { layout, frameAt, safeBounds, shouldSlip, suspenseSequence, animationEndFor, effectiveDurationFor, wrapLabel };
     if (typeof document === 'undefined') return;
     const canvas = document.getElementById('claw-scene');
     if (!canvas) return;

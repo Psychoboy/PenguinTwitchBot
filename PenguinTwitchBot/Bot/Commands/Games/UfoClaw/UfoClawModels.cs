@@ -9,7 +9,7 @@ public sealed record UfoClawEntry
     public string Value { get; set; } = "";
     public decimal Weight { get; set; } = 1;
     public bool Enabled { get; set; } = true;
-    public string Color { get; set; } = "#2ec4b6";
+    public string? Color { get; set; }
     public string? ImageUrl { get; set; }
     public string? UserId { get; init; }
     public string? Login { get; init; }
@@ -90,7 +90,7 @@ public sealed record UfoClawGrab
 
 public sealed record UfoClawDocument
 {
-    public int Version { get; init; } = 1;
+    public int Version { get; set; } = 2;
     public long Revision { get; set; }
     public UfoClawSettings Settings { get; set; } = new();
     public string Mode { get; set; } = "prizes";

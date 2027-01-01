@@ -22,7 +22,7 @@ The result only counts when the overlay finishes the animation. If it isn't runn
 | Prize | The name shown on stream |
 | Value | Optional, for use in an action. It isn't paid out by itself |
 | Weight | How likely it is. Weights 1 and 3 give 25% and 75%. 0 never wins |
-| Color, Artwork | How it looks. The size of a ball says nothing about its odds |
+| Color, Artwork | How it looks. Leave the color for an automatic one. The size of a ball says nothing about its odds |
 
 **Remove winners until reset** takes each winner out of the pool, for a set of prizes that can only be won once. **Reset Winners** puts them back.
 
