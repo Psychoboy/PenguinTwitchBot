@@ -58,7 +58,6 @@ public class StarshipVoterHintTests
 
     [Theory]
     [InlineData(StarshipExpeditionNarrative.OutcomeNeutral, "Probably nothing to gain")]
-    [InlineData(StarshipExpeditionNarrative.OutcomeFailure, "Probably nothing to gain")]
     [InlineData(StarshipExpeditionNarrative.OutcomeSuccess, "Looks promising")]
     public void Clues_ForFixedOutcomesIgnoreRiskAndReward(string outcome, string expected)
     {
@@ -69,6 +68,41 @@ public class StarshipVoterHintTests
         Assert.DoesNotContain("Looks risky", clues);
         Assert.DoesNotContain("Could pay off well", clues);
     }
+
+    [Theory]
+    [InlineData(StarshipExpeditionNarrative.OutcomeFailure)]
+    [InlineData(StarshipExpeditionNarrative.OutcomeCriticalFailure)]
+    public void Clues_ForFixedFailuresWarnOfDanger(string outcome) =>
+        Assert.Equal(["Could be dangerous", "Looks risky", "Might not go smoothly"], CollectClues(
+            new() { NextStepId = "end", EndsWithoutReward = true, RewardMultiplierPercent = 200 },
+            new() { StepId = "end", Type = StarshipEventStepType.End, FixedOutcome = outcome }).Order());
+
+    [Theory]
+    [InlineData(0, 4, null, true)]
+    [InlineData(0, null, 4, true)]
+    [InlineData(5, null, null, true)]
+    [InlineData(5, 0, 0, false)]
+    [InlineData(0, null, null, false)]
+    public void Clues_IncludeTheSuppliesCostOfTheStepsAhead(int defaultCost, int? automaticCost, int? voteCost, bool expected)
+    {
+        var shown = Enumerable.Range(0, 50).Any(sequence => StarshipExpeditionNarrative.DescribeForVoters(new()
+        {
+            EventType = "Custom", Sequence = sequence, ShipContext = new(), DefaultStepSuppliesCost = defaultCost,
+            StepDefinitions =
+            [
+                new() { StepId = "beat", Type = StarshipEventStepType.Automatic, NextStepId = "vote", SuppliesCostOverride = automaticCost },
+                new() { StepId = "vote", Type = StarshipEventStepType.Vote, SuppliesCostOverride = voteCost }
+            ]
+        }, new() { NextStepId = "beat" }).Contains("may use up supplies", StringComparison.OrdinalIgnoreCase));
+
+        Assert.Equal(expected, shown);
+    }
+
+    [Fact]
+    public void Clues_BlankEndingRouteFallsBackToTheChoiceRoute() =>
+        Assert.Equal(["Could change our course"], CollectClues(
+            new() { NextStepId = "end", TargetRoute = "Core Route" },
+            new() { StepId = "end", Type = StarshipEventStepType.End, TargetRoute = "" }));
 
     [Fact]
     public void Clues_CoverRarityShipEffectsAndEndingConsequences()

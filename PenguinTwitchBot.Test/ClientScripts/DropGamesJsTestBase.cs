@@ -269,7 +269,7 @@ namespace PenguinTwitchBot.Test.ClientScripts
                         window.__topics = topics;
                         return {{ readyState: 1, send: function() {{}}, addEventListener: function(name, handler) {{ window.__handlers[name] = handler; }} }};
                     }},
-                    setInterval: function(handler) {{ window.__renderTick = handler; return 1; }},
+                    setInterval: function(handler, ms) {{ window[ms === 50 ? '__scrollTick' : '__renderTick'] = handler; return 1; }},
                     wsStatusShow: function() {{}}
                 }};
                 var document = {{

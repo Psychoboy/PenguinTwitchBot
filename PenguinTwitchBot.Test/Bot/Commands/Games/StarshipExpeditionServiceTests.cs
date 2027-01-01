@@ -141,6 +141,18 @@ public class StarshipExpeditionServiceTests
             "The average haul was about 157 million Credits. Until next time!", StarshipExpeditionNarrative.BuildTtsCrewSignOff(snapshot));
     }
 
+    [Theory]
+    [InlineData(950_000, "950000")]
+    [InlineData(1_400_000, "about 1.4 million")]
+    [InlineData(2_000_000, "about 2 million")]
+    [InlineData(157_262_338, "about 157 million")]
+    [InlineData(1_592_737_436, "about 1.6 billion")]
+    public void TtsCrewSignOff_RoundsLargeHaulsForSpeech(long amount, string expected) =>
+        Assert.Contains($"The average haul was {expected} Credits.", StarshipExpeditionNarrative.BuildTtsCrewSignOff(new()
+        {
+            BankedPayouts = [new() { UserId = "1", PointTypeId = Guid.CreateVersion7(), PointTypeName = "Credits", Amount = amount, IsPaid = true }]
+        }));
+
     [Fact]
     public void TtsCrewSignOff_WorksWithoutRolesShipOrRewards() =>
         Assert.Equal("This is the ship. Our voyage was cut short. Until next time!",

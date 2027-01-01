@@ -102,7 +102,7 @@ public static class StarshipExpeditionNarrative
 
     private static List<string[]> FindClues(StarshipExpeditionEventSnapshot expeditionEvent, StarshipEventChoiceSnapshot choice)
     {
-        var nextStep = FindNextVoteOrEnd(expeditionEvent, choice);
+        var (nextStep, stepCostsSupplies) = FindNextVoteOrEnd(expeditionEvent, choice);
         var continues = choice.ContinuesEvent || nextStep?.Type == StarshipEventStepType.Vote;
         var endStep = continues ? null : nextStep;
         var hasFixedOutcome = !string.IsNullOrEmpty(endStep?.FixedOutcome);
@@ -111,15 +111,16 @@ public static class StarshipExpeditionNarrative
         var hasShip = expeditionEvent.ShipContext != null;
 
         var clues = new List<string[]>();
-        if (hasFixedOutcome) clues.Add(IsPositiveOutcome(endStep!.FixedOutcome) ? GoodEndingClues : NoGainClues);
+        if (IsNegativeOutcome(endStep?.FixedOutcome)) clues.Add(RiskierClues);
+        else if (hasFixedOutcome) clues.Add(IsPositiveOutcome(endStep!.FixedOutcome) ? GoodEndingClues : NoGainClues);
         else if (passes) clues.Add(NoGainClues);
         else AddRiskAndReward(clues, choice, endStep);
         if (choice.RevealsRarity) clues.Add(RevealClues);
         if (hasShip && (choice.ShipEffect is { HullDelta: > 0 } or { SuppliesDelta: > 0 })) clues.Add(["Could help the ship"]);
-        if (hasShip && choice.ShipEffect is { SuppliesCost: > 0 }) clues.Add(["May use up supplies"]);
+        if (hasShip && (stepCostsSupplies || choice.ShipEffect is { SuppliesCost: > 0 })) clues.Add(["May use up supplies"]);
         if (continues) clues.Add(ContinueClues);
         if (hasShip && !continues && (endStep?.GrantedUpgrade ?? choice.GrantedUpgrade) != null) clues.Add(["Might turn up something for the ship"]);
-        if (!continues && !string.IsNullOrWhiteSpace(endStep?.TargetRoute ?? choice.TargetRoute)) clues.Add(["Could change our course"]);
+        if (!continues && (!string.IsNullOrWhiteSpace(endStep?.TargetRoute) || !string.IsNullOrWhiteSpace(choice.TargetRoute))) clues.Add(["Could change our course"]);
         if (endStep?.CompletesVoyageEarly == true) clues.Add(["Might cut the voyage short"]);
         if (clues.Count == 0) clues.Add(UnclearClues);
         return clues;
@@ -135,16 +136,20 @@ public static class StarshipExpeditionNarrative
         if (rewardPercent != 100) clues.Add(rewardPercent > 100 ? BiggerHaulClues : SmallerHaulClues);
     }
 
-    private static StarshipEventStepDefinition? FindNextVoteOrEnd(StarshipExpeditionEventSnapshot expeditionEvent, StarshipEventChoiceSnapshot choice)
+    private static (StarshipEventStepDefinition? Step, bool CostsSupplies) FindNextVoteOrEnd(
+        StarshipExpeditionEventSnapshot expeditionEvent, StarshipEventChoiceSnapshot choice)
     {
         var nextStepId = choice.NextStepId;
+        var costsSupplies = false;
         for (var visited = 0; visited < expeditionEvent.StepDefinitions.Count; visited++)
         {
             var step = expeditionEvent.StepDefinitions.FirstOrDefault(item => item.StepId == nextStepId);
-            if (step?.Type != StarshipEventStepType.Automatic) return step;
+            if (step == null) break;
+            costsSupplies |= (step.SuppliesCostOverride ?? expeditionEvent.DefaultStepSuppliesCost) > 0;
+            if (step.Type != StarshipEventStepType.Automatic) return (step, costsSupplies);
             nextStepId = step.NextStepId;
         }
-        return null;
+        return (null, costsSupplies);
     }
 
     public static string FormatChoices(StarshipExpeditionEventSnapshot expeditionEvent) =>
@@ -383,7 +388,8 @@ public static class StarshipExpeditionNarrative
     private static string RoundForSpeech(decimal amount) => amount switch
     {
         >= 999_500_000 => $"about {(amount / 1_000_000_000).ToString("0.#", CultureInfo.CurrentCulture)} billion",
-        >= 1_000_000 => $"about {(amount / 1_000_000).ToString("0", CultureInfo.CurrentCulture)} million",
+        >= 10_000_000 => $"about {(amount / 1_000_000).ToString("0", CultureInfo.CurrentCulture)} million",
+        >= 1_000_000 => $"about {(amount / 1_000_000).ToString("0.#", CultureInfo.CurrentCulture)} million",
         _ => Math.Round(amount, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.CurrentCulture)
     };
 
