@@ -219,6 +219,17 @@ public static partial class StarshipEventCatalog
         if (!definition.Enabled || definition.Weight <= 0) return false;
         if (definition.AllowedSectors.Count > 0 && !definition.AllowedSectors.Contains(sector, StringComparer.OrdinalIgnoreCase))
             return false;
+        return IsAllowedOnRoute(definition, route);
+    }
+
+    /// <summary>The random events a voyage can draw on a route in any of its sectors.</summary>
+    internal static List<StarshipEventDefinition> GetPossibleEvents(IReadOnlyList<StarshipEventDefinition> catalog,
+        string route, IReadOnlyCollection<string> sectors) =>
+        [.. catalog.Where(definition => !IsStructural(definition.EventType) &&
+                sectors.Any(sector => IsAvailable(definition, route, sector)))];
+
+    private static bool IsAllowedOnRoute(StarshipEventDefinition definition, string route)
+    {
         if (definition.AllowedRoutes.Count == 0) return true;
 
         var canonicalRoute = CanonicalizeRoute(route);

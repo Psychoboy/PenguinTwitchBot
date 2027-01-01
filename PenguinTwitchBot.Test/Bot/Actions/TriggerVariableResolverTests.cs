@@ -237,6 +237,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions
         [InlineData(DefaultCommandEventTypes.StarshipEventSucceeded, "Outcome", "LostTotal")]
         [InlineData(DefaultCommandEventTypes.StarshipEventFailed, "AffectedCount", "Path")]
         [InlineData(DefaultCommandEventTypes.StarshipVoyageEnded, "Summary", "EventsFailed")]
+        [InlineData(DefaultCommandEventTypes.StarshipVoyageEnded, "TtsMessage", "TtsCrewSignOff")]
         [InlineData(DefaultCommandEventTypes.StarshipCrewRolesChanged, "TtsMessage", "Captain")]
         public void DefaultCommandTriggerVariableResolver_ResolvesStarshipOutcomeEvents(string eventType, string first, string second)
         {

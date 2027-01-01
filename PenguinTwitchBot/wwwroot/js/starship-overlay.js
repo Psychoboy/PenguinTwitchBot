@@ -29,6 +29,7 @@
     let routeSignature = '';
     let revealCounter = 0;
     let choicesSignature = '';
+    let choicesVoteKey = null;
     let choicesScrollAfter = 0;
     let choicesScrollDirection = 1;
     let allowRealtimeSounds = false;
@@ -365,9 +366,14 @@
         const signature = JSON.stringify([snapshot?.expeditionId, currentEvent.sequence, currentEvent.stepNumber, currentEvent.choices, currentEvent.shipDisclosure, currentEvent.voteCounts]);
         if (signature === choicesSignature) return;
         choicesSignature = signature;
-        list.scrollTop = 0;
-        choicesScrollAfter = Date.now() + 5000;
-        choicesScrollDirection = 1;
+        const voteKey = JSON.stringify([snapshot?.expeditionId, currentEvent.sequence, currentEvent.stepNumber]);
+        const isNewVote = voteKey !== choicesVoteKey;
+        const scrollTop = isNewVote ? 0 : list.scrollTop;
+        if (isNewVote) {
+            choicesVoteKey = voteKey;
+            choicesScrollAfter = Date.now() + 5000;
+            choicesScrollDirection = 1;
+        }
         list.replaceChildren();
         const disclosure = currentEvent.shipDisclosure?.choices || [];
         const choices = (currentEvent.choices || []).slice();
@@ -408,6 +414,7 @@
             row.appendChild(note);
             list.appendChild(row);
         }
+        list.scrollTop = scrollTop;
     }
 
     function scrollOverflowChoices() {
@@ -416,7 +423,7 @@
         const list = document.getElementById('choices');
         const maximum = list.scrollHeight - list.clientHeight;
         if (!(maximum > 1) || Date.now() < choicesScrollAfter) return;
-        list.scrollTop = Math.max(0, Math.min(maximum, list.scrollTop + choicesScrollDirection * 5));
+        list.scrollTop = Math.max(0, Math.min(maximum, list.scrollTop + choicesScrollDirection));
         if (list.scrollTop >= maximum || list.scrollTop <= 0) {
             choicesScrollDirection *= -1;
             choicesScrollAfter = Date.now() + 4000;
@@ -694,7 +701,6 @@
         if (view === 'status') renderStatus();
         else renderEvent();
         pumpToast();
-        scrollOverflowChoices();
     }
 
     function connect() {
@@ -734,4 +740,5 @@
         connect();
     }
     window.setInterval(render, 250);
+    window.setInterval(scrollOverflowChoices, 50);
 }());

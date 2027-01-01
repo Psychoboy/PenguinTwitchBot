@@ -52,15 +52,58 @@ namespace PenguinTwitchBot.Test.ClientScripts
                 window.__renderTick();
             ");
             Assert.Equal(0, engine.Evaluate("document.getElementById('choices').scrollTop").AsNumber());
-            engine.Execute("window.__clock += 6000; window.__renderTick();");
+            engine.Execute("window.__clock += 6000; window.__renderTick(); window.__scrollTick();");
             Assert.True(engine.Evaluate("document.getElementById('choices').children[0] === window.__firstRow").AsBoolean());
-            Assert.Equal(reducedMotion ? 0 : 5, engine.Evaluate("document.getElementById('choices').scrollTop").AsNumber());
+            Assert.Equal(reducedMotion ? 0 : 1, engine.Evaluate("document.getElementById('choices').scrollTop").AsNumber());
             engine.Execute(@"
                 window.StarshipOverlay.applyAppearance({animationsEnabled:false});
                 window.__clock += 6000;
                 window.__renderTick();
+                window.__scrollTick();
             ");
-            Assert.Equal(reducedMotion ? 0 : 5, engine.Evaluate("document.getElementById('choices').scrollTop").AsNumber());
+            Assert.Equal(reducedMotion ? 0 : 1, engine.Evaluate("document.getElementById('choices').scrollTop").AsNumber());
+        }
+
+
+        [Fact]
+        public void StarshipChoices_KeepScrollingThroughVotesAndRestartForTheNextVote()
+        {
+            var engine = CreateStarshipOverlayEngine("event", @"
+                window.__clock = 1000000;
+                Date.now = function() { return window.__clock; };
+                window.matchMedia = function() { return { matches: false }; };");
+            engine.Execute(@"
+                window.__list = document.getElementById('choices');
+                window.__list.scrollHeight = 203;
+                window.__list.clientHeight = 200;
+                window.__list.replaceChildren = function() { this.children = []; this.scrollTop = 0; }; // emptying a list resets it in browsers
+                window.__vote = function(step, votes) {
+                    window.StarshipOverlay.applyEnvelope({type:'expedition_state', snapshot: { status: 'EventOpen', currentEvent: {
+                        sequence: 1, title: 'Salvage', stepNumber: step,
+                        choices: [{ choiceId: 'scan', label: 'Scan the wreck', number: 1 }], voteCounts: { scan: votes }
+                    }}});
+                };
+                window.__tick = function(ms) { window.__clock += ms; window.__scrollTick(); return window.__list.scrollTop; };
+                window.__vote(1, 0);");
+            double Tick(int milliseconds) => engine.Evaluate($"window.__tick({milliseconds})").AsNumber();
+            void Vote(int step, int votes) => engine.Execute($"window.__vote({step}, {votes})");
+
+            var position = Tick(6000);
+            Assert.Equal(1, position);
+            Vote(1, 1);
+            Assert.Equal(position, engine.Evaluate("window.__list.scrollTop").AsNumber());
+            Assert.Equal("1 vote", engine.Evaluate("window.__list.children[0].children[2].textContent").AsString());
+            Assert.Equal(position + 1, Tick(50));
+            Assert.Equal(3, Tick(50));
+
+            Vote(1, 2);
+            Assert.Equal(3, Tick(50)); // still pausing at the bottom
+            Assert.Equal(2, Tick(4000));
+            Vote(1, 3);
+            Assert.Equal(1, Tick(50)); // still heading up
+
+            Vote(2, 0);
+            Assert.Equal(0, Tick(50));
         }
 
 

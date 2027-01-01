@@ -55,6 +55,7 @@ Starship Expedition uses the bot's normal trigger and action system. Attach acti
 | `%Summary%` | Resolved, Succeeded, Failed, Voyage Ended | Detailed outcome summary including path/resource context; use ChatMessage to reproduce the actual shorter announcement |
 | `%Story%` | Resolved, Succeeded, Failed | Generated story of what happened, using the names of the viewers who chose each option |
 | `%Subject%` | Event Opened, Step Advanced, Resolved, Succeeded, Failed | Generated name of the ship, signal or hazard (for example `the ISV Quiet Meridian`) |
+| `%TtsCrewSignOff%` | Voyage Ended | Spoken sign-off from the captain: how the voyage ended, thanks by name to everyone holding a crew role, and the average banked reward |
 | `%EventsSucceeded%`, `%EventsFailed%`, `%Result%`, `%Duration%` | Voyage Ended | Voyage totals |
 | `%Amount%` | Crew Reward Banked | Amount banked |
 | `%AmountFormatted%`, `%PointTypeId%`, `%OperationId%` | Crew Reward Banked | Localized banked amount, currency ID and stable payout operation ID |
@@ -65,7 +66,7 @@ For a TTS sub-action, use `%TtsMessage%` as its text. For example: "Derelict Sal
 
 - Event Resolved / Succeeded / Failed: `%ChatMessage%`
 - Event Step Advanced / Event Opened / Boarding Opened: `%ChatMessage%`
-- Voyage Ended: `%ChatMessage%`
+- Voyage Ended: `%ChatMessage%`, or `%TtsCrewSignOff%` on its own for speech that thanks everyone holding a crew role. It already introduces the captain.
 - Crew Roles Changed: `%ChatMessage%`, or `%TtsMessage%` for speech, such as "Psy is now the Captain. Kat is now the Navigator."
 - Reward-only announcement: `%EventTitle%: %WinningsPerCrewMember% average per crew member.`
 - Crew Reward Banked: `%User% banked %AmountFormatted% %PointType%.`

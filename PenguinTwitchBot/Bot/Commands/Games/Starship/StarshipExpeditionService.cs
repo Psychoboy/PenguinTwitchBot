@@ -1229,6 +1229,7 @@ public sealed class StarshipExpeditionService(
             ["Summary"] = string.Join(" ", StarshipExpeditionNarrative.BuildVoyageLines(snapshot)),
             ["ChatMessage"] = string.Join(" ", StarshipExpeditionNarrative.BuildVoyageLines(snapshot)),
             ["TtsMessage"] = StarshipExpeditionNarrative.BuildTtsVoyageMessage(snapshot),
+            ["TtsCrewSignOff"] = StarshipExpeditionNarrative.BuildTtsCrewSignOff(snapshot),
             ["EventsSucceeded"] = snapshot.CompletedEvents.Count(item => StarshipExpeditionNarrative.IsPositiveOutcome(item.OutcomeResult)).ToString(CultureInfo.InvariantCulture),
             ["EventsFailed"] = snapshot.CompletedEvents.Count(item => StarshipExpeditionNarrative.IsNegativeOutcome(item.OutcomeResult)).ToString(CultureInfo.InvariantCulture),
             ["EventsCriticalSuccess"] = snapshot.CompletedEvents.Count(item => item.OutcomeResult == StarshipExpeditionNarrative.OutcomeCriticalSuccess).ToString(CultureInfo.InvariantCulture),
@@ -1492,7 +1493,7 @@ public sealed class StarshipExpeditionService(
         var definition = GetEventDefinition(snapshot, sequence);
         var graphEvent = definition.Steps.Count > 0;
         var choicePool = definition.EventType == "RouteChoice"
-            ? BuildRouteChoicePool(snapshot, definition)
+            ? AddRouteHints(snapshot, BuildRouteChoicePool(snapshot, definition))
             : definition.Choices;
         var defaultChoiceId = choicePool.Any(choice => string.Equals(choice.ChoiceId, definition.DefaultChoiceId, StringComparison.OrdinalIgnoreCase))
             ? definition.DefaultChoiceId
@@ -1743,6 +1744,34 @@ public sealed class StarshipExpeditionService(
         }
 
         return choices.Count > 0 ? choices : definition.Choices;
+    }
+
+    private static List<StarshipEventChoiceSnapshot> AddRouteHints(
+        StarshipExpeditionSnapshot snapshot,
+        List<StarshipEventChoiceSnapshot> choices)
+    {
+        var catalog = snapshot.EventCatalog ?? StarshipEventCatalog.CreateDefaults();
+        IReadOnlyCollection<string> sectors = snapshot.SectorPool.Count > 0 ? snapshot.SectorPool : [snapshot.CurrentSector];
+        var encounters = choices
+            .Select(choice => StarshipEventCatalog.GetPossibleEvents(catalog, ResolveChosenRoute(choice, choice.ChoiceId), sectors))
+            .ToList();
+        var shared = encounters
+            .SelectMany(events => events.Select(definition => definition.EventType))
+            .CountBy(eventType => eventType)
+            .Where(item => item.Value == choices.Count)
+            .Select(item => item.Key)
+            .ToHashSet(StringComparer.Ordinal);
+        if (encounters.All(events => events.Count == shared.Count)) return choices;
+
+        return [.. choices.Select((choice, index) =>
+        {
+            if (!string.IsNullOrWhiteSpace(choice.Hint) || encounters[index].Count == 0) return choice;
+            var titles = encounters[index].OrderBy(definition => shared.Contains(definition.EventType))
+                .ThenBy(definition => StarshipExpeditionStory.StableIndex(snapshot.Seed, snapshot.NextEventSequence,
+                    $"route-hint:{choice.ChoiceId}:{definition.EventType}", int.MaxValue))
+                .Take(2).Select(definition => definition.Title);
+            return choice with { Hint = $"May encounter: {string.Join(", ", titles)}" };
+        })];
     }
 
     private static string ToRouteChoiceId(string routeName, IReadOnlyCollection<StarshipEventChoiceSnapshot> existingChoices)

@@ -15,10 +15,6 @@ public static class StarshipExpeditionNarrative
     public const string OutcomeCriticalFailure = "CriticalFailure";
     public const string OutcomePassed = "Passed";
 
-    public const string ImmediateBonus = "Immediate bonus";
-    public const string PotentialBonusLater = "Potential bonus later";
-    public const string NoBonus = "No bonus";
-
     public static IReadOnlyList<string> AllOutcomes { get; } =
     [
         OutcomeCriticalSuccess,
@@ -64,42 +60,104 @@ public static class StarshipExpeditionNarrative
         return string.Join(", ", parts);
     }
 
-    public static string DescribeBonusTiming(StarshipExpeditionEventSnapshot expeditionEvent, StarshipEventChoiceSnapshot choice)
-    {
-        if (choice.ShipEffect is { } effect && (effect.HullDelta > 0 || effect.SuppliesDelta > 0)) return ImmediateBonus;
-        if (expeditionEvent.EventType == "RouteChoice") return PotentialBonusLater;
-        if (expeditionEvent.EventType == "StationStop") return choice.ChoiceId == "continue" ? PotentialBonusLater : ImmediateBonus;
+    private static readonly string[] SaferClues = ["Looks fairly safe", "Seems like the careful option", "Could be the steadier bet"];
+    private static readonly string[] RiskierClues = ["Looks risky", "Could be dangerous", "Might not go smoothly"];
+    private static readonly string[] BiggerHaulClues = ["Could pay off well", "Might be worth the trouble", "Could be a bigger prize"];
+    private static readonly string[] SmallerHaulClues = ["May not pay as much", "Could be a modest haul", "Might leave something behind"];
+    private static readonly string[] RevealClues = ["Might reveal what's here", "Could turn up something useful", "May answer a few questions"];
+    private static readonly string[] ContinueClues = ["There may be more to this", "Might lead to something else", "Probably not the end of it"];
+    private static readonly string[] NoGainClues = ["Probably nothing to gain", "Might be a missed chance", "Likely an uneventful end"];
+    private static readonly string[] GoodEndingClues = ["Looks promising", "Could work out nicely"];
+    private static readonly string[] UnclearClues = ["Could go either way", "Hard to call", "Anyone's guess"];
 
-        var nextStep = FindNextVoteOrEnd(expeditionEvent, choice);
-        if (choice.ContinuesEvent || nextStep?.Type == StarshipEventStepType.Vote) return PotentialBonusLater;
-        if (!string.IsNullOrEmpty(nextStep?.FixedOutcome)) return IsPositiveOutcome(nextStep.FixedOutcome) ? ImmediateBonus : NoBonus;
-        var passes = choice.EndsWithoutReward ||
-            !choice.IsRisky && StarshipRewardResolver.AllChoices(expeditionEvent).Any(item => item.IsRisky);
-        return passes ? NoBonus : ImmediateBonus;
-    }
-
-    /// <summary>The bonus timing plus any hint the streamer wrote for the choice.</summary>
+    /// <summary>
+    /// What voters see next to a choice: the streamer's own hint, or up to two true but incomplete clues.
+    /// Which clues are shown varies between events, and stays the same for the whole vote.
+    /// </summary>
     public static string DescribeForVoters(StarshipExpeditionEventSnapshot expeditionEvent, StarshipEventChoiceSnapshot choice)
     {
-        var timing = DescribeBonusTiming(expeditionEvent, choice);
-        return string.IsNullOrWhiteSpace(choice.Hint) ? timing : $"{timing}, {choice.Hint}";
+        if (!string.IsNullOrWhiteSpace(choice.Hint)) return choice.Hint;
+        if (expeditionEvent.EventType == "RouteChoice") return string.Empty;
+        if (expeditionEvent.EventType == "StationStop")
+        {
+            if (expeditionEvent.ShipContext == null) return string.Empty;
+            return choice.ChoiceId switch
+            {
+                "resupply" => "Restores supplies",
+                "repair" => "Repairs the hull, uses supplies",
+                "continue" => "May improve the next event's odds",
+                _ => string.Empty
+            };
+        }
+
+        int Roll(string purpose, int count) => StarshipExpeditionStory.StableIndex(0, expeditionEvent.Sequence,
+            $"hint-{purpose}:{expeditionEvent.EventId:N}:{expeditionEvent.CurrentStepId}:{expeditionEvent.StepNumber}:{choice.ChoiceId}", count);
+
+        var clues = FindClues(expeditionEvent, choice);
+        while (clues.Count > 2) clues.RemoveAt(Roll($"drop-{clues.Count}", clues.Count));
+        var texts = clues.Select((variants, index) => variants[Roll($"text-{index}", variants.Length)])
+            .Select((text, index) => index == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..]);
+        return string.Join(", ", texts);
     }
 
-    private static StarshipEventStepDefinition? FindNextVoteOrEnd(StarshipExpeditionEventSnapshot expeditionEvent, StarshipEventChoiceSnapshot choice)
+    private static List<string[]> FindClues(StarshipExpeditionEventSnapshot expeditionEvent, StarshipEventChoiceSnapshot choice)
+    {
+        var (nextStep, stepCostsSupplies) = FindNextVoteOrEnd(expeditionEvent, choice);
+        var continues = choice.ContinuesEvent || nextStep?.Type == StarshipEventStepType.Vote;
+        var endStep = continues ? null : nextStep;
+        var hasFixedOutcome = !string.IsNullOrEmpty(endStep?.FixedOutcome);
+        var passes = !continues && !hasFixedOutcome && (choice.EndsWithoutReward ||
+            !choice.IsRisky && StarshipRewardResolver.AllChoices(expeditionEvent).Any(item => item.IsRisky));
+        var hasShip = expeditionEvent.ShipContext != null;
+
+        var clues = new List<string[]>();
+        if (IsNegativeOutcome(endStep?.FixedOutcome)) clues.Add(RiskierClues);
+        else if (hasFixedOutcome) clues.Add(IsPositiveOutcome(endStep!.FixedOutcome) ? GoodEndingClues : NoGainClues);
+        else if (passes) clues.Add(NoGainClues);
+        else AddRiskAndReward(clues, choice, endStep);
+        if (choice.RevealsRarity) clues.Add(RevealClues);
+        if (hasShip && (choice.ShipEffect is { HullDelta: > 0 } or { SuppliesDelta: > 0 })) clues.Add(["Could help the ship"]);
+        if (hasShip && (stepCostsSupplies || choice.ShipEffect is { SuppliesCost: > 0 })) clues.Add(["May use up supplies"]);
+        if (continues) clues.Add(ContinueClues);
+        if (hasShip && !continues && (endStep?.GrantedUpgrade ?? choice.GrantedUpgrade) != null) clues.Add(["Might turn up something for the ship"]);
+        if (!continues && (!string.IsNullOrWhiteSpace(endStep?.TargetRoute) || !string.IsNullOrWhiteSpace(choice.TargetRoute))) clues.Add(["Could change our course"]);
+        if (endStep?.CompletesVoyageEarly == true) clues.Add(["Might cut the voyage short"]);
+        if (clues.Count == 0) clues.Add(UnclearClues);
+        return clues;
+    }
+
+    private static void AddRiskAndReward(List<string[]> clues, StarshipEventChoiceSnapshot choice, StarshipEventStepDefinition? endStep)
+    {
+        var riskPercent = endStep?.RiskMultiplierOverridePercent ?? choice.RiskMultiplierPercent;
+        var rewardPercent = endStep?.RewardMultiplierOverridePercent ?? choice.RewardMultiplierPercent;
+        var safer = choice.SuccessChanceModifierPercent > 0 || riskPercent < 100;
+        var riskier = choice.IsRisky || choice.SuccessChanceModifierPercent < 0 || riskPercent > 100;
+        if (safer != riskier) clues.Add(safer ? SaferClues : RiskierClues);
+        if (rewardPercent != 100) clues.Add(rewardPercent > 100 ? BiggerHaulClues : SmallerHaulClues);
+    }
+
+    private static (StarshipEventStepDefinition? Step, bool CostsSupplies) FindNextVoteOrEnd(
+        StarshipExpeditionEventSnapshot expeditionEvent, StarshipEventChoiceSnapshot choice)
     {
         var nextStepId = choice.NextStepId;
+        var costsSupplies = false;
         for (var visited = 0; visited < expeditionEvent.StepDefinitions.Count; visited++)
         {
             var step = expeditionEvent.StepDefinitions.FirstOrDefault(item => item.StepId == nextStepId);
-            if (step?.Type != StarshipEventStepType.Automatic) return step;
+            if (step == null) break;
+            costsSupplies |= (step.SuppliesCostOverride ?? expeditionEvent.DefaultStepSuppliesCost) > 0;
+            if (step.Type != StarshipEventStepType.Automatic) return (step, costsSupplies);
             nextStepId = step.NextStepId;
         }
-        return null;
+        return (null, costsSupplies);
     }
 
     public static string FormatChoices(StarshipExpeditionEventSnapshot expeditionEvent) =>
         string.Join(" ", expeditionEvent.Choices.Select((choice, index) =>
-            $"{index + 1}) {choice.Label} [{DescribeForVoters(expeditionEvent, choice)}]"));
+        {
+            var hint = DescribeForVoters(expeditionEvent, choice);
+            return hint.Length == 0 ? $"{index + 1}) {choice.Label}" : $"{index + 1}) {choice.Label} [{hint}]";
+        }));
 
     public static string FormatPath(StarshipExpeditionEventSnapshot expeditionEvent) =>
         string.Join(" > ", expeditionEvent.Path.Select(step => step.Label));
@@ -276,14 +334,72 @@ public static class StarshipExpeditionNarrative
             snapshot.VoyageOutcome == "LimpingHome" ? "limped home safely" :
             snapshot.Status == StarshipExpeditionStatus.Returned ? "is complete" : "was aborted";
         var lines = new List<string> { $"The voyage {result}. {snapshot.Crew.Count} crew members were aboard." };
-        var banked = snapshot.BankedPayouts.Where(payout => payout.IsPaid).GroupBy(payout => (payout.PointTypeId, payout.PointTypeName))
-            .ToDictionary(group => group.Key, group => group.Sum(payout => (decimal)payout.Amount) /
-                group.Select(payout => payout.UserId).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        var banked = AverageBanked(snapshot);
         if (banked.Count > 0)
             lines.Add($"Average banked reward per crew member: {FormatSpokenAmounts(banked)}.");
         if (snapshot.BankedPayouts.Any(payout => !payout.IsPaid))
             lines.Add("Some crew rewards are still being banked.");
         return string.Join(" ", lines);
+    }
+
+    /// <summary>A captain's sign-off for the end of a voyage that thanks everyone holding a crew role.</summary>
+    public static string BuildTtsCrewSignOff(StarshipExpeditionSnapshot snapshot)
+    {
+        string NameOf(string userId) => ToSpokenName(StarshipCrewRoles.GetDisplayName(snapshot, userId));
+
+        var officers = StarshipCrewRoles.AvailableRoles(snapshot)
+            .Select(roleId => (RoleId: roleId, Holder: StarshipCrewRoles.GetHolder(snapshot, roleId)))
+            .Where(item => item.Holder != null)
+            .Select(item => (item.RoleId, item.Holder!.UserId, RoleName: snapshot.CrewRoles!.Rules.GetName(item.RoleId)))
+            .ToList();
+        var captain = officers.FirstOrDefault(item => item.RoleId == StarshipCrewRoleIds.Captain);
+        var ship = string.IsNullOrWhiteSpace(snapshot.Ship?.Name) ? "the ship" : $"the {snapshot.Ship.Name}";
+
+        var lines = new List<string>
+        {
+            captain.UserId == null ? $"This is {ship}." : $"This is your {captain.RoleName}, {NameOf(captain.UserId)}, speaking from {ship}.",
+            snapshot switch
+            {
+                { ReturnReason: "HullDepleted" } => "Our hull gave out, so we had to turn back early.",
+                { ReturnReason: "ShortcutHome" } => "We found a shortcut and made it home early.",
+                { VoyageOutcome: "Triumphant" } => "We made it home in triumph!",
+                { VoyageOutcome: "LimpingHome" } => "We limped home, but we made it.",
+                { Status: StarshipExpeditionStatus.Returned } => "We made it home safely.",
+                _ => "Our voyage was cut short."
+            }
+        };
+
+        var otherOfficers = officers.Where(item => item.RoleId != StarshipCrewRoleIds.Captain).ToList();
+        if (otherOfficers.Count > 0)
+            lines.Add($"Thank you to our {JoinSpoken(otherOfficers.Select(item => $"{item.RoleName} {NameOf(item.UserId)}"))}.");
+
+        var banked = AverageBanked(snapshot);
+        if (banked.Count > 0) lines.Add($"The average haul was {JoinSpoken(banked.Select(item => $"{RoundForSpeech(item.Value)} {item.Key.PointTypeName}"))}.");
+        if (snapshot.BankedPayouts.Any(payout => !payout.IsPaid)) lines.Add("Some rewards are still on their way.");
+        lines.Add("Until next time!");
+        return string.Join(" ", lines);
+    }
+
+    private static Dictionary<(Guid PointTypeId, string PointTypeName), decimal> AverageBanked(StarshipExpeditionSnapshot snapshot) =>
+        snapshot.BankedPayouts.Where(payout => payout.IsPaid).GroupBy(payout => (payout.PointTypeId, payout.PointTypeName))
+            .ToDictionary(group => group.Key, group => group.Sum(payout => (decimal)payout.Amount) /
+                group.Select(payout => payout.UserId).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+
+    private static string RoundForSpeech(decimal amount) => amount switch
+    {
+        >= 999_500_000 => $"about {(amount / 1_000_000_000).ToString("0.#", CultureInfo.CurrentCulture)} billion",
+        >= 10_000_000 => $"about {(amount / 1_000_000).ToString("0", CultureInfo.CurrentCulture)} million",
+        >= 1_000_000 => $"about {(amount / 1_000_000).ToString("0.#", CultureInfo.CurrentCulture)} million",
+        _ => Math.Round(amount, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.CurrentCulture)
+    };
+
+    private static string ToSpokenName(string name) =>
+        string.Join(' ', name.Split('_', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+    private static string JoinSpoken(IEnumerable<string> items)
+    {
+        var list = items.ToList();
+        return list.Count < 2 ? string.Concat(list) : $"{string.Join(", ", list[..^1])} and {list[^1]}";
     }
 
     private static string FormatSpokenAmounts(IReadOnlyDictionary<(Guid PointTypeId, string PointTypeName), decimal> amounts) =>
