@@ -1,5 +1,6 @@
 using PenguinTwitchBot.Bot;
 using PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations;
+using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Database.Bot.Models.Wheel;
@@ -20,7 +21,9 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
         IServiceScopeFactory scopeFactory,
         IWebSocketMessenger webSocketMessenger,
         Application.Notifications.IPenguinDispatcher dispatcher,
-        ILogger<WheelService> logger) : 
+        IGameSettingsService gameSettingsService,
+        ILogger<WheelService> logger,
+        TimeProvider? timeProvider = null) :
         BaseCommandService(serviceBackbone, commandHandler, "WheelService", dispatcher), IHostedService, IWheelService
     {
         private readonly JsonSerializerOptions jsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -32,6 +35,10 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
         private bool nameWheelShown = false;
         private readonly Lock spinResultLock = new();
         private bool awaitingSpinResult = false;
+        private bool wheelVisible = false;
+        private CancellationTokenSource? autoHideCancellation;
+        private TimeSpan? autoHideDelay;
+        private readonly TimeProvider clock = timeProvider ?? TimeProvider.System;
 
         public async Task OpenNameWheel()
         {
@@ -48,7 +55,7 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
             await ServiceBackbone.SendChatMessage($"The viewer wheel is now open! Type !{defaultCommand.CustomCommandName} to enter the wheel.");
         }
 
-        public void ShowNameWheel()
+        public async Task ShowNameWheel()
         {
             nameWheelShown = true;
             nameWheel = new()
@@ -59,7 +66,7 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
             {
                 nameWheel.Properties.Add(new WheelProperty { Label = name });
             }
-            ShowWheel(nameWheel);
+            await DisplayWheel(nameWheel);
         }
 
         public void CloseNameWheel()
@@ -68,66 +75,157 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
             nameWheelActive = false;
         }
 
-        public void SpinNameWheel()
+        public async Task SpinNameWheel()
         {
-            if(nameWheel == null) return;
-            SpinWheel();
+            if (nameWheel == null) return;
+            if (!wheelVisible) await DisplayWheel(nameWheel);
+            await SpinWheel();
         }
 
-        public void ShowWheel(Wheel wheel)
-        {
-            var showWheel = new ShowWheel();
-            var props = wheel.Properties;
-            props.Sort((a, b) => a.Order.CompareTo(b.Order));
-            wheel.Properties = props;
-            CurrentWheel = wheel;
+        private static bool IsEligible(Wheel wheel, WheelProperty property) =>
+            property.Enabled && !(wheel.RemoveWinners && property.Won);
 
-            showWheel.Items.AddRange(props);
-            var json = JsonSerializer.Serialize(showWheel, jsonOptions);
-            _ = QueueWheelMessageAsync(json, "show wheel");
+        public async Task<bool> ShowWheel(Wheel wheel)
+        {
+            if (!wheel.Properties.Any(p => IsEligible(wheel, p)))
+            {
+                logger.LogWarning("Cannot show wheel: no eligible slices.");
+                return false;
+            }
+
+            await DisplayWheel(wheel);
+            return true;
+        }
+
+        private async Task DisplayWheel(Wheel wheel, bool cancelAutoHide = true)
+        {
+            if (cancelAutoHide) CancelAutoHide();
+            var items = wheel.Properties.Where(p => IsEligible(wheel, p)).OrderBy(p => p.Order).ToList();
+            lock (spinResultLock)
+            {
+                // The overlay reports the winner by position, so this must match the slices it draws.
+                CurrentWheel = new Wheel
+                {
+                    Id = wheel.Id,
+                    Name = wheel.Name,
+                    WinningMessage = wheel.WinningMessage,
+                    RemoveWinners = wheel.RemoveWinners,
+                    Properties = items
+                };
+                awaitingSpinResult = false;
+                wheelVisible = true;
+            }
+
+            var json = JsonSerializer.Serialize(new ShowWheel { Items = items }, jsonOptions);
+            await QueueWheelMessageAsync(json, "show wheel");
         }
 
         public void HideWheel()
         {
-            var hideWheel = new HideWheel();
-            var json = JsonSerializer.Serialize(hideWheel, jsonOptions);
-            lock (spinResultLock)
-            {
-                awaitingSpinResult = false;
-            }
-            _ = QueueWheelMessageAsync(json, "hide wheel");
+            CancelAutoHide();
+            _ = HideOverlay();
             nameWheel = null;
         }
 
-        public void SpinWheel()
+        private Task HideOverlay()
         {
+            lock (spinResultLock)
+            {
+                awaitingSpinResult = false;
+                wheelVisible = false;
+            }
+            return QueueWheelMessageAsync(JsonSerializer.Serialize(new HideWheel(), jsonOptions), "hide wheel");
+        }
+
+        private void CancelAutoHide()
+        {
+            Interlocked.Exchange(ref autoHideCancellation, null)?.Cancel();
+        }
+
+        private void StartAutoHide()
+        {
+            if (autoHideDelay is not { } delay) return;
+
+            var cancellation = new CancellationTokenSource();
+            lock (spinResultLock)
+            {
+                if (awaitingSpinResult || !wheelVisible) return;
+                Interlocked.Exchange(ref autoHideCancellation, cancellation)?.Cancel();
+            }
+            _ = AutoHideAfter(delay, cancellation.Token);
+        }
+
+        private async Task AutoHideAfter(TimeSpan delay, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await Task.Delay(delay, clock, cancellationToken);
+                await HideOverlay();
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+
+        public async Task<bool> SpinWheel()
+        {
+            CancelAutoHide();
+            var settings = await GetSettings();
+            autoHideDelay = settings.AutoHide ? TimeSpan.FromSeconds(settings.AutoHideSeconds) : null;
+
+            var wheel = CurrentWheel;
+            if (wheel == null || !wheel.Properties.Any(p => IsEligible(wheel, p)))
+            {
+                logger.LogWarning("Cannot spin wheel: no eligible slices.");
+                return false;
+            }
+
+            if (!wheelVisible || wheel.Properties.Any(p => !IsEligible(wheel, p)))
+            {
+                await DisplayWheel(wheel);
+            }
+
             int winningIndex;
             lock (spinResultLock)
             {
-                var props = CurrentWheel?.Properties;
-                if (props == null || props.Count == 0)
-                {
-                    logger.LogWarning("Cannot spin wheel: no properties configured.");
-                    awaitingSpinResult = false;
-                    return;
-                }
-
                 var sample = RandomNumberGenerator.GetInt32(int.MaxValue) / (decimal)int.MaxValue;
-                winningIndex = SelectWinningIndex(props, sample);
+                winningIndex = SelectWinningIndex(CurrentWheel!.Properties, sample);
                 if (winningIndex < 0)
                 {
                     logger.LogWarning("Cannot spin wheel: all entries have zero weight.");
                     awaitingSpinResult = false;
-                    return;
+                    return false;
                 }
 
                 WinningIndex = winningIndex;
                 awaitingSpinResult = true;
             }
 
-            var spinWheel = new SpinWheel(winningIndex);
-            var json = JsonSerializer.Serialize(spinWheel, jsonOptions);
-            _ = QueueWheelMessageAsync(json, "spin wheel");
+            var spinWheel = new SpinWheel(winningIndex, (int)(settings.SpinSeconds * 1000), settings.SoundEnabled, settings.Volume);
+            await QueueWheelMessageAsync(JsonSerializer.Serialize(spinWheel, jsonOptions), "spin wheel");
+            return true;
+        }
+
+        public async Task<WheelSpinSettings> GetSettings()
+        {
+            var defaults = new WheelSpinSettings();
+            return new WheelSpinSettings
+            {
+                SpinSeconds = await gameSettingsService.GetDoubleSetting(ModuleName, nameof(WheelSpinSettings.SpinSeconds), defaults.SpinSeconds),
+                SoundEnabled = await gameSettingsService.GetBoolSetting(ModuleName, nameof(WheelSpinSettings.SoundEnabled), defaults.SoundEnabled),
+                Volume = await gameSettingsService.GetDoubleSetting(ModuleName, nameof(WheelSpinSettings.Volume), defaults.Volume),
+                AutoHide = await gameSettingsService.GetBoolSetting(ModuleName, nameof(WheelSpinSettings.AutoHide), defaults.AutoHide),
+                AutoHideSeconds = await gameSettingsService.GetDoubleSetting(ModuleName, nameof(WheelSpinSettings.AutoHideSeconds), defaults.AutoHideSeconds)
+            };
+        }
+
+        public async Task SaveSettings(WheelSpinSettings settings)
+        {
+            await gameSettingsService.SaveSetting(ModuleName, nameof(WheelSpinSettings.SpinSeconds), settings.SpinSeconds);
+            await gameSettingsService.SaveSetting(ModuleName, nameof(WheelSpinSettings.SoundEnabled), settings.SoundEnabled);
+            await gameSettingsService.SaveSetting(ModuleName, nameof(WheelSpinSettings.Volume), settings.Volume);
+            await gameSettingsService.SaveSetting(ModuleName, nameof(WheelSpinSettings.AutoHide), settings.AutoHide);
+            await gameSettingsService.SaveSetting(ModuleName, nameof(WheelSpinSettings.AutoHideSeconds), settings.AutoHideSeconds);
         }
 
         internal static string FormatWinningMessage(string? template, string winningLabel) =>
@@ -257,52 +355,86 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
             db.Wheels.Remove(wheel);
             await db.SaveChangesAsync();
         }
+
+        public async Task ResetWinners(Guid wheelId)
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            foreach (var property in await db.WheelProperties.GetAsync(p => p.WheelId == wheelId && p.Won))
+            {
+                property.Won = false;
+                db.WheelProperties.Update(property);
+            }
+            await db.SaveChangesAsync();
+
+            if (CurrentWheel is { } current && current.Id == wheelId)
+            {
+                current.Properties.ForEach(p => p.Won = false);
+            }
+        }
+
+        private async Task SaveWinner(WheelProperty winner)
+        {
+            if (winner.Id == Guid.Empty) return;
+            try
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                var property = (await db.WheelProperties.GetAsync(p => p.Id == winner.Id)).FirstOrDefault();
+                if (property == null) return;
+                property.Won = true;
+                db.WheelProperties.Update(property);
+                await db.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Failed to save the winning wheel slice");
+            }
+        }
+
         public async Task ValidateAndProcessWinner(int index)
         {
-            var shouldProcess = false;
+            Wheel wheel;
+            WheelProperty winner;
             lock (spinResultLock)
             {
                 // Idempotency: only the first valid stop event for a spin cycle is processed.
-                if (awaitingSpinResult && WinningIndex == index)
-                {
-                    awaitingSpinResult = false;
-                    shouldProcess = true;
-                }
+                if (!awaitingSpinResult || WinningIndex != index || CurrentWheel == null) return;
+                awaitingSpinResult = false;
+                wheel = CurrentWheel;
+                winner = wheel.Properties[index];
+                if (wheel.RemoveWinners) winner.Won = true;
             }
 
-            if (shouldProcess)
+            if (wheel.RemoveWinners) await SaveWinner(winner);
+            StartAutoHide();
+
+            if (string.IsNullOrWhiteSpace(winner.Label)) return;
+
+            var eventArgs = new CommandEventArgs
             {
-                var winningLabel = CurrentWheel?.Properties[index].Label;
-                if (!string.IsNullOrWhiteSpace(winningLabel))
+                Command = "spinwheel",
+                Arg = winner.Label,
+                Args = [winner.Label],
+                DisplayName = "System",
+                Name = "system",
+                IsBroadcaster = true,
+                FromOwnChannel = true
+            };
+
+            await defaultCommandTriggerService.TriggerDefaultCommandEventAsync(
+                "spinwheel",
+                DefaultCommandEventTypes.WheelSpinResult,
+                eventArgs,
+                new Dictionary<string, string>
                 {
-                    var winningMessage = FormatWinningMessage(CurrentWheel?.WinningMessage, winningLabel);
-
-                    var eventArgs = new CommandEventArgs
-                    {
-                        Command = "spinwheel",
-                        Arg = winningLabel,
-                        Args = [winningLabel],
-                        DisplayName = "System",
-                        Name = "system",
-                        IsBroadcaster = true,
-                        FromOwnChannel = true
-                    };
-
-                    await defaultCommandTriggerService.TriggerDefaultCommandEventAsync(
-                        "spinwheel",
-                        DefaultCommandEventTypes.WheelSpinResult,
-                        eventArgs,
-                        new Dictionary<string, string>
-                        {
-                            { "WheelSpinResult", winningLabel },
-                            { "WinningLabel", winningLabel },
-                            { "WinningMessage", winningMessage },
-                            { "WheelName", CurrentWheel?.Name ?? string.Empty },
-                            { "WinningIndex", index.ToString() },
-                            {"IsNameWheel", nameWheel != null ? "true" : "false" }
-                        });
-                }
-            }
+                    { "WheelSpinResult", winner.Label },
+                    { "WinningLabel", winner.Label },
+                    { "WinningMessage", FormatWinningMessage(wheel.WinningMessage, winner.Label) },
+                    { "WheelName", wheel.Name ?? string.Empty },
+                    { "WinningIndex", index.ToString() },
+                    { "IsNameWheel", nameWheel != null ? "true" : "false" }
+                });
         }
 
         public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
@@ -315,17 +447,14 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
                     { 
                         var wheel = await GetWheelFromCommand(e);
                         if (wheel == null) return CommandResult.Ok();
-                        ShowWheel(wheel);
+                        await ShowWheel(wheel);
                     }
                     break;
                 case "hidewheel":
                     HideWheel();
                     break;
                 case "spinwheel":
-                    {
-                        if(CurrentWheel != null)
-                            SpinWheel();
-                    }
+                    await SpinWheel();
                     break;
                 case "join":
                     {
@@ -335,7 +464,7 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
                             if (nameWheel != null && nameWheelShown)
                             {
                                 nameWheel.Properties.Add(new WheelProperty { Label = e.Name });
-                                ShowWheel(nameWheel);
+                                if (wheelVisible) await DisplayWheel(nameWheel, cancelAutoHide: false);
                             }
                         }
                     }
@@ -344,13 +473,13 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
                     await OpenNameWheel();
                     break;
                 case "shownamewheel":
-                    ShowNameWheel();
+                    await ShowNameWheel();
                     break;
                 case "closenamewheel":
                     CloseNameWheel();
                     break;
                 case "spinnamewheel":
-                    SpinNameWheel();
+                    await SpinNameWheel();
                     break;
             }
             return CommandResult.Ok();

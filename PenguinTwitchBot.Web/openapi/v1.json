@@ -20689,6 +20689,45 @@
         }
       }
     },
+    "/api/v1/wheels/settings": {
+      "put": {
+        "tags": [
+          "WheelSpin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WheelSpinSettingsDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WheelSpinSettingsDto"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/WheelSpinSettingsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WheelSpinSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/wheels/{id}": {
       "put": {
         "tags": [
@@ -20764,6 +20803,32 @@
       }
     },
     "/api/v1/wheels/{id}/show": {
+      "post": {
+        "tags": [
+          "WheelSpin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/wheels/{id}/reset-winners": {
       "post": {
         "tags": [
           "WheelSpin"
@@ -39022,6 +39087,10 @@
             "items": {
               "$ref": "#/components/schemas/SaveWheelSliceRequest"
             }
+          },
+          "removeWinners": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -39046,6 +39115,16 @@
           "weight": {
             "type": "number",
             "format": "float"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "backgroundColor": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -47151,6 +47230,7 @@
           "id",
           "name",
           "winningMessage",
+          "removeWinners",
           "properties"
         ],
         "type": "object",
@@ -47165,6 +47245,9 @@
           "winningMessage": {
             "type": "string"
           },
+          "removeWinners": {
+            "type": "boolean"
+          },
           "properties": {
             "type": "array",
             "items": {
@@ -47177,7 +47260,10 @@
         "required": [
           "id",
           "label",
-          "weight"
+          "weight",
+          "enabled",
+          "backgroundColor",
+          "won"
         ],
         "type": "object",
         "properties": {
@@ -47191,6 +47277,48 @@
           "weight": {
             "type": "number",
             "format": "float"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "backgroundColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "won": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WheelSpinSettingsDto": {
+        "required": [
+          "spinSeconds",
+          "soundEnabled",
+          "volume",
+          "autoHide",
+          "autoHideSeconds"
+        ],
+        "type": "object",
+        "properties": {
+          "spinSeconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "soundEnabled": {
+            "type": "boolean"
+          },
+          "volume": {
+            "type": "number",
+            "format": "double"
+          },
+          "autoHide": {
+            "type": "boolean"
+          },
+          "autoHideSeconds": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -47198,6 +47326,7 @@
         "required": [
           "featureEnabled",
           "overlayUrl",
+          "settings",
           "wheels"
         ],
         "type": "object",
@@ -47207,6 +47336,9 @@
           },
           "overlayUrl": {
             "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/WheelSpinSettingsDto"
           },
           "wheels": {
             "type": "array",

@@ -160,26 +160,57 @@ describe('CP-2.2 Overlays & Live Tools Pages', () => {
     expect(screen.getAllByText('Not matched')).toHaveLength(1);
   });
 
-  it('renders WheelSpinPage', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+  it('edits wheel slices and settings on WheelSpinPage', async () => {
+    const settings = { spinSeconds: 10, soundEnabled: true, volume: 1, autoHide: false, autoHideSeconds: 5 };
+    const slice = { weight: 1, enabled: true, backgroundColor: null, won: false };
+    const wheel = {
+      id: 'w1',
+      name: 'Prize Wheel',
+      winningMessage: 'Won {WheelSpinResult}',
+      removeWinners: false,
+      properties: [
+        { ...slice, id: 's1', label: 'A' },
+        { ...slice, id: 's2', label: 'B' },
+      ],
+    };
+    const puts: { url: string; body: Record<string, unknown> }[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url.includes('/api/v1/app/bootstrap')) return Promise.resolve(bootstrapJson());
+      let payload: unknown = { featureEnabled: true, overlayUrl: '/wheel.html?key=abc', settings, wheels: [wheel] };
+      if (init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body));
+        puts.push({ url, body });
+        payload = url.endsWith('/settings') ? body : wheel;
+      }
       return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            featureEnabled: true,
-            overlayUrl: '/wheel.html?key=abc',
-            wheels: [{ id: 'w1', name: 'Prize Wheel', winningMessage: 'Won {WheelSpinResult}', properties: [] }],
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        )
+        new Response(JSON.stringify(payload), { status: 200, headers: { 'Content-Type': 'application/json' } })
       );
     });
 
     renderWithProviders(<WheelSpinPage />);
-    await waitFor(() => {
-      expect(screen.getByText('Wheel Spins')).toBeInTheDocument();
-      expect(screen.getByDisplayValue('Prize Wheel')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('Prize Wheel')).toBeInTheDocument();
+    expect(screen.getAllByText('50.0%')).toHaveLength(2);
+
+    fireEvent.click(screen.getAllByLabelText('Enable slice')[0]);
+    expect(screen.getByText('0.0%')).toBeInTheDocument();
+    expect(screen.getByText('100.0%')).toBeInTheDocument();
+    fireEvent.change(screen.getAllByLabelText('Slice color')[1], { target: { value: '#2ec4b6' } });
+    fireEvent.click(screen.getByLabelText('Remove winners until reset'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Wheel' }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0].body).toMatchObject({
+      removeWinners: true,
+      properties: [
+        { id: 's1', enabled: false, backgroundColor: null },
+        { id: 's2', enabled: true, backgroundColor: '#2ec4b6' },
+      ],
     });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+    fireEvent.click(await screen.findByLabelText('Auto-hide after result'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(puts[1].body).toEqual({ ...settings, autoHide: true });
   });
 });

@@ -39,15 +39,20 @@ export type WheelDto = ApiSchema<'WheelDto'>;
 
 export type WheelsStateDto = ApiSchema<'WheelsStateDto'>;
 
+export type WheelSpinSettingsDto = ApiSchema<'WheelSpinSettingsDto'>;
+
 export interface SaveWheelSlicePayload {
   id?: string | null;
   label: string;
   weight: number;
+  enabled: boolean;
+  backgroundColor: string | null;
 }
 
 export interface SaveWheelPayload {
   name: string;
   winningMessage: string;
+  removeWinners: boolean;
   properties: SaveWheelSlicePayload[];
 }
 
@@ -315,6 +320,14 @@ export function updateWheel(id: string, payload: SaveWheelPayload): Promise<Whee
 
 export function deleteWheel(id: string): Promise<void> {
   return apiFetch<void>(`/api/v1/wheels/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export function resetWheelWinners(id: string): Promise<void> {
+  return apiFetch<void>(`/api/v1/wheels/${encodeURIComponent(id)}/reset-winners`, { method: 'POST' });
+}
+
+export function saveWheelSpinSettings(settings: WheelSpinSettingsDto): Promise<WheelSpinSettingsDto> {
+  return apiFetch<WheelSpinSettingsDto>('/api/v1/wheels/settings', { method: 'PUT', body: JSON.stringify(settings) });
 }
 
 export function showSavedWheel(id: string): Promise<void> {
