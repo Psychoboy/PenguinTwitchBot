@@ -5,6 +5,7 @@ public enum GameSettingFieldType
     Int,
     Double,
     String,
+    MultilineString,
     Bool
 }
 

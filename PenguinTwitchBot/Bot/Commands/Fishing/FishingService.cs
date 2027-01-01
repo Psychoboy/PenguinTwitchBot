@@ -1731,27 +1731,6 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
 
         #region Admin Operations
 
-        public async Task ResetAllUserData()
-        {
-            using var scope = _scopeFactory.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-
-            // FishingTournamentCatches keep their own snapshot of the catch data, so tournament
-            // history survives this (the FK is set to null by the database).
-            await db.FishCatches.ExecuteDeleteAllAsync();
-
-            // Remove all user gold records
-            await db.FishingGolds.ExecuteDeleteAllAsync();
-
-            // Remove all user boosts (purchased items)
-            await db.UserFishingBoosts.ExecuteDeleteAllAsync();
-
-            // Remove all user snap history records
-            await db.FishingSnapEvents.ExecuteDeleteAllAsync();
-
-            await db.FishingRepairEvents.ExecuteDeleteAllAsync();
-        }
-
         public async Task<int> SyncAllFishRarities()
         {
             using var scope = _scopeFactory.CreateScope();

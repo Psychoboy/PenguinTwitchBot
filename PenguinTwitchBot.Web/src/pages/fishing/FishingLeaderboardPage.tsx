@@ -41,7 +41,9 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { fetchFishingFishTopCatches, fetchFishingLeaderboard } from '../../api/fishingApi';
 import { useAppBootstrap } from '../../hooks/useAppBootstrap';
+import { FishingGoalsCard } from './FishingGoalsCard';
 import { FishingNavBar } from './FishingNavBar';
+import { FishingSeasonsPanel } from './FishingSeasonsPanel';
 import { formatLocalDateTime, getRarityColor } from './fishingHelpers';
 import { QueryErrorAlert } from '../../components/QueryErrorAlert';
 
@@ -94,8 +96,8 @@ export function FishingLeaderboardPage() {
   const [dexSortDesc, setDexSortDesc] = useState(false);
 
   const validTabs = isAuthenticated
-    ? ['valuable', 'fish', 'gold', 'shame', 'recent', 'dex']
-    : ['valuable', 'fish', 'gold', 'shame', 'recent'];
+    ? ['valuable', 'fish', 'gold', 'shame', 'recent', 'seasons', 'dex']
+    : ['valuable', 'fish', 'gold', 'shame', 'recent', 'seasons'];
   const requestedTab = (searchParams.get('tab') ?? 'valuable').toLowerCase();
   const activeTab = validTabs.includes(requestedTab) ? requestedTab : 'valuable';
 
@@ -175,6 +177,8 @@ export function FishingLeaderboardPage() {
           <Title order={2}>Fishing Leaderboard</Title>
         </Group>
 
+        <FishingGoalsCard />
+
         {data?.myDexSummary && (
           <Paper withBorder className="ptb-surface" p="sm" radius="md">
             <SimpleGrid cols={{ base: 1, sm: 4 }} spacing="sm">
@@ -241,6 +245,9 @@ export function FishingLeaderboardPage() {
                     <Tabs.Tab value="recent" leftSection={<History size={14} />}>
                       Recent Catches
                     </Tabs.Tab>
+                    <Tabs.Tab value="seasons" leftSection={<Trophy size={14} />}>
+                      Past Seasons
+                    </Tabs.Tab>
                     {isAuthenticated && (
                       <Tabs.Tab value="dex" leftSection={<BookOpen size={14} />}>
                         Dex
@@ -258,6 +265,10 @@ export function FishingLeaderboardPage() {
                     Refresh
                   </Button>
                 </Group>
+
+                <Tabs.Panel value="seasons">
+                  {activeTab === 'seasons' && <FishingSeasonsPanel />}
+                </Tabs.Panel>
 
                 <Tabs.Panel value="valuable">
                   {data.valuableCatches.length === 0 ? (

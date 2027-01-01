@@ -51,6 +51,16 @@ namespace PenguinTwitchBot.Database.Repository
         IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.StarshipEventRow> StarshipEvents { get; }
         IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.StarshipRewardProfileRow> StarshipRewardProfiles { get; }
         IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.StarshipExpeditionHistoryRow> StarshipExpeditionHistory { get; }
+        IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.GameScore> GameScores { get; }
+        IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.PrizeWinner> PrizeWinners { get; }
+        IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.GameNight> GameNights { get; }
+        IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.GameNightStanding> GameNightStandings { get; }
+        IGenericRepository<PenguinTwitchBot.Database.Bot.Models.ChannelStream> ChannelStreams { get; }
+        IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeason> FishingSeasons { get; }
+        IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeasonStanding> FishingSeasonStandings { get; }
+        IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeasonPlayer> FishingSeasonPlayers { get; }
+        IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Fishing.FishingGoal> FishingGoals { get; }
+        IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Fishing.FishingGoalCompletion> FishingGoalCompletions { get; }
 
         int SaveChanges();
         Task<int> SaveChangesAsync();

@@ -15,7 +15,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270101135204_WheelSliceOptions";
+    public override string LastMigrationId => "20270101202412_FishingGoalPoints";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -336,6 +336,25 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId");
 
                 b.ToTable("BannedViewers");
+            });
+
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.ChannelStream", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("LastOnlineAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("StartedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("StartedAtUtc");
+
+                b.ToTable("ChannelStreams");
             });
 
         modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Commands.ActionCommand", b =>
@@ -1256,6 +1275,100 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("FishTypes");
             });
 
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Fishing.FishingGoal", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Category")
+                    .HasMaxLength(128)
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("Enabled")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("GoldReward")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("MinRarity")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("MinStars")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Period")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("PointRewardsJson")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("INTEGER");
+
+                b.Property<double>("Target")
+                    .HasColumnType("REAL");
+
+                b.Property<int>("Type")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Id");
+
+                b.ToTable("FishingGoals");
+            });
+
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Fishing.FishingGoalCompletion", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CompletedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("FishingGoalId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("GoalName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("GoldAwarded")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("PeriodKey")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Username")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompletedAtUtc");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("FishingGoalId", "UserId", "PeriodKey")
+                    .IsUnique();
+
+                b.ToTable("FishingGoalCompletions");
+            });
+
         modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Fishing.FishingGold", b =>
             {
                 b.Property<Guid>("Id")
@@ -1351,6 +1464,132 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("IX_FishingRepairEvents_UserId_RepairedAt");
 
                 b.ToTable("FishingRepairEvents");
+            });
+
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeason", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("EndedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("PlayerCount")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("StartedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("TotalCatches")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("TotalGold")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EndedAtUtc");
+
+                b.ToTable("FishingSeasons");
+            });
+
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeasonPlayer", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Catches")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("FishingSeasonId")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("Gold")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("GoldRank")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("HeaviestFishName")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<double>("HeaviestWeight")
+                    .HasColumnType("REAL");
+
+                b.Property<int>("Species")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Username")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("FishingSeasonId", "UserId")
+                    .IsUnique();
+
+                b.ToTable("FishingSeasonPlayers");
+            });
+
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeasonStanding", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Board")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FishName")
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("FishingSeasonId")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Rank")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("Stars")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Username")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<double>("Value")
+                    .HasColumnType("REAL");
+
+                b.HasKey("Id");
+
+                b.HasIndex("FishingSeasonId", "Board", "Rank");
+
+                b.ToTable("FishingSeasonStandings");
             });
 
         modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSettings", b =>
@@ -1906,6 +2145,140 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Games.GameNight", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("EndedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Games")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("PlacePoints")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("StartedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("StartedAtUtc");
+
+                b.ToTable("GameNights");
+            });
+
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Games.GameNightStanding", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("GameNightId")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Place")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("Points")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("RoundWins")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("Rounds")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Username")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("GameNightId", "Place");
+
+                b.ToTable("GameNightStandings");
+            });
+
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Games.GameScore", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Game")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("IsBullseye")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("IsChannelRecord")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("IsPersonalBest")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("IsWin")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("Placement")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("PlayedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("RoundId")
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Score")
+                    .HasColumnType("INTEGER");
+
+                b.Property<double?>("TimeSeconds")
+                    .HasColumnType("REAL");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Username")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PlayedAtUtc");
+
+                b.HasIndex("RoundId");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("Game", "UserId");
+
+                b.ToTable("GameScores");
+            });
+
         modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Games.GameSetting", b =>
             {
                 b.Property<Guid>("Id")
@@ -1946,6 +2319,50 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("GameName", "SettingName");
 
                 b.ToTable("GameSettings");
+            });
+
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Games.PrizeWinner", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Game")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Label")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("SourceName")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("UserId")
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Username")
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("WonAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Game", "WonAtUtc");
+
+                b.ToTable("PrizeWinners");
             });
 
         modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Games.StarshipEventRow", b =>
@@ -5272,6 +5689,28 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("FishType");
             });
 
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeasonPlayer", b =>
+            {
+                b.HasOne("PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeason", "FishingSeason")
+                    .WithMany("Players")
+                    .HasForeignKey("FishingSeasonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("FishingSeason");
+            });
+
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeasonStanding", b =>
+            {
+                b.HasOne("PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeason", "FishingSeason")
+                    .WithMany("Standings")
+                    .HasForeignKey("FishingSeasonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("FishingSeason");
+            });
+
         modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Fishing.FishingShopItem", b =>
             {
                 b.HasOne("PenguinTwitchBot.Database.Bot.Models.Fishing.FishType", "TargetFishType")
@@ -5376,6 +5815,17 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ShopItem");
             });
 
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Games.GameNightStanding", b =>
+            {
+                b.HasOne("PenguinTwitchBot.Database.Bot.Models.Games.GameNight", "GameNight")
+                    .WithMany("Standings")
+                    .HasForeignKey("GameNightId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("GameNight");
+            });
+
         modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Overlay.OverlayWidget", b =>
             {
                 b.HasOne("PenguinTwitchBot.Database.Bot.Models.Overlay.OverlayLayout", "Layout")
@@ -5445,6 +5895,13 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Categories");
             });
 
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeason", b =>
+            {
+                b.Navigation("Players");
+
+                b.Navigation("Standings");
+            });
+
         modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Fishing.FishingTournament", b =>
             {
                 b.Navigation("EligibleCategories");
@@ -5452,6 +5909,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("EligibleFish");
 
                 b.Navigation("RewardRules");
+            });
+
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.Games.GameNight", b =>
+            {
+                b.Navigation("Standings");
             });
 
         modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.MusicPlaylist", b =>

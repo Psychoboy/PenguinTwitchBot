@@ -205,8 +205,8 @@ public sealed class DropGamesAdminController(
 
             case "head-on-bounce":
             {
-                var p1 = new CommandEventArgs { Name = "drop_alpha", DisplayName = "DropAlpha", Arg = emote, IsBroadcaster = true, UserId = "test_player_1" };
-                var p2 = new CommandEventArgs { Name = "drop_beta", DisplayName = "DropBeta", Arg = emote, IsBroadcaster = true, UserId = "test_player_2" };
+                var p1 = new CommandEventArgs { Name = "drop_alpha", DisplayName = "DropAlpha", Arg = emote, IsBroadcaster = true, UserId = "test_player_1", IsTest = true };
+                var p2 = new CommandEventArgs { Name = "drop_beta", DisplayName = "DropBeta", Arg = emote, IsBroadcaster = true, UserId = "test_player_2", IsTest = true };
                 await parachuteDropService.TriggerParachuteDropAsync(p1, emote, forcedStartX: Math.Max(0.12, targetCenter - 0.16), forcedWindAccelX: 0.0, allowDirectUrlOrPath: true, forcedInitialVx: 0.22, forcedTargetCenterX: targetCenter);
                 await parachuteDropService.TriggerParachuteDropAsync(p2, emote, forcedStartX: Math.Min(0.88, targetCenter + 0.16), forcedWindAccelX: 0.0, allowDirectUrlOrPath: true, forcedInitialVx: -0.22, forcedTargetCenterX: targetCenter);
                 return Ok(new DropGameTestActionResponse("Launched 2 parachuters on a mid-air head-on collision course!", "info"));
@@ -526,6 +526,7 @@ public sealed class DropGamesAdminController(
         DisplayName = username,
         Arg = emote,
         IsBroadcaster = true,
+        IsTest = true,
         FromOwnChannel = true
     };
 }

@@ -10,6 +10,7 @@ using PenguinTwitchBot.Bot.Commands.Games;
 using PenguinTwitchBot.Bot.Commands.Games.Common;
 using PenguinTwitchBot.Bot.Commands.Games.Parachute;
 using PenguinTwitchBot.Bot.Commands.Games.Plinko;
+using PenguinTwitchBot.Bot.Commands.Games.Records;
 using PenguinTwitchBot.Bot.Commands.Games.Racing;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Core.Points;
@@ -39,6 +40,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
         private readonly Mock<IDropGamesSettingsService> _settingsService = new();
         private readonly Mock<IDropRegistry> _dropRegistry = new();
         private readonly Mock<IChatColorService> _chatColorService = new();
+
+        private readonly Mock<IGameScoreService> _scores = new();
 
         private readonly DropGamesSettings _settings;
 
@@ -79,8 +82,11 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
                 _settingsService.Object,
                 _dropRegistry.Object,
                 NullLogger<RacingGameService>.Instance,
-                _chatColorService.Object);
+                _chatColorService.Object,
+                gameScoreService: _scores.Object);
         }
+
+        private List<GameScoreEntry> RecordedScores() => [.. _scores.Invocations.Select(x => (GameScoreEntry)x.Arguments[0]!)];
 
         [Fact]
         public async Task StartRaceLobbyAsync_OpensLobby_And_BroadcastsStart()
@@ -301,6 +307,12 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
                 It.IsAny<CommandEventArgs>(),
                 It.Is<Dictionary<string, string>>(dict => dict["Placement"] == "4" && dict["Score"] == "2" && dict["HeatEliminated"] == "True")),
                 Times.Once);
+
+            // Only racers who are out are recorded; the ones who advance wait for the final.
+            var recorded = RecordedScores();
+            Assert.Equal(2, recorded.Count);
+            Assert.All(recorded, x => Assert.Equal((2, (int?)null, false, true), (x.Score, x.Placement, x.IsWin, x.Player.IsTest)));
+            Assert.Single(recorded.Select(x => x.RoundId).Distinct());
         }
 
         [Fact]
@@ -343,6 +355,11 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
                     dict["Second"] == racers[1].DisplayName &&
                     dict["RacerCount"] == "2")),
                 Times.Once);
+
+            var recorded = RecordedScores();
+            Assert.Equal([1, 2], recorded.Select(x => x.Placement));
+            Assert.Equal([true, false], recorded.Select(x => x.IsWin));
+            Assert.NotNull(Assert.Single(recorded.Select(x => x.RoundId).Distinct()));
         }
 
         [Fact]

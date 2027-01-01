@@ -142,6 +142,48 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
                 ResolveRacingVariables(variables, source, category, eventType);
                 break;
 
+            case "gamestats":
+                variables.SetVariable("Game", "Game name", source, category, "Golf");
+                variables.SetVariable("Score", "The new best: a score, or a time such as 12.34s for time trials", source, category, "98");
+                variables.SetVariable("PreviousScore", "The best it beat", source, category, "91");
+                SetPlayerVariables(variables, source, category);
+                break;
+
+            case "gamenight":
+                variables.SetVariable("GameNight", "Name of the game night", source, category, "Friday Game Night");
+                variables.SetVariable("Winners", "Who came first. More than one name if they tied", source, category, "PenguinFan");
+                variables.SetVariable("Points", "Points the winners finished with", source, category, "42");
+                variables.SetVariable("Rounds", "Rounds played", source, category, "8");
+                variables.SetVariable("PlayerCount", "How many people scored", source, category, "15");
+                variables.SetVariable("Standings", "The top five with their points", source, category, "1. PenguinFan (42), 2. IceBreaker (35)");
+                break;
+
+            case "fishgoals" when eventType == DefaultCommandEventTypes.FishingChannelGoalReached:
+                variables.SetVariable("Goal", "Name of the channel goal", source, category, "Community Catch Goal");
+                variables.SetVariable("Target", "How many fish it took", source, category, "100");
+                variables.SetVariable("TimesReached", "How many times it has been reached", source, category, "1");
+                SetPlayerVariables(variables, source, category);
+                break;
+
+            case "fishgoals":
+                variables.SetVariable("Goal", "Name of the goal", source, category, "Catch 5 fish");
+                variables.SetVariable("Period", "Stream, Week or Season", source, category, "Stream");
+                variables.SetVariable("Target", "What the goal needed", source, category, "5");
+                variables.SetVariable("Gold", "Gold the goal paid", source, category, "0");
+                variables.SetVariable("Points", "Points the goal paid. Empty if none", source, category, "500 Points, 2 Tickets");
+                SetPlayerVariables(variables, source, category);
+                break;
+
+            case "fishstats":
+                variables.SetVariable("Season", "Name of the season", source, category, "2027");
+                variables.SetVariable("First", "Who earned the most gold", source, category, "PenguinFan");
+                variables.SetVariable("Second", "Second place, empty if there wasn't one", source, category, "IceBreaker");
+                variables.SetVariable("Third", "Third place, empty if there wasn't one", source, category, "Waddles");
+                variables.SetVariable("FirstGold", "Gold the winner earned", source, category, "125000");
+                variables.SetVariable("PlayerCount", "How many people fished", source, category, "84");
+                variables.SetVariable("TotalCatches", "Fish caught in the season", source, category, "9120");
+                break;
+
             case "starship":
                 ResolveStarshipVariables(variables, source, category, eventType);
                 break;
@@ -693,6 +735,13 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("RacingMode", "Racing game mode", source, category, "GrandPrix");
             variables.SetVariable("Theme", "Active seasonal or custom theme name", source, category, "Spring (Cherry Blossoms)");
         }
+    }
+
+    private static void SetPlayerVariables(Dictionary<string, ActionVariableInfo> variables, string source, string category)
+    {
+        variables.SetVariable("User", "Login name of the player", source, category, "penguinfan");
+        variables.SetVariable("DisplayName", "Display name of the player", source, category, "PenguinFan");
+        variables.SetVariable("UserId", "Twitch user ID of the player", source, category, "123456");
     }
 
     private static void ResolvePlatformVariables(Dictionary<string, ActionVariableInfo> variables, string source, string category, string? eventType)

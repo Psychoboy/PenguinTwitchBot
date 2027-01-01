@@ -57,6 +57,16 @@ namespace PenguinTwitchBot.Database.Repository
             StarshipEvents = new GenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.StarshipEventRow>(_context);
             StarshipRewardProfiles = new GenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.StarshipRewardProfileRow>(_context);
             StarshipExpeditionHistory = new GenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.StarshipExpeditionHistoryRow>(_context);
+            GameScores = new GenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.GameScore>(_context);
+            PrizeWinners = new GenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.PrizeWinner>(_context);
+            GameNights = new GenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.GameNight>(_context);
+            GameNightStandings = new GenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.GameNightStanding>(_context);
+            ChannelStreams = new GenericRepository<PenguinTwitchBot.Database.Bot.Models.ChannelStream>(_context);
+            FishingSeasons = new GenericRepository<PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeason>(_context);
+            FishingSeasonStandings = new GenericRepository<PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeasonStanding>(_context);
+            FishingSeasonPlayers = new GenericRepository<PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeasonPlayer>(_context);
+            FishingGoals = new GenericRepository<PenguinTwitchBot.Database.Bot.Models.Fishing.FishingGoal>(_context);
+            FishingGoalCompletions = new GenericRepository<PenguinTwitchBot.Database.Bot.Models.Fishing.FishingGoalCompletion>(_context);
             PointTypes = new PointTypesRepository(_context);
             UserPoints = new UserPointsRepository(_context);
             PointCommands = new PointCommandsRepository(_context);
@@ -143,6 +153,16 @@ namespace PenguinTwitchBot.Database.Repository
         public IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.StarshipEventRow> StarshipEvents { get; }
         public IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.StarshipRewardProfileRow> StarshipRewardProfiles { get; }
         public IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.StarshipExpeditionHistoryRow> StarshipExpeditionHistory { get; }
+        public IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.GameScore> GameScores { get; private set; }
+        public IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.PrizeWinner> PrizeWinners { get; private set; }
+        public IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.GameNight> GameNights { get; private set; }
+        public IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Games.GameNightStanding> GameNightStandings { get; private set; }
+        public IGenericRepository<PenguinTwitchBot.Database.Bot.Models.ChannelStream> ChannelStreams { get; private set; }
+        public IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeason> FishingSeasons { get; private set; }
+        public IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeasonStanding> FishingSeasonStandings { get; private set; }
+        public IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Fishing.FishingSeasonPlayer> FishingSeasonPlayers { get; private set; }
+        public IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Fishing.FishingGoal> FishingGoals { get; private set; }
+        public IGenericRepository<PenguinTwitchBot.Database.Bot.Models.Fishing.FishingGoalCompletion> FishingGoalCompletions { get; private set; }
         public IPointTypesRepository PointTypes { get; private set; }
         public IUserPointsRepository UserPoints { get; private set; }
         public IPointCommandsRepository PointCommands { get; private set; }

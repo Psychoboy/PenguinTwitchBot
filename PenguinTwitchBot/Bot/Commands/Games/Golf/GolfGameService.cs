@@ -30,7 +30,8 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
         ILogger<GolfGameService> logger,
         IChatColorService? chatColorService = null,
         MediaUploadService? mediaUploadService = null,
-        IGamePacingService? gamePacingService = null)
+        IGamePacingService? gamePacingService = null,
+        Records.IGameScoreService? gameScoreService = null)
         : BaseCommandService(serviceBackbone, commandHandler, "Golf", dispatcher), IHostedService, IGolfGameService
     {
         private readonly IChatColorService _chatColorService = chatColorService ?? new ChatColorService();
@@ -982,6 +983,11 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Golf
                 logger.LogError(ex, "Failed to fire Golf DefaultCommandEvent for {User}", record.DisplayName);
             }
 
+            if (gameScoreService != null)
+            {
+                await gameScoreService.RecordAsync(new(Records.ScoredGames.Golf, record.EventArgs, record.Score, record.IsWin || record.IsBullseye,
+                    record.IsBullseye, RoundId: (targetSession ?? record.OriginatingSession)?.RoundId));
+            }
         }
 
         public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)

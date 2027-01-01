@@ -31,6 +31,7 @@ Each section can combine several sources:
 | Support | New subs, resubs, sub gifters, people who got a gift, sub upgrades, cheers, bits power-ups, bits badges, charity donations, top supporters |
 | Community | New followers, raids, watch streaks, chatters, moderators, VIPs |
 | Fun | Channel point redemptions, giveaway winners, top anglers, overlay game winners, song requesters |
+| Leaders | Best players in each overlay game, new game records, game night standings, wheel and UFO claw winners, fishing season leaders, fishing goals, fishing streaks, channel goal contributors |
 | Your own | A fixed cast list, and names added by an action |
 
 | Setting | What it does |
@@ -42,6 +43,10 @@ Each section can combine several sources:
 | Minimum Amount | Leaves out smaller ones, such as cheers below 100 bits |
 | Max Entries | The most names to show. `0` shows all |
 | Layout Override | One to four columns, pills, cards or a classic cast list |
+
+For a list of the best players, use the **Game Leaders** preset. It shows one leader for each game from this stream. In the section you can choose the games, or show the top players of each. Keep **Sort Order** on **Most Recent First** and `{detail}` in the template, so games stay together and time trials show their times.
+
+Fishing season leaders and streaks always show the season so far, whatever stream the credits cover.
 
 Use **Static Cast Entries** for people who are always in the credits, such as your artist.
 

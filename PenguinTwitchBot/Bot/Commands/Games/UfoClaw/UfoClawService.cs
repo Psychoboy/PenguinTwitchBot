@@ -22,7 +22,8 @@ public interface IUfoClawService
 public sealed class UfoClawService(
     IServiceBackbone backbone, ICommandHandler commands, IPenguinDispatcher dispatcher,
     IUfoClawStore store, IWebSocketMessenger messenger, IDefaultCommandTriggerService triggers,
-    ILogger<UfoClawService> logger, TimeProvider? timeProvider = null, Analytics.IUsageTracker? usageTracker = null)
+    ILogger<UfoClawService> logger, TimeProvider? timeProvider = null, Analytics.IUsageTracker? usageTracker = null,
+    Records.IPrizeWinnerService? prizeWinners = null)
     : BaseCommandService(backbone, commands, "UfoClaw", dispatcher), IUfoClawService, IHostedService
 {
     public const string CommandName = "joinclaw";
@@ -345,6 +346,20 @@ public sealed class UfoClawService(
                 }, ResultVariables(resolved));
             }
             catch (Exception exception) { logger.LogError(exception, "UFO claw {GrabId} result dispatch failed after its persistent claim; manual review required.", resolved.Id); }
+
+            if (prizeWinners != null)
+            {
+                var isViewer = resolved.Mode == "viewers";
+                await prizeWinners.RecordAsync(new()
+                {
+                    Game = Records.PrizeGames.UfoClaw,
+                    SourceName = resolved.PrizeSetName,
+                    Label = resolved.Winner.Label,
+                    Value = resolved.Winner.Value,
+                    UserId = isViewer ? resolved.Winner.UserId : null,
+                    Username = isViewer ? resolved.Winner.Login : null
+                });
+            }
         }
     }
 

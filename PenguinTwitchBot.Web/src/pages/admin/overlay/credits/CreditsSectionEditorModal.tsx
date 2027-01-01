@@ -6,6 +6,7 @@ import {
   Divider,
   Group,
   Modal,
+  MultiSelect,
   NumberInput,
   Paper,
   ScrollArea,
@@ -17,8 +18,11 @@ import {
   TextInput,
 } from '@mantine/core';
 import { Plus, Trash2 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { fetchScoredGames } from '../../../../api/gameRecordsApi';
 import { MediaUrlPicker } from '../../../../components/MediaUrlPicker';
+import { SEASON_BOARD_TITLES } from '../../../fishing/fishingHelpers';
 import { CREDIT_SECTION_SOURCES, type CreditsSectionConfig } from './creditsTypes';
 
 interface CreditsSectionEditorModalProps {
@@ -29,12 +33,14 @@ interface CreditsSectionEditorModalProps {
   onSave: (section: CreditsSectionConfig) => void;
 }
 
-const PRESETS: Array<{ label: string; title: string; sources: string[]; template: string }> = [
+const PRESETS: Array<{ label: string; title: string; sources: string[]; template: string; sort?: string; aggregation?: string }> = [
   { label: 'All Subscribers', title: 'Subscribers', sources: ['NewSubscribers', 'Resubscribers'], template: '{name} x{amount}' },
   { label: 'Sub Gifters', title: 'Sub Gifters', sources: ['SubGifters'], template: '{name} x{amount}' },
   { label: 'All Bits', title: 'Cheers & Bits', sources: ['CheersAndBits', 'BitsPowerUps'], template: '{name} - {amount} bits' },
   { label: 'Incoming Raids', title: 'Raids', sources: ['IncomingRaids'], template: '{name} x{amount}' },
   { label: 'Top Supporters', title: 'Top Supporters', sources: ['TopSupporters'], template: '{name}' },
+  { label: 'Game Leaders', title: 'Game Leaders', sources: ['OverlayGameLeaders'], template: '{name} - {detail}', sort: 'MostRecent', aggregation: 'IndividualEvents' },
+  { label: 'Fishing Leaders', title: 'Fishing Leaders', sources: ['FishingSeasonLeaders'], template: '{name} - {detail}' },
   { label: 'Custom Cast', title: 'Special Thanks', sources: ['CustomStatic'], template: '{name} - {detail}' },
 ];
 
@@ -69,6 +75,8 @@ export function CreditsSectionEditorModal({
     }, new Map<string, Array<(typeof CREDIT_SECTION_SOURCES)[number]>>()),
   );
 
+  const gamesQuery = useQuery({ queryKey: ['scored-games'], queryFn: ({ signal }) => fetchScoredGames(signal), staleTime: Infinity });
+
   const hasSource = (k: string) => edit.sourceTypes.includes(k);
 
   return (
@@ -83,7 +91,16 @@ export function CreditsSectionEditorModal({
                   key={p.label}
                   size="compact-xs"
                   variant="outline"
-                  onClick={() => setEdit((prev) => ({ ...prev, title: p.title, sourceTypes: [...p.sources], entryFormatTemplate: p.template }))}
+                  onClick={() =>
+                    setEdit((prev) => ({
+                      ...prev,
+                      title: p.title,
+                      sourceTypes: [...p.sources],
+                      entryFormatTemplate: p.template,
+                      sortMode: p.sort ?? 'HighestAmount',
+                      aggregationMode: p.aggregation ?? 'CombineByUserSum',
+                    }))
+                  }
                 >
                   {p.label}
                 </Button>
@@ -242,6 +259,35 @@ export function CreditsSectionEditorModal({
                   ]}
                   value={edit.fishingRankBy}
                   onChange={(v) => v && setEdit({ ...edit, fishingRankBy: v })}
+                />
+              )}
+              {(hasSource('OverlayGameLeaders') || hasSource('NewGameRecords')) && (
+                <MultiSelect
+                  size="xs"
+                  label="Games"
+                  description="Leave empty to include every game."
+                  clearable
+                  data={(gamesQuery.data ?? []).map((x) => ({ value: x.key, label: x.name }))}
+                  value={edit.games}
+                  onChange={(games) => setEdit({ ...edit, games })}
+                />
+              )}
+              {hasSource('OverlayGameLeaders') && (
+                <Switch
+                  size="xs"
+                  label="Show the top players of each game, not only the leader"
+                  checked={edit.showTopPlayers}
+                  onChange={(e) => setEdit({ ...edit, showTopPlayers: e.currentTarget.checked })}
+                />
+              )}
+              {hasSource('FishingSeasonLeaders') && (
+                <Select
+                  size="xs"
+                  label="Season Leaderboard"
+                  allowDeselect={false}
+                  data={Object.entries(SEASON_BOARD_TITLES).map(([value, label]) => ({ value, label }))}
+                  value={edit.seasonBoard}
+                  onChange={(v) => v && setEdit({ ...edit, seasonBoard: v })}
                 />
               )}
               {(hasSource('Moderators') || hasSource('Vips')) && (

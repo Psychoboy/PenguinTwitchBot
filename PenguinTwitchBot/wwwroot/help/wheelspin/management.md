@@ -9,4 +9,6 @@
 
 The **Settings** tab has the spin time, tick sound, volume and auto-hide for every wheel, including the viewer wheel.
 
+The **History** tab lists every result, including past viewer wheels.
+
 The wheel doesn't post in chat by itself. Set that up on the **Automation** tab. In **Winning Message**, `{label}` becomes the winning slice.

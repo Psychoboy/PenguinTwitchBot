@@ -57,6 +57,8 @@ These are off until you [turn them on](/guides/games).
 | `!starship` | Everyone | [Starship Expedition](/reference/features/starship/overview). Moderators can start and stop it |
 | `!sj`, `!sv 2` | Everyone | Joins the voyage, or votes |
 | `!joinclaw` | Everyone | Enters the [UFO claw](/features/ufo-claw) |
+| `!gamestats`, `!gametop golf` | Everyone | Your [results](/guides/games#scores-and-records), or the best players of a game |
+| `!gamenight` | Everyone | The [game night](/guides/games#run-a-game-night) standings. Moderators can add `start` and a name, or `end` |
 | `!emoterain Kappa`, `!emotetext HYPE`, and the others | Moderators | Plays an [emote effect](/features/emote-effects#effects) with the emotes in the message |
 | `!emoteclear` | Moderators | Clears the [emote effects](/features/emote-effects) overlay |
 | `!join` | Everyone | Enters the [viewer wheel](/features/wheel) |
@@ -74,6 +76,7 @@ These are off until you [turn them on](/guides/games).
 | `!fish` | Everyone | Casts |
 | `!fishstats`, `!fishgear`, `!fishdex` | Everyone | Your stats, gear and collection |
 | `!fishrepair` | Everyone | Repairs your gear |
+| `!fishgoals` | Everyone | Your [goals](/features/fishing#goals) and streak |
 | `!fishfrenzy` | Everyone | Shows the frenzy. Moderators can start one |
 | `!fishtourney`, `!blitz` | Everyone | Shows the tournament. Moderators can start one |
 

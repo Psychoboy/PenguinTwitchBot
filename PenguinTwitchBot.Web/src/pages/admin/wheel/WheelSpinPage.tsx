@@ -28,6 +28,7 @@ import {
   Eye,
   EyeOff,
   GripVertical,
+  History,
   Lock,
   Play,
   Plus,
@@ -63,6 +64,7 @@ import { useDragReorder } from '../../../hooks/useDragReorder';
 import { dbToGain, gainToDb } from '../games/shared/audioDecibels';
 import { DecibelVolumeSlider } from '../games/shared/DecibelVolumeSlider';
 import { GameOutcomeAutomationPanel } from '../games/shared/GameOutcomeAutomationPanel';
+import { PrizeWinnersPanel } from '../games/shared/PrizeWinnersPanel';
 import { OverlayGameLayout } from '../games/shared/OverlayGameLayout';
 
 interface EditableSlice {
@@ -607,6 +609,9 @@ export function WheelSpinPage() {
               <Tabs.Tab value="settings" leftSection={<Settings size={14} />}>
                 Settings
               </Tabs.Tab>
+              <Tabs.Tab value="history" leftSection={<History size={14} />}>
+                History
+              </Tabs.Tab>
               <Tabs.Tab value="automation" leftSection={<Zap size={14} />}>
                 Automation
               </Tabs.Tab>
@@ -1027,6 +1032,10 @@ export function WheelSpinPage() {
                   </Stack>
                 </Paper>
               )}
+            </Tabs.Panel>
+
+            <Tabs.Panel value="history">
+              <PrizeWinnersPanel game="wheel" sourceLabel="Wheel" />
             </Tabs.Panel>
 
             {/* TAB 4: AUTOMATION */}

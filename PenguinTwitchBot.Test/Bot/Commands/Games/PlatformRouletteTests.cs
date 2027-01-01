@@ -186,6 +186,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
         private readonly Mock<IServiceBackbone> _backbone = new();
         private readonly Mock<IDefaultCommandTriggerService> _triggers = new();
         private readonly Mock<IWebSocketMessenger> _ws = new();
+        private readonly Mock<global::PenguinTwitchBot.Bot.Commands.Games.Records.IGameScoreService> _scores = new();
+        private readonly Mock<global::PenguinTwitchBot.Bot.Overlay.Credits.ICreditsEventCollector> _credits = new();
         private readonly DropGamesSettings _settings = new();
         private readonly IDropRegistry _registry = new DropRegistry(NullLogger<DropRegistry>.Instance);
 
@@ -209,7 +211,9 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
                 new Mock<IPenguinDispatcher>().Object,
                 settingsService.Object,
                 _registry,
-                NullLogger<PlatformRouletteService>.Instance)
+                NullLogger<PlatformRouletteService>.Instance,
+                gameScoreService: _scores.Object,
+                creditsCollector: _credits.Object)
             {
                 Delay = (_, _) => Task.CompletedTask,
                 QueuedRoundDelay = TimeSpan.Zero
@@ -276,6 +280,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             _backbone.Verify(b => b.SendChatMessage(It.Is<string>(m => m.StartsWith("Platforms Roulette is over!"))), Times.Once);
             Assert.DoesNotContain(DropGameType.Platform, _registry.GetActiveSessionTypes());
             Assert.Null(service.GetCurrentSession());
+            Assert.Equal(3, _scores.Invocations.Count);
+            Assert.Equal(_scores.Invocations.Count(x => ((global::PenguinTwitchBot.Bot.Commands.Games.Records.GameScoreEntry)x.Arguments[0]!).IsWin), _credits.Invocations.Count);
         }
 
         [Fact]
@@ -291,6 +297,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
 
             _triggers.Verify(t => t.TriggerDefaultCommandEventAsync("platform", It.Is<string>(e => e == DefaultCommandEventTypes.PlatformWin || e == DefaultCommandEventTypes.PlatformLose), It.IsAny<CommandEventArgs>(), It.IsAny<Dictionary<string, string>>()), Times.Never);
             _triggers.Verify(t => t.TriggerDefaultCommandEventAsync("platform", DefaultCommandEventTypes.PlatformEnd, It.IsAny<CommandEventArgs>(), It.Is<Dictionary<string, string>>(v => v["Stopped"] == "True")), Times.Once);
+            Assert.Empty(_scores.Invocations);
             Assert.Null(await service.StopSessionAsync("Mod"));
         }
 

@@ -369,9 +369,6 @@ export const saveFishingMessages = (messages: FishingMessageSettingsDto) =>
     body: JSON.stringify(messages),
   });
 
-export const resetAllFishingUserData = () =>
-  apiFetch<void>('/api/v1/admin/fishing/reset-user-data', { method: 'POST' });
-
 export const saveQuickTournamentTemplate = (entries: QuickTournamentRewardEntryDto[]) =>
   apiFetch<QuickTournamentRewardEntryDto[]>('/api/v1/admin/fishing/tournaments/quick-template', {
     method: 'PUT',

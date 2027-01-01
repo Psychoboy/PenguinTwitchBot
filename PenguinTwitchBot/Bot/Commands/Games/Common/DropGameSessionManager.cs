@@ -29,6 +29,7 @@ namespace PenguinTwitchBot.Bot.Commands.Games.Common
         private readonly object _winnerLock = new();
         private readonly Dictionary<string, RoundWinnerEntry> _winners = new(StringComparer.OrdinalIgnoreCase);
 
+        public string RoundId { get; } = Guid.NewGuid().ToString("N");
         public DateTime StartedAtUtc { get; init; }
         public DateTime EndsAtUtc { get; set; }
         public int TotalDurationSeconds { get; set; }

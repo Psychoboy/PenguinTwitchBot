@@ -7293,16 +7293,69 @@
         }
       }
     },
-    "/api/v1/admin/fishing/reset-user-data": {
-      "post": {
+    "/api/v1/admin/fishing/season-preview": {
+      "get": {
         "tags": [
           "FishingAdmin"
         ],
         "responses": {
-          "204": {
-            "description": "No Content",
+          "200": {
+            "description": "OK",
             "content": {
-              "application/json": {}
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FishingSeasonDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/fishing/end-season": {
+      "post": {
+        "tags": [
+          "FishingAdmin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndFishingSeasonRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndFishingSeasonRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/EndFishingSeasonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FishingSeasonDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
             }
           }
         }
@@ -7793,6 +7846,214 @@
         }
       }
     },
+    "/api/v1/admin/fishing/goals": {
+      "get": {
+        "tags": [
+          "FishingGoalsAdmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FishingGoalsAdminDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "FishingGoalsAdmin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FishingGoalDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FishingGoalDto"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/FishingGoalDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/fishing/goals/{id}": {
+      "delete": {
+        "tags": [
+          "FishingGoalsAdmin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/fishing/goals/starter": {
+      "post": {
+        "tags": [
+          "FishingGoalsAdmin"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/fishing/goals/channel": {
+      "put": {
+        "tags": [
+          "FishingGoalsAdmin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FishingChannelGoalSettings"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FishingChannelGoalSettings"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/FishingChannelGoalSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/fishing/goals/channel/reset": {
+      "post": {
+        "tags": [
+          "FishingGoalsAdmin"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/fishing/goals/stream-gap": {
+      "put": {
+        "tags": [
+          "FishingGoalsAdmin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStreamGapRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStreamGapRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStreamGapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/fishing/inventory": {
       "get": {
         "tags": [
@@ -8184,6 +8445,84 @@
             "description": "No Content",
             "content": {
               "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/fishing/seasons": {
+      "get": {
+        "tags": [
+          "FishingProgress"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FishingSeasonsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/fishing/seasons/{id}": {
+      "get": {
+        "tags": [
+          "FishingProgress"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FishingSeasonDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/fishing/goals": {
+      "get": {
+        "tags": [
+          "FishingProgress"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyFishingGoalsDto"
+                }
+              }
             }
           }
         }
@@ -10207,6 +10546,339 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PreviewAutomationAmountResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/game-records/games": {
+      "get": {
+        "tags": [
+          "GameRecords"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScoredGameDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/game-records/leaders": {
+      "get": {
+        "tags": [
+          "GameRecords"
+        ],
+        "parameters": [
+          {
+            "name": "game",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "all"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "best"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameLeadersDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/game-records/games/{game}": {
+      "delete": {
+        "tags": [
+          "GameRecords"
+        ],
+        "parameters": [
+          {
+            "name": "game",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/game-records/game-night": {
+      "get": {
+        "tags": [
+          "GameRecords"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameNightStateDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/game-records/game-night/start": {
+      "post": {
+        "tags": [
+          "GameRecords"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartGameNightRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartGameNightRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/StartGameNightRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/game-records/game-night/end": {
+      "post": {
+        "tags": [
+          "GameRecords"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/game-records/game-night/{id}": {
+      "delete": {
+        "tags": [
+          "GameRecords"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/game-records/winners/{game}": {
+      "get": {
+        "tags": [
+          "GameRecords"
+        ],
+        "parameters": [
+          {
+            "name": "game",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrizeWinnersDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "GameRecords"
+        ],
+        "parameters": [
+          {
+            "name": "game",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -25225,6 +25897,9 @@
           "detailFilter",
           "includeAllChannelRoleMembers",
           "fishingRankBy",
+          "games",
+          "showTopPlayers",
+          "seasonBoard",
           "customCssClass",
           "staticEntries"
         ],
@@ -25312,6 +25987,18 @@
             "type": "boolean"
           },
           "fishingRankBy": {
+            "type": "string"
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "showTopPlayers": {
+            "type": "boolean"
+          },
+          "seasonBoard": {
             "type": "string"
           },
           "customCssClass": {
@@ -26961,6 +27648,20 @@
           }
         }
       },
+      "EndFishingSeasonRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "EnterGiveawayRequest": {
         "required": [
           "amount"
@@ -27840,6 +28541,95 @@
           }
         }
       },
+      "FishingChannelGoalSettings": {
+        "required": [
+          "enabled",
+          "name",
+          "target",
+          "resetEachStream",
+          "whenReached",
+          "raisePercent",
+          "startFrenzy",
+          "frenzyMinutes",
+          "frenzyMultiplier",
+          "announceInChat"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "target": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "resetEachStream": {
+            "type": "boolean"
+          },
+          "whenReached": {
+            "type": "string"
+          },
+          "raisePercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startFrenzy": {
+            "type": "boolean"
+          },
+          "frenzyMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "frenzyMultiplier": {
+            "type": "number",
+            "format": "double"
+          },
+          "announceInChat": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FishingChannelGoalStatus": {
+        "required": [
+          "enabled",
+          "name",
+          "current",
+          "target",
+          "reached",
+          "timesReached",
+          "frenzyWaiting"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "current": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "target": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reached": {
+            "type": "boolean"
+          },
+          "timesReached": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "frenzyWaiting": {
+            "type": "boolean"
+          }
+        }
+      },
       "FishingCheckup": {
         "required": [
           "historyDays",
@@ -28258,6 +29048,198 @@
             "format": "uuid"
           }
         }
+      },
+      "FishingGoalDto": {
+        "required": [
+          "id",
+          "name",
+          "type",
+          "period",
+          "target",
+          "minRarity",
+          "category",
+          "minStars",
+          "goldReward",
+          "pointRewards",
+          "enabled",
+          "sortOrder"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/FishingGoalType"
+          },
+          "period": {
+            "$ref": "#/components/schemas/FishingGoalPeriod"
+          },
+          "target": {
+            "type": "number",
+            "format": "double"
+          },
+          "minRarity": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "minStars": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "goldReward": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pointRewards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingGoalPointReward"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "FishingGoalPeriod": {
+        "enum": [
+          "Stream",
+          "Week",
+          "Season"
+        ]
+      },
+      "FishingGoalPointReward": {
+        "required": [
+          "pointTypeId",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "pointTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "FishingGoalProgressDto": {
+        "required": [
+          "id",
+          "name",
+          "period",
+          "current",
+          "target",
+          "goldReward",
+          "pointRewards",
+          "completed"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/FishingGoalPeriod"
+          },
+          "current": {
+            "type": "number",
+            "format": "double"
+          },
+          "target": {
+            "type": "number",
+            "format": "double"
+          },
+          "goldReward": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pointRewards": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "completed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FishingGoalsAdminDto": {
+        "required": [
+          "goals",
+          "categories",
+          "pointTypes",
+          "channelGoal",
+          "channelGoalStatus",
+          "newStreamGapHours"
+        ],
+        "type": "object",
+        "properties": {
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingGoalDto"
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pointTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingOptionDto"
+            }
+          },
+          "channelGoal": {
+            "$ref": "#/components/schemas/FishingChannelGoalSettings"
+          },
+          "channelGoalStatus": {
+            "$ref": "#/components/schemas/FishingChannelGoalStatus"
+          },
+          "newStreamGapHours": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "FishingGoalType": {
+        "enum": [
+          "Catches",
+          "Species",
+          "Gold",
+          "SingleWeight",
+          "Streak"
+        ]
       },
       "FishingGoldLeaderDto": {
         "required": [
@@ -29229,6 +30211,146 @@
           "chance": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "FishingSeasonBoardDto": {
+        "required": [
+          "board",
+          "standings"
+        ],
+        "type": "object",
+        "properties": {
+          "board": {
+            "type": "string"
+          },
+          "standings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingSeasonStandingDto"
+            }
+          }
+        }
+      },
+      "FishingSeasonDetailDto": {
+        "required": [
+          "season",
+          "boards"
+        ],
+        "type": "object",
+        "properties": {
+          "season": {
+            "$ref": "#/components/schemas/FishingSeasonDto"
+          },
+          "boards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingSeasonBoardDto"
+            }
+          }
+        }
+      },
+      "FishingSeasonDto": {
+        "required": [
+          "id",
+          "name",
+          "startedAtUtc",
+          "endedAtUtc",
+          "playerCount",
+          "totalCatches",
+          "totalGold",
+          "champions"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "startedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "playerCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCatches": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalGold": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "champions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingSeasonStandingDto"
+            }
+          }
+        }
+      },
+      "FishingSeasonsDto": {
+        "required": [
+          "seasons",
+          "mine"
+        ],
+        "type": "object",
+        "properties": {
+          "seasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingSeasonDto"
+            }
+          },
+          "mine": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyFishingSeasonDto"
+            }
+          }
+        }
+      },
+      "FishingSeasonStandingDto": {
+        "required": [
+          "rank",
+          "name",
+          "value",
+          "fishName",
+          "stars"
+        ],
+        "type": "object",
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "fishName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stars": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -30850,6 +31972,173 @@
           },
           "hasOutcomeAutomations": {
             "type": "boolean"
+          }
+        }
+      },
+      "GameLeaderDto": {
+        "required": [
+          "rank",
+          "name",
+          "best",
+          "wins",
+          "plays"
+        ],
+        "type": "object",
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "best": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "wins": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "plays": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "GameLeadersDto": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameLeaderDto"
+            }
+          }
+        }
+      },
+      "GameNightDto": {
+        "required": [
+          "id",
+          "name",
+          "games",
+          "placePoints",
+          "startedAtUtc",
+          "endedAtUtc",
+          "rounds",
+          "standings"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "placePoints": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "startedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "rounds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "standings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameNightStandingDto"
+            }
+          }
+        }
+      },
+      "GameNightStandingDto": {
+        "required": [
+          "place",
+          "name",
+          "points",
+          "rounds",
+          "roundWins"
+        ],
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rounds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "roundWins": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "GameNightStateDto": {
+        "required": [
+          "current",
+          "history",
+          "defaultPlacePoints"
+        ],
+        "type": "object",
+        "properties": {
+          "current": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GameNightDto"
+              }
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameNightDto"
+            }
+          },
+          "defaultPlacePoints": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         }
       },
@@ -33981,6 +35270,78 @@
           }
         }
       },
+      "MyFishingGoalsDto": {
+        "required": [
+          "hasGoals",
+          "streak",
+          "goals",
+          "channelGoal"
+        ],
+        "type": "object",
+        "properties": {
+          "hasGoals": {
+            "type": "boolean"
+          },
+          "streak": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FishingGoalProgressDto"
+            }
+          },
+          "channelGoal": {
+            "$ref": "#/components/schemas/FishingChannelGoalStatus"
+          }
+        }
+      },
+      "MyFishingSeasonDto": {
+        "required": [
+          "seasonId",
+          "name",
+          "goldRank",
+          "gold",
+          "catches",
+          "species",
+          "heaviestWeight",
+          "heaviestFishName"
+        ],
+        "type": "object",
+        "properties": {
+          "seasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "goldRank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gold": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "catches": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "species": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "heaviestWeight": {
+            "type": "number",
+            "format": "double"
+          },
+          "heaviestFishName": {
+            "type": "string"
+          }
+        }
+      },
       "NextSongIdDto": {
         "required": [
           "songId"
@@ -35578,6 +36939,58 @@
             "items": {
               "$ref": "#/components/schemas/FishingSetPlan"
             }
+          }
+        }
+      },
+      "PrizeWinnerDto": {
+        "required": [
+          "id",
+          "sourceName",
+          "label",
+          "value",
+          "isViewer",
+          "wonAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceName": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "isViewer": {
+            "type": "boolean"
+          },
+          "wonAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PrizeWinnersDto": {
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrizeWinnerDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -39244,6 +40657,29 @@
             "type": "boolean"
           },
           "isCore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ScoredGameDto": {
+        "required": [
+          "key",
+          "name",
+          "hasBest",
+          "inGameNights"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "hasBest": {
+            "type": "boolean"
+          },
+          "inGameNights": {
             "type": "boolean"
           }
         }
@@ -43241,6 +44677,41 @@
           }
         }
       },
+      "StartGameNightRequest": {
+        "required": [
+          "name",
+          "games",
+          "placePoints"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "games": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "placePoints": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
       "StartRaidRequest": {
         "required": [
           "name"
@@ -46188,6 +47659,18 @@
           }
         }
       },
+      "UpdateStreamGapRequest": {
+        "required": [
+          "hours"
+        ],
+        "type": "object",
+        "properties": {
+          "hours": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "UpdateSubscriberMonthsRequest": {
         "required": [
           "totalMonths",
@@ -47519,10 +49002,16 @@
       "name": "FishingFishAdmin"
     },
     {
+      "name": "FishingGoalsAdmin"
+    },
+    {
       "name": "FishingInventory"
     },
     {
       "name": "FishingPlayersAdmin"
+    },
+    {
+      "name": "FishingProgress"
     },
     {
       "name": "FishingSettingsAdmin"
@@ -47544,6 +49033,9 @@
     },
     {
       "name": "GameAutomation"
+    },
+    {
+      "name": "GameRecords"
     },
     {
       "name": "GameThemes"

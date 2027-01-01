@@ -443,6 +443,15 @@ namespace PenguinTwitchBot.CustomMiddleware
             services.AddSingleton<IFireworksQueueStatusStore, FireworksQueueStatusStore>();
             services.AddSingleton<IDropGamesSettingsService, DropGamesSettingsService>();
             services.AddSingleton<IDropRegistry, DropRegistry>();
+            services.AddSingleton<Bot.Commands.Games.Records.IGameScoreService, Bot.Commands.Games.Records.GameScoreService>();
+            services.AddSingleton<Bot.Commands.Games.Records.IPrizeWinnerService, Bot.Commands.Games.Records.PrizeWinnerService>();
+            services.AddSingleton<Bot.Commands.Games.Records.GameNightService>();
+            services.AddSingleton<Bot.Commands.Games.Records.IGameNightService>(sp => sp.GetRequiredService<Bot.Commands.Games.Records.GameNightService>());
+            services.AddHostedService(sp => sp.GetRequiredService<Bot.Commands.Games.Records.GameNightService>());
+            services.AddHostedService<Bot.Commands.Games.Records.GameRecordCommands>();
+            services.AddSingleton<Services.ChannelStreamService>();
+            services.AddSingleton<Services.IChannelStreamService>(sp => sp.GetRequiredService<Services.ChannelStreamService>());
+            services.AddHostedService(sp => sp.GetRequiredService<Services.ChannelStreamService>());
             services.AddSingleton<IStarshipExpeditionStateStore, StarshipExpeditionStateStore>();
             services.AddSingleton<Bot.Overlay.EmoteEffects.IEmoteEffectsStore, Bot.Overlay.EmoteEffects.EmoteEffectsStore>();
             services.AddRuntimeFeatureService<Bot.Overlay.EmoteEffects.IEmoteEffectsService, Bot.Overlay.EmoteEffects.EmoteEffectsService>(
@@ -532,6 +541,11 @@ namespace PenguinTwitchBot.CustomMiddleware
             services.AddSingleton<IFishingAudioResolver, FishingAudioResolver>();
             services.AddSingleton<IFishingFrenzyService, FishingFrenzyService>();
             services.AddSingleton<IFishingOverlayAckService, FishingOverlayAckService>();
+            services.AddSingleton<IFishingSeasonService, FishingSeasonService>();
+            services.AddSingleton<IFishingGoalService, FishingGoalService>();
+            services.AddSingleton<FishingChannelGoalService>();
+            services.AddSingleton<IFishingChannelGoalService>(sp => sp.GetRequiredService<FishingChannelGoalService>());
+            services.AddHostedService(sp => sp.GetRequiredService<FishingChannelGoalService>());
             services.AddSingleton<IFishingMessageSettingsService, FishingMessageSettingsService>();
             services.AddSingleton<IFishingOverlayDisplaySettingsService, FishingOverlayDisplaySettingsService>();
             services.AddSingleton<Bot.Commands.Fishing.PeopleFish.IPeopleFishStore, Bot.Commands.Fishing.PeopleFish.PeopleFishStore>();

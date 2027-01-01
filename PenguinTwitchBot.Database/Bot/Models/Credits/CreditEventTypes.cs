@@ -50,6 +50,14 @@ namespace PenguinTwitchBot.Database.Bot.Models.Credits
         public const string FishingTopAnglers = "FishingTopAnglers";
         public const string DropGameWinners = "DropGameWinners";
         public const string SongRequesters = "SongRequesters";
+        public const string OverlayGameLeaders = "OverlayGameLeaders";
+        public const string NewGameRecords = "NewGameRecords";
+        public const string WheelUfoWinners = "WheelUfoWinners";
+        public const string GameNightStandings = "GameNightStandings";
+        public const string FishingSeasonLeaders = "FishingSeasonLeaders";
+        public const string FishingGoalsCompleted = "FishingGoalsCompleted";
+        public const string FishingStreaks = "FishingStreaks";
+        public const string ChannelGoalContributors = "ChannelGoalContributors";
         public const string CustomStatic = "CustomStatic";
         public const string ManualActionEntries = "ManualActionEntries";
 
@@ -78,7 +86,15 @@ namespace PenguinTwitchBot.Database.Bot.Models.Credits
 
             new(GiveawayWinners, "Giveaway Winners", "Bot Features", "Viewers who won giveaways during the window"),
             new(FishingTopAnglers, "Fishing Top Anglers", "Bot Features", "Top anglers from fishing catches during the window"),
-            new(DropGameWinners, "Drop Game Winners", "Bot Features", "Winners in Parachute, Plinko, Balloon, Golf, or Racing"),
+            new(DropGameWinners, "Drop Game Winners", "Bot Features", "Winners in Parachute, Plinko, Balloon, Golf, Racing, or Platforms"),
+            new(OverlayGameLeaders, "Overlay Game Leaders", "Bot Features", "Best scores in the overlay games during the window"),
+            new(NewGameRecords, "New Game Records", "Bot Features", "Personal bests and channel records set during the window"),
+            new(WheelUfoWinners, "Wheel & UFO Claw Winners", "Bot Features", "Viewers picked by the wheel or UFO claw during the window"),
+            new(GameNightStandings, "Game Night Standings", "Bot Features", "Standings of the latest game night that ended during the window"),
+            new(FishingSeasonLeaders, "Fishing Season Leaders", "Bot Features", "Standings of the current fishing season so far"),
+            new(FishingGoalsCompleted, "Fishing Goals Completed", "Bot Features", "Viewers who finished fishing goals during the window"),
+            new(FishingStreaks, "Fishing Streaks", "Bot Features", "Viewers fishing in the most streams in a row"),
+            new(ChannelGoalContributors, "Channel Goal Contributors", "Bot Features", "Who caught the most fish during the window, while the channel goal is on"),
             new(SongRequesters, "Song Requesters", "Bot Features", "Viewers who requested songs during the window"),
 
             new(CustomStatic, "Custom / Static Cast", "Custom & Dynamic", "Static manual rows (co-streamers, artists, mods, music credits)"),

@@ -19,6 +19,7 @@ import {
   Table,
   Tabs,
   Text,
+  Textarea,
   TextInput,
   Tooltip,
 } from '@mantine/core';
@@ -226,6 +227,20 @@ export function ChatGameSettingsPage() {
             description={field.helperText ?? undefined}
             checked={Boolean(raw)}
             onChange={(e) => updateField(field.key, e.currentTarget.checked)}
+          />
+        );
+        break;
+      case 'MultilineString':
+        control = (
+          <Textarea
+            label={field.label}
+            description={field.helperText ?? undefined}
+            required={field.required}
+            autosize
+            minRows={4}
+            maxRows={14}
+            value={typeof raw === 'string' ? raw : String(raw ?? '')}
+            onChange={(e) => updateField(field.key, e.currentTarget.value)}
           />
         );
         break;

@@ -1,3 +1,8 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using PenguinTwitchBot.Bot.Commands;
+using PenguinTwitchBot.Bot.Commands.Games.Records;
+using PenguinTwitchBot.Database.Bot.Models.Games;
+using PenguinTwitchBot.Services;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +35,7 @@ namespace PenguinTwitchBot.Test.Bot.Overlay.Credits
         private readonly ITwitchService _twitchService;
         private readonly MemoryCache _cache;
         private readonly CreditsDataBuilder _builder;
+        private readonly DisplayNameResolver _names;
 
         public CreditsDataBuilderTests()
         {
@@ -74,6 +80,7 @@ namespace PenguinTwitchBot.Test.Bot.Overlay.Credits
             var timeResolver = new CreditsTimeWindowResolver(new FixedTimeProvider(_now));
             var avatarResolver = new CreditsAvatarResolver(_twitchService, _cache);
 
+            _names = new DisplayNameResolver(Scopes);
             _builder = new CreditsDataBuilder(
                 _provider.GetRequiredService<IServiceScopeFactory>(),
                 _collector,
@@ -81,8 +88,12 @@ namespace PenguinTwitchBot.Test.Bot.Overlay.Credits
                 avatarResolver,
                 _backbone,
                 _knownBots,
-                _twitchService);
+                _twitchService,
+                _names,
+                new GameScoreService(Scopes, Substitute.For<IDefaultCommandTriggerService>(), _names, NullLogger<GameScoreService>.Instance));
         }
+
+        private IServiceScopeFactory Scopes => _provider.GetRequiredService<IServiceScopeFactory>();
 
         public void Dispose()
         {
@@ -249,6 +260,82 @@ namespace PenguinTwitchBot.Test.Bot.Overlay.Credits
             _twitchService.ClearReceivedCalls();
             _ = await _builder.BuildPayloadAsync(profile, null, CreditSampleModes.Off);
             await _twitchService.DidNotReceive().GetUsersByIdsAsync(Arg.Is<IEnumerable<string>>(ids => ids.Contains("c1")));
+        }
+
+        private static GameScore Score(string game, string user, int score, DateTime at, double? time = null, bool record = false) =>
+            new() { Game = game, UserId = user, Username = $"login{user}", Score = score, TimeSeconds = time, PlayedAtUtc = at, IsPersonalBest = record };
+
+        private async Task<CreditsRenderedSection> BuildSectionAsync(CreditsSectionConfig section)
+        {
+            section.Title = "Leaders";
+            section.EntryFormatTemplate = "{name}: {detail}";
+            var payload = await _builder.BuildPayloadAsync(CreateProfile(new CreditsProfileConfig
+            {
+                TimeWindow = new CreditsTimeWindowConfig { Mode = CreditTimeWindowModes.RollingLookback, LookbackValue = 2, LookbackUnit = CreditLookbackUnits.Hours },
+                Exclusions = new CreditsExclusionConfig { ExcludedUsernames = ["login9"] },
+                Sections = [section]
+            }), null, CreditSampleModes.Off);
+            return Assert.Single(payload.Sections);
+        }
+
+        [Fact]
+        public async Task GameLeaders_SkipExcludedPeopleAndPlaysOutsideTheWindow()
+        {
+            await using (var scope = _provider.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                db.GameScores.AddRange(
+                    Score(ScoredGames.Golf, "9", 99, _now.AddMinutes(-10)),
+                    Score(ScoredGames.Golf, "1", 80, _now.AddMinutes(-10), record: true),
+                    Score(ScoredGames.Golf, "2", 70, _now.AddMinutes(-10)),
+                    Score(ScoredGames.Golf, "3", 95, _now.AddHours(-5), record: true),
+                    Score(ScoredGames.TimeTrial, "1", 0, _now.AddMinutes(-10), 14.5),
+                    Score(ScoredGames.TimeTrial, "2", 0, _now.AddMinutes(-10), 12.5));
+                await db.SaveChangesAsync();
+            }
+
+            var leaders = await BuildSectionAsync(new CreditsSectionConfig { SourceTypes = [CreditSectionSources.OverlayGameLeaders], SortMode = CreditSortModes.HighestAmount });
+            Assert.Equal(2, leaders.Entries.Count);
+            Assert.StartsWith("login1: Golf", leaders.Entries[0].FormattedText);
+            Assert.StartsWith("login2: ", leaders.Entries[1].FormattedText);
+
+            var golf = await BuildSectionAsync(new CreditsSectionConfig
+            {
+                SourceTypes = [CreditSectionSources.OverlayGameLeaders],
+                Games = [ScoredGames.Golf],
+                ShowTopPlayers = true,
+                SortMode = CreditSortModes.HighestAmount
+            });
+            Assert.Equal(["1", "2"], golf.Entries.Select(x => x.FormattedText[5..6]));
+
+            var records = await BuildSectionAsync(new CreditsSectionConfig { SourceTypes = [CreditSectionSources.NewGameRecords] });
+            Assert.Contains("personal best", Assert.Single(records.Entries).FormattedText);
+        }
+
+        [Fact]
+        public async Task PrizeWinnersAndGameNights_OnlyShowViewersFromTheWindow()
+        {
+            await using (var scope = _provider.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                db.PrizeWinners.AddRange(
+                    new PrizeWinner { Game = PrizeGames.Wheel, UserId = "1", Username = "login1", Label = "login1", WonAtUtc = _now.AddMinutes(-5) },
+                    new PrizeWinner { Game = PrizeGames.UfoClaw, Label = "Free Game", WonAtUtc = _now.AddMinutes(-5) },
+                    new PrizeWinner { Game = PrizeGames.Wheel, UserId = "2", Username = "login2", Label = "login2", WonAtUtc = _now.AddHours(-5) });
+                db.GameNights.Add(new GameNight
+                {
+                    Name = "Friday",
+                    StartedAtUtc = _now.AddHours(-1),
+                    EndedAtUtc = _now.AddMinutes(-1),
+                    Standings = [new GameNightStanding { UserId = "1", Username = "login1", Place = 1, Points = 10 }]
+                });
+                await db.SaveChangesAsync();
+            }
+
+            var winners = await BuildSectionAsync(new CreditsSectionConfig { SourceTypes = [CreditSectionSources.WheelUfoWinners] });
+            Assert.Equal("login1: Wheel", Assert.Single(winners.Entries).FormattedText);
+            var night = await BuildSectionAsync(new CreditsSectionConfig { SourceTypes = [CreditSectionSources.GameNightStandings] });
+            Assert.Equal("login1: #1 in Friday", Assert.Single(night.Entries).FormattedText);
         }
 
         [Fact]

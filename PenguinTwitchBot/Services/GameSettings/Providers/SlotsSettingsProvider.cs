@@ -7,6 +7,9 @@ namespace PenguinTwitchBot.Services.GameSettings.Providers;
 
 public class SlotsSettingsProvider : IGameSettingsFormProvider
 {
+    private const int MaxMessages = 200;
+    private const int MaxMessageLength = 300;
+
     public string DisplayName => "Slots";
     public string? Description => "Slot machine with configurable emotes and payout multipliers";
     public string Icon => "ViewWeek";
@@ -22,6 +25,8 @@ public class SlotsSettingsProvider : IGameSettingsFormProvider
             [Slots.GAMESETTING_FIRST_2_MULTIPLIER]  = MaxBetSettings.ClampPayoutMultiplier(await svc.GetDoubleSetting(Slots.GAMENAME, Slots.GAMESETTING_FIRST_2_MULTIPLIER, 2.5)),
             [Slots.GAMESETTING_LAST_2_MULTIPLIER]   = MaxBetSettings.ClampPayoutMultiplier(await svc.GetDoubleSetting(Slots.GAMENAME, Slots.GAMESETTING_LAST_2_MULTIPLIER, 1.5)),
             [Slots.GAMESETTING_EMOTES]              = await svc.GetStringSetting(Slots.GAMENAME, Slots.GAMESETTING_EMOTES, string.Join(",", Slots.GetDefaultEmotes())),
+            [Slots.GAMESETTING_WIN_MESSAGES]        = await svc.GetStringSetting(Slots.GAMENAME, Slots.GAMESETTING_WIN_MESSAGES, Slots.DefaultWinMessages),
+            [Slots.GAMESETTING_LOSE_MESSAGES]       = await svc.GetStringSetting(Slots.GAMENAME, Slots.GAMESETTING_LOSE_MESSAGES, Slots.DefaultLoseMessages),
             [MaxBetSettings.GameOverrideSettingName] = await GameSettingsProviderHelpers.LoadMaxBetOverrideAsync(serviceProvider, Slots.GAMENAME),
         };
     }
@@ -36,8 +41,13 @@ public class SlotsSettingsProvider : IGameSettingsFormProvider
             svc.SetDoubleSetting(Slots.GAMENAME, Slots.GAMESETTING_LAST_2_MULTIPLIER, Get<double>(values, Slots.GAMESETTING_LAST_2_MULTIPLIER)),
             svc.SetStringSetting(Slots.GAMENAME, Slots.GAMESETTING_EMOTES,
                 string.Join(',', Get<string>(values, Slots.GAMESETTING_EMOTES).Split(',').Select(e => e.Trim()).Where(e => e.Length > 0))),
+            SaveMessages(Slots.GAMESETTING_WIN_MESSAGES),
+            SaveMessages(Slots.GAMESETTING_LOSE_MESSAGES),
             GameSettingsProviderHelpers.SaveMaxBetOverrideAsync(serviceProvider, values, Slots.GAMENAME)
         );
+
+        Task SaveMessages(string key) =>
+            svc.SetStringSetting(Slots.GAMENAME, key, string.Join('\n', Slots.SplitMessages(Get<string>(values, key))));
     }
 
     public string? Validate(Dictionary<string, object?> values)
@@ -55,6 +65,12 @@ public class SlotsSettingsProvider : IGameSettingsFormProvider
         }.Select(key => Get<double>(values, key));
         if (multipliers.Any(value => !double.IsFinite(value) || value is < 0d or > MaxBetSettings.MaximumSafePayoutMultiplier))
             return $"Payout multipliers must be between 0 and {MaxBetSettings.MaximumSafePayoutMultiplier:N0}.";
+        foreach (var key in new[] { Slots.GAMESETTING_WIN_MESSAGES, Slots.GAMESETTING_LOSE_MESSAGES })
+        {
+            var messages = Slots.SplitMessages(Get<string>(values, key));
+            if (messages.Length > MaxMessages || messages.Any(message => message.Length > MaxMessageLength))
+                return $"{key} can have up to {MaxMessages} lines of up to {MaxMessageLength} characters each.";
+        }
         return ValidateMaxBetOverride(values);
     }
 
@@ -81,6 +97,17 @@ public class SlotsSettingsProvider : IGameSettingsFormProvider
             Fields =
             [
                 new() { Key = Slots.GAMESETTING_EMOTES, Label = "Emotes", FieldType = GameSettingFieldType.String, Required = true, HelperText = "Comma-separated, 3–12 emotes" },
+            ]
+        },
+        new()
+        {
+            Title = "Messages",
+            Description = "One message per line. One is picked at random after each spin. {Name} is the viewer. Leave a box empty for no message.",
+            Icon = "Chat",
+            Fields =
+            [
+                new() { Key = Slots.GAMESETTING_WIN_MESSAGES, Label = "Winning Messages", FieldType = GameSettingFieldType.MultilineString },
+                new() { Key = Slots.GAMESETTING_LOSE_MESSAGES, Label = "Losing Messages", FieldType = GameSettingFieldType.MultilineString },
             ]
         },
     ];

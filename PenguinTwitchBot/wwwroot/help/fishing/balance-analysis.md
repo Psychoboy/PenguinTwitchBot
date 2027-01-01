@@ -81,7 +81,7 @@ The table shows when casual, regular and heavy players finish each set, with you
 
 ### Before and after a reset
 
-**Reset All User Data** deletes the history this page uses, so the bot saves how your viewers fish first. It uses the saved habits until there are 8 new streams, then switches to recent ones. **Save Viewer Habits** saves them yourself, for the number of days you last calculated with.
+**End Season & Reset** deletes the history this page uses, so the bot saves how your viewers fish first. It uses the saved habits until there are 8 new streams, then switches to recent ones. **Save Viewer Habits** saves them yourself, for the number of days you last calculated with.
 
 To start a new season with new prices:
 

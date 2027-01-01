@@ -235,6 +235,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
                 NullLogger<BalloonAscentService>.Instance);
         }
 
+        private readonly Mock<global::PenguinTwitchBot.Bot.Commands.Games.Records.IGameScoreService> _golfScores = new();
+
         private GolfGameService CreateGolfService(
             IDropRegistry? dropRegistry = null,
             IDropGamesSettingsService? settingsService = null)
@@ -249,7 +251,8 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
                 _dispatcher.Object,
                 settingsService ?? CreateSettingsService(),
                 dropRegistry ?? CreateDropRegistry(),
-                NullLogger<GolfGameService>.Instance);
+                NullLogger<GolfGameService>.Instance,
+                gameScoreService: _golfScores.Object);
         }
 
         [Fact]
@@ -4290,6 +4293,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
 
             VerifyGolfEvent(DefaultCommandEventTypes.GolfLose, Times.Once());
             VerifyGolfEvent(DefaultCommandEventTypes.GolfWin, Times.Never());
+            Assert.Single(_golfScores.Invocations);
         }
 
         [Fact]

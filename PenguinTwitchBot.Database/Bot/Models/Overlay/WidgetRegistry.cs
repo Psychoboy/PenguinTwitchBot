@@ -26,6 +26,8 @@ namespace PenguinTwitchBot.Database.Bot.Models.Overlay
             new(EmoteEffectsWidget.Type, "Emote Effects", "/emotes.html", 1920, 1080),
             new("fishing",   "Fishing",   "/fishing.html",    500,  300),
             new("fishing_tournaments", "Fishing Tournaments", "/fishing-tournaments.html", 620, 380),
+            new("fishing_goal", "Fishing Goal", "/fishing-goal.html", 480, 110),
+            new("game_night", "Game Night Standings", "/game-night.html", 420, 360),
             new("wheel",     "Wheel",     "/wheel.html",      1920,  1080),
             new("ufoclaw",   "UFO Claw",  "/ufo.html",        1920,  1080),
             new("chat",      "Chat",      "/chat.html",       400,  600),

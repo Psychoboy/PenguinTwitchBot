@@ -228,7 +228,7 @@ namespace PenguinTwitchBot.Application.DropGameNotifications
                     }
                 }
 
-                if (creditsCollector != null && (record.IsWin || record.IsBullseye || record.RacePlacement == 1))
+                if (creditsCollector != null && !record.EventArgs.IsTest && (record.IsWin || record.IsBullseye || record.RacePlacement == 1))
                 {
                     await creditsCollector.RecordCustomEventAsync(
                         CreditEventTypes.DropGameWin,

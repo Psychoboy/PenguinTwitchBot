@@ -2,12 +2,15 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using PenguinTwitchBot.Bot.Commands.Fishing;
+using PenguinTwitchBot.Bot.Commands.Games.Records;
 using PenguinTwitchBot.Bot.Commands.Moderation;
 using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.TwitchServices;
 using PenguinTwitchBot.Database.Bot.Core;
 using PenguinTwitchBot.Database.Bot.Models.Credits;
 using PenguinTwitchBot.Database.Repository;
+using PenguinTwitchBot.Services;
 
 namespace PenguinTwitchBot.Bot.Overlay.Credits
 {
@@ -18,8 +21,15 @@ namespace PenguinTwitchBot.Bot.Overlay.Credits
         CreditsAvatarResolver avatarResolver,
         IServiceBackbone serviceBackbone,
         IKnownBots knownBots,
-        ITwitchService twitchService)
+        ITwitchService twitchService,
+        IDisplayNameResolver? displayNames = null,
+        IGameScoreService? gameScores = null,
+        IFishingSeasonService? fishingSeasons = null,
+        IFishingGoalService? fishingGoals = null,
+        IFishingChannelGoalService? channelGoal = null)
     {
+        private const int MaxLeaders = 100;
+
         private static readonly string[] FakeSampleUsers =
         [
             "TheNickNZ", "CheckYorSix", "TexasHornyToad", "N8tronic", "Kerzan01",
@@ -222,6 +232,7 @@ namespace PenguinTwitchBot.Bot.Overlay.Credits
                         channelRoleViewers,
                         exclusionContext,
                         candidates);
+                    await CollectLeadersAsync(db, source!, section, window, exclusionContext, candidates, cancellationToken);
                 }
 
                 var processed = ProcessSectionCandidates(section, candidates);
@@ -579,6 +590,132 @@ namespace PenguinTwitchBot.Bot.Overlay.Credits
             }
         }
 
+        // These sources rank people already, so each is one query for just what the section shows.
+        private async Task CollectLeadersAsync(
+            IUnitOfWork db,
+            string source,
+            CreditsSectionConfig section,
+            ResolvedCreditsWindow window,
+            ExclusionContext exclusions,
+            List<CandidateEntry> target,
+            CancellationToken cancellationToken)
+        {
+            var found = new List<CandidateEntry>();
+            switch (source)
+            {
+                case CreditSectionSources.OverlayGameLeaders when gameScores != null:
+                    foreach (var game in ScoredGames.All.Where(x => section.Games.Count == 0 || section.Games.Contains(x.Key)))
+                    {
+                        foreach (var leader in await gameScores.GetLeadersAsync(game, window.StartUtc, "best", MaxLeaders, window.EndUtc))
+                        {
+                            if (game.Record == ScoreRecordKind.None ? leader.Wins == 0 : game.Record == ScoreRecordKind.Score && leader.BestScore <= 0) continue;
+                            var value = game.Record == ScoreRecordKind.None
+                                ? $"{leader.Wins} {(leader.Wins == 1 ? "win" : "wins")}"
+                                : ScoredGames.FormatValue(game, leader.BestScore, leader.BestTime);
+                            // Times stay in order without an amount, since amounts sort highest first.
+                            var amount = game.Record switch
+                            {
+                                ScoreRecordKind.Time => 0,
+                                ScoreRecordKind.None => leader.Wins,
+                                _ => leader.BestScore
+                            };
+                            Add(leader.UserId, leader.Name, amount, $"{game.Name}: {value}", window.EndUtc, game.Key);
+                        }
+                    }
+                    break;
+
+                case CreditSectionSources.NewGameRecords:
+                    foreach (var row in await db.GameScores
+                                 .Find(x => (x.IsPersonalBest || x.IsChannelRecord) && x.PlayedAtUtc >= window.StartUtc && x.PlayedAtUtc <= window.EndUtc)
+                                 .AsNoTracking()
+                                 .ToListAsync(cancellationToken))
+                    {
+                        if (ScoredGames.Find(row.Game) is not { } game || (section.Games.Count > 0 && !section.Games.Contains(game.Key))) continue;
+                        Add(row.UserId, row.Username, row.Score,
+                            $"{game.Name}: {ScoredGames.FormatValue(game, row.Score, row.TimeSeconds)} ({(row.IsChannelRecord ? "channel record" : "personal best")})",
+                            row.PlayedAtUtc);
+                    }
+                    break;
+
+                case CreditSectionSources.WheelUfoWinners:
+                    foreach (var row in await db.PrizeWinners
+                                 .Find(x => x.Username != null && x.WonAtUtc >= window.StartUtc && x.WonAtUtc <= window.EndUtc)
+                                 .AsNoTracking()
+                                 .ToListAsync(cancellationToken))
+                    {
+                        Add(row.UserId ?? string.Empty, row.Username!, 1, row.Game == PrizeGames.Wheel ? "Wheel" : "UFO Claw", row.WonAtUtc);
+                    }
+                    break;
+
+                case CreditSectionSources.GameNightStandings:
+                    var night = await db.GameNights
+                        .Find(x => x.EndedAtUtc >= window.StartUtc && x.EndedAtUtc <= window.EndUtc)
+                        .AsNoTracking()
+                        .Include(x => x.Standings)
+                        .OrderByDescending(x => x.EndedAtUtc)
+                        .FirstOrDefaultAsync(cancellationToken);
+                    foreach (var row in night?.Standings ?? [])
+                    {
+                        Add(row.UserId, row.Username, row.Points, $"#{row.Place} in {night!.Name}", night.EndedAtUtc!.Value);
+                    }
+                    break;
+
+                case CreditSectionSources.FishingSeasonLeaders when fishingSeasons != null:
+                    foreach (var row in (await fishingSeasons.PreviewAsync(MaxLeaders)).Standings.Where(x => x.Board == section.SeasonBoard))
+                    {
+                        var value = FishingSeasonBoards.Format(row.Board, row.Value);
+                        Add(row.UserId, row.Username, (decimal)Math.Round(row.Value, 2), row.FishName == null ? value : $"{row.FishName}, {value}", window.EndUtc);
+                    }
+                    break;
+
+                case CreditSectionSources.FishingGoalsCompleted:
+                    foreach (var row in await db.FishingGoalCompletions
+                                 .Find(x => x.CompletedAtUtc >= window.StartUtc && x.CompletedAtUtc <= window.EndUtc)
+                                 .AsNoTracking()
+                                 .ToListAsync(cancellationToken))
+                    {
+                        Add(row.UserId, row.Username, 1, row.GoalName, row.CompletedAtUtc);
+                    }
+                    break;
+
+                case CreditSectionSources.FishingStreaks when fishingGoals != null:
+                    foreach (var (userId, username, streams) in (await fishingGoals.GetStreaksAsync(MaxLeaders)).Where(x => x.Streams > 1))
+                    {
+                        Add(userId, username, streams, $"{streams} streams in a row", window.EndUtc);
+                    }
+                    break;
+
+                case CreditSectionSources.ChannelGoalContributors when channelGoal != null:
+                    if (!(await channelGoal.GetSettingsAsync()).Enabled) break;
+                    foreach (var row in await db.FishCatches
+                                 .Find(x => x.CaughtAt >= window.StartUtc && x.CaughtAt <= window.EndUtc)
+                                 .GroupBy(x => x.UserId)
+                                 .Select(g => new { UserId = g.Key, Username = g.Max(x => x.Username), Count = g.Count() })
+                                 .OrderByDescending(x => x.Count)
+                                 .Take(MaxLeaders)
+                                 .ToListAsync(cancellationToken))
+                    {
+                        Add(row.UserId, row.Username ?? string.Empty, row.Count, $"{row.Count} fish", window.EndUtc);
+                    }
+                    break;
+            }
+
+            if (found.Count == 0) return;
+
+            var userIds = found.Select(x => x.UserId).ToList();
+            var names = displayNames == null ? new Dictionary<string, string>() : await displayNames.ByUserIdsAsync(userIds, cancellationToken);
+            var logins = displayNames == null ? new Dictionary<string, string>() : await displayNames.LoginsByUserIdsAsync(userIds, cancellationToken);
+            var people = found
+                .Select(x => x with { DisplayName = names.Get(x.UserId, x.DisplayName), Username = UsernameNormalizer.Normalize(logins.Get(x.UserId, x.Username)) })
+                .Where(x => !IsExcludedUser(x.Username, false, exclusions) && MatchesDetailFilter(x.Detail, section.DetailFilter));
+            // Excluded people are already gone, so the next in line leads.
+            if (source == CreditSectionSources.OverlayGameLeaders && !section.ShowTopPlayers) people = people.DistinctBy(x => x.Group);
+            target.AddRange(people);
+
+            void Add(string userId, string username, decimal amount, string detail, DateTime at, string? group = null) =>
+                found.Add(new CandidateEntry(userId, username, username, null, amount, detail, null, at, source, false, null, found.Count, group));
+        }
+
         private void AddFilteredCreditEvents(
             List<CreditEvent> events,
             string targetEventType,
@@ -899,7 +1036,7 @@ namespace PenguinTwitchBot.Bot.Overlay.Credits
             if (c.IsAnonymous)
                 return $"anon:{c.EventType}:{c.OccurredAtUtc.Ticks}";
             if (!string.IsNullOrWhiteSpace(c.UserId))
-                return $"id:{c.UserId}";
+                return $"id:{c.UserId}:{c.Group}";
             if (!string.IsNullOrWhiteSpace(c.Username))
                 return $"user:{c.Username}";
             return $"name:{c.DisplayName}";
@@ -963,6 +1100,14 @@ namespace PenguinTwitchBot.Bot.Overlay.Credits
                 CreditSectionSources.FishingTopAnglers => (500 - index * 95, $"{500 - index * 95} gold", null),
                 CreditSectionSources.DropGameWinners => (95 - index * 10, index % 2 == 0 ? "Parachute" : "Plinko", null),
                 CreditSectionSources.GiveawayWinners => (1, "Steam Key", null),
+                CreditSectionSources.OverlayGameLeaders => (100 - index * 3, $"{ScoredGames.All[index % 5].Name}: {100 - index * 3}", null),
+                CreditSectionSources.NewGameRecords => (98 - index * 4, $"{ScoredGames.All[index % 5].Name}: {98 - index * 4} ({(index == 0 ? "channel record" : "personal best")})", null),
+                CreditSectionSources.WheelUfoWinners => (1, index % 2 == 0 ? "Wheel" : "UFO Claw", null),
+                CreditSectionSources.GameNightStandings => (42 - index * 6, $"#{index + 1} in Game Night", null),
+                CreditSectionSources.FishingSeasonLeaders => (25000 - index * 3000, $"{25000 - index * 3000:N0}g", null),
+                CreditSectionSources.FishingGoalsCompleted => (Math.Max(1, 4 - index), "Catch 5 fish", null),
+                CreditSectionSources.FishingStreaks => (Math.Max(2, 12 - index * 2), $"{Math.Max(2, 12 - index * 2)} streams in a row", null),
+                CreditSectionSources.ChannelGoalContributors => (Math.Max(1, 30 - index * 5), $"{Math.Max(1, 30 - index * 5)} fish", null),
                 CreditSectionSources.SongRequesters => (3 - Math.Min(2, index), "3 requests", null),
                 CreditSectionSources.Moderators => (1, "Moderator", null),
                 CreditSectionSources.Vips => (1, "VIP", null),
@@ -1110,7 +1255,8 @@ namespace PenguinTwitchBot.Bot.Overlay.Credits
             string EventType,
             bool IsAnonymous,
             string? Role,
-            int? StaticOrder = null);
+            int? StaticOrder = null,
+            string? Group = null);
 
         private sealed record ExclusionContext(
             CreditsExclusionConfig Config,

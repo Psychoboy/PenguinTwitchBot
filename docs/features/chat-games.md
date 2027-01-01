@@ -77,19 +77,20 @@ With the defaults, viewers win slightly more than half the time, so balances gro
 | Last 2 Match (with bet) | 1.5 | For any other pair |
 | 2 of a Kind (from prize pool) | 0.3 | The part of the free prize that a pair pays |
 | Emotes | 5 emotes | Which emotes spin, from 3 to 12. Fewer emotes means more wins |
+| Winning Messages, Losing Messages | A built-in list | What the bot adds after a spin, picked at random. One per line, and `{Name}` is the viewer. Empty means no message |
 
 **Fixed:** the free prizes, from 50 to 1,000 points depending on the emote, and the smallest bet, which has to be more than 25.
 
 ## Heist
 
-Someone starts with `!heist 100`, and others join with their own bets until the join window ends. Each person then escapes or gets caught. Survivors are paid their bet times the multiplier, and the rest lose theirs.
+Someone starts with `!heist 100`, and others join with their own bets until the join window ends. Each person then escapes or gets caught. Survivors get their bet back, plus their bet times the multiplier. The rest lose theirs.
 
 | Setting | Default | What it does |
 |---|---|---|
 | Join Window (seconds) | 300 | How long others can join |
 | Cooldown (seconds) | 300 | The pause before the next heist |
 | Minimum Bet | 100 | The smallest bet |
-| Win Multiplier | 1.5 | What survivors get |
+| Win Multiplier | 1.5 | What survivors win on top of their bet. At `1.5`, a bet of 100 gets back 250 |
 | Game Stages | | The four parts of the story |
 
 **Fixed:** everyone has a 60% chance to escape, however big the crew is.

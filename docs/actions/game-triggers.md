@@ -188,6 +188,16 @@ Every trigger here gives you `%TargetDisplayName%`, `%Amount%`.
 | Failed | When a steal attempt fails and points are lost |
 | Target Too Poor | When the target user doesn't have enough points to steal |
 
+## Game records and game night
+
+Records cover Parachute, Plinko, Balloon, Golf and every racing mode. They give you `%Game%`, `%Score%`, `%PreviousScore%`, `%User%`, `%DisplayName%` and `%UserId%`. For time trials the scores are times. Someone who beats their own best and the channel record at once runs both triggers.
+
+| Trigger | Runs |
+|---|---|
+| New Personal Best | When a player beats their own best. Their first play doesn't count |
+| New Channel Record | When a player beats everyone's best |
+| Game Night - Ended | When a [game night](/guides/games#run-a-game-night) ends. Gives you `%GameNight%`, `%Winners%`, `%Points%`, `%Rounds%`, `%PlayerCount%`, `%Standings%` |
+
 ## Fishing
 
 | Trigger | Runs |
@@ -198,6 +208,9 @@ Every trigger here gives you `%TargetDisplayName%`, `%Amount%`.
 | Tournament End | When a tournament ends and the winners are settled |
 | Fishing Item Broken | When a rod, line, reel, tackle box or net wears out |
 | Fishing Accident | When something goes wrong, such as a snapped line or a lost tackle box |
+| Fishing Goal Completed | When a player finishes a [goal](../features/fishing.md#goals). Gives you `%Goal%`, `%Period%`, `%Target%`, `%Gold%`, `%Points%` (such as `500 Points, 2 Tickets`), `%DisplayName%`, `%UserId%` |
+| Channel Goal Reached | When everyone together fills the channel goal. Gives you `%Goal%`, `%Target%`, `%TimesReached%`, and the player who landed the last fish |
+| Fishing Season Ended | When you end a season. Gives you `%Season%`, `%First%`, `%Second%`, `%Third%`, `%FirstGold%`, `%PlayerCount%`, `%TotalCatches%` |
 
 **A catch** gives you `%user%` and:
 

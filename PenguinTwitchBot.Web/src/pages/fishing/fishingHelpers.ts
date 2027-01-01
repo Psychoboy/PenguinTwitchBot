@@ -68,3 +68,11 @@ export function compareTierToEquipped(
   if (item.tierValue < equipped.tierValue) return 'Downgrade';
   return 'Sidegrade';
 }
+
+export const SEASON_BOARD_TITLES: Record<string, string> = {
+  Gold: 'Most Gold',
+  Catches: 'Most Catches',
+  MostValuable: 'Most Valuable Catch',
+  Heaviest: 'Heaviest Catch',
+  SnapLoss: 'Most Gold Lost to Accidents',
+};

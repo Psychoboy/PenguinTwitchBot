@@ -28,6 +28,7 @@ import {
   EyeOff,
   Gift,
   GripVertical,
+  History,
   Lock,
   MessageSquare,
   Palette,
@@ -56,6 +57,7 @@ import { dbToGain, gainToDb } from './shared/audioDecibels';
 import { DecibelVolumeSlider } from './shared/DecibelVolumeSlider';
 import { GameOutcomeAutomationPanel } from './shared/GameOutcomeAutomationPanel';
 import { OverlayGameLayout } from './shared/OverlayGameLayout';
+import { PrizeWinnersPanel } from './shared/PrizeWinnersPanel';
 import { UfoClawMessagesEditor } from './UfoClawMessagesEditor';
 
 function newClientId(): string {
@@ -379,6 +381,9 @@ export function UfoClawPage() {
               </Tabs.Tab>
               <Tabs.Tab value="messages" leftSection={<MessageSquare size={14} />}>
                 Messages & Chat
+              </Tabs.Tab>
+              <Tabs.Tab value="history" leftSection={<History size={14} />}>
+                History
               </Tabs.Tab>
               <Tabs.Tab value="automation" leftSection={<Zap size={14} />}>
                 Automation
@@ -910,6 +915,10 @@ export function UfoClawPage() {
                   onChange={(messages) => updateSettings((cur) => ({ ...cur, messages }))}
                 />
               </Stack>
+            </Tabs.Panel>
+
+            <Tabs.Panel value="history">
+              <PrizeWinnersPanel game="ufoclaw" sourceLabel="Prize set" />
             </Tabs.Panel>
 
             {/* TAB 5: AUTOMATION */}

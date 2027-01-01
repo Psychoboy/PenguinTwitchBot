@@ -88,6 +88,9 @@ export interface CreditsSectionConfig {
   detailFilter?: string | null;
   includeAllChannelRoleMembers: boolean;
   fishingRankBy: string;
+  games: string[];
+  showTopPlayers: boolean;
+  seasonBoard: string;
   customCssClass?: string | null;
   staticEntries: CreditsStaticEntry[];
 }
@@ -168,6 +171,14 @@ export const CREDIT_SECTION_SOURCES = [
   { key: 'GiveawayWinners', label: 'Giveaway Winners', group: 'Bot Features' },
   { key: 'FishingTopAnglers', label: 'Fishing Top Anglers', group: 'Bot Features' },
   { key: 'DropGameWinners', label: 'Drop Game Winners', group: 'Bot Features' },
+  { key: 'OverlayGameLeaders', label: 'Overlay Game Leaders', group: 'Bot Features' },
+  { key: 'NewGameRecords', label: 'New Game Records', group: 'Bot Features' },
+  { key: 'WheelUfoWinners', label: 'Wheel & UFO Claw Winners', group: 'Bot Features' },
+  { key: 'GameNightStandings', label: 'Game Night Standings', group: 'Bot Features' },
+  { key: 'FishingSeasonLeaders', label: 'Fishing Season Leaders', group: 'Bot Features' },
+  { key: 'FishingGoalsCompleted', label: 'Fishing Goals Completed', group: 'Bot Features' },
+  { key: 'FishingStreaks', label: 'Fishing Streaks', group: 'Bot Features' },
+  { key: 'ChannelGoalContributors', label: 'Channel Goal Contributors', group: 'Bot Features' },
   { key: 'SongRequesters', label: 'Song Requesters', group: 'Bot Features' },
   { key: 'CustomStatic', label: 'Custom / Static Cast', group: 'Custom & Dynamic' },
   { key: 'ManualActionEntries', label: 'Action-Added Entries', group: 'Custom & Dynamic' },
@@ -264,6 +275,9 @@ export function normalizeProfileConfig(raw: Record<string, unknown> | null | und
           detailFilter: null,
           includeAllChannelRoleMembers: false,
           fishingRankBy: 'Gold',
+          games: [],
+          showTopPlayers: false,
+          seasonBoard: 'Gold',
           customCssClass: null,
           staticEntries: [],
         }),

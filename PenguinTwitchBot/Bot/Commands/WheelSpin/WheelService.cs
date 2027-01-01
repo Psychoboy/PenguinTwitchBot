@@ -8,6 +8,7 @@ using PenguinTwitchBot.Bot.Notifications;
 using PenguinTwitchBot.Extensions;
 using PenguinTwitchBot.Database.Repository;
 using Quartz.Core;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -23,13 +24,15 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
         Application.Notifications.IPenguinDispatcher dispatcher,
         IGameSettingsService gameSettingsService,
         ILogger<WheelService> logger,
-        TimeProvider? timeProvider = null) :
+        TimeProvider? timeProvider = null,
+        Games.Records.IPrizeWinnerService? prizeWinners = null) :
         BaseCommandService(serviceBackbone, commandHandler, "WheelService", dispatcher), IHostedService, IWheelService
     {
         private readonly JsonSerializerOptions jsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
         private int WinningIndex { get; set; }
         private Wheel? CurrentWheel { get; set; } = null;
         private readonly List<string> nameEntries = [];
+        private readonly ConcurrentDictionary<string, string> nameEntryUserIds = new(StringComparer.OrdinalIgnoreCase);
         private Wheel? nameWheel = null;
         private bool nameWheelActive = false;
         private bool nameWheelShown = false;
@@ -51,6 +54,7 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
             
             nameWheelActive = true;
             nameEntries.Clear();
+            nameEntryUserIds.Clear();
             nameWheel = null;
             await ServiceBackbone.SendChatMessage($"The viewer wheel is now open! Type !{defaultCommand.CustomCommandName} to enter the wheel.");
         }
@@ -442,6 +446,20 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
                     { "WinningIndex", index.ToString() },
                     { "IsNameWheel", nameWheel != null ? "true" : "false" }
                 });
+
+            if (prizeWinners != null)
+            {
+                // Saved wheels have an id; the viewers' wheel doesn't.
+                var isViewer = wheel.Id == Guid.Empty;
+                await prizeWinners.RecordAsync(new()
+                {
+                    Game = Games.Records.PrizeGames.Wheel,
+                    SourceName = isViewer ? "Viewers" : wheel.Name ?? string.Empty,
+                    Label = winner.Label,
+                    UserId = isViewer ? nameEntryUserIds.GetValueOrDefault(winner.Label) : null,
+                    Username = isViewer ? winner.Label : null
+                });
+            }
         }
 
         public override async Task<CommandResult> OnCommand(object? sender, CommandEventArgs e)
@@ -468,6 +486,7 @@ namespace PenguinTwitchBot.Bot.Commands.WheelSpin
                         if (nameWheelActive && !ServiceBackbone.IsKnownBot(e.Name) && nameEntries.Contains(e.Name) == false)
                         {
                             nameEntries.Add(e.Name);
+                            nameEntryUserIds[e.Name] = e.UserId;
                             if (nameWheel != null && nameWheelShown)
                             {
                                 nameWheel.Properties.Add(new WheelProperty { Label = e.Name });

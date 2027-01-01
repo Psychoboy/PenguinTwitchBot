@@ -83,7 +83,7 @@ public class HeistSettingsProvider : IGameSettingsFormProvider
                 new() { Key = Heist.COOLDOWN, Label = "Cooldown (seconds)", FieldType = GameSettingFieldType.Int, Min = 1, HelperText = "Seconds between games" },
                 new() { Key = Heist.JOINTIME, Label = "Join Window (seconds)", FieldType = GameSettingFieldType.Int, Min = 1, HelperText = "Seconds viewers can join" },
                 new() { Key = Heist.MINBET, Label = "Minimum Bet", FieldType = GameSettingFieldType.Int, Min = 1, HelperText = "Minimum amount to join" },
-                new() { Key = Heist.WIN_MULTIPLIER, Label = "Win Multiplier", FieldType = GameSettingFieldType.Double, Min = 1.0, Max = MaxBetSettings.MaximumSafePayoutMultiplier, HelperText = "Survivor payout multiplier" },
+                new() { Key = Heist.WIN_MULTIPLIER, Label = "Win Multiplier", FieldType = GameSettingFieldType.Double, Min = 1.0, Max = MaxBetSettings.MaximumSafePayoutMultiplier, HelperText = "Paid on top of the returned bet. At 1.5, a 100 bet gets back 250." },
                 GameSettingsProviderHelpers.MaxBetOverrideField(),
             ]
         },
