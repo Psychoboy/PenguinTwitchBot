@@ -747,6 +747,7 @@ export function EventFlowPanel({ editor }: { editor: StarshipEventEditor }) {
                   <TextInput
                     size="xs"
                     label="Choice Hint (shown to voters)"
+                    placeholder="Leave empty for an automatic hint"
                     maxLength={160}
                     value={selectedChoice.hint}
                     onChange={(e) =>

@@ -56,6 +56,7 @@ Each vote step offers two to four choices with IDs unique within that step. Thre
 | Reward Multiplier | 10-300% of the configured point reward; later steps combine with earlier multipliers |
 | Loss Multiplier | 0-300% exposure against unbanked balances, subject to the profile's loss rules and balance protection |
 | Next Step | The named step opened by this choice; targets may be shared to merge branches |
+| Choice Hint | Optional text shown to voters on the overlay, in chat and on the website. It replaces the automatic hint; leave it empty to keep the automatic one |
 | Reveals Rarity | Shows the event's seeded rarity; requires a reward-profile reference |
 | Ends Without Reward | Resolves the event without rewards or losses |
 

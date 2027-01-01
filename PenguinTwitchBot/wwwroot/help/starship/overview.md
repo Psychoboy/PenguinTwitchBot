@@ -35,7 +35,7 @@ Some events resolve in one vote. Others are mini-voyages made of several steps:
 - **Unidentified Signal**: Scan the signal (reveals rarity), Trace its origin, then Investigate or Continue on course.
 - **Navigation Hazard**: Maneuver (balanced), Raise shields (safer, smaller reward) or Hold course (riskier, bigger reward).
 
-Choices that continue an event are used up once chosen. Each choice can change the success chance, the reward size and the loss exposure. Chat, the overlay and the website do not show those numbers before the vote; each option only says **Immediate bonus** (it pays off or resolves the event now), **Potential bonus later** (it sets up a later step, route or event) or **No bonus**. An immediate bonus can still fail if the event rolls for success. Passing or continuing on course ends an event with no reward and no loss.
+Choices that continue an event are used up once chosen. Each choice can change the success chance, the reward size and the loss exposure. Chat, the overlay and the website do not show those numbers before the vote; each option shows one or two clues instead, such as "Looks risky, could pay off well". Clues point the right way but are never the full picture, so there is still some guessing; which clues appear varies each time an event comes up. Route choices name up to two events the crew may encounter on that route, picked afresh each voyage and putting events that not every route has first; if all offered routes have the same events, no hint is shown. A hint written in the event editor replaces the automatic one. Passing or continuing on course ends an event with no reward and no loss.
 
 ## Hull, Supplies and Stations
 
@@ -49,7 +49,7 @@ Enable **Ship Systems** in voyage settings. New voyages default to six legs, 80 
 - Reward-tier weights shift gradually with voyage progress: the first event after route choice uses the configured odds, and the final event can double the highest tier's weight. The curve is based on voyage percentage, so longer voyages ramp more slowly per event.
 - Starting resources, travel cost, shortage penalty, station amounts/cost, Continue bonus and default event chance are configurable. Resource gains are clamped to 100.
 
-Both widgets show resources and bonus state. Before voting, each choice shows only when its bonus applies; a choice the ship cannot afford shows the supplies it requires. Damage can be reduced by the choice's loss multiplier. The seeded route preview follows safe defaults; the catalog preview uses starting resources and no prior travel.
+Both widgets show resources and bonus state. Before voting, each choice shows its hint; a choice the ship cannot afford shows the supplies it requires. Damage can be reduced by the choice's loss multiplier. The seeded route preview follows safe defaults; the catalog preview uses starting resources and no prior travel.
 
 ## Story
 
@@ -60,7 +60,7 @@ Each event gets a generated subject (for example "the ISV Quiet Meridian" or "th
 Open the **Appearance** tab on the Starship page to restyle both widgets. Everything defaults to the original look.
 
 - **Colours and style:** panel, text, accent, highlight and warning colours, panel opacity, corner radius and font. Tick *Use each ship's own accent colour* to keep the per-voyage ship colour, or untick it to use your accent everywhere.
-- **Show or hide:** animations, join toasts, the route map, bonus notes on choices, vote bars, the odds and loss lines and the path footer.
+- **Show or hide:** animations, join toasts, the route map, hints on choices, vote bars, the odds and loss lines and the path footer.
 - **Overlay visibility:** choose automatic overlays with no overlap (default: hides the small status widget while the large event/result widget is visible), status-on-demand, both-on-demand, or event-on-demand. See **Triggers & Actions** for the manual Show Widget actions.
 - **Custom images:** pick ship images and per-object images (wreck, beacon, debris field, station, route fork) from the media library. They are mixed into the same pool as the built-in art, so each voyage's ship and each event's object is chosen automatically. Switch the built-in art off to use only your images; an object type with no images keeps its built-in art.
 - **Live preview:** the tab shows sample data with your current appearance edits. Press **Save Appearance** to keep them - connected overlays in OBS update immediately, without changing their URLs.

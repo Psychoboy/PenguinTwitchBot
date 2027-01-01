@@ -110,6 +110,46 @@ public class StarshipExpeditionServiceTests
     }
 
     [Fact]
+    public void TtsCrewSignOff_NamesOnlyCurrentRoleHolders()
+    {
+        var pointTypeId = Guid.CreateVersion7();
+        var snapshot = new StarshipExpeditionSnapshot
+        {
+            Status = StarshipExpeditionStatus.Returned,
+            VoyageOutcome = "Triumphant",
+            Ship = new() { Name = "Macaroni Drifter" },
+            Crew =
+            [
+                new() { UserId = "1", DisplayName = "Lee" }, new() { UserId = "2", DisplayName = "gs_capt__ron" },
+                new() { UserId = "3", DisplayName = "Kat" }, new() { UserId = "4", DisplayName = "Ana" }
+            ],
+            CrewRoles = new()
+            {
+                Rules = new() { Enabled = true },
+                Assignments =
+                [
+                    new() { RoleId = StarshipCrewRoleIds.Captain, UserId = "1", EndedAtSequence = 2 },
+                    new() { RoleId = StarshipCrewRoleIds.Captain, UserId = "2" },
+                    new() { RoleId = StarshipCrewRoleIds.Navigator, UserId = "3" }
+                ]
+            },
+            BankedPayouts = [new() { UserId = "1", PointTypeId = pointTypeId, PointTypeName = "Credits", Amount = 157_262_338, IsPaid = true }]
+        };
+
+        Assert.Equal("This is your Captain, gs capt ron, speaking from the Macaroni Drifter. We made it home in triumph! " +
+            "Thank you to our Navigator Kat. " +
+            "The average haul was about 157 million Credits. Until next time!", StarshipExpeditionNarrative.BuildTtsCrewSignOff(snapshot));
+    }
+
+    [Fact]
+    public void TtsCrewSignOff_WorksWithoutRolesShipOrRewards() =>
+        Assert.Equal("This is the ship. Our voyage was cut short. Until next time!",
+            StarshipExpeditionNarrative.BuildTtsCrewSignOff(new()
+            {
+                Status = StarshipExpeditionStatus.Aborted, Crew = [new() { UserId = "1", DisplayName = "Lee" }]
+            }));
+
+    [Fact]
     public void TtsVoyageMessage_DistinguishesPaidAndPendingBanking()
     {
         var pointTypeId = Guid.CreateVersion7();
@@ -1726,7 +1766,7 @@ public class StarshipExpeditionServiceTests
     }
 
     [Fact]
-    public async Task OverlayProjection_ExposesBonusTimingTimelineAndStoryWithoutDuplicatingIt()
+    public async Task OverlayProjection_ExposesHintsTimelineAndStoryWithoutDuplicatingIt()
     {
         var fixture = CreateSalvageFixture();
         fixture.RewardProfiles[0].SuccessChancePercent = 100;
@@ -1736,9 +1776,9 @@ public class StarshipExpeditionServiceTests
 
         var open = StarshipExpeditionOverlaySnapshot.From((await service.GetSnapshotAsync())!);
         var secure = open.CurrentEvent!.Choices.Single(choice => choice.ChoiceId == "secure");
-        Assert.Equal(StarshipExpeditionNarrative.PotentialBonusLater, secure.Hint);
-        Assert.Equal(StarshipExpeditionNarrative.ImmediateBonus, open.CurrentEvent.Choices.Single(choice => choice.ChoiceId == "salvage").Hint);
-        Assert.Equal(StarshipExpeditionNarrative.NoBonus, open.CurrentEvent.Choices.Single(choice => choice.ChoiceId == "pass").Hint);
+        Assert.NotEmpty(secure.Hint);
+        Assert.NotEmpty(open.CurrentEvent.Choices.Single(choice => choice.ChoiceId == "salvage").Hint);
+        Assert.DoesNotContain(",", open.CurrentEvent.Choices.Single(choice => choice.ChoiceId == "pass").Hint);
         Assert.Equal("the ISV Quiet Meridian", open.CurrentEvent.Subject);
 
         await service.VoteAsync(CreateArgs("pilot-id", "Pilot"), "pass");
@@ -3549,6 +3589,62 @@ public class StarshipExpeditionServiceTests
         Assert.Equal(60, Assert.Single(critEvent.RewardOutcomes).EarnedAmount); // 40 (boosted tier) * 150% = 60
         Assert.Contains(shipSystems!.ActiveUpgrades, u => u.Id == "nav-core");
         Assert.Equal(55, shipSystems.Supplies);
+    }
+
+    private static async Task<Dictionary<string, string>> GetRouteHintsAsync(Action<StarshipExpeditionSettings> configure)
+    {
+        var settingsStore = new InMemorySettingsStore();
+        configure(settingsStore.Settings);
+        var service = CreateService(new InMemoryStateStore(), settingsStore: settingsStore);
+        await service.StartExpeditionAsync("moderator", seed: 21);
+        await service.JoinCrewAsync(CreateArgs("captain-id", "Captain"));
+        var route = (await service.AdvanceEventAsync()).CurrentEvent!;
+        Assert.Equal("RouteChoice", route.EventType);
+        return route.Choices.ToDictionary(choice => choice.TargetRoute!, choice => choice.Hint);
+    }
+
+    private static StarshipEventDefinition RouteEvent(string id, string title, string[] routes, string[]? sectors = null, int weight = 1, bool enabled = true) =>
+        StarshipEventCatalog.CreateDefaults().Single(item => item.EventType == "SignalDetected") with
+        {
+            EventType = id, Title = title, AllowedRoutes = [.. routes], AllowedSectors = [.. sectors ?? []], Weight = weight, Enabled = enabled
+        };
+
+    [Fact]
+    public async Task RouteHints_NameUnsharedEncountersFirst()
+    {
+        var hints = await GetRouteHintsAsync(settings =>
+        {
+            settings.CustomRoutes = ["Slipstream Corridor"];
+            settings.DisabledBuiltInSectors = ["Ternion Belt"];
+            settings.EventCatalog =
+            [
+                .. StarshipEventCatalog.CreateDefaults(),
+                RouteEvent("disabled-event", "Disabled Event", ["Core Route"], weight: 50, enabled: false),
+                RouteEvent("sector-event", "Unreachable Event", ["Core Route"], ["Ternion Belt"], 50),
+                RouteEvent("slip-event", "Slip Event", ["Slipstream Corridor"])
+            ];
+        });
+
+        // The shared "Unidentified Signal" only fills in after each route's own events.
+        Assert.Equal("May encounter: Navigation Hazard, Unidentified Signal", hints["Core Route"]);
+        Assert.Equal("May encounter: Derelict Salvage, Unidentified Signal", hints["Frontier Route"]);
+        Assert.Equal("May encounter: Slip Event, Unidentified Signal", hints["Slipstream Corridor"]);
+    }
+
+    [Fact]
+    public async Task RouteHints_KeepWrittenHintsAndStayEmptyWhenRoutesMatch()
+    {
+        var matching = await GetRouteHintsAsync(settings => settings.EventCatalog =
+            [.. StarshipEventCatalog.CreateDefaults().Select(item => item with { AllowedRoutes = [] })]);
+        Assert.All(matching.Values, hint => Assert.Equal(string.Empty, hint));
+
+        var written = await GetRouteHintsAsync(settings => settings.EventCatalog =
+            [.. StarshipEventCatalog.CreateDefaults().Select(item => item.EventType != "RouteChoice" ? item : item with
+            {
+                Choices = [.. item.Choices.Select(choice => choice.ChoiceId == "core" ? choice with { Hint = "The quiet way" } : choice)]
+            })]);
+        Assert.Equal("The quiet way", written["Core Route"]);
+        Assert.StartsWith("May encounter: Derelict Salvage", written["Frontier Route"]);
     }
 
     [Fact]

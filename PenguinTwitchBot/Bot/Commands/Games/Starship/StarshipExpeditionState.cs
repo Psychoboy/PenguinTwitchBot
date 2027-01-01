@@ -200,7 +200,7 @@ public sealed class StarshipExpeditionEventSnapshot
     public DateTimeOffset? ResolvedAtUtc { get; set; }
 }
 
-public sealed class StarshipEventChoiceSnapshot
+public sealed record StarshipEventChoiceSnapshot
 {
     public string ChoiceId { get; init; } = string.Empty;
     public string? NextStepId { get; init; }
@@ -468,8 +468,8 @@ public sealed record StarshipOverlayEventSnapshot(
         expeditionEvent.Sector,
         expeditionEvent.ClosesAtUtc,
         expeditionEvent.Choices.Select((choice, index) => new StarshipOverlayChoice(
-            choice.ChoiceId, choice.Label, choice.IsRisky, index + 1, 
-            StarshipExpeditionNarrative.DescribeBonusTiming(expeditionEvent, choice))).ToList(),
+            choice.ChoiceId, choice.Label, choice.IsRisky, index + 1,
+            StarshipExpeditionNarrative.DescribeForVoters(expeditionEvent, choice))).ToList(),
         expeditionEvent.DefaultChoiceId,
         expeditionEvent.Votes
             .GroupBy(vote => vote.ChoiceId, StringComparer.OrdinalIgnoreCase)

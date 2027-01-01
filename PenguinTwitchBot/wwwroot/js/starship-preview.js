@@ -75,10 +75,10 @@
                 description: 'A damaged vessel, the ISV Quiet Meridian, is drifting near the route. Scan it, secure the area, then recover the salvage - or pass.',
                 openedAtUtc: iso(-25), closesAtUtc: iso(35), subject: 'the ISV Quiet Meridian', objectKind: 'wreck', objectVariant: 1, objectRoll: 1,
                 choices: [
-                    choice('scan', 'Scan the wreck', 1, { hint: 'Potential bonus later' }),
-                    choice('secure', 'Secure the area', 2, { hint: 'Potential bonus later' }),
-                    choice('salvage', 'Recover salvage', 3, { hint: 'Immediate bonus' }),
-                    choice('pass', 'Pass it by', 4, { hint: 'No bonus' })
+                    choice('scan', 'Scan the wreck', 1, { hint: 'Might reveal what\'s here, there may be more to this' }),
+                    choice('secure', 'Secure the area', 2, { hint: 'Looks fairly safe, may not pay as much' }),
+                    choice('salvage', 'Recover salvage', 3, { hint: 'Could go either way' }),
+                    choice('pass', 'Pass it by', 4, { hint: 'Probably nothing to gain' })
                 ],
                 defaultChoiceId: 'pass', voteCounts: { scan: 3, secure: 1, salvage: 2 }, stepNumber: 1, path: [], revealedRarity: null, stepNote: '',
                 shipDisclosure: { choices: [

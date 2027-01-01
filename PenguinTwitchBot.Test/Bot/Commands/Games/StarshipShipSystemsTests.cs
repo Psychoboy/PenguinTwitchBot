@@ -56,43 +56,16 @@ public class StarshipShipSystemsTests
     }
 
     [Fact]
-    public void StationVoteChoices_ShowOnlyBonusTiming()
+    public void StationVoteChoices_DescribeTheirEffectOnlyWhenShipSystemsAreOn()
     {
         var choices = StarshipEventCatalog.CreateDefaults().Single(item => item.EventType == "StationStop").Choices;
-        var stationEvent = new StarshipExpeditionEventSnapshot
-        {
-            EventType = "StationStop", Choices = choices, ChoicePool = choices
-        };
+        var stationEvent = new StarshipExpeditionEventSnapshot { EventType = "StationStop", Choices = choices, ChoicePool = choices };
 
-        Assert.All(choices, choice => Assert.Equal(
-            choice.ChoiceId == "continue" ? "Potential bonus later" : "Immediate bonus",
-            StarshipExpeditionNarrative.DescribeBonusTiming(stationEvent, choice)));
-        var message = StarshipExpeditionNarrative.FormatChoices(stationEvent);
-        Assert.DoesNotContain("supplies", message, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("percentage", message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void GraphChoices_PayLaterOnlyWhenAnotherVoteFollows()
-    {
-        var graphEvent = new StarshipExpeditionEventSnapshot
-        {
-            EventType = "Custom",
-            StepDefinitions =
-            [
-                new() { StepId = "beat", Type = StarshipEventStepType.Automatic, NextStepId = "vote" },
-                new() { StepId = "vote", Type = StarshipEventStepType.Vote },
-                new() { StepId = "end", Type = StarshipEventStepType.End },
-                new() { StepId = "neutral-end", Type = StarshipEventStepType.End, FixedOutcome = StarshipExpeditionNarrative.OutcomeNeutral }
-            ]
-        };
-
-        string Timing(string target) => StarshipExpeditionNarrative.DescribeBonusTiming(graphEvent, new() { ChoiceId = "go", NextStepId = target });
-
-        Assert.Equal("Potential bonus later", Timing("beat"));
-        Assert.Equal("Potential bonus later", Timing("vote"));
-        Assert.Equal("Immediate bonus", Timing("end"));
-        Assert.Equal("No bonus", Timing("neutral-end"));
+        Assert.Equal("1) Resupply 2) Repair the ship 3) Continue the voyage", StarshipExpeditionNarrative.FormatChoices(stationEvent));
+        stationEvent.ShipContext = new();
+        Assert.Equal(
+            ["Restores supplies", "Repairs the hull, uses supplies", "May improve the next event's odds"],
+            choices.Select(choice => StarshipExpeditionNarrative.DescribeForVoters(stationEvent, choice)));
     }
 
     [Fact]

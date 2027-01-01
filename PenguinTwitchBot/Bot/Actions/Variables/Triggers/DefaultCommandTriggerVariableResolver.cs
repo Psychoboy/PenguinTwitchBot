@@ -880,6 +880,7 @@ public class DefaultCommandTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("Duration", "Voyage duration in seconds", source, category, "3600");
             variables.SetVariable("TriggeredBy", "Broadcaster or moderator who ended the voyage", source, category, "Broadcaster");
             variables.SetVariable("Summary", "Ready-made voyage summary for chat", source, category, "Voyage completed: 5 events, 3 successful, 1 failed, 4 crew. Earned 120 Salvage Credits.");
+            variables.SetVariable("TtsCrewSignOff", "Spoken sign-off from the captain that thanks everyone holding a crew role at the end; use it on its own as the TTS text", source, category, "This is your Captain, Psy, speaking from the Rockhopper Voyager. We made it home in triumph! Thank you to our Navigator Kat. The average haul was 120 Credits. Until next time!");
             variables.SetVariable("EventsSucceeded", "Events whose outcome roll succeeded", source, category, "3");
             variables.SetVariable("EventsFailed", "Events whose outcome roll failed", source, category, "1");
             variables.SetVariable("EventsCriticalSuccess", "Events that ended in a critical success", source, category, "1");
