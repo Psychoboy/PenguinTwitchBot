@@ -139,6 +139,25 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
         }
 
         [Fact]
+        public async Task AFailedGoldPaymentDoesNotStopTheOtherRewards()
+        {
+            var tickets = new PointType { Id = Guid.NewGuid(), Name = "Tickets" };
+            _points.GetPointTypes().Returns([tickets]);
+            _fishing.AddGoldToUser(default!, default!, default).ThrowsAsyncForAnyArgs(new InvalidOperationException());
+            var goals = Goals();
+            await goals.SaveGoalAsync(new()
+            {
+                Name = "First", Type = FishingGoalType.Catches, Period = FishingGoalPeriod.Week, Target = 0.5, GoldReward = 5, PointRewards = [new(tickets.Id, 2)]
+            });
+            await goals.SaveGoalAsync(new() { Name = "Second", Type = FishingGoalType.Catches, Period = FishingGoalPeriod.Week, Target = 1, SortOrder = 1 });
+            Assert.Equal(1, (await goals.GetGoalsAsync())[0].Target);
+
+            await Catch("1");
+            Assert.Equal(2, (await goals.CompleteGoalsAsync("1", "login1")).Count);
+            await _points.Received(1).AddPointsByUserId("1", tickets.Id, 2);
+        }
+
+        [Fact]
         public async Task AGoalPaysEveryPointTypeItNames()
         {
             PointType tickets = new() { Id = Guid.NewGuid(), Name = "Tickets" }, coins = new() { Id = Guid.NewGuid(), Name = "Coins" };
@@ -290,6 +309,24 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Fishing
             await goal.OnCatchAsync("1", "login1", "Name1");
             var next = await goal.GetStatusAsync();
             Assert.Equal((1, false), (next.Current, next.Reached));
+        }
+
+        [Fact]
+        public async Task AFrenzyThatFailsToStartIsTriedAgain()
+        {
+            var goal = ChannelGoal(Streams());
+            await goal.SaveSettingsAsync(new() { Enabled = true, Target = 1 });
+            _frenzy.StartFrenzyAsync(default!, default).ReturnsForAnyArgs(
+                _ => throw new InvalidOperationException(), _ => new FishingFrenzyState { Name = "Goal" });
+
+            await Catch("1");
+            await goal.OnCatchAsync("1", "login1", "Name1");
+            Assert.True((await goal.GetStatusAsync()).FrenzyWaiting);
+
+            await goal.StartOwedFrenzyAsync();
+            await goal.StartOwedFrenzyAsync();
+            Assert.False((await goal.GetStatusAsync()).FrenzyWaiting);
+            await _frenzy.ReceivedWithAnyArgs(2).StartFrenzyAsync(default!, default);
         }
 
         [Fact]

@@ -66,6 +66,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         {
             // A streak already spans streams, so it is reached once a season.
             if (goal.Type == FishingGoalType.Streak) goal.Period = FishingGoalPeriod.Season;
+            if (goal.Type != FishingGoalType.SingleWeight) goal.Target = Math.Ceiling(goal.Target);
             goal.Category = string.IsNullOrWhiteSpace(goal.Category) ? null : goal.Category.Trim();
 
             await using var scope = scopeFactory.CreateAsyncScope();
@@ -143,10 +144,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                     });
                     await db.SaveChangesAsync();
                     completed.Add(goal);
-                    if (goal.GoldReward > 0 && !await fishingService.AddGoldToUser(userId, username, goal.GoldReward))
-                    {
-                        logger.LogWarning("Could not pay {Gold} gold to {UserId} for a fishing goal", goal.GoldReward, userId);
-                    }
+                    await PayGoldAsync(userId, username, goal);
                     await PayPointsAsync(userId, goal);
                 }
             }
@@ -157,6 +155,20 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
             }
             finally { _completionLock.Release(); }
             return completed;
+        }
+
+        private async Task PayGoldAsync(string userId, string username, FishingGoal goal)
+        {
+            if (goal.GoldReward <= 0) return;
+            try
+            {
+                if (!await fishingService.AddGoldToUser(userId, username, goal.GoldReward))
+                    logger.LogWarning("Could not pay {Gold} gold to {UserId} for a fishing goal", goal.GoldReward, userId);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Could not pay {Gold} gold to {UserId} for a fishing goal", goal.GoldReward, userId);
+            }
         }
 
         private async Task PayPointsAsync(string userId, FishingGoal goal)

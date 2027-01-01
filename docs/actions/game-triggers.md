@@ -190,7 +190,7 @@ Every trigger here gives you `%TargetDisplayName%`, `%Amount%`.
 
 ## Game records and game night
 
-Records cover Parachute, Plinko, Balloon, Golf and every racing mode. They give you `%Game%`, `%Score%`, `%PreviousScore%`, `%User%`, `%DisplayName%` and `%UserId%`. For time trials the scores are times. Someone who beats their own best and the channel record at once runs both triggers.
+Records cover Parachute, Plinko, Balloon, Golf, Platforms, and the Destruction Derby and Time Trial racing modes. Grand Prix and Elimination races have none, because every winner gets the same score. The triggers give you `%Game%`, `%Score%`, `%PreviousScore%`, `%User%`, `%DisplayName%` and `%UserId%`. For time trials the scores are times. Someone who beats their own best and the channel record at once runs both triggers.
 
 | Trigger | Runs |
 |---|---|

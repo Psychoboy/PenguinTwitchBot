@@ -205,11 +205,12 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
                 await _lock.WaitAsync();
                 try
                 {
-                    if (_state?.FrenzyOwed != true) return;
+                    if (_state?.FrenzyOwed != true || frenzy.GetActiveFrenzy() != null) return;
+                    // Still owed if this fails, so the next check tries again.
+                    await frenzy.StartFrenzyAsync(settings.Name, settings.FrenzyMinutes, settings.FrenzyMultiplier, announceInChat: settings.AnnounceInChat);
                     await StoreStateAsync(_state with { FrenzyOwed = false });
                 }
                 finally { _lock.Release(); }
-                await frenzy.StartFrenzyAsync(settings.Name, settings.FrenzyMinutes, settings.FrenzyMultiplier, announceInChat: settings.AnnounceInChat);
                 await BroadcastAsync();
             }
             catch (Exception ex)

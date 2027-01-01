@@ -61,9 +61,9 @@ public sealed class GameScoreService(
             }
             finally { _recordLock.Release(); }
 
-            if (ScoreRecorded is { } recorded) await recorded(row);
             if (row.IsPersonalBest) await TriggerAsync(DefaultCommandEventTypes.GamePersonalBest, game, entry, previousBest);
             if (row.IsChannelRecord) await TriggerAsync(DefaultCommandEventTypes.GameChannelRecord, game, entry, previousRecord);
+            if (ScoreRecorded is { } recorded) await recorded(row);
         }
         catch (Exception ex)
         {

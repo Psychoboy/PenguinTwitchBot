@@ -66,6 +66,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games.Records
             var leaders = await _scores.GetLeadersAsync(ScoredGames.Find("tt")!, null, "best", 10);
             Assert.Equal(["2", "1"], leaders.Select(x => x.UserId));
             Assert.Equal(12.5, leaders[1].BestTime);
+            Assert.Equal("no time", ScoredGames.FormatValue(ScoredGames.Find("tt")!, 0, null));
         }
 
         [Fact]

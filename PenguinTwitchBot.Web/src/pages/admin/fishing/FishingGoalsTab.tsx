@@ -184,7 +184,7 @@ function PlayerGoals({ data }: { data: FishingGoalsAdminDto }) {
       <ConfirmDialog
         opened={deleting !== null}
         title="Delete goal"
-        message={`Delete ${deleting?.name}? Gold already earned stays with the players.`}
+        message={`Delete ${deleting?.name}? Gold and points already earned stay with the players.`}
         confirmLabel="Delete"
         pending={deleteMutation.isPending}
         onConfirm={() => deleting && deleteMutation.mutate(deleting.id)}

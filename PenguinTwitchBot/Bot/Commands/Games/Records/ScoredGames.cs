@@ -57,7 +57,7 @@ public static class ScoredGames
     };
 
     public static string FormatValue(ScoredGame game, int score, double? timeSeconds) =>
-        game.Record == ScoreRecordKind.Time ? $"{timeSeconds ?? 0:0.00}s" : score.ToString("N0");
+        game.Record != ScoreRecordKind.Time ? score.ToString("N0") : timeSeconds is { } time ? $"{time:0.00}s" : "no time";
 
     public static DateTime? PeriodStart(string? period, DateTime nowUtc) => period?.ToLowerInvariant() switch
     {
