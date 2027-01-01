@@ -48,7 +48,7 @@
     const comboPillEl = document.getElementById('combo-pill');
     const badgesRowEl = document.getElementById('badges-row');
     const accidentIconEl = document.getElementById('accident-icon');
-    const fishImageEl = document.getElementById('fish-image');
+    let fishImageEl = document.getElementById('fish-image');
     const fishNameEl = document.getElementById('fish-name');
     const rarityEl = document.getElementById('rarity');
     const starsEl = document.getElementById('stars');
@@ -516,17 +516,25 @@
     }
 
     // --- Main Catch / Accident Handler ---
-    function showFishImage(fileName) {
-        if (fileName && fileName.length > 0) {
-            fishImageEl.src = '/fishes/' + fileName;
-            fishImageEl.style.display = 'block';
-            fishImageEl.style.animation = 'none';
-            fishImageEl.offsetHeight;
-            fishImageEl.style.animation = '';
-        } else {
-            fishImageEl.src = '';
+    // Resolves to the decoded image, or after a short cap so a slow image can't stall the queue.
+    function preloadFishImage(fileName) {
+        if (!fileName) return null;
+        const image = new Image();
+        image.src = '/fishes/' + fileName;
+        return Promise.race([image.decode().catch(() => {}), sleep(1500)]).then(() => image);
+    }
+
+    function showFishImage(image) {
+        if (!image) {
             fishImageEl.style.display = 'none';
+            return;
         }
+        // Swap the element, not its src: an <img> can keep painting its old picture until the new one loads.
+        image.id = fishImageEl.id;
+        image.className = fishImageEl.className;
+        image.alt = fishImageEl.alt;
+        fishImageEl.replaceWith(image);
+        fishImageEl = image;
     }
 
     // A bigger fish eats the hooked one: hooked, shark approaches, bite, then the predator is revealed.
@@ -571,7 +579,7 @@
         await sleep(600);
     }
 
-    async function handleFishingAlert(data) {
+    async function handleFishingAlert({ data, catchImage, eatenImage }) {
         const {
             username = 'Unknown',
             fishName = 'Unknown Catch',
@@ -579,7 +587,6 @@
             stars = 0,
             weight = 0,
             gold = 0,
-            imageFileName = '',
             lineSnapped = false,
             rodSnapped = false,
             reelJammed = false,
@@ -595,7 +602,6 @@
             isFrenzyBonus = false,
             isExtraCatch = false,
             eatenFishName = '',
-            eatenFishImageFileName = '',
             eatenFishRarity = '',
             triggeredBoosts = [],
             tournamentMatches = [],
@@ -653,10 +659,11 @@
         }
 
         if (!isFailure && eatenFishName) {
-            await playPredatorIntro(username, eatenFishName, eatenFishImageFileName, eatenFishRarity, safeBatchIndex, safeBatchTotal);
+            await playPredatorIntro(username, eatenFishName, await eatenImage, eatenFishRarity, safeBatchIndex, safeBatchTotal);
         }
 
         // Stage 2: Populate Splash Reveal Card
+        const fishImage = await catchImage;
         stopCurrentCatchAudio();
         badgesRowEl.innerHTML = '';
         rewardsRowEl.innerHTML = '';
@@ -709,7 +716,7 @@
                 : eatenFishName ? `${username} landed a predator:` : `${username} caught:`;
             fishNameEl.textContent = fishName;
             accidentIconEl.style.display = 'none';
-            showFishImage(imageFileName);
+            showFishImage(fishImage);
 
             if (eatenFishName) addBadge(`🦈 ATE A ${eatenFishName.toUpperCase()}!`, 'badge-predator');
             if (isExtraCatch) addBadge('🎣 DOUBLE CATCH!', 'badge-extra');
@@ -826,7 +833,11 @@
 
     // --- Event-Driven Queue Processor ---
     function enqueueFishingEvent(eventData) {
-        queue.push(eventData);
+        queue.push({
+            data: eventData,
+            catchImage: preloadFishImage(eventData?.imageFileName),
+            eatenImage: preloadFishImage(eventData?.eatenFishImageFileName)
+        });
         if (!isProcessing) {
             processQueue();
         }

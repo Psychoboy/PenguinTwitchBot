@@ -45367,7 +45367,10 @@
             "type": "boolean"
           },
           "color": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "imageUrl": {
             "type": [

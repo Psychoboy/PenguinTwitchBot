@@ -7,7 +7,7 @@ export interface UfoClawEntryDto {
   value: string;
   weight: number;
   enabled: boolean;
-  color: string;
+  color: string | null;
   imageUrl?: string | null;
   userId?: string | null;
   login?: string | null;

@@ -37,6 +37,7 @@ import {
   Sparkles,
   Trash2,
   Users,
+  X,
   Zap,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -209,7 +210,7 @@ export function UfoClawPage() {
       value: '',
       weight: 1,
       enabled: true,
-      color: '#2ec4b6',
+      color: null,
       imageUrl: '',
     };
     updateSelectedSet((set) => ({ ...set, entries: [...set.entries, newEntry] }));
@@ -433,7 +434,7 @@ export function UfoClawPage() {
                               <Table.Th>Value</Table.Th>
                               <Table.Th w={110}>Weight</Table.Th>
                               <Table.Th w={80}>Chance</Table.Th>
-                              <Table.Th w={60}>Color</Table.Th>
+                              <Table.Th w={90}>Color</Table.Th>
                               <Table.Th w={110} />
                             </Table.Tr>
                           </Table.Thead>
@@ -500,15 +501,38 @@ export function UfoClawPage() {
                                   </Text>
                                 </Table.Td>
                                 <Table.Td>
-                                  <input
-                                    type="color"
-                                    aria-label="Prize color"
-                                    value={entry.color || '#2ec4b6'}
-                                    onChange={(e) =>
-                                      handleUpdateEntry(selectedSet.id, entry.id, { color: e.currentTarget.value })
-                                    }
-                                    style={{ width: 38, height: 30, border: 'none', background: 'transparent', cursor: 'pointer' }}
-                                  />
+                                  <Group gap={4} wrap="nowrap" align="center">
+                                    <Tooltip label={entry.color ?? 'Automatic color'}>
+                                      <input
+                                        type="color"
+                                        aria-label="Prize color"
+                                        value={entry.color ?? '#808080'}
+                                        onChange={(e) =>
+                                          handleUpdateEntry(selectedSet.id, entry.id, { color: e.currentTarget.value })
+                                        }
+                                        style={{
+                                          width: 38,
+                                          height: 30,
+                                          border: 'none',
+                                          background: 'transparent',
+                                          cursor: 'pointer',
+                                          opacity: entry.color ? 1 : 0.35,
+                                        }}
+                                      />
+                                    </Tooltip>
+                                    {entry.color && (
+                                      <Tooltip label="Use automatic color">
+                                        <ActionIcon
+                                          size="sm"
+                                          variant="subtle"
+                                          aria-label="Clear prize color"
+                                          onClick={() => handleUpdateEntry(selectedSet.id, entry.id, { color: null })}
+                                        >
+                                          <X size={14} />
+                                        </ActionIcon>
+                                      </Tooltip>
+                                    )}
+                                  </Group>
                                 </Table.Td>
                                 <Table.Td>
                                   <Group gap={4} wrap="nowrap">

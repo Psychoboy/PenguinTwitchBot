@@ -49,6 +49,37 @@ public class UfoClawPersistenceTests
     }
 
     [Fact]
+    public async Task Version1DefaultColorsLoadAsAutomaticAndPickedColorsAreKept()
+    {
+        await using var connection = SqliteTestDatabase.CreateMigratedConnection();
+        await using var services = new ServiceCollection()
+            .AddDbContext<ApplicationDbContext>(options => options.UseSqlite(connection))
+            .AddScoped<IUnitOfWork, UnitOfWork>().BuildServiceProvider();
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            context.Add(new PenguinTwitchBot.Database.Bot.Models.Setting
+            {
+                Name = UfoClawStore.SettingKey,
+                StringSetting = """
+                    {"version":1,"settings":{"prizeSets":[{"id":"set","name":"Prizes","entries":[
+                    {"id":"one","label":"Default","color":"#2ec4b6"},{"id":"two","label":"Picked","color":"#ff0000"}]}]}}
+                    """
+            });
+            await context.SaveChangesAsync();
+        }
+        var store = new UfoClawStore(services.GetRequiredService<IServiceScopeFactory>());
+
+        var document = await store.LoadAsync();
+
+        Assert.Equal([null, "#ff0000"], document.Settings.PrizeSets[0].Entries.Select(entry => entry.Color));
+
+        document.Settings.PrizeSets[0].Entries[0].Color = "#2ec4b6";
+        await store.SaveAsync(document);
+        Assert.Equal("#2ec4b6", (await store.LoadAsync()).Settings.PrizeSets[0].Entries[0].Color);
+    }
+
+    [Fact]
     public void WidgetUsesFullScreenProductionSource()
     {
         var widget = WidgetRegistry.Find("ufoclaw");
