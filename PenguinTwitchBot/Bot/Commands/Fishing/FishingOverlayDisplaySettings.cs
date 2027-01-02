@@ -19,7 +19,7 @@ namespace PenguinTwitchBot.Bot.Commands.Fishing
         /// Auto (Always for short events &lt;= threshold, OnCast + Periodic for longer),
         /// OnCast (only while casting + start + final 2m),
         /// Periodic (pops in every N minutes + start + final 2m),
-        /// Always, or Hidden (still shows FRENZY badge on catch cards).
+        /// Always, or Hidden (catch cards show a FRENZY badge whenever the banner is not visible).
         /// </summary>
         public string FrenzyBannerMode { get; set; } = ModeAuto;
         public int FrenzyReminderIntervalMinutes { get; set; } = 5;

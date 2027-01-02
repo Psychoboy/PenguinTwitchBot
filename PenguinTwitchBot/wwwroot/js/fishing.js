@@ -437,7 +437,7 @@
         });
     }
 
-    // --- Particle Burst on Reveal Card (Rare+, New Dex, Server Record) ---
+    // --- Particle Burst on Reveal Card (Rare+, New Dex, Stream Record) ---
     function launchParticleBurst(rarityClass, extraHype) {
         if (!fxCtx || !fxCanvas) return;
         const count = rarityClass === 'mythical' ? 46 :
@@ -725,7 +725,7 @@
             // Contextual highlight badges
             for (const goal of completedGoals) addBadge(`🎯 GOAL: ${goal}`, 'badge-goal');
             if (isNewSpecies) addBadge('✨ NEW DEX!', 'badge-dex');
-            if (isServerRecord) addBadge('👑 SERVER RECORD!', 'badge-record');
+            if (isServerRecord) addBadge('👑 STREAM RECORD!', 'badge-record');
             else if (isPersonalBest) addBadge('🏆 NEW PB!', 'badge-pb');
 
             if (Array.isArray(tournamentMatches) && tournamentMatches.length > 0) {
