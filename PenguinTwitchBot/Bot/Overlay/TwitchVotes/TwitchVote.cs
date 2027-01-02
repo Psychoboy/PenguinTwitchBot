@@ -18,6 +18,7 @@ public sealed record TwitchVote
     public const string Terminated = "terminated";
     public const string Resolved = "resolved";
     public const string Canceled = "canceled";
+    private const string Archived = "archived";
 
     // A poll that ran its full length can be stamped slightly before its planned end.
     private static readonly TimeSpan EndTolerance = TimeSpan.FromSeconds(2);
@@ -64,7 +65,7 @@ public sealed record TwitchVote
         Title = poll.Title,
         Options = poll.Choices.Select(c => new TwitchVoteOption(c.Id, c.Title, "", c.Votes ?? 0)).ToList(),
         State = poll.Status == null ? TwitchVoteState.Active : TwitchVoteState.Ended,
-        Status = PollStatus(poll.Status, poll.EndsAt, poll.EndedAt),
+        Status = PollStatus(poll.Status),
         StartedAt = poll.StartedAt,
         ClosesAt = poll.EndsAt,
         EndedAt = poll.EndedAt
@@ -95,7 +96,7 @@ public sealed record TwitchVote
             Title = poll.Title,
             Options = poll.Choices.Select(c => new TwitchVoteOption(c.Id, c.Title, "", c.Votes)).ToList(),
             State = active ? TwitchVoteState.Active : TwitchVoteState.Ended,
-            Status = active ? "" : PollStatus(poll.Status, closesAt, poll.EndedAt),
+            Status = active ? "" : PollStatus(poll.Status),
             StartedAt = poll.StartedAt,
             ClosesAt = closesAt,
             EndedAt = poll.EndedAt
@@ -125,12 +126,18 @@ public sealed record TwitchVote
         };
     }
 
-    // "archived" only says the poll was put away, so the times tell whether it ran its full length.
-    private static string PollStatus(string? status, DateTimeOffset? closesAt, DateTimeOffset? endedAt) => status?.ToLowerInvariant() switch
+    /// <summary>
+    /// "archived" only says the poll was put away, so the times tell whether it ran its full length.
+    /// Call it once <see cref="ClosesAt"/> is known, because Twitch leaves that out when a poll ends.
+    /// </summary>
+    public TwitchVote ResolveArchived() =>
+        Status != Archived ? this : this with { Status = EndedAt + EndTolerance >= ClosesAt ? Completed : Terminated };
+
+    private static string PollStatus(string? status) => status?.ToLowerInvariant() switch
     {
         null => "",
         Completed => Completed,
-        "archived" when endedAt + EndTolerance >= closesAt => Completed,
+        Archived => Archived,
         _ => Terminated
     };
 }

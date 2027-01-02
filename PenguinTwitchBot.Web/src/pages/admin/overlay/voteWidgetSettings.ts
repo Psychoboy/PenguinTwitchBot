@@ -11,6 +11,11 @@ export const DEFAULT_VOTE_SAMPLE: VoteSample = { moment: 'active', options: null
 
 export const MAX_VOTE_OPTIONS = { poll: 5, prediction: 10 } as const;
 
+/** The example is shared between widgets, and a poll can't be locked. */
+export function sampleMoment(kind: VoteKind, sample: VoteSample): VoteMoment {
+  return kind === 'poll' && sample.moment === 'locked' ? 'active' : sample.moment;
+}
+
 export function sampleOptionCount(kind: VoteKind, sample: VoteSample): number {
   return Math.min(MAX_VOTE_OPTIONS[kind], sample.options ?? (kind === 'poll' ? 3 : 2));
 }

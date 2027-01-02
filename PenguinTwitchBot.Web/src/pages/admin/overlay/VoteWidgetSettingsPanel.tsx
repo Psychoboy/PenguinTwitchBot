@@ -24,6 +24,7 @@ import {
   DEFAULT_VOTE_SETTINGS,
   DEFAULT_VOTE_TEXTS,
   MAX_VOTE_OPTIONS,
+  sampleMoment,
   sampleOptionCount,
   VOTE_PRESETS,
   type VoteKind,
@@ -63,6 +64,8 @@ export function VoteWidgetSettingsPanel({ kind, customSettings, sample, onSample
     mutationFn: () => testOverlayVote(kind, optionCount),
     onSuccess: () =>
       notifications.show({ title: 'Test started', message: 'The overlay plays it for 20 seconds, using your saved settings.', color: 'ptbInfo' }),
+    onError: (err) =>
+      notifications.show({ title: 'Test not started', message: err instanceof Error ? err.message : 'Could not start the test.', color: 'ptbError' }),
   });
 
   const number = (key: KeysOf<number>, label: string, min: number, max: number, step = 1) => (
@@ -110,7 +113,7 @@ export function VoteWidgetSettingsPanel({ kind, customSettings, sample, onSample
                   { value: 'cancelled', label: 'Cancelled' },
                 ]
           }
-          value={isPoll && sample.moment === 'locked' ? 'active' : sample.moment}
+          value={sampleMoment(kind, sample)}
           onChange={(v) => onSampleChange({ ...sample, moment: v as VoteMoment })}
         />
       </Input.Wrapper>

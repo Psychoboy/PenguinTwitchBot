@@ -56,12 +56,14 @@ public sealed class TwitchVoteService(
     private sealed class Tracker
     {
         public volatile TwitchVote? Vote;
+        public string? LastBegunId;
         public string? LastEndedId;
         public string? LeaderId;
         public DateTimeOffset LastLeadChange;
         public DateTimeOffset NextOverdueCheck;
         public List<int> PendingSeconds = [];
         public CancellationTokenSource? Test;
+        public bool Unsent;
 
         public bool IsRunning => Vote is { State: not TwitchVoteState.Ended, IsTest: false };
     }
@@ -98,8 +100,10 @@ public sealed class TwitchVoteService(
 
     public TwitchVoteSnapshot GetSnapshot(TwitchVoteKind kind)
     {
+        // The time is read first, so a vote that ends meanwhile can't get a newer time than its result.
+        var now = clock.GetUtcNow();
         var vote = For(kind).Vote;
-        return new TwitchVoteSnapshot("vote_state", Name(kind), clock.GetUtcNow(), vote == null ? null : new TwitchVoteSnapshotVote(
+        return new TwitchVoteSnapshot("vote_state", Name(kind), now, vote == null ? null : new TwitchVoteSnapshotVote(
             vote.Id,
             vote.Title,
             vote.State.ToString().ToLowerInvariant(),
@@ -126,7 +130,6 @@ public sealed class TwitchVoteService(
             events = Apply(tracker, incoming, started, fromSync, seconds);
             if (tracker.Vote?.Id != incoming.Id) return;
             await BroadcastAsync(incoming.Kind);
-            UpdateTimer();
         }
         finally
         {
@@ -152,6 +155,9 @@ public sealed class TwitchVoteService(
             incoming = incoming with { ClosesAt = incoming.ClosesAt ?? current!.ClosesAt };
             if (current!.State == TwitchVoteState.Locked && incoming.State == TwitchVoteState.Active)
                 incoming = incoming with { State = TwitchVoteState.Locked, ClosesAt = current.ClosesAt };
+            // Totals never go down, so a lower one is an older update that arrived late.
+            if (incoming.State != TwitchVoteState.Ended && incoming.Total < current.Total)
+                incoming = incoming with { Options = current.Options };
         }
         else
         {
@@ -160,6 +166,8 @@ public sealed class TwitchVoteService(
             tracker.NextOverdueCheck = default;
             tracker.PendingSeconds = seconds.Where(s => incoming.ClosesAt - now > TimeSpan.FromSeconds(s)).ToList();
         }
+
+        incoming = incoming.ResolveArchived();
 
         // An event is ending right now, so the bot's own clock avoids a shortened result when the clocks differ.
         if (incoming.State == TwitchVoteState.Ended)
@@ -171,10 +179,15 @@ public sealed class TwitchVoteService(
         tracker.Vote = incoming;
 
         var events = new List<PendingEvent>();
+        if (started && tracker.LastBegunId != incoming.Id)
+        {
+            tracker.LastBegunId = incoming.Id;
+            Add(TwitchVoteEvents.Begin(incoming.Kind));
+        }
+
         switch (incoming.State)
         {
             case TwitchVoteState.Active:
-                if (started && !wasTracked) Add(TwitchVoteEvents.Begin(incoming.Kind));
                 CheckLeader(tracker, incoming, now, events);
                 break;
             case TwitchVoteState.Locked when previousState != TwitchVoteState.Locked && (wasTracked || !fromSync):
@@ -219,8 +232,10 @@ public sealed class TwitchVoteService(
             try
             {
                 var now = clock.GetUtcNow();
-                foreach (var tracker in new[] { _poll, _prediction })
+                foreach (var kind in Enum.GetValues<TwitchVoteKind>())
                 {
+                    var tracker = For(kind);
+                    if (tracker.Unsent) await BroadcastAsync(kind);
                     if (tracker.Vote is not { State: TwitchVoteState.Active, IsTest: false, ClosesAt: { } closesAt } vote) continue;
 
                     var left = closesAt - now;
@@ -259,7 +274,7 @@ public sealed class TwitchVoteService(
 
     private void UpdateTimer()
     {
-        var running = _poll.IsRunning || _prediction.IsRunning;
+        var running = _poll.IsRunning || _prediction.IsRunning || _poll.Unsent || _prediction.Unsent;
         if (running && _timer == null)
         {
             _timer = clock.CreateTimer(_ => _ = TickAsync(), null, TickInterval, TickInterval);
@@ -275,6 +290,7 @@ public sealed class TwitchVoteService(
     {
         var tracker = For(kind);
         var cancellation = new CancellationTokenSource();
+        var token = cancellation.Token;
         await _lock.WaitAsync();
         try
         {
@@ -292,7 +308,7 @@ public sealed class TwitchVoteService(
             _lock.Release();
         }
 
-        _ = RunTestAsync(tracker, TwitchVoteTest.Create(kind, clock.GetUtcNow(), optionCount), cancellation.Token);
+        _ = RunTestAsync(tracker, TwitchVoteTest.Create(kind, clock.GetUtcNow(), optionCount), token);
         return true;
     }
 
@@ -336,14 +352,19 @@ public sealed class TwitchVoteService(
 
     private async Task BroadcastAsync(TwitchVoteKind kind)
     {
+        var tracker = For(kind);
+        tracker.Unsent = false;
         try
         {
-            await messenger.AddToQueue(WsTopics.Votes, JsonSerializer.Serialize(GetSnapshot(kind), JsonSerializerOptions.Web));
+            // Refused while alerts are paused, so the timer sends the latest state again later.
+            tracker.Unsent = !await messenger.TryAddToQueue(WsTopics.Votes, JsonSerializer.Serialize(GetSnapshot(kind), JsonSerializerOptions.Web));
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Could not send the {Kind} to the overlay", kind);
         }
+
+        UpdateTimer();
     }
 
     private async Task RunAsync(List<PendingEvent> events)

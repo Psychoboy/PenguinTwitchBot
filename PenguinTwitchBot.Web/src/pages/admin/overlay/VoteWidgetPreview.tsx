@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { parseJsonSettings } from './OverlayWidgetTilePreview';
-import { DEFAULT_VOTE_SETTINGS, sampleOptionCount, type VoteKind, type VoteSample } from './voteWidgetSettings';
+import { DEFAULT_VOTE_SETTINGS, sampleMoment, sampleOptionCount, type VoteKind, type VoteSample } from './voteWidgetSettings';
 
 interface VoteWidgetPreviewProps {
   kind: VoteKind;
@@ -16,7 +16,7 @@ export function VoteWidgetPreview({ kind, customSettings, sample, scale }: VoteW
   const send = useCallback(() => {
     const settings = parseJsonSettings(customSettings, DEFAULT_VOTE_SETTINGS);
     frameRef.current?.contentWindow?.postMessage(
-      { type: 'vote_preview', settings, sample: sample.moment, options: sampleOptionCount(kind, sample) },
+      { type: 'vote_preview', settings, sample: sampleMoment(kind, sample), options: sampleOptionCount(kind, sample) },
       window.location.origin
     );
   }, [kind, customSettings, sample]);

@@ -29,6 +29,7 @@ public sealed class TwitchVoteServiceTests : IDisposable
         _actions.HandleVoteEventAsync(Arg.Any<string>(), Arg.Any<ConcurrentDictionary<string, string>>())
             .Returns(Task.CompletedTask)
             .AndDoes(call => _fired.Add((call.ArgAt<string>(0), call.ArgAt<ConcurrentDictionary<string, string>>(1))));
+        _messenger.TryAddToQueue(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
         _sut = new TwitchVoteService(_twitch, _actions, _messenger, _clock, NullLogger<TwitchVoteService>.Instance);
     }
 
@@ -102,8 +103,37 @@ public sealed class TwitchVoteServiceTests : IDisposable
         await _sut.OnPollAsync(PollEvent(), started: true);
         var end = PollEvent(1, 0, "archived");
         end.EndedAt = Start.AddSeconds(endedAfter);
+        end.EndsAt = null;
         await _sut.OnPollAsync(end);
         Assert.Equal(expected, _fired[^1].Variables["Status"]);
+    }
+
+    [Fact]
+    public async Task LateStart_StillRunsItsTriggerOnce_AndKeepsTheNewerVotes()
+    {
+        await _sut.OnPollAsync(PollEvent(3, 1));
+        await _sut.OnPollAsync(PollEvent(), started: true);
+        await _sut.OnPollAsync(PollEvent(), started: true);
+        Assert.Equal([TwitchVoteEvents.PollBegin], Names);
+        Assert.Equal([3L, 1L], Poll!.Options.Select(o => o.Count));
+    }
+
+    [Fact]
+    public async Task ResultThatCouldNotBeSent_IsSentAgainOnce()
+    {
+        await _sut.OnPollAsync(PollEvent(), started: true);
+        _messenger.TryAddToQueue(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
+        await _sut.OnPollAsync(PollEvent(3, 1, "completed"));
+        _messenger.TryAddToQueue(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+        _messenger.ClearReceivedCalls();
+
+        for (var i = 0; i < 5; i++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(10);
+        }
+
+        await _messenger.Received(1).TryAddToQueue(WsTopics.Votes, Arg.Is<string>(m => m.Contains("\"state\":\"ended\"")));
     }
 
     [Fact]
@@ -291,7 +321,7 @@ public sealed class TwitchVoteServiceTests : IDisposable
     public async Task Updates_AreSentOnTheVotesTopic()
     {
         await _sut.OnPollAsync(PollEvent(), started: true);
-        await _messenger.Received(1).AddToQueue(WsTopics.Votes, Arg.Is<string>(m => m.Contains("\"kind\":\"poll\"") && m.Contains("\"state\":\"active\"")));
+        await _messenger.Received(1).TryAddToQueue(WsTopics.Votes, Arg.Is<string>(m => m.Contains("\"kind\":\"poll\"") && m.Contains("\"state\":\"active\"")));
         Assert.Contains(WsTopics.Votes, WsTopics.All);
     }
 

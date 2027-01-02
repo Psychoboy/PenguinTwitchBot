@@ -5,7 +5,7 @@ Most people only need one: the overlay you arrange in the [Overlay Editor](/guid
 Put your bot's address in front, such as `http://localhost:5000/alerts.html`.
 
 ::: tip Copy the address from the dashboard
-**Copy OBS Browser Source URL** in the editor and **Open Overlay** on a game's page add your overlay key (`?key=…`) for you. Games need it to report results back to the bot.
+**Copy OBS Browser Source URL** in the editor and **Open Overlay** on a game's page add your overlay key (`?key=…`) for you. Games need it to report results back to the bot, and polls and predictions need it to show one that's already running when OBS loads.
 :::
 
 | Overlay | Address | Recommended Size | Description |

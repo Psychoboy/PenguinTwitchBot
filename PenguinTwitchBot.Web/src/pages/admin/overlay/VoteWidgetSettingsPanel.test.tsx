@@ -1,10 +1,14 @@
 import { MantineProvider } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import script from '../../../../../PenguinTwitchBot/wwwroot/js/vote-overlay.js?raw';
+import { testOverlayVote } from '../../../api/overlayApi';
 import { VoteWidgetSettingsPanel } from './VoteWidgetSettingsPanel';
-import { DEFAULT_VOTE_SETTINGS, DEFAULT_VOTE_TEXTS, VOTE_PRESETS, type VoteKind, type VoteWidgetSettings } from './voteWidgetSettings';
+import { DEFAULT_VOTE_SETTINGS, DEFAULT_VOTE_TEXTS, sampleMoment, VOTE_PRESETS, type VoteKind, type VoteWidgetSettings } from './voteWidgetSettings';
+
+vi.mock('../../../api/overlayApi', async (original) => ({ ...(await original<object>()), testOverlayVote: vi.fn() }));
 
 function renderPanel(kind: VoteKind, settings: Partial<VoteWidgetSettings> = {}) {
   const onChange = vi.fn<(settings: VoteWidgetSettings) => void>();
@@ -65,6 +69,20 @@ describe('poll and prediction widget settings', () => {
     const { onSampleChange } = renderPanel('prediction');
     fireEvent.change(screen.getByLabelText('Options in the example'), { target: { value: '10' } });
     expect(onSampleChange).toHaveBeenCalledWith({ moment: 'active', options: 10 });
+  });
+
+  it('says why a test did not start', async () => {
+    vi.mocked(testOverlayVote).mockRejectedValue(new Error('A real poll is running'));
+    const show = vi.spyOn(notifications, 'show');
+    renderPanel('poll');
+    fireEvent.click(screen.getByRole('button', { name: 'Test on stream' }));
+    await waitFor(() => expect(show).toHaveBeenCalledWith(expect.objectContaining({ message: 'A real poll is running' })));
+  });
+
+  it('never shows a poll as locked', () => {
+    const sample = { moment: 'locked', options: null } as const;
+    expect(sampleMoment('poll', sample)).toBe('active');
+    expect(sampleMoment('prediction', sample)).toBe('locked');
   });
 
   it('saves a changed size', () => {

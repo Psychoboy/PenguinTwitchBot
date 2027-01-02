@@ -66,7 +66,7 @@ For example, to play a sound when a prediction locks, make an action with the **
 
 - **Options** are `%Option1%`, `%Option2%` and so on, up to `%OptionCount%`. Add `Percent` for their share, and `Votes` (polls) or `Points` and `Users` (predictions) for the numbers, such as `%Option1Percent%`.
 - **Totals** are `%TotalVotes%` for polls, and `%TotalPoints%` and `%TotalUsers%` for predictions.
-- **Ties:** `%IsTie%` is `true`, and `%Winner%` or `%Leader%` has all tied names, such as `Golf & Racing`.
+- **Ties:** `%IsTie%` is `true`, and `%Winner%` or `%Leader%` has all tied names, such as `Golf & Racing`. When a prediction ends, `%Winner%` is always the one outcome you chose.
 - **Ending soon** runs 30 seconds before the end unless you change it. It's skipped when the whole poll or prediction is shorter than that.
 - **Lead changed** doesn't run for the first leader, and runs at most once every 5 seconds.
 - **Cancelled predictions** have no `%Winner%`. Make one action for **Winner chosen** and another for **Cancelled**.
