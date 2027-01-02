@@ -43,6 +43,14 @@ public class TwitchEventTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("IsAutomatic", "True if ad break was scheduled automatically (alias for Automatic)", source, category, "true");
             variables.SetVariable("StartedAt", "Timestamp when the ad break started (ISO 8601)", source, category, DateTime.UtcNow.ToString("o"));
         }
+        else if (triggerName.StartsWith("ChannelPoll", StringComparison.OrdinalIgnoreCase))
+        {
+            SetVoteVariables(variables, source, category, triggerName, isPoll: true);
+        }
+        else if (triggerName.StartsWith("ChannelPrediction", StringComparison.OrdinalIgnoreCase))
+        {
+            SetVoteVariables(variables, source, category, triggerName, isPoll: false);
+        }
         else if (triggerName.Contains("Follow", StringComparison.OrdinalIgnoreCase))
         {
             // ChannelFollow
@@ -346,5 +354,40 @@ public class TwitchEventTriggerVariableResolver : ITriggerVariableResolver
             variables.SetVariable("DisplayName", "The display name of the chatter", source, category, "Chatter_Name");
         }
     }
-}
 
+    private static void SetVoteVariables(Dictionary<string, ActionVariableInfo> variables, string source, string category, string triggerName, bool isPoll)
+    {
+        var what = isPoll ? "poll" : "prediction";
+        var option = isPoll ? "choice" : "outcome";
+        var count = isPoll ? "Votes" : "Points";
+        var countText = isPoll ? "votes" : "channel points";
+
+        Set("Title", $"Title of the {what}", isPoll ? "What should we play next?" : "Will we win this match?");
+        Set("OptionCount", $"Number of {option}s", "2");
+        Set("DurationSeconds", isPoll ? "How long the poll runs, in seconds" : "How long viewers can predict, in seconds", "120");
+        Set($"Total{count}", $"All {countText} so far", "150");
+        if (!isPoll) Set("TotalUsers", "How many viewers took part so far", "12");
+        Set("Leader", $"The {option} in front. Tied ones are joined with &; empty before the first vote", "Yes");
+        Set($"Leader{count}", $"The leader's {countText}", "90");
+        Set("LeaderPercent", "The leader's share, without the % sign", "60");
+        Set("IsTie", "True if the first place is shared", "false");
+        Set("Option1", $"Title of the first {option}. Option2, Option3 and so on hold the others", "Yes");
+        Set($"Option1{count}", $"The first {option}'s {countText}", "90");
+        Set("Option1Percent", $"The first {option}'s share, without the % sign", "60");
+        if (!isPoll) Set("Option1Users", "How many viewers chose the first outcome", "8");
+
+        if (triggerName.EndsWith("EndingSoon", StringComparison.OrdinalIgnoreCase))
+            Set("SecondsRemaining", "Seconds left, as set on the trigger", "30");
+        if (triggerName.EndsWith("LeadChanged", StringComparison.OrdinalIgnoreCase))
+            Set("PreviousLeader", $"The {option} that was in front before", "No");
+        if (triggerName.EndsWith("End", StringComparison.OrdinalIgnoreCase))
+        {
+            Set("Status", isPoll ? "completed, or terminated if it was ended early" : "resolved or canceled", isPoll ? "completed" : "resolved");
+            Set("Winner", isPoll ? "The winning choice. Tied ones are joined with &; empty without votes" : "The winning outcome; empty if cancelled", "Yes");
+            Set($"Winner{count}", $"The winner's {countText}", "90");
+            Set("WinnerPercent", "The winner's share, without the % sign", "60");
+        }
+
+        void Set(string name, string description, string example) => variables.SetVariable(name, description, source, category, example);
+    }
+}

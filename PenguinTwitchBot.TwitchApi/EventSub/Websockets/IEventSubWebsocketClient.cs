@@ -29,6 +29,13 @@ namespace PenguinTwitchBot.TwitchApi.EventSub.Websockets
         event AsyncEventHandler<ChannelFollowEventArgs>? ChannelFollow;
         event AsyncEventHandler<ChannelPointsCustomRewardRedemptionEventArgs>? ChannelPointsCustomRewardRedemptionAdd;
         event AsyncEventHandler<ChannelPointsCustomRewardRedemptionEventArgs>? ChannelPointsCustomRewardRedemptionUpdate;
+        event AsyncEventHandler<ChannelPollEventArgs>? ChannelPollBegin;
+        event AsyncEventHandler<ChannelPollEventArgs>? ChannelPollProgress;
+        event AsyncEventHandler<ChannelPollEventArgs>? ChannelPollEnd;
+        event AsyncEventHandler<ChannelPredictionEventArgs>? ChannelPredictionBegin;
+        event AsyncEventHandler<ChannelPredictionEventArgs>? ChannelPredictionProgress;
+        event AsyncEventHandler<ChannelPredictionEventArgs>? ChannelPredictionLock;
+        event AsyncEventHandler<ChannelPredictionEventArgs>? ChannelPredictionEnd;
         event AsyncEventHandler<ChannelRaidEventArgs>? ChannelRaid;
         event AsyncEventHandler<ChannelSubscribeEventArgs>? ChannelSubscribe;
         event AsyncEventHandler<ChannelSubscriptionEndEventArgs>? ChannelSubscriptionEnd;

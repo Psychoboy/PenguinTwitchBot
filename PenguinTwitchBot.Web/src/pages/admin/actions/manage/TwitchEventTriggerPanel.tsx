@@ -32,6 +32,8 @@ export interface TwitchEventConfigModel {
   IsAutomatic?: boolean | null;
   MinAdDuration?: number | null;
   MaxAdDuration?: number | null;
+  SecondsRemaining?: number | null;
+  EndStatuses?: string[];
   BitsTypes?: string[];
   PowerUpTypes?: string[];
   CustomPowerUpTitles?: string[];
@@ -381,6 +383,41 @@ export function TwitchEventTriggerPanel({
                       onChange={(v) => patch({ MaxAdDuration: typeof v === 'number' ? v : null })}
                     />
                   </SimpleGrid>
+                )}
+
+                {opts.has('SecondsRemaining') && (
+                  <NumberInput
+                    size="xs"
+                    label="Seconds left"
+                    description="Skipped when the whole event is shorter than this."
+                    min={1}
+                    max={1800}
+                    allowDecimal={false}
+                    placeholder="30"
+                    value={config.SecondsRemaining ?? ''}
+                    onChange={(v) => patch({ SecondsRemaining: typeof v === 'number' ? v : null })}
+                  />
+                )}
+
+                {opts.has('EndStatuses') && (
+                  <Stack gap={4}>
+                    <Text size="xs" fw={600}>How it ended</Text>
+                    <Text size="xs" c="dimmed">None selected means any.</Text>
+                    <Group gap="md">
+                      {(config.EventName === 'ChannelPollEnd'
+                        ? [{ value: 'completed', label: 'Ran to the end' }, { value: 'terminated', label: 'Ended early' }]
+                        : [{ value: 'resolved', label: 'Winner chosen' }, { value: 'canceled', label: 'Cancelled' }]
+                      ).map((o) => (
+                        <Checkbox
+                          key={o.value}
+                          size="xs"
+                          label={o.label}
+                          checked={(config.EndStatuses ?? []).includes(o.value)}
+                          onChange={(e) => patch({ EndStatuses: toggleArrayItem(config.EndStatuses, o.value, e.currentTarget.checked) })}
+                        />
+                      ))}
+                    </Group>
+                  </Stack>
                 )}
 
                 {opts.has('BitsTypes') && (

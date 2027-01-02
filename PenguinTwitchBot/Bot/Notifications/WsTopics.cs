@@ -21,8 +21,9 @@ namespace PenguinTwitchBot.Bot.Notifications
         public const string Starship = "starship";
         public const string UfoClaw = "ufoclaw";
         public const string Credits = "credits";
+        public const string Votes = "votes";
 
-        public static readonly IReadOnlyList<string> All = [Chat, Alerts, Clips, Fishing, Wheel, Overlay, Events, Parachute, Plinko, Balloon, Golf, Racing, Platform, Starship, UfoClaw, Credits];
+        public static readonly IReadOnlyList<string> All = [Chat, Alerts, Clips, Fishing, Wheel, Overlay, Events, Parachute, Plinko, Balloon, Golf, Racing, Platform, Starship, UfoClaw, Credits, Votes];
 
         private static readonly FrozenSet<string> Known = All.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 

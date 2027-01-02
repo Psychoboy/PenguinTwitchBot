@@ -136,6 +136,18 @@ namespace PenguinTwitchBot.Controllers
             return Ok(emoteEffects.SettingsPayload(await emoteEffects.GetSettingsAsync()));
         }
 
+        [AllowAnonymous]
+        [HttpGet("vote-state")]
+        public async Task<IActionResult> GetVoteState(
+            [FromQuery] Bot.Overlay.TwitchVotes.TwitchVoteKind kind,
+            [FromQuery] string? key,
+            [FromServices] IOverlaySecurityService overlaySecurityService,
+            [FromServices] Bot.Overlay.TwitchVotes.ITwitchVoteService votes)
+        {
+            if (!await overlaySecurityService.ValidateKeyAsync(key)) return Unauthorized();
+            return Ok(votes.GetSnapshot(kind));
+        }
+
         /// <summary>Returns all layouts (names + ids) for the editor UI.</summary>
         [HttpGet("layouts")]
         public async Task<IActionResult> GetLayouts()

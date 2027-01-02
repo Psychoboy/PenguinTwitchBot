@@ -35,6 +35,13 @@ namespace PenguinTwitchBot.TwitchApi.EventSub.Websockets
         public event AsyncEventHandler<ChannelFollowEventArgs>? ChannelFollow;
         public event AsyncEventHandler<ChannelPointsCustomRewardRedemptionEventArgs>? ChannelPointsCustomRewardRedemptionAdd;
         public event AsyncEventHandler<ChannelPointsCustomRewardRedemptionEventArgs>? ChannelPointsCustomRewardRedemptionUpdate;
+        public event AsyncEventHandler<ChannelPollEventArgs>? ChannelPollBegin;
+        public event AsyncEventHandler<ChannelPollEventArgs>? ChannelPollProgress;
+        public event AsyncEventHandler<ChannelPollEventArgs>? ChannelPollEnd;
+        public event AsyncEventHandler<ChannelPredictionEventArgs>? ChannelPredictionBegin;
+        public event AsyncEventHandler<ChannelPredictionEventArgs>? ChannelPredictionProgress;
+        public event AsyncEventHandler<ChannelPredictionEventArgs>? ChannelPredictionLock;
+        public event AsyncEventHandler<ChannelPredictionEventArgs>? ChannelPredictionEnd;
         public event AsyncEventHandler<ChannelRaidEventArgs>? ChannelRaid;
         public event AsyncEventHandler<ChannelSubscribeEventArgs>? ChannelSubscribe;
         public event AsyncEventHandler<ChannelSubscriptionEndEventArgs>? ChannelSubscriptionEnd;
@@ -386,6 +393,13 @@ namespace PenguinTwitchBot.TwitchApi.EventSub.Websockets
                 ("channel.follow", "2") => InvokeEventSubEvent<ChannelFollowEventArgs, ChannelFollow>(ChannelFollow),
                 ("channel.channel_points_custom_reward_redemption.add", "1") => InvokeEventSubEvent<ChannelPointsCustomRewardRedemptionEventArgs, ChannelPointsCustomRewardRedemption>(ChannelPointsCustomRewardRedemptionAdd),
                 ("channel.channel_points_custom_reward_redemption.update", "1") => InvokeEventSubEvent<ChannelPointsCustomRewardRedemptionEventArgs, ChannelPointsCustomRewardRedemption>(ChannelPointsCustomRewardRedemptionUpdate),
+                ("channel.poll.begin", "1") => InvokeEventSubEvent<ChannelPollEventArgs, ChannelPoll>(ChannelPollBegin),
+                ("channel.poll.progress", "1") => InvokeEventSubEvent<ChannelPollEventArgs, ChannelPoll>(ChannelPollProgress),
+                ("channel.poll.end", "1") => InvokeEventSubEvent<ChannelPollEventArgs, ChannelPoll>(ChannelPollEnd),
+                ("channel.prediction.begin", "1") => InvokeEventSubEvent<ChannelPredictionEventArgs, ChannelPrediction>(ChannelPredictionBegin),
+                ("channel.prediction.progress", "1") => InvokeEventSubEvent<ChannelPredictionEventArgs, ChannelPrediction>(ChannelPredictionProgress),
+                ("channel.prediction.lock", "1") => InvokeEventSubEvent<ChannelPredictionEventArgs, ChannelPrediction>(ChannelPredictionLock),
+                ("channel.prediction.end", "1") => InvokeEventSubEvent<ChannelPredictionEventArgs, ChannelPrediction>(ChannelPredictionEnd),
                 ("channel.raid", "1") => InvokeEventSubEvent<ChannelRaidEventArgs, ChannelRaid>(ChannelRaid),
                 ("channel.subscribe", "1") => InvokeEventSubEvent<ChannelSubscribeEventArgs, ChannelSubscribe>(ChannelSubscribe),
                 ("channel.subscription.end", "1") => InvokeEventSubEvent<ChannelSubscriptionEndEventArgs, ChannelSubscriptionEnd>(ChannelSubscriptionEnd),

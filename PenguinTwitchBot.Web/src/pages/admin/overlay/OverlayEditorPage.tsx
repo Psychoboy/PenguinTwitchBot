@@ -61,6 +61,7 @@ import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
 import { reorderList, useDragReorder } from '../../../hooks/useDragReorder';
 import { OverlayWidgetSettingsPanel } from './OverlayWidgetSettingsPanel';
 import { getWidgetTileColor, OverlayWidgetTilePreview } from './OverlayWidgetTilePreview';
+import { DEFAULT_VOTE_SAMPLE, type VoteSample } from './voteWidgetSettings';
 import { HelpButton } from '../../../components/help/HelpButton';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EditorModal } from '../../../components/EditorModal';
@@ -101,6 +102,7 @@ function OverlayEditorContent() {
   const [newLayoutName, setNewLayoutName] = useState('');
   const [drag, setDrag] = useState<DragMode | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [voteSample, setVoteSample] = useState<VoteSample>(DEFAULT_VOTE_SAMPLE);
   const tempIdCounterRef = useRef(0);
 
   const bootQuery = useQuery({
@@ -750,6 +752,7 @@ function OverlayEditorContent() {
                         customSettings={w.customSettings}
                         scale={scale}
                         isLocked={isLocked}
+                        voteSample={voteSample}
                       />
                       {!isLocked && (
                         <div
@@ -905,6 +908,8 @@ function OverlayEditorContent() {
                 onFitFullScreen={() => updateWidget(selectedWidget.id, { x: 0, y: 0, width: canvasWidth, height: canvasHeight })}
                 onTestFireworks={(wid) => testFireworksMutation.mutate(wid)}
                 testingFireworks={testFireworksMutation.isPending}
+                voteSample={voteSample}
+                onVoteSampleChange={setVoteSample}
               />
 
               <Divider />

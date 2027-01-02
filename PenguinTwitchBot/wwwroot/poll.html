@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Poll</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+</head>
+<body data-kind="poll">
+    <div id="vote" class="vote">
+        <div id="card" class="card">
+            <div class="header">
+                <div id="label" class="label"></div>
+                <div id="countdown" class="countdown"></div>
+            </div>
+            <div id="title" class="title"></div>
+            <div id="options" class="options"></div>
+            <div id="time-track" class="time-track"><div id="time-fill" class="time-fill"></div></div>
+            <div id="total" class="total"></div>
+        </div>
+    </div>
+
+    <script src="/js/reconnecting-websocket/reconnectingWS.min.js"></script>
+    <script src="/js/ws-client.js"></script>
+    <script>
+        const cacheBust = encodeURIComponent(new URLSearchParams(window.location.search).get('_cb') || Date.now().toString());
+        const style = document.createElement('link');
+        style.rel = 'stylesheet';
+        style.href = '/css/vote-overlay.css?v=' + cacheBust;
+        style.onload = function () {
+            const script = document.createElement('script');
+            script.src = '/js/vote-overlay.js?v=' + cacheBust;
+            document.head.appendChild(script);
+        };
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>

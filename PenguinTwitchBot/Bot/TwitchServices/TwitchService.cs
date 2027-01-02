@@ -36,6 +36,8 @@ namespace PenguinTwitchBot.Bot.TwitchServices
         private readonly IUsersClient _usersClient;
         private readonly IScheduleClient _scheduleClient;
         private readonly ITeamsClient _teamsClient;
+        private readonly IPollsClient _pollsClient;
+        private readonly IPredictionsClient _predictionsClient;
         private readonly SettingsFileManager _settingsFileManager;
         private readonly IChatMessageIdTracker _messageIdTracker;
         private readonly Application.Notifications.IPenguinDispatcher _dispatcher;
@@ -63,6 +65,8 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             IUsersClient usersClient,
             IScheduleClient scheduleClient,
             ITeamsClient teamsClient,
+            IPollsClient pollsClient,
+            IPredictionsClient predictionsClient,
             SettingsFileManager settingsFileManager,
             Application.Notifications.IPenguinDispatcher dispatcher,
             IChatMessageIdTracker messageIdTracker)
@@ -85,6 +89,8 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             _usersClient = usersClient;
             _scheduleClient = scheduleClient;
             _teamsClient = teamsClient;
+            _pollsClient = pollsClient;
+            _predictionsClient = predictionsClient;
             _timer = new Timer(300000); //5 minutes
             _timer.Elapsed += OnTimerElapsed;
             _timer.Start();
@@ -197,15 +203,9 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             response = await CreateWebsocketEventSubscription("channel.bits.use", "1", new() { { "broadcaster_user_id", userId } }, sessionId);
             ValidateEventSubscription(response, "channel.bits.use");
 
-            // Only feeds an optional trigger, so a rejection must not stop the events below.
-            try
+            foreach (var optionalEvent in OptionalEvents)
             {
-                response = await CreateWebsocketEventSubscription("channel.custom_power_up_redemption.add", "1", new() { { "broadcaster_user_id", userId } }, sessionId);
-                ValidateEventSubscription(response, "channel.custom_power_up_redemption.add");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Could not subscribe to custom Power-up redemptions; that trigger won't run.");
+                await TrySubscribeAsync(optionalEvent, userId, sessionId);
             }
 
             response = await CreateWebsocketEventSubscription("channel.channel_points_custom_reward_redemption.add", "1", new() { { "broadcaster_user_id", userId } }, sessionId);
@@ -267,6 +267,32 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             ValidateEventSubscription(response, "channel.chat.notification");
 
             return true;
+        }
+
+        private static readonly string[] OptionalEvents =
+        [
+            "channel.custom_power_up_redemption.add",
+            "channel.poll.begin",
+            "channel.poll.progress",
+            "channel.poll.end",
+            "channel.prediction.begin",
+            "channel.prediction.progress",
+            "channel.prediction.lock",
+            "channel.prediction.end"
+        ];
+
+        // Not every channel can use these, so a rejection must not stop the other events.
+        private async Task TrySubscribeAsync(string type, string userId, string sessionId)
+        {
+            try
+            {
+                var response = await CreateWebsocketEventSubscription(type, "1", new() { { "broadcaster_user_id", userId } }, sessionId);
+                ValidateEventSubscription(response, type);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not subscribe to {EventName}; its triggers and overlays won't run.", type);
+            }
         }
 
         private async Task<EventSubSubscriptionResult> CreateWebsocketEventSubscription(

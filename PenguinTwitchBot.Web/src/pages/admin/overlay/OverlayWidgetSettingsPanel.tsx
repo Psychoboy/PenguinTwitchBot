@@ -4,7 +4,6 @@ import {
   Autocomplete,
   Button,
   Checkbox,
-  ColorInput,
   Divider,
   Group,
   NumberInput,
@@ -40,18 +39,9 @@ import {
   type FireworksWidgetSettings,
   type TimerWidgetSettings,
 } from './OverlayWidgetTilePreview';
-
-const FONT_FAMILIES = [
-  'Inter, system-ui, sans-serif',
-  'Roboto, sans-serif',
-  'Montserrat, sans-serif',
-  'Oswald, sans-serif',
-  'Poppins, sans-serif',
-  'JetBrains Mono, monospace',
-  'Consolas, monospace',
-  'Georgia, serif',
-  'Impact, sans-serif',
-];
+import { VoteWidgetSettingsPanel } from './VoteWidgetSettingsPanel';
+import { isVoteWidget, type VoteSample } from './voteWidgetSettings';
+import { FONT_FAMILIES, WidgetColorInput } from './widgetFields';
 
 const FIREWORKS_SHELLS = [
   'Random',
@@ -79,19 +69,6 @@ const GAME_ROUTES: Record<string, { label: string; route: string }> = {
   platform: { label: 'Platforms Roulette', route: '/games/platform' },
 };
 
-interface WidgetColorInputProps {
-  label: string;
-  description?: string;
-  value: string;
-  onChange: (color: string) => void;
-  translucent?: boolean;
-}
-
-function WidgetColorInput({ translucent = false, ...props }: WidgetColorInputProps) {
-  // fixOnBlur would erase CSS values the picker can't parse, such as "transparent".
-  return <ColorInput size="xs" format={translucent ? 'rgba' : 'hex'} fixOnBlur={false} {...props} />;
-}
-
 interface OverlayWidgetSettingsPanelProps {
   widget: OverlayWidgetEditorDto;
   bootstrap: OverlayEditorBootstrapDto;
@@ -99,6 +76,8 @@ interface OverlayWidgetSettingsPanelProps {
   onFitFullScreen: () => void;
   onTestFireworks: (widgetId: string) => void;
   testingFireworks: boolean;
+  voteSample: VoteSample;
+  onVoteSampleChange: (sample: VoteSample) => void;
 }
 
 export function OverlayWidgetSettingsPanel({
@@ -108,6 +87,8 @@ export function OverlayWidgetSettingsPanel({
   onFitFullScreen,
   onTestFireworks,
   testingFireworks,
+  voteSample,
+  onVoteSampleChange,
 }: OverlayWidgetSettingsPanelProps) {
   const saveObj = (obj: object) => onUpdateSettings(JSON.stringify(obj));
 
@@ -485,6 +466,18 @@ export function OverlayWidgetSettingsPanel({
           Open Emote Effects
         </Button>
       </Stack>
+    );
+  }
+
+  if (isVoteWidget(widget.widgetType)) {
+    return (
+      <VoteWidgetSettingsPanel
+        kind={widget.widgetType}
+        customSettings={widget.customSettings}
+        sample={voteSample}
+        onSampleChange={onVoteSampleChange}
+        onChange={saveObj}
+      />
     );
   }
 

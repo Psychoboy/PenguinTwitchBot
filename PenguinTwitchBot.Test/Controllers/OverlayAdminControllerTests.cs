@@ -42,6 +42,17 @@ public sealed class OverlayAdminControllerTests : IDisposable
             _messenger);
     }
 
+    [Theory]
+    [InlineData(true, 204)]
+    [InlineData(false, 409)]
+    public async Task TestVote_IsRefusedWhileARealOneRuns(bool started, int expected)
+    {
+        var votes = Substitute.For<PenguinTwitchBot.Bot.Overlay.TwitchVotes.ITwitchVoteService>();
+        votes.StartTestAsync(PenguinTwitchBot.Bot.Overlay.TwitchVotes.TwitchVoteKind.Poll).Returns(started);
+        var result = await _controller.TestVote(PenguinTwitchBot.Bot.Overlay.TwitchVotes.TwitchVoteKind.Poll, votes);
+        Assert.Equal(expected, ((Microsoft.AspNetCore.Mvc.Infrastructure.IStatusCodeActionResult)result).StatusCode);
+    }
+
     public void Dispose()
     {
         _services.Dispose();

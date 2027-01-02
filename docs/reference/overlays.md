@@ -17,6 +17,8 @@ Put your bot's address in front, such as `http://localhost:5000/alerts.html`.
 | **Clips** | `/clips.html` | `1920×1080` | Plays back downloaded Twitch clips with clipper and game info. |
 | **Stream Chat** | `/chat.html` | `400×600` | Renders live Twitch chat with badges and Twitch/7TV/BTTV/FFZ emotes in vertical or horizontal ticker mode. |
 | **Stream Timer** | `/timer.html` | `420×160` | Synchronized countdown/countup timer controlled from the dashboard or timer sub-actions. |
+| **Poll** | `/poll.html` | `480×460` | The running Twitch poll with live bars, then its result. Hidden when there isn't one. |
+| **Prediction** | `/prediction.html` | `520×740` | The running Twitch prediction with live bars, then its result. Hidden when there isn't one. |
 | **Counters** | `/counter.html` | `400×160` | Live on-screen display for death counters and custom named counters. |
 | **Fishing** | `/fishing.html` | `500×300` (or `1920×1080`) | Real-time fishing catch notifications, fish artwork, rarity badges, and XP progress. |
 | **Fishing Tournaments** | `/fishing-tournaments.html` | `620×380` | Live tournament leaderboard and countdown timer during active fishing tournaments. |

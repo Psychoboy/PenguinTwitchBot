@@ -3,6 +3,7 @@ using PenguinTwitchBot.Database.Bot.Actions;
 using PenguinTwitchBot.Bot.Actions.Triggers;
 using PenguinTwitchBot.Bot.Actions.Utilities;
 using PenguinTwitchBot.Bot.Events;
+using PenguinTwitchBot.Bot.Overlay.TwitchVotes;
 using PenguinTwitchBot.Database.Bot.Models.Actions.Triggers;
 using System.Collections.Concurrent;
 
@@ -93,6 +94,30 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             await ExecuteActionsForEventAsync("ChannelChatNotification", TwitchEventArgsConverter.ToDictionary(eventArgs));
         }
 
+        public Task HandleVoteEventAsync(string eventName, ConcurrentDictionary<string, string> variables) =>
+            ExecuteActionsForEventAsync(eventName, variables);
+
+        public async Task<IReadOnlyCollection<int>> GetEndingSoonSecondsAsync(string eventName)
+        {
+            try
+            {
+                await using var scope = serviceScopeFactory.CreateAsyncScope();
+                var actionManagement = scope.ServiceProvider.GetRequiredService<IActionManagementService>();
+                var actions = await actionManagement.GetActionsByTriggerTypeAndNameEnabledAsync(TriggerTypes.TwitchEvent, eventName);
+                return actions
+                    .SelectMany(a => a.Triggers)
+                    .Where(t => t.Type == TriggerTypes.TwitchEvent && t.Enabled && t.Name == eventName)
+                    .Select(t => TwitchEventTriggerConfig.FromJson(t.Configuration).SecondsRemaining ?? TwitchVoteEvents.DefaultSecondsRemaining)
+                    .Distinct()
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error reading the triggers for {EventName}", eventName);
+                return [];
+            }
+        }
+
         private async Task ExecuteActionsForEventAsync(string triggerName, ConcurrentDictionary<string, string> variables)
         {
             try
@@ -131,8 +156,8 @@ namespace PenguinTwitchBot.Bot.TwitchServices
                     {
                         var config = TwitchEventTriggerConfig.FromJson(trigger.Configuration);
 
-                        // If no specific configuration, match all events of this type
-                        if (string.IsNullOrEmpty(trigger.Configuration) || config.Matches(variables))
+                        // An empty configuration has no filters, so it matches all events of this type
+                        if (config.Matches(variables))
                         {
                             matchesAnyTrigger = true;
                             break;
@@ -186,5 +211,9 @@ namespace PenguinTwitchBot.Bot.TwitchServices
         Task HandleBitsUseAsync(BitsUseEventArgs eventArgs);
         Task HandleCustomPowerUpRedemptionAsync(CustomPowerUpRedemptionEventArgs eventArgs);
         Task HandleChatNotificationAsync(ChatNotificationEventArgs eventArgs);
+        Task HandleVoteEventAsync(string eventName, ConcurrentDictionary<string, string> variables);
+
+        /// <summary>The distinct "seconds left" values of the enabled ending-soon triggers.</summary>
+        Task<IReadOnlyCollection<int>> GetEndingSoonSecondsAsync(string eventName);
     }
 }

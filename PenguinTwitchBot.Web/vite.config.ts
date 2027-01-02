@@ -35,6 +35,8 @@ export default defineConfig(({ command }) => ({
   server: {
     port: 5173,
     strictPort: true,
+    // Tests compare the overlay scripts with the editor's settings.
+    fs: { allow: ['.', '../PenguinTwitchBot/wwwroot/js'] },
     proxy: {
       '/api': { target: backendTarget, changeOrigin: true, secure: false },
       '/media': { target: backendTarget, changeOrigin: true, secure: false },

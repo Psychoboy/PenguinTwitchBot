@@ -6,9 +6,11 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using PenguinTwitchBot.Bot.Actions;
 using PenguinTwitchBot.Bot.Actions.SubActions;
+using PenguinTwitchBot.Bot.Actions.Triggers;
 using PenguinTwitchBot.Bot.Actions.Utilities;
 using PenguinTwitchBot.Bot.Actions.Variables;
 using PenguinTwitchBot.Bot.Events.Chat;
+using PenguinTwitchBot.Bot.Overlay.TwitchVotes;
 using PenguinTwitchBot.Bot.TwitchServices;
 using PenguinTwitchBot.Database.Bot.Actions;
 using PenguinTwitchBot.Database.Bot.Actions.SubActions.Types;
@@ -169,7 +171,7 @@ namespace PenguinTwitchBot.Test.Bot.Actions
             var handler = new TwitchEventActionHandler(services.GetRequiredService<IServiceScopeFactory>(), NullLogger<TwitchEventActionHandler>.Instance);
 
             var missing = new List<string>();
-            foreach (var method in typeof(ITwitchEventActionHandler).GetMethods())
+            foreach (var method in typeof(ITwitchEventActionHandler).GetMethods().Where(m => m.ReturnType == typeof(Task)))
             {
                 foreach (var arguments in SampleArguments(method))
                 {
@@ -210,9 +212,28 @@ namespace PenguinTwitchBot.Test.Bot.Actions
         {
             var parameters = method.GetParameters();
             if (parameters.Length == 0) return [[]];
+            if (method.Name == nameof(ITwitchEventActionHandler.HandleVoteEventAsync)) return VoteEvents();
             var sample = Activator.CreateInstance(parameters[0].ParameterType)!;
             if (sample is not PenguinTwitchBot.Bot.Events.SubscriptionEventArgs) return [[sample]];
             return [[sample], [new PenguinTwitchBot.Bot.Events.SubscriptionEventArgs { IsRenewal = true }]];
+        }
+
+        private static IEnumerable<object?[]> VoteEvents()
+        {
+            foreach (var info in TwitchEventTypeInfo.GetAvailableEvents().Where(e => e.Name.StartsWith("ChannelPoll") || e.Name.StartsWith("ChannelPrediction")))
+            {
+                var variables = TwitchVoteEvents.Variables(new TwitchVote
+                {
+                    Kind = info.Name.StartsWith("ChannelPoll") ? TwitchVoteKind.Poll : TwitchVoteKind.Prediction,
+                    Id = "1",
+                    Title = "Test",
+                    Options = [new TwitchVoteOption("1", "Yes", "", 1, 1)],
+                    State = info.Name.EndsWith("End") ? TwitchVoteState.Ended : TwitchVoteState.Active
+                });
+                if (TwitchVoteEvents.IsEndingSoon(info.Name)) variables["SecondsRemaining"] = TwitchVoteEvents.DefaultSecondsRemaining.ToString();
+                if (info.Name.EndsWith("LeadChanged")) variables["PreviousLeader"] = "No";
+                yield return [info.Name, variables];
+            }
         }
 
         private static Type? HandledType(Type? handler)

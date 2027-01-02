@@ -32,6 +32,8 @@ namespace PenguinTwitchBot.Database.Bot.Models.Overlay
             new("ufoclaw",   "UFO Claw",  "/ufo.html",        1920,  1080),
             new("chat",      "Chat",      "/chat.html",       400,  600),
             new("timer",     "Timer",     "/timer.html",      420,  160),
+            new("poll",      "Poll",      "/poll.html",       480,  460),
+            new("prediction", "Prediction", "/prediction.html", 520, 740),
             new("counter",   "Counters",  "/counter.html",    400,  160),
             new("parachute", "Parachute Drop", "/parachute.html", 1920, 1080),
             new("plinko",    "Plinko Bounce",  "/plinko.html",    1920,  1080),

@@ -15136,6 +15136,49 @@
         }
       }
     },
+    "/api/v1/overlay/editor/test-vote/{kind}": {
+      "post": {
+        "tags": [
+          "OverlayAdmin"
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TwitchVoteKind"
+            }
+          },
+          {
+            "name": "options",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/overlay/editor/key/regenerate": {
       "post": {
         "tags": [
@@ -46762,6 +46805,9 @@
             }
           }
         }
+      },
+      "TwitchVoteKind": {
+        "type": "integer"
       },
       "UfoClawCompletedGrabDto": {
         "required": [

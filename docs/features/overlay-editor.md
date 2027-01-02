@@ -99,6 +99,33 @@ Launches fireworks from [Fireworks](/actions/sub-actions#fireworks) steps. **Tes
 
 **Parachute Drop, Plinko Bounce, Balloon Ascent, Golf, Racing, Platforms Roulette, UFO Claw, Wheel** and the two **Starship Expedition** widgets show those [games](/guides/games). Their settings are on each game's page. **Game Night** shows the standings of a [game night](/guides/games#run-a-game-night).
 
+### Poll and Prediction
+
+**Poll** and **Prediction** show your Twitch poll or prediction while it runs, with bars that move as votes come in. When it ends they show the result for a moment, then hide. Start and end them on Twitch as usual.
+
+::: info
+Twitch only offers polls and predictions to Affiliates and Partners.
+:::
+
+Start with one of the looks (**Twitch**, **Minimal**, **Neon** or **Glass**), then change what you like. The widget in the editor shows an example, and **Preview** switches it between voting, locked, the result and cancelled.
+
+**Test on stream** plays a 20-second example on your overlay. Save first, since it uses your saved settings. It doesn't run any actions. **Options in the example** sets how many choices both of them show, such as 2 for head to head or 10 for a long prediction.
+
+A new widget is tall enough for the most options Twitch allows: 5 for a poll and 10 for a prediction. With fewer, the card only takes the space it needs, and **Position in the widget** decides whether it grows down from the top, up from the bottom or out from the center. If you make the widget smaller or the text bigger, everything shrinks to fit.
+
+| Setting | What it does |
+|---|---|
+| Head to head with two options | With exactly two options, both share one bar and push against each other. Turn off to always use separate bars |
+| Position in the widget | Where the card sits. It shrinks by itself if it doesn't fit |
+| Use Twitch's blue and pink | Turn off to use your own bar colors for predictions |
+| What to show | Title, numbers, percentages, total, countdown and time bar. Predictions also have people and payout ratio |
+| Bar movement, Bar style | How long the bars take to move, and whether they spring |
+| Show the result for | How long the result stays |
+| Hide after locking | Hides a locked prediction after this many seconds, 15 at first. It comes back when you choose the outcome, however much later that is. `0` keeps it on screen |
+| Texts | Your own words for each moment. Leave one empty for the standard text |
+
+To play a sound or send a message when something happens, use the [poll and prediction triggers](/actions/triggers#polls-and-predictions).
+
 ### Timer
 
 Shows a [stream timer](/features/stream-timer).

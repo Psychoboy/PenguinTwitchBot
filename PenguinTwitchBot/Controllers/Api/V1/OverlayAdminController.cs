@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using PenguinTwitchBot.Bot.Notifications;
 using PenguinTwitchBot.Bot.Overlay;
 using PenguinTwitchBot.Bot.Overlay.Credits;
+using PenguinTwitchBot.Bot.Overlay.TwitchVotes;
 using PenguinTwitchBot.Bot.Services;
 using PenguinTwitchBot.Bot.WebSocketEvents;
 using PenguinTwitchBot.Database.Bot.Models.Overlay;
@@ -254,6 +255,14 @@ public sealed class OverlayAdminController(
         await uow.SaveChangesAsync();
         return NoContent();
     }
+
+    [HttpPost("test-vote/{kind}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> TestVote(TwitchVoteKind kind, [FromServices] ITwitchVoteService votes, [FromQuery] int? options = null) =>
+        await votes.StartTestAsync(kind, options)
+            ? NoContent()
+            : Problem(title: "Already running", detail: $"A real {kind.ToString().ToLowerInvariant()} is running, so the test wasn't started.", statusCode: StatusCodes.Status409Conflict);
 
     [HttpPost("key/regenerate")]
     [ProducesResponseType(typeof(RegenerateOverlayKeyResponse), StatusCodes.Status200OK)]

@@ -93,6 +93,15 @@ const TWITCH_EVENT_LABELS: Record<string, string> = {
   ChannelSubscriptionGift: 'Gift sub',
   ChannelPointsCustomRewardRedemptionAdd: 'Channel point redemption',
   ChannelAdBreakBegin: 'Ad break',
+  ChannelPollBegin: 'Poll started',
+  ChannelPollEndingSoon: 'Poll ending soon',
+  ChannelPollLeadChanged: 'Poll lead changed',
+  ChannelPollEnd: 'Poll ended',
+  ChannelPredictionBegin: 'Prediction started',
+  ChannelPredictionEndingSoon: 'Prediction ending soon',
+  ChannelPredictionLeadChanged: 'Prediction lead changed',
+  ChannelPredictionLock: 'Prediction locked',
+  ChannelPredictionEnd: 'Prediction ended',
   ChannelBitsUse: 'Bits use',
   ChannelCustomPowerUpRedemptionAdd: 'Custom Power-up',
   ChannelChatNotification: 'Chat notification',
@@ -103,6 +112,13 @@ const TWITCH_EVENT_LABELS: Record<string, string> = {
 function twitchEventLabel(eventName: string): string {
   return TWITCH_EVENT_LABELS[eventName] ?? humanize(eventName.replace(/^Channel/, ''));
 }
+
+const END_STATUS_LABELS: Record<string, string> = {
+  completed: 'ran to the end',
+  terminated: 'ended early',
+  resolved: 'winner chosen',
+  canceled: 'cancelled',
+};
 
 function countPowerUps(ids: string[]): string | null {
   if (ids.length === 0) return null;
@@ -136,6 +152,12 @@ function summarizeTwitchEvent(c: Values): string | null {
   if (eventName === 'ChannelSubscribe') {
     const detail = join([tiers.length > 0 && tiers.join(' or '), bool(c, 'ExcludeGiftedSubs') && 'not gifted']);
     return detail ? `New sub: ${detail}` : 'Any new sub';
+  }
+
+  if (eventName.endsWith('EndingSoon')) return `${label}: ${num(c, 'SecondsRemaining') ?? 30} seconds left`;
+  if (/^Channel(Poll|Prediction)/.test(eventName)) {
+    const ended = list(c, 'EndStatuses').map((s) => END_STATUS_LABELS[s] ?? s).join(' or ');
+    return ended ? `${label}: ${ended}` : label;
   }
 
   const parts = join([

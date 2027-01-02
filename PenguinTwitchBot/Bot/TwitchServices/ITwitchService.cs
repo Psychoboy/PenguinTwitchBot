@@ -91,5 +91,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
         Task<HashSet<string>> GetBroadcasterChannelEmoteNamesAsync() => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         Task<string?> GetBroadcasterProfileImageUrl();
         Task<List<TwitchModels.StreamTeamMember>> GetStreamTeamMembersAsync();
+        Task<TwitchApi.Models.Polls.Poll?> GetLatestPollAsync();
+        Task<TwitchApi.Models.Predictions.Prediction?> GetLatestPredictionAsync();
     }
 }
