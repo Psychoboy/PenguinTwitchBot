@@ -150,6 +150,8 @@ export type ViewerSubscriptionDto = ApiSchema<'ViewerSubscriptionDto'>;
 
 export type ViewerProfileDto = ApiSchema<'ViewerProfileDto'>;
 
+export type ViewerNameChangeDto = ApiSchema<'ViewerNameChangeDto'>;
+
 export type ViewerChatMessageDto = ApiSchema<'ViewerChatMessageDto'>;
 
 export type ViewerChatPageDto = ApiSchema<'ViewerChatPageDto'>;

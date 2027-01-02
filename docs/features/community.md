@@ -4,12 +4,15 @@ Everything under **Viewers** in the menu: who your viewers are, quotes, raids an
 
 ## Viewers
 
-Open **Viewers → Viewers** and type at least 3 letters of a name. Click **View Profile** to see:
+Open **Viewers → Viewers** and type at least 3 letters of a name. Names a viewer used before work too. Click **View Profile** to see:
 
 - Messages, watch time and points, with their rank
 - When they followed, subscribed and were last seen
-- **Chat History:** their recent messages, with or without commands
+- **Name History:** their earlier usernames and display names, and when the bot noticed each change
+- **Chat History:** their recent messages, with or without commands, including ones sent under an earlier username
 - **IP & Security:** the addresses they used your website from, and who else used them
+
+The bot records name changes from this version on. It can't look up names someone used before that.
 
 **Custom Title** gives someone a nickname that the bot can use. **Sign Out Everywhere** ends their sessions on your website.
 

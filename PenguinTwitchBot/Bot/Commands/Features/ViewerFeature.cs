@@ -139,6 +139,37 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 x.Username.Contains(normalizedName) || x.DisplayName.ToLower().Contains(normalizedName)).ToListAsync();
         }
 
+        public async Task<IReadOnlyList<PreviousNameMatch>> SearchPreviousNames(string name)
+        {
+            var normalizedName = UsernameNormalizer.Normalize(name);
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var matches = await db.ViewerNameChanges
+                .Find(x => x.OldUsername.Contains(normalizedName) || x.OldDisplayName.ToLower().Contains(normalizedName))
+                .Join(db.Viewers.Query(), x => x.UserId, x => x.UserId, (change, viewer) => new { change, viewer })
+                .OrderByDescending(x => x.change.ChangedAt)
+                .AsNoTracking()
+                .ToListAsync();
+            return matches
+                .DistinctBy(x => x.viewer.UserId)
+                .Select(x => new PreviousNameMatch(
+                    x.viewer,
+                    x.change.OldDisplayName.Contains(normalizedName, StringComparison.OrdinalIgnoreCase)
+                        ? x.change.OldDisplayName
+                        : x.change.OldUsername))
+                .ToList();
+        }
+
+        public async Task<IReadOnlyList<ViewerNameChange>> GetNameHistory(string userId)
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            return await db.ViewerNameChanges.Find(x => x.UserId == userId)
+                .OrderByDescending(x => x.ChangedAt)
+                .AsNoTracking()
+                .ToListAsync();
+        }
+
         public async Task<List<Viewer>> GetViewersWithRoles()
         {
             await using var scope = _scopeFactory.CreateAsyncScope();
@@ -174,11 +205,9 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             }
             else
             {
-                await UpdateLastSeen(viewer);
+                await UpdateStoredViewer(userId, x => x.LastSeen = DateTime.UtcNow);
             }
         }
-
-        private static readonly SemaphoreSlim _viewerCreateLock = new(1, 1);
 
         private static async Task<bool> TryReuseExistingRow(IUnitOfWork db, Viewer viewer)
         {
@@ -194,17 +223,12 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         private async Task UpdateViewer(Viewer viewer)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(viewer.UserId);
-            var isNew = viewer.Id == Guid.Empty;
-            var locked = isNew;
-            if (locked) await _viewerCreateLock.WaitAsync();
-            try
+            ViewerNameChange? nameChange = null;
+            using (await ViewerSaveLocks.AcquireAsync(viewer.UserId))
             {
                 await using var scope = _scopeFactory.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-                if (isNew && await TryReuseExistingRow(db, viewer))
-                {
-                    isNew = false;
-                }
+                var isNew = viewer.Id == Guid.Empty && !await TryReuseExistingRow(db, viewer);
 
                 if (isNew)
                 {
@@ -212,6 +236,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 }
                 else
                 {
+                    nameChange = await db.ViewerNameChanges.RecordIfChangedAsync(viewer);
                     db.Viewers.Update(viewer);
                 }
 
@@ -227,24 +252,34 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                     var retryDb = retryScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
                     viewer.Id = Guid.Empty;
                     if (!await TryReuseExistingRow(retryDb, viewer)) throw;
+                    nameChange = await retryDb.ViewerNameChanges.RecordIfChangedAsync(viewer);
                     retryDb.Viewers.Update(viewer);
                     await retryDb.SaveChangesAsync();
                 }
-            }
-            finally
-            {
-                if (locked) _viewerCreateLock.Release();
             }
             if (!string.IsNullOrEmpty(viewer.Username))
             {
                 _viewerCache.TryRemove(viewer.Username, out _);
             }
+            if (nameChange != null)
+            {
+                _viewerCache.TryRemove(nameChange.OldUsername, out _);
+            }
         }
 
-        private async Task UpdateLastSeen(Viewer viewer)
+        /// <summary>Saves only what <paramref name="apply"/> changes, so names read earlier are never written back.</summary>
+        private async Task UpdateStoredViewer(string userId, Action<Viewer> apply)
         {
-            viewer.LastSeen = DateTime.UtcNow;
-            await UpdateViewer(viewer);
+            using (await ViewerSaveLocks.AcquireAsync(userId))
+            {
+                await using var scope = _scopeFactory.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                var viewer = await db.Viewers.Find(x => x.UserId == userId).FirstOrDefaultAsync();
+                if (viewer == null) return;
+                apply(viewer);
+                await db.SaveChangesAsync();
+                _viewerCache.TryRemove(viewer.Username, out _);
+            }
         }
 
         private async Task OnFollow(object? sender, FollowEventArgs e)
@@ -438,6 +473,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             }
             else
             {
+                viewer.Username = normalized;
                 viewer.isSub = true;
                 if (!string.IsNullOrWhiteSpace(displayName))
                 {
@@ -460,8 +496,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 : await GetViewerByUserId(userId);
 
             if (viewer == null) return;
-            viewer.isSub = false;
-            await UpdateViewer(viewer);
+            await UpdateStoredViewer(viewer.UserId, x => x.isSub = false);
             _logger.LogInformation("{name} Subscription removed.", normalized);
         }
 
@@ -626,7 +661,6 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                         else if (!hasFlag(viewer))
                         {
                             setFlag(viewer, true);
-                            db.Viewers.Update(viewer);
                         }
                     }
                     catch (Exception ex)
@@ -640,7 +674,6 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 {
                     _logger.LogInformation("Removing {role} {name}", roleName, LogSanitizer.Clean(viewer.Username));
                     setFlag(viewer, false);
-                    db.Viewers.Update(viewer);
                 }
 
                 await db.SaveChangesAsync();

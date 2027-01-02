@@ -340,6 +340,9 @@ function ViewerResultsTable({
                     {v.displayName && v.displayName.toLowerCase() !== v.username.toLowerCase() && (
                       <Text size="xs" c="dimmed">{v.username}</Text>
                     )}
+                    {v.matchedPreviousName && (
+                      <Text size="xs" c="dimmed">Previously {v.matchedPreviousName}</Text>
+                    )}
                   </Stack>
                 </Group>
               </Table.Td>

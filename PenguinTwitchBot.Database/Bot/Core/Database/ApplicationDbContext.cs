@@ -33,6 +33,7 @@ namespace PenguinTwitchBot.Database.Bot.Core.Database
         public DbSet<ViewerTime> ViewersTime { get; set; } = null!;
         public DbSet<ViewerMessageCount> ViewerMessageCounts { get; set; } = null!;
         public DbSet<ViewerChatHistory> ViewerChatHistories { get; set; } = null!;
+        public DbSet<ViewerNameChange> ViewerNameChanges { get; set; } = null!;
         public DbSet<DeathCounter> DeathCounters { get; set; } = null!;
         public DbSet<KeywordType> Keywords { get; set; } = null!;
         public DbSet<Setting> Settings { get; set; } = null!;
@@ -181,6 +182,20 @@ namespace PenguinTwitchBot.Database.Bot.Core.Database
 
             modelBuilder.Entity<Viewer>()
                 .Property(v => v.Username)
+                .HasMaxLength(255)
+                .HasConversion(
+                    v => UsernameNormalizer.Normalize(v),
+                    v => UsernameNormalizer.Normalize(v));
+
+            modelBuilder.Entity<ViewerNameChange>()
+                .Property(c => c.OldUsername)
+                .HasMaxLength(255)
+                .HasConversion(
+                    v => UsernameNormalizer.Normalize(v),
+                    v => UsernameNormalizer.Normalize(v));
+
+            modelBuilder.Entity<ViewerNameChange>()
+                .Property(c => c.NewUsername)
                 .HasMaxLength(255)
                 .HasConversion(
                     v => UsernameNormalizer.Normalize(v),

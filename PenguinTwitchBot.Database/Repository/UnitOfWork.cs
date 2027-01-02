@@ -45,6 +45,7 @@ namespace PenguinTwitchBot.Database.Repository
             ExternalCommands = new ExternalCommandsRepository(_context);
             BannedViewers = new BannedViewersRepository(_context);
             ViewerChatHistories = new ViewerChatHistoriesRepository(_context);
+            ViewerNameChanges = new ViewerNameChangesRepository(_context);
             RegisteredVoices = new RegisteredVoiceRepository(_context);
             UserRegisteredVoices = new UserRegisteredVoicesRepository(_context);
             DiscordTwitchEventMap = new DiscordTwitchScheduleMapRepository(_context);
@@ -126,6 +127,7 @@ namespace PenguinTwitchBot.Database.Repository
         public IViewerMessageCountsRepository ViewerMessageCounts { get; private set; }
         public IViewersTimeRepository ViewersTime { get; private set; }
         public IViewerChatHistoriesRepository ViewerChatHistories { get; private set; }
+        public IViewerNameChangesRepository ViewerNameChanges { get; private set; }
         public IActionCommandsRepository ActionCommands { get; private set; }
         public IActionKeywordsRepository ActionKeywords { get; private set; }
         public IKeywordsRepository Keywords { get; private set; }

@@ -8,7 +8,8 @@ public sealed record ViewerSummaryDto(
     bool IsSubscriber,
     bool IsModerator,
     bool IsVip,
-    DateTime? LastSeenUtc);
+    DateTime? LastSeenUtc,
+    string? MatchedPreviousName = null);
 
 public sealed record ViewerSearchResponse(IReadOnlyList<ViewerSummaryDto> Items, bool Truncated);
 
@@ -43,7 +44,16 @@ public sealed record ViewerProfileDto(
     ViewerRankDto? WatchTimeSeconds,
     string WatchTime,
     IReadOnlyList<ViewerPointRankDto> Points,
-    ViewerSubscriptionDto? Subscription);
+    ViewerSubscriptionDto? Subscription,
+    IReadOnlyList<ViewerNameChangeDto> NameHistory);
+
+public sealed record ViewerNameChangeDto(
+    Guid Id,
+    string OldUsername,
+    string NewUsername,
+    string OldDisplayName,
+    string NewDisplayName,
+    DateTime ChangedUtc);
 
 public sealed record UpdateViewerTitleRequest(string? Title);
 

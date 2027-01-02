@@ -235,12 +235,11 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
         {
             //Arrange
             dbContext.Viewers.Find(x => true).ReturnsForAnyArgs(viewerQueryable);
-            testViewer.isSub = false;
+            testViewer.isSub = true;
             //Act
             serviceBackbone.SubscriptionEndEvent += Raise.Event<PenguinTwitchBot.TwitchApi.EventSub.AsyncEventHandler<SubscriptionEndEventArgs>>(this, new SubscriptionEndEventArgs { Name = "test" });
 
             //Assert
-            dbContext.Viewers.Received(1).Update(Arg.Any<Viewer>());
             await dbContext.Received(1).SaveChangesAsync();
             Assert.False(testViewer.isSub);
         }
