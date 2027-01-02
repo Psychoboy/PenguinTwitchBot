@@ -252,7 +252,7 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Games
             // Verify Heat 1 was dispatched with heat title
             _webSocketMessenger.Verify(x => x.AddToQueue(
                 WsTopics.Racing,
-                It.Is<string>(json => json.Contains("race_start") && json.Contains("Heat 1 of"))),
+                It.Is<string>(json => json.Contains("race_start") && json.Contains("Heat 1 of") && json.Contains("\"advanceCount\":2") && json.Contains("\"leaderboardPosition\":\"TopCenter\""))),
                 Times.Once);
         }
 

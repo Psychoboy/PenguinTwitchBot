@@ -84,7 +84,8 @@
         enableItemPickups: true,
         startingHealth: 100,
         ramDamageMultiplier: 1.0,
-        derbyKnockoutPoints: 20
+        leaderboardPosition: 'TopCenter',
+        leaderboardRows: 6
     };
 
     let currentTheme = null;
@@ -93,8 +94,6 @@
 
     // Lobby state
     let lobbyRemainingMs = 0;
-    let lobbyTotalMs = 60000;
-    let lobbyRacers = [];
 
     // Active race state
     let activeRacers = [];
@@ -115,7 +114,6 @@
     // Time trial state & ghost
     let timeTrialGhost = null;
     let lastRecordedLapMs = null;
-    let lastRecordedLapRacer = null;
     let currentHeatInfo = null;
 
     function getBestLapStorageKey(track) {
@@ -210,142 +208,109 @@
         } catch (_) { }
     }
 
-    // ================= TRACK GEOMETRY =================
-    // Evaluates point on track spline at progress t in [0, 1)
-    function getTrackPoint(t, trackType, stripPos) {
-        t = ((t % 1) + 1) % 1;
-        const padX = 54;
-        const padY = 54;
-        const w = width - padX * 2;
-        const h = height - padY * 2;
-        const cornerR = Math.min(80, Math.min(w, h) * 0.25);
+    // ================= TRACK & STANDINGS =================
+    const { CAR_SCALE, LABEL_HEIGHT } = RacingCore;
+    const px = value => value * CAR_SCALE;
+    const ARENA_END = 0.999;
+    const EXIT_MS = 1200;
+    const START_GRACE_MS = 2000;
+    const SPOTLIGHT_MS = 2500;
+    const STANDINGS_REFRESH_MS = 250;
+    const RANK_CHANGE_MS = 1500;
+    const LABEL_HOLD_MS = 900;
+    const CAR_GAP = px(36);
+    const PANEL_WIDTH = 264;
+    const PANEL_ROW = 27;
+    const PANEL_HEADER = 40;
 
-        if (trackType === 'EdgeOval') {
-            let cx, cy, rx, ry;
-            const stripThick = Math.min(130, Math.min(width, height) * 0.18);
-            if (stripPos === 'Top') {
-                cx = width / 2; cy = stripThick / 2 + 10; rx = width * 0.44; ry = stripThick * 0.38;
-            } else if (stripPos === 'Left') {
-                cx = stripThick / 2 + 10; cy = height / 2; rx = stripThick * 0.38; ry = height * 0.44;
-            } else if (stripPos === 'Right') {
-                cx = width - stripThick / 2 - 10; cy = height / 2; rx = stripThick * 0.38; ry = height * 0.44;
-            } else {
-                cx = width / 2; cy = height - stripThick / 2 - 10; rx = width * 0.44; ry = stripThick * 0.38;
+    let track = null;
+    let trackKey = '';
+    function getTrack() {
+        const { trackType: type, stripPosition: strip, trackThickness: thickness } = currentSettings;
+        const racerCount = activeRacers.length;
+        const key = [type, strip, thickness, width, height, type === 'DragStrip' ? racerCount : ''].join('|');
+        if (key !== trackKey) {
+            track = RacingCore.createTrack({ type, strip, thickness, width, height, racerCount });
+            trackKey = key;
+        }
+        return track;
+    }
+
+    // On an open track every lap starts again from the left, but the last one runs on past the finish.
+    function trackPosition(progress) {
+        const extra = progress - (currentSettings.totalLaps || 1);
+        if (!getTrack().closed && extra >= 0) return 1 + extra;
+        return ((progress % 1) + 1) % 1;
+    }
+
+    function pushBack(racer, pixels) {
+        const progress = racer.progress - pixels / getTrack().length;
+        racer.progress = getTrack().closed ? progress : Math.max(Math.floor(racer.progress), progress);
+    }
+
+    function pixelsAhead(from, to) {
+        const t = getTrack();
+        let gap = to - from;
+        if (t.closed) {
+            if (gap > 0.5) gap -= 1;
+            else if (gap < -0.5) gap += 1;
+        }
+        return gap * t.length;
+    }
+
+    function placeOnTrack(t, laneOffset) {
+        const pt = getTrack().point(t);
+        return { pt, x: pt.x + pt.normalX * laneOffset, y: pt.y + pt.normalY * laneOffset };
+    }
+
+    function carPlace(racer) {
+        return placeOnTrack(trackPosition(racer.progress), racer.laneOffset);
+    }
+
+    function carAngle(racer, pt) {
+        return pt.angle + (racer.dir === -1 ? Math.PI : 0);
+    }
+
+    function racerName(racer) {
+        return racer.displayName || racer.username || 'Driver';
+    }
+
+    function getMaxLaneOffset() {
+        return currentSettings.trackThickness * (currentSettings.gameMode === 'DestructionDerby' ? 0.44 : 0.35);
+    }
+
+    function hasCombat() {
+        return currentSettings.enableVehicleDamage || currentSettings.gameMode === 'DestructionDerby';
+    }
+
+    function spotlight(racer) {
+        racer.spotlightUntil = performance.now() + SPOTLIGHT_MS;
+    }
+
+    let standings = [];
+    let standingsAt = 0;
+    let standingsFinished = -1;
+    function refreshStandings(now) {
+        const isSameField = standings.length === activeRacers.length && standings.every(r => activeRacers.includes(r));
+        if (isSameField && standingsFinished === finishedRacers.length && now - standingsAt < STANDINGS_REFRESH_MS) return;
+
+        standings = RacingCore.sortStandings(activeRacers, currentSettings.gameMode);
+        standingsAt = now;
+        standingsFinished = finishedRacers.length;
+        standings.forEach((r, i) => {
+            const rank = i + 1;
+            if (gameState === 'racing' && r.rank && r.rank !== rank) {
+                r.rankMove = rank < r.rank ? 1 : -1;
+                r.rankMoveUntil = now + RANK_CHANGE_MS;
             }
-            const angle = t * Math.PI * 2;
-            const x = cx + Math.cos(angle) * rx;
-            const y = cy + Math.sin(angle) * ry;
-            const dx = -Math.sin(angle) * rx;
-            const dy = Math.cos(angle) * ry;
-            return { x, y, angle: Math.atan2(dy, dx), normalX: -Math.sin(Math.atan2(dy, dx)), normalY: Math.cos(Math.atan2(dy, dx)) };
-        }
+            r.rank = rank;
+        });
+    }
 
-        if (trackType === 'Figure8') {
-            const cx = width / 2;
-            const cy = height / 2;
-            const scaleX = Math.min(width * 0.42, 600);
-            const scaleY = Math.min(height * 0.32, 320);
-            const theta = t * Math.PI * 2;
-            const x = cx + Math.sin(theta) * scaleX;
-            const y = cy + (Math.sin(theta * 2) / 2) * scaleY;
-            const dt = 0.002;
-            const nextTheta = (t + dt) * Math.PI * 2;
-            const nx = cx + Math.sin(nextTheta) * scaleX;
-            const ny = cy + (Math.sin(nextTheta * 2) / 2) * scaleY;
-            const heading = Math.atan2(ny - y, nx - x);
-            return { x, y, angle: heading, normalX: -Math.sin(heading), normalY: Math.cos(heading) };
-        }
-
-        if (trackType === 'DerbyBowl') {
-            const cx = width / 2;
-            const cy = height / 2;
-            const rx = Math.min(width * 0.44, 700);
-            const ry = Math.min(height * 0.38, 420);
-            const theta = t * Math.PI * 2;
-            const rMod = 1.0 - 0.16 * Math.cos(theta * 2);
-            const x = cx + Math.cos(theta) * rx * rMod;
-            const y = cy + Math.sin(theta) * ry * rMod;
-            const dt = 0.002;
-            const nextTheta = (t + dt) * Math.PI * 2;
-            const nextRMod = 1.0 - 0.16 * Math.cos(nextTheta * 2);
-            const nx = cx + Math.cos(nextTheta) * rx * nextRMod;
-            const ny = cy + Math.sin(nextTheta) * ry * nextRMod;
-            const heading = Math.atan2(ny - y, nx - x);
-            return { x, y, angle: heading, normalX: -Math.sin(heading), normalY: Math.cos(heading) };
-        }
-
-        if (trackType === 'DragStrip') {
-            const y = (stripPos === 'Top') ? padY + 20 : (height - padY - 20);
-            const startX = padX + 30;
-            const endX = width - padX - 30;
-            const x = startX + t * (endX - startX);
-            return { x, y, angle: 0, normalX: 0, normalY: 1 };
-        }
-
-        // Default: Perimeter Track (Rounded border circuit hugging screen edges)
-        // Perimeter path has 4 straight edges + 4 rounded corner quarter-arcs
-        const straightW = w - 2 * cornerR;
-        const straightH = h - 2 * cornerR;
-        const arcLen = (Math.PI * 2 * cornerR) / 4;
-        const totalPerimeter = (straightW * 2) + (straightH * 2) + (arcLen * 4);
-        let dist = t * totalPerimeter;
-
-        let x = 0, y = 0, heading = 0;
-
-        // Top straight (left to right)
-        if (dist < straightW) {
-            x = padX + cornerR + dist;
-            y = padY;
-            heading = 0;
-        } else if ((dist -= straightW) < arcLen) {
-            // Top-right corner
-            const a = -Math.PI / 2 + (dist / arcLen) * (Math.PI / 2);
-            x = padX + cornerR + straightW + Math.cos(a) * cornerR;
-            y = padY + cornerR + Math.sin(a) * cornerR;
-            heading = a + Math.PI / 2;
-        } else if ((dist -= arcLen) < straightH) {
-            // Right straight (top to bottom)
-            x = padX + w;
-            y = padY + cornerR + dist;
-            heading = Math.PI / 2;
-        } else if ((dist -= straightH) < arcLen) {
-            // Bottom-right corner
-            const a = 0 + (dist / arcLen) * (Math.PI / 2);
-            x = padX + cornerR + straightW + Math.cos(a) * cornerR;
-            y = padY + cornerR + straightH + Math.sin(a) * cornerR;
-            heading = a + Math.PI / 2;
-        } else if ((dist -= arcLen) < straightW) {
-            // Bottom straight (right to left)
-            x = padX + cornerR + straightW - dist;
-            y = padY + h;
-            heading = Math.PI;
-        } else if ((dist -= straightW) < arcLen) {
-            // Bottom-left corner
-            const a = Math.PI / 2 + (dist / arcLen) * (Math.PI / 2);
-            x = padX + cornerR + Math.cos(a) * cornerR;
-            y = padY + cornerR + straightH + Math.sin(a) * cornerR;
-            heading = a + Math.PI / 2;
-        } else if ((dist -= arcLen) < straightH) {
-            // Left straight (bottom to top)
-            x = padX;
-            y = padY + cornerR + straightH - dist;
-            heading = -Math.PI / 2;
-        } else {
-            // Top-left corner
-            dist -= straightH;
-            const a = Math.PI + (dist / arcLen) * (Math.PI / 2);
-            x = padX + cornerR + Math.cos(a) * cornerR;
-            y = padY + cornerR + Math.sin(a) * cornerR;
-            heading = a + Math.PI / 2;
-        }
-
-        return {
-            x,
-            y,
-            angle: heading,
-            normalX: -Math.sin(heading),
-            normalY: Math.cos(heading)
-        };
+    function getRacerInDanger() {
+        if (currentSettings.gameMode !== 'Elimination') return null;
+        const running = standings.filter(r => !r.finished);
+        return running.length > 1 ? running[running.length - 1] : null;
     }
 
     // ================= VEHICLE DAMAGE & DETACHABLE PARTS =================
@@ -390,9 +355,10 @@
         ctx.save();
         detachedParts.forEach(p => {
             ctx.save();
-            ctx.globalAlpha = p.alpha * overlayAlpha;
+            ctx.globalAlpha = p.alpha;
             ctx.translate(p.x, p.y);
             ctx.rotate(p.rot);
+            ctx.scale(CAR_SCALE, CAR_SCALE);
             ctx.fillStyle = p.color;
             if (p.type === 'wheel') {
                 ctx.beginPath();
@@ -413,13 +379,14 @@
     }
 
     // Spawns debris, power-ups and boost pads along the track
-    function generateHazards(density, trackType, stripPos) {
+    function generateHazards(density) {
         const list = [];
         if (density <= 0) return list;
         const count = Math.min(16, density);
         const isDerby = currentSettings.gameMode === 'DestructionDerby';
+        const from = getTrack().startAt + 0.08;
         for (let i = 0; i < count; i++) {
-            const t = 0.08 + (i + 0.5) / count * 0.84 + (Math.random() * 0.04 - 0.02);
+            const t = from + (i + 0.5) / count * (0.92 - from) + (Math.random() * 0.04 - 0.02);
             let types = ['oil', 'cone', 'boost', 'cone'];
             if (isDerby) {
                 // Demolition Derby hazards: no shields and no repair wrenches (heals are disabled)
@@ -544,9 +511,9 @@
         const sin = Math.sin(angle);
 
         // Pick left or right rear tire
-        const side = (Math.random() < 0.5 ? 7 : -7);
-        const spawnX = rx - cos * 14 - sin * side;
-        const spawnY = ry - sin * 14 + cos * side;
+        const side = (Math.random() < 0.5 ? px(7) : -px(7));
+        const spawnX = rx - cos * px(14) - sin * side;
+        const spawnY = ry - sin * px(14) + cos * side;
 
         const baseSpeed = -(14 + Math.random() * 20);
         const spread = (Math.random() - 0.5) * 12;
@@ -613,16 +580,17 @@
 
     function drawTrack() {
         const thickness = currentSettings.trackThickness || 44;
-        const samples = 140;
+        const track = getTrack();
+        const samples = Math.ceil(track.length / 12);
         const points = [];
         for (let i = 0; i <= samples; i++) {
-            points.push(getTrackPoint(i / samples, currentSettings.trackType, currentSettings.stripPosition));
+            points.push(track.point(track.drawFrom + (track.drawTo - track.drawFrom) * i / samples));
         }
 
         const trackStyle = getThemeTrackStyle();
 
         ctx.save();
-        ctx.globalAlpha = (currentSettings.trackAlpha || 0.55) * overlayAlpha;
+        ctx.globalAlpha = currentSettings.trackAlpha || 0.55;
 
         // 1. Road Surface (themed or custom track texture)
         const trackImgUrl = currentTheme && (currentTheme.racingTrackImageUrl || currentTheme.RacingTrackImageUrl);
@@ -664,28 +632,22 @@
             const pColor = trackStyle.curb1;
             const sColor = trackStyle.curb2;
 
-            for (let i = 0; i < samples; i++) {
-                const p1 = points[i];
-                const p2 = points[i + 1] || points[0];
-                const isEven = (i % 2 === 0);
-                const col = isEven ? pColor : sColor;
-
-                // Outer border curb
+            // Each color is one path: 3-sample stripes, alternating, along both edges
+            ctx.lineWidth = curbThick;
+            ctx.lineCap = 'butt';
+            [pColor, sColor].forEach((color, parity) => {
                 ctx.beginPath();
-                ctx.moveTo(p1.x + p1.normalX * (thickness / 2), p1.y + p1.normalY * (thickness / 2));
-                ctx.lineTo(p2.x + p2.normalX * (thickness / 2), p2.y + p2.normalY * (thickness / 2));
-                ctx.lineWidth = curbThick;
-                ctx.strokeStyle = col;
+                for (let start = parity * 3; start < samples; start += 6) {
+                    for (const side of [-thickness / 2, thickness / 2]) {
+                        for (let i = start; i <= Math.min(start + 3, samples); i++) {
+                            const p = points[i];
+                            ctx[i === start ? 'moveTo' : 'lineTo'](p.x + p.normalX * side, p.y + p.normalY * side);
+                        }
+                    }
+                }
+                ctx.strokeStyle = color;
                 ctx.stroke();
-
-                // Inner border curb
-                ctx.beginPath();
-                ctx.moveTo(p1.x - p1.normalX * (thickness / 2), p1.y - p1.normalY * (thickness / 2));
-                ctx.lineTo(p2.x - p2.normalX * (thickness / 2), p2.y - p2.normalY * (thickness / 2));
-                ctx.lineWidth = curbThick;
-                ctx.strokeStyle = col;
-                ctx.stroke();
-            }
+            });
         }
 
         // 3. Center Dashed Line
@@ -700,8 +662,13 @@
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // 4. Start / Finish Line Banner
-        const finishPt = getTrackPoint(0.0, currentSettings.trackType, currentSettings.stripPosition);
+        if (currentSettings.gameMode !== 'DestructionDerby') {
+            drawCheckeredLine(track.point(track.finishAt), thickness, trackStyle);
+        }
+        ctx.restore();
+    }
+
+    function drawCheckeredLine(finishPt, thickness, trackStyle) {
         ctx.save();
         ctx.translate(finishPt.x, finishPt.y);
         ctx.rotate(finishPt.angle);
@@ -718,21 +685,17 @@
             }
         }
         ctx.restore();
-
-        ctx.restore();
     }
 
     function drawHazards() {
         ctx.save();
-        ctx.globalAlpha = overlayAlpha;
         trackHazards.forEach(h => {
             if (!h.active) return;
-            const pt = getTrackPoint(h.t, currentSettings.trackType, currentSettings.stripPosition);
-            const hx = pt.x + pt.normalX * h.laneOffset;
-            const hy = pt.y + pt.normalY * h.laneOffset;
+            const { pt, x: hx, y: hy } = placeOnTrack(h.t, h.laneOffset);
 
             ctx.save();
             ctx.translate(hx, hy);
+            ctx.scale(CAR_SCALE, CAR_SCALE);
 
             const themeSeason = (currentTheme && currentTheme.seasonPreset) ? currentTheme.seasonPreset.toLowerCase() : 'spring';
             const hazardImgUrl = currentTheme && (currentTheme.racingHazardImageUrl || currentTheme.RacingHazardImageUrl);
@@ -962,23 +925,41 @@
         ctx.restore();
     }
 
+    function drawDriver(racer, x, y, radius) {
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+
+        const emoteImg = getImage(racer.emoteUrl);
+        ctx.save();
+        ctx.translate(x, y);
+        if (emoteImg && emoteImg.complete && emoteImg.naturalWidth > 0) {
+            ctx.beginPath();
+            ctx.arc(0, 0, radius - 1, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.drawImage(emoteImg, 1 - radius, 1 - radius, (radius - 1) * 2, (radius - 1) * 2);
+        } else if (commonModule && commonModule.drawSeasonalDefaultPenguin) {
+            ctx.scale(0.035 * radius, 0.035 * radius);
+            commonModule.drawSeasonalDefaultPenguin(ctx, 22, (currentTheme && currentTheme.seasonPreset) || 'spring');
+        }
+        ctx.restore();
+    }
+
     // Draws an individual vehicle (Kart with driver emote / penguin)
     function drawVehicle(racer) {
-        const pt = getTrackPoint(racer.progress, currentSettings.trackType, currentSettings.stripPosition);
-        const vx = pt.x + pt.normalX * racer.laneOffset;
-        const vy = pt.y + pt.normalY * racer.laneOffset;
+        if (racer.exitAge >= EXIT_MS) return;
+        const { pt, x: vx, y: vy } = carPlace(racer);
         racer.currentX = vx;
         racer.currentY = vy;
-
-        if (racer.isEliminated || racer.isTotaled) {
-            ctx.save();
-            ctx.globalAlpha = 0.35 * overlayAlpha;
-        }
+        const headingAngle = carAngle(racer, pt);
 
         ctx.save();
+        ctx.globalAlpha = racer.isTotaled ? 0.35 : 1 - (racer.exitAge || 0) / EXIT_MS;
+        ctx.save();
         ctx.translate(vx, vy);
-        const headingAngle = pt.angle + (racer.dir === -1 ? Math.PI : 0);
         ctx.rotate(headingAngle + racer.spinAngle + racer.driftAngle + (racer.steerAngle || 0));
+        ctx.scale(CAR_SCALE, CAR_SCALE);
 
         const chassisLen = 34;
         const chassisWid = 20;
@@ -1041,7 +1022,7 @@
 
         if (!drewCustomVehicle) {
             // 1. Kart Chassis (charred if totaled, white flash on impact)
-            let primaryColor = racer.isTotaled ? '#26282e' : (racer.userColor || '#FFD166');
+            let primaryColor = racer.isTotaled ? '#26282e' : racer.carColor;
             if (!racer.isTotaled && (racer.hitCooldown || 0) > 0.65) {
                 primaryColor = '#FFFFFF';
             }
@@ -1129,32 +1110,7 @@
 
         // 2. Driver Emote / Mascot in Cockpit
         const driverR = 10;
-        ctx.beginPath();
-        ctx.arc(2, 0, driverR, 0, Math.PI * 2);
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fill();
-
-        let drewCustom = false;
-        if (racer.emoteUrl) {
-            const emoteImg = getImage(racer.emoteUrl);
-            if (emoteImg && emoteImg.complete && emoteImg.naturalWidth > 0) {
-                ctx.save();
-                ctx.beginPath();
-                ctx.arc(2, 0, driverR - 1, 0, Math.PI * 2);
-                ctx.clip();
-                ctx.drawImage(emoteImg, 2 - (driverR - 1), -(driverR - 1), (driverR - 1) * 2, (driverR - 1) * 2);
-                ctx.restore();
-                drewCustom = true;
-            }
-        }
-
-        if (!drewCustom && commonModule && commonModule.drawSeasonalDefaultPenguin) {
-            ctx.save();
-            ctx.translate(2, 0);
-            ctx.scale(0.35, 0.35);
-            commonModule.drawSeasonalDefaultPenguin(ctx, 22, (currentTheme && currentTheme.seasonPreset) || 'spring');
-            ctx.restore();
-        }
+        drawDriver(racer, 2, 0, driverR);
 
         // Helmet Visor Overlay
         ctx.lineWidth = 2;
@@ -1165,66 +1121,162 @@
 
         ctx.restore();
 
-        // 3. Driver Nametag, Health Bar & Position Badge
-        ctx.save();
-        ctx.translate(vx, vy - 26);
-        ctx.font = 'bold 12px "Fredoka", "Rubik", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-
-        const baseName = racer.displayName || racer.username || 'Driver';
-        let name = baseName;
-        if (racer.isTotaled || racer.isEliminated) {
-            name = `💀 ${baseName}`;
-        } else if (racer.kills > 0) {
-            name = `💥${racer.kills} ${baseName}`;
-        }
-        const textWidth = ctx.measureText(name).width;
-
-        ctx.fillStyle = 'rgba(18, 22, 28, 0.78)';
-        ctx.beginPath();
-        ctx.roundRect(-textWidth / 2 - 6, -9, textWidth + 12, 18, 5);
-        ctx.fill();
-
-        ctx.fillStyle = (racer.isTotaled || racer.isEliminated) ? '#FF8A80' : (racer.userColor || '#FFFFFF');
-        ctx.fillText(name, 0, 0);
-
-        // Mini Health Bar (Combat mode or Derby)
-        const isCombat = currentSettings.enableVehicleDamage || currentSettings.gameMode === 'DestructionDerby';
-        if (isCombat && !racer.isEliminated && !racer.isTotaled) {
-            const barW = Math.max(34, textWidth + 6);
-            const barH = 4;
-            const curHp = Math.max(0, racer.hp ?? 100);
-            const maxHp = racer.maxHp || 100;
-            const frac = Math.max(0, Math.min(1, curHp / maxHp));
-
-            ctx.fillStyle = 'rgba(15, 18, 24, 0.85)';
-            ctx.beginPath();
-            ctx.roundRect(-barW / 2, 11, barW, barH, 2);
-            ctx.fill();
-
-            const hpColor = frac > 0.5 ? '#00E676' : (frac > 0.25 ? '#FFD166' : '#FF5252');
-            ctx.fillStyle = hpColor;
-            ctx.beginPath();
-            ctx.roundRect(-barW / 2, 11, barW * frac, barH, 2);
-            ctx.fill();
+        drawHealthBar(racer, vx, vy);
+        if (gameState === 'racing' && racer.rank && !racer.finished) {
+            drawRankBadge(racer, vx - Math.cos(headingAngle) * px(16), vy - Math.sin(headingAngle) * px(16));
         }
 
         ctx.restore();
+    }
 
-        if (racer.isEliminated || racer.isTotaled) {
-            ctx.restore();
+    const MEDAL_COLORS = ['#FFD700', '#DDE3EA', '#E39A55'];
+
+    function drawRankBadge(racer, x, y) {
+        const medal = MEDAL_COLORS[racer.rank - 1];
+        ctx.beginPath();
+        ctx.arc(x, y, 10, 0, Math.PI * 2);
+        ctx.fillStyle = medal || '#12161C';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = medal ? '#12161C' : racer.carColor;
+        ctx.stroke();
+        ctx.fillStyle = medal ? '#12161C' : '#FFFFFF';
+        ctx.font = 'bold 13px "Fredoka", "Rubik", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(racer.rank), x, y + 1);
+    }
+
+    function healthFraction(racer) {
+        const maxHp = racer.maxHp || 100;
+        return Math.max(0, Math.min(1, (racer.hp ?? maxHp) / maxHp));
+    }
+
+    function fillHealthBar(racer, x, y, w, h) {
+        const frac = healthFraction(racer);
+        ctx.fillStyle = 'rgba(15, 18, 24, 0.85)';
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, h / 2);
+        ctx.fill();
+        ctx.fillStyle = frac > 0.5 ? '#00E676' : (frac > 0.25 ? '#FFD166' : '#FF5252');
+        ctx.beginPath();
+        ctx.roundRect(x, y, w * frac, h, h / 2);
+        ctx.fill();
+    }
+
+    function drawHealthBar(racer, x, y) {
+        if (!hasCombat() || racer.finished || healthFraction(racer) >= 1) return;
+        fillHealthBar(racer, x - 20, Math.min(height - 8, y + px(18)), 40, 5);
+    }
+
+    function drawNames(now) {
+        const isRacing = gameState === 'racing';
+        if (!isRacing && gameState !== 'lobby' && gameState !== 'countdown') return;
+
+        const t = getTrack();
+        const inDanger = getRacerInDanger();
+        const maxName = 14;
+        const labels = [];
+        ctx.save();
+        ctx.font = 'bold 14px "Fredoka", "Rubik", sans-serif';
+        for (const r of standings) {
+            const inSpotlight = (r.spotlightUntil || 0) > now;
+            if (r.finished && !inSpotlight) continue;
+
+            const isOut = r.isTotaled || r.isEliminated;
+            const prefix = isOut ? '💀 ' : (r === inDanger ? '⚠️ ' : (r.kills > 0 ? `💥${r.kills} ` : ''));
+            const text = prefix + RacingCore.shortName(racerName(r), maxName);
+            const textWidth = ctx.measureText(text).width + 14;
+            const car = carPlace(r);
+            const direction = t.labelDirection(car.pt);
+            const anchor = RacingCore.labelAnchor(car, car.pt, r.laneOffset, direction, textWidth, currentSettings.trackThickness);
+            const importance = inSpotlight ? 0 : (r === inDanger ? 1 : 2);
+            labels.push({
+                racer: r, car, text, direction, importance, isOut, inDanger: r === inDanger,
+                width: textWidth, x: anchor.x, y: anchor.y, slot: (r.labelHeldUntil || 0) > now ? r.labelSlot : 0,
+                required: isRacing && (importance < 2 || r.rank <= 3)
+            });
         }
+
+        // Standings order is kept within each importance, so leaders pick their spot first.
+        labels.sort((a, b) => a.importance - b.importance);
+        RacingCore.placeLabels(labels, width, height, getHudBoxes());
+
+        for (const label of labels) {
+            const r = label.racer;
+            if (r.labelSlot !== label.slot) {
+                r.labelSlot = label.slot;
+                r.labelHeldUntil = now + LABEL_HOLD_MS;
+            }
+            const isShown = label.slot >= 0;
+            r.labelAlpha = Math.max(0, Math.min(1, (r.labelAlpha || 0) + (isShown ? 0.15 : -0.15)));
+            if (!isShown) {
+                r.labelShift = null;
+                continue;
+            }
+
+            const shift = { x: label.x - label.car.x, y: label.y - label.car.y };
+            const last = r.labelShift || shift;
+            r.labelShift = { x: last.x + (shift.x - last.x) * 0.5, y: last.y + (shift.y - last.y) * 0.5 };
+            label.x = label.car.x + r.labelShift.x;
+            label.y = label.car.y + r.labelShift.y;
+        }
+        const shown = labels.filter(label => label.slot >= 0);
+        shown.forEach(drawNameLine);
+        shown.forEach(label => drawName(label, label.x, label.y));
+        ctx.restore();
+    }
+
+    function getHudBoxes() {
+        if (gameState !== 'racing') return [];
+        const panel = getPanelPlace();
+        const { titleTop, alertTop } = getBannerPlace(panel);
+        const boxes = [];
+        if (panel) boxes.push({ x: panel.x + panel.width / 2, y: panel.y + panel.height / 2, width: panel.width, height: panel.height });
+        if (currentHeatInfo && currentHeatInfo.title) boxes.push({ x: width / 2, y: titleTop + 16, width: 400, height: 32 });
+        if (eliminationBanner) boxes.push({ x: width / 2, y: alertTop + 18, width: 420, height: 36 });
+        return boxes;
+    }
+
+    function nameAccent(label) {
+        return label.inDanger || label.isOut ? '#FF5252' : label.racer.carColor;
+    }
+
+    function drawNameLine(label) {
+        ctx.globalAlpha = label.racer.labelAlpha;
+        ctx.strokeStyle = nameAccent(label);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(label.car.x, label.car.y);
+        ctx.lineTo(label.x, label.y);
+        ctx.stroke();
+    }
+
+    function drawName(label, x, y) {
+        ctx.globalAlpha = label.racer.labelAlpha;
+        ctx.strokeStyle = nameAccent(label);
+        ctx.lineWidth = 1.5;
+        ctx.fillStyle = 'rgba(18, 22, 28, 0.9)';
+        ctx.beginPath();
+        ctx.roundRect(x - label.width / 2, y - LABEL_HEIGHT / 2, label.width, LABEL_HEIGHT, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label.text, x, y + 1);
     }
 
     // Draws Ghost Car for Time Trial
     function drawGhostCar() {
         if (!timeTrialGhost) return;
-        const pt = getTrackPoint(timeTrialGhost.progress, currentSettings.trackType, currentSettings.stripPosition);
+        const pt = getTrack().point(trackPosition(timeTrialGhost.progress));
         ctx.save();
-        ctx.globalAlpha = 0.45 * overlayAlpha;
+        ctx.globalAlpha = 0.45;
         ctx.translate(pt.x, pt.y);
         ctx.rotate(pt.angle);
+        ctx.scale(CAR_SCALE, CAR_SCALE);
         ctx.fillStyle = timeTrialGhost.isPacer ? '#FFD166' : '#00E5FF';
         ctx.beginPath();
         ctx.roundRect(-16, -9, 32, 18, 5);
@@ -1241,12 +1293,11 @@
     function drawLobbyUI() {
         if (gameState !== 'lobby') return;
         ctx.save();
-        ctx.globalAlpha = overlayAlpha;
 
         const bannerW = Math.min(460, width * 0.75);
         const bannerH = 74;
         const bx = (width - bannerW) / 2;
-        const by = 24;
+        const by = getTrack().hudArea(true).top;
 
         ctx.fillStyle = 'rgba(18, 22, 28, 0.88)';
         ctx.shadowColor = 'rgba(0,0,0,0.5)';
@@ -1278,18 +1329,18 @@
         let lobbySubtitle = subTpl
             ? subTpl
                 .replace('{seconds}', secLeft.toString())
-                .replace('{count}', lobbyRacers.length.toString())
+                .replace('{count}', activeRacers.length.toString())
             : '';
         if (lobbySubtitle) {
             if (hasMax) {
                 if (lobbySubtitle.includes('{max}')) {
                     lobbySubtitle = lobbySubtitle.replace('{max}', currentSettings.maxRacers.toString());
-                } else if (lobbySubtitle.includes(`(${lobbyRacers.length} racers)`)) {
-                    lobbySubtitle = lobbySubtitle.replace(`(${lobbyRacers.length} racers)`, `(${lobbyRacers.length}/${currentSettings.maxRacers})`);
+                } else if (lobbySubtitle.includes(`(${activeRacers.length} racers)`)) {
+                    lobbySubtitle = lobbySubtitle.replace(`(${activeRacers.length} racers)`, `(${activeRacers.length}/${currentSettings.maxRacers})`);
                 }
             } else {
                 lobbySubtitle = lobbySubtitle
-                    .replace(`(${lobbyRacers.length}/{max})`, `(${lobbyRacers.length} racers)`)
+                    .replace(`(${activeRacers.length}/{max})`, `(${activeRacers.length} racers)`)
                     .replace('/{max}', '')
                     .replace('{max}', '');
             }
@@ -1305,7 +1356,6 @@
     function drawCountdownUI() {
         if (gameState !== 'countdown') return;
         ctx.save();
-        ctx.globalAlpha = overlayAlpha;
 
         const cx = width / 2;
         const cy = height / 2;
@@ -1343,18 +1393,20 @@
     function drawRaceHUD() {
         if (gameState !== 'racing') return;
         ctx.save();
-        ctx.globalAlpha = overlayAlpha;
+
+        const panel = getPanelPlace();
+        const { titleTop, alertTop } = getBannerPlace(panel);
 
         // Heat title banner top center
         if (currentHeatInfo && currentHeatInfo.title) {
             ctx.fillStyle = 'rgba(18, 22, 28, 0.78)';
             ctx.beginPath();
-            ctx.roundRect((width - 340) / 2, 16, 340, 32, 6);
+            ctx.roundRect((width - 400) / 2, titleTop, 400, 32, 6);
             ctx.fill();
             ctx.fillStyle = '#FFD166';
             ctx.font = 'bold 15px "Fredoka", sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText(currentHeatInfo.title, width / 2, 38);
+            ctx.fillText(currentHeatInfo.title, width / 2, titleTop + 22, 384);
         }
 
         // Elimination alert banner
@@ -1364,7 +1416,7 @@
             ctx.shadowColor = eliminationBanner.color || '#FF5252';
             ctx.shadowBlur = 14;
             ctx.beginPath();
-            ctx.roundRect((width - ebW) / 2, 54, ebW, 36, 6);
+            ctx.roundRect((width - ebW) / 2, alertTop, ebW, 36, 6);
             ctx.fill();
             ctx.shadowBlur = 0;
             ctx.strokeStyle = eliminationBanner.color || '#FF5252';
@@ -1374,7 +1426,12 @@
             ctx.fillStyle = eliminationBanner.color || '#FF5252';
             ctx.font = 'bold 16px "Fredoka", "Rubik", sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText(eliminationBanner.text, width / 2, 77);
+            ctx.fillText(eliminationBanner.text, width / 2, alertTop + 23);
+        }
+
+        if (!panel) {
+            ctx.restore();
+            return;
         }
 
         if (currentSettings.gameMode === 'TimeTrial') {
@@ -1385,7 +1442,7 @@
 
             ctx.fillStyle = 'rgba(18, 22, 28, 0.82)';
             ctx.beginPath();
-            ctx.roundRect(width - 190, 16, 175, 78, 8);
+            ctx.roundRect(panel.x, panel.y, panel.width, panel.height, 8);
             ctx.fill();
             ctx.strokeStyle = '#00E5FF';
             ctx.lineWidth = 1.5;
@@ -1394,103 +1451,131 @@
             ctx.fillStyle = '#00E5FF';
             ctx.font = 'bold 17px monospace';
             ctx.textAlign = 'left';
-            ctx.fillText(`⏱️ ${timeSec}s`, width - 178, 38);
+            ctx.fillText(`⏱️ ${timeSec}s`, panel.x + 12, panel.y + 22);
 
             ctx.font = '12px "Fredoka", sans-serif';
             ctx.fillStyle = '#FFD166';
-            ctx.fillText(`🏆 Best: ${bestText}`, width - 178, 58);
+            ctx.fillText(`🏆 Best: ${bestText}`, panel.x + 12, panel.y + 42);
 
             ctx.fillStyle = '#B0BEC5';
-            ctx.fillText(`⏮️ Prev: ${prevText}`, width - 178, 76);
+            ctx.fillText(`⏮️ Prev: ${prevText}`, panel.x + 12, panel.y + 60);
 
             ctx.restore();
             return;
         }
 
-        // Leader progress for display
-        let maxProg = 0;
-        activeRacers.forEach(r => { if (r.progress > maxProg) maxProg = r.progress; });
-        const totalLaps = currentSettings.totalLaps || 2;
-        const curLapNum = Math.min(totalLaps, Math.floor(maxProg) + 1);
-
-        // Stopwatch & Lap counter in top right
-        const timeSec = (raceElapsedTime / 1000).toFixed(2);
-        ctx.fillStyle = 'rgba(18, 22, 28, 0.78)';
-        ctx.beginPath();
-        ctx.roundRect(width - 150, 20, 130, 48, 6);
-        ctx.fill();
-        ctx.fillStyle = '#00E5FF';
-        ctx.font = 'bold 16px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(`⏱️ ${timeSec}s`, width - 85, 42);
-
-        ctx.fillStyle = '#FFD166';
-        ctx.font = 'bold 12px "Fredoka", sans-serif';
-        let lapLabel = currentSettings.gameMode === 'Elimination' ? `⚡ LAP ${curLapNum}/${totalLaps}` : `LAP ${curLapNum}/${totalLaps}`;
-        if (currentSettings.gameMode === 'DestructionDerby') {
-            const aliveCount = activeRacers.filter(r => !r.isTotaled).length;
-            lapLabel = `💥 ${aliveCount}/${activeRacers.length} ALIVE`;
-        }
-        ctx.fillText(lapLabel, width - 85, 60);
-
-        // Leaderboard sidebar
-        const isElim = currentSettings.gameMode === 'Elimination';
-        const isCombat = currentSettings.enableVehicleDamage || currentSettings.gameMode === 'DestructionDerby';
-        const sorted = [...activeRacers].sort((a, b) => {
-            if (currentSettings.gameMode === 'DestructionDerby') {
-                if (a.isTotaled !== b.isTotaled) return a.isTotaled ? 1 : -1;
-                if ((b.kills || 0) !== (a.kills || 0)) return (b.kills || 0) - (a.kills || 0);
-            }
-            return b.progress - a.progress;
-        });
-        const topN = sorted.slice(0, 6);
-        let sy = 80;
-
-        // Find currently last-place unfinished racer for danger tag in Elimination
-        const unfinished = sorted.filter(r => !r.finished);
-        const dangerRacer = (isElim && unfinished.length > 1) ? unfinished[unfinished.length - 1] : null;
-
-        topN.forEach((r, idx) => {
-            ctx.fillStyle = 'rgba(18, 22, 28, 0.65)';
-            ctx.beginPath();
-            ctx.roundRect(width - 150, sy, 130, 24, 4);
-            ctx.fill();
-
-            const isDanger = dangerRacer && dangerRacer.dropToken === r.dropToken;
-            if (r.isTotaled) {
-                ctx.fillStyle = '#FF5252';
-                ctx.font = 'bold 10px sans-serif';
-                ctx.textAlign = 'left';
-                ctx.fillText(`💥 ${(r.displayName || r.username).substring(0, 8)} (DEAD)`, width - 142, sy + 16);
-            } else if (r.isEliminated) {
-                ctx.fillStyle = '#FF5252';
-                ctx.font = 'bold 10px sans-serif';
-                ctx.textAlign = 'left';
-                ctx.fillText(`💀 ${(r.displayName || r.username).substring(0, 9)} (OUT)`, width - 142, sy + 16);
-            } else if (isDanger) {
-                ctx.fillStyle = '#FF5252';
-                ctx.font = 'bold 11px sans-serif';
-                ctx.textAlign = 'left';
-                ctx.fillText(`⚠️ ${(r.displayName || r.username).substring(0, 8)}`, width - 142, sy + 16);
-            } else if (isCombat) {
-                ctx.fillStyle = idx === 0 ? '#FFD166' : '#FFFFFF';
-                ctx.font = 'bold 10px sans-serif';
-                ctx.textAlign = 'left';
-                const name = (r.displayName || r.username).substring(0, 6);
-                const hp = Math.max(0, Math.ceil(r.hp ?? 100));
-                const ko = r.kills ? ` ${r.kills}💀` : '';
-                ctx.fillText(`${idx + 1}. ${name} ${hp}HP${ko}`, width - 142, sy + 16);
-            } else {
-                ctx.fillStyle = idx === 0 ? '#FFD166' : '#FFFFFF';
-                ctx.font = 'bold 11px sans-serif';
-                ctx.textAlign = 'left';
-                const name = r.displayName || r.username;
-                ctx.fillText(`${idx + 1}. ${name.substring(0, 10)}`, width - 142, sy + 16);
-            }
-            sy += 28;
-        });
-
+        drawLeaderboard(panel);
         ctx.restore();
+    }
+
+    function getRaceStatusText() {
+        const totalLaps = currentSettings.totalLaps || 2;
+        const running = standings.filter(r => !r.finished);
+        if (currentSettings.gameMode === 'DestructionDerby') return `💥 ${running.length}/${standings.length} ALIVE`;
+
+        const leaderProgress = activeRacers.reduce((max, r) => Math.max(max, r.progress), 0);
+        const lap = Math.min(totalLaps, Math.floor(leaderProgress) + 1);
+        if (currentSettings.gameMode === 'Elimination') return `⚡ LAP ${lap}/${totalLaps}`;
+        return `LAP ${lap}/${totalLaps}`;
+    }
+
+    function getPanelPlace() {
+        const position = currentSettings.leaderboardPosition;
+        if (position === 'Hidden') return null;
+        const size = currentSettings.gameMode === 'TimeTrial'
+            ? { rows: 1, columnWidth: 175, headerHeight: 0, rowHeight: 78 }
+            : { rows: getLeaderboardRacers().length, columnWidth: PANEL_WIDTH, headerHeight: PANEL_HEADER + 6, rowHeight: PANEL_ROW };
+        return RacingCore.placePanel(getTrack(), position, size);
+    }
+
+    function getBannerPlace(panel) {
+        const isBelowPanel = panel && currentSettings.leaderboardPosition === 'TopCenter';
+        const titleTop = isBelowPanel ? panel.y + panel.height + 8 : getTrack().hudArea(true).top;
+        return { titleTop, alertTop: titleTop + (currentHeatInfo && currentHeatInfo.title ? 38 : 0) };
+    }
+
+    // The racer about to go out is always listed, in the last row if they aren't near the front.
+    function getLeaderboardRacers() {
+        const shown = standings.slice(0, currentSettings.leaderboardRows);
+        const inDanger = getRacerInDanger();
+        if (inDanger && shown.length > 1 && !shown.includes(inDanger)) shown[shown.length - 1] = inDanger;
+        return shown;
+    }
+
+    function drawLeaderboard({ x, y, width: panelW, height: panelH, columns }) {
+        const inDanger = getRacerInDanger();
+
+        ctx.fillStyle = 'rgba(18, 22, 28, 0.82)';
+        ctx.beginPath();
+        ctx.roundRect(x, y, panelW, panelH, 10);
+        ctx.fill();
+
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold 17px "Fredoka", "Rubik", sans-serif';
+        ctx.fillStyle = '#FFD166';
+        ctx.textAlign = 'left';
+        ctx.fillText(getRaceStatusText(), x + 12, y + 21);
+        ctx.fillStyle = '#00E5FF';
+        ctx.textAlign = 'right';
+        ctx.fillText(`${(raceElapsedTime / 1000).toFixed(1)}s`, x + panelW - 12, y + 21);
+
+        getLeaderboardRacers().forEach((r, i) => {
+            const row = Math.floor(i / columns);
+            drawLeaderboardRow(r, x + (i % columns) * PANEL_WIDTH, y + PANEL_HEADER + row * PANEL_ROW, r === inDanger);
+        });
+    }
+
+    function drawLeaderboardRow(r, x, y, isInDanger) {
+        const mid = y + PANEL_ROW / 2;
+        const isOut = r.isTotaled || r.isEliminated;
+        ctx.save();
+        if (isOut) ctx.globalAlpha = 0.55;
+        if (isInDanger) {
+            ctx.fillStyle = 'rgba(255, 82, 82, 0.35)';
+            ctx.fillRect(x, y, PANEL_WIDTH, PANEL_ROW);
+        }
+
+        ctx.fillStyle = r.carColor;
+        ctx.fillRect(x, y + 3, 5, PANEL_ROW - 6);
+
+        ctx.font = 'bold 16px "Fredoka", "Rubik", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillStyle = MEDAL_COLORS[r.rank - 1] || '#FFFFFF';
+        ctx.fillText(String(r.rank), x + 30, mid + 1);
+
+        if (!r.finished && (r.rankMoveUntil || 0) > performance.now()) {
+            const up = r.rankMove > 0 ? -1 : 1;
+            ctx.fillStyle = r.rankMove > 0 ? '#00E676' : '#FF5252';
+            ctx.beginPath();
+            ctx.moveTo(x + 39, mid + up * 5);
+            ctx.lineTo(x + 34, mid - up * 4);
+            ctx.lineTo(x + 44, mid - up * 4);
+            ctx.fill();
+        }
+
+        drawDriver(r, x + 58, mid, 11);
+
+        const hasHealth = hasCombat() && !r.finished;
+        const status = isOut ? 'OUT' : (r.finished ? `${(r.lapTime || 0).toFixed(1)}s` : (r.kills > 0 ? `💥${r.kills}` : ''));
+        const statusRight = x + PANEL_WIDTH - 10 - (hasHealth ? 42 : 0);
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold 14px "Fredoka", "Rubik", sans-serif';
+        ctx.fillStyle = isOut ? '#FF8A80' : (r.finished ? '#00E5FF' : '#FFD166');
+        ctx.fillText(status, statusRight, mid + 1);
+        if (hasHealth) fillHealthBar(r, x + PANEL_WIDTH - 46, mid - 3, 36, 6);
+
+        ctx.textAlign = 'left';
+        ctx.font = 'bold 16px "Fredoka", "Rubik", sans-serif';
+        ctx.fillStyle = '#FFFFFF';
+        const nameSpace = statusRight - (x + 75) - (status ? 40 : 4);
+        ctx.fillText(RacingCore.shortName(racerName(r), 14), x + 75, mid + 1, nameSpace);
+        ctx.restore();
+    }
+
+    function ordinal(place) {
+        const suffix = place % 100 >= 11 && place % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][place % 10] || 'th');
+        return `${place}${suffix}`;
     }
 
     // Draws Finish Podium
@@ -1498,20 +1583,19 @@
         if ((gameState !== 'podium' && gameState !== 'idle') || finishedRacers.length === 0) return;
         finishedRacers.sort((a, b) => (a.placement || 999) - (b.placement || 999));
         ctx.save();
-        ctx.globalAlpha = overlayAlpha;
 
         if (currentSettings.gameMode === 'TimeTrial') {
             const r = finishedRacers[0];
             const pw = Math.min(500, width * 0.88);
             const ph = 160;
-            const px = (width - pw) / 2;
+            const left = (width - pw) / 2;
             const py = height / 2 - ph / 2;
 
             ctx.fillStyle = 'rgba(18, 22, 28, 0.94)';
             ctx.shadowColor = 'rgba(0,0,0,0.6)';
             ctx.shadowBlur = 18;
             ctx.beginPath();
-            ctx.roundRect(px, py, pw, ph, 12);
+            ctx.roundRect(left, py, pw, ph, 12);
             ctx.fill();
             ctx.shadowBlur = 0;
 
@@ -1527,7 +1611,7 @@
                 ctx.fillText(ttTitle, width / 2, py + 32, pw - 30);
             }
 
-            ctx.fillStyle = r.userColor || '#FFD166';
+            ctx.fillStyle = r.carColor;
             ctx.font = 'bold 16px "Fredoka", sans-serif';
             ctx.fillText(r.displayName || r.username, width / 2, py + 62, pw - 40);
 
@@ -1555,16 +1639,20 @@
 
         // If this was a preliminary heat (not final)
         if (currentHeatInfo && !currentHeatInfo.isFinal) {
+            const advanceCount = currentHeatInfo.advanceCount;
+            const displayCount = Math.min(finishedRacers.length, Math.max(4, advanceCount));
+            const columns = Math.min(4, displayCount);
+            const rowHeight = 92;
             const pw = Math.min(580, width * 0.9);
-            const ph = 185;
-            const px = (width - pw) / 2;
+            const ph = 93 + Math.ceil(displayCount / columns) * rowHeight;
+            const left = (width - pw) / 2;
             const py = height / 2 - ph / 2;
 
             ctx.fillStyle = 'rgba(18, 22, 28, 0.94)';
             ctx.shadowColor = 'rgba(0,0,0,0.6)';
             ctx.shadowBlur = 18;
             ctx.beginPath();
-            ctx.roundRect(px, py, pw, ph, 12);
+            ctx.roundRect(left, py, pw, ph, 12);
             ctx.fill();
             ctx.shadowBlur = 0;
 
@@ -1578,22 +1666,22 @@
             const heatTitle = `🏁 ${currentHeatInfo.title ? currentHeatInfo.title.toUpperCase() : 'HEAT'} RESULTS`;
             ctx.fillText(heatTitle, width / 2, py + 36, pw - 32);
 
-            const displayCount = Math.min(4, finishedRacers.length);
-            const colWidth = (pw - 24) / Math.max(1, displayCount);
+            const colWidth = (pw - 24) / columns;
 
             finishedRacers.slice(0, displayCount).forEach((r, idx) => {
-                const rx = px + 12 + colWidth * idx + colWidth / 2;
-                ctx.fillStyle = idx < 2 ? '#00E676' : '#FFD166';
+                const rx = left + 12 + colWidth * (idx % columns) + colWidth / 2;
+                const top = py + Math.floor(idx / columns) * rowHeight;
+                ctx.fillStyle = idx < advanceCount ? '#00E676' : '#FFD166';
                 ctx.font = 'bold 13px "Fredoka", sans-serif';
-                ctx.fillText(idx < 2 ? 'QUALIFIED 🟢' : `${idx + 1}th`, rx, py + 76, colWidth - 10);
+                ctx.fillText(idx < advanceCount ? 'QUALIFIED 🟢' : ordinal(idx + 1), rx, top + 76, colWidth - 10);
 
-                ctx.fillStyle = r.userColor || '#FFFFFF';
+                ctx.fillStyle = r.carColor;
                 ctx.font = '13px "Fredoka", sans-serif';
-                ctx.fillText((r.displayName || r.username).substring(0, 12), rx, py + 104, colWidth - 10);
+                ctx.fillText((r.displayName || r.username).substring(0, 12), rx, top + 104, colWidth - 10);
 
                 ctx.fillStyle = '#00E5FF';
                 ctx.font = '11px monospace';
-                ctx.fillText(`${(r.lapTime || 0).toFixed(2)}s`, rx, py + 130, colWidth - 10);
+                ctx.fillText(`${(r.lapTime || 0).toFixed(2)}s`, rx, top + 130, colWidth - 10);
             });
 
             ctx.restore();
@@ -1603,14 +1691,14 @@
         // Championship Grand Final Podium
         const pw = Math.min(580, width * 0.9);
         const ph = 185;
-        const px = (width - pw) / 2;
+        const left = (width - pw) / 2;
         const py = height / 2 - ph / 2;
 
         ctx.fillStyle = 'rgba(18, 22, 28, 0.94)';
         ctx.shadowColor = 'rgba(0,0,0,0.6)';
         ctx.shadowBlur = 18;
         ctx.beginPath();
-        ctx.roundRect(px, py, pw, ph, 12);
+        ctx.roundRect(left, py, pw, ph, 12);
         ctx.fill();
         ctx.shadowBlur = 0;
 
@@ -1637,13 +1725,13 @@
         const medals = ['🥇 1st', '🥈 2nd', '🥉 3rd'];
 
         finishedRacers.slice(0, displayCount).forEach((r, idx) => {
-            const rx = px + 12 + colWidth * idx + colWidth / 2;
+            const rx = left + 12 + colWidth * idx + colWidth / 2;
 
             ctx.fillStyle = '#FFFFFF';
             ctx.font = 'bold 15px "Fredoka", sans-serif';
             ctx.fillText(medals[idx], rx, py + 78, colWidth - 10);
 
-            ctx.fillStyle = r.userColor || '#FFD166';
+            ctx.fillStyle = r.carColor;
             ctx.font = '14px "Fredoka", sans-serif';
             ctx.fillText(r.displayName || r.username, rx, py + 106, colWidth - 12);
 
@@ -1666,75 +1754,562 @@
     // ================= MAIN GAME LOOP =================
     let lastTime = performance.now();
 
-    // Checks clearance around candidate lane offset (returns minimum 2D distance to any other car)
-    function getLaneClearance(racerIndex, targetLane) {
-        const r = activeRacers[racerIndex];
-        if (!r) return 999;
-        const rPt = getTrackPoint(r.progress, currentSettings.trackType, currentSettings.stripPosition);
-        const candX = rPt.x + rPt.normalX * targetLane;
-        const candY = rPt.y + rPt.normalY * targetLane;
-
-        let minD = 999;
-        for (let k = 0; k < activeRacers.length; k++) {
-            if (k === racerIndex) continue;
-            const other = activeRacers[k];
-            if (other.finished || other.isTotaled) continue;
-
-            const oPt = getTrackPoint(other.progress, currentSettings.trackType, currentSettings.stripPosition);
-            const ox = oPt.x + oPt.normalX * other.laneOffset;
-            const oy = oPt.y + oPt.normalY * other.laneOffset;
-
-            const d = Math.hypot(candX - ox, candY - oy);
-            if (d < minD) minD = d;
+    // Distance from a candidate lane to the nearest other car
+    function getLaneClearance(racer, targetLane) {
+        const spot = placeOnTrack(trackPosition(racer.progress), targetLane);
+        let nearest = 999;
+        for (const other of activeRacers) {
+            if (other === racer || other.finished) continue;
+            const place = carPlace(other);
+            nearest = Math.min(nearest, Math.hypot(spot.x - place.x, spot.y - place.y));
         }
-        return minD;
+        return nearest;
     }
 
-    // Checks if a candidate lane offset is occupied by another car near racer's position using true 2D distance
-    function isLaneOccupied(racerIndex, targetLane) {
-        return getLaneClearance(racerIndex, targetLane) < 26;
-    }
-
-    // Finds the safest clear lane closest to the preferred lane, avoiding side collisions
-    function pickSafestClearLane(racerIndex, preferredLane, maxLane) {
-        const r = activeRacers[racerIndex];
-        if (!r) return 0;
-
-        const testOffsets = [
-            preferredLane,
-            preferredLane * 0.6,
-            0,
-            -preferredLane * 0.6,
-            -preferredLane,
-            maxLane * 0.7,
-            -maxLane * 0.7,
-            maxLane * 0.35,
-            -maxLane * 0.35
+    // Finds the safest clear lane closest to the preferred lane
+    function pickSafestClearLane(racer, preferredLane, maxLane) {
+        const candidates = [
+            preferredLane, preferredLane * 0.6, 0, -preferredLane * 0.6, -preferredLane,
+            maxLane * 0.7, -maxLane * 0.7, maxLane * 0.35, -maxLane * 0.35
         ];
-
-        let bestLane = r.laneOffset;
-        let bestScore = -999999;
-
-        for (const cand of testOffsets) {
-            const clamped = Math.max(-maxLane * 0.8, Math.min(maxLane * 0.8, cand));
-            const clearance = getLaneClearance(racerIndex, clamped);
-            // Clearance penalty if dangerously close (< 26px)
-            const dangerPenalty = clearance < 26 ? (26 - clearance) * 100 : 0;
-            // Preference score: prioritize open clearance while respecting preferred path
-            const score = clearance * 2 - Math.abs(clamped - preferredLane) - dangerPenalty;
+        const tooClose = px(26);
+        let bestLane = racer.laneOffset;
+        let bestScore = -Infinity;
+        for (const candidate of candidates) {
+            const lane = Math.max(-maxLane * 0.8, Math.min(maxLane * 0.8, candidate));
+            const clearance = getLaneClearance(racer, lane);
+            const dangerPenalty = clearance < tooClose ? (tooClose - clearance) * 100 : 0;
+            const score = clearance * 2 - Math.abs(lane - preferredLane) - dangerPenalty;
             if (score > bestScore) {
                 bestScore = score;
-                bestLane = clamped;
+                bestLane = lane;
+            }
+        }
+        return bestLane;
+    }
+
+    function showBanner(text, color, seconds) {
+        eliminationBanner = { text, color, timer: seconds };
+    }
+
+    function celebrate(count) {
+        if (!commonModule || !commonModule.spawnSeasonalBurst) return;
+        const burst = [];
+        commonModule.spawnSeasonalBurst(burst, {
+            x: width / 2,
+            y: height / 2,
+            season: (currentTheme && currentTheme.seasonPreset) || 'spring',
+            count: count,
+            isBullseye: true
+        });
+        // Shared bursts move per second; this overlay's particles move per frame.
+        burst.forEach(p => particles.push({ ...p, vx: p.vx / 60, vy: p.vy / 60 }));
+    }
+
+    function spawnSparks(x, y, count, spread, size, colors) {
+        for (let i = 0; i < count; i++) {
+            particles.push({
+                x, y,
+                vx: (Math.random() - 0.5) * spread * 0.05,
+                vy: (Math.random() - 0.5) * spread * 0.05,
+                alpha: 1.0,
+                size,
+                color: colors[Math.floor(Math.random() * colors.length)]
+            });
+        }
+    }
+
+    function finishRacer(racer, placement) {
+        racer.finished = true;
+        racer.lapTime = raceElapsedTime / 1000;
+        racer.placement = placement;
+        finishedRacers.push(racer);
+        reportRacerCompletion(racer, placement);
+    }
+
+    function totalRacer(racer, bannerText, killer) {
+        racer.isTotaled = true;
+        if (killer) {
+            racer.killerToken = killer.dropToken;
+            killer.kills = (killer.kills || 0) + 1;
+            spotlight(killer);
+        }
+        spotlight(racer);
+        finishRacer(racer, nextBackPlacement--);
+        playSound('screech');
+        showBanner(bannerText, '#FF3D00', 3.5);
+
+        const { pt, x, y } = carPlace(racer);
+        const angle = carAngle(racer, pt);
+        spawnDetachedPart(x, y, angle, 'bumper', '#1e232a');
+        spawnDetachedPart(x, y, angle + Math.PI, 'spoiler', '#1e232a');
+        spawnDetachedPart(x, y, angle + Math.PI / 2, 'wheel', '#111315');
+    }
+
+    function crownEliminationWinner(racer) {
+        finishRacer(racer, nextFrontPlacement++);
+        playSound('win');
+        showBanner(`🏆 ${racerName(racer)} WINS!`, '#00E676', 4.5);
+        celebrate(45);
+    }
+
+    function updateElimination() {
+        const running = RacingCore.sortStandings(activeRacers, 'Elimination').filter(r => !r.finished);
+        if (running.length === 1 && activeRacers.length > 1) {
+            crownEliminationWinner(running[0]);
+            return;
+        }
+        if (running.length < 2) return;
+
+        const lap = Math.floor(running[0].progress);
+        if (lap < 1 || eliminatedLaps.has(lap)) return;
+        eliminatedLaps.add(lap);
+
+        const last = running[running.length - 1];
+        last.isEliminated = true;
+        spotlight(last);
+        finishRacer(last, nextBackPlacement--);
+        playSound('screech');
+        showBanner(`💀 ${racerName(last)} ELIMINATED!`, '#FF5252', 3.5);
+        if (running.length === 2) crownEliminationWinner(running[0]);
+    }
+
+    function updateDetachedParts(dtSec) {
+        for (let i = detachedParts.length - 1; i >= 0; i--) {
+            const p = detachedParts[i];
+            p.x += p.vx * dtSec;
+            p.y += p.vy * dtSec;
+            p.vx *= Math.pow(0.85, dtSec * 60);
+            p.vy *= Math.pow(0.85, dtSec * 60);
+            p.rot += p.vRot * dtSec;
+            p.vRot *= Math.pow(0.88, dtSec * 60);
+            p.life -= dtSec;
+            if (p.life < 1.0) p.alpha = Math.max(0, p.life);
+            if (p.life <= 0) detachedParts.splice(i, 1);
+        }
+    }
+
+    function checkSoleSurvivor() {
+        if (!hasCombat() || activeRacers.length < 2) return;
+        const alive = activeRacers.filter(r => !r.isTotaled);
+        if (alive.length === 1 && !alive[0].finished) {
+            const champion = alive[0];
+            champion.isChampionReported = true;
+            finishRacer(champion, nextFrontPlacement++);
+            playSound('win');
+            showBanner(`🏆 ${racerName(champion)} DEMOLITION CHAMPION!`, '#FFD166', 5.0);
+            celebrate(50);
+        } else if (alive.length === 0 && finishedRacers.length > 0 && !finishedRacers.some(r => r.isChampionReported)) {
+            finishedRacers.sort((a, b) => (a.placement || 999) - (b.placement || 999));
+            const champion = finishedRacers[0];
+            champion.isChampionReported = true;
+            reportRacerCompletion(champion, champion.placement || 1);
+            playSound('win');
+        }
+    }
+
+    // Cars all driving the same way would never meet, so turn half of them around
+    function keepDerbyTrafficOpposed() {
+        const alive = activeRacers.filter(r => !r.finished);
+        if (alive.length < 2) return;
+        const firstDir = alive[0].dir || 1;
+        if (!alive.every(r => (r.dir || 1) === firstDir)) return;
+        for (let k = 0; k < alive.length; k += 2) {
+            alive[k].dir = -firstDir;
+            alive[k].driftAngle = Math.random() < 0.5 ? 0.35 : -0.35;
+            alive[k].laneChangeTimer = 0.4;
+            playSound('screech');
+        }
+    }
+
+    function respawnHazards(dtSec, maxLaneOffset) {
+        trackHazards.forEach(h => {
+            if (h.active) return;
+            h.respawnTimer = (h.respawnTimer || 0) - dtSec;
+            if (h.respawnTimer <= 0) {
+                h.active = true;
+                h.laneOffset = (Math.random() * 2 - 1) * maxLaneOffset * 0.85;
+            }
+        });
+    }
+
+    // Finished cars coast past the line and fade so they don't pile up on it. Wrecks and derby winners stay.
+    function updateExitingCars(dt) {
+        const isDerby = currentSettings.gameMode === 'DestructionDerby';
+        activeRacers.forEach(r => {
+            if (!r.finished || r.isTotaled || isDerby || r.exitAge >= EXIT_MS) return;
+            r.exitAge = (r.exitAge || 0) + dt;
+            r.progress += 0.28 * currentSettings.baseSpeed * (dt / 1000);
+        });
+    }
+
+    function steerToLane(r, rate, maxAngle, angleScale) {
+        if (r.targetLaneOffset == null) return;
+        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * rate;
+        r.steerAngle = Math.max(-maxAngle, Math.min(maxAngle, (r.targetLaneOffset - r.laneOffset) * angleScale));
+    }
+
+    // Hunts the nearest opponent. Returns the speed multiplier.
+    function steerDerbyCar(r, dtSec, maxLaneOffset) {
+        let boost = 1;
+        const here = carPlace(r);
+        let target = null;
+        let targetDistance = Infinity;
+        for (const other of activeRacers) {
+            if (other === r || other.finished) continue;
+            const place = carPlace(other);
+            const distance = Math.hypot(here.x - place.x, here.y - place.y);
+            if (distance < targetDistance) {
+                targetDistance = distance;
+                target = other;
             }
         }
 
-        return bestLane;
+        if (target && targetDistance < px(180)) {
+            r.targetLaneOffset = target.laneOffset;
+            r.laneChangeTimer = 0.35;
+            if (targetDistance < px(90)) boost = (r.dir || 1) === (target.dir || 1) ? 1.35 : 1.25;
+        } else {
+            r.laneChangeTimer = (r.laneChangeTimer || 0) - dtSec;
+            if (r.laneChangeTimer <= 0) {
+                r.laneChangeTimer = 0.8 + Math.random() * 1.2;
+                r.targetLaneOffset = (Math.random() * 2 - 1) * maxLaneOffset * 0.85;
+            }
+        }
+
+        r.uTurnTimer = (r.uTurnTimer || (5 + Math.random() * 5)) - dtSec;
+        if (r.uTurnTimer <= 0) {
+            r.uTurnTimer = 6 + Math.random() * 6;
+            if (Math.random() < 0.4) {
+                r.dir = -(r.dir || 1);
+                r.driftAngle = Math.random() < 0.5 ? 0.3 : -0.3;
+                playSound('screech');
+            }
+        }
+
+        steerToLane(r, 4.8 * dtSec, 0.2, 0.02 / CAR_SCALE);
+        return boost;
+    }
+
+    // Avoids traffic and hazards, and goes for useful pickups. Returns the speed multiplier.
+    function steerRaceCar(r, dtSec, maxLaneOffset) {
+        let boost = 1;
+        let isAvoiding = false;
+        const here = carPlace(r);
+        const moveTo = (preferred, seconds) => {
+            r.targetLaneOffset = pickSafestClearLane(r, preferred, maxLaneOffset);
+            r.laneChangeTimer = seconds;
+        };
+
+        r.laneChangeTimer = (r.laneChangeTimer || 0) - dtSec;
+        if (r.laneChangeTimer <= 0) {
+            const lanes = [-0.7, -0.35, 0, 0.35, 0.7];
+            moveTo(lanes[Math.floor(Math.random() * lanes.length)] * maxLaneOffset, 2.5 + Math.random() * 3.0);
+        }
+
+        for (const other of activeRacers) {
+            if (other === r || other.finished) continue;
+            const place = carPlace(other);
+            const distance = Math.hypot(here.x - place.x, here.y - place.y);
+            if (distance >= px(48)) continue;
+            const ahead = pixelsAhead(trackPosition(r.progress), trackPosition(other.progress));
+
+            if (distance < px(34)) {
+                if ((r.shieldTimer || 0) > 0) continue;
+                if (ahead > -px(10)) boost *= 0.93;
+                const away = (other.laneOffset >= r.laneOffset ? -0.75 : 0.75) * maxLaneOffset;
+                const lane = pickSafestClearLane(r, away, maxLaneOffset);
+                if (Math.abs(lane - r.laneOffset) > px(2)) {
+                    r.targetLaneOffset = lane;
+                    r.laneChangeTimer = 0.8;
+                    isAvoiding = true;
+                }
+            } else if (ahead > px(20) && Math.abs(other.laneOffset - r.laneOffset) < px(16)) {
+                const lane = pickSafestClearLane(r, (other.laneOffset >= 0 ? -0.7 : 0.7) * maxLaneOffset, maxLaneOffset);
+                if (Math.abs(lane - r.laneOffset) > px(3)) {
+                    r.targetLaneOffset = lane;
+                    r.laneChangeTimer = 1.0;
+                    isAvoiding = true;
+                } else {
+                    boost *= 0.94;
+                }
+            }
+        }
+
+        if (currentSettings.enableDebris) {
+            for (const h of trackHazards) {
+                if (!h.active) continue;
+                const ahead = pixelsAhead(trackPosition(r.progress), h.t);
+                if (ahead < 40 || ahead > 220) continue;
+                const isWanted = (h.type === 'wrench' && (r.hp ?? 100) < 85) || (h.type === 'shield' && (r.shieldTimer || 0) <= 0);
+                if (isWanted) {
+                    moveTo(h.laneOffset, 0.8);
+                    break;
+                }
+                if ((h.type === 'oil' || h.type === 'cone') && Math.abs(h.laneOffset - r.laneOffset) < px(14)) {
+                    moveTo((h.laneOffset >= 0 ? -0.75 : 0.75) * maxLaneOffset, 0.8);
+                    break;
+                }
+            }
+        }
+
+        steerToLane(r, (isAvoiding ? 5.2 : 2.8) * dtSec, 0.15, 0.015 / CAR_SCALE);
+        return boost;
+    }
+
+    function updateDrafting(r, dtSec, maxLaneOffset) {
+        const lapPixels = getTrack().length;
+        const leader = activeRacers.find(other => {
+            if (other === r || other.finished) return false;
+            const ahead = (other.progress - r.progress) * lapPixels;
+            return ahead > px(36) && ahead < px(190) && Math.abs(other.laneOffset - r.laneOffset) < px(14);
+        });
+        r.isDrafting = !!leader;
+        if (!leader) {
+            r.draftCharge = Math.max(0, (r.draftCharge || 0) - dtSec * 0.6);
+            return;
+        }
+
+        r.laneOffset += (leader.laneOffset - r.laneOffset) * (1.8 * dtSec);
+        r.draftCharge = (r.draftCharge || 0) + dtSec;
+        if (r.draftCharge > 0.9) {
+            r.isBoosting = true;
+            r.boostTimer = 1.3;
+            r.draftCharge = 0;
+            r.targetLaneOffset = pickSafestClearLane(r, (leader.laneOffset >= 0 ? -0.75 : 0.75) * maxLaneOffset, maxLaneOffset);
+            playSound('boost');
+        }
+    }
+
+    function applyImpact(r, other) {
+        const isDerby = currentSettings.gameMode === 'DestructionDerby';
+        r.hitCooldown = other.hitCooldown = isDerby ? 0.7 : 0.85;
+        playSound('bump');
+
+        const a = carPlace(r);
+        const b = carPlace(other);
+        const isHeadOn = (r.dir || 1) !== (other.dir || 1);
+        spawnSparks((a.x + b.x) / 2, (a.y + b.y) / 2, isHeadOn ? 12 : 6, isHeadOn ? 100 : 60, isHeadOn ? 3.2 : 2.5, ['#FFD166', '#FF5252']);
+
+        const base = (isDerby ? 6 + Math.random() * 5 : 4 + Math.random() * 3) * (currentSettings.ramDamageMultiplier ?? 1.0) * (isHeadOn ? 1.4 : 1);
+        const damageTo = (victim, attacker) => {
+            if ((victim.shieldTimer || 0) > 0) return 0;
+            return base * (victim.isWrecked ? 1.2 : 1) * (attacker.isBoosting ? 1.3 : 1) * ((attacker.shieldTimer || 0) > 0 ? 2 : 1);
+        };
+        const damageToR = damageTo(r, other);
+        const damageToOther = damageTo(other, r);
+        const startingHealth = currentSettings.startingHealth || 100;
+        r.hp = Math.max(0, (r.hp ?? startingHealth) - damageToR);
+        other.hp = Math.max(0, (other.hp ?? startingHealth) - damageToOther);
+        checkPartLoss(r, a.x, a.y, carAngle(r, a.pt));
+        checkPartLoss(other, b.x, b.y, carAngle(other, b.pt));
+
+        if (other.hp <= 0) totalRacer(other, `💥 ${racerName(other)} TOTALED by ${racerName(r)}!`, r);
+        if (r.hp <= 0) totalRacer(r, `💥 ${racerName(r)} TOTALED by ${racerName(other)}!`, other);
+    }
+
+    // Returns the speed multiplier
+    function collideWithCars(r, index, maxLaneOffset) {
+        const isCombat = hasCombat();
+        if (!isCombat && r.isWrecked) return 1;
+        const isDerby = currentSettings.gameMode === 'DestructionDerby';
+        const here = carPlace(r);
+        for (let j = index + 1; j < activeRacers.length; j++) {
+            const other = activeRacers[j];
+            if (other.finished || (!isCombat && other.isWrecked)) continue;
+            const place = carPlace(other);
+            if (Math.hypot(here.x - place.x, here.y - place.y) >= px(isCombat ? 27 : 21)) continue;
+
+            const clampLane = lane => Math.max(-maxLaneOffset, Math.min(maxLaneOffset, lane));
+            const push = r.laneOffset <= other.laneOffset ? -px(8) : px(8);
+            r.laneOffset = r.targetLaneOffset = clampLane(r.laneOffset + push);
+            other.laneOffset = other.targetLaneOffset = clampLane(other.laneOffset - push);
+            r.laneChangeTimer = other.laneChangeTimer = isDerby ? 0.35 : 1.2;
+            r.driftAngle = push > 0 ? 0.22 : -0.22;
+            other.driftAngle = -r.driftAngle;
+
+            if (!isCombat) {
+                playSound('bump');
+            } else if (raceElapsedTime >= START_GRACE_MS && (r.hitCooldown || 0) <= 0 && (other.hitCooldown || 0) <= 0) {
+                applyImpact(r, other);
+            }
+            return 0.92;
+        }
+        return 1;
+    }
+
+    function wreck(r, seconds) {
+        r.isWrecked = true;
+        r.wreckTimer = seconds;
+        r.wrecks = (r.wrecks || 0) + 1;
+        spotlight(r);
+        playSound('screech');
+    }
+
+    function hitHazard(r, h, here) {
+        const maxHp = r.maxHp || 100;
+        const angle = carAngle(r, here.pt);
+        h.active = false;
+        h.respawnTimer = 4.5 + Math.random() * 3.0;
+        switch (h.type) {
+            case 'oil':
+                wreck(r, 1.4);
+                break;
+            case 'bomb':
+                r.hp = Math.max(0, (r.hp ?? maxHp) - (10 + Math.random() * 5));
+                wreck(r, 1.2);
+                checkPartLoss(r, here.x, here.y, angle);
+                spawnSparks(here.x, here.y, 12, 90, 3.5, ['#FF3D00', '#FFD166']);
+                if (r.hp <= 0) totalRacer(r, `💥 ${racerName(r)} BLOWN UP by a bomb!`);
+                break;
+            case 'spike':
+                r.hp = Math.max(0, (r.hp ?? maxHp) - (6 + Math.random() * 4));
+                r.wrecks = (r.wrecks || 0) + 1;
+                r.driftAngle = Math.random() < 0.5 ? 0.3 : -0.3;
+                playSound('bump');
+                checkPartLoss(r, here.x, here.y, angle);
+                if (r.hp <= 0) totalRacer(r, `💥 ${racerName(r)} SHREDDED by spikes!`);
+                break;
+            case 'cone':
+                pushBack(r, px(18));
+                r.wrecks = (r.wrecks || 0) + 1;
+                r.driftAngle = Math.random() > 0.5 ? 0.22 : -0.22;
+                playSound('bump');
+                break;
+            case 'boost':
+                r.isBoosting = true;
+                r.boostTimer = 1.5;
+                playSound('boost');
+                break;
+            case 'wrench':
+                if (currentSettings.gameMode !== 'DestructionDerby') r.hp = Math.min(maxHp, (r.hp ?? maxHp) + 35);
+                playSound('boost');
+                spawnSparks(here.x, here.y, 8, 40, 3, ['#00E676']);
+                break;
+            case 'shield':
+                r.shieldTimer = 5.0;
+                playSound('boost');
+                spawnSparks(here.x, here.y, 10, 50, 3.5, ['#00E5FF']);
+                break;
+        }
+    }
+
+    function collideWithHazards(r) {
+        const here = carPlace(r);
+        const angle = carAngle(r, here.pt);
+        const frontX = here.x + Math.cos(angle) * px(14);
+        const frontY = here.y + Math.sin(angle) * px(14);
+        for (const h of trackHazards) {
+            if (!h.active || Math.abs(pixelsAhead(trackPosition(r.progress), h.t)) > px(40)) continue;
+            if (raceElapsedTime < START_GRACE_MS && (h.type === 'bomb' || h.type === 'spike')) continue;
+            const spot = placeOnTrack(h.t, h.laneOffset);
+            const isTouching = Math.hypot(frontX - spot.x, frontY - spot.y) < px(15) || Math.hypot(here.x - spot.x, here.y - spot.y) < px(18);
+            if (isTouching) hitHazard(r, h, here);
+            if (r.finished || r.isWrecked) return;
+        }
+    }
+
+    function finishRace(r) {
+        if (currentSettings.gameMode === 'Elimination') {
+            crownEliminationWinner(r);
+            RacingCore.sortStandings(activeRacers, 'Elimination').filter(x => !x.finished)
+                .forEach(x => finishRacer(x, nextFrontPlacement++));
+            return;
+        }
+
+        finishRacer(r, nextFrontPlacement++);
+        if (currentSettings.gameMode === 'TimeTrial') {
+            const savedRecord = loadBestLap(currentSettings.trackType);
+            r.isNewRecord = !savedRecord || raceElapsedTime < savedRecord.timeMs;
+            r.prevBestMs = savedRecord ? savedRecord.timeMs : null;
+            lastRecordedLapMs = raceElapsedTime;
+            if (r.isNewRecord) saveBestLap(currentSettings.trackType, raceElapsedTime, racerName(r));
+        }
+        if (r.placement === 1) {
+            playSound('win');
+            celebrate(45);
+        }
+    }
+
+    // Cars sharing a lane queue up instead of driving through each other
+    function keepCarsApart(dtSec) {
+        const maxStep = 260 * dtSec;
+        const running = activeRacers.filter(r => !r.finished && !r.isWrecked);
+        for (const r of running) {
+            let overlap = 0;
+            for (const other of running) {
+                if (other === r || Math.abs(other.laneOffset - r.laneOffset) > px(18)) continue;
+                const ahead = pixelsAhead(trackPosition(r.progress), trackPosition(other.progress));
+                if (ahead > 0 && ahead < CAR_GAP) overlap = Math.max(overlap, CAR_GAP - ahead);
+            }
+            pushBack(r, Math.min(overlap, maxStep));
+        }
+    }
+
+    function updateRacer(r, index, dtSec, leaderProgress, maxLaneOffset) {
+        const isDerby = currentSettings.gameMode === 'DestructionDerby';
+        r.shieldTimer = Math.max(0, (r.shieldTimer || 0) - dtSec);
+        r.hitCooldown = Math.max(0, (r.hitCooldown || 0) - dtSec);
+
+        let speed = 0.28 * currentSettings.baseSpeed * (1.0 + Math.sin(r.progress * 16.0 + (r.seed || (index * 17))) * 0.06);
+        if (r.gridHandicap && r.progress < r.handicapLaps) speed *= 1 + r.gridHandicap;
+
+        if (r.isBoosting) {
+            speed *= 1.55;
+            r.boostTimer -= dtSec;
+            if (r.boostTimer <= 0) r.isBoosting = false;
+        } else if (r.isDrafting) {
+            speed *= 1.25;
+        }
+
+        if (currentSettings.enableRubberBanding && leaderProgress > r.progress) {
+            speed *= 1.0 + Math.min(1.0, leaderProgress - r.progress) * (currentSettings.rubberBandStrength || 0.25);
+        }
+
+        if (r.isWrecked) {
+            speed *= 0.15;
+            r.spinAngle += Math.PI * 4 * dtSec;
+            r.wreckTimer -= dtSec;
+            if (r.wreckTimer <= 0) {
+                r.isWrecked = false;
+                r.spinAngle = 0;
+            }
+        }
+
+        if (!r.isWrecked && !r.isBoosting) {
+            speed *= isDerby ? steerDerbyCar(r, dtSec, maxLaneOffset) : steerRaceCar(r, dtSec, maxLaneOffset);
+        } else if (r.isBoosting && !r.isWrecked) {
+            steerToLane(r, 5.2 * dtSec, 0.15, 0.015 / CAR_SCALE);
+        } else if (r.steerAngle) {
+            r.steerAngle *= Math.max(0, 1 - dtSec * 6);
+        }
+
+        if (currentSettings.enableDrafting && !r.isBoosting && !r.isWrecked) updateDrafting(r, dtSec, maxLaneOffset);
+        if (currentSettings.enableCollisions) speed *= collideWithCars(r, index, maxLaneOffset);
+        if (r.driftAngle) r.driftAngle *= Math.max(0, 1 - dtSec * 6);
+        if (currentSettings.enableDebris && !r.isWrecked && !r.finished) collideWithHazards(r);
+        r.laneOffset = Math.max(-maxLaneOffset, Math.min(maxLaneOffset, r.laneOffset));
+        if (r.finished) return;
+
+        r.progress += (r.dir || 1) * (speed * dtSec);
+        if (isDerby && !getTrack().closed) {
+            if (r.progress <= 0) r.dir = 1;
+            else if (r.progress >= ARENA_END) r.dir = -1;
+            r.progress = Math.max(0, Math.min(ARENA_END, r.progress));
+        }
+
+        const isHighActivity = r.isBoosting || r.isDrafting || r.isWrecked || Math.abs(r.driftAngle) > 0.04;
+        if (Math.random() < (isHighActivity ? 0.5 : 0.1)) {
+            const { pt } = carPlace(r);
+            spawnTireSpray(r, pt, carAngle(r, pt) + r.spinAngle + r.driftAngle + (r.steerAngle || 0), currentTheme && currentTheme.seasonPreset);
+        }
+
+        if (!isDerby && r.progress >= (currentSettings.totalLaps || 2)) finishRace(r);
     }
 
     function updatePhysics(dt) {
         if (gameState === 'lobby') {
-            lobbyRemainingMs -= dt;
-            if (lobbyRemainingMs < 0) lobbyRemainingMs = 0;
+            lobbyRemainingMs = Math.max(0, lobbyRemainingMs - dt);
             return;
         }
 
@@ -1764,6 +2339,7 @@
         }
 
         if (gameState === 'podium') {
+            updateExitingCars(dt);
             podiumTimer -= dt;
             if (podiumTimer <= 0) {
                 gameState = 'idle';
@@ -1776,854 +2352,34 @@
 
         raceElapsedTime = performance.now() - raceStartTime;
         const dtSec = dt / 1000;
-        const totalLaps = currentSettings.totalLaps || 2;
+        const maxLaneOffset = getMaxLaneOffset();
 
-        if (eliminationBanner && eliminationBanner.timer > 0) {
+        if (eliminationBanner) {
             eliminationBanner.timer -= dtSec;
-            if (eliminationBanner.timer <= 0) {
-                eliminationBanner = null;
-            }
+            if (eliminationBanner.timer <= 0) eliminationBanner = null;
         }
 
-        // Update Ghost Car in Time Trial
         if (timeTrialGhost) {
-            if (timeTrialGhost.targetLapMs) {
-                timeTrialGhost.progress += (1.0 / (timeTrialGhost.targetLapMs / 1000)) * dtSec;
-            } else if (timeTrialGhost.speed) {
-                timeTrialGhost.progress += timeTrialGhost.speed * dtSec;
-            }
+            const ghostSpeed = timeTrialGhost.targetLapMs ? 1000 / timeTrialGhost.targetLapMs : (timeTrialGhost.speed || 0);
+            timeTrialGhost.progress += ghostSpeed * dtSec;
         }
 
-        // Leader progress for rubber banding & lap tracking
-        let maxProgress = 0;
-        activeRacers.forEach(r => { if (r.progress > maxProgress) maxProgress = r.progress; });
+        updateExitingCars(dt);
+        updateDetachedParts(dtSec);
+        if (currentSettings.gameMode === 'Elimination') updateElimination();
+        checkSoleSurvivor();
+        if (currentSettings.gameMode === 'DestructionDerby') keepDerbyTrafficOpposed();
+        if (currentSettings.enableDebris) respawnHazards(dtSec, maxLaneOffset);
+
+        const leaderProgress = activeRacers.reduce((max, r) => Math.max(max, Math.min(r.progress, currentSettings.totalLaps || 2)), 0);
+        activeRacers.forEach((r, i) => {
+            if (!r.finished) updateRacer(r, i, dtSec, leaderProgress, maxLaneOffset);
+        });
+
+        if (currentSettings.gameMode !== 'DestructionDerby') keepCarsApart(dtSec);
 
-        // Elimination mode per-lap knockout check
-        if (currentSettings.gameMode === 'Elimination') {
-            const unfinished = activeRacers.filter(r => !r.finished);
-            if (unfinished.length === 1 && activeRacers.length > 1) {
-                // Everyone else is out (eliminated/totaled): last car standing wins
-                const champion = unfinished[0];
-                champion.finished = true;
-                champion.lapTime = raceElapsedTime / 1000;
-                champion.placement = nextFrontPlacement++;
-                finishedRacers.push(champion);
-                reportRacerCompletion(champion, champion.placement);
-                playSound('win');
-                eliminationBanner = {
-                    text: `🏆 ${champion.displayName || champion.username} WINS!`,
-                    timer: 4.5,
-                    color: '#00E676'
-                };
-            } else if (unfinished.length > 1) {
-                const currentLap = Math.floor(maxProgress);
-                if (currentLap >= 1 && !eliminatedLaps.has(currentLap)) {
-                    eliminatedLaps.add(currentLap);
-
-                    // Find unfinished racer with lowest progress
-                    let lowestRacer = null;
-                    let lowestProg = Infinity;
-                    for (const r of unfinished) {
-                        if (r.progress < lowestProg) {
-                            lowestProg = r.progress;
-                            lowestRacer = r;
-                        }
-                    }
-
-                    if (lowestRacer) {
-                        lowestRacer.finished = true;
-                        lowestRacer.isEliminated = true;
-                        lowestRacer.lapTime = raceElapsedTime / 1000;
-                        lowestRacer.placement = nextBackPlacement--;
-                        finishedRacers.push(lowestRacer);
-                        reportRacerCompletion(lowestRacer, lowestRacer.placement);
-                        playSound('screech');
-                        eliminationBanner = {
-                            text: `💀 ${lowestRacer.displayName || lowestRacer.username} ELIMINATED!`,
-                            timer: 3.5,
-                            color: '#FF5252'
-                        };
-
-                        // If only 1 racer remains active -> they win!
-                        const remaining = activeRacers.filter(r => !r.finished);
-                        if (remaining.length === 1) {
-                            const champion = remaining[0];
-                            champion.finished = true;
-                            champion.lapTime = raceElapsedTime / 1000;
-                            champion.placement = nextFrontPlacement++;
-                            finishedRacers.push(champion);
-                            reportRacerCompletion(champion, champion.placement);
-                            playSound('win');
-                            eliminationBanner = {
-                                text: `🏆 ${champion.displayName || champion.username} WINS!`,
-                                timer: 4.5,
-                                color: '#00E676'
-                            };
-                            if (commonModule && commonModule.spawnSeasonalBurst) {
-                                commonModule.spawnSeasonalBurst(particles, {
-                                    x: width / 2,
-                                    y: height / 2,
-                                    season: (currentTheme && currentTheme.seasonPreset) || 'spring',
-                                    count: 45,
-                                    isBullseye: true
-                                });
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        const maxLaneOffset = (currentSettings.trackThickness || 44) * (currentSettings.gameMode === 'DestructionDerby' ? 0.44 : 0.35);
-
-        // Update flying detached vehicle parts (bumpers, spoilers, wheels)
-        for (let i = detachedParts.length - 1; i >= 0; i--) {
-            const p = detachedParts[i];
-            p.x += p.vx * dtSec;
-            p.y += p.vy * dtSec;
-            p.vx *= Math.pow(0.85, dtSec * 60);
-            p.vy *= Math.pow(0.85, dtSec * 60);
-            p.rot += p.vRot * dtSec;
-            p.vRot *= Math.pow(0.88, dtSec * 60);
-            p.life -= dtSec;
-            if (p.life < 1.0) {
-                p.alpha = Math.max(0, p.life);
-            }
-            if (p.life <= 0) {
-                detachedParts.splice(i, 1);
-            }
-        }
-
-        // Destruction Derby & Combat Racing: check for sole survivor victory condition
-        const isCombat = currentSettings.enableVehicleDamage || currentSettings.gameMode === 'DestructionDerby';
-        if (isCombat && activeRacers.length > 1) {
-            const alive = activeRacers.filter(r => !r.isTotaled);
-            if (alive.length === 1 && !alive[0].finished) {
-                const champion = alive[0];
-                champion.finished = true;
-                champion.isChampionReported = true;
-                champion.lapTime = raceElapsedTime / 1000;
-                champion.placement = nextFrontPlacement++;
-                finishedRacers.push(champion);
-                reportRacerCompletion(champion, champion.placement);
-                playSound('win');
-                eliminationBanner = {
-                    text: `🏆 ${champion.displayName || champion.username} DEMOLITION CHAMPION!`,
-                    timer: 5.0,
-                    color: '#FFD166'
-                };
-                if (commonModule && commonModule.spawnSeasonalBurst) {
-                    commonModule.spawnSeasonalBurst(particles, {
-                        x: width / 2,
-                        y: height / 2,
-                        season: (currentTheme && currentTheme.seasonPreset) || 'summer',
-                        count: 50,
-                        isBullseye: true
-                    });
-                }
-            } else if (alive.length === 0 && finishedRacers.length > 0 && !finishedRacers.some(r => r.isChampionReported)) {
-                finishedRacers.sort((a, b) => (a.placement || 999) - (b.placement || 999));
-                const champion = finishedRacers[0];
-                champion.isChampionReported = true;
-                if (!champion.placement) {
-                    champion.placement = 1;
-                }
-                reportRacerCompletion(champion, champion.placement);
-                playSound('win');
-            }
-        }
-
-        // Destruction Derby Standoff Prevention: Maintain opposing traffic flow
-        if (currentSettings.gameMode === 'DestructionDerby' && activeRacers.length > 1) {
-            const aliveRacers = activeRacers.filter(r => !r.isTotaled && !r.finished);
-            if (aliveRacers.length > 1) {
-                const firstDir = aliveRacers[0].dir || 1;
-                const allSameDir = aliveRacers.every(x => (x.dir || 1) === firstDir);
-                if (allSameDir) {
-                    // Standoff detected: invert direction of half the surviving cars!
-                    for (let k = 0; k < aliveRacers.length; k += 2) {
-                        const flipper = aliveRacers[k];
-                        flipper.dir = -firstDir;
-                        flipper.driftAngle = (Math.random() < 0.5 ? 0.35 : -0.35);
-                        flipper.laneChangeTimer = 0.4;
-                        playSound('screech');
-                    }
-                }
-            }
-        }
-
-        // Respawn collected hazards over time so multi-lap races stay lively
-        if (currentSettings.enableDebris) {
-            trackHazards.forEach(h => {
-                if (!h.active) {
-                    h.respawnTimer = (h.respawnTimer || 0) - dtSec;
-                    if (h.respawnTimer <= 0) {
-                        h.active = true;
-                        h.laneOffset = (Math.random() * 2 - 1) * maxLaneOffset * 0.85;
-                    }
-                }
-            });
-        }
-
-        // Update active racers
-        for (let i = 0; i < activeRacers.length; i++) {
-            const r = activeRacers[i];
-            if (r.finished) continue;
-
-            if (r.shieldTimer > 0) {
-                r.shieldTimer -= dtSec;
-                if (r.shieldTimer < 0) r.shieldTimer = 0;
-            }
-
-            if (r.hitCooldown > 0) {
-                r.hitCooldown -= dtSec;
-                if (r.hitCooldown < 0) r.hitCooldown = 0;
-            }
-
-            // 1. Calculate effective speed with driver pace wave
-            const basePace = (0.28 * currentSettings.baseSpeed);
-            const paceVariation = 1.0 + Math.sin(r.progress * 16.0 + (r.seed || (i * 17))) * 0.06;
-            let speed = basePace * paceVariation;
-
-            // Drafting boost
-            if (r.isBoosting) {
-                speed *= 1.55;
-                r.boostTimer -= dtSec;
-                if (r.boostTimer <= 0) {
-                    r.isBoosting = false;
-                    r.targetLane = 0;
-                }
-            } else if (r.isDrafting) {
-                speed *= 1.25;
-            }
-
-            // Rubber-banding catch-up to ensure close racing
-            if (currentSettings.enableRubberBanding && maxProgress > r.progress) {
-                const distBehind = Math.min(1.0, maxProgress - r.progress);
-                speed *= (1.0 + distBehind * (currentSettings.rubberBandStrength || 0.25));
-            }
-
-            // Wreck spinout penalty
-            if (r.isWrecked) {
-                speed *= 0.15;
-                r.spinAngle += Math.PI * 4 * dtSec;
-                r.wreckTimer -= dtSec;
-                if (r.wreckTimer <= 0) {
-                    r.isWrecked = false;
-                    r.spinAngle = 0;
-                }
-            }
-
-            // 2. Autonomous Lane Switching & Proactive Collision Avoidance / Derby Targeting
-            if (!r.isWrecked && !r.isTotaled && !r.isBoosting) {
-                const isDerby = currentSettings.gameMode === 'DestructionDerby';
-                const rPt = getTrackPoint(r.progress, currentSettings.trackType, currentSettings.stripPosition);
-                const rx = rPt.x + rPt.normalX * r.laneOffset;
-                const ry = rPt.y + rPt.normalY * r.laneOffset;
-                let isAvoiding = false;
-
-                if (isDerby) {
-                    // DEMOLITION DERBY: Aggressive Opponent Targeting AI
-                    let targetOpponent = null;
-                    let minOpponentDist = Infinity;
-
-                    for (let j = 0; j < activeRacers.length; j++) {
-                        if (i === j) continue;
-                        const other = activeRacers[j];
-                        if (other.finished || other.isTotaled) continue;
-
-                        const oPt = getTrackPoint(other.progress, currentSettings.trackType, currentSettings.stripPosition);
-                        const ox = oPt.x + oPt.normalX * other.laneOffset;
-                        const oy = oPt.y + oPt.normalY * other.laneOffset;
-                        const dist2D = Math.hypot(rx - ox, ry - oy);
-
-                        if (dist2D < minOpponentDist) {
-                            minOpponentDist = dist2D;
-                            targetOpponent = other;
-                        }
-                    }
-
-                    // Seek repair wrench if injured
-                    let soughtPickup = false;
-                    if (currentSettings.enableDebris && trackHazards.length > 0) {
-                        const curNorm = ((r.progress % 1.0) + 1.0) % 1.0;
-                        for (const h of trackHazards) {
-                            if (!h.active) continue;
-                            let hDist = Math.abs(h.t - curNorm);
-                            if (hDist > 0.5) hDist = 1.0 - hDist;
-                            if (hDist < 0.045) {
-                                if (h.type === 'wrench' && (r.hp || 100) < 75) {
-                                    r.targetLaneOffset = h.laneOffset;
-                                    r.laneChangeTimer = 0.6;
-                                    soughtPickup = true;
-                                    break;
-                                }
-                            }
-                        }
-                    }
-
-                    if (!soughtPickup) {
-                        if (targetOpponent && minOpponentDist < 180) {
-                            // Intercept target: steer directly into opponent's lane to ram!
-                            r.targetLaneOffset = targetOpponent.laneOffset;
-                            r.laneChangeTimer = 0.35;
-                            // Pursuit acceleration: speed up when hunting down an opponent!
-                            const isSameDir = (r.dir || 1) === (targetOpponent.dir || 1);
-                            if (minOpponentDist < 90) {
-                                speed *= (isSameDir ? 1.35 : 1.25);
-                            }
-                        } else {
-                            // Roam aggressively across lanes to sweep track width
-                            r.laneChangeTimer = (r.laneChangeTimer || 0) - dtSec;
-                            if (r.laneChangeTimer <= 0) {
-                                r.laneChangeTimer = 0.8 + Math.random() * 1.2;
-                                r.targetLaneOffset = (Math.random() * 2 - 1) * maxLaneOffset * 0.85;
-                            }
-                        }
-
-                        // Periodically allow roaming cars to flip direction if hunting
-                        r.uTurnTimer = (r.uTurnTimer || (5 + Math.random() * 5)) - dtSec;
-                        if (r.uTurnTimer <= 0) {
-                            r.uTurnTimer = 6 + Math.random() * 6;
-                            if (Math.random() < 0.4) {
-                                r.dir = -(r.dir || 1);
-                                r.driftAngle = (Math.random() < 0.5 ? 0.3 : -0.3);
-                                playSound('screech');
-                            }
-                        }
-                    }
-
-                    if (r.targetLaneOffset != null) {
-                        const steerRate = 4.8 * dtSec;
-                        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * steerRate;
-                        r.steerAngle = Math.max(-0.2, Math.min(0.2, (r.targetLaneOffset - r.laneOffset) * 0.02));
-                    }
-                } else {
-                    // Standard Racing: Proactive collision avoidance & safe passing
-                    r.laneChangeTimer = (r.laneChangeTimer || 0) - dtSec;
-                    if (r.laneChangeTimer <= 0) {
-                        r.laneChangeTimer = 2.5 + Math.random() * 3.0;
-                        const possibleOffsets = [-maxLaneOffset * 0.7, -maxLaneOffset * 0.35, 0, maxLaneOffset * 0.35, maxLaneOffset * 0.7];
-                        const randomPref = possibleOffsets[Math.floor(Math.random() * possibleOffsets.length)];
-                        r.targetLaneOffset = pickSafestClearLane(i, randomPref, maxLaneOffset);
-                    }
-
-                    // Check other cars: proactive avoidance of cars ahead AND side-by-side spacing in curves
-                    for (let j = 0; j < activeRacers.length; j++) {
-                        if (i === j) continue;
-                        const other = activeRacers[j];
-                        if (other.finished || other.isTotaled) continue;
-
-                        const oPt = getTrackPoint(other.progress, currentSettings.trackType, currentSettings.stripPosition);
-                        const ox = oPt.x + oPt.normalX * other.laneOffset;
-                        const oy = oPt.y + oPt.normalY * other.laneOffset;
-                        const dist2D = Math.hypot(rx - ox, ry - oy);
-
-                        let distAhead = other.progress - r.progress;
-                        if (distAhead < -0.5) distAhead += 1.0;
-                        else if (distAhead > 0.5) distAhead -= 1.0;
-
-                        // Close proximity danger (covers curves, corners, and straight convergence)
-                        if (dist2D < 34) {
-                            const isAggressive = (r.shieldTimer || 0) > 0;
-                            if (!isAggressive) {
-                                if (distAhead > -0.005) {
-                                    speed *= 0.93;
-                                }
-                                const repulse = (other.laneOffset >= r.laneOffset) ? -maxLaneOffset * 0.75 : maxLaneOffset * 0.75;
-                                const safeLane = pickSafestClearLane(i, repulse, maxLaneOffset);
-                                if (Math.abs(safeLane - r.laneOffset) > 2) {
-                                    r.targetLaneOffset = safeLane;
-                                    r.laneChangeTimer = 0.8;
-                                    isAvoiding = true;
-                                }
-                            }
-                        } else if (distAhead > 0.008 && distAhead < 0.05 && dist2D < 48) {
-                            if (Math.abs(other.laneOffset - r.laneOffset) < 16) {
-                                const prefAvoid = (other.laneOffset >= 0) ? -maxLaneOffset * 0.7 : maxLaneOffset * 0.7;
-                                const safeLane = pickSafestClearLane(i, prefAvoid, maxLaneOffset);
-                                if (Math.abs(safeLane - r.laneOffset) > 3) {
-                                    r.targetLaneOffset = safeLane;
-                                    r.laneChangeTimer = 1.0;
-                                    isAvoiding = true;
-                                } else {
-                                    speed *= 0.94;
-                                }
-                            }
-                        }
-                    }
-
-                    // Hazard avoidance & Item seeking
-                    if (currentSettings.enableDebris && trackHazards.length > 0) {
-                        const curNorm = ((r.progress % 1.0) + 1.0) % 1.0;
-                        for (const h of trackHazards) {
-                            if (!h.active) continue;
-                            let hDist = h.t - curNorm;
-                            if (hDist < 0) hDist += 1.0;
-
-                            if (hDist > 0.008 && hDist < 0.045) {
-                                if (h.type === 'wrench' && (r.hp || 100) < 85) {
-                                    r.targetLaneOffset = pickSafestClearLane(i, h.laneOffset, maxLaneOffset);
-                                    r.laneChangeTimer = 0.8;
-                                    break;
-                                } else if (h.type === 'shield' && (r.shieldTimer || 0) <= 0) {
-                                    r.targetLaneOffset = pickSafestClearLane(i, h.laneOffset, maxLaneOffset);
-                                    r.laneChangeTimer = 0.8;
-                                    break;
-                                } else if ((h.type === 'oil' || h.type === 'cone') && Math.abs(h.laneOffset - r.laneOffset) < 14) {
-                                    const swerveDir = (h.laneOffset >= 0) ? -maxLaneOffset * 0.75 : maxLaneOffset * 0.75;
-                                    r.targetLaneOffset = pickSafestClearLane(i, swerveDir, maxLaneOffset);
-                                    r.laneChangeTimer = 0.8;
-                                    break;
-                                }
-                            }
-                        }
-                    }
-
-                    if (r.targetLaneOffset != null) {
-                        const steerRate = (isAvoiding ? 5.2 : 2.8) * dtSec;
-                        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * steerRate;
-                        r.steerAngle = Math.max(-0.15, Math.min(0.15, (r.targetLaneOffset - r.laneOffset) * 0.015));
-                    }
-                }
-            } else if (r.steerAngle) {
-                r.steerAngle *= Math.max(0, 1 - dtSec * 6);
-            }
-
-            // 3. Drafting & Slingshot Overtaking
-            if (currentSettings.enableDrafting && !r.isBoosting && !r.isWrecked) {
-                let foundDraft = false;
-                for (let j = 0; j < activeRacers.length; j++) {
-                    if (i === j) continue;
-                    const other = activeRacers[j];
-                    if (other.finished) continue;
-                    const distAhead = other.progress - r.progress;
-                    if (distAhead > 0.012 && distAhead < 0.065 && Math.abs(other.laneOffset - r.laneOffset) < 14) {
-                        foundDraft = true;
-                        // Tuck in behind the car ahead to gain slipstream
-                        r.laneOffset += (other.laneOffset - r.laneOffset) * (1.8 * dtSec);
-                        r.draftCharge = (r.draftCharge || 0) + dtSec;
-
-                        // Slingshot Overtake Burst!
-                        if (r.draftCharge > 0.9) {
-                            r.isBoosting = true;
-                            r.boostTimer = 1.3;
-                            r.draftCharge = 0;
-                            // Swerve out cleanly to pass into open lane
-                            const prefPassLane = (other.laneOffset >= 0) ? -maxLaneOffset * 0.75 : maxLaneOffset * 0.75;
-                            r.laneOffset = pickSafestClearLane(i, prefPassLane, maxLaneOffset);
-                            r.targetLaneOffset = r.laneOffset;
-                            playSound('boost');
-                        }
-                        break;
-                    }
-                }
-                r.isDrafting = foundDraft;
-                if (!foundDraft) {
-                    r.draftCharge = Math.max(0, (r.draftCharge || 0) - dtSec * 0.6);
-                }
-            }
-
-            // 4. Car-to-Car Bumping & Combat Collisions
-            if (currentSettings.enableCollisions && !r.isTotaled) {
-                const isCombat = currentSettings.enableVehicleDamage || currentSettings.gameMode === 'DestructionDerby';
-                if (!isCombat && r.isWrecked) {
-                    // Non-combat pure racing skips collision during wreck spinout
-                } else {
-                    const rPt = getTrackPoint(r.progress, currentSettings.trackType, currentSettings.stripPosition);
-                    const rx = rPt.x + rPt.normalX * r.laneOffset;
-                    const ry = rPt.y + rPt.normalY * r.laneOffset;
-
-                    for (let j = i + 1; j < activeRacers.length; j++) {
-                        const other = activeRacers[j];
-                        if (other.finished || other.isTotaled) continue;
-                        if (!isCombat && other.isWrecked) continue;
-
-                        const oPt = getTrackPoint(other.progress, currentSettings.trackType, currentSettings.stripPosition);
-                        const ox = oPt.x + oPt.normalX * other.laneOffset;
-                        const oy = oPt.y + oPt.normalY * other.laneOffset;
-
-                        // Physical 2D distance between vehicles (true chassis contact)
-                        const dist2D = Math.hypot(rx - ox, ry - oy);
-                        const hitThreshold = isCombat ? 27 : 21;
-
-                        if (dist2D < hitThreshold) {
-                        // Deflection push: bounce lanes apart
-                        const push = (r.laneOffset <= other.laneOffset) ? -8 : 8;
-                        r.laneOffset = Math.max(-maxLaneOffset, Math.min(maxLaneOffset, r.laneOffset + push));
-                        other.laneOffset = Math.max(-maxLaneOffset, Math.min(maxLaneOffset, other.laneOffset - push));
-
-                        // Retain deflected lanes so cars do not immediately snap back into collision
-                        r.targetLaneOffset = r.laneOffset;
-                        other.targetLaneOffset = other.laneOffset;
-                        r.laneChangeTimer = (currentSettings.gameMode === 'DestructionDerby') ? 0.35 : 1.2;
-                        other.laneChangeTimer = (currentSettings.gameMode === 'DestructionDerby') ? 0.35 : 1.2;
-
-                        // Momentary speed friction separating the cars along track
-                        speed *= 0.92;
-
-                        // Comic drift angle visual
-                        r.driftAngle = (push > 0) ? 0.22 : -0.22;
-                        other.driftAngle = (push > 0) ? -0.22 : 0.22;
-
-                        // Cooldown guard: discrete impact events with recovery window
-                        const canDamage = isCombat && (r.hitCooldown || 0) <= 0 && (other.hitCooldown || 0) <= 0;
-
-                        if (canDamage) {
-                            const cd = (currentSettings.gameMode === 'DestructionDerby') ? 0.7 : 0.85;
-                            r.hitCooldown = cd;
-                            other.hitCooldown = cd;
-
-                            playSound('bump');
-
-                            const mult = currentSettings.ramDamageMultiplier ?? 1.0;
-                                const oPt = getTrackPoint(other.progress, currentSettings.trackType, currentSettings.stripPosition);
-                                const ox = oPt.x + oPt.normalX * other.laneOffset;
-                                const oy = oPt.y + oPt.normalY * other.laneOffset;
-
-                                // Impact sparks at midpoint
-                                const midX = (rx + ox) / 2;
-                                const midY = (ry + oy) / 2;
-                                const isHeadOn = (r.dir || 1) !== (other.dir || 1);
-                                const sparkCount = isHeadOn ? 12 : 6;
-                                for (let sp = 0; sp < sparkCount; sp++) {
-                                    particles.push({
-                                        x: midX,
-                                        y: midY,
-                                        vx: (Math.random() - 0.5) * (isHeadOn ? 100 : 60),
-                                        vy: (Math.random() - 0.5) * (isHeadOn ? 100 : 60),
-                                        alpha: 1.0,
-                                        size: isHeadOn ? 3.2 : 2.5,
-                                        color: Math.random() < 0.5 ? '#FFD166' : '#FF5252'
-                                    });
-                                }
-
-                                const rHasShield = (r.shieldTimer || 0) > 0;
-                                const oHasShield = (other.shieldTimer || 0) > 0;
-
-                                // Calibrated discrete impact damage (balanced for prolonged multi-hit demolition battles)
-                                const baseDmg = (currentSettings.gameMode === 'DestructionDerby') ? (6 + Math.random() * 5) : (4 + Math.random() * 3);
-                                let dmgToR = baseDmg * mult;
-                                let dmgToOther = baseDmg * mult;
-
-                                if (isHeadOn) {
-                                    dmgToR *= 1.4;
-                                    dmgToOther *= 1.4;
-                                }
-
-                                // Vulnerable spinning cars take extra damage when struck!
-                                if (r.isWrecked) dmgToR *= 1.2;
-                                if (other.isWrecked) dmgToOther *= 1.2;
-
-                                if (r.isBoosting) dmgToOther *= 1.3;
-                                if (other.isBoosting) dmgToR *= 1.3;
-
-                                if (rHasShield) {
-                                    dmgToR = 0;
-                                    dmgToOther *= 2.0;
-                                }
-                                if (oHasShield) {
-                                    dmgToOther = 0;
-                                    dmgToR *= 2.0;
-                                }
-
-                                r.hp = Math.max(0, (r.hp ?? (currentSettings.startingHealth || 100)) - dmgToR);
-                                other.hp = Math.max(0, (other.hp ?? (currentSettings.startingHealth || 100)) - dmgToOther);
-
-                                const rAngle = rPt.angle + (r.dir === -1 ? Math.PI : 0);
-                                const oAngle = oPt.angle + (other.dir === -1 ? Math.PI : 0);
-
-                                checkPartLoss(r, rx, ry, rAngle);
-                                checkPartLoss(other, ox, oy, oAngle);
-
-                                // Check if other got totaled
-                                if (other.hp <= 0 && !other.isTotaled) {
-                                    other.isTotaled = true;
-                                    other.finished = true;
-                                    other.killerToken = r.dropToken;
-                                    r.kills = (r.kills || 0) + 1;
-                                    other.lapTime = raceElapsedTime / 1000;
-                                    other.placement = nextBackPlacement--;
-                                    finishedRacers.push(other);
-                                    reportRacerCompletion(other, other.placement);
-                                    playSound('screech');
-                                    eliminationBanner = {
-                                        text: `💥 ${other.displayName || other.username} TOTALED by ${r.displayName || r.username}!`,
-                                        timer: 3.5,
-                                        color: '#FF3D00'
-                                    };
-                                    spawnDetachedPart(ox, oy, oAngle, 'bumper', '#1e232a');
-                                    spawnDetachedPart(ox, oy, oAngle + Math.PI, 'spoiler', '#1e232a');
-                                    spawnDetachedPart(ox, oy, oAngle + Math.PI / 2, 'wheel', '#111315');
-                                }
-
-                                // Check if r got totaled
-                                if (r.hp <= 0 && !r.isTotaled) {
-                                    r.isTotaled = true;
-                                    r.finished = true;
-                                    r.killerToken = other.dropToken;
-                                    other.kills = (other.kills || 0) + 1;
-                                    r.lapTime = raceElapsedTime / 1000;
-                                    r.placement = nextBackPlacement--;
-                                    finishedRacers.push(r);
-                                    reportRacerCompletion(r, r.placement);
-                                    playSound('screech');
-                                    eliminationBanner = {
-                                        text: `💥 ${r.displayName || r.username} TOTALED by ${other.displayName || other.username}!`,
-                                        timer: 3.5,
-                                        color: '#FF3D00'
-                                    };
-                                    spawnDetachedPart(rx, ry, rAngle, 'bumper', '#1e232a');
-                                    spawnDetachedPart(rx, ry, rAngle + Math.PI, 'spoiler', '#1e232a');
-                                    spawnDetachedPart(rx, ry, rAngle + Math.PI / 2, 'wheel', '#111315');
-                                    break;
-                                }
-                            } else if (!isCombat) {
-                                playSound('bump');
-                            }
-                            break;
-                        }
-                    }
-                }
-            }
-            if (r.driftAngle) {
-                    r.driftAngle *= Math.max(0, 1 - dtSec * 6);
-                }
-
-            // 4. Track Hazards Collisions with Respawning
-            if (currentSettings.enableDebris && !r.isWrecked && !r.isTotaled) {
-                const rPt = getTrackPoint(r.progress, currentSettings.trackType, currentSettings.stripPosition);
-                const rx = rPt.x + rPt.normalX * r.laneOffset;
-                const ry = rPt.y + rPt.normalY * r.laneOffset;
-                const rAngle = rPt.angle + (r.dir === -1 ? Math.PI : 0);
-                const frontX = rx + Math.cos(rAngle) * 14;
-                const frontY = ry + Math.sin(rAngle) * 14;
-
-                const curNorm = ((r.progress % 1.0) + 1.0) % 1.0;
-
-                trackHazards.forEach(h => {
-                    if (!h.active) return;
-
-                    // Progress pre-filter: ignore hazards far away along spline
-                    let progDiff = Math.abs(curNorm - h.t);
-                    if (progDiff > 0.5) progDiff = 1.0 - progDiff;
-                    if (progDiff > 0.012) return;
-
-                    const hPt = getTrackPoint(h.t, currentSettings.trackType, currentSettings.stripPosition);
-                    const hx = hPt.x + hPt.normalX * h.laneOffset;
-                    const hy = hPt.y + hPt.normalY * h.laneOffset;
-
-                    const dCenter = Math.hypot(rx - hx, ry - hy);
-                    const dFront = Math.hypot(frontX - hx, frontY - hy);
-
-                    // Physical visual contact: triggers only when front bumper or chassis contacts hazard
-                    if (dFront < 15 || dCenter < 18) {
-                        h.active = false;
-                        h.respawnTimer = 4.5 + Math.random() * 3.0; // Automatically respawns in 4.5-7.5s!
-                        if (h.type === 'oil') {
-                            r.isWrecked = true;
-                            r.wreckTimer = 1.4;
-                            r.wrecks = (r.wrecks || 0) + 1;
-                            playSound('screech');
-                        } else if (h.type === 'bomb') {
-                            // Explosive TNT / Bomb Barrel in Derby mode
-                            const bombDmg = 10 + Math.random() * 5;
-                            r.hp = Math.max(0, (r.hp ?? 100) - bombDmg);
-                            r.isWrecked = true;
-                            r.wreckTimer = 1.2;
-                            r.wrecks = (r.wrecks || 0) + 1;
-                            playSound('screech');
-                            checkPartLoss(r, rx, ry, rAngle);
-                            for (let sp = 0; sp < 12; sp++) {
-                                particles.push({
-                                    x: rx,
-                                    y: ry,
-                                    vx: (Math.random() - 0.5) * 90,
-                                    vy: (Math.random() - 0.5) * 90,
-                                    alpha: 1.0,
-                                    size: 3.5,
-                                    color: Math.random() < 0.5 ? '#FF3D00' : '#FFD166'
-                                });
-                            }
-                            if (r.hp <= 0 && !r.isTotaled) {
-                                r.isTotaled = true;
-                                r.finished = true;
-                                r.lapTime = raceElapsedTime / 1000;
-                                r.placement = nextBackPlacement--;
-                                finishedRacers.push(r);
-                                reportRacerCompletion(r, r.placement);
-                                eliminationBanner = {
-                                    text: `💥 ${r.displayName || r.username} BLOWN UP by a bomb!`,
-                                    timer: 3.5,
-                                    color: '#FF3D00'
-                                };
-                                spawnDetachedPart(rx, ry, rAngle, 'bumper', '#1e232a');
-                                spawnDetachedPart(rx, ry, rAngle + Math.PI, 'spoiler', '#1e232a');
-                                spawnDetachedPart(rx, ry, rAngle + Math.PI / 2, 'wheel', '#111315');
-                            }
-                        } else if (h.type === 'spike') {
-                            // Spike Trap in Derby mode
-                            const spikeDmg = 6 + Math.random() * 4;
-                            r.hp = Math.max(0, (r.hp ?? 100) - spikeDmg);
-                            r.wrecks = (r.wrecks || 0) + 1;
-                            r.driftAngle = Math.random() < 0.5 ? 0.3 : -0.3;
-                            playSound('bump');
-                            checkPartLoss(r, rx, ry, rAngle);
-                            if (r.hp <= 0 && !r.isTotaled) {
-                                r.isTotaled = true;
-                                r.finished = true;
-                                r.lapTime = raceElapsedTime / 1000;
-                                r.placement = nextBackPlacement--;
-                                finishedRacers.push(r);
-                                reportRacerCompletion(r, r.placement);
-                                eliminationBanner = {
-                                    text: `💥 ${r.displayName || r.username} SHREDDED by spikes!`,
-                                    timer: 3.5,
-                                    color: '#FF3D00'
-                                };
-                                spawnDetachedPart(rx, ry, rAngle, 'bumper', '#1e232a');
-                                spawnDetachedPart(rx, ry, rAngle + Math.PI, 'spoiler', '#1e232a');
-                                spawnDetachedPart(rx, ry, rAngle + Math.PI / 2, 'wheel', '#111315');
-                            }
-                        } else if (h.type === 'cone') {
-                            r.progress -= 0.005;
-                            r.wrecks = (r.wrecks || 0) + 1;
-                            r.driftAngle = (Math.random() > 0.5 ? 0.22 : -0.22);
-                            playSound('bump');
-                        } else if (h.type === 'boost') {
-                            r.isBoosting = true;
-                            r.boostTimer = 1.5;
-                            playSound('boost');
-                        } else if (h.type === 'wrench') {
-                            const maxHp = r.maxHp || 100;
-                            if (currentSettings.gameMode !== 'DestructionDerby') {
-                                r.hp = Math.min(maxHp, (r.hp ?? maxHp) + 35);
-                            }
-                            playSound('boost');
-                            for (let k = 0; k < 8; k++) {
-                                particles.push({
-                                    x: rx + (Math.random() * 16 - 8),
-                                    y: ry + (Math.random() * 16 - 8),
-                                    vx: (Math.random() - 0.5) * 40,
-                                    vy: (Math.random() - 0.5) * 40,
-                                    alpha: 0.9,
-                                    size: 3,
-                                    color: '#00E676'
-                                });
-                            }
-                        } else if (h.type === 'shield') {
-                            r.shieldTimer = 5.0;
-                            playSound('boost');
-                            for (let k = 0; k < 10; k++) {
-                                particles.push({
-                                    x: rx + (Math.random() * 20 - 10),
-                                    y: ry + (Math.random() * 20 - 10),
-                                    vx: (Math.random() - 0.5) * 50,
-                                    vy: (Math.random() - 0.5) * 50,
-                                    alpha: 0.9,
-                                    size: 3.5,
-                                    color: '#00E5FF'
-                                });
-                            }
-                        }
-                    }
-                });
-            }
-
-            // Ensure cars stay strictly on track surface (clamp to curb boundaries, no forced center magnetic pull)
-            if (r.laneOffset > maxLaneOffset) {
-                r.laneOffset = maxLaneOffset;
-            } else if (r.laneOffset < -maxLaneOffset) {
-                r.laneOffset = -maxLaneOffset;
-            }
-
-            // Move racer along spline and check race finish (after avoidance, drafting, bumping, and hazard hits)
-            if (!r.finished && !r.isTotaled) {
-                r.progress += (r.dir || 1) * (speed * dtSec);
-
-                // Themed tire spray & skid particles
-                if (!r.isEliminated) {
-                    const pt = getTrackPoint(r.progress, currentSettings.trackType, currentSettings.stripPosition);
-                    const carAngle = pt.angle + (r.dir === -1 ? Math.PI : 0) + r.spinAngle + r.driftAngle + (r.steerAngle || 0);
-                    const isHighActivity = r.isBoosting || r.isDrafting || r.isWrecked || Math.abs(r.driftAngle) > 0.04;
-                    if (isHighActivity ? Math.random() < 0.5 : Math.random() < 0.1) {
-                        spawnTireSpray(r, pt, carAngle, (currentTheme && currentTheme.seasonPreset) || 'spring');
-                    }
-                }
-
-                // Check lap completion and race finish (Destruction Derby is Last-Car-Standing, not lap-limited!)
-                if (currentSettings.gameMode !== 'DestructionDerby' && r.progress >= totalLaps) {
-                    r.finished = true;
-                    r.lapTime = raceElapsedTime / 1000;
-                    r.placement = nextFrontPlacement++;
-                    finishedRacers.push(r);
-
-                    if (currentSettings.gameMode === 'TimeTrial') {
-                        const lapMs = raceElapsedTime;
-                        const savedRecord = loadBestLap(currentSettings.trackType);
-                        const isNewRecord = !savedRecord || lapMs < savedRecord.timeMs;
-                        r.isNewRecord = isNewRecord;
-                        r.prevBestMs = savedRecord ? savedRecord.timeMs : null;
-                        lastRecordedLapMs = lapMs;
-                        lastRecordedLapRacer = r.displayName || r.username;
-                        if (isNewRecord) {
-                            saveBestLap(currentSettings.trackType, lapMs, r.displayName || r.username);
-                        }
-                    }
-
-                    if (currentSettings.gameMode === 'Elimination') {
-                        reportRacerCompletion(r, r.placement);
-                        playSound('win');
-                        eliminationBanner = {
-                            text: `🏆 ${r.displayName || r.username} WINS!`,
-                            timer: 4.5,
-                            color: '#00E676'
-                        };
-                        if (commonModule && commonModule.spawnSeasonalBurst) {
-                            commonModule.spawnSeasonalBurst(particles, {
-                                x: width / 2,
-                                y: height / 2,
-                                season: (currentTheme && currentTheme.seasonPreset) || 'spring',
-                                count: 45,
-                                isBullseye: true
-                            });
-                        }
-
-                        // Any other unfinished racers finish in reverse order of progress
-                        const remaining = activeRacers.filter(x => !x.finished).sort((a, b) => b.progress - a.progress);
-                        remaining.forEach((rem) => {
-                            rem.finished = true;
-                            rem.lapTime = raceElapsedTime / 1000;
-                            rem.placement = nextFrontPlacement++;
-                            finishedRacers.push(rem);
-                            reportRacerCompletion(rem, rem.placement);
-                        });
-                    } else {
-                        // Report completion back to server (sole source of truth)
-                        reportRacerCompletion(r, r.placement);
-
-                        if (r.placement === 1) {
-                            playSound('win');
-                            if (commonModule && commonModule.spawnSeasonalBurst) {
-                                commonModule.spawnSeasonalBurst(particles, {
-                                    x: width / 2,
-                                    y: height / 2,
-                                    season: (currentTheme && currentTheme.seasonPreset) || 'spring',
-                                    count: 45,
-                                    isBullseye: true
-                                });
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Check if all racers finished
         if (activeRacers.length > 0 && activeRacers.every(r => r.finished)) {
-            if (gameState !== 'podium') {
-                playSound('end');
-            }
+            playSound('end');
             gameState = 'podium';
             podiumTimer = 12000;
         }
@@ -2663,6 +2419,17 @@
         }
     }
 
+    function clearRace() {
+        overlayAlpha = 0;
+        activeRacers = [];
+        finishedRacers = [];
+        trackHazards = [];
+        particles = [];
+        detachedParts = [];
+        eliminationBanner = null;
+        timeTrialGhost = null;
+    }
+
     function gameLoop(now) {
         const dt = Math.min(100, now - lastTime);
         lastTime = now;
@@ -2671,6 +2438,9 @@
 
         // Smooth fade in / fade out of entire overlay
         overlayAlpha += (targetOverlayAlpha - overlayAlpha) * 0.08;
+        canvas.style.opacity = String(overlayAlpha);
+        if (gameState === 'idle' && overlayAlpha <= 0.01) clearRace();
+        refreshStandings(now);
 
         ctx.clearRect(0, 0, width, height);
 
@@ -2682,6 +2452,7 @@
 
             // Render all active racers
             activeRacers.forEach(r => drawVehicle(r));
+            drawNames(now);
 
             // Render particles
             for (let i = particles.length - 1; i >= 0; i--) {
@@ -2693,7 +2464,7 @@
                     particles.splice(i, 1);
                 } else {
                     ctx.save();
-                    ctx.globalAlpha = p.alpha * overlayAlpha;
+                    ctx.globalAlpha = p.alpha;
                     ctx.fillStyle = p.color || '#FFD166';
                     if (p.shape === 'leaf') {
                         ctx.translate(p.x, p.y);
@@ -2752,263 +2523,164 @@
 
     renderLoop = commonModule && typeof commonModule.createRenderLoop === 'function'
         ? commonModule.createRenderLoop(gameLoop, function () {
-            return gameState !== 'idle' || activeRacers.length > 0 || trackHazards.length > 0 ||
-                particles.length > 0 || detachedParts.length > 0 || eliminationBanner !== null ||
-                Math.abs(overlayAlpha - targetOverlayAlpha) > 0.01;
+            return gameState !== 'idle' || overlayAlpha > 0;
         }, 24)
         : fallbackRenderLoop;
     renderLoop.wake();
 
     // ================= WEBSOCKET MESSAGE HANDLER =================
+    const RACE_SETTINGS = ['trackType', 'stripPosition', 'totalLaps', 'gameMode', 'trackAlpha', 'showTrackBorders', 'baseSpeed',
+        'enableCollisions', 'enableDrafting', 'enableDebris', 'enableRubberBanding', 'rubberBandStrength', 'enableVehicleDamage',
+        'enableItemPickups', 'startingHealth', 'ramDamageMultiplier', 'leaderboardPosition', 'leaderboardRows'];
+
+    function applyRaceSettings(msg) {
+        currentTheme = msg.theme;
+        currentSounds = msg.sounds;
+        if (msg.messages) currentMessages = msg.messages;
+        if (soundManager && msg.sounds) soundManager.updateBundle(msg.sounds);
+        for (const name of RACE_SETTINGS) {
+            if (msg[name] != null) currentSettings[name] = msg[name];
+        }
+        if (msg.trackThicknessPercent != null) {
+            currentSettings.trackThickness = Math.max(40, Math.min(width, height) * (msg.trackThicknessPercent / 100) * CAR_SCALE);
+        }
+    }
+
+    function resetRace(racers) {
+        activeRacers = racers;
+        RacingCore.assignCarColors(activeRacers);
+        finishedRacers = [];
+        nextFrontPlacement = 1;
+        nextBackPlacement = racers.length;
+        detachedParts = [];
+        eliminatedLaps.clear();
+        eliminationBanner = null;
+        timeTrialGhost = null;
+        raceElapsedTime = 0;
+    }
+
+    function createRacer(source) {
+        const startingHealth = currentSettings.startingHealth || 100;
+        return {
+            dropToken: source.dropToken,
+            username: source.username,
+            displayName: source.displayName,
+            userColor: source.userColor,
+            emoteUrl: source.emoteUrl,
+            progress: 0,
+            dir: 1,
+            laneOffset: 0,
+            laneChangeTimer: 1.5 + Math.random() * 2.5,
+            steerAngle: 0,
+            driftAngle: 0,
+            spinAngle: 0,
+            finished: false,
+            wrecks: 0,
+            seed: Math.random() * 200,
+            hp: startingHealth,
+            maxHp: startingHealth,
+            kills: 0
+        };
+    }
+
+    // Grid slots aren't equal, so joining early or late shouldn't decide who gets which.
+    function shuffle(racers) {
+        const shuffled = [...racers];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        return shuffled;
+    }
+
+    // Two staggered columns, far enough apart that no cars touch at the green flag.
+    function lineUpGrid() {
+        const { startAt, length, gridGap } = getTrack();
+        const gap = gridGap(activeRacers.length) / length;
+        const lane = getMaxLaneOffset() * 0.8;
+        const handicapLaps = currentSettings.gameMode === 'Elimination' ? 1 : currentSettings.totalLaps || 2;
+        activeRacers.forEach((r, i) => {
+            r.progress = startAt - gap * i;
+            r.laneOffset = r.targetLaneOffset = i % 2 === 0 ? -lane : lane;
+            // The extra distance from further back is made up over the race.
+            r.gridHandicap = gap * i / (handicapLaps - startAt);
+            r.handicapLaps = handicapLaps;
+        });
+    }
+
+    function spreadAroundArena() {
+        activeRacers.forEach((r, i) => {
+            r.progress = (i + (getTrack().closed ? 0 : 0.5)) / activeRacers.length;
+            r.dir = i % 2 === 0 ? 1 : -1;
+            r.laneOffset = r.targetLaneOffset = i % 2 === 0 ? -px(8) : px(8);
+            r.laneChangeTimer = 0.6 + Math.random() * 0.8;
+        });
+    }
+
     function handleWsMessage(msg) {
         if (!msg || !msg.type) return;
         if (renderLoop) renderLoop.wake();
 
         if (msg.type === 'race_lobby_start') {
+            applyRaceSettings(msg);
+            currentSettings.maxRacers = msg.maxRacers ?? null;
+            lobbyRemainingMs = (msg.lobbyDurationSeconds ?? 60) * 1000;
+            resetRace([]);
+            trackHazards = [];
             gameState = 'lobby';
             targetOverlayAlpha = 1.0;
-            currentTheme = msg.theme;
-            currentSounds = msg.sounds;
-            if (msg.messages) currentMessages = msg.messages;
-            if (soundManager && msg.sounds) soundManager.updateBundle(msg.sounds);
-            currentSettings.trackType = msg.trackType || 'Perimeter';
-            currentSettings.stripPosition = msg.stripPosition || 'Bottom';
-            currentSettings.totalLaps = msg.totalLaps ?? 2;
-            currentSettings.gameMode = msg.gameMode || 'GrandPrix';
-            currentSettings.trackAlpha = msg.trackAlpha ?? 0.55;
-            currentSettings.showTrackBorders = msg.showTrackBorders ?? true;
-            if (msg.trackThicknessPercent != null) {
-                currentSettings.trackThickness = Math.max(16, Math.min(width, height) * (msg.trackThicknessPercent / 100));
-            }
-            currentSettings.maxRacers = msg.maxRacers ?? null;
-            currentSettings.enableVehicleDamage = msg.enableVehicleDamage ?? currentSettings.enableVehicleDamage ?? false;
-            currentSettings.enableItemPickups = msg.enableItemPickups ?? currentSettings.enableItemPickups ?? false;
-            currentSettings.startingHealth = msg.startingHealth ?? currentSettings.startingHealth ?? 100;
-            currentSettings.ramDamageMultiplier = msg.ramDamageMultiplier ?? currentSettings.ramDamageMultiplier ?? 1.0;
-            currentSettings.derbyKnockoutPoints = msg.derbyKnockoutPoints ?? currentSettings.derbyKnockoutPoints ?? 50;
-
-            lobbyTotalMs = (msg.lobbyDurationSeconds ?? 60) * 1000;
-            lobbyRemainingMs = lobbyTotalMs;
-            lobbyRacers = [];
-            activeRacers = [];
-            finishedRacers = [];
-            nextFrontPlacement = 1;
-            nextBackPlacement = 1;
-            detachedParts = [];
-            eliminatedLaps.clear();
-            eliminationBanner = null;
-            timeTrialGhost = null;
-            trackHazards = [];
             playSound('countdown_beep');
         } else if (msg.type === 'race_grid_update') {
-            if ('maxRacers' in msg) {
-                currentSettings.maxRacers = msg.maxRacers;
-            }
-            const incoming = [];
-            if (msg.newRacer) incoming.push(msg.newRacer);
-            if (Array.isArray(msg.racers)) {
-                for (const r of msg.racers) {
-                    if (r) incoming.push(r);
-                }
-            }
-
+            if ('maxRacers' in msg) currentSettings.maxRacers = msg.maxRacers;
+            const incoming = [msg.newRacer, ...(Array.isArray(msg.racers) ? msg.racers : [])];
             for (const racer of incoming) {
-                if (!racer || !racer.dropToken) continue;
-                if (lobbyRacers.some(lr => lr.dropToken === racer.dropToken)) continue;
-
-                lobbyRacers.push(racer);
-                // Grid slots behind starting line
-                const gridIdx = lobbyRacers.length - 1;
-                const lane = (gridIdx % 2 === 0) ? -10 : 10;
-                const progressOffset = -0.015 * Math.floor(gridIdx / 2);
-                activeRacers.push({
-                    dropToken: racer.dropToken,
-                    username: racer.username,
-                    displayName: racer.displayName,
-                    userColor: racer.userColor,
-                    emoteUrl: racer.emoteUrl,
-                    progress: progressOffset,
-                    laneOffset: lane,
-                    targetLaneOffset: lane,
-                    laneChangeTimer: 1.5 + Math.random() * 2.5,
-                    steerAngle: 0,
-                    driftAngle: 0,
-                    spinAngle: 0,
-                    finished: false,
-                    wrecks: 0,
-                    hp: currentSettings.startingHealth || 100,
-                    maxHp: currentSettings.startingHealth || 100,
-                    isTotaled: false,
-                    kills: 0,
-                    shieldTimer: 0,
-                    hitCooldown: 0,
-                    lostFrontBumper: false,
-                    lostSpoiler: false,
-                    lostWheel: false,
-                    killerToken: null
-                });
+                if (!racer || !racer.dropToken || activeRacers.some(r => r.dropToken === racer.dropToken)) continue;
+                activeRacers.push(createRacer(racer));
+            }
+            if (gameState === 'lobby') {
+                RacingCore.assignCarColors(activeRacers);
+                lineUpGrid();
             }
         } else if (msg.type === 'race_start') {
-            currentTheme = msg.theme;
-            currentSounds = msg.sounds;
-            if (msg.messages) currentMessages = msg.messages;
-            if (soundManager && msg.sounds) soundManager.updateBundle(msg.sounds);
-            currentSettings.trackType = msg.trackType || currentSettings.trackType;
-            currentSettings.stripPosition = msg.stripPosition || currentSettings.stripPosition;
-            currentSettings.totalLaps = msg.totalLaps ?? currentSettings.totalLaps;
-            currentSettings.gameMode = msg.gameMode || currentSettings.gameMode;
-            currentSettings.baseSpeed = msg.baseSpeed ?? 0.5;
-            currentSettings.trackAlpha = msg.trackAlpha ?? currentSettings.trackAlpha;
-            currentSettings.showTrackBorders = msg.showTrackBorders ?? currentSettings.showTrackBorders;
-            if (msg.trackThicknessPercent != null) {
-                currentSettings.trackThickness = Math.max(16, Math.min(width, height) * (msg.trackThicknessPercent / 100));
-            }
-            currentSettings.enableCollisions = msg.enableCollisions ?? true;
-            currentSettings.enableDrafting = msg.enableDrafting ?? true;
-            currentSettings.enableDebris = msg.enableDebris ?? true;
-            currentSettings.enableRubberBanding = msg.enableRubberBanding ?? true;
-            currentSettings.rubberBandStrength = msg.rubberBandStrength ?? 0.25;
-            currentSettings.enableVehicleDamage = msg.enableVehicleDamage ?? currentSettings.enableVehicleDamage ?? false;
-            currentSettings.enableItemPickups = msg.enableItemPickups ?? currentSettings.enableItemPickups ?? false;
-            currentSettings.startingHealth = msg.startingHealth ?? currentSettings.startingHealth ?? 100;
-            currentSettings.ramDamageMultiplier = msg.ramDamageMultiplier ?? currentSettings.ramDamageMultiplier ?? 1.0;
-            currentSettings.derbyKnockoutPoints = msg.derbyKnockoutPoints ?? currentSettings.derbyKnockoutPoints ?? 50;
-            detachedParts = [];
-
+            applyRaceSettings(msg);
+            resetRace(shuffle(msg.racers && msg.racers.length > 0 ? msg.racers.map(createRacer) : activeRacers));
+            if (currentSettings.gameMode === 'DestructionDerby') spreadAroundArena();
+            else lineUpGrid();
             currentHeatInfo = {
                 title: msg.heatTitle || '',
-                heatNumber: msg.heatNumber || 1,
-                totalHeats: msg.totalHeats || 1,
+                advanceCount: msg.advanceCount || 2,
                 isFinal: msg.isFinal !== false
             };
-            timeTrialGhost = null;
-
-            // Generate track hazards
-            trackHazards = generateHazards(msg.debrisDensity || 6, currentSettings.trackType, currentSettings.stripPosition);
-
-            // Populate racers if provided
-            if (msg.racers && msg.racers.length > 0) {
-                const isDerby = (msg.gameMode || currentSettings.gameMode) === 'DestructionDerby';
-                const totalRacers = msg.racers.length;
-                activeRacers = msg.racers.map((r, idx) => {
-                    const dir = isDerby ? (idx % 2 === 0 ? 1 : -1) : 1;
-                    const startProg = isDerby ? (idx / totalRacers) : (-0.015 * Math.floor(idx / 2));
-                    const initialLane = (idx % 2 === 0) ? -8 : 8;
-                    return {
-                        dropToken: r.dropToken,
-                        username: r.username,
-                        displayName: r.displayName,
-                        userColor: r.userColor,
-                        emoteUrl: r.emoteUrl,
-                        progress: startProg,
-                        dir: dir,
-                        laneOffset: initialLane,
-                        targetLaneOffset: initialLane,
-                        laneChangeTimer: isDerby ? (0.6 + Math.random() * 0.8) : (1.5 + Math.random() * 2.5),
-                        steerAngle: 0,
-                        driftAngle: 0,
-                        spinAngle: 0,
-                        finished: false,
-                        wrecks: 0,
-                        seed: Math.random() * 200,
-                        targetLane: 0,
-                        draftCharge: 0,
-                        isBoosting: false,
-                        boostTimer: 0,
-                        hp: currentSettings.startingHealth || 100,
-                        maxHp: currentSettings.startingHealth || 100,
-                        isTotaled: false,
-                        kills: 0,
-                        shieldTimer: 0,
-                        hitCooldown: 0,
-                        lostFrontBumper: false,
-                        lostSpoiler: false,
-                        lostWheel: false,
-                        killerToken: null
-                    };
-                });
-            }
-
-            finishedRacers = [];
-            nextFrontPlacement = 1;
-            nextBackPlacement = activeRacers.length;
-            eliminatedLaps.clear();
-            eliminationBanner = null;
+            trackHazards = generateHazards(msg.debrisDensity || 6);
             gameState = 'countdown';
             countdownStep = 3;
             countdownTimer = 1000;
             targetOverlayAlpha = 1.0;
             playSound('countdown_beep');
         } else if (msg.type === 'timetrial_start') {
-            gameState = 'racing';
-            targetOverlayAlpha = 1.0;
-            currentTheme = msg.theme;
-            currentSounds = msg.sounds;
-            if (msg.messages) currentMessages = msg.messages;
-            if (soundManager && msg.sounds) soundManager.updateBundle(msg.sounds);
-            currentSettings.trackType = msg.trackType || 'Perimeter';
-            currentSettings.stripPosition = msg.stripPosition || 'Bottom';
+            applyRaceSettings(msg);
             currentSettings.totalLaps = 1;
             currentSettings.gameMode = 'TimeTrial';
-            currentSettings.baseSpeed = msg.baseSpeed ?? 0.5;
-            currentSettings.trackAlpha = msg.trackAlpha ?? currentSettings.trackAlpha;
-            currentSettings.showTrackBorders = msg.showTrackBorders ?? currentSettings.showTrackBorders;
-            if (msg.trackThicknessPercent != null) {
-                currentSettings.trackThickness = Math.max(16, Math.min(width, height) * (msg.trackThicknessPercent / 100));
-            }
             currentSettings.enableCollisions = false;
             currentSettings.enableDrafting = false;
-            currentSettings.enableDebris = msg.enableDebris ?? true;
             currentSettings.enableRubberBanding = false;
+            currentSettings.enableVehicleDamage = false;
             currentHeatInfo = null;
-
-            trackHazards = generateHazards(msg.debrisDensity || 5, currentSettings.trackType, currentSettings.stripPosition);
-
-            activeRacers = [{
-                dropToken: msg.dropToken,
-                username: msg.username,
-                displayName: msg.displayName,
-                userColor: msg.userColor,
-                emoteUrl: msg.emoteUrl,
-                progress: 0.0,
-                laneOffset: 0,
-                driftAngle: 0,
-                spinAngle: 0,
-                finished: false,
-                wrecks: 0
-            }];
+            resetRace([createRacer(msg)]);
+            trackHazards = generateHazards(msg.debrisDensity || 5);
 
             const savedRecord = loadBestLap(currentSettings.trackType);
-            if (savedRecord && savedRecord.timeMs) {
-                timeTrialGhost = {
-                    progress: 0.0,
-                    targetLapMs: savedRecord.timeMs,
-                    racerName: savedRecord.racerName,
-                    isPacer: false
-                };
-            } else {
-                timeTrialGhost = {
-                    progress: 0.0,
-                    targetLapMs: null,
-                    speed: (0.28 * currentSettings.baseSpeed),
-                    racerName: 'Benchmark',
-                    isPacer: true
-                };
-            }
-
-            finishedRacers = [];
-            nextFrontPlacement = 1;
-            nextBackPlacement = activeRacers.length;
-            eliminatedLaps.clear();
-            eliminationBanner = null;
+            timeTrialGhost = savedRecord && savedRecord.timeMs
+                ? { progress: 0.0, targetLapMs: savedRecord.timeMs, racerName: savedRecord.racerName, isPacer: false }
+                : { progress: 0.0, speed: 0.28 * currentSettings.baseSpeed, isPacer: true };
+            gameState = 'racing';
+            targetOverlayAlpha = 1.0;
             raceStartTime = performance.now();
             playSound('countdown_go');
-        } else if (msg.type === 'race_end') {
-            if (gameState !== 'podium') {
-                targetOverlayAlpha = 0.0;
-                gameState = 'idle';
-                finishedRacers = [];
-            }
+        } else if (msg.type === 'race_end' && gameState !== 'podium' && gameState !== 'idle') {
+            targetOverlayAlpha = 0.0;
+            gameState = 'idle';
+            finishedRacers = [];
         }
     }
 
