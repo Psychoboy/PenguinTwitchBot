@@ -205,11 +205,9 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             }
             else
             {
-                await UpdateLastSeen(viewer);
+                await UpdateStoredViewer(userId, x => x.LastSeen = DateTime.UtcNow);
             }
         }
-
-        private static readonly KeyedSemaphore _viewerSaveLocks = new();
 
         private static async Task<bool> TryReuseExistingRow(IUnitOfWork db, Viewer viewer)
         {
@@ -226,7 +224,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(viewer.UserId);
             ViewerNameChange? nameChange = null;
-            using (await _viewerSaveLocks.AcquireAsync(viewer.UserId, CancellationToken.None))
+            using (await ViewerSaveLocks.AcquireAsync(viewer.UserId))
             {
                 await using var scope = _scopeFactory.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
@@ -269,10 +267,19 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             }
         }
 
-        private async Task UpdateLastSeen(Viewer viewer)
+        /// <summary>Saves only what <paramref name="apply"/> changes, so names read earlier are never written back.</summary>
+        private async Task UpdateStoredViewer(string userId, Action<Viewer> apply)
         {
-            viewer.LastSeen = DateTime.UtcNow;
-            await UpdateViewer(viewer);
+            using (await ViewerSaveLocks.AcquireAsync(userId))
+            {
+                await using var scope = _scopeFactory.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                var viewer = await db.Viewers.Find(x => x.UserId == userId).FirstOrDefaultAsync();
+                if (viewer == null) return;
+                apply(viewer);
+                await db.SaveChangesAsync();
+                _viewerCache.TryRemove(viewer.Username, out _);
+            }
         }
 
         private async Task OnFollow(object? sender, FollowEventArgs e)
@@ -466,6 +473,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
             }
             else
             {
+                viewer.Username = normalized;
                 viewer.isSub = true;
                 if (!string.IsNullOrWhiteSpace(displayName))
                 {
@@ -488,8 +496,7 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 : await GetViewerByUserId(userId);
 
             if (viewer == null) return;
-            viewer.isSub = false;
-            await UpdateViewer(viewer);
+            await UpdateStoredViewer(viewer.UserId, x => x.isSub = false);
             _logger.LogInformation("{name} Subscription removed.", normalized);
         }
 
@@ -654,7 +661,6 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                         else if (!hasFlag(viewer))
                         {
                             setFlag(viewer, true);
-                            db.Viewers.Update(viewer);
                         }
                     }
                     catch (Exception ex)
@@ -668,7 +674,6 @@ namespace PenguinTwitchBot.Bot.Commands.Features
                 {
                     _logger.LogInformation("Removing {role} {name}", roleName, LogSanitizer.Clean(viewer.Username));
                     setFlag(viewer, false);
-                    db.Viewers.Update(viewer);
                 }
 
                 await db.SaveChangesAsync();

@@ -4,6 +4,7 @@ using NSubstitute;
 using PenguinTwitchBot.Bot.Commands;
 using PenguinTwitchBot.Bot.Commands.Features;
 using PenguinTwitchBot.Bot.Core;
+using PenguinTwitchBot.Bot.Events;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Bot.TwitchServices;
@@ -22,11 +23,12 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
         private readonly SqliteServices _services = new();
         private readonly ViewerFeature _feature;
         private readonly ChatHistory _chatHistory;
+        private readonly IServiceBackbone _backbone = Substitute.For<IServiceBackbone>();
 
         public ViewerNameHistoryTests()
         {
             var dispatcher = Substitute.For<PenguinTwitchBot.Application.Notifications.IPenguinDispatcher>();
-            _feature = new ViewerFeature(NullLogger<ViewerFeature>.Instance, Substitute.For<IServiceBackbone>(),
+            _feature = new ViewerFeature(NullLogger<ViewerFeature>.Instance, _backbone,
                 Substitute.For<ITwitchService>(), _services.Scopes, dispatcher, Substitute.For<ICommandHandler>());
             _chatHistory = new ChatHistory(_services.Scopes, Substitute.For<IServiceBackbone>(), Substitute.For<ICommandHandler>(),
                 Substitute.For<ITwitchService>(), Substitute.For<IFeatureRuntimeCoordinator>(),
@@ -145,6 +147,81 @@ namespace PenguinTwitchBot.Test.Bot.Commands.Features
 
             var change = Assert.Single(await _feature.GetNameHistory("1"));
             Assert.Equal(("oldname", "newname"), (change.OldUsername, change.NewUsername));
+        }
+
+        [Fact]
+        public async Task SubscriberSyncAndChat_WithSameRename_RecordOneChange()
+        {
+            await _services.AddAsync(StoredViewer());
+            var twitch = Substitute.For<ITwitchService>();
+            twitch.GetBroadcasterSubscriptionsSnapshotAsync(Arg.Any<CancellationToken>())
+                .Returns(new BroadcasterSubscriptionsSnapshot([new Subscription("1", "newname", "NewName", Tier: "1000")], 1, 1));
+            using var tracker = new SubscriptionTracker(NullLogger<SubscriptionTracker>.Instance, _services.Scopes, twitch);
+
+            // Chat commits the rename after the sync has loaded the old name but before it can save.
+            Task sync;
+            using (await ViewerSaveLocks.AcquireAsync("1"))
+            {
+                sync = tracker.SyncSubscribersFromTwitchAsync();
+                await Task.WhenAny(sync, Task.Delay(300));
+                Assert.False(sync.IsCompleted);
+                var renamed = (await _feature.GetViewerByUserId("1"))!;
+                await _services.QueryAsync(async db =>
+                {
+                    renamed.Username = "newname";
+                    renamed.DisplayName = "NewName";
+                    db.Add(Change("oldname", "newname", Renamed));
+                    db.Update(renamed);
+                    return await db.SaveChangesAsync();
+                });
+            }
+            await sync.WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.Single(await _feature.GetNameHistory("1"));
+        }
+
+        [Fact]
+        public async Task SubscriptionEvent_RecordsUsernameAndDisplayNameTogether()
+        {
+            await _services.AddAsync(StoredViewer());
+
+            _backbone.SubscriptionEvent += Raise.Event<PenguinTwitchBot.TwitchApi.EventSub.AsyncEventHandler<SubscriptionEventArgs>>(
+                this, new SubscriptionEventArgs { UserId = "1", Name = "newname", DisplayName = "NewName" });
+            await WaitUntil(async () => (await _feature.GetViewerByUserId("1"))!.isSub);
+            await _feature.OnChatMessage(Chat("NewName"));
+
+            var change = Assert.Single(await _feature.GetNameHistory("1"));
+            Assert.Equal(("oldname", "newname"), (change.OldUsername, change.NewUsername));
+        }
+
+        [Fact]
+        public async Task SubscriptionEndWaitingOnRename_KeepsNewName()
+        {
+            var stored = StoredViewer();
+            stored.isSub = true;
+            await _services.AddAsync(stored);
+
+            Task unsubscribe;
+            using (await ViewerSaveLocks.AcquireAsync("1"))
+            {
+                // Raise.Event waits for the handler, which needs the lock held here.
+                unsubscribe = Task.Run(() => _backbone.SubscriptionEndEvent += Raise.Event<PenguinTwitchBot.TwitchApi.EventSub.AsyncEventHandler<SubscriptionEndEventArgs>>(
+                    this, new SubscriptionEndEventArgs { UserId = "1", Name = "oldname" }));
+                await Task.Delay(300);
+                await _services.QueryAsync(db => db.Viewers.ExecuteUpdateAsync(x => x
+                    .SetProperty(v => v.Username, "newname").SetProperty(v => v.DisplayName, "NewName")));
+            }
+            await unsubscribe.WaitAsync(TimeSpan.FromSeconds(10));
+            await WaitUntil(async () => !(await _feature.GetViewerByUserId("1"))!.isSub);
+
+            Assert.Equal("newname", (await _feature.GetViewerByUserId("1"))!.Username);
+            Assert.Empty(await _feature.GetNameHistory("1"));
+        }
+
+        private static async Task WaitUntil(Func<Task<bool>> condition)
+        {
+            for (var i = 0; i < 100 && !await condition(); i++) await Task.Delay(50);
+            Assert.True(await condition());
         }
 
         [Fact]

@@ -677,6 +677,7 @@ namespace PenguinTwitchBot.Bot.Core
 
                         var activeTwitchUserIds = new HashSet<string>(StringComparer.Ordinal);
                         var activeHistoryRows = new HashSet<SubscriptionHistory>();
+                        var renamedViewers = new List<Viewer>();
 
                         foreach (var sub in deduplicated)
                         {
@@ -763,16 +764,11 @@ namespace PenguinTwitchBot.Bot.Core
                             }
                             else
                             {
-                                var viewerChanged = false;
-                                if (!viewer.isSub) { viewer.isSub = true; viewerChanged = true; }
                                 var nameChanged = false;
-                                if (viewer.Username != normalizedUsername) { viewer.Username = normalizedUsername; viewerChanged = nameChanged = true; }
-                                if (!string.IsNullOrWhiteSpace(displayName) && viewer.DisplayName != displayName) { viewer.DisplayName = displayName; viewerChanged = nameChanged = true; }
-                                if (viewerChanged)
-                                {
-                                    if (nameChanged) await db.ViewerNameChanges.RecordIfChangedAsync(viewer);
-                                    db.Viewers.Update(viewer);
-                                }
+                                viewer.isSub = true;
+                                if (viewer.Username != normalizedUsername) { viewer.Username = normalizedUsername; nameChanged = true; }
+                                if (!string.IsNullOrWhiteSpace(displayName) && viewer.DisplayName != displayName) { viewer.DisplayName = displayName; nameChanged = true; }
+                                if (nameChanged) renamedViewers.Add(viewer);
                             }
                         }
 
@@ -805,20 +801,30 @@ namespace PenguinTwitchBot.Bot.Core
                             if (viewer.isSub && !activeTwitchUserIds.Contains(viewer.UserId))
                             {
                                 viewer.isSub = false;
-                                db.Viewers.Update(viewer);
                             }
                         }
 
                         cancellationToken.ThrowIfCancellationRequested();
 
+                        var nameLocks = new List<IDisposable>();
                         try
                         {
+                            // Held until the save so a chat message with the same new name can't record it too.
+                            foreach (var viewer in renamedViewers)
+                            {
+                                nameLocks.Add(await ViewerSaveLocks.AcquireAsync(viewer.UserId, cancellationToken));
+                                await db.ViewerNameChanges.RecordIfChangedAsync(viewer);
+                            }
                             await db.SaveChangesAsync();
                         }
                         catch (DbUpdateException ex) when (ex.IsUniqueViolation() && attempt + 1 < maxSaveAttempts)
                         {
                             logger.LogInformation(ex, "Concurrent viewer/subscriber write detected during subscriber sync; retrying reconciliation with a fresh context.");
                             continue;
+                        }
+                        finally
+                        {
+                            nameLocks.ForEach(x => x.Dispose());
                         }
 
                         // Commit succeeded: finish post-save counts and publish result using CancellationToken.None
