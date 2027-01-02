@@ -3,6 +3,7 @@ using PenguinTwitchBot.Bot.Core;
 using PenguinTwitchBot.Bot.Events;
 using PenguinTwitchBot.Bot.Events.Chat;
 using PenguinTwitchBot.Bot.Models.Chat;
+using PenguinTwitchBot.Bot.Overlay.TwitchVotes;
 using PenguinTwitchBot.Bot.Services.Chat;
 using Microsoft.Extensions.Caching.Memory;
 using System.Collections.Concurrent;
@@ -30,6 +31,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
         ITwitchEventActionHandler twitchEventActionHandler,
         IChatColorService chatColorService,
         IFollowTracker followTracker,
+        ITwitchVoteService twitchVoteService,
         PenguinTwitchBot.Services.IEmoteService? emoteService = null) : ITwitchWebsocketHostedService
     {
         internal readonly ConcurrentDictionary<string, DateTime> SubCache = new();
@@ -462,6 +464,40 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             catch (Exception ex)
             {
                 logger.LogError(ex, "Error in websocket message");
+            }
+        }
+
+        internal Task OnChannelPollBegin(object? _, ChannelPollEventArgs payload) =>
+            HandleVote(payload.Metadata, () => twitchVoteService.OnPollAsync(payload.Event, started: true));
+
+        internal Task OnChannelPollProgress(object? _, ChannelPollEventArgs payload) =>
+            HandleVote(payload.Metadata, () => twitchVoteService.OnPollAsync(payload.Event));
+
+        internal Task OnChannelPollEnd(object? _, ChannelPollEventArgs payload) =>
+            HandleVote(payload.Metadata, () => twitchVoteService.OnPollAsync(payload.Event));
+
+        internal Task OnChannelPredictionBegin(object? _, ChannelPredictionEventArgs payload) =>
+            HandleVote(payload.Metadata, () => twitchVoteService.OnPredictionAsync(payload.Event, started: true));
+
+        internal Task OnChannelPredictionProgress(object? _, ChannelPredictionEventArgs payload) =>
+            HandleVote(payload.Metadata, () => twitchVoteService.OnPredictionAsync(payload.Event));
+
+        internal Task OnChannelPredictionLock(object? _, ChannelPredictionEventArgs payload) =>
+            HandleVote(payload.Metadata, () => twitchVoteService.OnPredictionAsync(payload.Event, locked: true));
+
+        internal Task OnChannelPredictionEnd(object? _, ChannelPredictionEventArgs payload) =>
+            HandleVote(payload.Metadata, () => twitchVoteService.OnPredictionAsync(payload.Event));
+
+        private async Task HandleVote(TwitchApi.EventSub.EventSubMetadata metadata, Func<Task> handle)
+        {
+            try
+            {
+                if (DidProcessMessage(metadata)) return;
+                await handle();
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error processing a poll or prediction event");
             }
         }
 
@@ -1161,6 +1197,7 @@ namespace PenguinTwitchBot.Bot.TwitchServices
                     KeepAliveTimer = e.KeepAliveTimeout;
                     JoinTimer?.Dispose();
                     JoinTimer = timeProvider.CreateTimer(CheckWebsocketStatus, this, KeepAliveTimer, KeepAliveTimer);
+                    await twitchVoteService.SyncAsync();
                 }
                 else
                 {
@@ -1224,6 +1261,14 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             eventSubWebsocketClient.ChannelBan += OnChannelBan;
             eventSubWebsocketClient.ChannelUnban += OnChannelUnBan;
 
+            eventSubWebsocketClient.ChannelPollBegin += OnChannelPollBegin;
+            eventSubWebsocketClient.ChannelPollProgress += OnChannelPollProgress;
+            eventSubWebsocketClient.ChannelPollEnd += OnChannelPollEnd;
+            eventSubWebsocketClient.ChannelPredictionBegin += OnChannelPredictionBegin;
+            eventSubWebsocketClient.ChannelPredictionProgress += OnChannelPredictionProgress;
+            eventSubWebsocketClient.ChannelPredictionLock += OnChannelPredictionLock;
+            eventSubWebsocketClient.ChannelPredictionEnd += OnChannelPredictionEnd;
+
             eventSubWebsocketClient.ChannelAdBreakBegin += ChannelAdBreakBegin;
             eventSubWebsocketClient.ChannelChatMessage += ChannelChatMessage;
             eventSubWebsocketClient.ChannelChatNotification += OnChannelChatNotification;
@@ -1262,6 +1307,14 @@ namespace PenguinTwitchBot.Bot.TwitchServices
 
             eventSubWebsocketClient.ChannelBitsUse -= OnChannelBitsUse;
             eventSubWebsocketClient.ChannelCustomPowerUpRedemptionAdd -= OnCustomPowerUpRedeemed;
+            eventSubWebsocketClient.ChannelPollBegin -= OnChannelPollBegin;
+            eventSubWebsocketClient.ChannelPollProgress -= OnChannelPollProgress;
+            eventSubWebsocketClient.ChannelPollEnd -= OnChannelPollEnd;
+            eventSubWebsocketClient.ChannelPredictionBegin -= OnChannelPredictionBegin;
+            eventSubWebsocketClient.ChannelPredictionProgress -= OnChannelPredictionProgress;
+            eventSubWebsocketClient.ChannelPredictionLock -= OnChannelPredictionLock;
+            eventSubWebsocketClient.ChannelPredictionEnd -= OnChannelPredictionEnd;
+
             eventSubWebsocketClient.ChannelAdBreakBegin -= ChannelAdBreakBegin;
             eventSubWebsocketClient.ChannelChatMessage -= ChannelChatMessage;
             eventSubWebsocketClient.ChannelChatNotification -= OnChannelChatNotification;

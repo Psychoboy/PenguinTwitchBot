@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Bot.Overlay.TwitchVotes;
 using System.ComponentModel;
 using System.Globalization;
 
@@ -160,6 +161,109 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                     AvailableVariables = new List<string>
                     {
                         "Length", "Automatic", "StartedAt"
+                    }
+                },
+                new TwitchEventInfo
+                {
+                    Name = TwitchVoteEvents.PollBegin,
+                    DisplayName = "Poll Started",
+                    Description = "Triggers when a Twitch poll starts",
+                    SupportsFiltering = false,
+                    AvailableVariables = new List<string>
+                    {
+                        "Title", "OptionCount", "DurationSeconds", "TotalVotes", "Leader", "LeaderVotes", "LeaderPercent", "IsTie", "Option1", "Option1Votes", "Option1Percent"
+                    }
+                },
+                new TwitchEventInfo
+                {
+                    Name = TwitchVoteEvents.PollEndingSoon,
+                    DisplayName = "Poll Ending Soon",
+                    Description = "Triggers a set number of seconds before a Twitch poll closes",
+                    SupportsFiltering = true,
+                    FilterOptions = new List<string> { "SecondsRemaining" },
+                    AvailableVariables = new List<string>
+                    {
+                        "Title", "OptionCount", "DurationSeconds", "TotalVotes", "Leader", "LeaderVotes", "LeaderPercent", "IsTie", "Option1", "Option1Votes", "Option1Percent", "SecondsRemaining"
+                    }
+                },
+                new TwitchEventInfo
+                {
+                    Name = TwitchVoteEvents.PollLeadChanged,
+                    DisplayName = "Poll Lead Changed",
+                    Description = "Triggers when another choice takes the lead in a Twitch poll",
+                    SupportsFiltering = false,
+                    AvailableVariables = new List<string>
+                    {
+                        "Title", "OptionCount", "DurationSeconds", "TotalVotes", "Leader", "LeaderVotes", "LeaderPercent", "IsTie", "Option1", "Option1Votes", "Option1Percent", "PreviousLeader"
+                    }
+                },
+                new TwitchEventInfo
+                {
+                    Name = TwitchVoteEvents.PollEnd,
+                    DisplayName = "Poll Ended",
+                    Description = "Triggers when a Twitch poll ends",
+                    SupportsFiltering = true,
+                    FilterOptions = new List<string> { "EndStatuses" },
+                    AvailableVariables = new List<string>
+                    {
+                        "Title", "Status", "OptionCount", "DurationSeconds", "TotalVotes", "Leader", "LeaderVotes", "LeaderPercent", "Winner", "WinnerVotes", "WinnerPercent", "IsTie", "Option1", "Option1Votes", "Option1Percent"
+                    }
+                },
+                new TwitchEventInfo
+                {
+                    Name = TwitchVoteEvents.PredictionBegin,
+                    DisplayName = "Prediction Started",
+                    Description = "Triggers when a Twitch prediction starts",
+                    SupportsFiltering = false,
+                    AvailableVariables = new List<string>
+                    {
+                        "Title", "OptionCount", "DurationSeconds", "TotalPoints", "TotalUsers", "Leader", "LeaderPoints", "LeaderPercent", "IsTie", "Option1", "Option1Points", "Option1Percent"
+                    }
+                },
+                new TwitchEventInfo
+                {
+                    Name = TwitchVoteEvents.PredictionEndingSoon,
+                    DisplayName = "Prediction Ending Soon",
+                    Description = "Triggers a set number of seconds before a Twitch prediction locks",
+                    SupportsFiltering = true,
+                    FilterOptions = new List<string> { "SecondsRemaining" },
+                    AvailableVariables = new List<string>
+                    {
+                        "Title", "OptionCount", "DurationSeconds", "TotalPoints", "TotalUsers", "Leader", "LeaderPoints", "LeaderPercent", "IsTie", "Option1", "Option1Points", "Option1Percent", "SecondsRemaining"
+                    }
+                },
+                new TwitchEventInfo
+                {
+                    Name = TwitchVoteEvents.PredictionLeadChanged,
+                    DisplayName = "Prediction Lead Changed",
+                    Description = "Triggers when another outcome takes the lead in a Twitch prediction",
+                    SupportsFiltering = false,
+                    AvailableVariables = new List<string>
+                    {
+                        "Title", "OptionCount", "DurationSeconds", "TotalPoints", "TotalUsers", "Leader", "LeaderPoints", "LeaderPercent", "IsTie", "Option1", "Option1Points", "Option1Percent", "PreviousLeader"
+                    }
+                },
+                new TwitchEventInfo
+                {
+                    Name = TwitchVoteEvents.PredictionLock,
+                    DisplayName = "Prediction Locked",
+                    Description = "Triggers when a Twitch prediction stops taking entries",
+                    SupportsFiltering = false,
+                    AvailableVariables = new List<string>
+                    {
+                        "Title", "OptionCount", "DurationSeconds", "TotalPoints", "TotalUsers", "Leader", "LeaderPoints", "LeaderPercent", "IsTie", "Option1", "Option1Points", "Option1Percent"
+                    }
+                },
+                new TwitchEventInfo
+                {
+                    Name = TwitchVoteEvents.PredictionEnd,
+                    DisplayName = "Prediction Ended",
+                    Description = "Triggers when a Twitch prediction is resolved or cancelled",
+                    SupportsFiltering = true,
+                    FilterOptions = new List<string> { "EndStatuses" },
+                    AvailableVariables = new List<string>
+                    {
+                        "Title", "Status", "OptionCount", "DurationSeconds", "TotalPoints", "TotalUsers", "Leader", "LeaderPoints", "LeaderPercent", "Winner", "WinnerPoints", "WinnerPercent", "IsTie", "Option1", "Option1Points", "Option1Percent"
                     }
                 },
                 new TwitchEventInfo

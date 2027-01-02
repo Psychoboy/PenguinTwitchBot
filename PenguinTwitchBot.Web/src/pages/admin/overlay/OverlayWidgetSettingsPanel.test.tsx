@@ -17,6 +17,8 @@ function renderTimerPanel(settings: object) {
           onFitFullScreen={vi.fn()}
           onTestFireworks={vi.fn()}
           testingFireworks={false}
+          voteSample={{ moment: 'active', options: null }}
+          onVoteSampleChange={vi.fn()}
         />
       </MemoryRouter>
     </MantineProvider>

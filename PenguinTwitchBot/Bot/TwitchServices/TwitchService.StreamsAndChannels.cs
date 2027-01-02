@@ -127,6 +127,18 @@ namespace PenguinTwitchBot.Bot.TwitchServices
             return null;
         }
 
+        public async Task<TwitchApi.Models.Polls.Poll?> GetLatestPollAsync()
+        {
+            var userId = await GetBroadcasterUserId();
+            return string.IsNullOrWhiteSpace(userId) ? null : await _pollsClient.GetLatestPollAsync(_configuration["twitchClientId"]!, _accessToken, userId);
+        }
+
+        public async Task<TwitchApi.Models.Predictions.Prediction?> GetLatestPredictionAsync()
+        {
+            var userId = await GetBroadcasterUserId();
+            return string.IsNullOrWhiteSpace(userId) ? null : await _predictionsClient.GetLatestPredictionAsync(_configuration["twitchClientId"]!, _accessToken, userId);
+        }
+
         public async Task<List<TwitchModels.StreamTeamMember>> GetStreamTeamMembersAsync()
         {
             try

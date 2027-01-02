@@ -85,6 +85,10 @@ export function testOverlayFireworks(widgetId: string): Promise<void> {
   return apiFetch<void>(`/api/v1/overlay/editor/fireworks/${encodeURIComponent(widgetId)}/test`, { method: 'POST' });
 }
 
+export function testOverlayVote(kind: 'poll' | 'prediction', options: number): Promise<void> {
+  return apiFetch<void>(`/api/v1/overlay/editor/test-vote/${kind}?options=${options}`, { method: 'POST' });
+}
+
 // Credits Admin
 export function fetchCreditsAdminState(signal?: AbortSignal): Promise<CreditsAdminStateDto> {
   return apiFetch<CreditsAdminStateDto>('/api/v1/overlay/credits/state', { signal });

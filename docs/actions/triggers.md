@@ -34,6 +34,15 @@ Chat Command and Chat Keyword give you the [command variables](/actions/variable
 | Channel Ban | Someone is banned or timed out | | `%BanEndsAt%` |
 | Channel Unban | Someone is unbanned | | |
 | Ad Break Begin | Ads start | Automatic or started by you, length | `%DurationSeconds%`, `%IsAutomatic%` |
+| Poll Started | A poll starts | | `%Title%`, `%Option1%`, `%DurationSeconds%` |
+| Poll Ending Soon | A poll is about to close | Seconds left | `%SecondsRemaining%`, `%Leader%` |
+| Poll Lead Changed | Another choice takes the lead | | `%Leader%`, `%PreviousLeader%` |
+| Poll Ended | A poll ends | Ran to the end or ended early | `%Winner%`, `%WinnerPercent%`, `%IsTie%` |
+| Prediction Started | A prediction starts | | `%Title%`, `%Option1%`, `%DurationSeconds%` |
+| Prediction Ending Soon | A prediction is about to lock | Seconds left | `%SecondsRemaining%`, `%Leader%` |
+| Prediction Lead Changed | Another outcome takes the lead | | `%Leader%`, `%PreviousLeader%` |
+| Prediction Locked | No more predictions are taken | | `%Leader%`, `%TotalPoints%` |
+| Prediction Ended | You choose the outcome or cancel | Winner chosen or cancelled | `%Winner%`, `%Status%`, `%TotalPoints%` |
 | Stream Online | You go live | | `%StreamStartedAt%` |
 | Stream Offline | You stop | | |
 | Chat Notification | Twitch posts a notice in chat | Type of notice, and limits for each | [Many](#chat-notification) |
@@ -50,6 +59,20 @@ Chat Command and Chat Keyword give you the [command variables](/actions/variable
 - **Cheers and Bits Use overlap.** A cheer can fire both. Use one of them.
 - **Custom Power-ups** fire both **Custom Power-up Redemption** and **Bits Use**. Use the first: it gives you what the viewer typed, and also runs when you redeem one yourself. Choose your Power-ups from the list, which comes from Twitch. They still match if you rename them. With none chosen, it runs for every one. Make the Power-ups on Twitch, since the bot can't create or refund them.
 - **Channel points:** choose the reward in the trigger. With none chosen, it runs for every reward. See [Channel point rewards](/guides/channel-points).
+
+### Polls and predictions
+
+For example, to play a sound when a prediction locks, make an action with the **Prediction Locked** trigger and a [Play Sound](/actions/sub-actions) step.
+
+- **Options** are `%Option1%`, `%Option2%` and so on, up to `%OptionCount%`. Add `Percent` for their share, and `Votes` (polls) or `Points` and `Users` (predictions) for the numbers, such as `%Option1Percent%`.
+- **Totals** are `%TotalVotes%` for polls, and `%TotalPoints%` and `%TotalUsers%` for predictions.
+- **Ties:** `%IsTie%` is `true`, and `%Winner%` or `%Leader%` has all tied names, such as `Golf & Racing`. When a prediction ends, `%Winner%` is always the one outcome you chose.
+- **Ending soon** runs 30 seconds before the end unless you change it. It's skipped when the whole poll or prediction is shorter than that.
+- **Lead changed** doesn't run for the first leader, and runs at most once every 5 seconds.
+- **Cancelled predictions** have no `%Winner%`. Make one action for **Winner chosen** and another for **Cancelled**.
+- They only run on channels that can use polls and predictions, which Twitch limits to Affiliates and Partners.
+
+To show them on stream, add the [Poll and Prediction widgets](/features/overlay-editor#poll-and-prediction).
 
 ### Chat Notification
 

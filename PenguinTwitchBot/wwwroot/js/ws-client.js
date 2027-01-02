@@ -23,7 +23,8 @@
         platform: 'platform',
         starship: 'starship',
         ufoclaw: 'ufoclaw',
-        credits: 'credits'
+        credits: 'credits',
+        votes: 'votes'
     };
 
     function buildQueryString(paramsObj) {

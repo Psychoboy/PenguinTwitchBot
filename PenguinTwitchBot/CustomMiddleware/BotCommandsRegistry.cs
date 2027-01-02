@@ -106,6 +106,11 @@ namespace PenguinTwitchBot.CustomMiddleware
             services.AddSingleton<IScheduleClient, ScheduleClient>();
             services.AddSingleton<ITeamsTransport, TeamsTransport>();
             services.AddSingleton<ITeamsClient, TeamsClient>();
+            services.AddSingleton<IPollsTransport, PollsTransport>();
+            services.AddSingleton<IPollsClient, PollsClient>();
+            services.AddSingleton<IPredictionsTransport, PredictionsTransport>();
+            services.AddSingleton<IPredictionsClient, PredictionsClient>();
+            services.AddSingleton<Bot.Overlay.TwitchVotes.ITwitchVoteService, Bot.Overlay.TwitchVotes.TwitchVoteService>();
             services.AddSingleton<ITwitchEventActionHandler, TwitchEventActionHandler>();
             services.AddTransient<ISchedule, Schedule>();
             services.AddSingleton<PenguinTwitchBot.Bot.Commands.ICommandHandler, PenguinTwitchBot.Bot.Commands.CommandHandler>();

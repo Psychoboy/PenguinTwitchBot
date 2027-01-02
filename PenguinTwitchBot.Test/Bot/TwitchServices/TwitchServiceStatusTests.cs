@@ -58,6 +58,8 @@ public class TwitchServiceStatusTests
             _usersClient,
             _scheduleClient,
             _teamsClient,
+            Substitute.For<IPollsClient>(),
+            Substitute.For<IPredictionsClient>(),
             settingsManager,
             _dispatcher,
             _messageIdTracker);
@@ -181,6 +183,8 @@ public class TwitchServiceStatusTests
             _usersClient,
             _scheduleClient,
             _teamsClient,
+            Substitute.For<IPollsClient>(),
+            Substitute.For<IPredictionsClient>(),
             settingsManager,
             _dispatcher,
             _messageIdTracker);

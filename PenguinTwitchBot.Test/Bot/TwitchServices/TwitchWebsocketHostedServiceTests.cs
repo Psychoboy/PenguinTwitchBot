@@ -44,6 +44,7 @@ public class TwitchWebsocketHostedServiceTests
     private readonly ITwitchEventActionHandler _twitchEventActionHandler;
     private readonly IChatColorService _chatColorService;
     private readonly IFollowTracker _followTracker;
+    private readonly PenguinTwitchBot.Bot.Overlay.TwitchVotes.ITwitchVoteService _twitchVoteService = Substitute.For<PenguinTwitchBot.Bot.Overlay.TwitchVotes.ITwitchVoteService>();
 
     public TwitchWebsocketHostedServiceTests()
     {
@@ -70,7 +71,7 @@ public class TwitchWebsocketHostedServiceTests
         _service = new(
             _logger, _eventService, _eventSubWebsocketClient, _subscriptionHistory,
             _messageIdTracker, _memoryCache, _twitchService, _timeProvider,
-            _dispatcher, _twitchEventActionHandler, _chatColorService, _followTracker);
+            _dispatcher, _twitchEventActionHandler, _chatColorService, _followTracker, _twitchVoteService);
     }
 
     private static EventSubMetadata CreateMetadata(string messageId = "msg-1", string messageType = "notification")
@@ -1135,7 +1136,7 @@ public class TwitchWebsocketHostedServiceTests
         return new TwitchWebsocketHostedService(
             _logger, _eventService, _eventSubWebsocketClient, _subscriptionHistory,
             _messageIdTracker, _memoryCache, _twitchService, timeProvider,
-            _dispatcher, _twitchEventActionHandler, _chatColorService, _followTracker);
+            _dispatcher, _twitchEventActionHandler, _chatColorService, _followTracker, _twitchVoteService);
     }
 
     [Fact]

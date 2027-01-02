@@ -1,3 +1,5 @@
+using PenguinTwitchBot.Bot.Overlay.TwitchVotes;
+using System.Globalization;
 using System.Collections.Concurrent;
 using System.Text.Json;
 
@@ -75,6 +77,16 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
         /// For ChannelAdBreakBegin - maximum ad duration in seconds
         /// </summary>
         public int? MaxAdDuration { get; set; }
+
+        /// <summary>
+        /// For the poll and prediction "ending soon" events - how many seconds are left. Not set means 30.
+        /// </summary>
+        public int? SecondsRemaining { get; set; }
+
+        /// <summary>
+        /// For ChannelPollEnd (completed, terminated) and ChannelPredictionEnd (resolved, canceled). Empty means any.
+        /// </summary>
+        public List<string> EndStatuses { get; set; } = new();
 
         /// <summary>
         /// For ChannelBitsUse - filter by bits use type(s): cheer, power_up, custom_power_up.
@@ -239,6 +251,18 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
         /// </summary>
         public bool Matches(ConcurrentDictionary<string, string> eventVariables)
         {
+            if (eventVariables.TryGetValue("SecondsRemaining", out var secondsRemaining) &&
+                secondsRemaining != (SecondsRemaining ?? TwitchVoteEvents.DefaultSecondsRemaining).ToString(CultureInfo.InvariantCulture))
+            {
+                return false;
+            }
+
+            if (EndStatuses.Count > 0 &&
+                (!eventVariables.TryGetValue("Status", out var endStatus) || !EndStatuses.Contains(endStatus, StringComparer.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+
             // Check cheer amount range
             if (MinAmount.HasValue || MaxAmount.HasValue)
             {

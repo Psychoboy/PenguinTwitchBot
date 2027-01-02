@@ -1,3 +1,4 @@
+using PenguinTwitchBot.Bot.Overlay.TwitchVotes;
 using System.Text.Json;
 using PenguinTwitchBot.Bot.Features;
 using PenguinTwitchBot.Database.Bot.Actions.Triggers.Configurations;
@@ -270,6 +271,114 @@ namespace PenguinTwitchBot.Bot.Actions.Triggers
                 Icon = "Campaign",
                 Color = "Secondary",
                 TwitchEventName = "ChannelAdBreakBegin"
+            },
+            new()
+            {
+                Id = "twitch-channelpollbegin",
+                Type = TriggerTypes.TwitchEvent,
+                CategoryId = "twitch",
+                CategoryName = "Twitch & Stream",
+                DisplayName = "Poll Started",
+                Description = "Triggers when a Twitch poll starts",
+                Icon = "Poll",
+                Color = "Secondary",
+                TwitchEventName = TwitchVoteEvents.PollBegin
+            },
+            new()
+            {
+                Id = "twitch-channelpollendingsoon",
+                Type = TriggerTypes.TwitchEvent,
+                CategoryId = "twitch",
+                CategoryName = "Twitch & Stream",
+                DisplayName = "Poll Ending Soon",
+                Description = "Triggers a set number of seconds before a Twitch poll closes",
+                Icon = "Timer",
+                Color = "Secondary",
+                TwitchEventName = TwitchVoteEvents.PollEndingSoon
+            },
+            new()
+            {
+                Id = "twitch-channelpollleadchanged",
+                Type = TriggerTypes.TwitchEvent,
+                CategoryId = "twitch",
+                CategoryName = "Twitch & Stream",
+                DisplayName = "Poll Lead Changed",
+                Description = "Triggers when another choice takes the lead in a Twitch poll",
+                Icon = "TrendingUp",
+                Color = "Secondary",
+                TwitchEventName = TwitchVoteEvents.PollLeadChanged
+            },
+            new()
+            {
+                Id = "twitch-channelpollend",
+                Type = TriggerTypes.TwitchEvent,
+                CategoryId = "twitch",
+                CategoryName = "Twitch & Stream",
+                DisplayName = "Poll Ended",
+                Description = "Triggers when a Twitch poll ends",
+                Icon = "Poll",
+                Color = "Secondary",
+                TwitchEventName = TwitchVoteEvents.PollEnd
+            },
+            new()
+            {
+                Id = "twitch-channelpredictionbegin",
+                Type = TriggerTypes.TwitchEvent,
+                CategoryId = "twitch",
+                CategoryName = "Twitch & Stream",
+                DisplayName = "Prediction Started",
+                Description = "Triggers when a Twitch prediction starts",
+                Icon = "Casino",
+                Color = "Secondary",
+                TwitchEventName = TwitchVoteEvents.PredictionBegin
+            },
+            new()
+            {
+                Id = "twitch-channelpredictionendingsoon",
+                Type = TriggerTypes.TwitchEvent,
+                CategoryId = "twitch",
+                CategoryName = "Twitch & Stream",
+                DisplayName = "Prediction Ending Soon",
+                Description = "Triggers a set number of seconds before a Twitch prediction locks",
+                Icon = "Timer",
+                Color = "Secondary",
+                TwitchEventName = TwitchVoteEvents.PredictionEndingSoon
+            },
+            new()
+            {
+                Id = "twitch-channelpredictionleadchanged",
+                Type = TriggerTypes.TwitchEvent,
+                CategoryId = "twitch",
+                CategoryName = "Twitch & Stream",
+                DisplayName = "Prediction Lead Changed",
+                Description = "Triggers when another outcome takes the lead in a Twitch prediction",
+                Icon = "TrendingUp",
+                Color = "Secondary",
+                TwitchEventName = TwitchVoteEvents.PredictionLeadChanged
+            },
+            new()
+            {
+                Id = "twitch-channelpredictionlock",
+                Type = TriggerTypes.TwitchEvent,
+                CategoryId = "twitch",
+                CategoryName = "Twitch & Stream",
+                DisplayName = "Prediction Locked",
+                Description = "Triggers when a Twitch prediction stops taking entries",
+                Icon = "Lock",
+                Color = "Secondary",
+                TwitchEventName = TwitchVoteEvents.PredictionLock
+            },
+            new()
+            {
+                Id = "twitch-channelpredictionend",
+                Type = TriggerTypes.TwitchEvent,
+                CategoryId = "twitch",
+                CategoryName = "Twitch & Stream",
+                DisplayName = "Prediction Ended",
+                Description = "Triggers when a Twitch prediction is resolved or cancelled",
+                Icon = "Casino",
+                Color = "Secondary",
+                TwitchEventName = TwitchVoteEvents.PredictionEnd
             },
             new()
             {

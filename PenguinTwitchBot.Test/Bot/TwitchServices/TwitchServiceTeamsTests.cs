@@ -47,6 +47,8 @@ public class TwitchServiceTeamsTests
             _usersClient,
             Substitute.For<IScheduleClient>(),
             _teamsClient,
+            Substitute.For<IPollsClient>(),
+            Substitute.For<IPredictionsClient>(),
             settingsManager,
             Substitute.For<IPenguinDispatcher>(),
             Substitute.For<IChatMessageIdTracker>());

@@ -1,5 +1,7 @@
 import { Box, Text } from '@mantine/core';
 import type { CSSProperties } from 'react';
+import { VoteWidgetPreview } from './VoteWidgetPreview';
+import { isVoteWidget, type VoteSample } from './voteWidgetSettings';
 
 export interface ChatWidgetSettings {
   direction: 'vertical' | 'horizontal';
@@ -208,6 +210,9 @@ export function getWidgetTileColor(widgetType: string): string {
       return 'rgba(33, 150, 243, 0.22)';
     case 'timer':
       return 'rgba(0, 188, 212, 0.25)';
+    case 'poll':
+    case 'prediction':
+      return 'rgba(145, 71, 255, 0.18)';
     case 'counter':
       return 'rgba(255, 152, 0, 0.25)';
     case 'fireworks':
@@ -238,6 +243,7 @@ interface OverlayWidgetTilePreviewProps {
   customSettings?: string | null;
   scale: number;
   isLocked: boolean;
+  voteSample: VoteSample;
 }
 
 export function OverlayWidgetTilePreview({
@@ -246,6 +252,7 @@ export function OverlayWidgetTilePreview({
   customSettings,
   scale,
   isLocked,
+  voteSample,
 }: OverlayWidgetTilePreviewProps) {
   const lockBadge = isLocked ? (
     <span
@@ -266,6 +273,18 @@ export function OverlayWidgetTilePreview({
       LOCK
     </span>
   ) : null;
+
+  if (isVoteWidget(widgetType)) {
+    return (
+      <Box style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', pointerEvents: 'none' }}>
+        {lockBadge}
+        <VoteWidgetPreview kind={widgetType} customSettings={customSettings} sample={voteSample} scale={scale} />
+        <span style={{ position: 'absolute', bottom: 2, left: 4, fontSize: 10, fontWeight: 700, opacity: 0.85 }}>
+          {displayName}
+        </span>
+      </Box>
+    );
+  }
 
   if (widgetType === 'chat') {
     const s = parseJsonSettings(customSettings, DEFAULT_CHAT_SETTINGS);
