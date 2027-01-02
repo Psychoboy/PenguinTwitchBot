@@ -29,25 +29,36 @@ namespace PenguinTwitchBot.Bot.Core
 
         private bool IsFeatureEnabled() => featureRuntimeCoordinator.IsEnabled(FeatureKeys.ChatHistory);
 
-        public async Task<PagedDataResponse<ViewerChatHistory>> GetViewerChatMessages(PaginationFilter filter, bool includeCommands)
+        public async Task<PagedDataResponse<ViewerChatHistory>> GetViewerChatMessages(string userId, PaginationFilter filter, bool includeCommands)
         {
             await using var scope = _scopeFactory.CreateAsyncScope();
             var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             var validFilter = new PaginationFilter(filter.Page, filter.Count);
-            var pagedData = await unitOfWork.ViewerChatHistories.GetAsync(
-                filter: includeCommands ? x => x.Username.Equals(filter.Filter) : x => x.Username.Equals(filter.Filter) && x.Message.StartsWith("!") == false,
-                orderBy: a => a.OrderByDescending(b => b.CreatedAt),
-                offset: (validFilter.Page) * filter.Count,
-                limit: filter.Count
-            );
-            var totalRecords = includeCommands
-                ? await unitOfWork.ViewerChatHistories.Find(x => x.Username.Equals(filter.Filter)).CountAsync()
-                : await unitOfWork.ViewerChatHistories.Find(x => x.Username.Equals(filter.Filter) && x.Message.StartsWith("!") == false).CountAsync();
+            var username = filter.Filter;
+
+            var messages = unitOfWork.ViewerChatHistories.Find(x => x.Username == username);
+            var nameChanges = await unitOfWork.ViewerNameChanges
+                .Find(x => x.UserId == userId && x.OldUsername != username)
+                .Select(x => new { x.OldUsername, x.ChangedAt })
+                .ToListAsync();
+            foreach (var oldName in nameChanges.GroupBy(x => x.OldUsername))
+            {
+                // Someone else can take the old name after the change.
+                var oldUsername = oldName.Key;
+                var usedUntil = oldName.Max(x => x.ChangedAt);
+                messages = messages.Concat(unitOfWork.ViewerChatHistories
+                    .Find(x => x.Username == oldUsername && x.CreatedAt < usedUntil));
+            }
+            if (!includeCommands) messages = messages.Where(x => !x.Message.StartsWith("!"));
 
             return new PagedDataResponse<ViewerChatHistory>
             {
-                Data = pagedData,
-                TotalItems = totalRecords
+                Data = await messages
+                    .OrderByDescending(x => x.CreatedAt)
+                    .Skip(validFilter.Page * filter.Count)
+                    .Take(filter.Count)
+                    .ToListAsync(),
+                TotalItems = await messages.CountAsync()
             };
         }
 

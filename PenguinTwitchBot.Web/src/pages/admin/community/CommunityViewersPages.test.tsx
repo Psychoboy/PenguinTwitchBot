@@ -92,6 +92,7 @@ const profile = {
     lastSubUtc: '2026-11-01T00:00:00Z',
     endedAtUtc: null,
   },
+  nameHistory: [] as unknown[],
 };
 
 function subscriber(overrides: Record<string, unknown> = {}) {
@@ -275,7 +276,7 @@ describe('CP-3.7B Community viewer pages', () => {
       if (url.includes('/api/v1/viewers/search')) {
         return json({
           items: [
-            { id: 'v1', username: 'alpha', displayName: 'Alpha', title: 'Chief', isSubscriber: true, isModerator: false, isVip: false, lastSeenUtc: null },
+            { id: 'v1', username: 'alpha', displayName: 'Alpha', title: 'Chief', isSubscriber: true, isModerator: false, isVip: false, lastSeenUtc: null, matchedPreviousName: 'AlpOld' },
           ],
           truncated: true,
         });
@@ -295,6 +296,7 @@ describe('CP-3.7B Community viewer pages', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
 
     expect(await screen.findByRole('link', { name: 'Alpha' })).toHaveAttribute('href', '/community/viewers/edit?name=alpha');
+    expect(screen.getByText('Previously AlpOld')).toBeInTheDocument();
     expect(screen.getByText('Chief')).toBeInTheDocument();
     expect(screen.getByText('Subscriber')).toBeInTheDocument();
     expect(screen.getByText(/most recently seen matches/)).toBeInTheDocument();
@@ -431,6 +433,29 @@ describe('CP-3.7B Community viewer pages', () => {
       const call = findCall(spy, (u, i) => u.endsWith('/viewers/v1/title') && i?.method === 'PUT');
       expect(call?.[1]?.body).toBe(JSON.stringify({ title: 'Captain' }));
     });
+  });
+
+  it('ViewerProfilePage shows an empty name history', async () => {
+    mockFetch((url) => (url.endsWith('/api/v1/viewers/by-name/alpha') ? json(profile) : undefined));
+
+    renderAt('/community/viewers/edit?name=alpha', <ViewerProfilePage />);
+
+    expect(await screen.findByText('No name changes recorded.')).toBeInTheDocument();
+  });
+
+  it('ViewerProfilePage lists name changes and hides unchanged usernames', async () => {
+    const nameHistory = [
+      { id: 'n2', oldUsername: 'alpha', newUsername: 'alpha', oldDisplayName: 'aLPHa', newDisplayName: 'Alpha', changedUtc: '2026-12-02T00:00:00Z' },
+      { id: 'n1', oldUsername: 'beta', newUsername: 'alpha', oldDisplayName: 'Beta', newDisplayName: 'aLPHa', changedUtc: '2026-12-01T00:00:00Z' },
+    ];
+    mockFetch((url) => (url.endsWith('/api/v1/viewers/by-name/alpha') ? json({ ...profile, nameHistory }) : undefined));
+
+    renderAt('/community/viewers/edit?name=alpha', <ViewerProfilePage />);
+
+    const rows = within((await screen.findByText('@beta')).closest('table')!).getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('aLPHaAlpha');
+    expect(rows[1]).not.toHaveTextContent('@');
+    expect(rows[2]).toHaveTextContent('Beta@betaaLPHa@alpha');
   });
 
   it('ViewerProfilePage signs a viewer out everywhere after confirming', async () => {

@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270101202410_FishingGoalPoints";
+    public override string LastMigrationId => "20270102135304_ViewerNameChanges";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3644,6 +3644,46 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("IX_ViewerMessageCounts_banned_MessageCount");
 
                 b.ToTable("ViewerMessageCounts");
+            });
+
+        modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.ViewerNameChange", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("ChangedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("NewDisplayName")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("NewUsername")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)");
+
+                b.Property<string>("OldDisplayName")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("OldUsername")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OldUsername");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("ViewerNameChanges");
             });
 
         modelBuilder.Entity("PenguinTwitchBot.Database.Bot.Models.ViewerTime", b =>

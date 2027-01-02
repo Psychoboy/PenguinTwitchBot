@@ -765,10 +765,12 @@ namespace PenguinTwitchBot.Bot.Core
                             {
                                 var viewerChanged = false;
                                 if (!viewer.isSub) { viewer.isSub = true; viewerChanged = true; }
-                                if (viewer.Username != normalizedUsername) { viewer.Username = normalizedUsername; viewerChanged = true; }
-                                if (!string.IsNullOrWhiteSpace(displayName) && viewer.DisplayName != displayName) { viewer.DisplayName = displayName; viewerChanged = true; }
+                                var nameChanged = false;
+                                if (viewer.Username != normalizedUsername) { viewer.Username = normalizedUsername; viewerChanged = nameChanged = true; }
+                                if (!string.IsNullOrWhiteSpace(displayName) && viewer.DisplayName != displayName) { viewer.DisplayName = displayName; viewerChanged = nameChanged = true; }
                                 if (viewerChanged)
                                 {
+                                    if (nameChanged) await db.ViewerNameChanges.RecordIfChangedAsync(viewer);
                                     db.Viewers.Update(viewer);
                                 }
                             }

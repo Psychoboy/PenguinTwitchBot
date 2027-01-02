@@ -48200,6 +48200,39 @@
           }
         }
       },
+      "ViewerNameChangeDto": {
+        "required": [
+          "id",
+          "oldUsername",
+          "newUsername",
+          "oldDisplayName",
+          "newDisplayName",
+          "changedUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "oldUsername": {
+            "type": "string"
+          },
+          "newUsername": {
+            "type": "string"
+          },
+          "oldDisplayName": {
+            "type": "string"
+          },
+          "newDisplayName": {
+            "type": "string"
+          },
+          "changedUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "ViewerPointRankDto": {
         "required": [
           "pointTypeId",
@@ -48244,7 +48277,8 @@
           "watchTimeSeconds",
           "watchTime",
           "points",
-          "subscription"
+          "subscription",
+          "nameHistory"
         ],
         "type": "object",
         "properties": {
@@ -48335,6 +48369,12 @@
                 "$ref": "#/components/schemas/ViewerSubscriptionDto"
               }
             ]
+          },
+          "nameHistory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewerNameChangeDto"
+            }
           }
         }
       },
@@ -48466,6 +48506,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "matchedPreviousName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

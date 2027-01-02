@@ -24,6 +24,7 @@ namespace PenguinTwitchBot.Database.Repository
         IViewerMessageCountsRepository ViewerMessageCounts { get; }
         IViewersTimeRepository ViewersTime { get; }
         IViewerChatHistoriesRepository ViewerChatHistories { get; }
+        IViewerNameChangesRepository ViewerNameChanges { get; }
         IActionCommandsRepository ActionCommands { get; }
         IActionKeywordsRepository ActionKeywords { get; }
         IKeywordsRepository Keywords { get; }

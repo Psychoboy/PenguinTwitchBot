@@ -52,6 +52,7 @@ import {
   updateViewerTitle,
   VIEWER_TITLE_MAX,
   type IpLogDto,
+  type ViewerNameChangeDto,
   type ViewerProfileDto,
 } from '../../../api/communityAdminApi';
 import { AdminAccessGuard } from '../../../components/AdminAccessGuard';
@@ -246,6 +247,7 @@ function ProfileView({ viewer }: { viewer: ViewerProfileDto }) {
               <TitleEditor key={`${viewer.id}:${viewer.title}`} viewer={viewer} />
               <AccountTimeline viewer={viewer} />
             </SimpleGrid>
+            <NameHistory changes={viewer.nameHistory} />
           </Tabs.Panel>
           <Tabs.Panel value="chat">
             <ChatHistory viewerId={viewer.id} />
@@ -342,6 +344,50 @@ function AccountTimeline({ viewer }: { viewer: ViewerProfileDto }) {
         </Timeline.Item>
       </Timeline>
     </Stack>
+  );
+}
+
+function NameHistory({ changes }: { changes: ViewerNameChangeDto[] }) {
+  return (
+    <Stack gap="sm" mt="lg">
+      <Text fw={700}>Name History</Text>
+      {changes.length === 0 ? (
+        <Text size="sm" c="dimmed">No name changes recorded.</Text>
+      ) : (
+        <Table.ScrollContainer minWidth={480}>
+          <Table highlightOnHover striped verticalSpacing="xs" className="ptb-table">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>From</Table.Th>
+                <Table.Th>To</Table.Th>
+                <Table.Th>Changed</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {changes.map((c) => {
+                const loginChanged = c.oldUsername !== c.newUsername;
+                return (
+                  <Table.Tr key={c.id}>
+                    <Table.Td><NameCell displayName={c.oldDisplayName} username={loginChanged ? c.oldUsername : null} /></Table.Td>
+                    <Table.Td><NameCell displayName={c.newDisplayName} username={loginChanged ? c.newUsername : null} /></Table.Td>
+                    <Table.Td><RelativeTime value={c.changedUtc} /></Table.Td>
+                  </Table.Tr>
+                );
+              })}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
+    </Stack>
+  );
+}
+
+function NameCell({ displayName, username }: { displayName: string; username: string | null }) {
+  return (
+    <Group gap={6}>
+      {displayName && <Text size="sm">{displayName}</Text>}
+      {username && <Text size="sm" c="dimmed">@{username}</Text>}
+    </Group>
   );
 }
 

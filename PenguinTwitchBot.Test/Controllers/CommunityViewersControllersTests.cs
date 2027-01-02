@@ -84,6 +84,21 @@ public class CommunityViewersControllersTests
     }
 
     [Fact]
+    public async Task Viewers_Search_AddsPreviousNameMatchesNotAlreadyFound()
+    {
+        var fx = new ViewersFixture();
+        var current = new Viewer { Id = Guid.NewGuid(), Username = "oldname", LastSeen = new DateTime(2026, 1, 1) };
+        var renamed = new Viewer { Id = Guid.NewGuid(), Username = "newname", LastSeen = new DateTime(2026, 2, 1) };
+        fx.Viewers.SearchForViewer("oldname").Returns([current]);
+        fx.Viewers.SearchPreviousNames("oldname").Returns([new PreviousNameMatch(renamed, "OldName"), new PreviousNameMatch(current, "oldname1")]);
+
+        var result = await fx.Create().Search("oldname");
+
+        var dto = Assert.IsType<ViewerSearchResponse>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal([("newname", "OldName"), ("oldname", null)], dto.Items.Select(x => (x.Username, x.MatchedPreviousName)));
+    }
+
+    [Fact]
     public async Task Viewers_GetById_ReturnsNotFoundForUnknownViewer()
     {
         var fx = new ViewersFixture();
@@ -101,6 +116,8 @@ public class CommunityViewersControllersTests
         fx.Viewers.GetViewerByUserName("alpha").Returns(viewer);
         fx.Points.GetPointTypes().Returns([new PointType { Id = Guid.NewGuid(), Name = "Pasties" }]);
 
+        fx.Viewers.GetNameHistory("42").Returns([new ViewerNameChange { OldUsername = "beta", NewUsername = "alpha" }]);
+
         var result = await fx.Create().GetByName(" @Alpha ");
 
         var dto = Assert.IsType<ViewerProfileDto>(Assert.IsType<OkObjectResult>(result.Result).Value);
@@ -111,6 +128,7 @@ public class CommunityViewersControllersTests
         Assert.Equal("0s", dto.WatchTime);
         var points = Assert.Single(dto.Points);
         Assert.Equal("Pasties", points.PointTypeName);
+        Assert.Equal("beta", Assert.Single(dto.NameHistory).OldUsername);
         Assert.Equal(0, points.Points);
     }
 
@@ -145,9 +163,9 @@ public class CommunityViewersControllersTests
     public async Task Viewers_GetChat_ClampsPagingAndUsesZeroBasedPage()
     {
         var fx = new ViewersFixture();
-        var viewer = new Viewer { Id = Guid.NewGuid(), Username = "alpha" };
+        var viewer = new Viewer { Id = Guid.NewGuid(), UserId = "42", Username = "alpha" };
         fx.Viewers.GetViewerById(viewer.Id).Returns(viewer);
-        fx.Chat.GetViewerChatMessages(Arg.Any<PaginationFilter>(), true)
+        fx.Chat.GetViewerChatMessages("42", Arg.Any<PaginationFilter>(), true)
             .Returns(new PagedDataResponse<ViewerChatHistory>
             {
                 TotalItems = 3,
@@ -162,6 +180,7 @@ public class CommunityViewersControllersTests
         Assert.Equal(3, dto.TotalCount);
         Assert.Null(Assert.Single(dto.Items).CreatedUtc);
         await fx.Chat.Received(1).GetViewerChatMessages(
+            "42",
             Arg.Is<PaginationFilter>(f => f.Page == 0 && f.Count == ViewersController.MaxChatPageSize && f.Filter == "alpha"),
             true);
     }

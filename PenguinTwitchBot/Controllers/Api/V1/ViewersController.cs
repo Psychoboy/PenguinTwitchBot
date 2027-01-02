@@ -45,11 +45,15 @@ public sealed class ViewersController(
             return BadRequestProblem($"Search must be between {MinSearchLength} and {MaxSearchLength} characters.");
         }
 
-        var matches = (await viewerFeature.SearchForViewer(term))
-            .OrderByDescending(v => v.LastSeen)
+        var current = await viewerFeature.SearchForViewer(term);
+        var currentIds = current.Select(v => v.Id).ToHashSet();
+        var previous = (await viewerFeature.SearchPreviousNames(term)).Where(m => !currentIds.Contains(m.Viewer.Id));
+        var matches = current.Select(MapSummary)
+            .Concat(previous.Select(m => MapSummary(m.Viewer) with { MatchedPreviousName = m.PreviousName }))
+            .OrderByDescending(v => v.LastSeenUtc)
             .ToList();
         return Ok(new ViewerSearchResponse(
-            matches.Take(MaxSearchResults).Select(MapSummary).ToList(),
+            matches.Take(MaxSearchResults).ToList(),
             matches.Count > MaxSearchResults));
     }
 
@@ -182,6 +186,7 @@ public sealed class ViewersController(
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, MaxChatPageSize);
         var response = await chatHistory.GetViewerChatMessages(
+            viewer.UserId,
             new PaginationFilter { Page = page - 1, Count = pageSize, Filter = viewer.Username },
             includeCommands);
         return Ok(new ViewerChatPageDto(
@@ -253,6 +258,8 @@ public sealed class ViewersController(
         var subHistory = await subscriptionTracker.GetSubHistoryAsync(viewer.Username, viewer.UserId);
         var lastSub = subHistory?.LastSub ?? await subscriptionTracker.LastSub(viewer.Username);
 
+        var nameHistory = await viewerFeature.GetNameHistory(viewer.UserId);
+
         return new ViewerProfileDto(
             viewer.Id,
             viewer.UserId,
@@ -280,7 +287,14 @@ public sealed class ViewersController(
                     subHistory?.TotalMonths ?? 0,
                     subHistory?.ConsecutiveMonths ?? 0,
                     AsUtc(lastSub),
-                    AsUtc(subHistory?.EndedAtUtc)));
+                    AsUtc(subHistory?.EndedAtUtc)),
+            nameHistory.Select(c => new ViewerNameChangeDto(
+                c.Id,
+                c.OldUsername,
+                c.NewUsername,
+                c.OldDisplayName,
+                c.NewDisplayName,
+                DateTime.SpecifyKind(c.ChangedAt, DateTimeKind.Utc))).ToList());
     }
 
     private static ViewerSummaryDto MapSummary(Viewer v) => new(

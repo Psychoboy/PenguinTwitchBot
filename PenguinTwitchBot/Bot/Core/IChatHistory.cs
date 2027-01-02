@@ -9,6 +9,6 @@ namespace PenguinTwitchBot.Bot.Core
         Task AddChatMessage(ChatMessageEventArgs e);
         Task DeleteChatMessage(ChannelChatMessageDeleteEventArgs e);
         Task CleanOldLogs();
-        Task<PagedDataResponse<ViewerChatHistory>> GetViewerChatMessages(PaginationFilter filter, bool includeCommands);
+        Task<PagedDataResponse<ViewerChatHistory>> GetViewerChatMessages(string userId, PaginationFilter filter, bool includeCommands);
     }
 }
