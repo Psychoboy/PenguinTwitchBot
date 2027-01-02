@@ -75,6 +75,20 @@ namespace PenguinTwitchBot.Test.ClientScripts
             Assert.True(engine.Evaluate("track.length > 1700").AsBoolean());
         }
 
+        [Fact]
+        public void SmallOverlays_KeepTheDragGridBeforeTheFinishAndTheLeaderboardOnScreen()
+        {
+            var engine = CreateRacingEngine();
+            engine.Execute(@"
+                var drag = RacingCore.createTrack({ type: 'DragStrip', width: 500, height: 720, thickness: 45, racerCount: 12 });
+                var oval = RacingCore.createTrack({ type: 'EdgeOval', strip: 'Bottom', width: 1280, height: 720, thickness: 108, racerCount: 12 });
+                var panel = RacingCore.placePanel(oval, 'BottomLeft', { rows: 12, columnWidth: 264, headerHeight: 46, rowHeight: 27 });");
+
+            Assert.Equal(0.5, engine.Evaluate("drag.startAt").AsNumber());
+            Assert.True(engine.Evaluate("drag.startAt - drag.gridGap(12) * 11 / drag.length").AsNumber() > -0.001);
+            Assert.True(engine.Evaluate("panel.y").AsNumber() >= 0);
+        }
+
         [Theory]
         [InlineData("Perimeter")]
         [InlineData("Figure8")]

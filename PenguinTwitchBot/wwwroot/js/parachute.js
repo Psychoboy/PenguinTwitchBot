@@ -495,7 +495,7 @@
             }
 
             const nowMs = performance.now();
-            targetState.visibleUntil = Math.max(targetState.visibleUntil, nowMs + 8000);
+            if (!DropGamesCommon.isRoundEnding(sessionState, nowMs)) targetState.visibleUntil = Math.max(targetState.visibleUntil, nowMs + 8000);
 
             if (Array.isArray(msg.droplets)) {
                 msg.droplets.forEach(function (d) {
@@ -551,7 +551,7 @@
             }
         } else if (msg.type === 'parachute_rockets') {
             const nowMs = performance.now();
-            targetState.visibleUntil = Math.max(targetState.visibleUntil, nowMs + 8000);
+            if (!DropGamesCommon.isRoundEnding(sessionState, nowMs)) targetState.visibleUntil = Math.max(targetState.visibleUntil, nowMs + 8000);
 
             if (Array.isArray(msg.rockets)) {
                 msg.rockets.forEach(function (r) {

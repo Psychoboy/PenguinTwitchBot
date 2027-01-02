@@ -2376,7 +2376,7 @@
             if (!r.finished) updateRacer(r, i, dtSec, leaderProgress, maxLaneOffset);
         });
 
-        if (currentSettings.gameMode !== 'DestructionDerby') keepCarsApart(dtSec);
+        if (currentSettings.enableCollisions && currentSettings.gameMode !== 'DestructionDerby') keepCarsApart(dtSec);
 
         if (activeRacers.length > 0 && activeRacers.every(r => r.finished)) {
             playSound('end');
@@ -2595,12 +2595,12 @@
 
     // Two staggered columns, far enough apart that no cars touch at the green flag.
     function lineUpGrid() {
-        const { startAt, length, gridGap } = getTrack();
+        const { closed, startAt, length, gridGap } = getTrack();
         const gap = gridGap(activeRacers.length) / length;
         const lane = getMaxLaneOffset() * 0.8;
         const handicapLaps = currentSettings.gameMode === 'Elimination' ? 1 : currentSettings.totalLaps || 2;
         activeRacers.forEach((r, i) => {
-            r.progress = startAt - gap * i;
+            r.progress = closed ? startAt - gap * i : Math.max(0, startAt - gap * i);
             r.laneOffset = r.targetLaneOffset = i % 2 === 0 ? -lane : lane;
             // The extra distance from further back is made up over the race.
             r.gridHandicap = gap * i / (handicapLaps - startAt);

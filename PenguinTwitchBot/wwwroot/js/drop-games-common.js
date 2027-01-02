@@ -1105,9 +1105,10 @@
     function boardAlpha(sessionState, now, hasPieces, visibleUntil) {
         const s = sessionState || {};
         if (s.isActive) return 1.0;
+        const sinceEnd = s.endedAtMs ? now - s.endedAtMs : Infinity;
+        if (sinceEnd < ROUND_END_MS) return roundEndAlpha(s.endedAtMs, now);
         // The round's pieces are still listed on the first frame after the fade; they must not bring the board back.
-        if (s.endedAtMs && now - s.endedAtMs < ROUND_END_MS + ROUND_END_CLEANUP_MS) return roundEndAlpha(s.endedAtMs, now);
-        if (hasPieces) return 1.0;
+        if (hasPieces && sinceEnd >= ROUND_END_MS + ROUND_END_CLEANUP_MS) return 1.0;
         return Math.min(1.0, Math.max(0.0, ((visibleUntil || 0) - now) / 800));
     }
 

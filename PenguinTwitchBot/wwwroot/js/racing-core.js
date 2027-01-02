@@ -130,12 +130,13 @@
         return () => area;
     }
 
-    /** Fits rows into the part of the screen the track leaves free. Centered panels use columns to stay short. */
+    /** Fits rows into the part of the screen the track leaves free, adding columns when they don't fit in one. */
     function placePanel(track, position, size) {
         const isCentered = position.endsWith('Center');
         const area = track.hudArea(isCentered);
         const room = Math.floor((area.right - area.left) / size.columnWidth);
-        const columns = isCentered ? Math.max(1, Math.min(MAX_PANEL_COLUMNS, size.rows, room)) : 1;
+        const rowsThatFit = Math.max(1, Math.floor((area.bottom - area.top - size.headerHeight) / size.rowHeight));
+        const columns = Math.max(1, Math.min(MAX_PANEL_COLUMNS, room, isCentered ? size.rows : Math.ceil(size.rows / rowsThatFit)));
         const width = columns * size.columnWidth;
         const height = size.headerHeight + Math.ceil(size.rows / columns) * size.rowHeight;
 
@@ -165,6 +166,7 @@
         const gridRacers = Math.max(GRID_ROOM_RACERS.min, Math.min(GRID_ROOM_RACERS.max, racerCount || 0));
         const from = 40;
         const length = Math.max(100, width - DRAG_RUNOFF - from);
+        const gridSpan = Math.min((gridRacers - 1) * GRID_GAP, length / 2);
         const labelDirection = stripLabelDirection(side);
         return {
             closed: false,
@@ -172,9 +174,9 @@
             drawFrom: -from / length,
             drawTo: 1 + DRAG_RUNOFF / length,
             // The grid lines up on the first stretch of lap 1, so every car starts on screen
-            startAt: (gridRacers - 1) * GRID_GAP / length,
+            startAt: gridSpan / length,
             finishAt: 1,
-            gridGap: count => Math.min(GRID_GAP, (gridRacers - 1) * GRID_GAP / Math.max(1, count - 1)),
+            gridGap: count => Math.min(GRID_GAP, gridSpan / Math.max(1, count - 1)),
             point: t => ({ x: from + t * length, y, angle: 0, normalX: 0, normalY: 1 }),
             labelDirection: () => labelDirection,
             hudArea: stripHudArea(width, height, side, inset + thickness / 2)
