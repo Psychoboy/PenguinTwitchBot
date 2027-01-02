@@ -37383,6 +37383,8 @@
           "trackThicknessPercent",
           "trackAlpha",
           "showTrackBorders",
+          "leaderboardPosition",
+          "leaderboardRows",
           "defaultGameMode",
           "totalLaps",
           "lobbyDurationSeconds",
@@ -37455,6 +37457,13 @@
           },
           "showTrackBorders": {
             "type": "boolean"
+          },
+          "leaderboardPosition": {
+            "$ref": "#/components/schemas/RacingLeaderboardPosition"
+          },
+          "leaderboardRows": {
+            "type": "integer",
+            "format": "int32"
           },
           "defaultGameMode": {
             "$ref": "#/components/schemas/RacingGameMode"
@@ -37647,6 +37656,9 @@
             "$ref": "#/components/schemas/RacingMessageSettings"
           }
         }
+      },
+      "RacingLeaderboardPosition": {
+        "type": "integer"
       },
       "RacingMessageSettings": {
         "required": [

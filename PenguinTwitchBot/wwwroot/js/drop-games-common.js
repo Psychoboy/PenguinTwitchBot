@@ -1079,6 +1079,7 @@
 
     const ROUND_END_HOLD_MS = 3500;
     const ROUND_END_MS = 6000;
+    const ROUND_END_CLEANUP_MS = 500;
 
     /** Shared post-round fade for every part of an overlay: holds, then fades out together. 1 while no round has ended. */
     function roundEndAlpha(endedAtMs, now) {
@@ -1104,9 +1105,43 @@
     function boardAlpha(sessionState, now, hasPieces, visibleUntil) {
         const s = sessionState || {};
         if (s.isActive) return 1.0;
-        if (isRoundEnding(s, now)) return roundEndAlpha(s.endedAtMs, now);
-        if (hasPieces) return 1.0;
+        const sinceEnd = s.endedAtMs ? now - s.endedAtMs : Infinity;
+        if (sinceEnd < ROUND_END_MS) return roundEndAlpha(s.endedAtMs, now);
+        // The round's pieces are still listed on the first frame after the fade; they must not bring the board back.
+        if (hasPieces && sinceEnd >= ROUND_END_MS + ROUND_END_CLEANUP_MS) return 1.0;
         return Math.min(1.0, Math.max(0.0, ((visibleUntil || 0) - now) / 800));
+    }
+
+    let fadeLayer = null;
+
+    /** Fades a drawing made of overlapping shapes as one image, so the shapes underneath don't show through. */
+    function drawFaded(ctx, alpha, draw) {
+        if (alpha <= 0) return;
+        if (alpha >= 1) {
+            draw(ctx);
+            return;
+        }
+
+        const target = ctx.canvas;
+        if (target && !fadeLayer) fadeLayer = document.createElement('canvas');
+        const layerCtx = target && fadeLayer.getContext ? fadeLayer.getContext('2d') : null;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        if (!layerCtx) {
+            draw(ctx);
+        } else {
+            if (fadeLayer.width !== target.width || fadeLayer.height !== target.height) {
+                fadeLayer.width = target.width;
+                fadeLayer.height = target.height;
+            }
+            layerCtx.setTransform(1, 0, 0, 1, 0, 0);
+            layerCtx.clearRect(0, 0, fadeLayer.width, fadeLayer.height);
+            layerCtx.setTransform(ctx.getTransform());
+            draw(layerCtx);
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.drawImage(fadeLayer, 0, 0);
+        }
+        ctx.restore();
     }
 
     function calculateDropAlpha(landedAtMs, now, sessionState, isLeader, options) {
@@ -2200,6 +2235,7 @@
         holdRoundEndWhileMoving: holdRoundEndWhileMoving,
         isRoundEnding: isRoundEnding,
         boardAlpha: boardAlpha,
+        drawFaded: drawFaded,
         sortDropsForDraw: sortDropsForDraw,
         drawCircularDecal: drawCircularDecal,
         drawInwardNametag: drawInwardNametag,

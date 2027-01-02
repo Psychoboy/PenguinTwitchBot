@@ -294,6 +294,8 @@ export interface RacingGameSettingsDto {
   trackAlpha: number;
   trackThicknessPercent: number;
   showTrackBorders: boolean;
+  leaderboardPosition: number;
+  leaderboardRows: number;
   defaultGameMode: number;
   lobbyDurationSeconds: number;
   totalLaps: number;

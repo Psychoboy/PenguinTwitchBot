@@ -495,7 +495,7 @@
             }
 
             const nowMs = performance.now();
-            targetState.visibleUntil = Math.max(targetState.visibleUntil, nowMs + 8000);
+            if (!DropGamesCommon.isRoundEnding(sessionState, nowMs)) targetState.visibleUntil = Math.max(targetState.visibleUntil, nowMs + 8000);
 
             if (Array.isArray(msg.droplets)) {
                 msg.droplets.forEach(function (d) {
@@ -551,7 +551,7 @@
             }
         } else if (msg.type === 'parachute_rockets') {
             const nowMs = performance.now();
-            targetState.visibleUntil = Math.max(targetState.visibleUntil, nowMs + 8000);
+            if (!DropGamesCommon.isRoundEnding(sessionState, nowMs)) targetState.visibleUntil = Math.max(targetState.visibleUntil, nowMs + 8000);
 
             if (Array.isArray(msg.rockets)) {
                 msg.rockets.forEach(function (r) {
@@ -713,7 +713,7 @@
         return { targetW, bullseyeW, cx, y, season };
     }
 
-    function drawTargetPlatformBack() {
+    function drawTargetPlatformBack(ctx) {
         const { targetW, bullseyeW, cx, y, season } = getPlatformMetrics();
         ctx.save();
 
@@ -890,7 +890,7 @@
         ctx.restore();
     }
 
-    function drawTargetPlatformFront() {
+    function drawTargetPlatformFront(ctx) {
         const { targetW, bullseyeW, cx, y, season } = getPlatformMetrics();
         ctx.save();
 
@@ -1296,10 +1296,7 @@
         if (showArena) {
             syncAmbientParticles();
             drawAmbientParticles(dtSec, arenaAlpha);
-            ctx.save();
-            ctx.globalAlpha = arenaAlpha;
-            drawTargetPlatformBack();
-            ctx.restore();
+            DropGamesCommon.drawFaded(ctx, arenaAlpha, drawTargetPlatformBack);
         } else {
             ambientParticles.length = 0;
         }
@@ -2216,10 +2213,7 @@
         }
 
         if (showArena) {
-            ctx.save();
-            ctx.globalAlpha = arenaAlpha;
-            drawTargetPlatformFront();
-            ctx.restore();
+            DropGamesCommon.drawFaded(ctx, arenaAlpha, drawTargetPlatformFront);
         }
 
         // Update & draw splash/confetti bursts

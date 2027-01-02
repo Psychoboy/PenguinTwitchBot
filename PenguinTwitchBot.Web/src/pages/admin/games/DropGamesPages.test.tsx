@@ -377,6 +377,8 @@ vi.mock('../../../api/dropGamesApi', async (importOriginal) => {
         trackAlpha: 0.72,
         trackThicknessPercent: 4.2,
         showTrackBorders: true,
+        leaderboardPosition: 0,
+        leaderboardRows: 6,
         defaultGameMode: 0,
         lobbyDurationSeconds: 60,
         totalLaps: 3,

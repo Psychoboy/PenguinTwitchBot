@@ -58,6 +58,18 @@ const TRACK_TYPE_OPTIONS = [
   { value: '4', label: 'Derby Bowl (Crash Arena)' },
 ];
 
+const LEADERBOARD_POSITION_OPTIONS = [
+  { value: '0', label: 'Top Center' },
+  { value: '1', label: 'Top Left' },
+  { value: '2', label: 'Top Right' },
+  { value: '3', label: 'Middle Left' },
+  { value: '4', label: 'Middle Right' },
+  { value: '5', label: 'Bottom Left' },
+  { value: '6', label: 'Bottom Center' },
+  { value: '7', label: 'Bottom Right' },
+  { value: '8', label: 'Hidden' },
+];
+
 const GAME_MODE_OPTIONS = [
   { value: '0', label: 'Grand Prix (Mass Start Grid)' },
   { value: '1', label: 'Solo Time Trial (Hot Laps)' },
@@ -388,6 +400,33 @@ export function RacingGamePage() {
                       checked={s.showTrackBorders}
                       onChange={(e) => editor.patchSettings({ showTrackBorders: e.currentTarget.checked })}
                     />
+
+                    <Select
+                      label="Leaderboard Position"
+                      description="Pick a spot that doesn't cover your camera. It moves inward to stay off the track."
+                      data={LEADERBOARD_POSITION_OPTIONS}
+                      value={String(s.leaderboardPosition)}
+                      onChange={(v) =>
+                        v !== null && editor.patchSettings({ leaderboardPosition: Number.parseInt(v, 10) })
+                      }
+                    />
+
+                    <div>
+                      <Text size="sm" fw={500} mb={4}>
+                        Racers on Leaderboard: <b>{s.leaderboardRows}</b>
+                      </Text>
+                      <Slider
+                        min={1}
+                        max={12}
+                        step={1}
+                        value={s.leaderboardRows}
+                        disabled={s.leaderboardPosition === 8}
+                        onChange={(v) => editor.patchSettings({ leaderboardRows: v })}
+                      />
+                      <Text size="xs" c="dimmed" mt={4}>
+                        Fewer racers cover less of your stream.
+                      </Text>
+                    </div>
                   </Stack>
                 </Paper>
               </Grid.Col>

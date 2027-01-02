@@ -561,6 +561,15 @@ namespace PenguinTwitchBot.Bot.Commands.Games
 
         public bool ShowTrackBorders { get; set; } = true;
 
+        public RacingLeaderboardPosition LeaderboardPosition { get; set; } = RacingLeaderboardPosition.TopCenter;
+
+        private int _leaderboardRows = 6;
+        public int LeaderboardRows
+        {
+            get => _leaderboardRows;
+            set => _leaderboardRows = Math.Clamp(value, 1, 12);
+        }
+
         // Race Mode & Laps
         public RacingGameMode DefaultGameMode { get; set; } = RacingGameMode.GrandPrix;
 
@@ -831,6 +840,19 @@ namespace PenguinTwitchBot.Bot.Commands.Games
         Top = 1,
         Left = 2,
         Right = 3
+    }
+
+    public enum RacingLeaderboardPosition
+    {
+        TopCenter = 0,
+        TopLeft = 1,
+        TopRight = 2,
+        MiddleLeft = 3,
+        MiddleRight = 4,
+        BottomLeft = 5,
+        BottomCenter = 6,
+        BottomRight = 7,
+        Hidden = 8
     }
 
     public enum SlideShotDirection

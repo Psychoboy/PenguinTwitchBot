@@ -154,6 +154,7 @@ namespace PenguinTwitchBot.Test.ClientScripts
             var racingJsPath = Path.Combine(jsDir, "racing.js");
             var engine = CreateMockBrowserEngine(out _);
             engine.Execute("DropGamesCommon.createRenderLoop = undefined;");
+            ExecuteScriptFile(engine, Path.Combine(jsDir, "racing-core.js"));
 
             var ex = Record.Exception(() => ExecuteScriptFile(engine, racingJsPath));
             Assert.Null(ex);
@@ -251,6 +252,8 @@ namespace PenguinTwitchBot.Test.ClientScripts
             Assert.Equal(0.0, engine.Evaluate("DropGamesCommon.roundEndAlpha(1000, 7000)").AsNumber());
             Assert.Equal(0.5, engine.Evaluate("DropGamesCommon.boardAlpha({ isActive: false, endedAtMs: 1000 }, 5750, true, 99999)").AsNumber());
             Assert.Equal(1.0, engine.Evaluate("DropGamesCommon.boardAlpha({ isActive: true }, 5750, false, 0)").AsNumber());
+            Assert.Equal(0.0, engine.Evaluate("DropGamesCommon.boardAlpha({ isActive: false, endedAtMs: 1000 }, 7016, true, 0)").AsNumber());
+            Assert.Equal(1.0, engine.Evaluate("DropGamesCommon.boardAlpha({ isActive: false, endedAtMs: 1000 }, 7100, true, 18000)").AsNumber());
 
             // The fade waits for pieces still in play
             var heldEnd = engine.Evaluate("(function () { var s = { isActive: false, endedAtMs: 1000 }; DropGamesCommon.holdRoundEndWhileMoving(s, 4000, true); DropGamesCommon.holdRoundEndWhileMoving(s, 5000, false); return s.endedAtMs; })()").AsNumber();

@@ -165,8 +165,7 @@
         return Math.sin(2 * Math.PI * (performance.now() % cannon.periodMs) / cannon.periodMs);
     }
 
-    function drawCannon(dt) {
-        cannon.recoil = Math.max(0, cannon.recoil - dt * 4);
+    function drawCannon(ctx) {
         const angle = getCannonAim() * CANNON_MAX_TILT;
         const px = cannon.x * width;
         const s = Math.max(0.6, height / 1080);
@@ -547,11 +546,9 @@
             DropGamesCommon.syncAmbientParticles(ambientParticles, { width, height, currentTheme, isVisible: true });
             DropGamesCommon.updateAndDrawAmbientParticles(ctx, ambientParticles, { dtSec: dt, width, height, currentTheme, isVisible: true, alpha: fadeAlpha });
             updateTargetCloud(dt);
-            drawTargetCloud(fadeAlpha);
-            ctx.save();
-            ctx.globalAlpha = fadeAlpha;
-            drawCannon(dt);
-            ctx.restore();
+            DropGamesCommon.drawFaded(ctx, Math.min(1, targetCloud.alpha) * fadeAlpha, drawTargetCloud);
+            cannon.recoil = Math.max(0, cannon.recoil - dt * 4);
+            DropGamesCommon.drawFaded(ctx, fadeAlpha, drawCannon);
             updateAndDrawHazards(dt, now);
             updateAndDrawBalloons(dt, now);
             updateAndDrawParticles(dt);
@@ -584,15 +581,13 @@
         return sessionState.isActive || DropGamesCommon.isRoundEnding(sessionState, now) || now < targetCloud.visibleUntil;
     }
 
-    function drawTargetCloud(fadeAlpha) {
+    function drawTargetCloud(ctx) {
         const cx = targetCloud.centerX * width;
         const cy = targetCloud.y * height;
         const hw = targetCloud.halfWidth * width;
         const bHw = targetCloud.bullseyeHalfWidth * width;
-        const cloudAlpha = (typeof targetCloud.alpha === 'number' ? targetCloud.alpha : 1.0) * fadeAlpha;
 
         ctx.save();
-        ctx.globalAlpha = Math.min(1.0, cloudAlpha);
 
         // Custom cloud platform image if provided
         if (currentTheme && currentTheme.balloonCloudPlatformImageUrl) {
@@ -602,7 +597,7 @@
                 const imgH = imgW * (cloudImg.height / cloudImg.width);
                 ctx.drawImage(cloudImg, cx - imgW / 2, cy - imgH / 2, imgW, imgH);
                 ctx.restore();
-                drawBullseyeRing(cx, cy, bHw, cloudAlpha);
+                drawBullseyeRing(ctx, cx, cy, bHw);
                 return;
             }
         }
@@ -759,12 +754,11 @@
 
         ctx.restore();
 
-        drawBullseyeRing(cx, cy, bHw, cloudAlpha);
+        drawBullseyeRing(ctx, cx, cy, bHw);
     }
 
-    function drawBullseyeRing(cx, cy, bHw, cloudAlpha = 1.0) {
+    function drawBullseyeRing(ctx, cx, cy, bHw) {
         ctx.save();
-        ctx.globalAlpha = Math.min(1.0, cloudAlpha);
         const primaryCol = currentTheme?.targetColor || '#38EF7D';
         const accentCol = currentTheme?.accentColor || '#FFD166';
         const centerCol = currentTheme?.primaryColor || '#E76F51';

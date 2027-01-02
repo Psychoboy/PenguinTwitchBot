@@ -12,7 +12,7 @@ Racing is **off by default**. Turn on **Enable Racing** at the top of `/games/ra
 
 ### 1. Grand Prix (`GrandPrix`)
 - **Open Lobby Countdown**: When a race starts (either manually, via sub-action, or automatically when a viewer types `!race`), a lobby countdown timer opens (`LobbyDurationSeconds`, default `45s`).
-- **Grid Lineup**: Viewers join by typing `!race [emote]` (or aliases `!racing`, `!kart`, `!grandprix`) in chat. Each racer appears in the starting grid with their Twitch username color and custom emote or theme kart.
+- **Grid Lineup**: Viewers join by typing `!race [emote]` (or aliases `!racing`, `!kart`, `!grandprix`) in chat. Each racer appears in the starting grid with their Twitch username color and custom emote or theme kart. Grid places are shuffled when the race starts, so joining early or late makes no difference.
 - **Green Flag & Laps**: Once the lobby timer expires (or a moderator runs `!race launch` / `!race go`), the starting lights count down and all racers launch simultaneously for the configured number of laps (`TotalLaps`, default `3`).
 - **Photo Finish & Podium**: Final placements (`1st`, `2nd`, `3rd`, etc.) and lap times are determined on the overlay and reported back to the bot to score each racer and fire triggers.
 
@@ -41,8 +41,22 @@ Racing is **off by default**. Turn on **Enable Racing** at the top of `/games/ra
 1. **Perimeter Ring (`Perimeter`)**: Follows all 4 outer edges of your 1920x1080 stream canvas so the center of your gameplay remains completely unobstructed.
 2. **Edge Strip Oval (`EdgeOval`)**: A compact stadium oval along a single screen edge (`Bottom`, `Top`, `Left`, or `Right`).
 3. **Figure-8 Intersection (`Figure8`)**: A crisscrossing circuit with a center intersection where leading and trailing karts can collide!
-4. **Drag / Sprint Strip (`DragStrip`)**: A straight point-to-point sprint along the selected screen edge.
+4. **Drag / Sprint Strip (`DragStrip`)**: A straight run along the top or bottom of the screen. Karts start on the left, cross to the right and begin each new lap from the left again. The finish line is at the right end.
 5. **Derby Bowl (`DerbyBowl`)**: A circular demolition arena with outer containment walls designed for **Destruction Derby** mode.
+
+---
+
+## Following the Race
+
+- **Position Numbers**: Each kart carries its current place, with gold, silver and bronze for the top three.
+- **Names**: Names sit beside the track with a line to their kart. When karts bunch up, some names hide briefly. The top three, anyone who just crashed and the racer about to be eliminated take priority.
+- **Kart Colors**: Karts use the viewer's chat color. If two racers' colors are too close or too dark, one gets a different color, which is also used on the leaderboard.
+- **Leaderboard**: Shows the lap, the race time and the leading racers with their color, emote, place changes, health and knockouts. In Elimination, the racer in last place is always listed and highlighted in red, unless you show only one racer.
+- **Leaderboard Position**: On the track settings tab, pick a corner, a side, the top center (default) or the bottom center so it doesn't cover your camera. It moves inward when the track is in the way. **Hidden** removes it, along with the lap counter and the Time Trial timer.
+- **Racers on Leaderboard**: Choose 1 to 12 racers (default 6). Fewer racers cover less of your stream.
+- **Start Protection**: Karts can't be damaged in the first 2 seconds.
+
+Karts are drawn larger than the track width setting suggests, and the track widens to match. Lower **Track Road Width** if it covers too much of your gameplay.
 
 ---
 
